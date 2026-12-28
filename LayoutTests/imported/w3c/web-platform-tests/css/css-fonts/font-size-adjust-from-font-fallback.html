@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Fonts: font-size-adjust: from-font applies to fallback fonts in every element</title>
+<link rel="help" href="https://drafts.csswg.org/css-fonts-5/#font-size-adjust-prop">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+@font-face {
+    font-family: primary-font;
+    src: url('./resources/ahem-ex-500.otf');
+}
+@font-face {
+    font-family: secondary-font;
+    src: url('./resources/ahem-ex-250.otf');
+}
+span {
+    font-family: primary-font, secondary-font;
+    font-size: 100px;
+    line-height: 1;
+}
+/* These use separate rules with different colors so that the elements do not share a style. */
+#primary {
+    font-size-adjust: from-font;
+    color: green;
+}
+#fallback {
+    font-size-adjust: from-font;
+    color: blue;
+}
+#reference {
+    font-size-adjust: 0.5;
+}
+#unadjusted {
+    font-size-adjust: none;
+}
+</style>
+<div id="container"></div>
+<script>
+promise_test(async () => {
+    await Promise.all([
+        document.fonts.load("100px primary-font", "x"),
+        document.fonts.load("100px secondary-font", "A"),
+    ]);
+
+    // The primary font has no glyph for "A".
+    container.innerHTML = `
+        <div><span id="primary">x</span></div>
+        <div><span id="fallback">A</span></div>
+        <div><span id="reference">A</span></div>
+        <div><span id="unadjusted">A</span></div>
+    `;
+
+    const width = id => document.getElementById(id).getBoundingClientRect().width;
+    assert_not_equals(width("reference"), width("unadjusted"), "font-size-adjust changes the size of the fallback font");
+    assert_equals(width("fallback"), width("reference"));
+}, "font-size-adjust: from-font adjusts the fallback font when an earlier element only used the primary font");
+</script>

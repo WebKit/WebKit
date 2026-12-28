@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "FontCascadeDescription.h"
+#include "TextFlags.h"
 #include <optional>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/RefPtr.h>
@@ -33,11 +33,12 @@
 namespace WebCore {
 
 class Font;
+class FontCascade;
 
 class SmallCapsSynthesis {
     WTF_FORBID_HEAP_ALLOCATION;
 public:
-    explicit SmallCapsSynthesis(const FontCascadeDescription& fontDescription LIFETIME_BOUND);
+    explicit SmallCapsSynthesis(const FontCascade& fontCascade LIFETIME_BOUND);
     ~SmallCapsSynthesis();
 
     bool isAllowed() const { return m_isAllowed; }
@@ -55,7 +56,8 @@ public:
 private:
     bool needsSynthesis(const Font*, char32_t) const;
 
-    const FontCascadeDescription& m_fontDescription;
+    const FontCascade& m_fontCascade;
+    const FontVariantCaps m_variantCaps;
     RefPtr<const Font> m_selectedFont;
     RefPtr<const Font> m_fullSizeFont;
     RefPtr<const Font> m_smallFont;

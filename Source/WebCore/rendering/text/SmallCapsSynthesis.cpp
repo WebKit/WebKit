@@ -27,15 +27,18 @@
 #include "SmallCapsSynthesis.h"
 
 #include "Font.h"
+#include "FontCascade.h"
+#include "FontCascadeInlines.h"
 #include <unicode/uchar.h>
 #include <wtf/ASCIICType.h>
 
 namespace WebCore {
 
-SmallCapsSynthesis::SmallCapsSynthesis(const FontCascadeDescription& fontDescription)
-    : m_fontDescription(fontDescription)
-    , m_isAllowed(fontDescription.variantCaps() != FontVariantCaps::Normal && fontDescription.hasAutoFontSynthesisSmallCaps())
-    , m_appliesToAllCharacters(fontDescription.variantCaps() == FontVariantCaps::AllSmall || fontDescription.variantCaps() == FontVariantCaps::AllPetite)
+SmallCapsSynthesis::SmallCapsSynthesis(const FontCascade& fontCascade)
+    : m_fontCascade(fontCascade)
+    , m_variantCaps(fontCascade.fontDescription().variantCaps())
+    , m_isAllowed(m_variantCaps != FontVariantCaps::Normal && fontCascade.fontDescription().hasAutoFontSynthesisSmallCaps())
+    , m_appliesToAllCharacters(m_variantCaps == FontVariantCaps::AllSmall || m_variantCaps == FontVariantCaps::AllPetite)
 {
 }
 
@@ -79,11 +82,11 @@ bool SmallCapsSynthesis::needsSynthesis(const Font* font, char32_t character) co
 {
     if (!font || font->isSystemFontFallbackPlaceholder())
         return false;
-    if (m_fontDescription.variantCaps() == FontVariantCaps::Small && font->isSmallCapsFace())
+    if (m_variantCaps == FontVariantCaps::Small && font->isSmallCapsFace())
         return false;
     if (m_appliesToAllCharacters ? isUnicodeCompatibleASCIIWhitespace(character) : !capitalIgnoringLanguageAndContext(character))
         return false;
-    return needsSynthesisForCaps(*font, m_fontDescription.variantCaps());
+    return needsSynthesisForCaps(*font, m_variantCaps);
 }
 
 void SmallCapsSynthesis::setCurrentCharacter(const Font* font, char32_t character)
@@ -98,7 +101,7 @@ void SmallCapsSynthesis::setCurrentCharacter(const Font* font, char32_t characte
     }
     if (!isSynthesizing() && needsSynthesis(font, character)) {
         m_fullSizeFont = font->noSynthesizableFeaturesFont();
-        m_smallFont = protect(m_fullSizeFont)->smallCapsFont(m_fontDescription);
+        m_smallFont = protect(m_fullSizeFont)->smallCapsFont(m_fontCascade.platformFontDescription());
     }
     m_isSmall = isSynthesizing() && (m_appliesToAllCharacters || capitalIgnoringLanguageAndContext(character));
 }

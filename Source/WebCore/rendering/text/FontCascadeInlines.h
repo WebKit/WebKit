@@ -51,6 +51,11 @@ inline const Font& FontCascade::primaryFont() const
     return font;
 }
 
+inline const FontDescription& FontCascade::platformFontDescription() const
+{
+    return m_fonts->fontDescription();
+}
+
 inline const FontRanges& FontCascade::fallbackRangesAt(FontCascadeFonts& fonts, unsigned index) const
 {
     return fonts.realizeFallbackRangesAt(m_fontDescription, protect(fontSelector()).get(), index);

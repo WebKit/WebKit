@@ -46,7 +46,7 @@ class FontSelector : public RefCountedAndCanMakeWeakPtr<FontSelector> {
 public:
     virtual ~FontSelector() = default;
 
-    virtual UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontFamily&) = 0;
+    virtual UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontDescription&, const FontFamily&) = 0;
     virtual RefPtr<Font> fallbackFontAt(const FontDescription&, size_t) = 0;
 
     virtual size_t fallbackFontCount() = 0;

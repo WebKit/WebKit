@@ -33,7 +33,6 @@
 #include "Document.h"
 #include "Font.h"
 #include "FontCache.h"
-#include "FontCascadeDescription.h"
 #include "FontCreationContext.h"
 #include "FontCustomPlatformData.h"
 #include "FontDescription.h"
@@ -198,8 +197,7 @@ void CSSFontFaceSource::load(DownloadableBinaryFontTrustedTypes trustedTypes, Do
             // We are only interested in whether or not fontForFamily() returns null or not. Luckily, none of
             // the values in the FontDescription other than the family name can cause the function to return
             // null if it wasn't going to otherwise (and vice-versa).
-            FontCascadeDescription fontDescription;
-            fontDescription.setOneFamily(m_fontFaceName);
+            FontDescription fontDescription;
             fontDescription.setUsedSize(1);
             fontDescription.setShouldAllowUserInstalledFonts(cssFontFace().allowUserInstalledFonts());
             success = protect(FontCache::forCurrentThread())->fontForFamily(fontDescription, m_fontFaceName, { }, FontLookupOptions::ExactFamilyNameMatch);

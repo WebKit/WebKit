@@ -67,7 +67,7 @@ inline void add(Hasher& hasher, const FontCascadeCacheKey& key)
     add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textRenderingMode, key.textSpacingTrim, key.script, key.nonCJKGlyphOrientation, key.fontSynthesisSmallCaps, key.variantEmoji, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
 }
 
-FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, FontSelector*);
+FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, const FontDescription&, FontSelector*);
 
 struct FontCascadeCacheEntry {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(FontCascadeCacheEntry);

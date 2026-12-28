@@ -59,7 +59,7 @@ ClusterFontRuns::ClusterFontRuns(const FontCascade& fontCascade, const TextRun& 
         m_characters = run.span16();
 
     auto& fontDescription = fontCascade.fontDescription();
-    SmallCapsSynthesis smallCapsSynthesis(fontDescription);
+    SmallCapsSynthesis smallCapsSynthesis(fontCascade);
     if (smallCapsSynthesis.isAllowed())
         m_smallCapsCharacters.resize(m_characters.size());
     auto textSpacingTrim = fontDescription.textSpacingTrim();

@@ -173,7 +173,7 @@ inline void SimpleTextBuilder::shape(TextIterator&& textIterator)
     auto& fontDescription = m_fontCascade.fontDescription();
     Ref primaryFont = m_fontCascade.primaryFont();
     m_rangeFont = primaryFont.ptr();
-    SmallCapsSynthesis smallCapsSynthesis(fontDescription);
+    SmallCapsSynthesis smallCapsSynthesis(m_fontCascade);
 
     char32_t character = 0;
     unsigned clusterLength = 0;

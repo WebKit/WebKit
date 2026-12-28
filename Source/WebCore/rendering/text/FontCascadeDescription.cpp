@@ -32,6 +32,7 @@
 
 #include "Font.h"
 #include "FontDescriptionKey.h"
+#include "FontFeatureResolution.h"
 #include "LocaleToScriptMapping.h"
 #include <wtf/Language.h>
 #include <wtf/text/StringHash.h>
@@ -226,34 +227,6 @@ bool FontCascadeDescription::familiesEqualForTextAutoSizing(const FontCascadeDes
     return true;
 }
 
-unsigned FontCascadeDescription::effectiveFamilyCount() const
-{
-    unsigned result = 0;
-    for (auto& family : families()) {
-        if (auto systemFontFamilies = platformSystemFontFamilies(family.name))
-            result += systemFontFamilies->size();
-        else
-            ++result;
-    }
-    return result;
-}
-
-FontFamilySpecification FontCascadeDescription::effectiveFamilyAt(unsigned index) const
-{
-    for (auto& family : families()) {
-        if (const auto systemFontFamilies = platformSystemFontFamilies(family.name)) {
-            if (index < systemFontFamilies->size())
-                return systemFontFamilies->at(index);
-            index -= systemFontFamilies->size();
-        } else if (!index)
-            return family;
-        else
-            --index;
-    }
-    ASSERT_NOT_REACHED();
-    return FontFamily { nullAtom(), FontFamilyKind::Specified };
-}
-
 FontSmoothingMode FontCascadeDescription::usedFontSmoothing() const
 {
     auto fontSmoothingMode = fontSmoothing();
@@ -266,12 +239,16 @@ FontSmoothingMode FontCascadeDescription::usedFontSmoothing() const
 
 void FontCascadeDescription::resolveFontSizeAdjustFromFontIfNeeded(const Font& font)
 {
-    const auto& fontSizeAdjust = this->fontSizeAdjust();
-    if (!fontSizeAdjust.shouldResolveFromFont())
-        return;
+    auto fontSizeAdjust = this->fontSizeAdjust();
+    fontSizeAdjust.resolveFromFontIfNeeded(usedSize(), font.fontMetrics());
+    setFontSizeAdjust(fontSizeAdjust);
+}
 
-    auto aspectValue = fontSizeAdjust.aspectValue(usedSize(), font.fontMetrics());
-    setFontSizeAdjust({ fontSizeAdjust.metric, FontSizeAdjust::ValueType::FromFont, aspectValue });
+FontDescription resolveFontDescription(const FontCascadeDescription& description)
+{
+    FontDescription result = description;
+    result.setFeatures(resolveFontFeatures(description));
+    return result;
 }
 
 TextStream& operator<<(TextStream& ts, const FontFamily& family)

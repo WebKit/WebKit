@@ -531,7 +531,7 @@ struct SpecialCaseFontLookupResult {
 
 static std::optional<SpecialCaseFontLookupResult> fontDescriptorWithFamilySpecialCase(const AtomString& family, const FontDescription& fontDescription, float size, AllowUserInstalledFonts allowUserInstalledFonts)
 {
-    // FIXME: See comment in FontCascadeDescription::effectiveFamilyAt()
+    // FIXME: See comment in FontDescription::platformSystemFontFamilies()
     std::optional<SystemFontKind> systemDesign;
 
     if (equalLettersIgnoringASCIICase(family, "ui-serif"_s))

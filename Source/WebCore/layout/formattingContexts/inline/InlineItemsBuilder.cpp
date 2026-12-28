@@ -1044,7 +1044,7 @@ static bool canUseTextBreakingPositionCacheForWidths(const InlineTextBox& inline
 
 static FontCascadeCacheKey fontCascadeIdentifier(const FontCascade& fontCascade)
 {
-    return makeFontCascadeCacheKey(fontCascade.fontDescription(), protect(fontCascade.fontSelector()));
+    return makeFontCascadeCacheKey(fontCascade.fontDescription(), fontCascade.platformFontDescription(), protect(fontCascade.fontSelector()));
 }
 
 static void handleTextSpacing(TextSpacing::SpacingState& spacingState, TrimmableTextSpacings& trimmableTextSpacings, const InlineTextItem& inlineTextItem, size_t inlineItemIndex)

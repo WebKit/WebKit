@@ -46,8 +46,6 @@ struct FontFamily {
     bool operator==(const FontFamily&) const = default;
 };
 
-typedef Variant<FontFamily, FontFamilyPlatformSpecification> FontFamilySpecification;
-
 class Font;
 
 class FontCascadeDescription : public FontDescription {
@@ -60,9 +58,6 @@ public:
     const FontFamily& firstFamily() const { return familyAt(0); }
     const FontFamily& familyAt(unsigned i) const LIFETIME_BOUND { return m_families.get()[i]; }
     RefCountedFixedVector<FontFamily>& families() const LIFETIME_BOUND { return m_families.get(); }
-
-    unsigned effectiveFamilyCount() const;
-    FontFamilySpecification effectiveFamilyAt(unsigned) const;
 
     float usedZoomFactor() const { return m_usedZoomFactor; }
     float unzoomedUsedSize() const { return usedSize() / m_usedZoomFactor; }
@@ -277,6 +272,9 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
         && m_textSpacingTrim == other.m_textSpacingTrim
         && m_textAutospace == other.m_textAutospace;
 }
+
+// Resolves the CSS values that platform font code needs.
+FontDescription resolveFontDescription(const FontCascadeDescription&);
 
 WTF::TextStream& operator<<(WTF::TextStream&, const FontFamily&);
 WTF::TextStream& operator<<(WTF::TextStream&, const FontCascadeDescription&);

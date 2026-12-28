@@ -132,10 +132,12 @@ class FontCascadeFonts : public RefCounted<FontCascadeFonts> {
     WTF_MAKE_NONCOPYABLE(FontCascadeFonts);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(FontCascadeFonts, FontCascadeFonts);
 public:
-    static Ref<FontCascadeFonts> create() { return adoptRef(*new FontCascadeFonts()); }
-    static Ref<FontCascadeFonts> createForPlatformFont(const FontPlatformData& platformData) { return adoptRef(*new FontCascadeFonts(platformData)); }
+    static Ref<FontCascadeFonts> create(FontDescription&& description) { return adoptRef(*new FontCascadeFonts(WTF::move(description))); }
+    static Ref<FontCascadeFonts> createForPlatformFont(FontDescription&& description, const FontPlatformData& platformData) { return adoptRef(*new FontCascadeFonts(WTF::move(description), platformData)); }
 
     WEBCORE_EXPORT ~FontCascadeFonts();
+
+    const FontDescription& fontDescription() const LIFETIME_BOUND { return m_fontDescription; }
 
     GlyphData glyphDataForCharacter(char32_t, bool mirror, const FontCascadeDescription&, FontSelector*, FontVariant, std::optional<ResolvedEmojiPolicy> = std::nullopt);
     std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t, const FontCascadeDescription&, FontSelector*);
@@ -204,8 +206,8 @@ public:
     void forEachRealizedFont(NOESCAPE const Function<void(const Font&)>&) const;
 
 private:
-    FontCascadeFonts();
-    FontCascadeFonts(const FontPlatformData&);
+    explicit FontCascadeFonts(FontDescription&&);
+    FontCascadeFonts(FontDescription&&, const FontPlatformData&);
 
     static ResolvedEmojiPolicy resolveEmojiPolicy(FontVariantEmoji, char32_t);
 
@@ -217,6 +219,8 @@ private:
 
     WEBCORE_EXPORT void determinePitch(const FontCascadeDescription&, FontSelector*);
     WEBCORE_EXPORT void determineCanTakeFixedPitchFastContentMeasuring(const FontCascadeDescription&, FontSelector*);
+
+    FontDescription m_fontDescription;
 
     // Realized ranges are held by reference across calls that can realize
     // further fallbacks, so they are stored indirectly, and must never move.
@@ -308,6 +312,10 @@ inline const Font& FontCascadeFonts::primaryFont(const FontCascadeDescription& d
         // Last resort: all cascade fonts are loading or unavailable.
         if (!m_cachedPrimaryFont)
             m_cachedPrimaryFont = realizeFallbackRangesAt(description, fontSelector, 0).rangeAt(0).font(ExternalResourceDownloadPolicy::Forbid);
+
+        auto fontSizeAdjust = m_fontDescription.fontSizeAdjust();
+        fontSizeAdjust.resolveFromFontIfNeeded(m_fontDescription.usedSize(), m_cachedPrimaryFont->fontMetrics());
+        m_fontDescription.setFontSizeAdjust(fontSizeAdjust);
     }
     ASSERT(m_cachedPrimaryFont);
     return *m_cachedPrimaryFont;

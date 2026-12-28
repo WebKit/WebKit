@@ -143,12 +143,12 @@ void FontCascadeCache::pruneSystemFallbackFonts()
         Ref { entry->fonts }->pruneSystemFallbacks();
 }
 
-FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription& description, FontSelector* fontSelector)
+FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription& description, const FontDescription& fontDescription, FontSelector* fontSelector)
 {
     unsigned familyCount = description.familyCount();
     auto hasComplexFontSelector = fontSelector && !fontSelector->isSimpleFontSelectorForDescription();
     return FontCascadeCacheKey {
-        FontDescriptionKey(description),
+        FontDescriptionKey(fontDescription),
         Vector<FontFamilyName, 3>(familyCount, [&](size_t familyIndex) { return description.familyAt(familyIndex).name; }),
         hasComplexFontSelector ? fontSelector->uniqueId() : 0,
         hasComplexFontSelector ? fontSelector->version() : 0,
@@ -166,15 +166,16 @@ FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription& descri
     };
 }
 
-Ref<FontCascadeFonts> FontCascadeCache::retrieveOrAddCachedFonts(const FontCascadeDescription& fontDescription, FontSelector* fontSelector)
+Ref<FontCascadeFonts> FontCascadeCache::retrieveOrAddCachedFonts(const FontCascadeDescription& description, FontSelector* fontSelector)
 {
-    auto key = makeFontCascadeCacheKey(fontDescription, fontSelector);
+    auto fontDescription = resolveFontDescription(description);
+    auto key = makeFontCascadeCacheKey(description, fontDescription, fontSelector);
     auto addResult = m_entries.add(key, nullptr);
     if (!addResult.isNewEntry)
         return addResult.iterator->value->fonts.get();
 
     auto& newEntry = addResult.iterator->value;
-    newEntry = makeUnique<FontCascadeCacheEntry>(FontCascadeCacheEntry { WTF::move(key), FontCascadeFonts::create() });
+    newEntry = makeUnique<FontCascadeCacheEntry>(FontCascadeCacheEntry { WTF::move(key), FontCascadeFonts::create(WTF::move(fontDescription)) });
     Ref<FontCascadeFonts> fonts = newEntry->fonts.get();
 
 #if !ENABLE(SMALL_FONT_CASCADE_CACHE)

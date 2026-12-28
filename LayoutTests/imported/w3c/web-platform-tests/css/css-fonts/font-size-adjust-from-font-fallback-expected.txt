@@ -1,0 +1,7 @@
+x
+A
+A
+A
+
+PASS font-size-adjust: from-font adjusts the fallback font when an earlier element only used the primary font
+

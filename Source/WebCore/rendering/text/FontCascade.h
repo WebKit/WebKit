@@ -82,6 +82,7 @@ public:
 
     const FontCascadeDescription& fontDescription() const LIFETIME_BOUND { return m_fontDescription; }
     FontCascadeDescription& mutableFontDescription() const LIFETIME_BOUND { return m_fontDescription; }
+    inline const FontDescription& platformFontDescription() const LIFETIME_BOUND; // Defined in FontCascadeInlines.h
 
     float size() const { return fontDescription().usedSize(); }
 

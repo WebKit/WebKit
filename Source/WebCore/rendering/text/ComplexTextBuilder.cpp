@@ -99,7 +99,7 @@ ShapedGlyphRuns ComplexTextBuilder::shape(const FontCascade& fontCascade, const 
     if (!run.length() || !fontCascade.size())
         return { };
 
-    TextShaper shaper { fontCascade.fontDescription(), {
+    TextShaper shaper { fontCascade.platformFontDescription(), {
         .direction = run.direction(),
         .directionalOverride = run.directionalOverride(),
         .mayUseNaturalWritingDirection = writingDirection == WritingDirection::Natural,

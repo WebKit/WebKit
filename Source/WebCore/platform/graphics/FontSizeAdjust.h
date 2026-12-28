@@ -82,6 +82,12 @@ struct FontSizeAdjust {
     bool isFromFont() const { return type == ValueType::FromFont; }
     bool shouldResolveFromFont() const { return isFromFont() && !value; }
 
+    void resolveFromFontIfNeeded(float computedSize, const FontMetrics& fontMetrics)
+    {
+        if (shouldResolveFromFont())
+            value = aspectValue(computedSize, fontMetrics);
+    }
+
     Metric metric { Metric::ExHeight };
     ValueType type { ValueType::Number };
     Markable<float> value { };

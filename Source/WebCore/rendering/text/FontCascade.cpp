@@ -30,7 +30,6 @@
 #include "FontCache.h"
 #include "FontCascadeCache.h"
 #include "FontCascadeInlines.h"
-#include "FontFeatureResolution.h"
 #include "FontInlines.h"
 #include "GlyphBuffer.h"
 #include "GraphicsContext.h"
@@ -105,7 +104,7 @@ static FontCascadeDescription descriptionForPlatformData(const FontPlatformData&
 
 FontCascade::FontCascade(const FontPlatformData& platformData)
     : m_fontDescription(descriptionForPlatformData(platformData))
-    , m_fonts(FontCascadeFonts::createForPlatformFont(platformData))
+    , m_fonts(FontCascadeFonts::createForPlatformFont(resolveFontDescription(m_fontDescription), platformData))
     , m_enableKerning(computeEnableKerning())
     , m_requiresShaping(computeRequiresShaping())
 {
@@ -189,7 +188,6 @@ void FontCascade::updateFonts(Ref<FontCascadeFonts>&& fonts) const
 void FontCascade::update(RefPtr<FontSelector>&& fontSelector) const
 {
     m_fontSelector = WTF::move(fontSelector);
-    m_fontDescription.setFeatures(resolveFontFeatures(m_fontDescription));
     updateFonts(protect(FontCascadeCache::forCurrentThread())->retrieveOrAddCachedFonts(m_fontDescription, protect(this->fontSelector())));
 }
 
