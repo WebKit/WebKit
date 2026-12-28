@@ -17144,7 +17144,7 @@ void WebPageProxy::transcodeChosenFiles(IPC::Connection& connection, Vector<Stri
 
     MESSAGE_CHECK_COMPLETION(process, !destinationExtension.contains('/') && destinationExtension != ".."_s, completionHandler({ }));
 
-    for (auto& path : transcodingPaths) {
+    for (auto& path : borrow(transcodingPaths)) {
         if (path.isNull())
             continue;
         String resolvedPath = path.isEmpty() ? path : String { FileSystem::realPath(path.impl()) };
