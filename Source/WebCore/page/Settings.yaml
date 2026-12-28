@@ -44,6 +44,7 @@ BackForwardCacheExpirationInterval:
 BackgroundShouldExtendBeyondPage:
   type: bool
   webcoreOnChange: backgroundShouldExtendBeyondPageChanged
+  webcoreRenderTreePageSetting: true
   defaultValue: false
 
 ClientCoordinatesRelativeToLayoutViewport:
@@ -89,6 +90,7 @@ EditingBehaviorType:
 FixedBackgroundsPaintRelativeToDocument:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   inspectorOverride: true
   defaultValue:
     PLATFORM(IOS_FAMILY): true
@@ -154,6 +156,7 @@ IdempotentModeAutosizingOnlyHonorsPercentages:
 ImageSubsamplingEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   defaultValue:
     PLATFORM(COCOA): true
     default: false

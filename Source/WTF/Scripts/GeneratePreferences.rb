@@ -71,7 +71,7 @@ KEYS = %w{
   securityOverridableValues sharedPreferenceForWebProcess status type webKitLegacyBinding
   webKitLegacyExposed webKitLegacyPreferenceKey webcoreDeprecatedGlobalSettings
   webcoreExcludeFromInternalSettings webcoreGetter webcoreImplementation webcoreName
-  webcoreOnChange
+  webcoreOnChange webcoreRenderTreePageSetting
 }
 
 # "defaultValue" is the value shared by every frontend the preference is in,
@@ -99,6 +99,12 @@ def validate(path, parsed)
   parsed.each do |name, opts|
     (opts.keys - KEYS).each { |key| reject.call name, "\"#{key}\" is not a known key." }
     reject.call name, "\"webcoreDeprecatedGlobalSettings\" is only ever true, so leave it out instead." if opts.key?("webcoreDeprecatedGlobalSettings") && opts["webcoreDeprecatedGlobalSettings"] != true
+
+    if opts.key?("webcoreRenderTreePageSetting")
+      reject.call name, "\"webcoreRenderTreePageSetting\" is only ever true, so leave it out instead." if opts["webcoreRenderTreePageSetting"] != true
+      reject.call name, "\"webcoreRenderTreePageSetting\" needs a \"webcoreOnChange\" that schedules a render tree update." if !opts["webcoreOnChange"]
+      reject.call name, "\"webcoreRenderTreePageSetting\" needs a WebCore setting." if !frontendsFor(opts).include?("WebCore") || opts["webcoreDeprecatedGlobalSettings"]
+    end
 
     if opts.key?("securityOverridableValues")
       allowed = opts["securityOverridableValues"]

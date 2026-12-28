@@ -469,6 +469,7 @@ AlwaysZoomOnDoubleTap:
 AnimatedImageAsyncDecodingEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   defaultValue: true
 
@@ -483,6 +484,7 @@ AnimationTriggersEnabled:
 AnonymousBlockGenerationDisabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: unstable
   category: css
   humanReadableName: "Disable anonymous block generation"
@@ -523,6 +525,7 @@ AppKitTouchTextSelectionUIEnabled:
 AppleMailPaginationQuirkEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   defaultValue:
     default: false
@@ -868,6 +871,7 @@ BlobFileAccessEnforcementEnabled:
 BlockFormattingContextIntegrationEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: unstable
   category: css
   humanReadableName: "Next-generation block layout integration (BFC)"
@@ -918,6 +922,7 @@ BuiltInNotificationsEnabled:
 CSS3DTransformBackfaceVisibilityInteroperabilityEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: preview
   category: css
   humanReadableName: "CSS 3D Transform Interoperability for backface-visibility"
@@ -927,6 +932,7 @@ CSS3DTransformBackfaceVisibilityInteroperabilityEnabled:
 CSSAlignmentBaselineOnInlineBoxesEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: testable
   category: css
   humanReadableName: "CSS alignment-baseline on inline boxes"
@@ -1024,6 +1030,7 @@ CSSConstrainedDynamicRangeLimitEnabled:
 CSSContentReplacementForBeforeAfterEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   category: css
   status: internal
   humanReadableName: "CSS content replacement on ::before/::after"
@@ -1237,6 +1244,7 @@ CSSLinkParametersEnabled:
 CSSMarkerContentEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: stable
   category: css
   humanReadableName: "CSS content on ::marker"
@@ -1358,6 +1366,7 @@ CSSRubyDisplayTypesInAuthorStylesEnabled:
 CSSScrollAnchoringEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: stable
   category: css
   humanReadableName: "CSS Scroll Anchoring"
@@ -1741,6 +1750,7 @@ CaptureVideoInGPUProcessEnabled:
 CaretBrowsingEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   defaultValue: false
 
@@ -1794,6 +1804,7 @@ CompositingBordersVisible:
   webKitLegacyPreferenceKey: WebKitShowDebugBorders
   webcoreName: showDebugBorders
   webcoreOnChange: setNeedsRecalcStyleInAllFrames
+  webcoreRenderTreePageSetting: true
   inspectorOverride: true
   defaultValue: false
 
@@ -1950,6 +1961,7 @@ CookieStoreManagerEnabled:
 CoreMathMLDeprecateLegacyMathvariant:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: testable
   category: dom
   humanReadableName: "Deprecate legacy mathvariant"
@@ -1961,6 +1973,7 @@ CoreMathMLEnabled:
   status: unstable
   category: dom
   webcoreOnChange: setNeedsRecalcStyleInAllFrames
+  webcoreRenderTreePageSetting: true
   humanReadableName: "MathML Core"
   humanReadableDescription: "Disable features removed from the MathML Core spec."
   defaultValue:
@@ -2891,6 +2904,7 @@ ForceWebGLUsesLowPower:
 FormControlRefreshEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: internal
   humanReadableName: "Form control refresh for Cocoa platforms"
   humanReadableDescription: "Enable form control refresh for Cocoa platforms"
@@ -3075,6 +3089,7 @@ GraphicsContextFiltersEnabled:
 GridFormattingContextIntegrationEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: stable
   category: dom
   humanReadableName: "Next-generation grid layout integration (GFC)"
@@ -3094,6 +3109,7 @@ HDRAcceleratedApplyGainMapEnabled:
   status: stable
   category: css
   webcoreOnChange: setNeedsRelayoutAllFrames
+  webcoreRenderTreePageSetting: true
   humanReadableName: "HDR Accelerated Apply GainMap"
   humanReadableDescription: "Enable HDR Accelerated Apply GainMap"
   defaultValue: true
@@ -3456,6 +3472,7 @@ IncludeIgnoredInCoreAXTree:
 IncompleteImageBorderEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   defaultValue: false
 
@@ -3937,6 +3954,7 @@ KeyboardDismissalGestureEnabled:
 LargeImageAsyncDecodingEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   defaultValue: true
 
@@ -3956,11 +3974,13 @@ LayerBasedSVGEngineEnabled:
   humanReadableName: "Layer-based SVG Engine (LBSE)"
   humanReadableDescription: "Enable next-generation layer-based SVG Engine (LBSE)"
   webcoreOnChange: layerBasedSVGEngineEnabledChanged
+  webcoreRenderTreePageSetting: true
   defaultValue: false
 
 LayerBasedSVGEngineForceLayerCreationEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: internal
   humanReadableName: "LBSE: Force layer creation for all SVG renderers"
   humanReadableDescription: "Force the layer-based SVG Engine (LBSE) to create a RenderLayer for every SVG renderer (debugging only)"
@@ -4031,6 +4051,7 @@ LegacyLineLayoutVisualCoverageEnabled:
   humanReadableName: "Legacy line layout visual coverage"
   humanReadableDescription: "Enable legacy line layout visual coverage"
   webcoreOnChange: setNeedsRecalcStyleInAllFrames
+  webcoreRenderTreePageSetting: true
   defaultValue: false
 
 LegacyOverflowScrollingTouchEnabled:
@@ -5202,6 +5223,7 @@ PassiveWheelListenersAsDefaultOnDocument:
 PasswordEchoDuration:
   type: double
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   webKitLegacyPreferenceKey: WebKitPasswordEchoDurationPreferenceKey
   webcoreName: passwordEchoDurationInSeconds
@@ -5537,6 +5559,7 @@ PunchOutWhiteBackgroundsInDarkMode:
   type: bool
   status: embedder
   webcoreOnChange: setNeedsRecalcStyleInAllFrames
+  webcoreRenderTreePageSetting: true
   defaultValue: false
 
 PushAPIEnabled:
@@ -5978,6 +6001,7 @@ ScrollAnimatorEnabled:
 ScrollToTextFragmentEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: stable
   category: dom
   humanReadableName: "Scroll To Text Fragment"
@@ -6121,6 +6145,7 @@ SelectionHonorsOverflowScrolling:
 SelectionPaintWithoutOverlapEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: internal
   category: dom
   humanReadableName: "Selection Paint Without Overlap"
@@ -6320,6 +6345,7 @@ ShouldIgnoreMetaViewport:
 ShouldPrintBackgrounds:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   webKitLegacyPreferenceKey: WebKitShouldPrintBackgroundsPreferenceKey
   defaultValue:
@@ -6753,6 +6779,7 @@ SystemLayoutDirection:
 SystemPreviewEnabled:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: embedder
   condition: USE(SYSTEM_PREVIEW)
   defaultValue: false
@@ -6931,6 +6958,7 @@ TextRecognitionInVideosEnabled:
 TextShapingAcrossInlineBoxes:
   type: bool
   webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   status: stable
   category: css
   humanReadableName: "Text Shaping Across Inline Boxes"
@@ -7290,6 +7318,7 @@ UseSystemAppearance:
   type: bool
   status: embedder
   webcoreOnChange: useSystemAppearanceChanged
+  webcoreRenderTreePageSetting: true
   defaultValue: false
 
 UseUIProcessForBackForwardItemLoading:
@@ -7502,6 +7531,7 @@ VisualViewportEnabled:
   type: bool
   status: embedder
   webcoreOnChange: setNeedsRecalcStyleInAllFrames
+  webcoreRenderTreePageSetting: true
   defaultValue:
     default: true
     WebKitLegacy:

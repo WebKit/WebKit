@@ -3976,6 +3976,7 @@ JSSVGElementWrapperFactory.cpp
 MathMLElementFactory.cpp
 QuirkBehaviorDeclarations.cpp
 QuirksAccessors.cpp
+RenderTreePageSettings.cpp
 SVGElementFactory.cpp @cost:4
 StyleBuilderGenerated.cpp @cost:13
 StyleChangedAnimatablePropertiesGenerated.cpp @cost:6

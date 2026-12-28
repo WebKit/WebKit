@@ -81,7 +81,7 @@ PREFERENCES_FILE_NAMES = %w{ UnifiedWebPreferences.yaml WebPreferencesAdditions.
 SETTINGS_KEYS = %w{
   comment condition defaultValue disableInLockdownMode inspectorOverride refinedType
   status type webcoreExcludeFromInternalSettings webcoreGetter webcoreImplementation
-  webcoreName webcoreOnChange
+  webcoreName webcoreOnChange webcoreRenderTreePageSetting
 }
 
 def validate(path, parsed)
@@ -90,6 +90,16 @@ def validate(path, parsed)
     (options.keys - SETTINGS_KEYS).each do |key|
       puts "ERROR: #{path}: #{name}: \"#{key}\" is not a known key."
       failed = true
+    end
+    if options.key?("webcoreRenderTreePageSetting")
+      if options["webcoreRenderTreePageSetting"] != true
+        puts "ERROR: #{path}: #{name}: \"webcoreRenderTreePageSetting\" is only ever true, so leave it out instead."
+        failed = true
+      end
+      if !options["webcoreOnChange"]
+        puts "ERROR: #{path}: #{name}: \"webcoreRenderTreePageSetting\" needs a \"webcoreOnChange\" that schedules a render tree update."
+        failed = true
+      end
     end
     if options["defaultValue"].is_a?(Hash) && !(options["defaultValue"].keys & FRONTENDS).empty?
       puts "ERROR: #{path}: #{name}: \"defaultValue\" must not name frontends, these settings are WebCore only."
@@ -137,6 +147,7 @@ class Setting
   attr_accessor :getter
   attr_accessor :inspectorOverride
   attr_accessor :customImplementation
+  attr_accessor :renderTreePageSetting
 
   def initialize(name, options)
     @name = normalizeNameForWebCore(name, options)
@@ -151,6 +162,7 @@ class Setting
     @getter = options["webcoreGetter"]
     @inspectorOverride = options["inspectorOverride"]
     @customImplementation = options["webcoreImplementation"] == "custom"
+    @renderTreePageSetting = options["webcoreRenderTreePageSetting"] || false
   end
 
   def normalizeNameForWebCore(name, options)
@@ -260,6 +272,7 @@ end
 class SettingSet
   attr_accessor :settings
   attr_accessor :inspectorOverrideSettings
+  attr_accessor :renderTreePageSettings
   attr_accessor :conditions
 
   def initialize(settings)
@@ -267,6 +280,7 @@ class SettingSet
     @settings.sort! { |x, y| x.name <=> y.name }
 
     @inspectorOverrideSettings = @settings.select { |setting| setting.hasInspectorOverride? }
+    @renderTreePageSettings = @settings.select { |setting| setting.renderTreePageSetting }
 
     @conditions = []
     conditionsMap = {}

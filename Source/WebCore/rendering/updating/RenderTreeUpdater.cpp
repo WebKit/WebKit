@@ -788,48 +788,7 @@ RenderTreeDocumentState RenderTreeUpdater::documentState(const Document& documen
 
 RenderTreePageSettings RenderTreeUpdater::pageSettings(const Document& document)
 {
-    auto& settings = document.settings();
-    return {
-        .anonymousBlockGenerationDisabled = settings.anonymousBlockGenerationDisabled(),
-        .animatedImageAsyncDecodingEnabled = settings.animatedImageAsyncDecodingEnabled(),
-        .appleMailPaginationQuirkEnabled = settings.appleMailPaginationQuirkEnabled(),
-        .backgroundShouldExtendBeyondPage = settings.backgroundShouldExtendBeyondPage(),
-        .blockFormattingContextIntegrationEnabled = settings.blockFormattingContextIntegrationEnabled(),
-        .caretBrowsingEnabled = settings.caretBrowsingEnabled(),
-        .coreMathMLDeprecateLegacyMathvariant = settings.coreMathMLDeprecateLegacyMathvariant(),
-        .coreMathMLEnabled = settings.coreMathMLEnabled(),
-        .css3DTransformBackfaceVisibilityInteroperabilityEnabled = settings.css3DTransformBackfaceVisibilityInteroperabilityEnabled(),
-        .cssAlignmentBaselineOnInlineBoxesEnabled = settings.cssAlignmentBaselineOnInlineBoxesEnabled(),
-        .cssContentReplacementForBeforeAfterEnabled = settings.cssContentReplacementForBeforeAfterEnabled(),
-        .cssMarkerContentEnabled = settings.cssMarkerContentEnabled(),
-        .cssScrollAnchoringEnabled = settings.cssScrollAnchoringEnabled(),
-        .fixedBackgroundsPaintRelativeToDocument = settings.fixedBackgroundsPaintRelativeToDocument(),
-#if ENABLE(FORM_CONTROL_REFRESH)
-        .formControlRefreshEnabled = settings.formControlRefreshEnabled(),
-#endif
-        .gridFormattingContextIntegrationEnabled = settings.gridFormattingContextIntegrationEnabled(),
-        .hdrAcceleratedApplyGainMapEnabled = settings.hdrAcceleratedApplyGainMapEnabled(),
-        .imageSubsamplingEnabled = settings.imageSubsamplingEnabled(),
-        .incompleteImageBorderEnabled = settings.incompleteImageBorderEnabled(),
-        .largeImageAsyncDecodingEnabled = settings.largeImageAsyncDecodingEnabled(),
-        .layerBasedSVGEngineEnabled = settings.layerBasedSVGEngineEnabled(),
-        .layerBasedSVGEngineForceLayerCreationEnabled = settings.layerBasedSVGEngineForceLayerCreationEnabled(),
-        .legacyLineLayoutVisualCoverageEnabled = settings.legacyLineLayoutVisualCoverageEnabled(),
-        .multiLineTextMultiplierCoefficient = settings.multiLineTextMultiplierCoefficient(),
-        .oneLineTextMultiplierCoefficient = settings.oneLineTextMultiplierCoefficient(),
-        .passwordEchoDurationInSeconds = settings.passwordEchoDurationInSeconds(),
-        .punchOutWhiteBackgroundsInDarkMode = settings.punchOutWhiteBackgroundsInDarkMode(),
-        .scrollToTextFragmentEnabled = settings.scrollToTextFragmentEnabled(),
-        .selectionPaintWithoutOverlapEnabled = settings.selectionPaintWithoutOverlapEnabled(),
-        .shouldPrintBackgrounds = settings.shouldPrintBackgrounds(),
-        .showDebugBorders = settings.showDebugBorders(),
-#if USE(SYSTEM_PREVIEW)
-        .systemPreviewEnabled = settings.systemPreviewEnabled(),
-#endif
-        .textShapingAcrossInlineBoxes = settings.textShapingAcrossInlineBoxes(),
-        .useSystemAppearance = settings.useSystemAppearance(),
-        .visualViewportEnabled = settings.visualViewportEnabled(),
-    };
+    return RenderTreePageSettings::fromSettings(protect(document.settings()));
 }
 
 void RenderTreeUpdater::updateRenderViewStyle()

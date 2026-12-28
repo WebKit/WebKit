@@ -1251,6 +1251,8 @@ $(PROJECT_DIR)/Scripts/QuirkBehaviorsTemplates/QuirksAccessors.h.erb
 $(PROJECT_DIR)/Scripts/SettingsTemplates/InternalSettingsGenerated.cpp.erb
 $(PROJECT_DIR)/Scripts/SettingsTemplates/InternalSettingsGenerated.h.erb
 $(PROJECT_DIR)/Scripts/SettingsTemplates/InternalSettingsGenerated.idl.erb
+$(PROJECT_DIR)/Scripts/SettingsTemplates/RenderTreePageSettings.cpp.erb
+$(PROJECT_DIR)/Scripts/SettingsTemplates/RenderTreePageSettings.h.erb
 $(PROJECT_DIR)/Scripts/SettingsTemplates/Settings.cpp.erb
 $(PROJECT_DIR)/Scripts/SettingsTemplates/Settings.h.erb
 $(PROJECT_DIR)/Scripts/generate-log-declarations.py

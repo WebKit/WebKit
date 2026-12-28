@@ -2651,6 +2651,8 @@ GENERATE_SETTINGS = \
     InternalSettingsGenerated.cpp \
     InternalSettingsGenerated.idl \
     InternalSettingsGenerated.h \
+    RenderTreePageSettings.cpp \
+    RenderTreePageSettings.h \
     Settings.cpp \
     Settings.h \
 #
