@@ -1,0 +1,23 @@
+
+
+PASS [Element] ariaActionsElements is null by default
+PASS [Element] IDL setter exposes elements via the getter, in order
+PASS [Element] Setting to null clears the IDL reflection
+PASS [Element] ariaActionsElements distinguishes [] from null
+PASS [Element] FrozenArray identity is preserved across reads until reassignment
+PASS [ElementInternals] ariaActionsElements is null by default
+PASS [ElementInternals] IDL setter exposes elements via the getter, in order
+PASS [ElementInternals] Setting to null clears the IDL reflection
+PASS [ElementInternals] ariaActionsElements distinguishes [] from null
+PASS [ElementInternals] FrozenArray identity is preserved across reads until reassignment
+PASS [Element] Content attribute with resolvable IDREFs reflects to those elements
+PASS [Element] Unresolvable IDREFs reflect to an empty list
+PASS [Element] IDL setter writes empty string to the aria-actions content attribute
+PASS [Element] Setting to [] writes empty string to the content attribute
+PASS [Element] Setting ariaActionsElements to null removes the aria-actions content attribute
+FAIL [Element] Removing the aria-actions content attribute preserves IDL-set elements assert_array_equals: IDL-set elements survive content-attribute removal value is null, expected array
+PASS [Element] Disconnecting a target hides it; reconnecting restores it
+PASS [Element] IDL setter takes precedence over the content attribute value
+PASS [Element] Cross-shadow-tree targets are filtered out
+PASS [Element] Same-shadow-tree targets are reflected
+

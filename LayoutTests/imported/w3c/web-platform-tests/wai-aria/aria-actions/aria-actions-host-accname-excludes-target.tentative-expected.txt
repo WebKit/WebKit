@@ -1,0 +1,20 @@
+Save document Edit
+Save Edit Help End
+Save Edit
+Save Edit
+Save Help End
+Document Edit
+
+FAIL aria-actions: exclude a rendered child node matching an IDREF assert_equals: <button class="ex" aria-actions="edit-doc" data-testname="aria-actions: exclude a rendered child node matching an IDREF" data-expectedlabel="Save document">
+  Save document
+  <span id="edit-doc">Edit</span>
+</button> expected "Save document" but got "Save document Edit"
+FAIL aria-actions: exclude a referenced child button but retain an unreferenced child button assert_equals: <div role="menuitem" tabindex="0" aria-actions="native-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude a referenced child button but retain an unreferenced child button">
+    Save <button id="native-edit">Edit</button> <button>Help</button> End
+  </div> expected "Save Help End" but got "Save End"
+PASS aria-actions: preserve the root node's literal aria-label
+PASS aria-actions: preserve an unrelated explicit label
+FAIL aria-actions: an external action does not alter unrelated content assert_equals: <div role="menuitem" tabindex="0" aria-actions="external-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: an external action does not alter unrelated content">
+    Save <button>Help</button> End
+  </div> expected "Save Help End" but got "Save End"
+

@@ -1,0 +1,7 @@
+
+FAIL aria-actions: adding and removing the attribute updates the root node's name from content assert_equals: no attribute expected "Save Edit Help End" but got "Save End"
+FAIL aria-actions: replacing the IDREF list changes which referenced node is excluded assert_equals: initial target expected "Save Help End" but got "Save End"
+FAIL aria-actions: changing a referenced node's ID updates the root node's name from content assert_equals: matching ID expected "Save Help End" but got "Save End"
+FAIL aria-actions: inserting a referenced descendant leaves the root node's name from content unchanged assert_equals: unresolved target expected "Save Help End" but got "Save End"
+FAIL aria-actions: unreferenced text updates the root node's name while excluded text updates only the referenced node's name assert_equals: initial name expected "Save Help End" but got "Save End"
+
