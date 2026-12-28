@@ -1898,8 +1898,8 @@ void AccessibilityUIElementMac::scrollToGlobalPoint(int x, int y)
 {
     NSPoint point = NSMakePoint(x, y);
     BEGIN_AX_OBJC_EXCEPTIONS
-    s_controller->executeOnAXThread([point, this] {
-        [m_element _accessibilityScrollToGlobalPoint:point];
+    s_controller->executeOnAXThread([point, element = m_element] {
+        [element.get() _accessibilityScrollToGlobalPoint:point];
     });
     END_AX_OBJC_EXCEPTIONS
 }
@@ -1908,8 +1908,8 @@ void AccessibilityUIElementMac::scrollToMakeVisibleWithSubFocus(int x, int y, in
 {
     NSRect rect = NSMakeRect(x, y, width, height);
     BEGIN_AX_OBJC_EXCEPTIONS
-    s_controller->executeOnAXThread([rect, this] {
-        [m_element _accessibilityScrollToMakeVisibleWithSubFocus:rect];
+    s_controller->executeOnAXThread([rect, element = m_element] {
+        [element.get() _accessibilityScrollToMakeVisibleWithSubFocus:rect];
     });
     END_AX_OBJC_EXCEPTIONS
 }
@@ -3290,8 +3290,8 @@ bool AccessibilityUIElementMac::performAction(NSString *actionName) const
             [m_element accessibilityPerformAction:actionName];
         });
     } else {
-        s_controller->executeOnAXThread([actionName, this] {
-            [m_element accessibilityPerformAction:actionName];
+        s_controller->executeOnAXThread([actionName = RetainPtr { actionName }, element = m_element] {
+            [element.get() accessibilityPerformAction:actionName.get()];
         });
     }
     END_AX_OBJC_EXCEPTIONS
