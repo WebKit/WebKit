@@ -874,6 +874,7 @@ Ref<MediaTimePromise> AudioVideoRendererAVFObjC::prepareToSeek(const MediaTime& 
         properties.hasAudibleSample = false;
         properties.readyToRequestAudioData = false;
     }
+    updateAllRenderersHaveAvailableSamples();
     removeBlockedSamples();
 
     setTimeFloor(seekTime);

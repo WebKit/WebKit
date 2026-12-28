@@ -327,6 +327,39 @@ TEST_F(AudioVideoRendererAVFObjCSeekTest, ShortBackwardSeekReportsRequestedTime)
     EXPECT_EQ(*reportedTime, seekTime);
 }
 
+TEST_F(AudioVideoRendererAVFObjCSeekTest, BackToBackSeekDoesNotShortCircuitAfterClearingAudioReadiness)
+{
+    ASSERT_TRUE(audioTrackId.has_value());
+    enqueueAudioSample();
+    EXPECT_TRUE(renderer->isReadyForMoreSamples(*audioTrackId));
+
+    // Seek far enough from zero to take the slow path, which clears hasAudibleSample and
+    // readyToRequestAudioData and moves the synchronizer synchronously.
+    auto firstSeekTime = MediaTime(100, 1000);
+    auto firstReportedTime = seekAndWaitForReportedTime(firstSeekTime);
+    ASSERT_TRUE(firstReportedTime.has_value());
+    ASSERT_TRUE(firstReportedTime->isIndefinite());
+    ASSERT_TRUE(renderer->seeking());
+    EXPECT_FALSE(renderer->isReadyForMoreSamples(*audioTrackId));
+
+    // Let the synchronizer's time-jumped observer clear m_isSynchronizerSeeking without
+    // flushing the audio track, matching a second micro-seek superseding an in-flight seek
+    // before flushTrack() runs.
+    Util::runFor(0.1_s);
+
+    // A follow-up seek within 1ms must not take the fast path: readyToRequestAudioData was
+    // cleared by the first seek and has not been restored by a flush.
+    auto secondSeekTime = firstSeekTime + MediaTime(1, 2000);
+    auto secondReportedTime = seekAndWaitForReportedTime(secondSeekTime);
+    ASSERT_TRUE(secondReportedTime.has_value());
+    EXPECT_TRUE(secondReportedTime->isIndefinite());
+    EXPECT_TRUE(renderer->seeking());
+
+    // Flushing the audio track restores readiness.
+    renderer->flushTrack(*audioTrackId);
+    EXPECT_TRUE(renderer->isReadyForMoreSamples(*audioTrackId));
+}
+
 } // namespace TestWebKitAPI
 
 #endif // USE(AVFOUNDATION)
