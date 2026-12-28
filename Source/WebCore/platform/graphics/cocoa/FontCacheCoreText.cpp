@@ -223,9 +223,9 @@ SynthesisPair computeNecessarySynthesis(CTFontRef font, const FontDescription& f
     if (isPlatformFont)
         return SynthesisPair(false, false);
 
-    bool needsSyntheticBold = fontDescription.hasAutoFontSynthesisWeight()
+    bool needsSyntheticBold = fontDescription.allowsSyntheticBold()
         && !synthesisOptions.contains(FontLookupOptions::DisallowBoldSynthesis);
-    bool needsSyntheticOblique = fontDescription.allowsItalicOrObliqueFontSynthesisStyle() && !synthesisOptions.contains(FontLookupOptions::DisallowObliqueSynthesis);
+    bool needsSyntheticOblique = fontDescription.allowsSyntheticOblique() && !synthesisOptions.contains(FontLookupOptions::DisallowObliqueSynthesis);
 
     if (!needsSyntheticBold && !needsSyntheticOblique)
         return SynthesisPair(false, false);

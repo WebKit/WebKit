@@ -71,16 +71,8 @@ public:
     FontWidthVariant widthVariant() const { return static_cast<FontWidthVariant>(m_widthVariant); }
     const FontFeatureSettings& features() const LIFETIME_BOUND { return m_features; }
     const FontVariationSettings& variationSettings() const LIFETIME_BOUND { return m_variationSettings; }
-    FontSynthesisLonghandValue fontSynthesisWeight() const { return static_cast<FontSynthesisLonghandValue>(m_fontSynthesisWeight); }
-    FontSynthesisStyleLonghandValue fontSynthesisStyle() const { return static_cast<FontSynthesisStyleLonghandValue>(m_fontSynthesisStyle); }
-    bool hasAutoFontSynthesisWeight() const { return fontSynthesisWeight() == FontSynthesisLonghandValue::Auto; }
-    bool allowsItalicOrObliqueFontSynthesisStyle() const
-    {
-        auto synthesisStyle = fontSynthesisStyle();
-        if (synthesisStyle == FontSynthesisStyleLonghandValue::None)
-            return false;
-        return !(synthesisStyle == FontSynthesisStyleLonghandValue::ObliqueOnly && m_fontSelectionRequest.slopeAxis == FontStyleAxis::ital);
-    }
+    bool allowsSyntheticBold() const { return m_allowsSyntheticBold; }
+    bool allowsSyntheticOblique() const { return m_allowsSyntheticOblique; }
     ResolvedOpticalSizing resolvedOpticalSizing() const { return static_cast<ResolvedOpticalSizing>(m_resolvedOpticalSizing); }
     FontStyleAxis fontStyleAxis() const { return m_fontSelectionRequest.slopeAxis; }
     AllowUserInstalledFonts shouldAllowUserInstalledFonts() const { return static_cast<AllowUserInstalledFonts>(m_shouldAllowUserInstalledFonts); }
@@ -96,8 +88,8 @@ public:
     void setUsedLocale(const AtomString& locale) { m_usedLocale = locale; }
     void setFeatures(FontFeatureSettings&& features) { m_features = WTF::move(features); }
     void setVariationSettings(FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
-    void setFontSynthesisWeight(FontSynthesisLonghandValue value) { m_fontSynthesisWeight =  std::to_underlying(value); }
-    void setFontSynthesisStyle(FontSynthesisStyleLonghandValue value) { m_fontSynthesisStyle = std::to_underlying(value); }
+    void setAllowsSyntheticBold(bool allows) { m_allowsSyntheticBold = allows; }
+    void setAllowsSyntheticOblique(bool allows) { m_allowsSyntheticOblique = allows; }
     void setResolvedOpticalSizing(ResolvedOpticalSizing type) { m_resolvedOpticalSizing = std::to_underlying(type); }
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts shouldAllowUserInstalledFonts) { m_shouldAllowUserInstalledFonts = std::to_underlying(shouldAllowUserInstalledFonts); }
     void setFontPalette(const FontPalette& fontPalette) { m_fontPalette = fontPalette; }
@@ -120,8 +112,8 @@ private:
 
     PREFERRED_TYPE(FontOrientation) unsigned m_orientation : 1; // Whether the font is rendering on a horizontal line or a vertical line.
     PREFERRED_TYPE(FontWidthVariant) unsigned m_widthVariant : 2;
-    PREFERRED_TYPE(FontSynthesisLonghandValue) unsigned m_fontSynthesisWeight : 1;
-    PREFERRED_TYPE(FontSynthesisStyleLonghandValue) unsigned m_fontSynthesisStyle : 2;
+    PREFERRED_TYPE(bool) unsigned m_allowsSyntheticBold : 1;
+    PREFERRED_TYPE(bool) unsigned m_allowsSyntheticOblique : 1;
     PREFERRED_TYPE(ResolvedOpticalSizing) unsigned m_resolvedOpticalSizing : 2;
     PREFERRED_TYPE(AllowUserInstalledFonts) unsigned m_shouldAllowUserInstalledFonts : 1; // If this description is allowed to match a user-installed font
 };

@@ -38,8 +38,8 @@ FontDescription::FontDescription()
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
     , m_orientation(std::to_underlying(FontOrientation::Horizontal))
     , m_widthVariant(std::to_underlying(FontWidthVariant::RegularWidth))
-    , m_fontSynthesisWeight(std::to_underlying(FontSynthesisLonghandValue::Auto))
-    , m_fontSynthesisStyle(std::to_underlying(FontSynthesisStyleLonghandValue::Auto))
+    , m_allowsSyntheticBold(true)
+    , m_allowsSyntheticOblique(true)
     , m_resolvedOpticalSizing(std::to_underlying(ResolvedOpticalSizing::JustVariation))
     , m_shouldAllowUserInstalledFonts(std::to_underlying(AllowUserInstalledFonts::No))
 {

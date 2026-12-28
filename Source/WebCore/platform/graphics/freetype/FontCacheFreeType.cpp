@@ -100,7 +100,7 @@ static void getFontPropertiesFromPattern(FcPattern* pattern, const FontDescripti
         fixedWidth = true;
 
     syntheticBold = false;
-    bool allowSyntheticBold = fontDescription.hasAutoFontSynthesisWeight()
+    bool allowSyntheticBold = fontDescription.allowsSyntheticBold()
         && !options.contains(FontLookupOptions::DisallowBoldSynthesis);
     if (allowSyntheticBold && isFontWeightBold(fontDescription.weight())) {
         // The FC_EMBOLDEN property instructs us to fake the boldness of the font.
@@ -117,7 +117,7 @@ static void getFontPropertiesFromPattern(FcPattern* pattern, const FontDescripti
     // We requested an italic font, but Fontconfig gave us one that was neither oblique nor italic.
     syntheticOblique = false;
     int actualFontSlant;
-    bool allowSyntheticOblique = fontDescription.allowsItalicOrObliqueFontSynthesisStyle()
+    bool allowSyntheticOblique = fontDescription.allowsSyntheticOblique()
         && !options.contains(FontLookupOptions::DisallowObliqueSynthesis);
     if (allowSyntheticOblique && fontDescription.fontStyleSlope()
         && FcPatternGetInteger(pattern, FC_SLANT, 0, &actualFontSlant) == FcResultMatch) {

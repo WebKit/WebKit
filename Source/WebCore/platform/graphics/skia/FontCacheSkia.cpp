@@ -115,9 +115,9 @@ static std::pair<bool, bool> computeSynthesisProperties(const SkTypeface& typefa
     if (FontPlatformData::skiaTypefaceHasAnySupportedColorTable(typeface))
         return { false, false };
 
-    bool allowsSyntheticBold = fontDescription.hasAutoFontSynthesisWeight() && !synthesisOptions.contains(FontLookupOptions::DisallowBoldSynthesis);
+    bool allowsSyntheticBold = fontDescription.allowsSyntheticBold() && !synthesisOptions.contains(FontLookupOptions::DisallowBoldSynthesis);
     bool syntheticBold = allowsSyntheticBold && isFontWeightBold(fontDescription.weight()) && !typeface.isBold();
-    bool allowsSyntheticOblique = fontDescription.allowsItalicOrObliqueFontSynthesisStyle() && !synthesisOptions.contains(FontLookupOptions::DisallowObliqueSynthesis);
+    bool allowsSyntheticOblique = fontDescription.allowsSyntheticOblique() && !synthesisOptions.contains(FontLookupOptions::DisallowObliqueSynthesis);
     bool syntheticOblique = allowsSyntheticOblique && isItalic(fontDescription.fontStyleSlope()) && !typeface.isItalic();
     return { syntheticBold, syntheticOblique };
 }

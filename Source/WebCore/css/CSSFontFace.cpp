@@ -815,7 +815,7 @@ static FontStyleAxis resolveSlopeAxis(const FontDescription& fontDescription, co
     auto axis = fontDescription.fontStyleAxis();
     if (axis != FontStyleAxis::ital || capabilities.faceAxis != FontStyleAxis::slnt)
         return axis;
-    bool willSynthesizeOblique = fontDescription.allowsItalicOrObliqueFontSynthesisStyle()
+    bool willSynthesizeOblique = fontDescription.allowsSyntheticOblique()
         && capabilities.slope && !isItalic(capabilities.slope->maximum);
     return willSynthesizeOblique ? axis : FontStyleAxis::slnt;
 }
@@ -839,14 +839,14 @@ static FontAxisValues resolveAxisValues(const FontDescription& fontDescription, 
 // Without an explicit descriptor (auto), a variable font's own axis provides the style, so only synthesize it for fonts without one.
 static FontSynthesis resolveSyntheticBold(const FontDescription& fontDescription, const FontSelectionSpecifiedCapabilities& capabilities)
 {
-    if (!fontDescription.hasAutoFontSynthesisWeight() || !isFontWeightBold(fontDescription.weight()) || isFontWeightBold(capabilities.computeWeight().maximum))
+    if (!fontDescription.allowsSyntheticBold() || !isFontWeightBold(fontDescription.weight()) || isFontWeightBold(capabilities.computeWeight().maximum))
         return FontSynthesis::No;
     return capabilities.weight ? FontSynthesis::Yes : FontSynthesis::IfNoAxis;
 }
 
 static FontSynthesis resolveSyntheticItalic(const FontDescription& fontDescription, const FontSelectionSpecifiedCapabilities& capabilities)
 {
-    if (!fontDescription.allowsItalicOrObliqueFontSynthesisStyle() || !isItalic(fontDescription.fontStyleSlope()) || isItalic(capabilities.computeSlope().maximum))
+    if (!fontDescription.allowsSyntheticOblique() || !isItalic(fontDescription.fontStyleSlope()) || isItalic(capabilities.computeSlope().maximum))
         return FontSynthesis::No;
     return capabilities.slope ? FontSynthesis::Yes : FontSynthesis::IfNoAxis;
 }

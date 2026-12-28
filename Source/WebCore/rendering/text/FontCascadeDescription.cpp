@@ -174,6 +174,20 @@ static ResolvedOpticalSizing resolveOpticalSizing(const FontCascadeDescription& 
     return ResolvedOpticalSizing::JustVariation;
 }
 
+static bool allowsSyntheticOblique(const FontCascadeDescription& description)
+{
+    switch (description.fontSynthesisStyle()) {
+    case FontSynthesisStyleLonghandValue::None:
+        return false;
+    case FontSynthesisStyleLonghandValue::Auto:
+        return true;
+    case FontSynthesisStyleLonghandValue::ObliqueOnly:
+        return description.fontStyleAxis() != FontStyleAxis::ital;
+    }
+    ASSERT_NOT_REACHED();
+    return true;
+}
+
 FontDescription resolveFontDescription(const FontCascadeDescription& description)
 {
     FontDescription result;
@@ -184,8 +198,8 @@ FontDescription resolveFontDescription(const FontCascadeDescription& description
     result.setUsedLocale(description.usedLocale());
     result.setFeatures(resolveFontFeatures(description));
     result.setVariationSettings(FontVariationSettings { description.variationSettings() });
-    result.setFontSynthesisWeight(description.fontSynthesisWeight());
-    result.setFontSynthesisStyle(description.fontSynthesisStyle());
+    result.setAllowsSyntheticBold(description.hasAutoFontSynthesisWeight());
+    result.setAllowsSyntheticOblique(allowsSyntheticOblique(description));
     result.setResolvedOpticalSizing(resolveOpticalSizing(description));
     result.setShouldAllowUserInstalledFonts(description.shouldAllowUserInstalledFonts());
     result.setFontPalette(description.fontPalette());
