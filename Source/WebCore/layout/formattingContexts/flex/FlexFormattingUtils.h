@@ -104,6 +104,7 @@ public:
     bool participatesInBaselineAlignment(const FlexLayoutItem&) const;
     // CSS Flexbox 9.9.2
     static bool maximumContentSizeNeedsFlexLines(const FlexLayoutConstraints&, std::span<const CheckedRef<RenderBox>> flexItems);
+    static std::optional<LayoutUnit> availableMainSpace(const FlexLayoutConstraints&);
     // Whether the container will stretch the item along containingAxis (RenderBlock::willStretchItem for flex).
     static bool willStretchFlexItem(const RenderFlexibleBox&, const RenderBox& flexItem, LogicalBoxAxis containingAxis, StretchingMode);
     static bool hasStretchedFlexItemWithAspectRatio(const RenderFlexibleBox&);

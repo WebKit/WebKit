@@ -75,6 +75,7 @@ void FlexLayout::prepareOutOfFlowBoxForPositionedLayout(RenderBox& outOfFlowBox)
 FlexLayoutConstraints FlexLayout::flexLayoutConstraints() const
 {
     FlexFormattingUtils utils { flexBox() };
+    auto innerMainSizes = this->innerMainSizes();
     return {
         .style = flexBox().style(),
         .minimumLineCount = FlexFormattingUtils::minimumLineCount(flexBox()),
@@ -89,7 +90,9 @@ FlexLayoutConstraints FlexLayout::flexLayoutConstraints() const
         .flowAwareBorderAndPaddingStart = utils.flowAwareBorderAndPaddingStart(),
         .flowAwareBorderAndPaddingEnd = utils.flowAwareBorderAndPaddingEnd(),
         .flowAwareBorderAndPaddingBefore = utils.flowAwareBorderAndPaddingBefore(),
-        .mainAxisAvailableSpace = mainAxisAvailableSpace(),
+        .definiteInnerMainSize = innerMainSizes.definite,
+        .maxInnerMainSize = innerMainSizes.max,
+        .minInnerMainSize = innerMainSizes.min,
         .mainAxisBorderBoxExtent = utils.mainAxisExtent(),
         .crossAxisSizeForLengthResolution = flexBox().contentBoxLogicalWidth(),
         .mainAxisScrollbarExtent = utils.mainAxisScrollbarExtent(),
@@ -97,26 +100,43 @@ FlexLayoutConstraints FlexLayout::flexLayoutConstraints() const
     };
 }
 
-LayoutUnit FlexLayout::mainAxisAvailableSpace() const
+FlexLayout::InnerMainSizes FlexLayout::innerMainSizes() const
 {
-    if (!FlexFormattingUtils::isColumnFlow(flexBox()))
-        return flexBox().contentBoxLogicalWidth();
+    CheckedRef style = flexBox().style();
+    if (!FlexFormattingUtils::isColumnFlow(flexBox())) {
+        // The width is computed before the items are laid out, so it is always definite. Max and min widths that depend on
+        // the content (the intrinsic sizing keywords) don't resolve here.
+        InnerMainSizes sizes { flexBox().contentBoxLogicalWidth(), { }, { } };
+        auto availableLogicalWidth = flexBox().containingBlockLogicalWidthForContent();
+        CheckedRef containingBlock = *flexBox().containingBlock();
+        auto borderPaddingAndScrollbar = flexBox().borderAndPaddingLogicalWidth() + flexBox().scrollbarLogicalWidth();
+        if (auto& logicalMaxWidth = style->logicalMaxWidth(); !logicalMaxWidth.isNone() && !logicalMaxWidth.isIntrinsic())
+            sizes.max = std::max(0_lu, flexBox().computeLogicalWidthUsing(logicalMaxWidth, availableLogicalWidth, containingBlock) - borderPaddingAndScrollbar);
+        if (auto& logicalMinWidth = style->logicalMinWidth(); !logicalMinWidth.isAuto() && !logicalMinWidth.isIntrinsic())
+            sizes.min = std::max(0_lu, flexBox().computeLogicalWidthUsing(logicalMinWidth, availableLogicalWidth, containingBlock) - borderPaddingAndScrollbar);
+        return sizes;
+    }
 
-    auto logicalHeightIgnoringFlexBasisOverride = [&] {
-        // The flex-basis override is for the parent flex's sizing of this item,
-        // not for this container's own wrapping decisions. Temporarily clear it
-        // so computeLogicalHeight sees the specified height.
-        auto override = flexBox().overridingLogicalHeightForFlexBasisComputation();
-        if (!override)
-            return flexBox().computeLogicalHeight(LayoutUnit::max(), flexBox().logicalTop()).extent;
-
+    // The flex-basis override is for the parent flex's sizing of this item,
+    // not for this container's own wrapping decisions. Temporarily clear it
+    // so the specified height is used.
+    auto override = flexBox().overridingLogicalHeightForFlexBasisComputation();
+    if (override)
         flexBox().clearOverridingLogicalHeightForFlexBasisComputation();
-        auto computedValues = flexBox().computeLogicalHeight(LayoutUnit::max(), flexBox().logicalTop());
+
+    InnerMainSizes sizes;
+    sizes.definite = flexBox().availableLogicalHeightForPercentageComputation();
+    auto borderPaddingAndScrollbar = flexBox().borderAndPaddingLogicalHeight() + flexBox().scrollbarLogicalHeight();
+    if (auto maxLogicalHeight = flexBox().computeLogicalHeightUsing(style->logicalMaxHeight(), { }))
+        sizes.max = std::max(0_lu, *maxLogicalHeight - borderPaddingAndScrollbar);
+    // The quirks that make the html and body elements fill the viewport (or the printed page) win over max-height too.
+    auto minLogicalHeight = flexBox().computeLogicalHeightUsing(style->logicalMinHeight(), { }).value_or(0_lu);
+    minLogicalHeight = flexBox().logicalHeightWithViewportFillQuirks(minLogicalHeight, style->logicalHeight());
+    sizes.min = std::max(0_lu, minLogicalHeight - borderPaddingAndScrollbar);
+
+    if (override)
         flexBox().setOverridingBorderBoxLogicalHeightForFlexBasisComputation(*override);
-        return computedValues.extent;
-    };
-    auto logicalHeight = logicalHeightIgnoringFlexBasisOverride();
-    return logicalHeight == LayoutUnit::max() ? logicalHeight : std::max(0_lu, logicalHeight - (flexBox().borderAndPaddingLogicalHeight() + flexBox().scrollbarLogicalHeight()));
+    return sizes;
 }
 
 FlexLayoutItems FlexLayout::buildFlexLayoutItems(RelayoutChildren relayoutChildren, const FlexLayoutConstraints& constraints)

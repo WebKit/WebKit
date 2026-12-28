@@ -1,0 +1,23 @@
+<!doctype quirks>
+<title>In quirks mode, a column flex container body fills the viewport past its max height and its items wrap at the viewport height</title>
+<link rel="match" href="quirks-body-column-wrap-max-height-expected.html">
+<style>
+body {
+    display: flex;
+    flex-direction: column;
+    flex-wrap: wrap;
+    max-height: 100px;
+    margin: 0;
+}
+
+.item {
+    width: 100px;
+    height: 100px;
+    flex-shrink: 0;
+    background: green;
+}
+</style>
+<div class="item"></div>
+<div class="item"></div>
+<div class="item"></div>
+<div class="item"></div>

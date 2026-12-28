@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/LayoutUnit.h>
+#include <optional>
 #include <span>
 #include <wtf/Vector.h>
 
@@ -37,7 +38,7 @@ WEBCORE_EXPORT Vector<size_t> greedyLineBreaks(std::span<const LayoutUnit> itemM
 
 // balancedLineBreaks instead minimizes the sum of squared free space across all lines, per
 // https://drafts.csswg.org/css-flexbox-2/#algo-balance. The result has at least flexLineCount
-// lines, unless there are fewer items than that.
-WEBCORE_EXPORT Vector<size_t> balancedLineBreaks(std::span<const LayoutUnit> itemMainAxisSizes, LayoutUnit mainAxisAvailableSpace, LayoutUnit gapBetweenItems, size_t flexLineCount);
+// lines, unless there are fewer items than that. Without mainAxisAvailableSpace, nothing limits a line.
+WEBCORE_EXPORT Vector<size_t> balancedLineBreaks(std::span<const LayoutUnit> itemMainAxisSizes, std::optional<LayoutUnit> mainAxisAvailableSpace, LayoutUnit gapBetweenItems, size_t flexLineCount);
 
 } // namespace WebCore

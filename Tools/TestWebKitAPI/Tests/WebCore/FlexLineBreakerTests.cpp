@@ -93,7 +93,7 @@ TEST(WebCoreFlexLineBreaker, AnItemWiderThanTheLineGetsALineToItself)
 TEST(WebCoreFlexLineBreaker, IndefiniteAvailableSpaceStillHonorsTheMinimumLineCount)
 {
     auto sizes = itemSizes({ 64, 64, 64, 64, 64, 64, 64, 64 });
-    expectLineBreaks(WebCore::balancedLineBreaks(sizes.span(), LayoutUnit::max(), LayoutUnit(0), 5), { 2, 4, 6, 7, 8 });
+    expectLineBreaks(WebCore::balancedLineBreaks(sizes.span(), { }, LayoutUnit(0), 5), { 2, 4, 6, 7, 8 });
 }
 
 } // namespace TestWebKitAPI

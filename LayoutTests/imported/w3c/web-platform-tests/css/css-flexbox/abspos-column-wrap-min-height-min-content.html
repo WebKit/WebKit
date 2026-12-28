@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<title>CSS Flexbox: an absolutely positioned column flex container with min-height: min-content wraps its items at its max height</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#algo-line-break">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=337612">
+<link rel="match" href="abspos-column-wrap-min-height-min-content-ref.html">
+<meta name="assert" content="
+    The items of an absolutely positioned column flex container with an auto height wrap at its max height, and its
+    min-content min height doesn't stop them from wrapping.">
+
+<style>
+.containing-block {
+  position: relative;
+}
+.flex {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  max-height: 100px;
+  min-height: min-content;
+}
+.flex > div {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall.</p>
+<div class="containing-block">
+  <div class="flex">
+    <div></div>
+    <div></div>
+    <div></div>
+    <div></div>
+  </div>
+</div>

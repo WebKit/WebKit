@@ -90,7 +90,12 @@ private:
     void buildFlexItemList();
     FlexLayoutItems buildFlexLayoutItems(RelayoutChildren, const FlexLayoutConstraints&);
     FlexLayoutConstraints flexLayoutConstraints() const;
-    LayoutUnit mainAxisAvailableSpace() const;
+    struct InnerMainSizes {
+        std::optional<LayoutUnit> definite;
+        std::optional<LayoutUnit> max;
+        LayoutUnit min;
+    };
+    InnerMainSizes innerMainSizes() const;
     void prepareOutOfFlowBoxForPositionedLayout(RenderBox&);
     CheckedPtr<const RenderBox> flexItemForFirstBaseline() const;
     CheckedPtr<const RenderBox> flexItemForLastBaseline() const;

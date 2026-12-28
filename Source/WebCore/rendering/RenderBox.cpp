@@ -3006,9 +3006,7 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         if (auto heightFromFormattingContext = usedLogicalHeightFromContext())
             return *heightFromFormattingContext;
 
-        // Callers passing LayoutUnit::max() for logicalHeight means an indefinite height, so
-        // translate this to a nullopt intrinsic height for further logical height computations.
-        auto intrinsicHeight = logicalHeight != LayoutUnit::max() ? std::make_optional(logicalHeight) : std::nullopt;
+        std::optional<LayoutUnit> intrinsicHeight = logicalHeight;
         if (shouldComputeLogicalHeightFromAspectRatio()) {
             if (intrinsicHeight && style().boxSizing() == BoxSizing::ContentBox)
                 *intrinsicHeight -= RenderBox::borderBefore() + RenderBox::paddingBefore() + RenderBox::borderAfter() + RenderBox::paddingAfter();
@@ -3045,25 +3043,32 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
     // is specified. When we're printing, we also need this quirk if the body or root has a percentage 
     // height since we don't set a height in RenderView when we're printing. So without this quirk, the 
     // height has nothing to be a percentage of, and it ends up being 0. That is bad.
+    computedValues.extent = logicalHeightWithViewportFillQuirks(computedValues.extent, computedLogicalHeight);
+    return computedValues;
+}
+
+LayoutUnit RenderBox::logicalHeightWithViewportFillQuirks(LayoutUnit logicalHeight, const Style::PreferredSize& computedLogicalHeight) const
+{
     auto paginatedContentNeedsBaseHeight = [&] {
         if (!documentState().printing || !computedLogicalHeight.isPercentOrCalculated() || isInline())
             return false;
         if (isDocumentElementRenderer())
             return true;
         auto* documentElementRenderer = document().documentElement()->renderer();
-        return isBody() && parent.ptr() == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
+        return isBody() && parent() == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
     };
-    if (stretchesToViewport() || paginatedContentNeedsBaseHeight()) {
-        auto margins = collapsedMarginBefore() + collapsedMarginAfter();
-        auto visibleHeight = protect(view())->pageOrViewLogicalHeight();
-        if (isDocumentElementRenderer())
-            computedValues.extent = std::max(computedValues.extent, visibleHeight - margins);
-        else if (CheckedPtr parentBox = dynamicDowncast<RenderBox>(parent)) {
-            auto marginsBordersPadding = margins + parentBox->marginBefore(parentBox->writingMode()) + parentBox->marginAfter(parentBox->writingMode()) + parentBox->borderAndPaddingLogicalHeight();
-            computedValues.extent = std::max(computedValues.extent, visibleHeight - marginsBordersPadding);
-        }
+    if (!stretchesToViewport() && !paginatedContentNeedsBaseHeight())
+        return logicalHeight;
+
+    auto margins = collapsedMarginBefore() + collapsedMarginAfter();
+    auto visibleHeight = protect(view())->pageOrViewLogicalHeight();
+    if (isDocumentElementRenderer())
+        return std::max(logicalHeight, visibleHeight - margins);
+    if (CheckedPtr parentBox = dynamicDowncast<RenderBox>(parent())) {
+        auto marginsBordersPadding = margins + parentBox->marginBefore(parentBox->writingMode()) + parentBox->marginAfter(parentBox->writingMode()) + parentBox->borderAndPaddingLogicalHeight();
+        return std::max(logicalHeight, visibleHeight - marginsBordersPadding);
     }
-    return computedValues;
+    return logicalHeight;
 }
 
 LayoutUnit RenderBox::computeIntrinsicLogicalHeight()
@@ -3514,6 +3519,17 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computePercenta
     if (isFlexItem() && view().frameView().layoutContext().isPercentHeightResolveDisabledFor(*this))
         return { };
 
+    // "If the element is absolutely positioned, the containing block is formed by the padding edge of the ancestor",
+    // which is definite even when the ancestor's height depends on its content.
+    // https://www.w3.org/TR/CSS21/visudet.html#containing-block-details
+    if (isOutOfFlowPositioned() && !isRenderFragmentedFlow()) {
+        PositionedLayoutConstraints blockConstraints(*this, LogicalBoxAxis::Block);
+        if constexpr (Style::IsPercentage<SizeType>)
+            return Style::evaluate<LayoutUnit>(logicalHeight, blockConstraints.containingSize());
+        else
+            return Style::evaluate<LayoutUnit>(logicalHeight, blockConstraints.containingSize(), style().usedZoomForLength());
+    }
+
     auto isOrthogonal = isHorizontal != containingBlock->isHorizontalWritingMode();
     auto overridingAvailableSize = std::optional<LayoutUnit> { };
     if (isGridItem()) {
@@ -3561,9 +3577,9 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computePercenta
 
     auto result = [&] {
         if constexpr (Style::IsPercentage<SizeType>)
-            return Style::evaluate<LayoutUnit>(logicalHeight, *availableHeight - rootMarginBorderPaddingHeight + (isRenderTable() && isOutOfFlowPositioned() ? containingBlock->paddingBefore() + containingBlock->paddingAfter() : 0_lu));
+            return Style::evaluate<LayoutUnit>(logicalHeight, *availableHeight - rootMarginBorderPaddingHeight);
         else
-            return Style::evaluate<LayoutUnit>(logicalHeight, *availableHeight - rootMarginBorderPaddingHeight + (isRenderTable() && isOutOfFlowPositioned() ? containingBlock->paddingBefore() + containingBlock->paddingAfter() : 0_lu), style().usedZoomForLength());
+            return Style::evaluate<LayoutUnit>(logicalHeight, *availableHeight - rootMarginBorderPaddingHeight, style().usedZoomForLength());
     }();
 
     // |overridingLogicalHeight| is the maximum height made available by the

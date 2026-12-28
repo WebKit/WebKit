@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<title>CSS Flexbox: an absolutely positioned column flex container wraps its items at a percentage max height of an auto-height containing block</title>
+<link rel="help" href="https://drafts.csswg.org/css-flexbox-1/#algo-available">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visudet.html#min-max-heights">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=337612">
+<link rel="match" href="abspos-column-wrap-max-height-percentage-ref.html">
+<meta name="assert" content="
+    The percentage max height of an absolutely positioned column flex container resolves against the padding box of its
+    containing block, even when the containing block's height is auto, and the items wrap at that max height.">
+
+<style>
+.containing-block {
+  position: relative;
+  padding-bottom: 100px;
+}
+.flex {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  max-height: 100%;
+}
+.flex > div {
+  width: 50px;
+  height: 50px;
+  flex-shrink: 0;
+  background: green;
+}
+</style>
+<p>Test passes if there is a filled green square that is 100px wide and 100px tall.</p>
+<div class="containing-block">
+  <div class="flex">
+    <div></div>
+    <div></div>
+    <div></div>
+    <div></div>
+  </div>
+</div>

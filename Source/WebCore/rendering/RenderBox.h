@@ -322,6 +322,7 @@ public:
     virtual void updateLogicalWidth();
     void updateLogicalHeight();
     virtual LogicalExtentComputedValues computeLogicalHeight(LayoutUnit logicalHeight, LayoutUnit logicalTop) const;
+    LayoutUnit logicalHeightWithViewportFillQuirks(LayoutUnit logicalHeight, const Style::PreferredSize& computedLogicalHeight) const;
     void computeLogicalWidth(LogicalExtentComputedValues&) const;
 
     // Computes this box's intrinsic block-axis size (its logical height). A container

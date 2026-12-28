@@ -97,7 +97,9 @@ struct FlexLayoutConstraints {
     LayoutUnit flowAwareBorderAndPaddingStart;
     LayoutUnit flowAwareBorderAndPaddingEnd;
     LayoutUnit flowAwareBorderAndPaddingBefore;
-    LayoutUnit mainAxisAvailableSpace;
+    std::optional<LayoutUnit> definiteInnerMainSize;
+    std::optional<LayoutUnit> maxInnerMainSize;
+    LayoutUnit minInnerMainSize;
     LayoutUnit mainAxisBorderBoxExtent;
     LayoutUnit crossAxisSizeForLengthResolution;
     LayoutUnit mainAxisScrollbarExtent;

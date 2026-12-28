@@ -890,12 +890,28 @@ bool FlexFormattingUtils::participatesInBaselineAlignment(const FlexLayoutItem& 
     return participatesInBaselineAlignment(protect(flexLayoutItem.renderer).get());
 }
 
+// https://drafts.csswg.org/css-flexbox-1/#algo-available
+// "Determine the available main and cross space for the flex items. For each dimension, if that dimension of the flex
+// container's content box is a definite size, use that; [...] otherwise, subtract the flex container's margin, border,
+// and padding from the space available to the flex container in that dimension and use that value. This might result in
+// an infinite value."
+// A flex container whose main size isn't definite collects its items into lines within its max main size, which its min
+// main size wins over. Without a max main size, nothing limits the lines.
+std::optional<LayoutUnit> FlexFormattingUtils::availableMainSpace(const FlexLayoutConstraints& constraints)
+{
+    if (constraints.definiteInnerMainSize)
+        return constraints.definiteInnerMainSize;
+    if (!constraints.maxInnerMainSize)
+        return { };
+    return std::max(*constraints.maxInnerMainSize, constraints.minInnerMainSize);
+}
+
 bool FlexFormattingUtils::maximumContentSizeNeedsFlexLines(const FlexLayoutConstraints& constraints, std::span<const CheckedRef<RenderBox>> flexItems)
 {
     ASSERT(constraints.isColumnFlow && constraints.isMultiline);
     if (flexItems.size() <= 1)
         return false;
-    auto isSingleLine = constraints.mainAxisAvailableSpace == LayoutUnit::max() && constraints.minimumLineCount <= 1;
+    auto isSingleLine = !availableMainSpace(constraints) && constraints.minimumLineCount <= 1;
     return !isSingleLine || std::ranges::any_of(flexItems, [](auto& flexItem) {
         return participatesInBaselineAlignment(flexItem);
     });

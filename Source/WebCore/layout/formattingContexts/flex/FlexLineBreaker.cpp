@@ -52,12 +52,11 @@ Vector<size_t> greedyLineBreaks(std::span<const LayoutUnit> itemMainAxisSizes, L
 // L items on the fullest line and k the required line count, so quadratic in n only when one line
 // can hold most of the items. Space is O(n * k).
 // TODO: A better solution for such cases is LARSCH, which is O(n) but costs a few hundred lines.
-Vector<size_t> balancedLineBreaks(std::span<const LayoutUnit> itemMainAxisSizes, LayoutUnit mainAxisAvailableSpace, LayoutUnit gapBetweenItems, size_t flexLineCount)
+Vector<size_t> balancedLineBreaks(std::span<const LayoutUnit> itemMainAxisSizes, std::optional<LayoutUnit> mainAxisAvailableSpace, LayoutUnit gapBetweenItems, size_t flexLineCount)
 {
-    ASSERT(mainAxisAvailableSpace >= 0);
+    ASSERT(!mainAxisAvailableSpace || *mainAxisAvailableSpace >= 0);
     ASSERT(gapBetweenItems >= 0);
     auto itemCount = itemMainAxisSizes.size();
-    auto capacity = static_cast<uint64_t>(mainAxisAvailableSpace.rawValue());
 
     if (!itemCount)
         return { };
@@ -81,6 +80,9 @@ Vector<size_t> balancedLineBreaks(std::span<const LayoutUnit> itemMainAxisSizes,
         ASSERT(start < end);
         return prefixSums[end] - prefixSums[start] - gap;
     };
+
+    // When nothing limits a line, the length of all the items on one line bounds every line.
+    auto capacity = mainAxisAvailableSpace ? static_cast<uint64_t>(mainAxisAvailableSpace->rawValue()) : lineLength(0, itemCount);
 
     auto lineScore = [&](size_t start, size_t end) -> uint64_t {
         auto length = lineLength(start, end);
@@ -108,8 +110,8 @@ Vector<size_t> balancedLineBreaks(std::span<const LayoutUnit> itemMainAxisSizes,
         return start * flexLineCount + (lines - 1);
     };
 
-    // Five lines of an auto-height column flow, whose available space is LayoutUnit::max(), overflow
-    // a uint64_t sum. A real total cannot reach a quarter of UInt128, so infiniteScore stays distinct.
+    // Five lines with an available space near LayoutUnit::max() overflow a uint64_t sum. A real total
+    // cannot reach a quarter of UInt128, so infiniteScore stays distinct.
     // Not std::numeric_limits, which libstdc++ leaves unspecialized for __uint128_t under -std=c++23
     // and whose primary template would silently yield zero.
     static constexpr auto infiniteScore = ~UInt128 { 0 };
