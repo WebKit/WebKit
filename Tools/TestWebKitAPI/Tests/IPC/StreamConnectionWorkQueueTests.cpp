@@ -28,6 +28,8 @@
 #include "IPCTestUtilities.h"
 #include "StreamConnectionWorkQueue.h"
 #include "Helpers/Test.h"
+#include <wtf/MonotonicTime.h>
+#include <wtf/ThreadSafeWeakPtr.h>
 #include <wtf/Threading.h>
 #include <wtf/threads/BinarySemaphore.h>
 
@@ -171,6 +173,354 @@ TEST_F(StreamConnectionWorkQueueTest, WorkDispatchedAfterStopWithoutWorkIsDroppe
     });
     EXPECT_FALSE(didRun);
     EXPECT_TRUE(wasDestroyed);
+}
+
+static constexpr Seconds executorJobTimeout = 10_s;
+
+// A thread that still serves executors holds a reference to the work queue. Waiting keeps what it does last inside the test.
+static void waitUntilOnlyReference(IPC::StreamConnectionWorkQueue& queue)
+{
+    auto deadline = MonotonicTime::now() + executorJobTimeout;
+    while (!queue.hasOneRef() && MonotonicTime::now() < deadline)
+        Thread::yield();
+    EXPECT_TRUE(queue.hasOneRef());
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobsRunInOrderWithDispatchedWork)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    Vector<int> order;
+    queue->dispatch([&] {
+        order.append(1);
+    });
+    queue->dispatchExecutorJob([&] {
+        EXPECT_TRUE(queue->isCurrent());
+        order.append(2);
+    });
+    queue->dispatch([&] {
+        order.append(3);
+    });
+    queue->stopAndWaitForCompletion();
+    EXPECT_EQ(order, (Vector<int> { 1, 2, 3 }));
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobDispatchedAfterStopRunsOnTheSameThread)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    // Holding both threads keeps their addresses distinct if they are different threads.
+    RefPtr<Thread> threadBeforeStop;
+    queue->dispatch([&] {
+        threadBeforeStop = &Thread::currentSingleton();
+    });
+    bool didCleanUp = false;
+    queue->stopAndWaitForCompletion([&] {
+        didCleanUp = true;
+    });
+    // The stop returned although an executor is still attached.
+    EXPECT_TRUE(didCleanUp);
+
+    RefPtr<Thread> threadAfterStop;
+    BinarySemaphore didRun;
+    queue->dispatchExecutorJob([&] {
+        EXPECT_TRUE(queue->isCurrent());
+        threadAfterStop = &Thread::currentSingleton();
+        didRun.signal();
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+    EXPECT_EQ(threadBeforeStop.get(), threadAfterStop.get());
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobDispatchedByCleanupFunctionRuns)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    Vector<int> order;
+    BinarySemaphore didRun;
+    queue->dispatch([] { });
+    queue->stopAndWaitForCompletion([&] {
+        queue->dispatchExecutorJob([&] {
+            order.append(2);
+            didRun.signal();
+        });
+        order.append(1);
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+    EXPECT_EQ(order, (Vector<int> { 1, 2 }));
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, CleanupFunctionIsDestroyedBeforeStopReturnsWhileExecutorIsAttached)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    queue->dispatch([] { });
+    bool wasDestroyed = false;
+    queue->stopAndWaitForCompletion([setOnDestruction = SetOnDestruction { wasDestroyed }] { });
+    EXPECT_TRUE(wasDestroyed);
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, WorkDispatchedAfterStopIsDroppedWhileExecutorIsAttached)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    queue->dispatch([] { });
+    queue->stopAndWaitForCompletion();
+    bool didRun = false;
+    bool wasDestroyed = false;
+    queue->dispatch([&didRun, setOnDestruction = SetOnDestruction { wasDestroyed }] {
+        didRun = true;
+    });
+    EXPECT_FALSE(didRun);
+    EXPECT_TRUE(wasDestroyed);
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobRunsOnWorkQueueStoppedBeforeItStarted)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->stopAndWaitForCompletion();
+    queue->attachExecutor();
+    BinarySemaphore didRun;
+    queue->dispatchExecutorJob([&] {
+        EXPECT_TRUE(queue->isCurrent());
+        didRun.signal();
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobRunsAfterLastExecutorDetached)
+{
+    // The thread that served the executor is exiting or has exited. Either way the job runs.
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    queue->dispatch([] { });
+    queue->stopAndWaitForCompletion();
+    queue->detachExecutor();
+    BinarySemaphore didRun;
+    queue->dispatchExecutorJob([&] {
+        EXPECT_TRUE(queue->isCurrent());
+        didRun.signal();
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, WorkQueueIsDestroyedOnceLastExecutorDetaches)
+{
+    ThreadSafeWeakPtr<IPC::StreamConnectionWorkQueue> weakQueue;
+    {
+        auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+        weakQueue = queue.get();
+        queue->attachExecutor();
+        queue->dispatch([] { });
+        queue->stopAndWaitForCompletion();
+        queue->detachExecutor();
+    }
+    // The thread holds the last reference until it exits.
+    auto deadline = MonotonicTime::now() + executorJobTimeout;
+    while (weakQueue.get() && MonotonicTime::now() < deadline)
+        Thread::yield();
+    EXPECT_FALSE(weakQueue.get());
+}
+
+TEST_F(StreamConnectionWorkQueueTest, CleanupFunctionOfWorkQueueThatNeverStartedIsDestroyedBeforeStopReturns)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    bool didRun = false;
+    bool wasDestroyed = false;
+    queue->stopAndWaitForCompletion([&didRun, setOnDestruction = SetOnDestruction { wasDestroyed }] {
+        didRun = true;
+    });
+    EXPECT_FALSE(didRun);
+    EXPECT_TRUE(wasDestroyed);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobDispatchedByCleanupFunctionRunsWithoutExecutor)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    BinarySemaphore didRun;
+    queue->dispatch([] { });
+    queue->stopAndWaitForCompletion([&] {
+        queue->dispatchExecutorJob([&] {
+            EXPECT_TRUE(queue->isCurrent());
+            didRun.signal();
+        });
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobRunsAfterStopJoinedTheThread)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->dispatch([] { });
+    queue->stopAndWaitForCompletion();
+    BinarySemaphore didRun;
+    queue->dispatchExecutorJob([&] {
+        EXPECT_TRUE(queue->isCurrent());
+        didRun.signal();
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ExecutorJobRunsAfterServingThreadExited)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    queue->dispatch([] { });
+    queue->stopAndWaitForCompletion();
+    queue->detachExecutor();
+    // The serving thread drops its reference to the work queue as it exits.
+    waitUntilOnlyReference(queue);
+
+    BinarySemaphore didRun;
+    queue->dispatchExecutorJob([&] {
+        EXPECT_TRUE(queue->isCurrent());
+        didRun.signal();
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, StopAgainWhileServingExecutorsReturns)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->attachExecutor();
+    queue->dispatch([] { });
+    queue->stopAndWaitForCompletion();
+    bool didRun = false;
+    bool wasDestroyed = false;
+    queue->stopAndWaitForCompletion([&didRun, setOnDestruction = SetOnDestruction { wasDestroyed }] {
+        didRun = true;
+    });
+    EXPECT_FALSE(didRun);
+    EXPECT_TRUE(wasDestroyed);
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, StopAgainAfterStoppedWorkQueueStartedAThreadReturns)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->stopAndWaitForCompletion();
+    queue->attachExecutor();
+    BinarySemaphore didRun;
+    queue->dispatchExecutorJob([&] {
+        didRun.signal();
+    });
+    EXPECT_TRUE(didRun.waitFor(executorJobTimeout));
+
+    // On another thread, so that a stop that waits forever fails the test and does not hang it.
+    BinarySemaphore didStop;
+    Ref stopper = Thread::create("StreamConnectionWorkQueueTest stopper"_s, [queue, &didStop] {
+        queue->stopAndWaitForCompletion();
+        didStop.signal();
+    });
+    bool didStopReturn = didStop.waitFor(executorJobTimeout);
+    EXPECT_TRUE(didStopReturn);
+    if (didStopReturn)
+        stopper->waitForCompletion();
+    else
+        stopper->detach();
+    queue->detachExecutor();
+    waitUntilOnlyReference(queue);
+}
+
+TEST_F(StreamConnectionWorkQueueTest, ThreadStartedForExecutorJobKeepsStoppedWorkQueueAlive)
+{
+    RefPtr queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    ThreadSafeWeakPtr<IPC::StreamConnectionWorkQueue> weakQueue { *queue };
+    queue->stopAndWaitForCompletion();
+    BinarySemaphore didStart;
+    BinarySemaphore mayFinish;
+    queue->dispatchExecutorJob([&] {
+        didStart.signal();
+        mayFinish.wait();
+    });
+    bool didJobStart = didStart.waitFor(executorJobTimeout);
+    EXPECT_TRUE(didJobStart);
+    if (!didJobStart)
+        return;
+
+    queue = nullptr;
+    // The thread that runs the job keeps the work queue alive.
+    EXPECT_TRUE(weakQueue.get());
+    mayFinish.signal();
+    auto deadline = MonotonicTime::now() + executorJobTimeout;
+    while (weakQueue.get() && MonotonicTime::now() < deadline)
+        Thread::yield();
+    EXPECT_FALSE(weakQueue.get());
+}
+
+TEST_F(StreamConnectionWorkQueueTest, StopDuringCleanupFunctionOfAnotherStopWaitsForIt)
+{
+    auto queue = IPC::StreamConnectionWorkQueue::create("StreamConnectionWorkQueueTest work queue"_s);
+    queue->dispatch([] { });
+
+    BinarySemaphore cleanupStarted;
+    BinarySemaphore finishCleanup;
+    BinarySemaphore firstStopReturned;
+    // Capturing the work queue keeps it alive for a stopper that a failure leaves running.
+    Ref firstStopper = Thread::create("StreamConnectionWorkQueueTest first stopper"_s, [queue, &cleanupStarted, &finishCleanup, &firstStopReturned] {
+        queue->stopAndWaitForCompletion([&cleanupStarted, &finishCleanup] {
+            cleanupStarted.signal();
+            finishCleanup.wait();
+        });
+        firstStopReturned.signal();
+    });
+    bool didCleanupStart = cleanupStarted.waitFor(executorJobTimeout);
+    EXPECT_TRUE(didCleanupStart);
+    if (!didCleanupStart) {
+        // A cleanup function that starts late must not wait forever.
+        finishCleanup.signal();
+        if (firstStopReturned.waitFor(executorJobTimeout))
+            firstStopper->waitForCompletion();
+        else
+            firstStopper->detach();
+        return;
+    }
+
+    bool didSecondCleanupRun = false;
+    bool wasSecondCleanupDestroyed = false;
+    BinarySemaphore secondStopReturned;
+    Ref secondStopper = Thread::create("StreamConnectionWorkQueueTest second stopper"_s, [queue, &didSecondCleanupRun, &wasSecondCleanupDestroyed, &secondStopReturned] {
+        queue->stopAndWaitForCompletion([&didSecondCleanupRun, setOnDestruction = SetOnDestruction { wasSecondCleanupDestroyed }] {
+            didSecondCleanupRun = true;
+        });
+        secondStopReturned.signal();
+    });
+    // The first stop's cleanup function is still running, so the second stop must not have returned.
+    bool didSecondStopReturnEarly = secondStopReturned.waitFor(100_ms);
+    EXPECT_FALSE(didSecondStopReturnEarly);
+
+    finishCleanup.signal();
+    bool didFirstStopReturn = firstStopReturned.waitFor(executorJobTimeout);
+    bool didSecondStopReturn = didSecondStopReturnEarly || secondStopReturned.waitFor(executorJobTimeout);
+    EXPECT_TRUE(didFirstStopReturn);
+    EXPECT_TRUE(didSecondStopReturn);
+    if (didFirstStopReturn)
+        firstStopper->waitForCompletion();
+    else
+        firstStopper->detach();
+    if (didSecondStopReturn)
+        secondStopper->waitForCompletion();
+    else
+        secondStopper->detach();
+    EXPECT_FALSE(didSecondCleanupRun);
+    EXPECT_TRUE(wasSecondCleanupDestroyed);
 }
 
 }
