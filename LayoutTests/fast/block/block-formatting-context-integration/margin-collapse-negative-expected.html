@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+body { margin-bottom: 30px; }
+.root { position: relative; width: 300px; background: lightgray; }
+.root div { position: absolute; left: 0; width: 300px; background: rgba(0, 128, 0, 0.3); }
+.root .border { background: black; }
+.gap { height: 30px; }
+</style>
+<!-- Negative collapsed margins as explicit offsets; borders as black boxes. -->
+<div class="root" style="height: 2px; background: black">
+  <div style="top: -48px; height: 11px"></div><div class="border" style="top: -38px; height: 1px"></div><div style="top: -48px; height: 10px"></div>
+  <div style="top: -37px; height: 10px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 0">
+  <div style="top: 0; height: 1px"></div><div class="border" style="top: 0; height: 1px"></div><div style="top: -49px; height: 10px"></div>
+  <div style="top: -29px; height: 10px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 0">
+  <div style="top: 0; height: 10px"></div>
+</div>
+<div class="gap"></div>
+<div class="root" style="height: 0"></div>
