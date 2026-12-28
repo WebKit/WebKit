@@ -51,6 +51,7 @@ from webkitpy.style.checkers.common import match, search, sub, subn
 from webkitpy.style.checkers.computed_style_inline_includes import ComputedStyleInlineIncludesChecker
 from webkitpy.style.checkers.inclusive_language import InclusiveLanguageChecker
 from webkitpy.style.checkers.license import LicenseChecker
+from webkitpy.style.checkers.webcore_platform_layering import WebCorePlatformLayeringChecker
 from webkitpy.common.memoized import memoized
 from webkitpy.common.version_name_map import VersionNameMap
 
@@ -6501,6 +6502,7 @@ class CppChecker(object):
         self._inclusive_language_checker = InclusiveLanguageChecker(handle_style_error)
         self._license_checker = LicenseChecker(handle_style_error)
         self._computed_style_inline_includes_checker = ComputedStyleInlineIncludesChecker(file_path, handle_style_error)
+        self._webcore_platform_layering_checker = WebCorePlatformLayeringChecker(file_path, handle_style_error)
         _unit_test_config = unit_test_config
 
     # Useful for unit testing.
@@ -6538,3 +6540,4 @@ class CppChecker(object):
         self._inclusive_language_checker.check(lines)
         self._license_checker.check(lines, line_numbers)
         self._computed_style_inline_includes_checker.check(lines, line_numbers)
+        self._webcore_platform_layering_checker.check(lines, line_numbers)

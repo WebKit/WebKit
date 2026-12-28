@@ -72,6 +72,7 @@ from webkitpy.style.checkers.swift_build_registration import SwiftBuildRegistrat
 from webkitpy.style.checkers.test_expectations import TestExpectationsChecker
 from webkitpy.style.checkers.text import TextChecker
 from webkitpy.style.checkers.watchlist import WatchListChecker
+from webkitpy.style.checkers.webcore_platform_layering import categories as WebCorePlatformLayeringCategories
 from webkitpy.style.checkers.xcodeproj import XcodeProjectFileChecker
 from webkitpy.style.checkers.xcscheme import XcodeSchemeChecker
 from webkitpy.style.checkers.xml import XMLChecker
@@ -700,6 +701,7 @@ def _all_categories():
     categories = categories.union(CMakeChecker.categories)
     categories = categories.union(DeprecatedJSTestIncludesCategories)
     categories = categories.union(ComputedStyleInlineIncludesCategories)
+    categories = categories.union(WebCorePlatformLayeringCategories)
     categories = categories.union(LicenseCategories)
     categories = categories.union(ESLintChecker.categories)
     categories = categories.union(JSChecker.categories)
