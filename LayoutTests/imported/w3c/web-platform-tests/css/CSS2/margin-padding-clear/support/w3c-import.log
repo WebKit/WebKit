@@ -1,0 +1,35 @@
+The tests in this directory were imported from the W3C repository.
+Do NOT modify these tests directly in WebKit.
+Instead, create a pull request on the WPT github:
+	https://github.com/web-platform-tests/wpt
+
+Then run the Tools/Scripts/import-w3c-tests in WebKit to reimport
+
+Do NOT modify or remove this file.
+
+------------------------------------------------------------------------
+Properties requiring vendor prefixes:
+None
+------------------------------------------------------------------------
+List of files:
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/100x100-lime.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/100x100-red.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/blue15x15.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/diamond.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/green15x15.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/margin-border-padding-002.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/margin-collapse-013.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/margin-collapse-020.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/margin-collapse-2em-space.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/margin-collapse-4em-space.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/pattern-grg-rgr-grg.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/pattern-rgr-grg-rgr.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/ring.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/shorthand-001.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/shorthand-002.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/shorthand-003.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/shorthand-004.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/swatch-blue.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/swatch-green.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/swatch-orange.png
+/LayoutTests/imported/w3c/web-platform-tests/css/CSS2/margin-padding-clear/support/swatch-white.png

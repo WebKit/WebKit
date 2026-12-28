@@ -60,6 +60,7 @@
     "web-platform-tests/css/CSS2/floats": "import",
     "web-platform-tests/css/CSS2/floats-clear": "import",
     "web-platform-tests/css/CSS2/linebox": "import",
+    "web-platform-tests/css/CSS2/margin-padding-clear": "import",
     "web-platform-tests/css/CSS2/normal-flow": "import",
     "web-platform-tests/css/CSS2/pagination": "import",
     "web-platform-tests/css/CSS2/reference": "import",
