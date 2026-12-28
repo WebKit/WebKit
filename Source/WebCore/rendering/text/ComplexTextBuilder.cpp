@@ -85,10 +85,10 @@ static RefPtr<const Font> fontInFallbackList(const FontCascade& fontCascade, cha
 {
     Ref fonts = *fontCascade.fonts();
     for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
-        auto& fontRanges = fontCascade.fallbackRangesAt(fonts, fallbackIndex);
-        if (fontRanges.isNull())
+        CheckedRef fontRanges = fontCascade.fallbackRangesAt(fonts, fallbackIndex);
+        if (fontRanges->isNull())
             return nullptr;
-        RefPtr font = fontRanges.fontForCharacter(firstCharacter);
+        RefPtr font = fontRanges->fontForCharacter(firstCharacter);
         if (font && substitutedFont.isSameFont(font->platformData()))
             return font;
     }
@@ -121,9 +121,9 @@ ShapedGlyphRuns ComplexTextBuilder::shape(const FontCascade& fontCascade, const 
                 // FIXME: This code path does not support small caps.
                 U16_GET(characters, 0, 0, characters.size(), firstCharacter);
                 Ref fonts = *fontCascade.fonts();
-                font = fontCascade.fallbackRangesAt(fonts, 0).fontForCharacter(firstCharacter);
+                font = protect(fontCascade.fallbackRangesAt(fonts, 0))->fontForCharacter(firstCharacter);
                 if (!font)
-                    font = &fontCascade.fallbackRangesAt(fonts, 0).fontForFirstRange();
+                    font = &protect(fontCascade.fallbackRangesAt(fonts, 0))->fontForFirstRange();
             }
             shaper.shape(*font, characters, allowsPlatformFontFallback, borrow(fontRun.precomposedClusters)->span(), glyphRuns, [&](ShapedGlyphRun& glyphRun, const TextShaper::SubstitutedFont& substitutedFont) {
                 glyphRun.font = fontInFallbackList(fontCascade, firstCharacter, substitutedFont);
