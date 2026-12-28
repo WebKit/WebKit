@@ -38,4 +38,5 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/dom/observable/tentative/observable-take.any.js
 /LayoutTests/imported/w3c/web-platform-tests/dom/observable/tentative/observable-takeUntil.any.js
 /LayoutTests/imported/w3c/web-platform-tests/dom/observable/tentative/observable-takeUntil.window.js
+/LayoutTests/imported/w3c/web-platform-tests/dom/observable/tentative/observable-teardown-gc.any.js
 /LayoutTests/imported/w3c/web-platform-tests/dom/observable/tentative/observable-toArray.any.js

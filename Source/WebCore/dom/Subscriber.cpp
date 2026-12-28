@@ -123,12 +123,14 @@ void Subscriber::close(JSC::JSValue reason)
 
     m_signal->signalAbort(reason);
 
+    Vector<Ref<VoidCallback>> teardowns;
     {
         Locker locker { m_teardownsLock };
-        for (Ref teardown : m_teardowns | std::views::reverse) {
-            if (!isInactiveDocument())
-                teardown->invoke();
-        }
+        teardowns = std::exchange(m_teardowns, { });
+    }
+    for (Ref teardown : teardowns | std::views::reverse) {
+        if (!isInactiveDocument())
+            teardown->invoke();
     }
 
     stop();
