@@ -62,9 +62,9 @@ FontBase::~FontBase()
 void FontBase::platformVerticalDataInit()
 {
 #if ENABLE(OPENTYPE_VERTICAL)
-    if (m_platformData.orientation() == FontOrientation::Vertical && !isTextOrientationFallback()) {
+    if (m_platformData.orientation() == FontOrientation::Vertical) {
         m_verticalData = FontCache::forCurrentThread().verticalData(m_platformData);
-        m_hasVerticalGlyphs = m_verticalData.get() && m_verticalData->hasVerticalMetrics();
+        m_hasVerticalGlyphs = !isTextOrientationFallback() && m_verticalData && m_verticalData->hasVerticalMetrics();
     }
 #endif
 }

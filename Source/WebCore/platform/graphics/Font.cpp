@@ -168,12 +168,10 @@ void Font::initZeroWidth(Glyph zeroGlyph)
 {
 #if ENABLE(OPENTYPE_VERTICAL)
     // For upright vertical text the CSS 'ch' unit is the '0' glyph's vertical advance.
-    // Use the advance height from the fon't vertical metrics (vmtx) when present, otherwise fall back
-    // to the horizontal advance.
     RefPtr<OpenTypeVerticalData> verticalData;
-    if (platformData().orientation() == FontOrientation::Vertical && !isTextOrientationFallback())
+    if (platformData().orientation() == FontOrientation::Vertical)
         verticalData = FontCache::forCurrentThread().verticalData(platformData());
-    if (verticalData && verticalData->hasVerticalMetrics())
+    if (verticalData)
         m_fontMetrics.setZeroWidth(verticalData->advanceHeight(this, zeroGlyph));
     else
 #endif
@@ -190,7 +188,7 @@ static bool fillGlyphPage(GlyphPage& pageToFill, std::span<const char16_t> buffe
 {
     bool hasGlyphs = pageToFill.fill(buffer);
 #if ENABLE(OPENTYPE_VERTICAL)
-    if (hasGlyphs && font.verticalData())
+    if (hasGlyphs && font.verticalData() && !font.isTextOrientationFallback())
         font.verticalData()->substituteWithVerticalGlyphs(&font, &pageToFill);
 #else
     UNUSED_PARAM(font);
@@ -554,6 +552,10 @@ RefPtr<Font> Font::createHalfWidthFont() const
 #if !USE(CORE_TEXT)
 bool Font::canApplyTransforms(const FontTransformsRequest& request) const
 {
+    // The simple path does not support vertical advances.
+    if (platformData().orientation() == FontOrientation::Vertical)
+        return false;
+
     return !request.enableKerning && !request.requiresShaping && !request.synthesizesSmallCaps && !request.emojiPresentation;
 }
 
