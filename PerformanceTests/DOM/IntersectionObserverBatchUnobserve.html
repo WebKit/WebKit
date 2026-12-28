@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>IntersectionObserver batch unobserve with many pending targets</title>
+</head>
+<body>
+<div id="container" style="height: 200px; overflow: auto;"></div>
+<script src="../resources/runner.js"></script>
+<script>
+const container = document.getElementById('container');
+const targetCount = 4000;
+const targets = [];
+for (let i = 0; i < targetCount; ++i) {
+    const el = document.createElement('div');
+    el.style.height = '10px';
+    container.appendChild(el);
+    targets.push(el);
+}
+
+PerfTestRunner.measureTime({
+    description: "Observing and batch-unobserving 4,000 targets before initial delivery. Tests O(N) removal from m_targetsWaitingForFirstObservation.",
+    run: function() {
+        const observer = new IntersectionObserver(() => {}, { root: container, rootMargin: '100px 0px' });
+        for (let i = 0; i < targetCount; ++i)
+            observer.observe(targets[i]);
+        for (let i = 0; i < targetCount; ++i)
+            observer.unobserve(targets[i]);
+    }
+});
+</script>
+</body>
+</html>
