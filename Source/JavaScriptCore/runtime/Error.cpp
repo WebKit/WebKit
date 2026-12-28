@@ -202,7 +202,7 @@ bool getLineColumnAndSource(VM& vm, Vector<StackFrame>* stackTrace, LineColumn& 
         StackFrame& frame = stackTrace->at(i);
         if (frame.hasLineAndColumnInfo()) {
             lineColumn = frame.computeLineAndColumn();
-            sourceURL = frame.sourceURLStripped(vm).releaseImpl();
+            sourceURL = truncateSourceURLForStackTrace(frame.sourceURLStripped(vm)).releaseImpl();
             return true;
         }
     }
@@ -260,7 +260,7 @@ JSObject* addErrorInfo(VM& vm, JSObject* error, int line, const SourceCode& sour
     if (line != -1)
         error->putDirect(vm, Identifiers::lineAtom(), jsNumber(line));
     if (sourceURL)
-        error->putDirect(vm, Identifiers::sourceURLAtom(), jsString(vm, WTF::move(sourceURL)));
+        error->putDirect(vm, Identifiers::sourceURLAtom(), jsString(vm, truncateSourceURLForStackTrace(String(sourceURL.get())).releaseImpl()));
     return error;
 }
 

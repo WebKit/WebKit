@@ -65,6 +65,7 @@
 #include <JavaScriptCore/JSNativeStdFunction.h>
 #include <JavaScriptCore/ScriptCallStack.h>
 #include <JavaScriptCore/ScriptCallStackFactory.h>
+#include <JavaScriptCore/StackFrame.h>
 #include <JavaScriptCore/StrongInlines.h>
 #include <JavaScriptCore/StructureInlines.h>
 #include <JavaScriptCore/Symbol.h>
@@ -321,8 +322,12 @@ auto WorkerOrWorkletScriptController::evaluate(const ScriptSourceCode& sourceCod
         if (auto* errorInstance = dynamicDowncast<JSC::ErrorInstance>(returnedException->value())) {
             if (errorInstance->isParseError()) {
                 JSValue errorSourceURL = errorInstance->getDirect(vm, JSC::Identifiers::sourceURLAtom());
-                if (errorSourceURL && errorSourceURL.isString() && asString(errorSourceURL)->tryGetValue() == jsSourceCode.provider()->sourceURL())
-                    isParseErrorForThisSource = true;
+                if (errorSourceURL && errorSourceURL.isString()) {
+                    auto storedURL = asString(errorSourceURL)->tryGetValue();
+                    auto providerURL = jsSourceCode.provider()->sourceURL();
+                    if (storedURL == providerURL || storedURL == JSC::truncateSourceURLForStackTrace(providerURL))
+                        isParseErrorForThisSource = true;
+                }
             }
         }
 
