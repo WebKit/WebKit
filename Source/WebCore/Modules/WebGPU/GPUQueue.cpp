@@ -1722,21 +1722,24 @@ ExceptionOr<void> GPUQueue::drawSnapshotToTexture(const CanvasElementSnapshot& s
 
 ExceptionOr<void> GPUQueue::drawElementImageToTexture(const GPUDrawElementImageSource& source, const GPUDrawElementImageDestination& destination)
 {
-    return WTF::switchOn(source.source,
-        [&](const Ref<Element>& element) -> ExceptionOr<void> {
-            RefPtr canvasElement = ancestorsOfType<HTMLCanvasElement>(element.get()).first();
-            if (!canvasElement)
-                return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: canvas is disconnected."_s };
-            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                return drawSnapshotToTexture(*snapshot, source, destination);
-            return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: element is not canvas drawable."_s };
+    RefPtr canvasElement = WTF::switchOn(source.source,
+        [&](const Ref<Element>& element) -> RefPtr<HTMLCanvasElement> {
+            return ancestorsOfType<HTMLCanvasElement>(element.get()).first();
         },
-        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
-            if (auto snapshot = elementImage->snapshot())
-                return drawSnapshotToTexture(*snapshot, source, destination);
-            return Exception { ExceptionCode::InvalidStateError, "GPUQueue.drawElementImageToTexture: elementImage is closed."_s };
+        [&](const Ref<CanvasElementImage>& elementImage) -> RefPtr<HTMLCanvasElement> {
+            return elementImage->canavsElement();
         }
     );
+
+    if (!canvasElement)
+        return Exception { ExceptionCode::InvalidStateError, "Canvas is disconnected."_s };
+
+    auto result = canvasElement->drawableSourceSnapshot(source.source);
+    if (result.hasException())
+        return result.releaseException();
+
+    auto snapshot = result.releaseReturnValue();
+    return drawSnapshotToTexture(snapshot, source, destination);
 }
 
 } // namespace WebCore

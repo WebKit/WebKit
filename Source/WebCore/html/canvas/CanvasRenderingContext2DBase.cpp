@@ -2533,12 +2533,8 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawImage(ImageBitmap& imageBitm
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, float dx, float dy, std::optional<CanvasDrawElementImageOptions> options)
 {
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
-    if (!canvasElement)
-        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: Canvas is disconnected."_s };
-
     auto sourceSize = size(source);
-    auto paintSize = sourceSize * canvasElement->paintScaleFactor();
+    auto paintSize = sourceSize * protect(canvasBase())->paintScaleFactor();
 
     return drawElementImage(
         WTF::move(source),
@@ -2576,32 +2572,12 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementIm
 
 ExceptionOr<void> CanvasRenderingContext2DBase::drawElementImage(CanvasElementImageSource&& source, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
 {
-    RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
-    if (!canvasElement)
-        return Exception { ExceptionCode::InvalidStateError, "drawElementImage: canvas is disconnected."_s };
+    auto snapshotResult = protect(canvasBase())->drawableSourceSnapshot(source);
+    if (snapshotResult.hasException())
+        return snapshotResult.releaseException();
 
-    return WTF::switchOn(source,
-        [&](Ref<Element>& element) -> ExceptionOr<void> {
-            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                return drawElementSnapshot(canvasElement.releaseNonNull(), Ref { element }, *snapshot, srcRect, dstRect, options);
-            return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element is not canvas drawable."_s };
-        },
-        [&](Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
-            const auto& snapshot = elementImage->snapshot();
-            if (!snapshot)
-                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: elementImage is closed."_s };
-            RefPtr element = elementImage->element();
-            if (!element)
-                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage was deleted."_s };
-            if (!element->isCanvasDrawableIntoCanvas(*canvasElement))
-                return Exception { ExceptionCode::InvalidStateError, "drawElementImage: element of elementImage is not canvas drawable."_s };
-            return drawElementSnapshot(canvasElement.releaseNonNull(), element.releaseNonNull(), *snapshot, srcRect, dstRect, options);
-        }
-    );
-}
+    auto snapshot = snapshotResult.releaseReturnValue();
 
-ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanvasElement>&& canvasElement, Ref<Element>&& element, const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect, std::optional<CanvasDrawElementImageOptions> options)
-{
     auto isValidRect = [](const FloatRect& rect) {
         return std::isfinite(rect.x())
             && std::isfinite(rect.y())
@@ -2634,20 +2610,18 @@ ExceptionOr<void> CanvasRenderingContext2DBase::drawElementSnapshot(Ref<HTMLCanv
         return { };
 
     bool preserveHitTestOrder = false;
-    auto paintScaleFactor = canvasElement->paintScaleFactor();
 
     // FIXME: Handle the CSS used zoom in the effective canvasTransform.
     auto canvasTransform = [&] {
         // Map the bitmap pixels of the drawable element to CSS pixels.
-        auto canvasTransform = AffineTransform::makeTranslation(canvasElement->paintOffset());
-        canvasTransform.scale(1 / paintScaleFactor);
+        AffineTransform canvasTransform;
         canvasTransform.multiply(state().transform);
         canvasTransform.multiply(localCanvasTransform.releaseReturnValue());
         return canvasTransform;
     }();
 
     // FIXME: Pass the canvasClip also to updateElementGeometry().
-    return canvasElement->updateElementGeometry(WTF::move(element), canvasTransform, preserveHitTestOrder);
+    return protect(canvasBase())->updateDrawableSourceGeometry(WTF::move(source), canvasTransform, preserveHitTestOrder);
 }
 
 ExceptionOr<AffineTransform> CanvasRenderingContext2DBase::drawElementSnapshot(const CanvasElementSnapshot& snapshot, const FloatRect& srcRect, const FloatRect& dstRect)

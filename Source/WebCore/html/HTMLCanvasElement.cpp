@@ -293,23 +293,38 @@ ExceptionOr<Ref<CanvasElementImage>> HTMLCanvasElement::captureElementImage(Elem
     return Exception { ExceptionCode::InvalidStateError };
 }
 
-ExceptionOr<Ref<Element>> HTMLCanvasElement::canvasDrawableElement(const CanvasElementImageSource& source) const
+ExceptionOr<Ref<Element>> HTMLCanvasElement::drawableSourceElement(const CanvasElementImageSource& source) const
+{
+    RefPtr element = WTF::switchOn(source,
+        [&](const Ref<Element>& element) -> RefPtr<Element> {
+            return element.ptr();
+        },
+        [&](const Ref<CanvasElementImage>& elementImage) -> RefPtr<Element> {
+            return elementImage->element();
+        }
+    );
+
+    if (!element)
+        return Exception { ExceptionCode::InvalidStateError, "ElementImage is closed."_s };
+
+    if (!element->isCanvasDrawableIntoCanvas(*this))
+        return Exception { ExceptionCode::InvalidStateError, "Element is not canvas drawable."_s };
+
+    return element.releaseNonNull();
+}
+
+ExceptionOr<CanvasElementSnapshot> HTMLCanvasElement::drawableSourceSnapshot(const CanvasElementImageSource& source) const
 {
     return WTF::switchOn(source,
-        [&](const Ref<Element>& element) -> ExceptionOr<Ref<Element>> {
-            if (!element->isCanvasDrawableIntoCanvas(*this))
-                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element is not canvas drawable."_s };
-            return Ref { element };
+        [&](const Ref<Element>& element) -> ExceptionOr<CanvasElementSnapshot> {
+            if (auto snapshot = canvasDrawableSnapshot(element))
+                return WTF::move(*snapshot);
+            return Exception { ExceptionCode::InvalidStateError, "Element is not canvas drawable."_s };
         },
-        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<Ref<Element>> {
-            if (!elementImage->snapshot())
-                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: elementImage is closed."_s };
-            RefPtr element = elementImage->element();
-            if (!element)
-                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element of elementImage was deleted."_s };
-            if (!element->isCanvasDrawableIntoCanvas(*this))
-                return Exception { ExceptionCode::InvalidStateError, "canvasDrawableElement: element is not canvas drawable."_s };
-            return element.releaseNonNull();
+        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<CanvasElementSnapshot> {
+            if (auto snapshot = elementImage->snapshot())
+                return WTF::move(*snapshot);
+            return Exception { ExceptionCode::InvalidStateError, "ElementImage is closed."_s };
         }
     );
 }
@@ -388,23 +403,38 @@ ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(Ref<Element>&& elemen
     return { };
 }
 
+ExceptionOr<void> HTMLCanvasElement::updateDrawableSourceGeometry(CanvasElementImageSource&& source, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder)
+{
+    auto drawableElement = drawableSourceElement(source);
+    if (drawableElement.hasException())
+        return drawableElement.releaseException();
+
+    if (!canvasTransform)
+        return updateElementGeometry(drawableElement.releaseReturnValue(), canvasTransform, preserveHitTestOrder);
+
+    auto paintOffset = this->paintOffset();
+    auto paintScaleFactor = this->paintScaleFactor();
+
+    TransformationMatrix drawnCanvasTransform;
+    drawnCanvasTransform.translate(paintOffset.width(), paintOffset.height());
+    drawnCanvasTransform.scaleNonUniform(1 / paintScaleFactor.width(), 1 / paintScaleFactor.height());
+    drawnCanvasTransform.multiply(*canvasTransform);
+
+    return updateElementGeometry(drawableElement.releaseReturnValue(), drawnCanvasTransform, preserveHitTestOrder);
+}
+
 ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(const CanvasElementImageSource& source, const UpdateElementGeometryOptions& options)
 {
-    auto element = canvasDrawableElement(source);
+    auto element = drawableSourceElement(source);
     if (element.hasException())
         return element.releaseException();
 
-    std::optional<TransformationMatrix> canvasTransform;
-
-    if (options.canvasTransform) {
-        auto matrix = DOMMatrixReadOnly::fromMatrix(DOMMatrixInit { *options.canvasTransform });
-        if (matrix.hasException())
-            return matrix.releaseException();
-        canvasTransform = matrix.returnValue()->transformationMatrix();
-    }
+    auto canvasTransform = options.canvasTransformationMatrix();
+    if (canvasTransform.hasException())
+        return canvasTransform.releaseException();
 
     // FIXME: Update the element's canvasClip also from options.clip if it is not null.
-    return updateElementGeometry(element.releaseReturnValue(), canvasTransform, options.preserveHitTestOrder);
+    return updateElementGeometry(element.releaseReturnValue(), canvasTransform.releaseReturnValue(), options.preserveHitTestOrder);
 }
 
 ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(Ref<Element>&& element)
@@ -420,7 +450,7 @@ ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(Ref<Element>&& element
 
 ExceptionOr<void> HTMLCanvasElement::clearElementGeometry(const CanvasElementImageSource& source)
 {
-    auto element = canvasDrawableElement(source);
+    auto element = drawableSourceElement(source);
     if (element.hasException())
         return element.releaseException();
     return clearElementGeometry(element.releaseReturnValue());

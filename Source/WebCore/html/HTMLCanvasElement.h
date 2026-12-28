@@ -31,7 +31,6 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/CanvasBase.h>
 #include <WebCore/CanvasContent.h>
-#include <WebCore/CanvasElementImage.h>
 #include <WebCore/Document.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/GraphicsTypes.h>
@@ -92,12 +91,7 @@ public:
     std::optional<CanvasElementSnapshot> canvasDrawableSnapshot(Element&) const;
     ExceptionOr<Ref<CanvasElementImage>> captureElementImage(Element&) const;
 
-    ExceptionOr<Ref<Element>> canvasDrawableElement(const CanvasElementImageSource&) const;
-    FloatSize paintOffset() const;
-    FloatSize paintScaleFactor() const;
-    ExceptionOr<void> updateElementCanvasTransform(Element&, const std::optional<TransformationMatrix>& canvasTransform);
-    ExceptionOr<void> updateElementGeometry(Ref<Element>&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder);
-    ExceptionOr<void> clearElementGeometry(Ref<Element>&&);
+    ExceptionOr<CanvasElementSnapshot> drawableSourceSnapshot(const CanvasElementImageSource&) const final;
 
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
@@ -209,6 +203,16 @@ private:
     ScriptExecutionContext* canvasBaseScriptExecutionContext() const final { return HTMLElement::scriptExecutionContext(); }
 
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) final;
+
+    FloatSize paintOffset() const;
+    FloatSize paintScaleFactor() const;
+
+    ExceptionOr<Ref<Element>> drawableSourceElement(const CanvasElementImageSource&) const;
+    ExceptionOr<void> updateDrawableSourceGeometry(CanvasElementImageSource&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder) final;
+
+    ExceptionOr<void> updateElementCanvasTransform(Element&, const std::optional<TransformationMatrix>& canvasTransform);
+    ExceptionOr<void> updateElementGeometry(Ref<Element>&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder);
+    ExceptionOr<void> clearElementGeometry(Ref<Element>&&);
 
     bool m_ignoreDidUpdateSizeProperties { false };
 #if ENABLE(WEBGL)

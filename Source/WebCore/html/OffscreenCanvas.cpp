@@ -141,6 +141,7 @@ Ref<OffscreenCanvas> OffscreenCanvas::create(ScriptExecutionContext& scriptExecu
 {
     Ref offscreen = adoptRef(*new OffscreenCanvas(scriptExecutionContext, placeholder.size(), PlaceholderRenderingContextSource::create(placeholder)));
     Ref canvas = placeholder.canvas();
+    offscreen->m_placeholderCanvasIdentifier = canvas->nodeIdentifier();
     offscreen->m_inheritedLanguage = canvas->effectiveLang();
     offscreen->m_inheritedDirection = canvas->effectiveTextDirection();
     offscreen->suspendIfNeeded();
@@ -208,6 +209,30 @@ void OffscreenCanvas::didUpdateSizeProperties(bool sizeChanged)
         protect(m_context.get())->didUpdateCanvasSizeProperties(sizeChanged);
     notifyObserversCanvasResized();
     scheduleCommitToPlaceholderCanvas();
+}
+
+ExceptionOr<CanvasElementSnapshot> OffscreenCanvas::drawableSourceSnapshot(const CanvasElementImageSource& source) const
+{
+    return WTF::switchOn(source,
+        [&](const Ref<Element>&) -> ExceptionOr<CanvasElementSnapshot> {
+            return Exception { ExceptionCode::InvalidStateError, "Element cannot be drawn into an OffscreenCanvas."_s };
+        },
+        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<CanvasElementSnapshot> {
+            auto canavsElementIdentifier = elementImage->canavsElementIdentifier();
+            if (!canavsElementIdentifier)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage has been closed."_s };
+            if (canavsElementIdentifier != m_placeholderCanvasIdentifier)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage was captured from a different canvas."_s };
+            if (auto snapshot = elementImage->snapshot())
+                return WTF::move(*snapshot);
+            return Exception { ExceptionCode::InvalidStateError, "ElementImage has been closed."_s };
+        }
+    );
+}
+
+ExceptionOr<void> OffscreenCanvas::updateDrawableSourceGeometry(CanvasElementImageSource&&, const std::optional<TransformationMatrix>&, bool)
+{
+    return Exception { ExceptionCode::NotSupportedError };
 }
 
 ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>)

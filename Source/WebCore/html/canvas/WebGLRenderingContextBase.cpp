@@ -4213,25 +4213,14 @@ ExceptionOr<void> WebGLRenderingContextBase::texElementSubImage2D(GCGLenum targe
         return { };
     }
 
-    return WTF::switchOn(*source,
-        [&](Ref<Element>& element) -> ExceptionOr<void> {
-            RefPtr canvasElement = dynamicDowncast<HTMLCanvasElement>(canvasBase());
-            if (!canvasElement) {
-                synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "canvas is disconnected."_s);
-                return { };
-            }
-            if (auto snapshot = canvasElement->canvasDrawableSnapshot(element))
-                return texElementSnapshot2D(target, level, xoffset, yoffset, *snapshot, config);
-            synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "element is not canvas drawable."_s);
-            return { };
-        },
-        [&](Ref<CanvasElementImage>& elementImage) -> ExceptionOr<void> {
-            if (auto snapshot = elementImage->snapshot())
-                return texElementSnapshot2D(target, level, xoffset, yoffset, *snapshot, config);
-            synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, "elementImage is closed."_s);
-            return { };
-        }
-    );
+    auto result = protect(canvasBase())->drawableSourceSnapshot(*source);
+    if (result.hasException()) {
+        synthesizeGLError(GraphicsContextGL::INVALID_OPERATION, "texElementSubImage2D"_s, result.releaseException().message());
+        return { };
+    }
+
+    auto snapshot = result.releaseReturnValue();
+    return texElementSnapshot2D(target, level, xoffset, yoffset, snapshot, config);
 }
 
 bool WebGLRenderingContextBase::validateTypeAndArrayBufferType(ASCIILiteral functionName, ArrayBufferViewFunctionType functionType, GCGLenum type, ArrayBufferView* pixels)
@@ -5880,6 +5869,14 @@ void WebGLRenderingContextBase::LRUImageBufferCache::bubbleToFront(size_t idx)
 }
 
 void WebGLRenderingContextBase::synthesizeGLError(GCGLenum error, ASCIILiteral functionName, ASCIILiteral description)
+{
+    auto errorCode = GraphicsContextGL::enumToErrorCode(error);
+    if (shouldPrintToConsole())
+        printToConsole(MessageLevel::Error, makeString("WebGL: "_s, errorCodeToString(errorCode), ": "_s, functionName, ": "_s, description));
+    m_errors.add(errorCode);
+}
+
+void WebGLRenderingContextBase::synthesizeGLError(GCGLenum error, ASCIILiteral functionName, const String& description)
 {
     auto errorCode = GraphicsContextGL::enumToErrorCode(error);
     if (shouldPrintToConsole())

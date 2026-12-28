@@ -1100,6 +1100,7 @@ protected:
 
     // Wrapper for GraphicsContextGLOpenGL::synthesizeGLError that sends a message to the JavaScript console.
     void synthesizeGLError(GCGLenum, ASCIILiteral functionName, ASCIILiteral description);
+    void synthesizeGLError(GCGLenum, ASCIILiteral functionName, const String& description);
     void synthesizeLostContextGLError(GCGLenum, ASCIILiteral functionName, ASCIILiteral description);
 
     // Clamp the width and height to GL_MAX_VIEWPORT_DIMS.

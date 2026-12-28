@@ -1,10 +1,10 @@
 
-FAIL OffscreenCanvas drawElementImage(ElementImage) automatically updates element canvas transform by default promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
-FAIL OffscreenCanvas drawElementImage(ElementImage) updates element canvas transform with explicit {preserveElementGeometry: false} promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
-FAIL OffscreenCanvas drawElementImage(ElementImage) does not update element canvas transform with {preserveElementGeometry: true} promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
-FAIL OffscreenCanvas.clearElementGeometry(ElementImage) on main thread clears element canvas transform and dispatches elementgeometryupdate promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
-FAIL OffscreenCanvas.clearElementGeometry(Element) on main thread clears element canvas transform and dispatches elementgeometryupdate promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
-FAIL OffscreenCanvas draw and clear in the same turn processes updates in order and de-duplicates event.elements promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
-FAIL OffscreenCanvas clear and redraw in same turn processes updates in order promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
-FAIL OffscreenCanvas multiple clearElementGeometry calls in same turn batch and de-duplicate event.elements promise_test: Unhandled rejection with value: object "InvalidStateError: drawElementImage: Canvas is disconnected."
+FAIL OffscreenCanvas drawElementImage(ElementImage) automatically updates element canvas transform by default promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
+FAIL OffscreenCanvas drawElementImage(ElementImage) updates element canvas transform with explicit {preserveElementGeometry: false} promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
+PASS OffscreenCanvas drawElementImage(ElementImage) does not update element canvas transform with {preserveElementGeometry: true}
+FAIL OffscreenCanvas.clearElementGeometry(ElementImage) on main thread clears element canvas transform and dispatches elementgeometryupdate promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
+FAIL OffscreenCanvas.clearElementGeometry(Element) on main thread clears element canvas transform and dispatches elementgeometryupdate promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
+FAIL OffscreenCanvas draw and clear in the same turn processes updates in order and de-duplicates event.elements promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
+FAIL OffscreenCanvas clear and redraw in same turn processes updates in order promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
+FAIL OffscreenCanvas multiple clearElementGeometry calls in same turn batch and de-duplicate event.elements promise_test: Unhandled rejection with value: object "NotSupportedError: The operation is not supported."
 
