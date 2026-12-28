@@ -331,41 +331,12 @@ inline void BuilderState::setFontDescriptionVariantAlternates(FontVariantAlterna
 
 inline void BuilderState::setFontDescriptionVariantEastAsian(FontVariantEastAsian variantEastAsian)
 {
-    setFontDescriptionVariantEastAsianVariant(variantEastAsian.platform().variant);
-    setFontDescriptionVariantEastAsianWidth(variantEastAsian.platform().width);
-    setFontDescriptionVariantEastAsianRuby(variantEastAsian.platform().ruby);
-}
-
-inline void BuilderState::setFontDescriptionVariantEastAsianVariant(FontVariantEastAsianVariant variantEastAsianVariant)
-{
-    if (m_style->fontDescription().variantEastAsianVariant() == variantEastAsianVariant)
+    if (m_style->fontDescription().variantEastAsian() == variantEastAsian)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantEastAsianVariant(variantEastAsianVariant);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantEastAsianWidth(FontVariantEastAsianWidth variantEastAsianWidth)
-{
-    if (m_style->fontDescription().variantEastAsianWidth() == variantEastAsianWidth)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantEastAsianWidth(variantEastAsianWidth);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantEastAsianRuby(FontVariantEastAsianRuby variantEastAsianRuby)
-{
-    if (m_style->fontDescription().variantEastAsianRuby() == variantEastAsianRuby)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantEastAsianRuby(variantEastAsianRuby);
+    fontCascade.mutableFontDescription().setVariantEastAsian(variantEastAsian);
     fontCascade.updateRequiresShaping();
 }
 
@@ -380,117 +351,23 @@ inline void BuilderState::setFontDescriptionKeywordSize(unsigned keywordSize)
 
 inline void BuilderState::setFontDescriptionVariantLigatures(FontVariantLigatures variantLigatures)
 {
-    setFontDescriptionVariantCommonLigatures(variantLigatures.platform().common);
-    setFontDescriptionVariantDiscretionaryLigatures(variantLigatures.platform().discretionary);
-    setFontDescriptionVariantHistoricalLigatures(variantLigatures.platform().historical);
-    setFontDescriptionVariantContextualAlternates(variantLigatures.platform().contextual);
-}
-
-inline void BuilderState::setFontDescriptionVariantCommonLigatures(WebCore::FontVariantLigatures variantCommonLigatures)
-{
-    if (m_style->fontDescription().variantCommonLigatures() == variantCommonLigatures)
+    if (m_style->fontDescription().variantLigatures() == variantLigatures)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantCommonLigatures(variantCommonLigatures);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantDiscretionaryLigatures(WebCore::FontVariantLigatures variantDiscretionaryLigatures)
-{
-    if (m_style->fontDescription().variantDiscretionaryLigatures() == variantDiscretionaryLigatures)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantDiscretionaryLigatures(variantDiscretionaryLigatures);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantHistoricalLigatures(WebCore::FontVariantLigatures variantHistoricalLigatures)
-{
-    if (m_style->fontDescription().variantHistoricalLigatures() == variantHistoricalLigatures)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantHistoricalLigatures(variantHistoricalLigatures);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantContextualAlternates(WebCore::FontVariantLigatures variantContextualAlternates)
-{
-    if (m_style->fontDescription().variantContextualAlternates() == variantContextualAlternates)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantContextualAlternates(variantContextualAlternates);
+    fontCascade.mutableFontDescription().setVariantLigatures(variantLigatures);
     fontCascade.updateRequiresShaping();
 }
 
 inline void BuilderState::setFontDescriptionVariantNumeric(FontVariantNumeric variantNumeric)
 {
-    setFontDescriptionVariantNumericFigure(variantNumeric.platform().figure);
-    setFontDescriptionVariantNumericSpacing(variantNumeric.platform().spacing);
-    setFontDescriptionVariantNumericFraction(variantNumeric.platform().fraction);
-    setFontDescriptionVariantNumericOrdinal(variantNumeric.platform().ordinal);
-    setFontDescriptionVariantNumericSlashedZero(variantNumeric.platform().slashedZero);
-}
-
-inline void BuilderState::setFontDescriptionVariantNumericFigure(FontVariantNumericFigure variantNumericFigure)
-{
-    if (m_style->fontDescription().variantNumericFigure() == variantNumericFigure)
+    if (m_style->fontDescription().variantNumeric() == variantNumeric)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantNumericFigure(variantNumericFigure);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantNumericSpacing(FontVariantNumericSpacing variantNumericSpacing)
-{
-    if (m_style->fontDescription().variantNumericSpacing() == variantNumericSpacing)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantNumericSpacing(variantNumericSpacing);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantNumericFraction(FontVariantNumericFraction variantNumericFraction)
-{
-    if (m_style->fontDescription().variantNumericFraction() == variantNumericFraction)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantNumericFraction(variantNumericFraction);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantNumericOrdinal(FontVariantNumericOrdinal variantNumericOrdinal)
-{
-    if (m_style->fontDescription().variantNumericOrdinal() == variantNumericOrdinal)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantNumericOrdinal(variantNumericOrdinal);
-    fontCascade.updateRequiresShaping();
-}
-
-inline void BuilderState::setFontDescriptionVariantNumericSlashedZero(FontVariantNumericSlashedZero variantNumericSlashedZero)
-{
-    if (m_style->fontDescription().variantNumericSlashedZero() == variantNumericSlashedZero)
-        return;
-
-    m_fontDirty = true;
-    auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantNumericSlashedZero(variantNumericSlashedZero);
+    fontCascade.mutableFontDescription().setVariantNumeric(variantNumeric);
     fontCascade.updateRequiresShaping();
 }
 

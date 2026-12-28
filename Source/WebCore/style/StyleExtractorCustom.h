@@ -3299,13 +3299,9 @@ inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& st
     auto fontStyle = fontStyleKeyword(description.fontStyleSlope(), description.fontStyleAxis());
 
     auto propertiesResetByShorthandAreExpressible = [&] {
-        // The font shorthand can express "font-variant-caps: small-caps". Overwrite with "normal" so we can use isAllNormal to check that all the other settings are normal.
-        auto variantSettingsOmittingExpressible = description.variantSettings();
-        if (variantSettingsOmittingExpressible.caps == FontVariantCaps::Small)
-            variantSettingsOmittingExpressible.caps = FontVariantCaps::Normal;
-
         // When we add font-language-override, also add code to check for non-expressible values for it here.
-        return variantSettingsOmittingExpressible.isAllNormal()
+        return (description.variantCaps() == FontVariantCaps::Normal || description.variantCaps() == FontVariantCaps::Small)
+            && description.hasNormalVariantsExceptCaps()
             && fontWidth
             && fontStyle
             && description.fontSizeAdjust().isNone()

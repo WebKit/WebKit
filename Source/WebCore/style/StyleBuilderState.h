@@ -256,21 +256,9 @@ public:
     void setFontDescriptionWidth(FontWidth);
     void setFontDescriptionVariantAlternates(FontVariantAlternates&&);
     void setFontDescriptionVariantEastAsian(FontVariantEastAsian);
-    void setFontDescriptionVariantEastAsianVariant(FontVariantEastAsianVariant);
-    void setFontDescriptionVariantEastAsianWidth(FontVariantEastAsianWidth);
-    void setFontDescriptionVariantEastAsianRuby(FontVariantEastAsianRuby);
     void setFontDescriptionKeywordSize(unsigned);
     void setFontDescriptionVariantLigatures(FontVariantLigatures);
-    void setFontDescriptionVariantCommonLigatures(WebCore::FontVariantLigatures);
-    void setFontDescriptionVariantDiscretionaryLigatures(WebCore::FontVariantLigatures);
-    void setFontDescriptionVariantHistoricalLigatures(WebCore::FontVariantLigatures);
-    void setFontDescriptionVariantContextualAlternates(WebCore::FontVariantLigatures);
     void setFontDescriptionVariantNumeric(FontVariantNumeric);
-    void setFontDescriptionVariantNumericFigure(FontVariantNumericFigure);
-    void setFontDescriptionVariantNumericSpacing(FontVariantNumericSpacing);
-    void setFontDescriptionVariantNumericFraction(FontVariantNumericFraction);
-    void setFontDescriptionVariantNumericOrdinal(FontVariantNumericOrdinal);
-    void setFontDescriptionVariantNumericSlashedZero(FontVariantNumericSlashedZero);
 
     void didApplyAuthorProperty(CSSPropertyID);
 

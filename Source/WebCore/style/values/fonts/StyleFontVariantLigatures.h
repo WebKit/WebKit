@@ -30,49 +30,39 @@
 #pragma once
 
 #include <WebCore/StyleValueTypes.h>
-#include <WebCore/TextFlags.h>
 
 namespace WebCore::Style {
 
 // <'font-variant-ligatures'> = normal | none | [ <common-lig-values> || <discretionary-lig-values> || <historical-lig-values> || <contextual-alt-values> ]
 // https://drafts.csswg.org/css-fonts-4/#font-variant-ligatures-prop
 struct FontVariantLigatures {
-    using Platform = WebCore::FontVariantLigaturesValues;
+    enum class Value : uint8_t { Normal, Yes, No };
 
     constexpr FontVariantLigatures(CSS::Keyword::Normal)
-        : m_platform { }
+        : FontVariantLigatures(Value::Normal, Value::Normal, Value::Normal, Value::Normal)
     {
     }
 
     constexpr FontVariantLigatures(CSS::Keyword::None)
-        : m_platform { WebCore::FontVariantLigatures::No, WebCore::FontVariantLigatures::No, WebCore::FontVariantLigatures::No, WebCore::FontVariantLigatures::No }
+        : FontVariantLigatures(Value::No, Value::No, Value::No, Value::No)
     {
     }
 
-    constexpr FontVariantLigatures(Platform value)
-        : m_platform { value }
+    constexpr FontVariantLigatures(Value common, Value discretionary, Value historical, Value contextual)
+        : m_common(std::to_underlying(common))
+        , m_discretionary(std::to_underlying(discretionary))
+        , m_historical(std::to_underlying(historical))
+        , m_contextual(std::to_underlying(contextual))
     {
     }
 
-    constexpr Platform platform() const { return m_platform; }
+    constexpr Value common() const { return static_cast<Value>(m_common); }
+    constexpr Value discretionary() const { return static_cast<Value>(m_discretionary); }
+    constexpr Value historical() const { return static_cast<Value>(m_historical); }
+    constexpr Value contextual() const { return static_cast<Value>(m_contextual); }
 
-    constexpr bool isNormal() const
-    {
-        using enum WebCore::FontVariantLigatures;
-        return m_platform.common == Normal
-            && m_platform.discretionary == Normal
-            && m_platform.historical == Normal
-            && m_platform.contextual == Normal;
-    }
-
-    constexpr bool isNone() const
-    {
-        using enum WebCore::FontVariantLigatures;
-        return m_platform.common == No
-            && m_platform.discretionary == No
-            && m_platform.historical == No
-            && m_platform.contextual == No;
-    }
+    constexpr bool isNormal() const { return *this == FontVariantLigatures { CSS::Keyword::Normal { } }; }
+    constexpr bool isNone() const { return *this == FontVariantLigatures { CSS::Keyword::None { } }; }
 
     template<typename... F> decltype(auto) switchOn(NOESCAPE F&&... f) const
     {
@@ -84,7 +74,7 @@ struct FontVariantLigatures {
             return visitor(CSS::Keyword::Normal { });
 
         auto tupleValue = []<typename YesType, typename NoType>(auto value) -> std::optional<Variant<YesType, NoType>> {
-            using enum WebCore::FontVariantLigatures;
+            using enum Value;
             switch (value) {
             case Normal:    return std::nullopt;
             case No:        return NoType { };
@@ -94,17 +84,20 @@ struct FontVariantLigatures {
         };
 
         return visitor(SpaceSeparatedTuple {
-            tupleValue.template operator()<CSS::Keyword::CommonLigatures, CSS::Keyword::NoCommonLigatures>(m_platform.common),
-            tupleValue.template operator()<CSS::Keyword::DiscretionaryLigatures, CSS::Keyword::NoDiscretionaryLigatures>(m_platform.discretionary),
-            tupleValue.template operator()<CSS::Keyword::HistoricalLigatures, CSS::Keyword::NoHistoricalLigatures>(m_platform.historical),
-            tupleValue.template operator()<CSS::Keyword::Contextual, CSS::Keyword::NoContextual>(m_platform.contextual),
+            tupleValue.template operator()<CSS::Keyword::CommonLigatures, CSS::Keyword::NoCommonLigatures>(common()),
+            tupleValue.template operator()<CSS::Keyword::DiscretionaryLigatures, CSS::Keyword::NoDiscretionaryLigatures>(discretionary()),
+            tupleValue.template operator()<CSS::Keyword::HistoricalLigatures, CSS::Keyword::NoHistoricalLigatures>(historical()),
+            tupleValue.template operator()<CSS::Keyword::Contextual, CSS::Keyword::NoContextual>(contextual()),
         });
     }
 
     constexpr bool operator==(const FontVariantLigatures&) const = default;
 
 private:
-    Platform m_platform;
+    PREFERRED_TYPE(Value) uint8_t m_common : 2;
+    PREFERRED_TYPE(Value) uint8_t m_discretionary : 2;
+    PREFERRED_TYPE(Value) uint8_t m_historical : 2;
+    PREFERRED_TYPE(Value) uint8_t m_contextual : 2;
 };
 
 // MARK: - Conversion

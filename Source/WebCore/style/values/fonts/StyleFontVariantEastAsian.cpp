@@ -50,38 +50,36 @@ auto CSSValueConversion<FontVariantEastAsian>::operator()(BuilderState& state, c
     if (!list)
         return CSS::Keyword::Normal { };
 
-    auto variant = FontVariantEastAsianVariant::Normal;
-    auto width = FontVariantEastAsianWidth::Normal;
-    auto ruby = FontVariantEastAsianRuby::Normal;
+    FontVariantEastAsianValues result;
 
     for (auto& item : *list) {
         switch (item.valueID()) {
         case CSSValueID::Jis78:
-            variant = FontVariantEastAsianVariant::Jis78;
+            result.variant = FontVariantEastAsianValues::Variant::Jis78;
             break;
         case CSSValueID::Jis83:
-            variant = FontVariantEastAsianVariant::Jis83;
+            result.variant = FontVariantEastAsianValues::Variant::Jis83;
             break;
         case CSSValueID::Jis90:
-            variant = FontVariantEastAsianVariant::Jis90;
+            result.variant = FontVariantEastAsianValues::Variant::Jis90;
             break;
         case CSSValueID::Jis04:
-            variant = FontVariantEastAsianVariant::Jis04;
+            result.variant = FontVariantEastAsianValues::Variant::Jis04;
             break;
         case CSSValueID::Simplified:
-            variant = FontVariantEastAsianVariant::Simplified;
+            result.variant = FontVariantEastAsianValues::Variant::Simplified;
             break;
         case CSSValueID::Traditional:
-            variant = FontVariantEastAsianVariant::Traditional;
+            result.variant = FontVariantEastAsianValues::Variant::Traditional;
             break;
         case CSSValueID::FullWidth:
-            width = FontVariantEastAsianWidth::Full;
+            result.width = FontVariantEastAsianValues::Width::Full;
             break;
         case CSSValueID::ProportionalWidth:
-            width = FontVariantEastAsianWidth::Proportional;
+            result.width = FontVariantEastAsianValues::Width::Proportional;
             break;
         case CSSValueID::Ruby:
-            ruby = FontVariantEastAsianRuby::Yes;
+            result.ruby = FontVariantEastAsianValues::Ruby::Yes;
             break;
         default:
             state.setCurrentPropertyInvalidAtComputedValueTime();
@@ -89,7 +87,7 @@ auto CSSValueConversion<FontVariantEastAsian>::operator()(BuilderState& state, c
         }
     }
 
-    return FontVariantEastAsian::Platform { variant, width, ruby };
+    return result;
 }
 
 } // namespace WebCore::Style

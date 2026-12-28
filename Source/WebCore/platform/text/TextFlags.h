@@ -134,7 +134,6 @@ enum class FontSynthesisStyleLonghandValue : uint8_t {
 WTF::TextStream& operator<<(WTF::TextStream&, FontSynthesisLonghandValue);
 WTF::TextStream& operator<<(WTF::TextStream&, FontSynthesisStyleLonghandValue);
 
-enum class FontVariantLigatures : uint8_t { Normal, Yes, No };
 enum class FontVariantPosition : uint8_t { Normal, Subscript, Superscript };
 
 WTF::TextStream& operator<<(WTF::TextStream&, FontVariantPosition);
@@ -150,27 +149,6 @@ enum class FontVariantCaps : uint8_t {
 };
 
 WTF::TextStream& operator<<(WTF::TextStream&, FontVariantCaps);
-
-enum class FontVariantNumericFigure : uint8_t {
-    Normal,
-    LiningNumbers,
-    OldStyleNumbers
-};
-
-enum class FontVariantNumericSpacing : uint8_t {
-    Normal,
-    ProportionalNumbers,
-    TabularNumbers
-};
-
-enum class FontVariantNumericFraction : uint8_t {
-    Normal,
-    DiagonalFractions,
-    StackedFractions
-};
-
-enum class FontVariantNumericOrdinal : bool { Normal, Yes };
-enum class FontVariantNumericSlashedZero : bool { Normal, Yes };
 
 struct FontVariantAlternatesValues {
     String stylistic;
@@ -262,27 +240,6 @@ NODELETE void add(Hasher&, const FontVariantAlternates&);
 
 WTF::TextStream& operator<<(WTF::TextStream&, const FontVariantAlternates&);
 
-enum class FontVariantEastAsianVariant : uint8_t {
-    Normal,
-    Jis78,
-    Jis83,
-    Jis90,
-    Jis04,
-    Simplified,
-    Traditional
-};
-
-enum class FontVariantEastAsianWidth : uint8_t {
-    Normal,
-    Full,
-    Proportional
-};
-
-enum class FontVariantEastAsianRuby : uint8_t {
-    Normal,
-    Yes
-};
-
 enum class FontVariantEmoji : uint8_t {
     Normal,
     Text,
@@ -291,74 +248,6 @@ enum class FontVariantEmoji : uint8_t {
 };
 
 WTF::TextStream& operator<<(WTF::TextStream&, FontVariantEmoji);
-
-struct FontVariantSettings {
-    bool isAllNormal() const
-    {
-        return commonLigatures == FontVariantLigatures::Normal
-            && discretionaryLigatures == FontVariantLigatures::Normal
-            && historicalLigatures == FontVariantLigatures::Normal
-            && contextualAlternates == FontVariantLigatures::Normal
-            && position == FontVariantPosition::Normal
-            && caps == FontVariantCaps::Normal
-            && numericFigure == FontVariantNumericFigure::Normal
-            && numericSpacing == FontVariantNumericSpacing::Normal
-            && numericFraction == FontVariantNumericFraction::Normal
-            && numericOrdinal == FontVariantNumericOrdinal::Normal
-            && numericSlashedZero == FontVariantNumericSlashedZero::Normal
-            && alternates.isNormal()
-            && eastAsianVariant == FontVariantEastAsianVariant::Normal
-            && eastAsianWidth == FontVariantEastAsianWidth::Normal
-            && eastAsianRuby == FontVariantEastAsianRuby::Normal
-            && emoji == FontVariantEmoji::Normal;
-    }
-
-    bool operator==(const FontVariantSettings&) const = default;
-
-    FontVariantLigatures commonLigatures { FontVariantLigatures::Normal };
-    FontVariantLigatures discretionaryLigatures { FontVariantLigatures::Normal };
-    FontVariantLigatures historicalLigatures { FontVariantLigatures::Normal };
-    FontVariantLigatures contextualAlternates { FontVariantLigatures::Normal };
-    FontVariantPosition position { FontVariantPosition::Normal };
-    FontVariantCaps caps { FontVariantCaps::Normal };
-    FontVariantNumericFigure numericFigure { FontVariantNumericFigure::Normal };
-    FontVariantNumericSpacing numericSpacing { FontVariantNumericSpacing::Normal };
-    FontVariantNumericFraction numericFraction { FontVariantNumericFraction::Normal };
-    FontVariantNumericOrdinal numericOrdinal { FontVariantNumericOrdinal::Normal };
-    FontVariantNumericSlashedZero numericSlashedZero { FontVariantNumericSlashedZero::Normal };
-    FontVariantAlternates alternates { FontVariantAlternates::Normal() };
-    FontVariantEastAsianVariant eastAsianVariant { FontVariantEastAsianVariant::Normal };
-    FontVariantEastAsianWidth eastAsianWidth { FontVariantEastAsianWidth::Normal };
-    FontVariantEastAsianRuby eastAsianRuby { FontVariantEastAsianRuby::Normal };
-    FontVariantEmoji emoji { FontVariantEmoji::Normal };
-};
-
-struct FontVariantLigaturesValues {
-    FontVariantLigatures common { FontVariantLigatures::Normal };
-    FontVariantLigatures discretionary { FontVariantLigatures::Normal };
-    FontVariantLigatures historical { FontVariantLigatures::Normal };
-    FontVariantLigatures contextual { FontVariantLigatures::Normal };
-
-    constexpr bool operator==(const FontVariantLigaturesValues&) const = default;
-};
-
-struct FontVariantNumericValues {
-    FontVariantNumericFigure figure { FontVariantNumericFigure::Normal };
-    FontVariantNumericSpacing spacing { FontVariantNumericSpacing::Normal };
-    FontVariantNumericFraction fraction { FontVariantNumericFraction::Normal };
-    FontVariantNumericOrdinal ordinal { FontVariantNumericOrdinal::Normal };
-    FontVariantNumericSlashedZero slashedZero { FontVariantNumericSlashedZero::Normal };
-
-    constexpr bool operator==(const FontVariantNumericValues&) const = default;
-};
-
-struct FontVariantEastAsianValues {
-    FontVariantEastAsianVariant variant { FontVariantEastAsianVariant::Normal };
-    FontVariantEastAsianWidth width { FontVariantEastAsianWidth::Normal };
-    FontVariantEastAsianRuby ruby { FontVariantEastAsianRuby::Normal };
-
-    constexpr bool operator==(const FontVariantEastAsianValues&) const = default;
-};
 
 enum class FontWidthVariant : uint8_t {
     RegularWidth,

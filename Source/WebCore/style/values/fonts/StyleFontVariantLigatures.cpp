@@ -52,7 +52,7 @@ auto CSSValueConversion<FontVariantLigatures>::operator()(BuilderState& state, c
     if (!list)
         return CSS::Keyword::Normal { };
 
-    using enum WebCore::FontVariantLigatures;
+    using enum FontVariantLigatures::Value;
 
     auto common = Normal;
     auto discretionary = Normal;
@@ -91,7 +91,7 @@ auto CSSValueConversion<FontVariantLigatures>::operator()(BuilderState& state, c
         }
     }
 
-    return FontVariantLigatures::Platform { common, discretionary, historical, contextual };
+    return FontVariantLigatures { common, discretionary, historical, contextual };
 }
 
 } // namespace WebCore::Style

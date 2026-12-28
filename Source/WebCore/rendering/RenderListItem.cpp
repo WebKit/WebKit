@@ -190,7 +190,9 @@ UniqueRef<Style::ComputedStyle> RenderListItem::computeMarkerStyle() const
         // otherwise set in the user-agent stylesheet since we don't support ::before::marker or
         // ::after::marker. See bugs.webkit.org/b/218897.
         auto fontDescription = style().fontDescription();
-        fontDescription.setVariantNumericSpacing(FontVariantNumericSpacing::TabularNumbers);
+        auto variantNumeric = fontDescription.variantNumeric();
+        variantNumeric.setSpacing(Style::FontVariantNumeric::Spacing::TabularNumbers);
+        fontDescription.setVariantNumeric(variantNumeric);
         markerStyle->setFontDescription(WTF::move(fontDescription));
         markerStyle->setUnicodeBidi(UnicodeBidi::Isolate);
         markerStyle->setWhiteSpaceCollapse(WhiteSpaceCollapse::Preserve);

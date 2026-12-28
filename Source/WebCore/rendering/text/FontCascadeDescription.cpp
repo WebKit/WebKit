@@ -54,7 +54,8 @@ struct SameSizeAsFontCascadeDescription {
     float zoom;
     float size2;
     unsigned bitfields1;
-    unsigned bitfields2 : 28;
+    unsigned bitfields2 : 6;
+    uint8_t variants[3];
     TextSpacingTrim textSpacingTrim;
     TextAutospace textAutospace;
 };
@@ -65,20 +66,8 @@ FontCascadeDescription::FontCascadeDescription()
     , m_variantAlternates(FontVariantAlternates::Normal())
     , m_fontPalette(FontPalette::Keyword::Normal)
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
-    , m_variantCommonLigatures(std::to_underlying(FontVariantLigatures::Normal))
-    , m_variantDiscretionaryLigatures(std::to_underlying(FontVariantLigatures::Normal))
-    , m_variantHistoricalLigatures(std::to_underlying(FontVariantLigatures::Normal))
-    , m_variantContextualAlternates(std::to_underlying(FontVariantLigatures::Normal))
     , m_variantPosition(std::to_underlying(FontVariantPosition::Normal))
     , m_variantCaps(std::to_underlying(FontVariantCaps::Normal))
-    , m_variantNumericFigure(std::to_underlying(FontVariantNumericFigure::Normal))
-    , m_variantNumericSpacing(std::to_underlying(FontVariantNumericSpacing::Normal))
-    , m_variantNumericFraction(std::to_underlying(FontVariantNumericFraction::Normal))
-    , m_variantNumericOrdinal(std::to_underlying(FontVariantNumericOrdinal::Normal))
-    , m_variantNumericSlashedZero(std::to_underlying(FontVariantNumericSlashedZero::Normal))
-    , m_variantEastAsianVariant(std::to_underlying(FontVariantEastAsianVariant::Normal))
-    , m_variantEastAsianWidth(std::to_underlying(FontVariantEastAsianWidth::Normal))
-    , m_variantEastAsianRuby(std::to_underlying(FontVariantEastAsianRuby::Normal))
     , m_shouldDisableLigaturesForSpacing(false)
     , m_isAbsoluteSize(false)
     , m_kerning(std::to_underlying(Kerning::Auto))
@@ -96,6 +85,9 @@ FontCascadeDescription::FontCascadeDescription()
     , m_fontSynthesisWeight(std::to_underlying(FontSynthesisLonghandValue::Auto))
     , m_fontSynthesisStyle(std::to_underlying(FontSynthesisStyleLonghandValue::Auto))
     , m_shouldAllowUserInstalledFonts(std::to_underlying(AllowUserInstalledFonts::No))
+    , m_variantLigatures(CSS::Keyword::Normal { })
+    , m_variantNumeric(CSS::Keyword::Normal { })
+    , m_variantEastAsian(CSS::Keyword::Normal { })
 {
 }
 
@@ -121,80 +113,14 @@ FontSelectionValue FontCascadeDescription::bolderWeight(FontSelectionValue weigh
     return weight;
 }
 
-FontVariantEastAsianValues FontCascadeDescription::variantEastAsian() const
+bool FontCascadeDescription::hasNormalVariantsExceptCaps() const
 {
-    return {
-        variantEastAsianVariant(),
-        variantEastAsianWidth(),
-        variantEastAsianRuby(),
-    };
-}
-
-FontVariantNumericValues FontCascadeDescription::variantNumeric() const
-{
-    return {
-        variantNumericFigure(),
-        variantNumericSpacing(),
-        variantNumericFraction(),
-        variantNumericOrdinal(),
-        variantNumericSlashedZero(),
-    };
-}
-
-FontVariantLigaturesValues FontCascadeDescription::variantLigatures() const
-{
-    return {
-        variantCommonLigatures(),
-        variantDiscretionaryLigatures(),
-        variantHistoricalLigatures(),
-        variantContextualAlternates(),
-    };
-}
-
-FontVariantSettings FontCascadeDescription::variantSettings() const
-{
-    return {
-        variantCommonLigatures(),
-        variantDiscretionaryLigatures(),
-        variantHistoricalLigatures(),
-        variantContextualAlternates(),
-        variantPosition(),
-        variantCaps(),
-        variantNumericFigure(),
-        variantNumericSpacing(),
-        variantNumericFraction(),
-        variantNumericOrdinal(),
-        variantNumericSlashedZero(),
-        variantAlternates(),
-        variantEastAsianVariant(),
-        variantEastAsianWidth(),
-        variantEastAsianRuby(),
-        variantEmoji()
-    };
-}
-
-void FontCascadeDescription::setVariantEastAsian(FontVariantEastAsianValues values)
-{
-    setVariantEastAsianVariant(values.variant);
-    setVariantEastAsianWidth(values.width);
-    setVariantEastAsianRuby(values.ruby);
-}
-
-void FontCascadeDescription::setVariantNumeric(FontVariantNumericValues values)
-{
-    setVariantNumericFigure(values.figure);
-    setVariantNumericSpacing(values.spacing);
-    setVariantNumericFraction(values.fraction);
-    setVariantNumericOrdinal(values.ordinal);
-    setVariantNumericSlashedZero(values.slashedZero);
-}
-
-void FontCascadeDescription::setVariantLigatures(FontVariantLigaturesValues values)
-{
-    setVariantCommonLigatures(values.common);
-    setVariantDiscretionaryLigatures(values.discretionary);
-    setVariantHistoricalLigatures(values.historical);
-    setVariantContextualAlternates(values.contextual);
+    return m_variantLigatures.isNormal()
+        && variantPosition() == FontVariantPosition::Normal
+        && m_variantNumeric.isNormal()
+        && m_variantAlternates.isNormal()
+        && m_variantEastAsian.isNormal()
+        && variantEmoji() == FontVariantEmoji::Normal;
 }
 
 void FontCascadeDescription::setComputedLocale(const AtomString& computedLocale)

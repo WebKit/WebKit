@@ -50,37 +50,37 @@ auto CSSValueConversion<FontVariantNumeric>::operator()(BuilderState& state, con
     if (!list)
         return CSS::Keyword::Normal { };
 
-    auto figure = FontVariantNumericFigure::Normal;
-    auto spacing = FontVariantNumericSpacing::Normal;
-    auto fraction = FontVariantNumericFraction::Normal;
-    auto ordinal = FontVariantNumericOrdinal::Normal;
-    auto slashedZero = FontVariantNumericSlashedZero::Normal;
+    auto figure = FontVariantNumeric::Figure::Normal;
+    auto spacing = FontVariantNumeric::Spacing::Normal;
+    auto fraction = FontVariantNumeric::Fraction::Normal;
+    auto ordinal = FontVariantNumeric::Ordinal::Normal;
+    auto slashedZero = FontVariantNumeric::SlashedZero::Normal;
 
     for (auto& item : *list) {
         switch (item.valueID()) {
         case CSSValueID::LiningNums:
-            figure = FontVariantNumericFigure::LiningNumbers;
+            figure = FontVariantNumeric::Figure::LiningNumbers;
             break;
         case CSSValueID::OldstyleNums:
-            figure = FontVariantNumericFigure::OldStyleNumbers;
+            figure = FontVariantNumeric::Figure::OldStyleNumbers;
             break;
         case CSSValueID::ProportionalNums:
-            spacing = FontVariantNumericSpacing::ProportionalNumbers;
+            spacing = FontVariantNumeric::Spacing::ProportionalNumbers;
             break;
         case CSSValueID::TabularNums:
-            spacing = FontVariantNumericSpacing::TabularNumbers;
+            spacing = FontVariantNumeric::Spacing::TabularNumbers;
             break;
         case CSSValueID::DiagonalFractions:
-            fraction = FontVariantNumericFraction::DiagonalFractions;
+            fraction = FontVariantNumeric::Fraction::DiagonalFractions;
             break;
         case CSSValueID::StackedFractions:
-            fraction = FontVariantNumericFraction::StackedFractions;
+            fraction = FontVariantNumeric::Fraction::StackedFractions;
             break;
         case CSSValueID::Ordinal:
-            ordinal = FontVariantNumericOrdinal::Yes;
+            ordinal = FontVariantNumeric::Ordinal::Yes;
             break;
         case CSSValueID::SlashedZero:
-            slashedZero = FontVariantNumericSlashedZero::Yes;
+            slashedZero = FontVariantNumeric::SlashedZero::Yes;
             break;
         default:
             state.setCurrentPropertyInvalidAtComputedValueTime();
@@ -88,7 +88,7 @@ auto CSSValueConversion<FontVariantNumeric>::operator()(BuilderState& state, con
         }
     }
 
-    return FontVariantNumeric::Platform { figure, spacing, fraction, ordinal, slashedZero };
+    return FontVariantNumeric { figure, spacing, fraction, ordinal, slashedZero };
 }
 
 } // namespace WebCore::Style

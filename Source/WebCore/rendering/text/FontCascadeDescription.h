@@ -26,6 +26,9 @@
 
 #include <WebCore/CSSValueKeywords.h>
 #include <WebCore/FontDescription.h>
+#include <WebCore/StyleFontVariantEastAsian.h>
+#include <WebCore/StyleFontVariantLigatures.h>
+#include <WebCore/StyleFontVariantNumeric.h>
 #include <WebCore/TextSpacing.h>
 #include <wtf/Platform.h>
 #include <wtf/RefCountedFixedVector.h>
@@ -92,26 +95,14 @@ public:
     const FontPalette& fontPalette() const LIFETIME_BOUND { return m_fontPalette; }
     FontSizeAdjust fontSizeAdjust() const { return m_sizeAdjust; }
     AllowUserInstalledFonts shouldAllowUserInstalledFonts() const { return static_cast<AllowUserInstalledFonts>(m_shouldAllowUserInstalledFonts); }
-    FontVariantLigatures variantCommonLigatures() const { return static_cast<FontVariantLigatures>(m_variantCommonLigatures); }
-    FontVariantLigatures variantDiscretionaryLigatures() const { return static_cast<FontVariantLigatures>(m_variantDiscretionaryLigatures); }
-    FontVariantLigatures variantHistoricalLigatures() const { return static_cast<FontVariantLigatures>(m_variantHistoricalLigatures); }
-    FontVariantLigatures variantContextualAlternates() const { return static_cast<FontVariantLigatures>(m_variantContextualAlternates); }
     FontVariantPosition variantPosition() const { return static_cast<FontVariantPosition>(m_variantPosition); }
     FontVariantCaps variantCaps() const { return static_cast<FontVariantCaps>(m_variantCaps); }
-    FontVariantNumericFigure variantNumericFigure() const { return static_cast<FontVariantNumericFigure>(m_variantNumericFigure); }
-    FontVariantNumericSpacing variantNumericSpacing() const { return static_cast<FontVariantNumericSpacing>(m_variantNumericSpacing); }
-    FontVariantNumericFraction variantNumericFraction() const { return static_cast<FontVariantNumericFraction>(m_variantNumericFraction); }
-    FontVariantNumericOrdinal variantNumericOrdinal() const { return static_cast<FontVariantNumericOrdinal>(m_variantNumericOrdinal); }
-    FontVariantNumericSlashedZero variantNumericSlashedZero() const { return static_cast<FontVariantNumericSlashedZero>(m_variantNumericSlashedZero); }
     const FontVariantAlternates& variantAlternates() const LIFETIME_BOUND { return m_variantAlternates; }
-    FontVariantEastAsianVariant variantEastAsianVariant() const { return static_cast<FontVariantEastAsianVariant>(m_variantEastAsianVariant); }
-    FontVariantEastAsianWidth variantEastAsianWidth() const { return static_cast<FontVariantEastAsianWidth>(m_variantEastAsianWidth); }
-    FontVariantEastAsianRuby variantEastAsianRuby() const { return static_cast<FontVariantEastAsianRuby>(m_variantEastAsianRuby); }
     FontVariantEmoji variantEmoji() const { return static_cast<FontVariantEmoji>(m_variantEmoji); }
-    NODELETE FontVariantEastAsianValues variantEastAsian() const;
-    NODELETE FontVariantNumericValues variantNumeric() const;
-    NODELETE FontVariantLigaturesValues variantLigatures() const;
-    FontVariantSettings variantSettings() const;
+    Style::FontVariantLigatures variantLigatures() const { return m_variantLigatures; }
+    Style::FontVariantNumeric variantNumeric() const { return m_variantNumeric; }
+    Style::FontVariantEastAsian variantEastAsian() const { return m_variantEastAsian; }
+    NODELETE bool hasNormalVariantsExceptCaps() const;
     FontSynthesisLonghandValue fontSynthesisWeight() const { return static_cast<FontSynthesisLonghandValue>(m_fontSynthesisWeight); }
     FontSynthesisStyleLonghandValue fontSynthesisStyle() const { return static_cast<FontSynthesisStyleLonghandValue>(m_fontSynthesisStyle); }
     FontSynthesisLonghandValue fontSynthesisSmallCaps() const { return static_cast<FontSynthesisLonghandValue>(m_fontSynthesisCaps); }
@@ -119,7 +110,7 @@ public:
     bool hasAutoFontSynthesisStyle() const { return fontSynthesisStyle() == FontSynthesisStyleLonghandValue::Auto; }
     bool hasAutoFontSynthesisSmallCaps() const { return fontSynthesisSmallCaps() == FontSynthesisLonghandValue::Auto; }
     bool shouldDisableLigaturesForSpacing() const { return m_shouldDisableLigaturesForSpacing; }
-    bool hasFontVariantOrFeatureSettings() const { return !featureSettings().isEmpty() || !variantSettings().isAllNormal(); }
+    bool hasFontVariantOrFeatureSettings() const { return !featureSettings().isEmpty() || variantCaps() != FontVariantCaps::Normal || !hasNormalVariantsExceptCaps(); }
     Kerning kerning() const { return static_cast<Kerning>(m_kerning); }
     unsigned keywordSize() const { return m_keywordSize; }
     CSSValueID keywordSizeAsIdentifier() const
@@ -165,26 +156,14 @@ public:
     void setFontPalette(const FontPalette& palette) { m_fontPalette = palette; }
     void setFontSizeAdjust(FontSizeAdjust adjustment) { m_sizeAdjust = adjustment; }
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts policy) { m_shouldAllowUserInstalledFonts = std::to_underlying(policy); }
-    void setVariantCommonLigatures(FontVariantLigatures variant) { m_variantCommonLigatures = std::to_underlying(variant); }
-    void setVariantDiscretionaryLigatures(FontVariantLigatures variant) { m_variantDiscretionaryLigatures = std::to_underlying(variant); }
-    void setVariantHistoricalLigatures(FontVariantLigatures variant) { m_variantHistoricalLigatures = std::to_underlying(variant); }
-    void setVariantContextualAlternates(FontVariantLigatures variant) { m_variantContextualAlternates = std::to_underlying(variant); }
     void setVariantPosition(FontVariantPosition variant) { m_variantPosition = std::to_underlying(variant); }
     void setVariantCaps(FontVariantCaps variant) { m_variantCaps = std::to_underlying(variant); }
-    void setVariantNumericFigure(FontVariantNumericFigure variant) { m_variantNumericFigure = std::to_underlying(variant); }
-    void setVariantNumericSpacing(FontVariantNumericSpacing variant) { m_variantNumericSpacing = std::to_underlying(variant); }
-    void setVariantNumericFraction(FontVariantNumericFraction variant) { m_variantNumericFraction = std::to_underlying(variant); }
-    void setVariantNumericOrdinal(FontVariantNumericOrdinal variant) { m_variantNumericOrdinal = std::to_underlying(variant); }
-    void setVariantNumericSlashedZero(FontVariantNumericSlashedZero variant) { m_variantNumericSlashedZero = std::to_underlying(variant); }
     void setVariantAlternates(const FontVariantAlternates& variant) { m_variantAlternates = variant; }
     void setVariantAlternates(FontVariantAlternates&& variant) { m_variantAlternates = WTF::move(variant); }
-    void setVariantEastAsianVariant(FontVariantEastAsianVariant variant) { m_variantEastAsianVariant = std::to_underlying(variant); }
-    void setVariantEastAsianWidth(FontVariantEastAsianWidth variant) { m_variantEastAsianWidth = std::to_underlying(variant); }
-    void setVariantEastAsianRuby(FontVariantEastAsianRuby variant) { m_variantEastAsianRuby = std::to_underlying(variant); }
     void setVariantEmoji(FontVariantEmoji variant) { m_variantEmoji = std::to_underlying(variant); }
-    NODELETE void setVariantEastAsian(FontVariantEastAsianValues);
-    NODELETE void setVariantNumeric(FontVariantNumericValues);
-    NODELETE void setVariantLigatures(FontVariantLigaturesValues);
+    void setVariantLigatures(Style::FontVariantLigatures variant) { m_variantLigatures = variant; }
+    void setVariantNumeric(Style::FontVariantNumeric variant) { m_variantNumeric = variant; }
+    void setVariantEastAsian(Style::FontVariantEastAsian variant) { m_variantEastAsian = variant; }
     void setFontSynthesisWeight(FontSynthesisLonghandValue value) { m_fontSynthesisWeight = std::to_underlying(value); }
     void setFontSynthesisStyle(FontSynthesisStyleLonghandValue value) { m_fontSynthesisStyle = std::to_underlying(value); updatePenalizeObliqueFontSelection(); }
     void setFontSynthesisSmallCaps(FontSynthesisLonghandValue value) { m_fontSynthesisCaps = std::to_underlying(value); }
@@ -211,7 +190,13 @@ public:
     {
         return familiesEqualForTextAutoSizing(other)
             && m_computedSize == other.m_computedSize
-            && variantSettings() == other.variantSettings()
+            && m_variantLigatures == other.m_variantLigatures
+            && m_variantPosition == other.m_variantPosition
+            && m_variantCaps == other.m_variantCaps
+            && m_variantNumeric == other.m_variantNumeric
+            && m_variantAlternates == other.m_variantAlternates
+            && m_variantEastAsian == other.m_variantEastAsian
+            && m_variantEmoji == other.m_variantEmoji
             && m_isAbsoluteSize == other.m_isAbsoluteSize;
     }
 
@@ -237,20 +222,8 @@ private:
 
     // Computed CSS value. Independent of rendering issues such as integer rounding, minimum font sizes, and zooming. Used for "em" and "rem" units and CSS inheritance.
     float m_computedSize { 0 };
-    PREFERRED_TYPE(FontVariantLigatures) unsigned m_variantCommonLigatures : 2;
-    PREFERRED_TYPE(FontVariantLigatures) unsigned m_variantDiscretionaryLigatures : 2;
-    PREFERRED_TYPE(FontVariantLigatures) unsigned m_variantHistoricalLigatures : 2;
-    PREFERRED_TYPE(FontVariantLigatures) unsigned m_variantContextualAlternates : 2;
     PREFERRED_TYPE(FontVariantPosition) unsigned m_variantPosition : 2;
     PREFERRED_TYPE(FontVariantCaps) unsigned m_variantCaps : 3;
-    PREFERRED_TYPE(FontVariantNumericFigure) unsigned m_variantNumericFigure : 2;
-    PREFERRED_TYPE(FontVariantNumericSpacing) unsigned m_variantNumericSpacing : 2;
-    PREFERRED_TYPE(FontVariantNumericFraction) unsigned m_variantNumericFraction : 2;
-    PREFERRED_TYPE(FontVariantNumericOrdinal) unsigned m_variantNumericOrdinal : 1;
-    PREFERRED_TYPE(FontVariantNumericSlashedZero) unsigned m_variantNumericSlashedZero : 1;
-    PREFERRED_TYPE(FontVariantEastAsianVariant) unsigned m_variantEastAsianVariant : 3;
-    PREFERRED_TYPE(FontVariantEastAsianWidth) unsigned m_variantEastAsianWidth : 2;
-    PREFERRED_TYPE(FontVariantEastAsianRuby) unsigned m_variantEastAsianRuby : 1;
     PREFERRED_TYPE(bool) unsigned m_shouldDisableLigaturesForSpacing : 1; // If letter-spacing is nonzero, we need to disable ligatures, which affects font preparation
     // Whether or not CSS specified an explicit size (logical sizes like "medium" don't count).
     unsigned m_isAbsoluteSize : 1;
@@ -274,6 +247,10 @@ private:
     PREFERRED_TYPE(FontSynthesisStyleLonghandValue) unsigned m_fontSynthesisStyle : 2;
     PREFERRED_TYPE(AllowUserInstalledFonts) unsigned m_shouldAllowUserInstalledFonts : 1; // If this description is allowed to match a user-installed font
 
+    Style::FontVariantLigatures m_variantLigatures;
+    Style::FontVariantNumeric m_variantNumeric;
+    Style::FontVariantEastAsian m_variantEastAsian;
+
     TextSpacingTrim m_textSpacingTrim;
     TextAutospace m_textAutospace;
 };
@@ -290,20 +267,8 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
         && m_sizeAdjust == other.m_sizeAdjust
         && m_fontSelectionRequest == other.m_fontSelectionRequest
         && m_usedSize == other.m_usedSize
-        && m_variantCommonLigatures == other.m_variantCommonLigatures
-        && m_variantDiscretionaryLigatures == other.m_variantDiscretionaryLigatures
-        && m_variantHistoricalLigatures == other.m_variantHistoricalLigatures
-        && m_variantContextualAlternates == other.m_variantContextualAlternates
         && m_variantPosition == other.m_variantPosition
         && m_variantCaps == other.m_variantCaps
-        && m_variantNumericFigure == other.m_variantNumericFigure
-        && m_variantNumericSpacing == other.m_variantNumericSpacing
-        && m_variantNumericFraction == other.m_variantNumericFraction
-        && m_variantNumericOrdinal == other.m_variantNumericOrdinal
-        && m_variantNumericSlashedZero == other.m_variantNumericSlashedZero
-        && m_variantEastAsianVariant == other.m_variantEastAsianVariant
-        && m_variantEastAsianWidth == other.m_variantEastAsianWidth
-        && m_variantEastAsianRuby == other.m_variantEastAsianRuby
         && m_shouldDisableLigaturesForSpacing == other.m_shouldDisableLigaturesForSpacing
         && m_usedZoomFactor == other.m_usedZoomFactor
         && m_computedSize == other.m_computedSize
@@ -323,6 +288,9 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
         && m_fontSynthesisWeight == other.m_fontSynthesisWeight
         && m_fontSynthesisStyle == other.m_fontSynthesisStyle
         && m_shouldAllowUserInstalledFonts == other.m_shouldAllowUserInstalledFonts
+        && m_variantLigatures == other.m_variantLigatures
+        && m_variantNumeric == other.m_variantNumeric
+        && m_variantEastAsian == other.m_variantEastAsian
         && m_textSpacingTrim == other.m_textSpacingTrim
         && m_textAutospace == other.m_textAutospace;
 }

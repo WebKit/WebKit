@@ -267,7 +267,7 @@ inline void ComputedStyleProperties::setFontVariantCaps(FontVariantCaps value)
 inline void ComputedStyleProperties::setFontVariantEastAsian(FontVariantEastAsian value)
 {
     auto description = fontDescription();
-    description.setVariantEastAsian(value.platform());
+    description.setVariantEastAsian(value);
     setFontDescription(WTF::move(description));
 }
 
@@ -281,14 +281,14 @@ inline void ComputedStyleProperties::setFontVariantEmoji(FontVariantEmoji value)
 inline void ComputedStyleProperties::setFontVariantLigatures(FontVariantLigatures value)
 {
     auto description = fontDescription();
-    description.setVariantLigatures(value.platform());
+    description.setVariantLigatures(value);
     setFontDescription(WTF::move(description));
 }
 
 inline void ComputedStyleProperties::setFontVariantNumeric(FontVariantNumeric value)
 {
     auto description = fontDescription();
-    description.setVariantNumeric(value.platform());
+    description.setVariantNumeric(value);
     setFontDescription(WTF::move(description));
 }
 
