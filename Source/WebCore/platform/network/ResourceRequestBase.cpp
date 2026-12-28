@@ -58,55 +58,16 @@ inline const ResourceRequest& ResourceRequestBase::asResourceRequest() const
 
 ResourceRequest ResourceRequestBase::isolatedCopy() const
 {
-    ResourceRequest request;
-    request.setAsIsolatedCopy(asResourceRequest());
-    return request;
-}
-
-void ResourceRequestBase::setAsIsolatedCopy(const ResourceRequest& other)
-{
-    setURL(URL { other.url() });
-    setCachePolicy(other.cachePolicy());
-    setTimeoutInterval(other.timeoutInterval());
-    setFirstPartyForCookies(other.firstPartyForCookies());
-    setHTTPMethod(other.httpMethod());
-    setInternalPriority(other.internalPriority());
-    setRequester(other.requester());
-    setInitiatorIdentifier(other.initiatorIdentifier());
-    setShouldBlockThirdPartyStorage(other.shouldBlockThirdPartyStorage());
-
-    if (auto inspectorInitiatorNodeIdentifier = other.inspectorInitiatorNodeIdentifier())
-        setInspectorInitiatorNodeIdentifier(*inspectorInitiatorNodeIdentifier);
-
-    if (!other.isSameSiteUnspecified())
-        setIsSameSite(other.isSameSite());
-    setIsTopSite(other.isTopSite());
-
     updateResourceRequest();
-    m_requestData.m_httpHeaderFields = other.httpHeaderFields();
 
-    size_t encodingCount = other.m_requestData.m_responseContentDispositionEncodingFallbackArray.size();
-    if (encodingCount > 0) {
-        String encoding1 = other.m_requestData.m_responseContentDispositionEncodingFallbackArray[0];
-        String encoding2;
-        String encoding3;
-        if (encodingCount > 1) {
-            encoding2 = copy(other.m_requestData.m_responseContentDispositionEncodingFallbackArray[1]);
-            if (encodingCount > 2)
-                encoding3 = copy(other.m_requestData.m_responseContentDispositionEncodingFallbackArray[2]);
-        }
-        ASSERT(encodingCount <= 3);
-        setResponseContentDispositionEncodingFallbackArray(encoding1, encoding2, encoding3);
-    }
-    if (RefPtr httpBody = other.m_httpBody)
-        setHTTPBody(httpBody->isolatedCopy());
-    setAllowCookies(other.m_requestData.m_allowCookies);
-    setIsAppInitiated(other.isAppInitiated());
-    setPrivacyProxyFailClosedForUnreachableNonMainHosts(other.privacyProxyFailClosedForUnreachableNonMainHosts());
-    setUseAdvancedPrivacyProtections(other.useAdvancedPrivacyProtections());
-    setDidFilterLinkDecoration(other.didFilterLinkDecoration());
-    setIsPrivateTokenUsageByThirdPartyAllowed(other.isPrivateTokenUsageByThirdPartyAllowed());
-    setLatchedThirdPartyCookieBlockingDecision(other.latchedThirdPartyCookieBlockingDecision());
+    ResourceRequest request;
+    request.m_requestData = m_requestData;
+    request.m_initiatorIdentifier = m_initiatorIdentifier;
+    request.m_inspectorInitiatorNodeIdentifier = m_inspectorInitiatorNodeIdentifier;
+    request.m_httpBody = m_httpBody;
+    request.m_shouldBlockThirdPartyStorage = m_shouldBlockThirdPartyStorage;
+    request.m_hiddenFromInspector = m_hiddenFromInspector;
+    return request;
 }
 
 bool ResourceRequestBase::isEmpty() const

@@ -128,7 +128,7 @@ void WebServiceWorkerFetchTaskClient::didReceiveFormDataAndFinishInternal(Ref<Fo
         return;
 
     if (m_waitingForContinueDidReceiveResponseMessage) {
-        m_responseData = formData->isolatedCopy();
+        m_responseData = WTF::move(formData);
         return;
     }
 

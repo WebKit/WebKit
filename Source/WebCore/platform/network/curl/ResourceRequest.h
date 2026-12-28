@@ -71,8 +71,6 @@ private:
     void doUpdateResourceRequest() { }
     void doUpdatePlatformHTTPBody() { }
     void doUpdateResourceHTTPBody() { }
-
-    void doPlatformSetAsIsolatedCopy(const ResourceRequest&) { }
 };
 
 } // namespace WebCore

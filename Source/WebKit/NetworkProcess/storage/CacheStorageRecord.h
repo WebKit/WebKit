@@ -94,7 +94,7 @@ struct CacheStorageRecord {
             responseHeadersGuard,
             crossThreadCopy(WTF::move(responseData)),
             responseBodySize,
-            WebCore::DOMCacheEngine::isolatedResponseBody(WTF::move(responseBody))
+            WTF::move(responseBody)
         };
     }
 

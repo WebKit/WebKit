@@ -21,11 +21,12 @@
 
 #include <WebCore/BlobData.h>
 #include <WebCore/PendingStreamIdentifier.h>
+#include <atomic>
 #include <optional>
 #include <wtf/ArgumentCoder.h>
 #include <wtf/Forward.h>
-#include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/ThreadSafeRefCounted.h>
 #include <wtf/URL.h>
 #include <wtf/Vector.h>
 #include <wtf/WallTime.h>
@@ -111,7 +112,7 @@ private:
     Vector<String> m_temporaryZipFiles;
 };
 
-class FormData final : public RefCounted<FormData> {
+class FormData final : public ThreadSafeRefCounted<FormData> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(FormData, WEBCORE_EXPORT);
 public:
     enum class EncodingType : uint8_t {
@@ -130,10 +131,7 @@ public:
     WEBCORE_EXPORT static Ref<FormData> create(PendingStreamIdentifier, RefPtr<WebCore::PendingStreamState>&&);
     WEBCORE_EXPORT ~FormData();
 
-    // FIXME: Both these functions perform a deep copy of m_elements, but differ in handling of other data members.
-    // How much of that is intentional? We need better names that explain the difference.
     Ref<FormData> copy() const;
-    WEBCORE_EXPORT Ref<FormData> isolatedCopy() const;
 
     WEBCORE_EXPORT void appendData(std::span<const uint8_t> data);
     void appendFile(const String& filePath);
@@ -198,7 +196,8 @@ private:
     int64_t m_identifier { 0 };
     bool m_alwaysStream { false };
     Vector<uint8_t> m_boundary;
-    mutable std::optional<uint64_t> m_lengthInBytes;
+    static constexpr uint64_t lengthInBytesNotComputed = std::numeric_limits<uint64_t>::max();
+    mutable std::atomic<uint64_t> m_lengthInBytes { lengthInBytesNotComputed };
     RefPtr<PendingStreamState> m_pendingStreamState;
 };
 

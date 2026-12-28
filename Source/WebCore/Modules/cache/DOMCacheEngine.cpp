@@ -127,17 +127,6 @@ bool queryCacheMatch(const ResourceRequest& request, const URL& url, bool hasVar
     return true;
 }
 
-ResponseBody isolatedResponseBody(const ResponseBody& body)
-{
-    return WTF::switchOn(body, [](const Ref<FormData>& formData) -> ResponseBody {
-        return formData->isolatedCopy();
-    }, [](const Ref<SharedBuffer>& buffer) -> ResponseBody {
-        return buffer.copyRef(); // SharedBuffer are immutable and can be returned as-is.
-    }, [](const std::nullptr_t&) -> ResponseBody {
-        return DOMCacheEngine::ResponseBody { };
-    });
-}
-
 ResponseBody copyResponseBody(const ResponseBody& body)
 {
     return WTF::switchOn(body, [](const Ref<FormData>& formData) -> ResponseBody {
@@ -165,7 +154,7 @@ CrossThreadRecord toCrossThreadRecord(Record&& record)
         WTF::move(record.referrer),
         record.responseHeadersGuard,
         record.response.crossThreadData(),
-        isolatedResponseBody(record.responseBody),
+        WTF::move(record.responseBody),
         record.responseBodySize
     };
 }
@@ -197,7 +186,7 @@ CrossThreadRecord CrossThreadRecord::isolatedCopy() &&
         WTF::move(referrer),
         responseHeadersGuard,
         WTF::move(response).isolatedCopy(),
-        isolatedResponseBody(responseBody),
+        WTF::move(responseBody),
         responseBodySize
     };
 }

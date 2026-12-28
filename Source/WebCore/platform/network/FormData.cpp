@@ -41,7 +41,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(FormData);
 
 inline FormData::FormData(const FormData& data)
-    : RefCounted<FormData>()
+    : ThreadSafeRefCounted<FormData>()
     , m_elements(data.m_elements)
     , m_identifier(data.m_identifier)
 {
@@ -117,18 +117,6 @@ Ref<FormData> FormData::copy() const
     return adoptRef(*new FormData(*this));
 }
 
-Ref<FormData> FormData::isolatedCopy() const
-{
-    // FIXME: isolatedCopy() does not copy m_identifier, m_boundary, or m_containsPasswordData.
-    // Is all of that correct and intentional?
-    auto formData = create();
-    formData->m_alwaysStream = m_alwaysStream;
-    formData->m_elements = m_elements;
-    // We copy m_pendingStreamState as it is thread-safe, but only one consumer of data per PendingStreamState is possible.
-    formData->m_pendingStreamState = m_pendingStreamState;
-    return formData;
-}
-
 unsigned FormData::imageOrMediaFilesCount() const
 {
     unsigned imageOrMediaFilesCount = 0;
@@ -170,7 +158,7 @@ uint64_t FormDataElement::lengthInBytes() const
 
 void FormData::appendData(std::span<const uint8_t> data)
 {
-    m_lengthInBytes = std::nullopt;
+    m_lengthInBytes = lengthInBytesNotComputed;
     if (!m_elements.isEmpty()) {
         if (auto* vector = std::get_if<Vector<uint8_t>>(&m_elements.last().data)) {
             vector->append(data);
@@ -183,19 +171,19 @@ void FormData::appendData(std::span<const uint8_t> data)
 void FormData::appendFile(const String& filename)
 {
     m_elements.append(FormDataElement(filename, 0, BlobDataItem::toEndOfFile, std::nullopt));
-    m_lengthInBytes = std::nullopt;
+    m_lengthInBytes = lengthInBytesNotComputed;
 }
 
 void FormData::appendFileRange(const String& filename, long long start, long long length, std::optional<WallTime> expectedModificationTime)
 {
     m_elements.append(FormDataElement(filename, start, length, expectedModificationTime));
-    m_lengthInBytes = std::nullopt;
+    m_lengthInBytes = lengthInBytesNotComputed;
 }
 
 void FormData::appendBlob(const URL& blobURL)
 {
     m_elements.append(FormDataElement(blobURL));
-    m_lengthInBytes = std::nullopt;
+    m_lengthInBytes = lengthInBytesNotComputed;
 }
 
 static Vector<uint8_t> normalizeStringData(PAL::TextEncoding& encoding, const String& value)
@@ -376,9 +364,11 @@ Ref<FormData> FormData::resolveBlobReferences(BlobRegistryImpl* blobRegistryImpl
 
 FormDataForUpload FormData::prepareForUpload()
 {
+    // This FormData may be shared with other threads, so modify a copy instead.
+    RefPtr<FormData> formDataWithArchives;
     Vector<String> generatedFiles;
-    for (auto& element : m_elements) {
-        auto* fileData = std::get_if<FormDataElement::EncodedFileData>(&element.data);
+    for (size_t i = 0; i < m_elements.size(); ++i) {
+        auto* fileData = std::get_if<FormDataElement::EncodedFileData>(&m_elements[i].data);
         if (!fileData)
             continue;
         if (FileSystem::fileTypeFollowingSymlinks(fileData->filename.impl()) != FileSystem::FileType::Directory)
@@ -391,10 +381,14 @@ FormDataForUpload FormData::prepareForUpload()
         String generatedFilename = FileSystem::createTemporaryZipArchive(fileData->filename.impl());
         if (!generatedFilename)
             continue;
-        fileData->filename = generatedFilename;
+        if (!formDataWithArchives)
+            formDataWithArchives = copy();
+        std::get<FormDataElement::EncodedFileData>(formDataWithArchives->m_elements[i].data).filename = generatedFilename;
         generatedFiles.append(WTF::move(generatedFilename));
     }
-    
+
+    if (formDataWithArchives)
+        return { *formDataWithArchives, WTF::move(generatedFiles) };
     return { *this, WTF::move(generatedFiles) };
 }
 
@@ -413,13 +407,14 @@ FormDataForUpload::~FormDataForUpload()
 
 uint64_t FormData::lengthInBytes() const
 {
-    if (!m_lengthInBytes) {
-        uint64_t length = 0;
+    uint64_t length = m_lengthInBytes.load(std::memory_order_relaxed);
+    if (length == lengthInBytesNotComputed) {
+        length = 0;
         for (auto& element : m_elements)
             length += element.lengthInBytes();
-        m_lengthInBytes = length;
+        m_lengthInBytes.store(length, std::memory_order_relaxed);
     }
-    return *m_lengthInBytes;
+    return length;
 }
 
 RefPtr<SharedBuffer> FormData::asSharedBuffer() const

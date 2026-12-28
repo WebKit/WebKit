@@ -138,7 +138,6 @@ public:
     }
     
     WEBCORE_EXPORT ResourceRequest isolatedCopy() const;
-    WEBCORE_EXPORT void setAsIsolatedCopy(const ResourceRequest&);
 
     WEBCORE_EXPORT bool isNull() const;
     WEBCORE_EXPORT bool isEmpty() const;

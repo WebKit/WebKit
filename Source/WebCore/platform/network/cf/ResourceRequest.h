@@ -116,8 +116,6 @@ private:
     void doUpdatePlatformHTTPBody();
     void doUpdateResourceHTTPBody();
 
-    void doPlatformSetAsIsolatedCopy(const ResourceRequest&);
-
     RetainPtr<NSURLRequest> m_nsRequest;
     static bool s_httpPipeliningEnabled;
 };

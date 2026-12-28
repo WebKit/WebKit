@@ -1,0 +1,6 @@
+
+
+PASS Register service worker
+PASS Fetch from a controlled document is rejected with the service worker error message
+PASS Fetch from a controlled dedicated worker is rejected with the service worker error message
+

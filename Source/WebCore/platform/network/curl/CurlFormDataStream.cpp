@@ -50,7 +50,7 @@ CurlFormDataStream::CurlFormDataStream(const RefPtr<FormData>& formData)
         return;
 
     // Resolve the blob elements so the formData can correctly report it's size.
-    lazyInitialize(m_formData, formData->isolatedCopy()->resolveBlobReferences(blobRegistry()->blobRegistryImpl()));
+    lazyInitialize(m_formData, formData->resolveBlobReferences(blobRegistry()->blobRegistryImpl()));
 }
 
 CurlFormDataStream::~CurlFormDataStream() = default;

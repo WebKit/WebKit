@@ -39,7 +39,7 @@ static inline uint64_t formDataSize(const FormData& formData)
         return formData.lengthInBytes();
 
     uint64_t resultSize;
-    callOnMainThreadAndWait([formData = formData.isolatedCopy(), &resultSize] {
+    callOnMainThreadAndWait([formData = protect(formData), &resultSize] {
         resultSize = formData->lengthInBytes();
     });
     return resultSize;

@@ -50,6 +50,7 @@ ResourceError ResourceErrorBase::isolatedCopy() const
     errorCopy.m_failingURL = m_failingURL;
     errorCopy.m_localizedDescription = m_localizedDescription;
     errorCopy.m_type = m_type;
+    errorCopy.m_isSanitized = m_isSanitized;
 
     errorCopy.doPlatformIsolatedCopy(asResourceError());
 

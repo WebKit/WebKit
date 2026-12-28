@@ -59,8 +59,7 @@ Entry::Entry(const Key& key, const WebCore::ResourceResponse& response, const We
 {
     ASSERT(m_key.type() == "Resource"_s);
 
-    m_redirectRequest.emplace();
-    m_redirectRequest->setAsIsolatedCopy(redirectRequest);
+    m_redirectRequest = redirectRequest.isolatedCopy();
     // Redirect body is not needed even if exists.
     m_redirectRequest->setHTTPBody(nullptr);
 }

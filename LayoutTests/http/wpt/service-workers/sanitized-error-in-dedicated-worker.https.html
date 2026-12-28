@@ -1,0 +1,34 @@
+<html>
+<head>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/service-workers/service-worker/resources/test-helpers.sub.js"></script>
+</head>
+<body>
+<script>
+const scope = "resources/sanitized-error-";
+let frame;
+
+promise_test(async (test) => {
+    const registration = await service_worker_unregister_and_register(test, "resources/sanitized-error-sw.js", scope);
+    add_completion_callback(() => registration.unregister());
+    await wait_for_state(test, registration.installing, "activated");
+    frame = await with_iframe(scope + "iframe.html");
+}, "Register service worker");
+
+promise_test(async (test) => {
+    const error = await frame.contentWindow.fetch("sanitized-error-test").then(() => null, error => error);
+    assert_equals(error?.name, "TypeError");
+    assert_equals(error.message, "Response served by service worker is an error");
+}, "Fetch from a controlled document is rejected with the service worker error message");
+
+promise_test(async (test) => {
+    const worker = new Worker(scope + "worker.js");
+    const event = await new Promise(resolve => worker.onmessage = resolve);
+    assert_true(event.data.isControlled);
+    assert_equals(event.data.errorName, "TypeError");
+    assert_equals(event.data.errorMessage, "Response served by service worker is an error");
+}, "Fetch from a controlled dedicated worker is rejected with the service worker error message");
+</script>
+</body>
+</html>

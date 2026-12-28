@@ -108,8 +108,6 @@ private:
     void doUpdatePlatformHTTPBody() { }
     void doUpdateResourceHTTPBody() { }
 
-    void doPlatformSetAsIsolatedCopy(const ResourceRequest&) { }
-
     bool m_acceptEncoding { true };
     uint16_t m_redirectCount { 0 };
 };
