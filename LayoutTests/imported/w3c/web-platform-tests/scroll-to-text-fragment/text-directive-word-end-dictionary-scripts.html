@@ -1,0 +1,69 @@
+<!doctype html>
+<title>Text directive word-end boundary for a match that starts in Thai, Lao, Khmer or Chinese text</title>
+<meta charset=utf-8>
+<link rel="help" href="https://wicg.github.io/scroll-to-text-fragment/#find-a-range-from-a-text-directive">
+<link rel="help" href="https://wicg.github.io/scroll-to-text-fragment/#find-a-string-in-range">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="resources/util.js"></script>
+<style>
+  div {
+    margin: 200vh 0;
+  }
+</style>
+<body onload="runTests()">
+  <div id="thai-partial">ไทยabc</div>
+  <div id="thai-whole">ไทยa xyz</div>
+  <div id="lao-partial">ລາວabc</div>
+  <div id="lao-whole">ລາວa xyz</div>
+  <div id="khmer-partial">ខ្មែរabc</div>
+  <div id="khmer-whole">ខ្មែរa xyz</div>
+  <div id="chinese-partial">中文abc</div>
+  <div id="chinese-whole">中文a xyz</div>
+  <div id="thai-space">ไทย ab</div>
+</body>
+<script>
+function reset() {
+  location.hash = '';
+  window.scrollTo(0, 0);
+}
+
+function navigateToTextDirective(text) {
+  location.hash = ':~:text=' + encodeURIComponent(text);
+}
+
+// A text directive with no suffix must end at a word boundary. Each query
+// below starts with a word in a script that does not use spaces between
+// words, and ends one Latin letter into the next word. The first
+// occurrence continues with more Latin letters, so it does not end at a word
+// boundary. The second occurrence is followed by a space, so it does.
+function testWordEnd(script, query, partialId, wholeId) {
+  promise_test(async t => {
+    assert_implements(document.fragmentDirective, 'Text directive not implemented');
+    reset();
+
+    navigateToTextDirective(query);
+    await t.step_wait(() => window.scrollY > 0, 'Wait for scroll');
+    assert_false(isInViewport(document.getElementById(partialId)), 'Did not scroll to the match that ends mid-word');
+    assert_true(isInViewport(document.getElementById(wholeId)), 'Scrolled to the match that ends at a word boundary');
+  }, `${script} match that ends mid-word in the following Latin word is not a word-end match`);
+}
+
+function runTests() {
+  testWordEnd('Thai', 'ไทยa', 'thai-partial', 'thai-whole');
+  testWordEnd('Lao', 'ລາວa', 'lao-partial', 'lao-whole');
+  testWordEnd('Khmer', 'ខ្មែរa', 'khmer-partial', 'khmer-whole');
+  testWordEnd('Chinese', '中文a', 'chinese-partial', 'chinese-whole');
+
+  // The match runs past the end of the Thai text, across a space, and ends at
+  // the end of a Latin word.
+  promise_test(async t => {
+    assert_implements(document.fragmentDirective, 'Text directive not implemented');
+    reset();
+
+    navigateToTextDirective('ไทย ab');
+    await t.step_wait(() => window.scrollY > 0, 'Wait for scroll');
+    assert_true(isInViewport(document.getElementById('thai-space')), 'Scrolled to text');
+  }, 'Thai match that continues across a space to the end of a Latin word is a word-end match');
+}
+</script>

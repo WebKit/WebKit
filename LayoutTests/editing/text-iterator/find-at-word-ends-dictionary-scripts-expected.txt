@@ -1,0 +1,15 @@
+
+PASS Thai match that ends mid-word in the following Latin word is not a word-end match
+PASS Thai match that continues across a space to the end of a Latin word is a word-end match
+PASS Lao match that ends mid-word in the following Latin word is not a word-end match
+PASS Lao match that continues across a space to the end of a Latin word is a word-end match
+PASS Khmer match that ends mid-word in the following Latin word is not a word-end match
+PASS Khmer match that continues across a space to the end of a Latin word is a word-end match
+PASS Chinese match that ends mid-word in the following Latin word is not a word-end match
+PASS Chinese match that continues across a space to the end of a Latin word is a word-end match
+PASS Supplementary-plane ideograph match that ends mid-word in the following Latin word is not a word-end match
+PASS Supplementary-plane ideograph match that continues across a space to the end of a Latin word is a word-end match
+PASS Latin match that ends inside a Thai word is not a word-end match
+PASS Latin match that ends at the end of a Thai run is a word-end match
+PASS Latin match that ends with a supplementary-plane ideograph is a word-end match
+
