@@ -1,0 +1,36 @@
+This test ensures the autofocus and draggable attributes give an element that would otherwise be generic a minimum role of group.
+
+PASS: computedRole('draggable') === 'group'
+PASS: roleAndSubrole('draggable') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: computedRole('draggable-empty') === 'group'
+PASS: roleAndSubrole('draggable-empty') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: computedRole('autofocus') === 'group'
+PASS: roleAndSubrole('autofocus') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: computedRole('none-draggable') === 'group'
+PASS: roleAndSubrole('none-draggable') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: computedRole('generic-draggable') === 'group'
+PASS: roleAndSubrole('generic-draggable') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: computedRole('section-draggable') === 'group'
+PASS: roleAndSubrole('section-draggable') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: computedRole('span-draggable') === 'group'
+PASS: roleAndSubrole('span-draggable') === 'AXRole: AXGroup AXSubrole: AXApplicationGroup'
+PASS: computedRole('not-draggable') === 'generic'
+PASS: computedRole('heading-draggable') === 'heading'
+PASS: computedRole('dynamic') === 'generic'
+PASS: computedRole('dynamic') === 'group'
+PASS: computedRole('dynamic') === 'generic'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Draggable div
+Draggable div with empty value
+Non-draggable div
+Autofocus div
+Draggable div with role none
+Draggable div with role generic
+Draggable section
+Draggable span
+Draggable heading
+
+Dynamic div

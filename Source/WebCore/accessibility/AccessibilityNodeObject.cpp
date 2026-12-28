@@ -422,6 +422,15 @@ LocalFrameView* AccessibilityNodeObject::documentFrameView() const
     return AccessibilityObject::documentFrameView();
 }
 
+// https://w3c.github.io/html-aam/#dfn-minimum-role: these attributes give an element that would otherwise be generic a minimum role of group.
+static bool hasAttributeRequiringMinimumGroupRole(const HTMLElement& element)
+{
+    if (element.popoverState() != PopoverState::None || element.hasAttributeWithoutSynchronization(autofocusAttr))
+        return true;
+    auto& draggable = element.attributeWithoutSynchronization(draggableAttr);
+    return !draggable.isNull() && !equalLettersIgnoringASCIICase(draggable, "false"_s);
+}
+
 AccessibilityRole AccessibilityNodeObject::determineListRoleWithCleanChildren()
 {
     if (!isAccessibilityList())
@@ -631,10 +640,9 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
         // https://w3c.github.io/aria/#term and https://w3c.github.io/aria/#definition
         return AccessibilityRole::Term;
     }
-    // https://w3c.github.io/html-aam/#att-popover: an element with the popover attribute that would otherwise be generic has a minimum role of group.
-    bool isPopover = element->popoverState() != PopoverState::None;
+    bool hasMinimumGroupRole = hasAttributeRequiringMinimumGroupRole(*element);
     if (elementName == ElementName::HTML_div && !isNonNativeTextControl())
-        return isPopover ? AccessibilityRole::Group : AccessibilityRole::Generic;
+        return hasMinimumGroupRole ? AccessibilityRole::Group : AccessibilityRole::Generic;
     if (is<HTMLFormElement>(*element))
         return AccessibilityRole::Form;
     if (elementName == ElementName::HTML_article)
@@ -661,7 +669,9 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
         // The default role attribute value for the section element, region, became a landmark in ARIA 1.1.
         // The HTML AAM spec says it is "strongly recommended" that ATs only convey and provide navigation
         // for section elements which have names.
-        return WebCore::hasAccNameAttribute(*element) ? AccessibilityRole::LandmarkRegion : AccessibilityRole::TextGroup;
+        if (WebCore::hasAccNameAttribute(*element))
+            return AccessibilityRole::LandmarkRegion;
+        return hasMinimumGroupRole ? AccessibilityRole::Group : AccessibilityRole::TextGroup;
     }
     if (elementName == ElementName::HTML_address)
         return AccessibilityRole::Group;
@@ -732,8 +742,8 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
     if (elementName == ElementName::HTML_hgroup)
         return AccessibilityRole::Group;
 
-    // If the element does not have role, but it has ARIA attributes, accepts tab focus or is a popover, accessibility should fallback to exposing it as a group.
-    if (supportsARIAAttributes() || canSetFocusAttribute() || element->isFocusable() || isPopover) {
+    // If the element does not have role, but it has ARIA attributes, accepts tab focus or has an attribute requiring a minimum role, accessibility should fallback to exposing it as a group.
+    if (supportsARIAAttributes() || canSetFocusAttribute() || element->isFocusable() || hasMinimumGroupRole) {
         // A row that isn't part of an exposed table, e.g. one in a table with role="none", has no row context, so it's generic.
         if (elementName == ElementName::HTML_tr)
             return AccessibilityRole::Generic;
@@ -5015,6 +5025,12 @@ bool AccessibilityNodeObject::canSetValueAttribute() const
     return node->hasEditableStyle();
 }
 
+static bool isGenericByDefault(HTMLElement& element)
+{
+    auto elementName = element.elementName();
+    return elementName == ElementName::HTML_div || elementName == ElementName::HTML_span || (elementName == ElementName::HTML_section && !WebCore::hasAccNameAttribute(element));
+}
+
 AccessibilityRole AccessibilityNodeObject::determineAriaRoleAttribute() const
 {
     const AtomString& ariaRole = getAttribute(roleAttr);
@@ -5039,6 +5055,12 @@ AccessibilityRole AccessibilityNodeObject::determineAriaRoleAttribute() const
     // ARIA states if an item can get focus, it should not be presentational.
     if (role == AccessibilityRole::Presentational && canSetFocusAttribute())
         return implicitRoleForInvalidatedPresentationalRole();
+
+    if (role == AccessibilityRole::Presentational || role == AccessibilityRole::Generic) {
+        RefPtr element = dynamicDowncast<HTMLElement>(this->element());
+        if (element && isGenericByDefault(*element) && hasAttributeRequiringMinimumGroupRole(*element))
+            return AccessibilityRole::Unknown;
+    }
 
     if (role == AccessibilityRole::Button)
         role = buttonRoleType();

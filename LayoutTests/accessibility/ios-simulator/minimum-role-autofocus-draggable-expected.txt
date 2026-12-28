@@ -1,0 +1,12 @@
+This test ensures the autofocus and draggable attributes give an element that would otherwise be generic a minimum role of group.
+
+PASS: accessibilityController.accessibleElementById('draggable').role === 'Group'
+PASS: accessibilityController.accessibleElementById('autofocus').role === 'Group'
+PASS: accessibilityController.accessibleElementById('plain').role !== 'Group' === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Draggable
+Autofocus
+Plain

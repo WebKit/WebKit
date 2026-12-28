@@ -4826,6 +4826,11 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
     if (isRelationAttribute(attrName))
         updateRelations(*element, attrName);
 
+    if (attrName == autofocusAttr || attrName == draggableAttr || attrName == popoverAttr) {
+        if (RefPtr object = get(*element))
+            object->updateRole();
+    }
+
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
     if (attrName == aria_labelAttr || attrName == titleAttr) {
         // The hosted frame's web area is named by its <iframe>, which may be in another process.
