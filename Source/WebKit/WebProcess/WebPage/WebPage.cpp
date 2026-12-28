@@ -2502,6 +2502,8 @@ void WebPage::setEditable(bool editable)
         if (frame->selection().isNone())
             protect(frame->selection())->setSelectionFromNone();
     }
+
+    sendEditorStateUpdate();
 }
 
 void WebPage::increaseListLevel()
