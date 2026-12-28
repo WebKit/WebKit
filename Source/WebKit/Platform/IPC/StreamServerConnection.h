@@ -126,6 +126,29 @@ public:
     // messages after it. The work queue dispatches it again when woken up, so the handler must arrange that,
     // and must not have done anything with the message. Only when canCurrentlyDispatchedMessageWait().
     void markCurrentlyDispatchedMessageAsDeferred();
+    // For a receiver that encodes its replies itself. All four are called on the work queue.
+    //
+    // A synchronous message that arrived in the stream, and whose reply is stream encodable, is answered before
+    // its dispatch returns: the client reads the reply from the stream buffer as soon as the dispatch releases it.
+    // Writes the reply's name and returns the stream buffer after it, for the receiver to encode the reply's
+    // arguments in, aligned by address as StreamConnectionEncoder aligns them. Needed for a reply without
+    // arguments too. The span is valid until the dispatch returns and is write-only: the sender can write to
+    // this memory. The reply overwrites the message, so the receiver has decoded all of it first.
+    // Returns nullopt when no synchronous message from the stream is being dispatched. For a message that arrived
+    // out of the stream, sendSyncReplyOutOfStream() alone sends the reply.
+    std::optional<std::span<uint8_t>> beginSyncReplyInStream() LIFETIME_BOUND;
+    // The reply did not fit: tells the client to wait for it out of the stream. The receiver then sends it with
+    // sendSyncReplyOutOfStream(), during the dispatch or later; until then the client waits. After it,
+    // beginSyncReplyInStream() returns nullopt.
+    void abandonSyncReplyInStream();
+    // Sends a reply, encoded as a SyncMessageReply with the message's sync request ID, out of the stream. The only
+    // call needed when the message's reply is not stream encodable.
+    void sendSyncReplyOutOfStream(UniqueRef<Encoder>&&);
+    // Reports an invalid message once its dispatch has returned; during a dispatch, use
+    // markCurrentlyDispatchedMessageAsInvalid(). Returns false if the connection is not open, as when it is
+    // already invalidated: no one is left to tell, so the caller reports the sender another way. Does nothing and
+    // returns true while invalid messages are ignored for testing: the receiver then cancels any reply itself.
+    [[nodiscard]] bool didReceiveInvalidMessageAfterDispatch(MessageName);
     // The work queue that dispatches the messages of this connection. Null until open().
     StreamConnectionWorkQueue* workQueue() const LIFETIME_BOUND { return m_workQueue.get(); }
 
@@ -185,6 +208,7 @@ private:
     // Signalled to release the client from ring buffer backpressure.
     Signal m_clientWaitSignal;
     bool m_isProcessingStreamMessage { false };
+    bool m_canReplyInStream { false };
     bool m_canCurrentlyDispatchedMessageWait { false };
     bool m_isCurrentlyDispatchedMessageDeferred { false };
     bool m_didReceiveInvalidMessage { false };
@@ -217,15 +241,7 @@ void StreamServerConnection::sendSyncReply(Connection::SyncRequestID syncRequest
     }
     auto encoder = makeUniqueRef<Encoder>(MessageName::SyncMessageReply, syncRequestID.toUInt64());
     (encoder.get() << ... << std::forward<Arguments>(arguments));
-    if (m_isProcessingStreamMessage) {
-        // Send sync reply only after releasing the buffer. Otherwise client might receive the message before server
-        // releases the buffer. Client would the send a new message, and release would happen only after.
-        m_syncReplyToDispatch = encoder.moveToUniquePtr();
-    } else {
-        // Asynchronously replying from the current thread is supported. Note: This is not thread safe,
-        // as any other thread might execute before the buffer release.
-        m_connection->sendSyncReply(WTF::move(encoder));
-    }
+    sendSyncReplyOutOfStream(WTF::move(encoder));
 }
 
 template<typename T, typename... Arguments>

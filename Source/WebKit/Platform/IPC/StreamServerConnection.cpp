@@ -158,6 +158,10 @@ void StreamServerConnection::didReceiveInvalidMessage(Connection&, MessageName, 
 
 StreamServerConnection::DispatchResult StreamServerConnection::dispatchStreamMessages(size_t messageLimit)
 {
+    // A function on the work queue may have invalidated the connection after the work queue listed it.
+    if (!m_client)
+        return DispatchResult::HasNoMessages;
+
     RefPtr<StreamMessageReceiver> currentReceiver;
     bool didDispatchMessage = false;
     // FIXME: Implement WTF::isValid(ReceiverName).
@@ -254,7 +258,9 @@ auto StreamServerConnection::processStreamMessage(Decoder& decoder, StreamMessag
 {
     ASSERT(!m_isProcessingStreamMessage);
     m_isProcessingStreamMessage = true;
+    m_canReplyInStream = decoder.isSyncMessage();
     auto processResult = dispatchDeferrableStreamMessage(decoder, receiver);
+    m_canReplyInStream = false;
     m_isProcessingStreamMessage = false;
     if (processResult != ProcessResult::Processed) {
         // A deferred message is not released: it is dispatched again from the same place in the stream.
@@ -399,6 +405,56 @@ void StreamServerConnection::markCurrentlyDispatchedMessageAsDeferred()
     ASSERT(m_isDispatchingMessage);
     ASSERT(m_canCurrentlyDispatchedMessageWait);
     m_isCurrentlyDispatchedMessageDeferred = m_canCurrentlyDispatchedMessageWait;
+}
+
+std::optional<std::span<uint8_t>> StreamServerConnection::beginSyncReplyInStream()
+{
+    if (!m_canReplyInStream)
+        return std::nullopt;
+    auto span = m_buffer.acquireAll();
+    StreamConnectionEncoder header { MessageName::SyncMessageReply, span };
+    return span.subspan(sizeof(MessageName));
+}
+
+void StreamServerConnection::abandonSyncReplyInStream()
+{
+    ASSERT(m_canReplyInStream);
+    if (!m_canReplyInStream)
+        return;
+    StreamConnectionEncoder outOfStreamEncoder { MessageName::ProcessOutOfStreamMessage, m_buffer.acquireAll() };
+    // The marker is the last thing written to the stream for this message.
+    m_canReplyInStream = false;
+}
+
+void StreamServerConnection::sendSyncReplyOutOfStream(UniqueRef<Encoder>&& encoder)
+{
+    if (m_isProcessingStreamMessage) {
+        // Send sync reply only after releasing the buffer. Otherwise client might receive the message before server
+        // releases the buffer. Client would then send a new message, and release would happen only after.
+        m_syncReplyToDispatch = encoder.moveToUniquePtr();
+        return;
+    }
+    // Asynchronously replying from the current thread is supported. Note: This is not thread safe,
+    // as any other thread might execute before the buffer release.
+    m_connection->sendSyncReply(WTF::move(encoder));
+}
+
+bool StreamServerConnection::didReceiveInvalidMessageAfterDispatch(MessageName messageName)
+{
+    ASSERT(!m_isDispatchingMessage);
+    if (RefPtr workQueue = m_workQueue)
+        assertIsCurrent(*workQueue);
+#if ENABLE(IPC_TESTING_API)
+    if (ignoreInvalidMessageForTesting())
+        return true;
+#endif
+    // An earlier invalid message, or the owner, already invalidated the connection.
+    CheckedPtr client = m_client;
+    if (!client)
+        return false;
+    client->didReceiveInvalidMessage(*this, messageName, { });
+    invalidate();
+    return true;
 }
 
 }

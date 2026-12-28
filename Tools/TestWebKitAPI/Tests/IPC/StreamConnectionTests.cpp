@@ -445,6 +445,53 @@ TEST_F(StreamConnectionTest, DidRunOutOfMessagesNotSentForLoneDestinationIDOnInv
     clientConnection->invalidate();
 }
 
+TEST_F(StreamConnectionTest, DidRunOutOfMessagesNotSentForLoneDestinationID)
+{
+    auto connectionPair = IPC::StreamClientConnection::create(17, defaultTimeout);
+    ASSERT_TRUE(!!connectionPair);
+    auto [clientConnection, serverConnectionHandle] = WTF::move(*connectionPair);
+    RefPtr serverConnection = IPC::StreamServerConnection::tryCreate(WTF::move(serverConnectionHandle), { });
+    Ref mockClientReceiver = MockStreamClientConnectionClient::create();
+    clientConnection->open(mockClientReceiver);
+    Ref mockServerReceiver = MockStreamServerConnectionClient::create();
+    auto destination = ObjectIdentifier<TestObjectIdentifierTag>(77);
+    auto otherDestination = ObjectIdentifier<TestObjectIdentifierTag>(78);
+    serverQueue().dispatch([&] {
+        serverConnection->open(mockServerReceiver, serverQueue());
+        serverConnection->startReceivingMessages(mockServerReceiver, IPC::receiverName(MockStreamTestMessage1::name()), destination.toUInt64());
+    });
+    localReferenceBarrier();
+    EXPECT_EQ(clientConnection->send(MockStreamTestMessage1 { }, destination), IPC::Error::NoError);
+    mockServerReceiver->waitForMessage(defaultTimeout);
+    EXPECT_TRUE(Util::waitFor([&] {
+        return mockServerReceiver->didRunOutOfMessagesCount() == 1;
+    }));
+
+    // The pass that runs this function then dispatches the connection with only the destination ID in the buffer.
+    BinarySemaphore destinationIDWritten;
+    serverQueue().dispatch([&] {
+        destinationIDWritten.wait();
+    });
+    BinarySemaphore didStartEncoding;
+    BinarySemaphore finishEncoding;
+    RefPtr sender = Thread::create("sender"_s, [&] {
+        clientConnection->send(MockStreamTestMessageBlockingEncode { didStartEncoding, finishEncoding }, otherDestination);
+    });
+    didStartEncoding.wait();
+    destinationIDWritten.signal();
+    localReferenceBarrier();
+    EXPECT_EQ(mockServerReceiver->didRunOutOfMessagesCount(), 1u);
+
+    serverQueue().dispatch([&] {
+        serverConnection->stopReceivingMessages(IPC::receiverName(MockStreamTestMessage1::name()), destination.toUInt64());
+        serverConnection->invalidate();
+    });
+    localReferenceBarrier();
+    finishEncoding.signal();
+    sender->waitForCompletion();
+    clientConnection->invalidate();
+}
+
 TEST_F(StreamConnectionTest, DidRunOutOfMessagesSentOnceWhenInvalidatedAfterFullPass)
 {
     static constexpr unsigned count = 999;
@@ -929,6 +976,248 @@ TEST_P(StreamMessageTest, SendSyncMessage)
     }
     m_clientConnection->invalidate();
 }
+
+TEST_P(StreamMessageTest, SendSyncMessageWithReceiverEncodedReplyInStream)
+{
+    const uint32_t messageCount = 2004u;
+    auto cleanup = localReferenceBarrier();
+    m_mockServerReceiver->setSyncMessageHandler([](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        auto value = decoder.decode<uint32_t>();
+        auto buffer = connection.beginSyncReplyInStream();
+        EXPECT_TRUE(!!buffer);
+        if (!buffer)
+            return true;
+        // A reply that differs from the request cannot be read back from the request's own bytes.
+        uint32_t reply = *value + 1;
+        size_t padding = distanceToMultipleOf<alignof(uint32_t)>(reinterpret_cast<uintptr_t>(buffer->data()));
+        memcpySpan(buffer->subspan(padding), asBytes(singleElementSpan(reply)));
+        return true;
+    });
+    for (uint32_t i = 0u; i < messageCount; ++i) {
+        auto result = m_clientConnection->sendSync(MockSyncMessage { i }, defaultDestinationID());
+        EXPECT_TRUE(result.succeeded());
+        if (result.succeeded()) {
+            auto [replyValue] = result.reply();
+            EXPECT_EQ(i + 1, replyValue);
+        }
+    }
+    m_clientConnection->invalidate();
+}
+
+TEST_P(StreamMessageTest, SendSyncMessageWithReceiverEncodedReplyOutOfStream)
+{
+    const uint32_t messageCount = 2004u;
+    auto cleanup = localReferenceBarrier();
+    std::atomic<unsigned> buffersAfterAbandonCount { 0 };
+    m_mockServerReceiver->setSyncMessageHandler([&](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        auto value = decoder.decode<uint32_t>();
+        EXPECT_TRUE(!!connection.beginSyncReplyInStream());
+        connection.abandonSyncReplyInStream();
+        if (connection.beginSyncReplyInStream().has_value())
+            ++buffersAfterAbandonCount;
+        auto encoder = makeUniqueRef<IPC::Encoder>(IPC::MessageName::SyncMessageReply, decoder.syncRequestID().toUInt64());
+        uint32_t reply = *value + 1;
+        encoder.get() << reply;
+        connection.sendSyncReplyOutOfStream(WTF::move(encoder));
+        return true;
+    });
+    for (uint32_t i = 0u; i < messageCount; ++i) {
+        auto result = m_clientConnection->sendSync(MockSyncMessage { i }, defaultDestinationID());
+        EXPECT_TRUE(result.succeeded());
+        if (result.succeeded()) {
+            auto [replyValue] = result.reply();
+            EXPECT_EQ(i + 1, replyValue);
+        }
+    }
+    EXPECT_EQ(buffersAfterAbandonCount.load(), 0u);
+    m_clientConnection->invalidate();
+}
+
+TEST_P(StreamMessageTest, SendSyncMessageWithReceiverEncodedReplySentAfterDispatch)
+{
+    const uint32_t messageCount = 2004u;
+    auto cleanup = localReferenceBarrier();
+    m_mockServerReceiver->setSyncMessageHandler([this](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        auto value = decoder.decode<uint32_t>();
+        EXPECT_TRUE(!!connection.beginSyncReplyInStream());
+        connection.abandonSyncReplyInStream();
+        uint32_t reply = *value + 1;
+        // Runs once no stream message is being processed, so the reply goes straight to the connection.
+        serverQueue().dispatch([connection = Ref { connection }, syncRequestID = decoder.syncRequestID(), reply] {
+            auto encoder = makeUniqueRef<IPC::Encoder>(IPC::MessageName::SyncMessageReply, syncRequestID.toUInt64());
+            encoder.get() << reply;
+            connection->sendSyncReplyOutOfStream(WTF::move(encoder));
+        });
+        return true;
+    });
+    for (uint32_t i = 0u; i < messageCount; ++i) {
+        auto result = m_clientConnection->sendSync(MockSyncMessage { i }, defaultDestinationID());
+        EXPECT_TRUE(result.succeeded());
+        if (result.succeeded()) {
+            auto [replyValue] = result.reply();
+            EXPECT_EQ(i + 1, replyValue);
+        }
+    }
+    m_clientConnection->invalidate();
+}
+
+TEST_P(StreamMessageTest, InvalidMessageReportedAfterDispatch)
+{
+    auto cleanup = localReferenceBarrier();
+    bool firstReportResult = false;
+    bool isValidAfterFirstReport = true;
+    bool secondReportResult = true;
+    m_mockServerReceiver->setAsyncMessageHandler([&](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        // Report once the dispatch has returned, as a handler that waited would.
+        serverQueue().dispatch([&, connection = Ref { connection }, name = decoder.messageName()] {
+            firstReportResult = connection->didReceiveInvalidMessageAfterDispatch(name);
+            isValidAfterFirstReport = connection->connection().isValid();
+            secondReportResult = connection->didReceiveInvalidMessageAfterDispatch(name);
+        });
+        return true;
+    });
+    m_clientConnection->send(MockStreamTestMessage1 { }, defaultDestinationID());
+    m_clientConnection->flushSentMessages();
+
+    std::optional invalidMessageName = m_mockServerReceiver->waitForInvalidMessage(defaultTimeout);
+    ASSERT_TRUE(invalidMessageName.has_value());
+    EXPECT_EQ(*invalidMessageName, MockStreamTestMessage1::name());
+    // The function that reported may still be running.
+    localReferenceBarrier();
+    EXPECT_TRUE(firstReportResult);
+    EXPECT_FALSE(isValidAfterFirstReport);
+    EXPECT_FALSE(secondReportResult);
+}
+
+TEST_P(StreamMessageTest, MessagePendingBehindInvalidMessageReportIsNotDispatched)
+{
+    auto cleanup = localReferenceBarrier();
+    std::atomic<unsigned> handlerCallCount { 0 };
+    BinarySemaphore reportFunctionStarted;
+    BinarySemaphore secondMessageSent;
+    m_mockServerReceiver->setAsyncMessageHandler([&](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        if (handlerCallCount++)
+            return true;
+        // Runs after this dispatch pass and before the next one, which still lists the connection.
+        serverQueue().dispatch([&, connection = Ref { connection }, name = decoder.messageName()] {
+            reportFunctionStarted.signal();
+            EXPECT_TRUE(secondMessageSent.waitFor(defaultTimeout));
+            EXPECT_TRUE(connection->didReceiveInvalidMessageAfterDispatch(name));
+        });
+        return true;
+    });
+    EXPECT_EQ(m_clientConnection->send(MockStreamTestMessage1 { }, defaultDestinationID()), IPC::Error::NoError);
+    ASSERT_TRUE(reportFunctionStarted.waitFor(defaultTimeout));
+    EXPECT_EQ(m_clientConnection->send(MockStreamTestMessage1 { }, defaultDestinationID()), IPC::Error::NoError);
+    secondMessageSent.signal();
+
+    std::optional invalidMessageName = m_mockServerReceiver->waitForInvalidMessage(defaultTimeout);
+    ASSERT_TRUE(invalidMessageName.has_value());
+    EXPECT_EQ(*invalidMessageName, MockStreamTestMessage1::name());
+    // Ends after the pass that ran the report has dispatched the connections it listed.
+    localReferenceBarrier();
+    EXPECT_EQ(handlerCallCount.load(), 1u);
+}
+
+TEST_P(StreamMessageTest, BeginSyncReplyInStreamDuringAsyncMessageReturnsNothing)
+{
+    auto cleanup = localReferenceBarrier();
+    std::atomic<unsigned> asyncHandlerCallCount { 0 };
+    std::atomic<bool> asyncHandlerGotBuffer { true };
+    m_mockServerReceiver->setAsyncMessageHandler([&](IPC::StreamServerConnection& connection, IPC::Decoder&) {
+        ++asyncHandlerCallCount;
+        asyncHandlerGotBuffer = connection.beginSyncReplyInStream().has_value();
+        return true;
+    });
+    m_mockServerReceiver->setSyncMessageHandler([](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        auto value = decoder.decode<uint32_t>();
+        connection.sendSyncReply<MockSyncMessage>(decoder.syncRequestID(), *value + 1);
+        return true;
+    });
+    EXPECT_EQ(m_clientConnection->send(MockStreamTestMessage1 { }, defaultDestinationID()), IPC::Error::NoError);
+    auto result = m_clientConnection->sendSync(MockSyncMessage { 7 }, defaultDestinationID());
+    ASSERT_TRUE(result.succeeded());
+    auto [replyValue] = result.reply();
+    EXPECT_EQ(replyValue, 8u);
+    EXPECT_EQ(asyncHandlerCallCount.load(), 1u);
+    EXPECT_FALSE(asyncHandlerGotBuffer.load());
+    m_clientConnection->invalidate();
+}
+
+TEST_P(StreamMessageTest, BeginSyncReplyInStreamAfterDispatchReturnsNothing)
+{
+    auto cleanup = localReferenceBarrier();
+    m_mockServerReceiver->setSyncMessageHandler([](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        auto value = decoder.decode<uint32_t>();
+        connection.sendSyncReply<MockSyncMessage>(decoder.syncRequestID(), *value + 1);
+        return true;
+    });
+    auto result = m_clientConnection->sendSync(MockSyncMessage { 7 }, defaultDestinationID());
+    ASSERT_TRUE(result.succeeded());
+    auto [replyValue] = result.reply();
+    EXPECT_EQ(replyValue, 8u);
+
+    bool gotBuffer = true;
+    serverQueue().dispatch([&] {
+        assertIsCurrent(serverQueue());
+        gotBuffer = m_serverConnection->beginSyncReplyInStream().has_value();
+    });
+    localReferenceBarrier();
+    EXPECT_FALSE(gotBuffer);
+    m_clientConnection->invalidate();
+}
+
+#if ENABLE(IPC_TESTING_API)
+TEST_P(StreamMessageTest, SendSyncMessageArrivingOutOfStreamWithReceiverEncodedReply)
+{
+    const uint32_t messageCount = 20u;
+    auto cleanup = localReferenceBarrier();
+    m_mockServerReceiver->setSyncMessageHandler([](IPC::StreamServerConnection& connection, IPC::Decoder& decoder) {
+        auto value = decoder.decode<uint32_t>();
+        EXPECT_FALSE(connection.beginSyncReplyInStream().has_value());
+        auto encoder = makeUniqueRef<IPC::Encoder>(IPC::MessageName::SyncMessageReply, decoder.syncRequestID().toUInt64());
+        uint32_t reply = *value + 1;
+        encoder.get() << reply;
+        connection.sendSyncReplyOutOfStream(WTF::move(encoder));
+        return true;
+    });
+    for (uint32_t i = 0u; i < messageCount; ++i) {
+        auto result = m_clientConnection->sendSync(MockSyncMessageNotStreamEncodableBoth { i }, defaultDestinationID());
+        EXPECT_TRUE(result.succeeded());
+        if (result.succeeded()) {
+            auto [replyValue] = result.reply();
+            EXPECT_EQ(i + 1, replyValue);
+        }
+    }
+    m_clientConnection->invalidate();
+}
+
+TEST_P(StreamMessageTest, InvalidMessageReportAfterDispatchIsIgnoredForTesting)
+{
+    auto cleanup = localReferenceBarrier();
+    bool reportResult = false;
+    bool isValidAfterReport = false;
+    serverQueue().dispatch([&] {
+        assertIsCurrent(serverQueue());
+        m_serverConnection->setIgnoreInvalidMessageForTesting();
+        reportResult = m_serverConnection->didReceiveInvalidMessageAfterDispatch(MockStreamTestMessage1::name());
+        isValidAfterReport = m_serverConnection->connection().isValid();
+    });
+    localReferenceBarrier();
+    EXPECT_TRUE(reportResult);
+    EXPECT_TRUE(isValidAfterReport);
+    EXPECT_TRUE(m_mockServerReceiver->takeInvalidMessages().isEmpty());
+
+    bool reportResultAfterInvalidation = false;
+    serverQueue().dispatch([&] {
+        assertIsCurrent(serverQueue());
+        m_serverConnection->invalidate();
+        reportResultAfterInvalidation = m_serverConnection->didReceiveInvalidMessageAfterDispatch(MockStreamTestMessage1::name());
+    });
+    localReferenceBarrier();
+    EXPECT_TRUE(reportResultAfterInvalidation);
+}
+#endif
 
 TEST_P(StreamMessageTest, ASendSyncMessageNotStreamEncodableReply)
 {
