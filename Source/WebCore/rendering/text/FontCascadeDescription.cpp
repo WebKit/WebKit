@@ -41,22 +41,20 @@
 namespace WebCore {
 
 struct SameSizeAsFontCascadeDescription {
+    void* array;
+    AtomString string;
+    AtomString string2;
     Vector<void*> vector;
     Vector<void*> vector2;
+    FontVariantAlternates alternates;
     FontPalette palette;
     FontSizeAdjust sizeAdjust;
-    AtomString string;
     FontSelectionRequest fontSelectionRequest;
     float size;
-    unsigned bitfields1 : 9;
-    void* array;
-    AtomString string2;
-    Vector<void*> vector3;
-    FontVariantAlternates alternates;
     float zoom;
     float size2;
-    unsigned bitfields2;
-    unsigned bitfields3 : 20;
+    unsigned bitfields1;
+    unsigned bitfields2 : 28;
     TextSpacingTrim textSpacingTrim;
     TextAutospace textAutospace;
 };
@@ -65,6 +63,8 @@ static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDesc
 FontCascadeDescription::FontCascadeDescription()
     : m_families(RefCountedFixedVector<FontFamily>::create(1))
     , m_variantAlternates(FontVariantAlternates::Normal())
+    , m_fontPalette(FontPalette::Keyword::Normal)
+    , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
     , m_variantCommonLigatures(std::to_underlying(FontVariantLigatures::Normal))
     , m_variantDiscretionaryLigatures(std::to_underlying(FontVariantLigatures::Normal))
     , m_variantHistoricalLigatures(std::to_underlying(FontVariantLigatures::Normal))
@@ -91,6 +91,11 @@ FontCascadeDescription::FontCascadeDescription()
     , m_script(USCRIPT_COMMON)
     , m_fontSynthesisCaps(std::to_underlying(FontSynthesisLonghandValue::Auto))
     , m_variantEmoji(std::to_underlying(FontVariantEmoji::Normal))
+    , m_orientation(std::to_underlying(FontOrientation::Horizontal))
+    , m_widthVariant(std::to_underlying(FontWidthVariant::RegularWidth))
+    , m_fontSynthesisWeight(std::to_underlying(FontSynthesisLonghandValue::Auto))
+    , m_fontSynthesisStyle(std::to_underlying(FontSynthesisStyleLonghandValue::Auto))
+    , m_shouldAllowUserInstalledFonts(std::to_underlying(AllowUserInstalledFonts::No))
 {
 }
 
@@ -198,17 +203,7 @@ void FontCascadeDescription::setComputedLocale(const AtomString& computedLocale)
 
     auto script = localeToScriptCode(m_computedLocale);
     m_script = script;
-    setUsedLocale(script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale);
-}
-
-void FontCascadeDescription::updateResolvedOpticalSizing()
-{
-    if (opticalSizing() == FontOpticalSizing::None)
-        setResolvedOpticalSizing(ResolvedOpticalSizing::None);
-    else if (textRenderingMode() == TextRenderingMode::OptimizeLegibility)
-        setResolvedOpticalSizing(ResolvedOpticalSizing::Everything);
-    else
-        setResolvedOpticalSizing(ResolvedOpticalSizing::JustVariation);
+    m_usedLocale = script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale;
 }
 
 bool FontCascadeDescription::familiesEqualForTextAutoSizing(const FontCascadeDescription& other) const
@@ -244,10 +239,31 @@ void FontCascadeDescription::resolveFontSizeAdjustFromFontIfNeeded(const Font& f
     setFontSizeAdjust(fontSizeAdjust);
 }
 
+static ResolvedOpticalSizing resolveOpticalSizing(const FontCascadeDescription& description)
+{
+    if (description.opticalSizing() == FontOpticalSizing::None)
+        return ResolvedOpticalSizing::None;
+    if (description.textRenderingMode() == TextRenderingMode::OptimizeLegibility)
+        return ResolvedOpticalSizing::Everything;
+    return ResolvedOpticalSizing::JustVariation;
+}
+
 FontDescription resolveFontDescription(const FontCascadeDescription& description)
 {
-    FontDescription result = description;
+    FontDescription result;
+    result.setUsedSize(description.usedSize());
+    result.setFontSelectionRequest(description.fontSelectionRequest());
+    result.setOrientation(description.orientation());
+    result.setWidthVariant(description.widthVariant());
+    result.setUsedLocale(description.usedLocale());
     result.setFeatures(resolveFontFeatures(description));
+    result.setVariationSettings(FontVariationSettings { description.variationSettings() });
+    result.setFontSynthesisWeight(description.fontSynthesisWeight());
+    result.setFontSynthesisStyle(description.fontSynthesisStyle());
+    result.setResolvedOpticalSizing(resolveOpticalSizing(description));
+    result.setShouldAllowUserInstalledFonts(description.shouldAllowUserInstalledFonts());
+    result.setFontPalette(description.fontPalette());
+    result.setFontSizeAdjust(description.fontSizeAdjust());
     return result;
 }
 

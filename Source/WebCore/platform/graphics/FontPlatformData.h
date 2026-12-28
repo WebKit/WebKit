@@ -391,7 +391,7 @@ public:
     FontWidthVariant widthVariant() const { return m_metadata.widthVariant; }
     const FontMetricsOverrides& metricsOverrides() const LIFETIME_BOUND { return m_metadata.metricsOverrides; }
     const FontMetadata& metadata() const LIFETIME_BOUND { return m_metadata; }
-    bool isForTextCombine() const { return widthVariant() != FontWidthVariant::RegularWidth; } // Keep in sync with callers of FontDescription::setWidthVariant().
+    bool isForTextCombine() const { return widthVariant() != FontWidthVariant::RegularWidth; } // Keep in sync with callers of FontCascadeDescription::setWidthVariant().
 
     String familyName() const;
     Vector<FontVariationAxis> variationAxes(ShouldLocalizeAxisNames) const;

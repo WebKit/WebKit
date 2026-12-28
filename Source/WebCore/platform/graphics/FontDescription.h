@@ -74,7 +74,6 @@ public:
     FontSynthesisLonghandValue fontSynthesisWeight() const { return static_cast<FontSynthesisLonghandValue>(m_fontSynthesisWeight); }
     FontSynthesisStyleLonghandValue fontSynthesisStyle() const { return static_cast<FontSynthesisStyleLonghandValue>(m_fontSynthesisStyle); }
     bool hasAutoFontSynthesisWeight() const { return fontSynthesisWeight() == FontSynthesisLonghandValue::Auto; }
-    bool hasAutoFontSynthesisStyle() const { return fontSynthesisStyle() == FontSynthesisStyleLonghandValue::Auto; }
     bool allowsItalicOrObliqueFontSynthesisStyle() const
     {
         auto synthesisStyle = fontSynthesisStyle();
@@ -89,18 +88,16 @@ public:
     FontSizeAdjust fontSizeAdjust() const { return m_sizeAdjust; }
 
     void setUsedSize(float s) { m_usedSize = clampToFloat(s); }
-    void setFontStyleAxis(FontStyleAxis axis) { m_fontSelectionRequest.slopeAxis = axis; updatePenalizeObliqueFontSelection(); }
-    void setFontStyleSlope(std::optional<FontSelectionValue> slope) { m_fontSelectionRequest.slope = slope; }
-    void setIsItalic(bool isItalic) { setFontStyleSlope(isItalic ? std::optional<FontSelectionValue> { italicValue() } : std::optional<FontSelectionValue> { }); }
+    void setFontSelectionRequest(const FontSelectionRequest& request) { m_fontSelectionRequest = request; }
+    void setIsItalic(bool isItalic) { m_fontSelectionRequest.slope = isItalic ? std::optional<FontSelectionValue> { italicValue() } : std::nullopt; }
     void setWeight(FontSelectionValue weight) { m_fontSelectionRequest.weight = weight; }
-    void setWidth(FontSelectionValue width) { m_fontSelectionRequest.width = width; }
     void setOrientation(FontOrientation orientation) { m_orientation = std::to_underlying(orientation); }
-    void setWidthVariant(FontWidthVariant widthVariant) { m_widthVariant = std::to_underlying(widthVariant); } // Make sure new callers of this sync with FontPlatformData::isForTextCombine()!
+    void setWidthVariant(FontWidthVariant widthVariant) { m_widthVariant = std::to_underlying(widthVariant); }
     void setUsedLocale(const AtomString& locale) { m_usedLocale = locale; }
     void setFeatures(FontFeatureSettings&& features) { m_features = WTF::move(features); }
     void setVariationSettings(FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
     void setFontSynthesisWeight(FontSynthesisLonghandValue value) { m_fontSynthesisWeight =  std::to_underlying(value); }
-    void setFontSynthesisStyle(FontSynthesisStyleLonghandValue value) { m_fontSynthesisStyle = std::to_underlying(value); updatePenalizeObliqueFontSelection(); }
+    void setFontSynthesisStyle(FontSynthesisStyleLonghandValue value) { m_fontSynthesisStyle = std::to_underlying(value); }
     void setResolvedOpticalSizing(ResolvedOpticalSizing type) { m_resolvedOpticalSizing = std::to_underlying(type); }
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts shouldAllowUserInstalledFonts) { m_shouldAllowUserInstalledFonts = std::to_underlying(shouldAllowUserInstalledFonts); }
     void setFontPalette(const FontPalette& fontPalette) { m_fontPalette = fontPalette; }
@@ -111,11 +108,6 @@ public:
     std::optional<Vector<FontFamilyPlatformSpecification>> platformSystemFontFamilies(const AtomString& familyName) const;
 
 private:
-    void updatePenalizeObliqueFontSelection()
-    {
-        m_fontSelectionRequest.penalizeObliqueFontSelection = fontSynthesisStyle() == FontSynthesisStyleLonghandValue::ObliqueOnly && m_fontSelectionRequest.slopeAxis == FontStyleAxis::ital;
-    }
-
     // FIXME: Investigate moving these into their own object on the heap (to save memory).
     FontFeatureSettings m_features;
     FontVariationSettings m_variationSettings;
