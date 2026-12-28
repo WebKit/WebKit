@@ -783,6 +783,33 @@ TEST(WKUserContentController, UserStyleSheetSpecificityLevelAuthor)
     expectScriptEvaluatesToColor(webView.get(), backgroundColorScript, greenInRGB);
 }
 
+static NSString *displayOfElementsScript = @"Array.from(document.querySelectorAll('[data-test]'), element => element.dataset.test + ':' + getComputedStyle(element).display).join(' ')";
+
+TEST(WKUserContentController, UserStyleSheetAttributeSelectors)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr styleSheet = adoptNS([[_WKUserStyleSheet alloc] initWithSource:@"[href*='ads.example'], [class*='promo'], [style*='z-index: 9'], [width='728'][height='90'], rect[width='50'], use[href='#hidden'] { display: none !important; }" forMainFrameOnly:YES]);
+    [[configuration userContentController] _addUserStyleSheet:styleSheet.get()];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+
+    [webView synchronouslyLoadHTMLString:@"<a data-test='href' href='https://ads.example/'>a</a>"
+        "<a data-test='otherHref' href='https://webkit.org/'>a</a>"
+        "<div data-test='class' class='big-promo'>d</div>"
+        "<div data-test='style' style='z-index: 9'>d</div>"
+        "<div data-test='cssom'>d</div>"
+        "<img data-test='size' width='728' height='90'>"
+        "<img data-test='otherSize' width='728' height='91'>"
+        "<svg><rect data-test='rect' width='50' height='10'/><rect data-test='animatedRect' width='10' height='10'/>"
+        "<use data-test='use' href='#hidden'/><use data-test='otherUse' href='#shown'/></svg>"];
+
+    EXPECT_WK_STREQ("href:none otherHref:inline class:none style:none cssom:block size:none otherSize:inline rect:none animatedRect:inline use:none otherUse:inline", [webView stringByEvaluatingJavaScript:displayOfElementsScript]);
+
+    // The style attribute and SVG animatable attributes are synchronized lazily.
+    [webView stringByEvaluatingJavaScript:@"document.querySelector('[data-test=cssom]').style.zIndex = '9'; document.querySelector('[data-test=animatedRect]').width.baseVal.value = 50"];
+
+    EXPECT_WK_STREQ("href:none otherHref:inline class:none style:none cssom:none size:none otherSize:inline rect:none animatedRect:none use:none otherUse:inline", [webView stringByEvaluatingJavaScript:displayOfElementsScript]);
+}
+
 TEST(WKUserContentController, UserScriptRemove)
 {
     RetainPtr<WKUserContentController> userContentController = adoptNS([[WKUserContentController alloc] init]);

@@ -775,6 +775,7 @@ public:
     inline bool hasClass() const;
     NODELETE bool idOrClassMayNeedCaseFoldingUpdate() const;
     inline bool hasName() const;
+    inline bool mayHaveStyleAttribute() const;
     inline const SpaceSplitString& classNames() const;
     inline bool hasClassName(const AtomString& className) const;
 

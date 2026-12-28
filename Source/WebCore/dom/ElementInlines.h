@@ -198,6 +198,11 @@ inline bool Element::hasName() const
     return elementData() && elementData()->hasName();
 }
 
+inline bool Element::mayHaveStyleAttribute() const
+{
+    return elementData() && (elementData()->styleAttributeIsDirty() || elementData()->findAttributeByName(HTMLNames::styleAttr));
+}
+
 inline UniqueElementData& Element::ensureUniqueElementData()
 {
     if (!elementData() || !elementData()->isUnique())
