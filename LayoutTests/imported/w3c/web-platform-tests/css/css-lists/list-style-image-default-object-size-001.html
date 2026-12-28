@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Lists: the default object size of a marker image with no natural dimensions</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/#image-markers">
+<link rel="match" href="list-style-image-default-object-size-001-ref.html">
+<meta name="assert" content="An inside marker image with no natural dimensions is a 1em square.">
+<style>
+ul { margin: 0; padding: 0; font: 40px/60px monospace; }
+li { list-style: inside linear-gradient(green, green); height: 60px; }
+</style>
+<ul><li>&nbsp;</li></ul>

@@ -27,13 +27,13 @@
 #include "RenderListMarkerImage.h"
 
 #include "ConcreteObjectSize.h"
-#include "FontMetrics.h"
 #include "NaturalDimensions.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderObjectInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include "StyleLengthResolution.h"
 #include "StyleListStyleImageSizing.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -51,9 +51,7 @@ RenderListMarkerImage::~RenderListMarkerImage() = default;
 
 ConcreteObjectSize RenderListMarkerImage::concreteObjectSize(NaturalDimensions zoomedNaturalDimensions) const
 {
-    // FIXME: The spec says this should be 1em - https://drafts.csswg.org/css-lists-3/#valdef-list-style-image-image
-    LayoutUnit markerSide = protect(style())->metricsOfPrimaryFont().intAscent() / 2_lu;
-    return Style::ListStyleImageSizing { markerSide }.resolve(zoomedNaturalDimensions);
+    return Style::ListStyleImageSizing { Style::emToPxZoomed<float>(1, protect(style())) }.resolve(zoomedNaturalDimensions);
 }
 
 LayoutUnit RenderListMarkerImage::computeReplacedLogicalWidth(IsComputingIntrinsicSize) const

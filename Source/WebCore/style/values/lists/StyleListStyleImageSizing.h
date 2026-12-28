@@ -34,20 +34,18 @@ namespace WebCore::Style {
 //   Specified size:      none
 //   Default object size: a 1em square
 //   Algorithm:           the default sizing algorithm
-//
-// FIXME: Use a 1em square, rather than the size RenderListMarkerImage passes in.
 class ListStyleImageSizing final : public ImageSizingContext {
 public:
-    explicit ListStyleImageSizing(float markerSide)
-        : m_markerSide(markerSide)
+    explicit ListStyleImageSizing(float em)
+        : m_em(em)
     {
     }
 
 private:
     ObjectSizeNegotiation::SpecifiedSize specifiedSize() const final { return ObjectSizeNegotiation::SpecifiedSize::none(); }
-    FloatSize defaultObjectSize() const final { return { m_markerSide, m_markerSide }; }
+    FloatSize defaultObjectSize() const final { return { m_em, m_em }; }
 
-    float m_markerSide;
+    float m_em;
 };
 
 } // namespace WebCore::Style
