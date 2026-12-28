@@ -1012,13 +1012,6 @@
             }
         }
     },
-    "imported/w3c/webdriver/tests/classic/delete_cookie/delete.py": {
-        "subtests": {
-            "test_no_top_browsing_context": {
-                "expected": {"mac": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/337646"}}
-            }
-        }
-    },
 
     "imported/w3c/webdriver/tests/classic/execute_async_script/arguments.py": {
         "subtests": {
