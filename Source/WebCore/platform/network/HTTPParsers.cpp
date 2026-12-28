@@ -34,7 +34,6 @@
 #include "HTTPParsers.h"
 
 #include "CommonAtomStrings.h"
-#include "HTTPHeaderField.h"
 #include "HTTPHeaderMap.h"
 #include "HTTPHeaderNames.h"
 #include "MIMEType.h"

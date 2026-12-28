@@ -31,7 +31,6 @@
 #include "config.h"
 #include "BlobData.h"
 
-#include "Blob.h"
 #include "BlobURL.h"
 
 namespace WebCore {

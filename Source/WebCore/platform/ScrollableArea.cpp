@@ -32,7 +32,6 @@
 #include "config.h"
 #include "ScrollableArea.h"
 
-#include "Chrome.h"
 #include "ChromeClient.h"
 #include "FloatPoint.h"
 #include "GraphicsContext.h"

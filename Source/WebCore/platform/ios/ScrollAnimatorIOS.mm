@@ -29,7 +29,6 @@
 #if PLATFORM(IOS_FAMILY)
 
 #import "LocalFrame.h"
-#import "RenderLayer.h"
 #import "ScrollableArea.h"
 #import "ScrollingEffectsController.h"
 #import <wtf/TZoneMallocInlines.h>

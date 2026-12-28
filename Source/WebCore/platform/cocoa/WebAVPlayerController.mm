@@ -32,7 +32,6 @@
 #import "Logging.h"
 #import "PlaybackSessionInterfaceCocoa.h"
 #import "PlaybackSessionModel.h"
-#import "TimeRanges.h"
 #import <AVFoundation/AVTime.h>
 #import <pal/spi/cocoa/AVKitSPI.h>
 #import <wtf/ObjCRuntimeExtras.h>

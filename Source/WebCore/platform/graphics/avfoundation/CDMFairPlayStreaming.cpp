@@ -28,7 +28,6 @@
 
 #if ENABLE(ENCRYPTED_MEDIA)
 
-#include "CDM.h"
 #include "CDMClearKey.h"
 #include "CDMKeySystemConfiguration.h"
 #include "CDMRestrictions.h"

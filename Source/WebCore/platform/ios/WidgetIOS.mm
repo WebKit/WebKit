@@ -33,7 +33,6 @@
 #import "GraphicsContext.h"
 #import "HostWindow.h"
 #import "LocalFrame.h"
-#import "LocalFrameView.h"
 #import "PlatformMouseEvent.h"
 #import "ScrollView.h"
 #import "WAKScrollView.h"

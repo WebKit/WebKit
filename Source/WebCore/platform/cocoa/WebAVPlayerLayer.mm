@@ -28,7 +28,6 @@
 
 #if HAVE(AVKIT)
 
-#import "CaptionUserPreferencesMediaAF.h"
 #import "GeometryUtilities.h"
 #import "LayoutRect.h"
 #import "Logging.h"

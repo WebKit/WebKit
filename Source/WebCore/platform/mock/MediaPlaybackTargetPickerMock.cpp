@@ -31,7 +31,6 @@
 #include "FloatRect.h"
 #include "Logging.h"
 #include "MediaPlaybackTargetMock.h"
-#include "WebMediaSessionManager.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {

@@ -27,7 +27,6 @@
 #include "KeyboardScrollingAnimator.h"
 
 #include "EventNames.h"
-#include "LocalFrameView.h"
 #include "PlatformKeyboardEvent.h"
 #include "ScrollAnimator.h"
 #include "ScrollTypes.h"

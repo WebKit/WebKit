@@ -32,7 +32,6 @@
 #import "Logging.h"
 #import "PictureInPictureSupport.h"
 #import "PlaybackSessionInterfaceMac.h"
-#import "TimeRanges.h"
 #import "VideoPresentationModel.h"
 #import "WebAVPlayerLayer.h"
 #import "WebPlaybackControlsManager.h"

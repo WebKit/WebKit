@@ -28,7 +28,6 @@
 
 #if USE(LIBWEBRTC)
 
-#include "DeprecatedGlobalSettings.h"
 #include "LibWebRTCVideoDecoderFactoryCocoa.h"
 #include "PlatformMediaCapabilitiesInfo.h"
 #include "VP9UtilitiesCocoa.h"
