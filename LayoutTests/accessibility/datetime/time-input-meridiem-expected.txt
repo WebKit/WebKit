@@ -1,7 +1,7 @@
 This test ensures that time input meridiem fields can be controlled via assistive technologies.
 
 PASS: axMeridiemSpinbutton.role === 'AXRole: AXIncrementor'
-PASS: isValidTextValue(axMeridiemSpinbutton.valueDescription) === true
+PASS: axMeridiemSpinbutton.valueDescription === 'AXValueDescription: '
 
 Pressing up arrow.
 PASS: axMeridiemSpinbutton.valueDescription !== lastValueDescription === true

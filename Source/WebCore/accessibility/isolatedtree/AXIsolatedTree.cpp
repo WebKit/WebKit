@@ -1014,6 +1014,7 @@ void AXIsolatedTree::updateNodeProperties(AccessibilityObject& axObject, const A
             break;
         case AXProperty::ValueForRange:
             properties.append({ AXProperty::ValueForRange, axObject.valueForRange() });
+            properties.append({ AXProperty::HasNoRangeValue, !axObject.hasRangeValue() });
             break;
         default:
             break;
@@ -2565,6 +2566,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
         setProperty(AXProperty::CanSetSelectedAttribute, object.canSetSelectedAttribute());
         setProperty(AXProperty::ValueDescription, object.valueDescription());
         setProperty(AXProperty::ValueForRange, object.valueForRange());
+        setProperty(AXProperty::HasNoRangeValue, !object.hasRangeValue());
         setProperty(AXProperty::MaxValueForRange, object.maxValueForRange());
         setProperty(AXProperty::MinValueForRange, object.minValueForRange());
         setProperty(AXProperty::SupportsARIAOwns, object.supportsARIAOwns());

@@ -159,6 +159,11 @@ Ref<DateTimeMeridiemFieldElement> DateTimeMeridiemFieldElement::create(Document&
 
 void DateTimeMeridiemFieldElement::updateAriaValueAttributes()
 {
+    if (!hasValue()) {
+        removeAttribute(HTMLNames::aria_valuenowAttr);
+        removeAttribute(HTMLNames::aria_valuetextAttr);
+        return;
+    }
     setAttributeWithoutSynchronization(HTMLNames::aria_valuenowAttr, AtomString::number(valueAsInteger()));
     setAttributeWithoutSynchronization(HTMLNames::aria_valuetextAttr, AtomString { visibleValue() });
 }

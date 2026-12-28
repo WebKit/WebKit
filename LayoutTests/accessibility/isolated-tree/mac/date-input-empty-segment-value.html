@@ -1,0 +1,55 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<input type="date" id="date" aria-label="Date">
+<input type="datetime-local" id="datetime-local" aria-label="Meeting">
+
+<script>
+var output = "This test ensures empty and partially filled date inputs, and their empty segments, report no value.\n\n";
+
+function segments(id) {
+    return accessibilityController.accessibleElementById(id).childAtIndex(0).childAtIndex(0).children.filter(child => child.role.includes("Incrementor"));
+}
+
+function dump(id, state) {
+    const input = accessibilityController.accessibleElementById(id);
+    output += `${id} ${state}: ${input.stringValue} | ${input.dateValue}\n`;
+    for (const segment of segments(id))
+        output += `    ${segment.description} | ${segment.stringValue} | ${segment.valueDescription}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async () => {
+        for (const [id, value, year] of [["date", "2026-12-22", "2026"], ["datetime-local", "2024-10-21T15:45", "2024"]]) {
+            const input = document.getElementById(id);
+            dump(id, "empty");
+
+            input.focus();
+            eventSender.keyDown("1");
+            await waitFor(() => segments(id)[0].stringValue.includes("1"));
+            dump(id, "partial");
+
+            input.value = value;
+            await waitFor(() => segments(id).some(segment => segment.stringValue.includes(year)));
+            dump(id, "filled");
+
+            input.value = "";
+            await waitFor(() => !segments(id).some(segment => segment.stringValue.includes(year)));
+            dump(id, "cleared");
+            output += "\n";
+        }
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

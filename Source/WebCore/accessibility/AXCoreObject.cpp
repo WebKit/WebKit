@@ -956,8 +956,11 @@ String AXCoreObject::currentValue() const
 
 AXCoreObject::AXValue AXCoreObject::value()
 {
-    if (supportsRangeValue())
+    if (supportsRangeValue()) {
+        if (!hasRangeValue())
+            return String();
         return valueForRange();
+    }
 
     if (role() == AccessibilityRole::SliderThumb) {
         RefPtr parent = parentObject();
@@ -983,8 +986,11 @@ AXCoreObject::AXValue AXCoreObject::value()
     if (isTabItem())
         return isSelected();
 
-    if (isDateTime())
-        return dateTimeValue();
+    if (isDateTime()) {
+        if (auto date = dateTimeValue())
+            return date;
+        return String();
+    }
 
     if (isColorWell()) {
         auto color = convertColor<SRGBA<float>>(colorValue()).resolved();

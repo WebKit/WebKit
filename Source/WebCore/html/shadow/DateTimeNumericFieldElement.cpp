@@ -113,7 +113,8 @@ void DateTimeNumericFieldElement::setEmptyValue(EventBehavior eventBehavior)
     m_hasValue = false;
     m_typeAheadBuffer.clear();
     updateVisibleValue(eventBehavior);
-    setARIAValueAttributesWithInteger(0);
+    removeAttribute(HTMLNames::aria_valuenowAttr);
+    removeAttribute(HTMLNames::aria_valuetextAttr);
 }
 
 void DateTimeNumericFieldElement::setValueAsInteger(int value, EventBehavior eventBehavior)

@@ -322,6 +322,7 @@ private:
     AccessibilityButtonState checkboxOrRadioValue() const final { return propertyValue<AccessibilityButtonState>(AXProperty::ButtonState); }
     String valueDescription() const final { return stringAttributeValue(AXProperty::ValueDescription); }
     float valueForRange() const final { return floatAttributeValue(AXProperty::ValueForRange); }
+    bool hasRangeValue() const final { return !boolAttributeValue(AXProperty::HasNoRangeValue); }
     float maxValueForRange() const final { return floatAttributeValue(AXProperty::MaxValueForRange); }
     float minValueForRange() const final { return floatAttributeValue(AXProperty::MinValueForRange); }
     int layoutCount() const final;

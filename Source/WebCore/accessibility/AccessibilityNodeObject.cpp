@@ -1456,13 +1456,20 @@ float AccessibilityNodeObject::valueForRange() const
     if (!isRangeControl())
         return 0.0f;
 
-    // In ARIA 1.1, the implicit value for aria-valuenow on a spin button is 0.
-    // For other roles, it is half way between aria-valuemin and aria-valuemax.
+    // A spin button without aria-valuenow has no current value; 0 is only used for stepping.
+    // For other roles, the implicit value is half way between aria-valuemin and aria-valuemax.
     auto& value = getAttribute(aria_valuenowAttr);
     if (!value.isEmpty())
         return value.toFloat();
 
     return isSpinButton() ? 0 : std::midpoint(minValueForRange(), maxValueForRange());
+}
+
+bool AccessibilityNodeObject::hasRangeValue() const
+{
+    if (!isSpinButton() || !node())
+        return true;
+    return !getAttribute(aria_valuenowAttr).isEmpty() || !valueDescription().isEmpty();
 }
 
 #if ENABLE(ATTACHMENT_ELEMENT)

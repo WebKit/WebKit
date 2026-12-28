@@ -1,0 +1,40 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<input type="date" id="date" aria-label="Date">
+<input type="datetime-local" id="datetime-local" aria-label="Meeting">
+<div role="spinbutton" id="no-value" aria-label="Quantity" aria-valuemin="0" aria-valuemax="10" tabindex="0"></div>
+<div role="spinbutton" id="value" aria-label="Count" aria-valuenow="5" tabindex="0"></div>
+
+<script>
+var output = "This test ensures empty date inputs, and spin buttons without aria-valuenow, report no value.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async () => {
+        for (const [id, value] of [["date", "2026-12-22"], ["datetime-local", "2024-10-21T15:45"]]) {
+            const input = document.getElementById(id);
+            const axInput = accessibilityController.accessibleElementById(id);
+            output += `${id} empty: '${axInput.stringValue}'\n`;
+            input.value = value;
+            await waitFor(() => axInput.stringValue.length > "AXValue: ".length);
+            output += `${id} filled: '${axInput.stringValue}'\n`;
+            input.value = "";
+            await waitFor(() => axInput.stringValue.length <= "AXValue: ".length);
+            output += `${id} cleared: '${axInput.stringValue}'\n`;
+        }
+        for (const id of ["no-value", "value"])
+            output += `${id} spinbutton: '${accessibilityController.accessibleElementById(id).stringValue}'\n`;
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

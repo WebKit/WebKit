@@ -773,6 +773,7 @@ public:
     virtual AccessibilityButtonState checkboxOrRadioValue() const = 0;
     virtual String valueDescription() const = 0;
     virtual float valueForRange() const = 0;
+    virtual bool hasRangeValue() const = 0;
     virtual float maxValueForRange() const = 0;
     virtual float minValueForRange() const = 0;
 #if ENABLE(ATTACHMENT_ELEMENT)

@@ -7,13 +7,15 @@
 <body>
 
 <input id="date" type="date" />
-<input id="datetime" type="datetime-local" />
+<input id="datetime" type="datetime-local" value="2025-03-15T10:30" />
 
 <script>
 var output = "This test ensures that an input's accessibility value is reported correctly after a subfield changes.\n\n";
 
 function getMonth(dateString) {
     // Example of what dateString is expected to be like: AXDateValue: 2025-03-15 00:00:00 +0000
+    if (!dateString)
+        return null;
     const spaceSplit = dateString.split(" ");
     // spaceSplit[1] == 2025-03-15
     return spaceSplit[1].split("-")[1];
@@ -31,16 +33,23 @@ if (window.accessibilityController) {
         eventSender.keyDown("upArrow");
 
     setTimeout(async function() {
+        // Only the month is filled in, so the input has no date yet.
+        output += await expectAsync("date.dateValue", "null");
+
+        // Fill in the day and the year.
+        for (let i = 0; i < 2; i++) {
+            eventSender.keyDown("rightArrow");
+            eventSender.keyDown("upArrow");
+        }
         output += await expectAsync("getMonth(date.dateValue)", "'03'");
 
-        document.getElementById("datetime").focus();
-        for (let i = 0; i < 3; i++)
-            eventSender.keyDown("upArrow");
+        eventSender.keyDown("leftArrow");
+        eventSender.keyDown("leftArrow");
+        eventSender.keyDown("upArrow");
+        output += await expectAsync("getMonth(date.dateValue)", "'04'");
 
-        await waitFor(() => {
-            previousDateTimeValue = dateTime.dateValue;
-            return getMonth(dateTime.dateValue) === "03";
-        });
+        document.getElementById("datetime").focus();
+        previousDateTimeValue = dateTime.dateValue;
 
         // Move focus to the meridiem field, and modify it. Testing specifically this field is important because it's
         // non-numeric ("AM" or "PM" for lang="en"), which is represented by a different C++ class internally.
@@ -49,7 +58,7 @@ if (window.accessibilityController) {
         eventSender.keyDown("upArrow");
 
         await waitFor(() => {
-            currentDateTimeValue = dateTime.dateValue;    
+            currentDateTimeValue = dateTime.dateValue;
             return currentDateTimeValue !== previousDateTimeValue;
         });
 
@@ -60,4 +69,3 @@ if (window.accessibilityController) {
 </script>
 </body>
 </html>
-

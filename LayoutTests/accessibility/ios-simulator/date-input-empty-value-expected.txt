@@ -1,0 +1,16 @@
+This test ensures empty date inputs, and spin buttons without aria-valuenow, report no value.
+
+date empty: 'AXValue: '
+date filled: 'AXValue: Dec 22, 2026'
+date cleared: 'AXValue: '
+datetime-local empty: 'AXValue: '
+datetime-local filled: 'AXValue: Oct 21, 2024 at 3:45 PM'
+datetime-local cleared: 'AXValue: '
+no-value spinbutton: 'AXValue: '
+value spinbutton: 'AXValue: 5.00'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+

@@ -48,7 +48,7 @@ if (window.accessibilityController) {
     output += expect("inputtime.title", "'AXTitle: '");
     output += `${inputtime.stringValue}\n`;
     if (platform == "mac")
-        output += expect("inputtime.dateValue", "'AXDateValue: 1970-01-01 12:30:00 +0000'");
+        output += expect("inputtime.dateValue", "null");
     else
         output += "\n";
 
