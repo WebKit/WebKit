@@ -429,7 +429,6 @@ template<typename T, typename U, typename V, typename W, typename X, typename Y,
 template<typename HashTranslator, typename TYPE>
 inline bool HashMap<T, U, V, W, X, Y, M>::remove(const TYPE& value)
 {
-    crashIfBorrowed();
     auto it = find<HashTranslator>(value);
     if (it == end())
         return false;
@@ -560,9 +559,10 @@ inline auto HashMap<T, U, V, W, X, Y, M>::getOptional(const KeyType& key) const 
 template<typename T, typename U, typename V, typename W, typename X, typename Y, typename M>
 inline bool HashMap<T, U, V, W, X, Y, M>::remove(iterator it)
 {
-    crashIfBorrowed();
+    // Removing nothing doesn't invalidate a borrowed view.
     if (it.m_impl == m_impl.end())
         return false;
+    crashIfBorrowed();
     m_impl.internalCheckTableConsistency();
     m_impl.removeWithoutEntryConsistencyCheck(it.m_impl);
     return true;
@@ -595,13 +595,13 @@ auto HashMap<T, U, V, W, MappedTraits, Y, M>::take(const KeyType& key) -> Mapped
 template<typename T, typename U, typename V, typename W, typename MappedTraits, typename Y, typename M>
 auto HashMap<T, U, V, W, MappedTraits, Y, M>::take(iterator it) -> MappedTakeType
 {
-    crashIfBorrowed();
     if (it == end()) {
         if constexpr (requires { MappedTraits::emptyTakeValue(); })
             return MappedTraits::emptyTakeValue();
         else
             return MappedTraits::take(MappedTraits::emptyValue());
     }
+    crashIfBorrowed();
     auto value = MappedTraits::take(WTF::move(it->value));
     remove(it);
     return value;
@@ -610,10 +610,10 @@ auto HashMap<T, U, V, W, MappedTraits, Y, M>::take(iterator it) -> MappedTakeTyp
 template<typename T, typename U, typename V, typename W, typename MappedTraits, typename Y, typename M>
 auto HashMap<T, U, V, W, MappedTraits, Y, M>::takeOptional(const KeyType& key) -> std::optional<MappedType>
 {
-    crashIfBorrowed();
     auto it = find(key);
     if (it == end())
         return std::nullopt;
+    crashIfBorrowed();
     std::optional<MappedType> result { WTF::move(it->value) };
     remove(it);
     return result;
@@ -697,7 +697,6 @@ template<typename T, typename U, typename V, typename W, typename X, typename Y,
 template<SmartPtr K>
 inline auto HashMap<T, U, V, W, X, Y, M>::take(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) -> MappedTakeType
 {
-    crashIfBorrowed();
     iterator it = find(key);
     if (it == end()) {
         if constexpr (requires { MappedTraits::emptyTakeValue(); })
@@ -705,6 +704,7 @@ inline auto HashMap<T, U, V, W, X, Y, M>::take(std::add_const_t<typename GetPtrH
         else
             return MappedTraits::take(MappedTraits::emptyValue());
     }
+    crashIfBorrowed();
     auto value = MappedTraits::take(WTF::move(it->value));
     remove(it);
     return value;

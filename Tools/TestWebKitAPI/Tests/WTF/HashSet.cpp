@@ -31,8 +31,10 @@
 #include "RefLogger.h"
 #include "Helpers/Test.h"
 #include <functional>
+#include <wtf/Function.h>
 #include <wtf/HashSet.h>
 #include <wtf/InlineWeakPtr.h>
+#include <wtf/RefCounted.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RefCountedWithInlineWeakPtr.h>
 #include <wtf/RefPtr.h>
@@ -1115,6 +1117,81 @@ TEST(WTF_HashSet, AddAssumingAbsentDoesNotCompareKeys)
 #if !ASSERT_ENABLED
     EXPECT_EQ(EqualCountingHash::equalCount, 0u);
 #endif
+}
+
+// Release builds crash without a message.
+#if ASSERT_ENABLED
+static constexpr auto borrowedCrashMessage = "isBorrowed";
+#else
+static constexpr auto borrowedCrashMessage = "";
+#endif
+
+namespace {
+
+class ObjectWithDestructorCallback : public RefCounted<ObjectWithDestructorCallback> {
+public:
+    static Ref<ObjectWithDestructorCallback> create(Function<void()>&& callback = { }) { return adoptRef(*new ObjectWithDestructorCallback(WTF::move(callback))); }
+
+    ~ObjectWithDestructorCallback()
+    {
+        if (m_callback)
+            m_callback();
+    }
+
+private:
+    explicit ObjectWithDestructorCallback(Function<void()>&& callback)
+        : m_callback(WTF::move(callback))
+    {
+    }
+
+    Function<void()> m_callback;
+};
+
+} // namespace
+
+TEST(WTF_HashSetBorrowDeathTest, AddFromDestructorDuringRemoveCrashes)
+{
+    auto shouldCrash = [] {
+        HashSet<RefPtr<ObjectWithDestructorCallback>> set;
+        ObjectWithDestructorCallback* rawObject = nullptr;
+        {
+            Ref object = ObjectWithDestructorCallback::create([&set] {
+                set.add(ObjectWithDestructorCallback::create());
+            });
+            rawObject = object.ptr();
+            set.add(WTF::move(object));
+        }
+        set.remove(rawObject);
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+}
+
+TEST(WTF_HashSetBorrowDeathTest, AddFromPredicateDuringRemoveIfCrashes)
+{
+    auto shouldCrash = [] {
+        HashSet<int> set { 1 };
+        set.removeIf([&set](int) {
+            set.add(2);
+            return false;
+        });
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+}
+
+TEST(WTF_HashSetBorrow, DestructorCanRemoveItsOwnValueDuringRemove)
+{
+    HashSet<RefPtr<ObjectWithDestructorCallback>> set;
+    ObjectWithDestructorCallback* rawObject = nullptr;
+    {
+        Ref object = ObjectWithDestructorCallback::create([&] {
+            EXPECT_FALSE(set.remove(rawObject));
+        });
+        rawObject = object.ptr();
+        set.add(WTF::move(object));
+    }
+    set.add(ObjectWithDestructorCallback::create());
+    EXPECT_TRUE(set.remove(rawObject));
+    EXPECT_EQ(set.size(), 1u);
 }
 
 TEST(WTF_HashSetDeathTest, DereferenceFindMissCrashes)
