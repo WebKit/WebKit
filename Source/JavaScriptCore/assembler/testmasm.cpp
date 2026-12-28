@@ -4081,32 +4081,6 @@ void testXorRightShift32()
     }
 }
 
-void testXorUnsignedRightShift32()
-{
-    Vector<uint32_t> amounts = { 0, 17, 31 };
-    for (auto n : int32Operands()) {
-        for (auto m : int32Operands()) {
-            for (auto amount : amounts) {
-                auto xor32 = compile([=] (CCallHelpers& jit) {
-                    emitFunctionPrologue(jit);
-
-                    jit.xorUnsignedRightShift32(GPRInfo::argumentGPR0,
-                        GPRInfo::argumentGPR1,
-                        CCallHelpers::TrustedImm32(amount),
-                        GPRInfo::returnValueGPR);
-
-                    emitFunctionEpilogue(jit);
-                    jit.ret();
-                });
-
-                uint32_t lhs = invoke<uint32_t>(xor32, n, m);
-                uint32_t rhs = static_cast<uint32_t>(n) ^ (static_cast<uint32_t>(m) >> amount);
-                CHECK_EQ(lhs, rhs);
-            }
-        }
-    }
-}
-
 void testXorLeftShift64()
 {
     Vector<int32_t> amounts = { 0, 34, 63 };
@@ -4263,32 +4237,6 @@ void testOrUnsignedRightShift32()
     }
 }
 
-void testOrLeftShift64()
-{
-    Vector<int32_t> amounts = { 0, 34, 63 };
-    for (auto n : int64Operands()) {
-        for (auto m : int64Operands()) {
-            for (auto amount : amounts) {
-                auto or64 = compile([=] (CCallHelpers& jit) {
-                    emitFunctionPrologue(jit);
-
-                    jit.orLeftShift64(GPRInfo::argumentGPR0,
-                        GPRInfo::argumentGPR1,
-                        CCallHelpers::TrustedImm32(amount),
-                        GPRInfo::returnValueGPR);
-
-                    emitFunctionEpilogue(jit);
-                    jit.ret();
-                });
-
-                int64_t lhs = invoke<int64_t>(or64, n, m);
-                int64_t rhs = n | (m << amount);
-                CHECK_EQ(lhs, rhs);
-            }
-        }
-    }
-}
-
 void testOrRightShift64()
 {
     Vector<int32_t> amounts = { 0, 34, 63 };
@@ -4370,6 +4318,100 @@ void testZeroExtend48ToWord()
 
     for (auto a : int64Operands())
         CHECK_EQ(invoke<int64_t>(zext48Second, 0, a), zeroTop16Bits(a));
+}
+#endif
+
+#if CPU(X86_64) || CPU(ARM64) || CPU(RISCV64)
+void testXorUnsignedRightShift32()
+{
+    Vector<uint32_t> amounts = { 0, 17, 31 };
+    for (auto amount : amounts) {
+        auto distinct = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.xorUnsignedRightShift32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR2);
+            jit.move(GPRInfo::argumentGPR2, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+        auto aliasSrc1 = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.xorUnsignedRightShift32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR0);
+            jit.move(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+        auto aliasSrc2 = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.xorUnsignedRightShift32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR1);
+            jit.move(GPRInfo::argumentGPR1, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+        auto aliasBoth = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.xorUnsignedRightShift32(GPRInfo::argumentGPR0, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR0);
+            jit.move(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+
+        for (auto n : int32Operands()) {
+            uint32_t expectedSelf = static_cast<uint32_t>(n) ^ (static_cast<uint32_t>(n) >> amount);
+            CHECK_EQ(invoke<uint32_t>(aliasBoth, n), expectedSelf);
+            for (auto m : int32Operands()) {
+                uint32_t expected = static_cast<uint32_t>(n) ^ (static_cast<uint32_t>(m) >> amount);
+                CHECK_EQ(invoke<uint32_t>(distinct, n, m), expected);
+                CHECK_EQ(invoke<uint32_t>(aliasSrc1, n, m), expected);
+                CHECK_EQ(invoke<uint32_t>(aliasSrc2, n, m), expected);
+            }
+        }
+    }
+}
+
+void testOrLeftShift64()
+{
+    Vector<uint32_t> amounts = { 0, 32, 34, 63 };
+    for (auto amount : amounts) {
+        auto distinct = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.orLeftShift64(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR2);
+            jit.move(GPRInfo::argumentGPR2, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+        auto aliasSrc1 = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.orLeftShift64(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR0);
+            jit.move(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+        auto aliasSrc2 = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.orLeftShift64(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR1);
+            jit.move(GPRInfo::argumentGPR1, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+        auto aliasBoth = compile([=](CCallHelpers& jit) {
+            emitFunctionPrologue(jit);
+            jit.orLeftShift64(GPRInfo::argumentGPR0, GPRInfo::argumentGPR0, CCallHelpers::TrustedImm32(amount), GPRInfo::argumentGPR0);
+            jit.move(GPRInfo::argumentGPR0, GPRInfo::returnValueGPR);
+            emitFunctionEpilogue(jit);
+            jit.ret();
+        });
+
+        for (auto n : int64Operands()) {
+            uint64_t expectedSelf = static_cast<uint64_t>(n) | (static_cast<uint64_t>(n) << amount);
+            CHECK_EQ(invoke<uint64_t>(aliasBoth, n), expectedSelf);
+            for (auto m : int64Operands()) {
+                uint64_t expected = static_cast<uint64_t>(n) | (static_cast<uint64_t>(m) << amount);
+                CHECK_EQ(invoke<uint64_t>(distinct, n, m), expected);
+                CHECK_EQ(invoke<uint64_t>(aliasSrc1, n, m), expected);
+                CHECK_EQ(invoke<uint64_t>(aliasSrc2, n, m), expected);
+            }
+        }
+    }
 }
 #endif
 
@@ -11313,7 +11355,6 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 
     RUN(testXorLeftShift32());
     RUN(testXorRightShift32());
-    RUN(testXorUnsignedRightShift32());
     RUN(testXorLeftShift64());
     RUN(testXorRightShift64());
     RUN(testXorUnsignedRightShift64());
@@ -11321,11 +11362,15 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     RUN(testOrLeftShift32());
     RUN(testOrRightShift32());
     RUN(testOrUnsignedRightShift32());
-    RUN(testOrLeftShift64());
     RUN(testOrRightShift64());
     RUN(testOrUnsignedRightShift64());
 
     RUN(testZeroExtend48ToWord());
+#endif
+
+#if CPU(X86_64) || CPU(ARM64) || CPU(RISCV64)
+    RUN(testXorUnsignedRightShift32());
+    RUN(testOrLeftShift64());
 #endif
 
 #if CPU(ARM64)

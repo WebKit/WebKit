@@ -186,14 +186,16 @@ public:
     }
     
     void loadPropertyWithEncodedOffset(GPRReg objectGPR, GPRReg encodedOffsetGPR, GPRReg resultGPR);
+    void loadPropertyWithEncodedOffsetBranchless(GPRReg objectGPR, GPRReg encodedOffsetGPR, GPRReg resultGPR, GPRReg scratchGPR);
     void storePropertyWithEncodedOffset(GPRReg valueGPR, GPRReg objectGPR, GPRReg encodedOffsetGPR, GPRReg scratchGPR);
+    void storePropertyWithEncodedOffsetBranchless(GPRReg valueGPR, GPRReg objectGPR, GPRReg encodedOffsetGPR, GPRReg scratchGPR);
 
     JumpList loadMegamorphicProperty(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     // lookupBaseGPR supplies the StructureID for the lookup and may be scratch1GPR. Own properties load from baseGPR.
     JumpList loadMegamorphicProperty(VM&, GPRReg baseGPR, GPRReg lookupBaseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     JumpList loadMegamorphicPrivateProperty(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     JumpList loadMegamorphicGetterSetter(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
-    template<uint32_t primaryMask, ptrdiff_t primaryEntriesOffset, uint32_t secondaryMask, ptrdiff_t secondaryEntriesOffset>
+    template<typename Entry, unsigned primaryHashShift2, unsigned secondaryHashShift, uint32_t primaryMask, ptrdiff_t primaryEntriesOffset, uint32_t secondaryMask, ptrdiff_t secondaryEntriesOffset, bool loadThirdWord = false>
     JumpList findMegamorphicCacheEntry(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     std::tuple<JumpList, JumpList> storeMegamorphicProperty(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg valueGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);
     JumpList hasMegamorphicProperty(VM&, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl*, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR);

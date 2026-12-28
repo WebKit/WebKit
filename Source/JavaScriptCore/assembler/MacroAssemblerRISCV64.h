@@ -826,6 +826,20 @@ public:
         add32(src1, dataTempRegister, dest);
     }
 
+    void xorUnsignedRightShift32(RegisterID src1, RegisterID src2, TrustedImm32 amount, RegisterID dest)
+    {
+        auto temp = temps<Data>();
+        urshift32(src2, amount, temp.data());
+        xor32(src1, temp.data(), dest);
+    }
+
+    void orLeftShift64(RegisterID src1, RegisterID src2, TrustedImm32 amount, RegisterID dest)
+    {
+        auto temp = temps<Data>();
+        lshift64(src2, amount, temp.data());
+        or64(src1, temp.data(), dest);
+    }
+
     void urshift64(RegisterID shiftAmount, RegisterID dest)
     {
         urshift64(dest, shiftAmount, dest);
