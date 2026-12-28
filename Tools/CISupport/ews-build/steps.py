@@ -9332,7 +9332,7 @@ class UpdatePullRequest(shell.ShellCommand, GitHubMixin, AddToLogMixin):
         description = None
         rc = 0
 
-        if not self.setProperty('sensitive', False):
+        if not self.getProperty('sensitive', False):
             self.command.append('-{}'.format(self.getProperty('commit_count', 1)))
             rc = yield super().run()
 

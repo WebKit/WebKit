@@ -17041,6 +17041,25 @@ class TestUpdatePullRequest(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=SKIPPED, state_string="'git log ...' (skipped)")
         return self.run_step()
 
+    @defer.inlineCallbacks
+    def test_sensitive_pull_request(self):
+        update_pr = Mock(return_value=defer.succeed(True))
+        self.patch(UpdatePullRequest, 'update_pr', update_pr)
+        self.setup_step(UpdatePullRequest())
+        self.setProperty('github.number', '1234')
+        self.setProperty('github.head.user.login', 'JonWBedard')
+        self.setProperty('github.head.ref', 'eng/pull-request-branch')
+        self.setProperty('github.base.ref', 'main')
+        self.setProperty('sensitive', True)
+        self.expect_property('sensitive', True)
+        self.expect_outcome(result=SUCCESS, state_string='Updated pull request')
+        with current_hostname(EWS_BUILD_HOSTNAMES[0]):
+            yield self.run_step()
+        update_pr.assert_called_once_with(
+            '1234', title=None, description=None, base='main',
+            head='JonWBedard:eng/pull-request-branch', repository_url='',
+        )
+
     def test_success(self):
         def update_pr(x, pr_number, title, description, base=None, head=None, repository_url=None):
             self.assertEqual(pr_number, '1234')
@@ -17076,6 +17095,7 @@ Canonical link: <a href="https://commits.webkit.org/249006@main">https://commits
         self.setProperty('github.head.user.login', 'JonWBedard')
         self.setProperty('github.head.ref', 'eng/pull-request-branch')
         self.setProperty('github.base.ref', 'main')
+        self.expect_no_property('sensitive')
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         log_environ=False,
@@ -17326,6 +17346,8 @@ Canonical link: <a href="https://commits.webkit.org/262298@main">https://commits
         self.setProperty('github.head.ref', 'eng/pull-request-branch')
         self.setProperty('github.base.ref', 'main')
         self.setProperty('commit_count', 2)
+        self.setProperty('sensitive', False)
+        self.expect_property('sensitive', False)
         self.expectRemoteCommands(
             ExpectShell(workdir='wkdir',
                         log_environ=False,
