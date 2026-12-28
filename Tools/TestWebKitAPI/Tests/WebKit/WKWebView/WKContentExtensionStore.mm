@@ -368,9 +368,8 @@ TEST_F(WKContentRuleListStoreTest, CorruptHeaderRandom)
     TestWebKitAPI::Util::run(&doneGettingSource);
 }
 
-TEST_F(WKContentRuleListStoreTest, CorruptURLFilter)
+static void expectLookUpToFailAfterCorruptingActionsMatchingEverything(NSString *contentBlocker)
 {
-    NSString* contentBlocker = @"[{\"action\":{\"type\":\"css-display-none\",\"selector\":\".hidden\"},\"trigger\":{\"url-filter\":\".*\"}}]";
     __block bool doneCompiling = false;
     [testRuleListStore() compileContentRuleListForIdentifier:@"CorruptURLFilter" encodedContentRuleList:contentBlocker completionHandler:^(WKContentRuleList *filter, NSError *error) {
 
@@ -393,6 +392,17 @@ TEST_F(WKContentRuleListStoreTest, CorruptURLFilter)
         doneLookingUp = true;
     }];
     TestWebKitAPI::Util::run(&doneLookingUp);
+}
+
+TEST_F(WKContentRuleListStoreTest, CorruptURLFilter)
+{
+    expectLookUpToFailAfterCorruptingActionsMatchingEverything(@"[{\"action\":{\"type\":\"css-display-none\",\"selector\":\".hidden\"},\"trigger\":{\"url-filter\":\".*\"}}]");
+}
+
+TEST_F(WKContentRuleListStoreTest, CorruptURLFilterWithFlags)
+{
+    // The resource type gives the universal action flags, which are validated separately.
+    expectLookUpToFailAfterCorruptingActionsMatchingEverything(@"[{\"action\":{\"type\":\"block\"},\"trigger\":{\"url-filter\":\".*\",\"resource-type\":[\"image\"]}}]");
 }
 
 TEST_F(WKContentRuleListStoreTest, InvalidHeader)
