@@ -3203,6 +3203,12 @@ void Internals::advanceToNextMisspelling()
 #endif
 }
 
+void Internals::recheckSpellingAndGrammar()
+{
+    if (RefPtr document = contextDocument())
+        protect(document->editor())->recheckSpellingAndGrammar();
+}
+
 Vector<String> Internals::userPreferredLanguages() const
 {
     const auto languages = WTF::userPreferredLanguages(ShouldMinimizeLanguages::No);
