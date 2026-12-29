@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<input type="text" id="text" value="old">
+<textarea id="textarea">old</textarea>
+
+<script>
+var output = "This test ensures that setting the value of a text control doesn't crash when an input event handler destroys the control's renderer.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    // Renderer destruction is normally deferred, which hides the bug.
+    if (window.internals)
+        internals.setImmediateRendererDestructionEnabled(true);
+
+    setTimeout(async function() {
+        for (const id of ["text", "textarea"]) {
+            const element = document.getElementById(id);
+            const axElement = await waitForElementById(id);
+            let didHide = false;
+            element.addEventListener("input", () => {
+                if (element.value != "new value")
+                    return;
+                element.style.display = "none";
+                element.offsetWidth;
+                didHide = true;
+            });
+            element.focus();
+            axElement.setValue("new value");
+            await waitFor(() => didHide);
+            // Let the setValue call that dispatched the input event return.
+            await sleep(10);
+            output += `${id}: ${element.value}\n`;
+        }
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
