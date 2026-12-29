@@ -43,6 +43,7 @@ struct PrepareResult;
 
 class CallGraph {
     friend class CallGraphBuilder;
+    friend class ShaderModule;
 
 public:
     struct Global {

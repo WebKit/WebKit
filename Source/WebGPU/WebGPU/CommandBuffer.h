@@ -35,7 +35,6 @@
 #import <wtf/FastMalloc.h>
 #import <wtf/Ref.h>
 #import <wtf/RetainPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakPtr.h>
 #import <wtf/Vector.h>
@@ -111,18 +110,6 @@ private:
     BinarySemaphore m_commandBufferComplete;
     RefPtr<CommandEncoder> m_commandEncoder;
     std::atomic<double> m_gpuExecutionDurationSeconds { 0 };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refCommandBuffer, derefCommandBuffer);
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refCommandBuffer(WebGPU::Metal::CommandBuffer* obj)
-{
-    obj->ref();
-}
-
-inline void derefCommandBuffer(WebGPU::Metal::CommandBuffer* obj)
-{
-    obj->deref();
-}
-#endif

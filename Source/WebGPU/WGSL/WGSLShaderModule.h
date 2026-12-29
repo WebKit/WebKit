@@ -35,6 +35,7 @@
 #include "TypeStore.h"
 #include "WGSL.h"
 #include "WGSLEnums.h"
+#include "WGSLSwiftBridge.h"
 
 #include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
@@ -56,11 +57,25 @@ public:
         : ShaderModule(source, { })
     { }
     
+    enum class SwiftBackedTag { SwiftBacked };
+
     ShaderModule(StringImpl* source, const Configuration& configuration)
         : m_source(source)
         , m_configuration(configuration)
     {
     }
+
+    ShaderModule(SwiftBackedTag, StringImpl* source, const Configuration& configuration)
+        : m_source(source)
+        , m_configuration(configuration)
+        , m_types(TypeStore::EmptyTag::Empty)
+    {
+    }
+
+    bool isSwiftBacked() const { return !!m_swiftModule; }
+    void* swiftModule() const { return m_swiftModule.get(); }
+    void attachSwiftModule(void* swiftModule, Vector<SwiftEntryPointStaticMetadata>&&);
+    const Vector<SwiftEntryPointStaticMetadata>& swiftEntryPointMetadata() const LIFETIME_BOUND { return m_swiftEntryPointMetadata; }
 
     StringImpl* source() const LIFETIME_BOUND { return m_source.get(); }
     const Configuration& configuration() const LIFETIME_BOUND { return m_configuration; }
@@ -551,6 +566,8 @@ private:
     HashSet<uint32_t> m_pipelineOverrideIds;
     Vector<OverrideValidator> m_overrideValidations;
     Vector<AST::Variable*> m_overrides;
+    SwiftModuleHandle m_swiftModule;
+    Vector<SwiftEntryPointStaticMetadata> m_swiftEntryPointMetadata;
 };
 
 } // namespace WGSL

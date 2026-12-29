@@ -58,15 +58,13 @@ static MTLComputePipelineDescriptor *createComputePipelineDescriptor(id<MTLFunct
     return computePipelineDescriptor;
 }
 
-static std::optional<MTLSize> metalSize(WGSL::ShaderModule& shaderModule, auto workgroupSize, const HashMap<RefPtr<StringImpl>, WGSL::ConstantValue>& wgslConstantValues)
+static std::optional<MTLSize> metalSize(WGSL::ShaderModule& shaderModule, const WGSL::Reflection::WorkgroupSize& workgroupSize, const HashMap<RefPtr<StringImpl>, WGSL::ConstantValue>& wgslConstantValues)
 {
-    auto width = WGSL::evaluate(shaderModule, *workgroupSize.width, wgslConstantValues);
-    auto height = workgroupSize.height ? WGSL::evaluate(shaderModule, *workgroupSize.height, wgslConstantValues) : 1;
-    auto depth = workgroupSize.depth ? WGSL::evaluate(shaderModule, *workgroupSize.depth, wgslConstantValues) : 1;
-    if (!width.has_value() || !height.has_value() || !depth.has_value())
+    auto evaluated = WGSL::evaluateWorkgroupSize(shaderModule, workgroupSize, wgslConstantValues);
+    if (!evaluated)
         return std::nullopt;
 
-    return MTLSizeMake(width->integerValue(), height->integerValue(), depth->integerValue());
+    return MTLSizeMake(evaluated->width, evaluated->height, evaluated->depth);
 }
 
 static std::pair<Ref<ComputePipeline>, NSString*> returnInvalidComputePipeline(WebGPU::Metal::Device &object, bool isAsync, NSString* error = nil)

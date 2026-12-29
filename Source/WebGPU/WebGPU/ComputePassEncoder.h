@@ -36,7 +36,6 @@
 #import <wtf/FastMalloc.h>
 #import <wtf/HashMap.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/Vector.h>
 #import <wtf/WeakPtr.h>
@@ -138,19 +137,7 @@ private:
     bool m_canDeferEncoding { false };
     bool m_isDeferringEncoding { false };
     bool m_hasEncodedToMetalEncoder { false };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refComputePassEncoder, derefComputePassEncoder);
+};
 
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refComputePassEncoder(WebGPU::Metal::ComputePassEncoder* obj)
-{
-    obj->ref();
-}
-
-inline void derefComputePassEncoder(WebGPU::Metal::ComputePassEncoder* obj)
-{
-    obj->deref();
-}
-#endif

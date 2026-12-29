@@ -48,6 +48,7 @@ VisibilityValidator.cpp
 WGSL.cpp
 WGSLEnums.cpp
 WGSLShaderModule.cpp
+WGSLSwiftBridge.cpp
 
 AST/ASTBinaryExpression.cpp
 AST/ASTBuilder.cpp

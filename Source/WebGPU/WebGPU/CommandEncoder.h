@@ -40,7 +40,6 @@
 #import <wtf/Function.h>
 #import <wtf/Ref.h>
 #import <wtf/RetainPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/TaggedPtr.h>
 #import <wtf/Vector.h>
@@ -82,12 +81,6 @@ public:
     {
         return adoptRef(*new CommandEncoder(device));
     }
-    inline Ref<CommandBuffer> createCommandBuffer(id<MTLCommandBuffer> commandBuffer, Device& device, id<MTLSharedEvent> sharedEvent, uint64_t sharedEventSignalValue)
-    {
-        Ref result = CommandBuffer::create(commandBuffer, device, sharedEvent, sharedEventSignalValue, WTF::move(m_onCommitHandlers), *this);
-        result->setPriorCommandBuffers(std::exchange(m_priorCommandBuffers, { }));
-        return result;
-    }
 
     ~CommandEncoder();
 
@@ -126,8 +119,6 @@ public:
 
     bool isFinished() const { return m_state == EncoderState::Ended; }
 
-    void setEncoderState(EncoderState state) { m_state = state; }
-    EncoderState getEncoderState() { return m_state; }
 
     id<MTLBlitCommandEncoder> ensureBlitCommandEncoder();
     void finalizeBlitCommandEncoder();
@@ -199,6 +190,15 @@ private:
 
     NODELETE bool validatePopDebugGroup() const;
 
+    NSString * _Nullable validateFinishError() const;
+    NSString * _Nullable errorValidatingCopyBufferToBuffer(const Buffer& source, uint64_t sourceOffset, const Buffer& destination, uint64_t destinationOffset, uint64_t size);
+    NSString * _Nullable errorValidatingComputePassDescriptor(const WebGPU::ComputePassDescriptor&) const;
+    NSString * _Nullable errorValidatingRenderPassDescriptor(const WebGPU::RenderPassDescriptor&) const;
+    NSString * _Nullable errorValidatingImageCopyBuffer(const WebGPU::TexelCopyBufferInfo&) const;
+    NSString * _Nullable errorValidatingCopyBufferToTexture(const WebGPU::TexelCopyBufferInfo&, const WebGPU::TexelCopyTextureInfo&, const WebGPU::Extent3D&) const;
+    NSString * _Nullable errorValidatingCopyTextureToBuffer(const WebGPU::TexelCopyTextureInfo&, const WebGPU::TexelCopyBufferInfo&, const WebGPU::Extent3D&) const;
+    NSString * _Nullable errorValidatingCopyTextureToTexture(const WebGPU::TexelCopyTextureInfo& source, const WebGPU::TexelCopyTextureInfo& destination, const WebGPU::Extent3D& copySize) const;
+
     void discardCommandBuffer();
     void retainTimestampsForOneUpdateLoop();
     void releasePriorCommandBuffers();
@@ -243,20 +243,7 @@ private:
 #if ENABLE(WEBGPU_BY_DEFAULT)
     uint32_t m_currentResidencySetCount { 0 };
 #endif
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refCommandEncoder, derefCommandEncoder) SWIFT_PRIVATE_FILEID("WebGPU/CommandEncoder.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refCommandEncoder(WebGPU::Metal::CommandEncoder* obj)
-{
-    obj->ref();
-}
-
-inline void derefCommandEncoder(WebGPU::Metal::CommandEncoder* obj)
-{
-    obj->deref();
-}
-#endif
-
 IGNORE_CLANG_WARNINGS_END
