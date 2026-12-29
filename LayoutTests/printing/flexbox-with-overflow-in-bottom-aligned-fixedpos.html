@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<script>
+if (window.testRunner)
+    testRunner.setPrinting();
+if (window.internals)
+    internals.settings.setShouldPrintBackgrounds(true);
+</script>
+<style>
+body { margin: 0; }
+</style>
+<div style="height:800px;">
+    <p style="margin:0;">The word "PASS" should be seen at the bottom of the page, and no red should be seen.</p>
+</div>
+<div style="position:fixed; left:0; width:100%; bottom:0; background:red;">
+    <div style="display:flex; height:2em;">
+        <div style="width:100%;">
+            <div style="background:white;">
+                <span style="vertical-align:top;">PASS</span>
+                <span style="line-height:3em;">&nbsp;</span>
+            </div>
+        </div>
+    </div>
+</div>
