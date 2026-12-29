@@ -2513,15 +2513,33 @@ angle::Result TextureMtl::setPerSliceSubImage(const gl::Context *context,
                 offset       = 0;
             }
 
-            size_t srcBytesPerImage = mtlArea.size.depth > 1 ? pixelsDepthPitch : 0;
+            // The images of the data of a 3D upload are closer than the size of an image with an
+            // UNPACK_IMAGE_HEIGHT less than the height (OpenGL ES 3.0 section 3.7.2.1). A copy from
+            // a buffer takes images that don't overlap, so such data is copied an image at a
+            // time, as the layers of a 2D array texture are. Compressed formats ignore
+            // UNPACK_IMAGE_HEIGHT (OpenGL ES 3.0 section 3.8.6), and their rows are rows of blocks.
+            MTLRegion copyArea      = mtlArea;
+            size_t srcBytesPerImage = pixelsDepthPitch;
+            if (mtlArea.size.depth == 1 ||
+                (!internalFormat.compressed &&
+                 pixelsDepthPitch < pixelsRowPitch * mtlArea.size.height))
+            {
+                copyArea.size.depth = 1;
+                srcBytesPerImage    = 0;
+            }
 
             // Use blit encoder to copy
             mtl::BlitCommandEncoder *blitEncoder = GetBlitCommandEncoderForResources(
                 contextMtl, {sourceBuffer.get(), imageDef.image.get()});
-            CopyBufferToOriginalTextureIfDstIsAView(
-                contextMtl, blitEncoder, sourceBuffer, offset, pixelsRowPitch, srcBytesPerImage,
-                mtlArea.size, imageDef.image, slice, mtl::kZeroNativeMipLevel, mtlArea.origin,
-                imageFormat.isPVRTC() ? MTLBlitOptionRowLinearPVRTC : MTLBlitOptionNone);
+            for (NSUInteger z = 0; z < mtlArea.size.depth; z += copyArea.size.depth)
+            {
+                copyArea.origin.z = mtlArea.origin.z + z;
+                CopyBufferToOriginalTextureIfDstIsAView(
+                    contextMtl, blitEncoder, sourceBuffer, offset + z * pixelsDepthPitch,
+                    pixelsRowPitch, srcBytesPerImage, copyArea.size, imageDef.image, slice,
+                    mtl::kZeroNativeMipLevel, copyArea.origin,
+                    imageFormat.isPVRTC() ? MTLBlitOptionRowLinearPVRTC : MTLBlitOptionNone);
+            }
         }
     }
     else

@@ -3899,10 +3899,6 @@
 529867799 VULKAN : ReadPixelsPBOTest.PackLargeRowLength/* = SKIP
 529867799 INTEL OPENGL : ReadPixelsPBOTest.PackLargeRowLength/* = SKIP
 
-// A 3D upload from a pixel unpack buffer with GL_UNPACK_IMAGE_HEIGHT less than the height copies
-// from the buffer with images closer than their size, which the Metal validation rejects.
-0 METAL : PixelUnpackBufferTestES3.Texture3DImageHeightLessThanHeight/* = SKIP
-
 // Metal caps buffers at 2 GiB (2e8bb1b1eb), and glBufferData of a larger size fails validation with
 // GL_INVALID_OPERATION, so these tests can't create their buffers.
 0 METAL : WebGL2CompatibilityTest.DrawLargeIndex/* = SKIP

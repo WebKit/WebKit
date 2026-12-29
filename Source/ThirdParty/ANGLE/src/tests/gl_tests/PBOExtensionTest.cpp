@@ -1063,6 +1063,59 @@ TEST_P(PixelUnpackBufferTestES3, Texture3DImageHeightLessThanHeight)
     testUpload(upload);
 }
 
+// Tests a glTexSubImage3D of a 3D texture with GL_UNPACK_IMAGE_HEIGHT less than the height, which
+// makes images that overlap. Each image of 3 rows starts 2 rows after the previous one, and the
+// region is offset in each dimension.
+TEST_P(PixelUnpackBufferTestES3, Texture3DTexSubImage3DImageHeightLessThanHeight)
+{
+    Upload upload;
+    upload.target      = GL_TEXTURE_3D;
+    upload.depth       = 4;
+    upload.subImage    = true;
+    upload.x           = 1;
+    upload.y           = 1;
+    upload.z           = 1;
+    upload.subWidth    = 3;
+    upload.subHeight   = 3;
+    upload.subDepth    = 3;
+    upload.imageHeight = 2;
+    upload.skipImages  = 1;
+    upload.offset      = 16;
+    testUpload(upload);
+}
+
+// Tests a glTexImage3D of a 3D texture with GL_UNPACK_IMAGE_HEIGHT less than the height, from an
+// offset that isn't a multiple of the size of a texel. The data isn't copied from the buffer as
+// it is, but drawn an image at a time.
+TEST_P(PixelUnpackBufferTestES3, Texture3DImageHeightLessThanHeightUnalignedOffset)
+{
+    Upload upload;
+    upload.target      = GL_TEXTURE_3D;
+    upload.width       = 64;
+    upload.height      = 4;
+    upload.depth       = 3;
+    upload.imageHeight = 1;
+    upload.offset      = 2;
+    testUpload(upload);
+}
+
+// Tests a glTexImage3D of a 3D texture of RGB8, whose data is converted, with
+// GL_UNPACK_IMAGE_HEIGHT less than the height, which makes images that overlap.
+TEST_P(PixelUnpackBufferTestES3, Texture3DRGB8ImageHeightLessThanHeight)
+{
+    Upload upload;
+    upload.target         = GL_TEXTURE_3D;
+    upload.internalFormat = GL_RGB8;
+    upload.format         = GL_RGB;
+    upload.width          = 3;
+    upload.height         = 4;
+    upload.depth          = 3;
+    upload.alignment      = 1;
+    upload.imageHeight    = 2;
+    upload.offset         = 5;
+    testUpload(upload);
+}
+
 // Tests a glTexSubImage3D of layers of a 2D array texture with GL_UNPACK_IMAGE_HEIGHT less than
 // the height, which makes images that overlap.
 TEST_P(PixelUnpackBufferTestES3, Texture2DArrayImageHeightLessThanHeight)
