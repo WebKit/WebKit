@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<div id="editor" contenteditable style="font-size: 20px">ab</div>
+<script>
+description("Merging typing styles must not double or truncate the pending font-size delta.");
+
+const editor = document.getElementById("editor");
+
+function sizeAfter(...commands)
+{
+    editor.textContent = "ab";
+    editor.focus();
+    getSelection().collapse(editor.firstChild, 1);
+    for (const [command, value] of commands)
+        document.execCommand(command, false, value);
+    document.execCommand("insertText", false, "X");
+    return getComputedStyle(getSelection().anchorNode.parentElement).fontSize;
+}
+
+shouldBeEqualToString('sizeAfter(["fontSizeDelta", "4px"])', "24px");
+shouldBeEqualToString('sizeAfter(["fontSizeDelta", "4px"], ["bold"])', "24px");
+shouldBeEqualToString('sizeAfter(["fontSizeDelta", "4px"], ["fontSizeDelta", "2px"])', "26px");
+shouldBeEqualToString('sizeAfter(["fontSizeDelta", "1.5px"], ["fontSizeDelta", "2px"])', "23.5px");
+
+editor.remove();
+</script>
