@@ -1,0 +1,25 @@
+# Exceptions to `git-webkit pickable`, keyed by commit.
+#
+# 1234@main:
+#   dupe: 1200.10@safari-xxx-branch
+#   reason: Re-implemented by hand because of conflicts
+# 1240@main:
+#   excluded: Only relevant to main
+
+316606.195@safari-7625-branch:
+  dupe: 320125@main
+  reason: Ported to main as a test-only merge resolution; 319317@main removed the poisoned cache.
+316606.182@safari-7625-branch:
+  dupe: 319787@main
+  reason: libwebrtc resync to M152 added the missing unsubscribes to ~DtlsTransportInternalImpl.
+316606.178@safari-7625-branch:
+  dupe: 319595@main
+  reason: Same WebM and SampleMap guards landed on main as bug 322152.
+316606.169@safari-7625-branch:
+  dupe: 325165@main
+  reason: Branch stopgap; main adopted a newer MADV_ZERO policy (should_try_madv_zero) instead.
+316606.151@safari-7625-branch:
+  dupe: 319799@main
+316606.116@safari-7625-branch:
+  dupe: 318822@main
+  reason: Main replaced convertImagePixelsFromFloat16ToFloat16 with a vImage path that handles padded rows.

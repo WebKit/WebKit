@@ -1655,6 +1655,17 @@ class Git(Scm):
             finally:
                 proc.kill()
 
+    def contents(self, path: str, ref: str) -> str | None:
+        '''Return the contents of the file at 'path' (relative to the root of the repository) on 'ref', if it exists'''
+        output = run(
+            [self.executable(), 'show', '{}:{}'.format(ref, path)],
+            cwd=self.root_path, capture_output=True, encoding='utf-8',
+        )
+        if output.returncode:
+            return None
+        result: str = output.stdout
+        return result
+
     def files_changed(self, argument: str | None = None) -> list[str]:
         if not argument:
             return self.modified()

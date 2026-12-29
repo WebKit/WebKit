@@ -22,6 +22,7 @@
 
 import itertools
 import json
+import os
 import sys
 import re
 
@@ -30,7 +31,7 @@ from .find import Info
 from .trace import Trace, Relationship, CommitsStory
 from datetime import datetime
 from webkitcorepy import arguments, run, string_utils
-from webkitscmpy import Commit, local, CommitClassifier
+from webkitscmpy import Commit, local, CommitClassifier, PickableExceptions
 
 
 class Pickable(Command):
@@ -133,11 +134,13 @@ class Pickable(Command):
         )
 
     @classmethod
-    def pickable(cls, commits, repository, commits_story=None, excluded=None):
+    def pickable(cls, commits, repository, commits_story=None, excluded=None, exceptions=None):
         filtered_in = set()
+        already_picked = set()
         all_commits = dict()
 
         commits_story = commits_story or CommitsStory()
+        exceptions = exceptions or PickableExceptions()
 
         exclusion_candidates = [klass.name for klass in (repository.classifier.classes if repository.classifier else [])]
         for exclusion in excluded or []:
@@ -157,9 +160,14 @@ class Pickable(Command):
                 continue
             if commit in commits_story:
                 continue
+            if exceptions.is_excluded(commit):
+                continue
+            # This commit was implemented on the target branch without being recognized as a cherry-pick
+            if exceptions.is_implemented(commit, commits_story.by_ref.keys()):
+                already_picked.add(str(commit))
+                continue
             filtered_in.add(str(commit))
 
-        already_picked = set()
         for ref in sorted(filtered_in):
             commit = all_commits[ref]
             relationships = Trace.relationships(commit, repository)
@@ -194,6 +202,32 @@ class Pickable(Command):
 
         return [commit for commit in commits if str(commit) in filtered_in]
 
+    METADATA_DIRECTORIES = ('metadata', '.repo-metadata')
+
+    @classmethod
+    def exceptions_for(cls, repository, ref):
+        # If the reference is the current branch, prefer the working tree so local edits are respected
+        if ref in ('HEAD', repository.branch) and repository.root_path:
+            for directory in cls.METADATA_DIRECTORIES:
+                path = os.path.join(repository.root_path, directory, PickableExceptions.FILENAME)
+                if not os.path.isfile(path):
+                    continue
+                try:
+                    with open(path, 'r') as file:
+                        return PickableExceptions.load(file)
+                except (TypeError, ValueError) as exception:
+                    raise ValueError("Invalid '{}': {}".format(os.path.relpath(path, repository.root_path), exception))
+
+        for directory in cls.METADATA_DIRECTORIES:
+            content = repository.contents('{}/{}'.format(directory, PickableExceptions.FILENAME), ref)
+            if content is None:
+                continue
+            try:
+                return PickableExceptions.load(content)
+            except (TypeError, ValueError) as exception:
+                raise ValueError("Invalid '{}' on '{}': {}".format(PickableExceptions.FILENAME, ref, exception))
+        return PickableExceptions()
+
     @classmethod
     def main(cls, args, repository, printer=None, **kwargs):
         if not isinstance(repository, local.Git):
@@ -202,6 +236,13 @@ class Pickable(Command):
 
         if not args.into:
             args.into = repository.default_branch
+
+        # Exceptions are defined on both the branch we are picking from and the branch we are picking into
+        try:
+            into_exceptions = cls.exceptions_for(repository, args.into)
+        except ValueError as exception:
+            sys.stderr.write('{}\n'.format(exception))
+            return 1
         for reference in args.argument:
             if reference == args.into:
                 sys.stderr.write("Cannot merge '{}' into itself\n".format(args.into))
@@ -240,6 +281,11 @@ class Pickable(Command):
                         return 1
                     branch_point = repository.merge_base(args.into, reference)
                     candidates = [repository.find(reference, include_log=True)]
+                    references = [reference]
+
+                exceptions = PickableExceptions.combine(
+                    into_exceptions, cls.exceptions_for(repository, references[-1]),
+                )
 
             except (local.Scm.Exception, TypeError, ValueError) as exception:
                 # ValueErrors and Scm exceptions usually contain enough information to be displayed
@@ -257,7 +303,7 @@ class Pickable(Command):
                         if rel.type in Relationship.IDENTITY:
                             story.add(rel.commit)
 
-            unfiltered = cls.pickable(candidates, repository, commits_story=story, excluded=args.excluded)
+            unfiltered = cls.pickable(candidates, repository, commits_story=story, excluded=args.excluded, exceptions=exceptions)
             filters = []
             if args.by:
                 for person in args.by:
