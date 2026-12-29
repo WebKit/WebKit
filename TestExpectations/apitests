@@ -421,6 +421,7 @@ webkit.org/b/336452 [ ios ] TestWebKitAPI.WKWebExtensionAPIRuntimeTests/getFrame
 webkit.org/b/336452 [ ios ] TestWebKitAPI.WKWebExtensionAPIRuntimeTests/getFrameIdForCrossSiteChildMatchesGetAllFrames() [ Pass Timeout ]
 webkit.org/b/336452 [ ios ] TestWebKitAPI.WKWebExtensionAPIRuntimeTests/getFrameIdForCrossSiteChildMatchesItsOwnFrameId() [ Pass Timeout ]
 webkit.org/b/336452 [ ios ] TestWebKitAPI.WKWebExtensionAPIRuntimeTests/getFrameIdForParentAndTopFromCrossSiteChild() [ Pass Timeout ]
+webkit.org/b/336452 [ ios ] TestWebKitAPI.WKWebExtensionContextTests/migrateFileSystemDataToNewOrigin() [ Pass Timeout ]
 webkit.org/b/328511 TestWebKitAPI.WKWebExtensionAPITabsTests/activeTab() [ Pass Timeout Failure ]
 webkit.org/b/309374 [ mac debug ] TestWebKitAPI.WKWebsiteDataStore.FetchPersistentCredentials [ Skip ]
 webkit.org/b/327339 [ mac debug x86_64 ] TestWebKitAPI.WKWebsiteDataStore.RemoveDataWaitUntilWebProcessesExit [ Pass Failure ]
