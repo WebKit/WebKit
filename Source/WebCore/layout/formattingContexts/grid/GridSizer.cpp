@@ -106,7 +106,7 @@ static bool anyInlineContributionMayHaveChanged(const PlacedGridItems& placedGri
     const Vector<std::optional<LayoutUnit>>& definiteRowSizes, LayoutUnit rowGap, WritingMode containerWritingMode)
 {
     return std::ranges::any_of(placedGridItems, [&](const PlacedGridItem& gridItem) {
-        if (!GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(gridItem.layoutBox(), containerWritingMode))
+        if (!GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(gridItem.layoutBox(), gridItem.blockAxisSizes(), containerWritingMode))
             return false;
         return definiteGridAreaBlockSizeForColumnSizing(gridItem, firstIterationRowSizes, rowGap) != definiteGridAreaBlockSizeForColumnSizing(gridItem, definiteRowSizes, rowGap);
     });

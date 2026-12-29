@@ -589,7 +589,7 @@ IntrinsicWidthSizingPath GridFormattingContext::classifyIntrinsicWidthSizingPath
 
     auto anyGridItemInlineContributionMayRequireFullSizingAlgorithm = [&] {
         for (auto& gridItem : borrow(logicalGridItems)) {
-            if (GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(protect(gridItem.layoutBox), containerWritingMode))
+            if (GridLayoutUtils::inlineContributionMayDependOnBlockAxisAvailableSpace(protect(gridItem.layoutBox), gridItem.blockAxisSizes, containerWritingMode))
                 return true;
         }
         return false;

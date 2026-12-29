@@ -129,7 +129,7 @@ bool sizeDependsOnContainingBlockSize(const SizeType& size)
 
 std::optional<double> preferredAspectRatio(const ElementBox&);
 bool hasFitContentBlockSize(const PlacedGridItem&);
-bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox&, WritingMode containerWritingMode);
+bool inlineContributionMayDependOnBlockAxisAvailableSpace(const ElementBox&, const ComputedSizes& blockAxisSizes, WritingMode containerWritingMode);
 
 std::optional<LayoutUnit> blockAxisBaselineForGridItem(const ElementBox& gridItemBox, const WritingMode& gridItemWritingMode, const WritingMode& gridWritingMode,
     Style::BaselineAlignmentPreferenceKind, const IntegrationUtils&);
