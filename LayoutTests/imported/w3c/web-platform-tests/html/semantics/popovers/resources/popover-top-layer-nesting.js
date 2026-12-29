@@ -14,7 +14,13 @@ function createTopLayerElement(t,topLayerType) {
     default:
       assert_unreached('Invalid top layer type');
   }
-  t.add_cleanup(() => element.remove());
+  t.add_cleanup(async () => {
+    // Wait for fullscreen to fully exit, so the next test can enter it again.
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+    element.remove();
+  });
   return {element,show,showing};
 }
 function runTopLayerTests(testCases) {
