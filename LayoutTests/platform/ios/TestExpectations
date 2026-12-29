@@ -9381,8 +9381,6 @@ imported/w3c/web-platform-tests/css/css-pseudo/backdrop-pseudo-element-click.ten
 
 imported/w3c/web-platform-tests/html/canvas/element/path-objects/2d.path.isPointInStroke.scaleddashes.html [ Failure ] # rdar://178007508
 
-imported/w3c/web-platform-tests/html/rendering/replaced-elements/attributes-for-embedded-content-and-images/video-aspect-ratio.html [ Failure ] # rdar://178007924
-
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-audio-element/audio-loading-lazy-autoplay-when-visible.html [ Failure ] # rdar://178007985
 
 imported/w3c/web-platform-tests/html/semantics/embedded-content/image-maps/image-map-processing-model/hash-name-reference-dynamic.html [ Failure ] # rdar://178008050

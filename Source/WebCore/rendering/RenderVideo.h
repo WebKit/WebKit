@@ -67,20 +67,17 @@ public:
     // Synchronous, since the element tells the player about the new video box right after.
     void videoElementChanged();
 
-    bool hasVideoMetadata() const;
-    bool hasPosterFrameSize() const;
-    bool hasDefaultObjectSize() const;
-
 private:
     void willBeDestroyed() override;
     void mediaElement() const = delete;
 
-    NaturalDimensions zoomedNaturalDimensions() const final;
-    bool shouldBeSizedByNaturalDimensions() const final;
+    bool shouldUseImageNaturalDimensions() const final;
 
     void naturalSizeChanged() final;
-    LayoutSize calculateNaturalSizeInternal();
-    LayoutSize calculateNaturalSize();
+    std::optional<LayoutSize> videoNaturalSize() const;
+    NaturalDimensions calculateZoomedNaturalDimensions() const;
+    bool hasPosterFrameSize() const;
+    void updateZoomedPosterSize();
     bool updateNaturalSize();
 
     std::optional<LayoutRect> objectFitContentsRectForFullscreenCompositing(const LayoutRect&) const;
@@ -109,7 +106,7 @@ private:
     RefPtr<ShareableBitmap> createShareableBitmap(const CreateShareableBitmapFromImageOptions& = { }) const final;
     Ref<NativePromise<Ref<ShareableBitmap>, void>> createShareableBitmapAsync(const CreateShareableBitmapFromImageOptions& = { }) const final;
 
-    LayoutSize m_cachedImageSize;
+    LayoutSize m_zoomedPosterSize;
 };
 
 } // namespace WebCore

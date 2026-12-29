@@ -60,7 +60,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderVideo);
 RenderVideo::RenderVideo(HTMLVideoElement& element, UniqueRef<Style::ComputedStyle>&& style)
     : RenderMedia(Type::Video, element, WTF::move(style))
 {
-    setNaturalSize(calculateNaturalSize());
+    setZoomedNaturalDimensionsWithoutImage(calculateZoomedNaturalDimensions());
     ASSERT(isRenderVideo());
 }
 
@@ -92,39 +92,48 @@ void RenderVideo::naturalSizeChanged()
     if (protect(videoElement())->shouldDisplayPosterImage()) {
         RenderMedia::naturalSizeChanged();
         if (!styleImage()) {
-            m_cachedImageSize = naturalSizeWithDefaultObjectSizeFallback();
+            updateZoomedPosterSize();
             if (updateNaturalSize() || selfNeedsLayout())
                 invalidateLineLayout();
         }
         return;
     }
-    if (updateNaturalSize())
-        invalidateLineLayout();
+    updateNaturalSize();
+    RenderReplaced::naturalSizeChanged();
+    invalidateLineLayout();
+}
+
+void RenderVideo::updateZoomedPosterSize()
+{
+    m_zoomedPosterSize = usesImageNaturalDimensions() ? naturalSizeWithDefaultObjectSizeFallback() : LayoutSize { };
 }
 
 bool RenderVideo::updateNaturalSize()
 {
     bool naturalDimensionsChanged = updateZoomedNaturalDimensions();
 
-    LayoutSize size = calculateNaturalSize();
-    // Never set the element size to zero when in a media document.
-    if (size.isEmpty() && documentState().isMediaDocument())
+    auto naturalDimensions = calculateZoomedNaturalDimensions();
+    if (naturalDimensions.width && naturalDimensions.height) {
+        FloatSize naturalSize { *naturalDimensions.width, *naturalDimensions.height };
+        // Never set the element size to zero when in a media document.
+        if (naturalSize.isEmpty() && documentState().isMediaDocument())
+            return false;
+
+        // Treat the media player's natural size as visually non-empty.
+        if (protect(videoElement())->readyState() >= HTMLMediaElementEnums::HAVE_METADATA)
+            incrementVisuallyNonEmptyPixelCountIfNeeded(roundedIntSize(naturalSize));
+    }
+
+    if (!naturalDimensionsChanged && (usesImageNaturalDimensions() || naturalDimensions == zoomedNaturalDimensionsWithoutImage()))
         return false;
 
-    // Treat the media player's natural size as visually non-empty.
-    if (protect(videoElement())->readyState() >= HTMLMediaElementEnums::HAVE_METADATA)
-        incrementVisuallyNonEmptyPixelCountIfNeeded(roundedIntSize(size));
-
-    if (!naturalDimensionsChanged && (isSizedByNaturalDimensions() || size == naturalSizeWithDefaultObjectSizeFallback()))
-        return false;
-
-    setNaturalSize(size);
+    setZoomedNaturalDimensionsWithoutImage(naturalDimensions);
     invalidateContentLogicalWidths();
     setNeedsLayout();
     return true;
 }
 
-LayoutSize RenderVideo::calculateNaturalSizeInternal()
+std::optional<LayoutSize> RenderVideo::videoNaturalSize() const
 {
     // This implements the intrinsic width/height calculation from:
     // https://html.spec.whatwg.org/#the-video-element:dimension-attributes:~:text=The%20intrinsic%20width%20of%20a%20video%20element's%20playback%20area
@@ -147,14 +156,11 @@ LayoutSize RenderVideo::calculateNaturalSizeInternal()
     if (documentState().isMediaDocument())
         return LayoutSize(defaultSize().width(), 1);
 
-    return defaultSize();
+    return std::nullopt;
 }
 
-LayoutSize RenderVideo::calculateNaturalSize()
+NaturalDimensions RenderVideo::calculateZoomedNaturalDimensions() const
 {
-    if (shouldApplySizeContainment())
-        return naturalSizeWithDefaultObjectSizeFallback();
-
     // Return cached poster size directly if we're using it, since it's already scaled.
     // Determine what we should display: poster or video.
     // If the show-poster-flag is set (or there is no video frame to display) AND
@@ -163,27 +169,14 @@ LayoutSize RenderVideo::calculateNaturalSize()
     RefPtr player = videoElement->player();
     bool shouldUsePoster = (videoElement->shouldDisplayPosterImage() || !player || !player->hasAvailableVideoFrame()) && hasPosterFrameSize();
 
-    if (shouldUsePoster) {
-        auto cachedSize = m_cachedImageSize;
-        if (shouldApplyInlineSizeContainment()) {
-            if (isHorizontalWritingMode())
-                cachedSize.setWidth(naturalSizeWithDefaultObjectSizeFallback().width());
-            else
-                cachedSize.setHeight(naturalSizeWithDefaultObjectSizeFallback().height());
-        }
-        return cachedSize;
-    }
+    if (shouldUsePoster)
+        return NaturalDimensions::fixed(FloatSize { m_zoomedPosterSize });
 
-    auto calculatedNaturalSize = calculateNaturalSizeInternal();
-    calculatedNaturalSize.scale(style().usedZoom());
+    auto videoNaturalSize = this->videoNaturalSize();
+    if (!videoNaturalSize)
+        return NaturalDimensions::none();
 
-    if (shouldApplyInlineSizeContainment()) {
-        if (isHorizontalWritingMode())
-            calculatedNaturalSize.setWidth(naturalSizeWithDefaultObjectSizeFallback().width());
-        else
-            calculatedNaturalSize.setHeight(naturalSizeWithDefaultObjectSizeFallback().height());
-    }
-    return calculatedNaturalSize;
+    return NaturalDimensions::fixed(FloatSize { *videoNaturalSize }).zoomed(style().usedZoom());
 }
 
 void RenderVideo::imageChanged(const Style::Image& image, const IntRect* rect)
@@ -194,7 +187,7 @@ void RenderVideo::imageChanged(const Style::Image& image, const IntRect* rect)
     // even if we know the video natural size but aren't able to draw video frames yet
     // (we don't want to scale the poster to the video size without keeping aspect ratio).
     if (protect(videoElement())->shouldDisplayPosterImage())
-        m_cachedImageSize = naturalSizeWithDefaultObjectSizeFallback();
+        updateZoomedPosterSize();
 
     // The natural size is now that of the image, but in case we already had the
     // natural size of the video we call this here to restore the video size.
@@ -205,20 +198,13 @@ void RenderVideo::imageChanged(const Style::Image& image, const IntRect* rect)
 LayoutSize RenderVideo::posterAwareNaturalSize() const
 {
     if (protect(videoElement())->shouldDisplayPosterImage())
-        return m_cachedImageSize;
+        return m_zoomedPosterSize;
     return naturalSizeWithDefaultObjectSizeFallback();
 }
 
-NaturalDimensions RenderVideo::zoomedNaturalDimensions() const
+bool RenderVideo::shouldUseImageNaturalDimensions() const
 {
-    if (isSizedByNaturalDimensions() || protect(videoElement())->shouldDisplayPosterImage())
-        return RenderImage::zoomedNaturalDimensions();
-    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
-}
-
-bool RenderVideo::shouldBeSizedByNaturalDimensions() const
-{
-    return protect(videoElement())->shouldDisplayPosterImage() && RenderMedia::shouldBeSizedByNaturalDimensions();
+    return protect(videoElement())->shouldDisplayPosterImage() && RenderMedia::shouldUseImageNaturalDimensions();
 }
 
 IntRect RenderVideo::videoBox() const
@@ -549,26 +535,9 @@ bool RenderVideo::foregroundIsKnownToBeOpaqueInRect(const LayoutRect& localRect,
     return false;
 }
 
-bool RenderVideo::hasVideoMetadata() const
-{
-    if (RefPtr player = videoElement().player())
-        return player->readyState() >= MediaPlayerEnums::ReadyState::HaveMetadata;
-    return false;
-}
-
 bool RenderVideo::hasPosterFrameSize() const
 {
-    bool isEmpty = m_cachedImageSize.isEmpty();
-    // For contain: inline-size, if the block-size is not empty, it shouldn't be treated as empty here,
-    // so that contain: inline-size could affect the intrinsic size, which should be 0 x block-size.
-    if (shouldApplyInlineSizeContainment())
-        isEmpty = isHorizontalWritingMode() ? !m_cachedImageSize.height() : !m_cachedImageSize.width();
-    return protect(videoElement())->shouldDisplayPosterImage() && !isEmpty && !imageErrorOccurred();
-}
-
-bool RenderVideo::hasDefaultObjectSize() const
-{
-    return !hasVideoMetadata() && !hasPosterFrameSize() && !shouldApplySizeContainment();
+    return protect(videoElement())->shouldDisplayPosterImage() && !m_zoomedPosterSize.isEmpty() && !imageErrorOccurred();
 }
 
 void RenderVideo::invalidateLineLayout()

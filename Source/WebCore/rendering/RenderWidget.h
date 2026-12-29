@@ -95,7 +95,6 @@ protected:
     bool requiresLayer() const override;
 
     NaturalDimensions zoomedNaturalDimensions() const override;
-    bool isSizedByNaturalDimensions() const final { return true; }
 
 private:
     void element() const = delete;

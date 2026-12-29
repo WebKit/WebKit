@@ -59,9 +59,9 @@
 #include "RenderImage.h"
 #include "RenderLayer.h"
 #include "RenderLayoutState.h"
+#include "RenderMedia.h"
 #include "RenderObjectInlines.h"
 #include "RenderTheme.h"
-#include "RenderVideo.h"
 #include "RenderView.h"
 #include "RenderedDocumentMarker.h"
 #include "ReplacedElementSizing.h"
@@ -90,25 +90,14 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderReplaced);
 
 RenderReplaced::RenderReplaced(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ReplacedFlag> flags)
     : RenderBox(type, element, WTF::move(style), { }, flags)
-    , m_naturalSize(ObjectSizeNegotiation::defaultObjectSize)
 {
     ASSERT(element.isReplaced(&this->style()) || type == Type::Image);
     setBlockLevelReplacedOrAtomicInline(true);
     ASSERT(isRenderReplaced());
 }
 
-RenderReplaced::RenderReplaced(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, const LayoutSize& naturalSize, OptionSet<ReplacedFlag> flags)
-    : RenderBox(type, element, WTF::move(style), { }, flags)
-    , m_naturalSize(naturalSize)
-{
-    ASSERT(element.isReplaced(&this->style()) || type == Type::Image);
-    setBlockLevelReplacedOrAtomicInline(true);
-    ASSERT(isRenderReplaced());
-}
-
-RenderReplaced::RenderReplaced(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style, const LayoutSize& naturalSize, OptionSet<ReplacedFlag> flags)
+RenderReplaced::RenderReplaced(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ReplacedFlag> flags)
     : RenderBox(type, document, WTF::move(style), { }, flags)
-    , m_naturalSize(naturalSize)
 {
     setBlockLevelReplacedOrAtomicInline(true);
     ASSERT(isRenderReplaced());
@@ -172,7 +161,6 @@ void RenderReplaced::layout()
 
 void RenderReplaced::naturalSizeChanged()
 {
-    m_naturalSize = flooredIntSize(ObjectSizeNegotiation::defaultObjectSize * style().usedZoom());
     setNeedsLayoutAndInvalidateContentLogicalWidths();
 }
 
@@ -286,37 +274,11 @@ bool RenderReplaced::setNeedsLayoutIfNeededAfterNaturalSizeChange()
     return false;
 }
 
-static bool isVideoWithDefaultObjectSize(const RenderReplaced* maybeVideo)
+FloatSize RenderReplaced::zoomedNaturalLogicalSize() const
 {
-#if ENABLE(VIDEO)
-    if (auto* video = dynamicDowncast<RenderVideo>(maybeVideo))
-        return video->hasDefaultObjectSize();
-#else
-    UNUSED_PARAM(maybeVideo);
-#endif
-    return false;
-}
-
-static FloatSize computeNaturalSizeForRenderer(const RenderReplaced& replacedRenderer)
-{
-    ASSERT(!replacedRenderer.shouldApplySizeOrInlineSizeContainment());
-
-    if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(replacedRenderer)) {
-        auto naturalSize = FloatSize { renderImage->naturalLogicalWidthWithDefaultObjectSizeFallback(), renderImage->naturalLogicalHeightWithDefaultObjectSizeFallback() };
-        if (naturalSize.isEmpty() && renderImage->hasDecodedImage()) {
-            auto naturalDimensions = renderImage->imageNaturalDimensions();
-            if (!naturalDimensions.width || !naturalDimensions.height) {
-                CheckedPtr containingBlock = renderImage->isOutOfFlowPositioned() ? renderImage->container() : renderImage->containingBlock();
-                if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(containingBlock)) {
-                    naturalSize.setWidth(renderBox->contentBoxLogicalWidth());
-                    naturalSize.setHeight(renderBox->availableLogicalHeight(AvailableLogicalHeightType::IncludeMarginBorderPadding));
-                }
-            }
-        }
-        return naturalSize;
-    }
-
-    return { replacedRenderer.naturalLogicalWidthWithDefaultObjectSizeFallback(), replacedRenderer.naturalLogicalHeightWithDefaultObjectSizeFallback() };
+    auto naturalDimensions = zoomedNaturalDimensions();
+    auto naturalSize = FloatSize { naturalDimensions.width.value_or(0), naturalDimensions.height.value_or(0) };
+    return isHorizontalWritingMode() ? naturalSize : naturalSize.transposedSize();
 }
 
 void RenderReplaced::computeNaturalSizeConstrainedByTransferredMinMaxSizes(FloatSize& naturalSize, FloatSize& preferredAspectRatio) const
@@ -325,12 +287,7 @@ void RenderReplaced::computeNaturalSizeConstrainedByTransferredMinMaxSizes(Float
         naturalSize = FloatSize { naturalLogicalWidthWithDefaultObjectSizeFallback(), naturalLogicalHeightWithDefaultObjectSizeFallback() };
         preferredAspectRatio = RenderReplaced::preferredAspectRatioAsSize();
     } else {
-        if (isSizedByNaturalDimensions()) {
-            auto naturalDimensions = zoomedNaturalDimensions();
-            auto physicalNaturalSize = FloatSize { naturalDimensions.width.value_or(0), naturalDimensions.height.value_or(0) };
-            naturalSize = isHorizontalWritingMode() ? physicalNaturalSize : physicalNaturalSize.transposedSize();
-        } else
-            naturalSize = computeNaturalSizeForRenderer(*this);
+        naturalSize = zoomedNaturalLogicalSize();
         preferredAspectRatio = preferredAspectRatioAsSize();
 
         // Apply object-view-box: use view box dimensions as the element's effective natural size.
@@ -523,18 +480,17 @@ FloatSize RenderReplaced::preferredAspectRatioAsSize() const
 
     if (style().aspectRatio().hasRatio()) {
         preferredAspectRatio = FloatSize::narrowPrecision(style().aspectRatioLogicalWidth().value, style().aspectRatioLogicalHeight().value);
-        if (style().aspectRatio().isRatio() || isVideoWithDefaultObjectSize(this))
+        if (style().aspectRatio().isRatio())
             return preferredAspectRatio;
     }
-    if (isSizedByNaturalDimensions() && !shouldApplySizeOrInlineSizeContainment()) {
+    if (!shouldApplySizeOrInlineSizeContainment()) {
         auto naturalDimensions = zoomedNaturalDimensions();
         if (!naturalDimensions.hasUsableAspectRatio())
             return preferredAspectRatio;
         return isHorizontalWritingMode() ? *naturalDimensions.aspectRatio : naturalDimensions.aspectRatio->transposedSize();
     }
 
-    // Figure out if we need to compute a natural aspect ratio.
-    if (!RenderBox::hasNaturalAspectRatio() && !isRenderOrLegacyRenderSVGRoot())
+    if ((!RenderBox::hasNaturalAspectRatio() && !isRenderOrLegacyRenderSVGRoot()) || !zoomedNaturalDimensions().hasUsableAspectRatio())
         return preferredAspectRatio;
 
     // After supporting contain-intrinsic-size, the natural size of size containment is not always empty.
@@ -584,11 +540,6 @@ NODELETE static inline LayoutUnit resolveWidthForRatio(LayoutUnit borderAndPaddi
     return LayoutUnit(logicalHeight * aspectRatio);
 }
 
-NODELETE static inline bool hasNaturalSize(bool isSizedByNaturalDimensions, bool hasNaturalWidth, bool hasNaturalHeight)
-{
-    return (hasNaturalWidth && hasNaturalHeight) || ((hasNaturalWidth || hasNaturalHeight) && isSizedByNaturalDimensions);
-}
-
 NODELETE static bool behavesAsAutoSize(const Style::PreferredSize& size, const Style::PreferredSize& otherAxisSize)
 {
     return size.isAuto() && (!size.isCalcSize() || otherAxisSize.isCalcSize());
@@ -618,7 +569,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
             // For flex or grid items where the logical height has been overriden then we should use that size to compute the replaced width as long as the flex or
             // grid item has an intrinsic size. It is possible (indeed, common) for an SVG graphic to have an intrinsic aspect ratio but not to have an intrinsic
             // width or height. There are also elements with intrinsic sizes but without intrinsic ratio (like an iframe).
-            if (auto overridingLogicalHeight = (!preferredAspectRatio.isEmpty() && (isFlexItem() || isGridItem()) && hasNaturalSize(isSizedByNaturalDimensions(), hasNaturalWidth, hasNaturalHeight) ? this->overridingBorderBoxLogicalHeight() : std::nullopt))
+            if (auto overridingLogicalHeight = (!preferredAspectRatio.isEmpty() && (isFlexItem() || isGridItem()) && (hasNaturalWidth || hasNaturalHeight) ? this->overridingBorderBoxLogicalHeight() : std::nullopt))
                 return computeReplacedLogicalWidthRespectingMinMaxWidth(contentBoxLogicalHeight(*overridingLogicalHeight) * preferredAspectRatio.aspectRatioDouble(), isComputingIntrinsicSize);
 
             // If 'height' and 'width' both have computed values of 'auto' and the element also has an intrinsic width, then that intrinsic width is the used value of 'width'.
@@ -721,7 +672,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeight(std::optional<LayoutUnit
     bool hasNaturalHeight = constrainedSize.height() > 0 || (!constrainedSize.height() && shouldRespectZeroNaturalHeight()) || shouldApplySizeContainment();
 
     // See computeReplacedLogicalHeight() for a similar check for heights.
-    if (auto overridinglogicalWidth = (!preferredAspectRatio.isEmpty() && (isFlexItem() || isGridItem()) && hasNaturalSize(isSizedByNaturalDimensions(), hasNaturalWidth, hasNaturalHeight) ? overridingBorderBoxLogicalWidth() : std::nullopt))
+    if (auto overridinglogicalWidth = (!preferredAspectRatio.isEmpty() && (isFlexItem() || isGridItem()) && (hasNaturalWidth || hasNaturalHeight) ? overridingBorderBoxLogicalWidth() : std::nullopt))
         return computeReplacedLogicalHeightRespectingMinMaxHeight(contentBoxLogicalWidth(*overridinglogicalWidth) * preferredAspectRatio.transposedSize().aspectRatioDouble());
 
     // If 'height' and 'width' both have computed values of 'auto' and the element also has an intrinsic height, then that intrinsic height is the used value of 'height'.
@@ -1009,8 +960,6 @@ bool RenderReplaced::shouldInvalidateContentWidths() const
     // If the height is a percentage and the width is auto, then the containingBlocks's height changing can cause this node to change it's preferred width because it maintains aspect ratio.
     if ((hasRelativeLogicalHeight() || (isGridItem() && hasStretchedLogicalHeight())) && style().logicalWidth().isAuto())
         return true;
-    if (!isSizedByNaturalDimensions())
-        return false;
     auto naturalDimensions = zoomedNaturalDimensions();
     return (!naturalDimensions.width || !naturalDimensions.height) && !preferredAspectRatioAsSize().isEmpty();
 }
@@ -1018,8 +967,6 @@ bool RenderReplaced::shouldInvalidateContentWidths() const
 LayoutSize RenderReplaced::naturalSizeWithDefaultObjectSizeFallback() const
 {
     auto size = [&] -> LayoutSize {
-        if (!isSizedByNaturalDimensions())
-            return m_naturalSize;
         auto naturalDimensions = zoomedNaturalDimensions();
         auto defaultObjectSize = ObjectSizeNegotiation::defaultObjectSize * style().usedZoom();
         if (shouldApplySizeOrInlineSizeContainment() && view().frameView().layoutContext().isInRenderTreeLayout())

@@ -47,7 +47,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderAttachment);
 
 RenderAttachment::RenderAttachment(HTMLAttachmentElement& element, UniqueRef<Style::ComputedStyle>&& style)
-    : RenderReplaced(Type::Attachment, element, WTF::move(style), LayoutSize())
+    : RenderReplaced(Type::Attachment, element, WTF::move(style))
     , m_isWideLayout(element.isWideLayout())
 {
     ASSERT(isRenderAttachment());
@@ -81,7 +81,7 @@ void RenderAttachment::layout()
     auto oldSize = contentBoxRect().size();
 
     if (auto size = layoutWideLayoutAttachmentOnly(); !size.isEmpty()) {
-        setNaturalSize(size);
+        m_naturalSize = size;
         RenderReplaced::layout();
         if (hasShadowContent())
             layoutShadowContent(oldSize);
@@ -91,11 +91,11 @@ void RenderAttachment::layout()
     LayoutSize newNaturalSize = theme().attachmentIntrinsicSize(*this);
 
     if (!theme().attachmentShouldAllowWidthToShrink(*this)) {
-        m_minimumIntrinsicWidth = std::max(m_minimumIntrinsicWidth, newNaturalSize.width());
-        newNaturalSize.setWidth(m_minimumIntrinsicWidth);
+        m_minimumNaturalWidth = std::max(m_minimumNaturalWidth, newNaturalSize.width());
+        newNaturalSize.setWidth(m_minimumNaturalWidth);
     }
 
-    setNaturalSize(newNaturalSize);
+    m_naturalSize = newNaturalSize;
 
     RenderReplaced::layout();
     
@@ -166,7 +166,7 @@ bool RenderAttachment::paintWideLayoutAttachmentOnly(const PaintInfo& paintInfo,
 
 NaturalDimensions RenderAttachment::zoomedNaturalDimensions() const
 {
-    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
+    return { .width = m_naturalSize.width(), .height = m_naturalSize.height(), .aspectRatio = std::nullopt };
 }
 
 } // namespace WebCore

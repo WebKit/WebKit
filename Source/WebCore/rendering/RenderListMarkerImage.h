@@ -38,6 +38,7 @@ public:
     virtual ~RenderListMarkerImage();
 
 private:
+    bool shouldUseImageNaturalDimensions() const final { return true; }
     ConcreteObjectSize concreteObjectSize(NaturalDimensions zoomedNaturalDimensions) const final;
     LayoutUnit computeReplacedLogicalWidth(IsComputingIntrinsicSize = IsComputingIntrinsicSize::No) const final;
     LayoutUnit computeReplacedLogicalHeight(std::optional<LayoutUnit> estimatedUsedWidth = std::nullopt) const final;

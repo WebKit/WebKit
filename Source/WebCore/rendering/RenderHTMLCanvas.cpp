@@ -56,7 +56,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderHTMLCanvas);
 
 RenderHTMLCanvas::RenderHTMLCanvas(HTMLCanvasElement& element, UniqueRef<Style::ComputedStyle>&& style)
-    : RenderReplaced(Type::HTMLCanvas, element, WTF::move(style), element.size())
+    : RenderReplaced(Type::HTMLCanvas, element, WTF::move(style))
 {
     ASSERT(isRenderHTMLCanvas());
 }
@@ -248,14 +248,6 @@ std::optional<TransformationMatrix> RenderHTMLCanvas::localToCanvasTransform(con
 
 void RenderHTMLCanvas::canvasSizeChanged()
 {
-    IntSize canvasSize = canvasElement().size();
-    LayoutSize zoomedSize(canvasSize.width() * style().usedZoom(), canvasSize.height() * style().usedZoom());
-
-    if (zoomedSize == naturalSizeWithDefaultObjectSizeFallback())
-        return;
-
-    setNaturalSize(zoomedSize);
-
     if (!parent())
         return;
     setNeedsLayoutIfNeededAfterNaturalSizeChange();
@@ -263,7 +255,7 @@ void RenderHTMLCanvas::canvasSizeChanged()
 
 NaturalDimensions RenderHTMLCanvas::zoomedNaturalDimensions() const
 {
-    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
+    return NaturalDimensions::fixed(canvasElement().size()).zoomed(style().usedZoom());
 }
 
 } // namespace WebCore

@@ -68,7 +68,8 @@ private:
 
     void layout() override;
 
-    LayoutUnit m_minimumIntrinsicWidth;
+    LayoutSize m_naturalSize;
+    LayoutUnit m_minimumNaturalWidth;
     bool m_shouldDrawBorder { true };
     bool m_hasShadowControls { false };
     bool m_isWideLayout;

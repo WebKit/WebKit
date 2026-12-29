@@ -54,7 +54,6 @@ private:
     ASCIILiteral renderName() const final { return "RenderModel"_s; }
 
     NaturalDimensions zoomedNaturalDimensions() const final;
-    bool isSizedByNaturalDimensions() const final { return true; }
 
     NODELETE bool requiresLayer() const final;
     void paintReplaced(PaintInfo&, const LayoutPoint&) const final;

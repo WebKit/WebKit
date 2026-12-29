@@ -90,7 +90,6 @@ private:
     ASCIILiteral renderName() const override { return "RenderSVGRoot"_s; }
 
     NaturalDimensions zoomedNaturalDimensions() const final;
-    bool isSizedByNaturalDimensions() const final { return true; }
 
     LayoutUnit computeReplacedLogicalWidth(IsComputingIntrinsicSize  = IsComputingIntrinsicSize::No) const override;
     LayoutUnit computeReplacedLogicalHeight(std::optional<LayoutUnit> estimatedUsedWidth = std::nullopt) const override;

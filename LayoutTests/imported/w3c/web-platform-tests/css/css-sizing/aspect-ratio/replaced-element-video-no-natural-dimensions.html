@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS aspect-ratio: video with no natural dimensions</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<meta name="assert" content="A video with no poster and no media has no natural dimensions, so one with only a preferred aspect ratio is sized to the stretch fit.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+.container { width: 400px; height: 200px; position: relative; }
+video { border: 0; vertical-align: top; }
+.ratio { aspect-ratio: 1 / 1; }
+</style>
+<body onload="checkLayout('video')">
+<div class="container"><video data-expected-width="300" data-expected-height="150"></video></div>
+<div class="container"><video style="width: 200px" data-expected-width="200" data-expected-height="150"></video></div>
+<div class="container"><video class="ratio" data-expected-width="400" data-expected-height="400"></video></div>
+<div class="container"><video class="ratio" style="display: block" data-expected-width="400" data-expected-height="400"></video></div>
+<div class="container"><video class="ratio" style="height: 100px" data-expected-width="100" data-expected-height="100"></video></div>
+<div class="container" style="display: flex; align-items: start"><video class="ratio" data-expected-width="400" data-expected-height="400"></video></div>
+<div class="container" style="width: max-content"><video class="ratio" data-expected-width="0" data-expected-height="0"></video></div>
+</body>

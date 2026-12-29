@@ -99,7 +99,6 @@ private:
     ASCIILiteral renderName() const final { return "RenderSVGRoot"_s; }
 
     NaturalDimensions zoomedNaturalDimensions() const final;
-    bool isSizedByNaturalDimensions() const final { return true; }
 
     bool requiresLayer() const final { return true; }
 

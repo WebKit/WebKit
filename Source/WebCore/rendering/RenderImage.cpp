@@ -168,7 +168,7 @@ void RenderImage::collectSelectionGeometries(Vector<SelectionGeometry>& geometri
 }
 
 RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedStyle>&& style, OptionSet<ReplacedFlag> flags, Style::Image* styleImage)
-    : RenderReplaced(type, element, WTF::move(style), IntSize(), flags | ReplacedFlag::IsImage)
+    : RenderReplaced(type, element, WTF::move(style), flags | ReplacedFlag::IsImage)
     , m_styleImage(styleImage)
     , m_hasImageOverlay([&] {
         auto* htmlElement = dynamicDowncast<HTMLElement>(element);
@@ -191,7 +191,7 @@ RenderImage::RenderImage(Type type, Element& element, UniqueRef<Style::ComputedS
 }
 
 RenderImage::RenderImage(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style, Style::Image* styleImage)
-    : RenderReplaced(type, document, WTF::move(style), IntSize(), ReplacedFlag::IsImage)
+    : RenderReplaced(type, document, WTF::move(style), ReplacedFlag::IsImage)
     , m_styleImage(styleImage)
 {
 }
@@ -278,7 +278,7 @@ ImageSizeChangeType RenderImage::setImageSizeForAltText(CachedImage* newImage /*
     if (imageSize == naturalSizeWithDefaultObjectSizeFallback())
         return ImageSizeChangeNone;
 
-    setNaturalSize(imageSize);
+    m_zoomedNaturalDimensionsWithoutImage = NaturalDimensions::fixed(FloatSize { imageSize });
     return ImageSizeChangeForAltText;
 }
 
@@ -355,26 +355,52 @@ NaturalDimensions RenderImage::zoomedImageNaturalDimensions() const
 
 bool RenderImage::updateZoomedNaturalDimensions()
 {
-    auto naturalDimensions = shouldBeSizedByNaturalDimensions() ? std::optional { zoomedImageNaturalDimensions() } : std::nullopt;
+    auto naturalDimensions = shouldUseImageNaturalDimensions() ? std::optional { zoomedImageNaturalDimensions() } : std::nullopt;
     return std::exchange(m_zoomedNaturalDimensions, naturalDimensions) != naturalDimensions;
 }
 
 NaturalDimensions RenderImage::zoomedNaturalDimensions() const
 {
-    return m_zoomedNaturalDimensions ? *m_zoomedNaturalDimensions : zoomedImageNaturalDimensions();
+    return m_zoomedNaturalDimensions.value_or(m_zoomedNaturalDimensionsWithoutImage);
 }
 
-bool RenderImage::shouldBeSizedByNaturalDimensions() const
+static bool isGeneratedImageInPseudoElement(const RenderImage& renderer)
+{
+    // The renderer of an image in the content of a ::before or ::after is anonymous, unlike that of an image that replaces
+    // an element.
+    if (!renderer.isAnonymous() || renderer.style().pseudoElementType())
+        return false;
+    RefPtr styleImage = renderer.styleImage();
+    RefPtr selectedImage = styleImage ? styleImage->selectedImage() : nullptr;
+    return selectedImage && selectedImage->isGeneratedImage();
+}
+
+bool RenderImage::shouldUseLegacyGeneratedImageSizing() const
+{
+    // Without CSSContentReplacementForBeforeAfterEnabled, a generated image in the content of a ::before or ::after isn't
+    // sized by its natural dimensions.
+    return !pageSettings().cssContentReplacementForBeforeAfterEnabled && isGeneratedImageInPseudoElement(*this);
+}
+
+FloatSize RenderImage::zoomedNaturalLogicalSize() const
+{
+    // With legacy sizing, a generated image without a natural width or height fills its containing block.
+    if (shouldUseLegacyGeneratedImageSizing() && hasDecodedImage() && !imageErrorOccurred()) {
+        auto naturalDimensions = imageNaturalDimensions();
+        CheckedPtr container = isOutOfFlowPositioned() ? this->container() : containingBlock();
+        if (CheckedPtr containerBox = dynamicDowncast<RenderBox>(container); containerBox && (!naturalDimensions.width || !naturalDimensions.height))
+            return { containerBox->contentBoxLogicalWidth(), containerBox->availableLogicalHeight(AvailableLogicalHeightType::IncludeMarginBorderPadding) };
+    }
+    return RenderReplaced::zoomedNaturalLogicalSize();
+}
+
+bool RenderImage::shouldUseImageNaturalDimensions() const
 {
     if (!m_styleImage || imageErrorOccurred())
         return false;
     if (RefPtr selectedImage = protect(m_styleImage)->selectedImage(); selectedImage && selectedImage->isGeneratedImage()) {
         // Like an <img>, the element has no size until the images in a filter() or cross-fade() have loaded.
-        if (!selectedImage->hasDecodedImage())
-            return false;
-        // Without CSSContentReplacementForBeforeAfterEnabled, an image in the content of a ::before or ::after fills its
-        // containing block. Its renderer is anonymous, unlike that of an image that replaces an element.
-        return !isAnonymous() || style().pseudoElementType() || pageSettings().cssContentReplacementForBeforeAfterEnabled;
+        return selectedImage->hasDecodedImage() && !shouldUseLegacyGeneratedImageSizing();
     }
     return protect(m_styleImage)->canDraw(*this);
 }
@@ -650,7 +676,7 @@ void RenderImage::repaintOrMarkForLayout(ImageSizeChangeType imageSizeChange, co
     LayoutSize oldNaturalSize = naturalSizeWithDefaultObjectSizeFallback();
     bool naturalDimensionsChanged = updateZoomedNaturalDimensions();
     if (cachedImage() && !imageErrorOccurred() && !protect(m_styleImage)->canDraw(*this))
-        setNaturalSize({ });
+        m_zoomedNaturalDimensionsWithoutImage = NaturalDimensions::zero();
 
     // In the case of generated image content using :before/:after/content, we might not be
     // in the render tree yet. In that case, we just need to update our natural size.
@@ -1202,7 +1228,7 @@ void RenderImage::layout()
         return;
     }
 
-    ASSERT(isSizedByNaturalDimensions() == shouldBeSizedByNaturalDimensions());
+    ASSERT(usesImageNaturalDimensions() == shouldUseImageNaturalDimensions());
 
     StackStats::LayoutCheckPoint layoutCheckPoint;
 

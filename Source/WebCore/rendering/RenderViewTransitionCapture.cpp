@@ -44,7 +44,7 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RenderViewTransitionCapture);
 
 RenderViewTransitionCapture::RenderViewTransitionCapture(Type type, Document& document, UniqueRef<Style::ComputedStyle>&& style, bool isRootElement)
-    : RenderReplaced(type, document, WTF::move(style), { }, ReplacedFlag::IsViewTransitionCapture)
+    : RenderReplaced(type, document, WTF::move(style), ReplacedFlag::IsViewTransitionCapture)
     , m_isRootElementCapture(isRootElement)
 {
 }
@@ -95,22 +95,12 @@ void RenderViewTransitionCapture::setDisplayOnlyImage(RefPtr<NativeImage>&& oldI
 
 bool RenderViewTransitionCapture::setCapturedSize(const LayoutSize& size, const LayoutRect& overflowRect, const LayoutPoint& layerToLayoutOffset)
 {
-    if (m_overflowRect == overflowRect && naturalSizeWithDefaultObjectSizeFallback() == size && m_layerToLayoutOffset == layerToLayoutOffset)
+    if (m_overflowRect == overflowRect && m_imageNaturalSize == size && m_layerToLayoutOffset == layerToLayoutOffset)
         return false;
     m_imageNaturalSize = size;
-    setNaturalSize(size);
     m_overflowRect = overflowRect;
     m_layerToLayoutOffset = layerToLayoutOffset;
     return true;
-}
-
-void RenderViewTransitionCapture::naturalSizeChanged()
-{
-    if (naturalSizeWithDefaultObjectSizeFallback() == m_imageNaturalSize)
-        return;
-    setNaturalSize(m_imageNaturalSize);
-    invalidateContentLogicalWidths();
-    setNeedsLayout();
 }
 
 void RenderViewTransitionCapture::paintReplaced(PaintInfo& paintInfo, const LayoutPoint& paintOffset) const
@@ -221,7 +211,7 @@ String RenderViewTransitionCapture::debugDescription() const
 
 NaturalDimensions RenderViewTransitionCapture::zoomedNaturalDimensions() const
 {
-    return NaturalDimensions::fixed(FloatSize { naturalSizeWithDefaultObjectSizeFallback() });
+    return NaturalDimensions::fixed(FloatSize { m_imageNaturalSize });
 }
 
 } // namespace WebCore

@@ -43,7 +43,7 @@ public:
     bool setCapturedSize(const LayoutSize&, const LayoutRect& overflowRect, const LayoutPoint& layerToLayoutOffset);
 
     void paintReplaced(PaintInfo&, const LayoutPoint& paintOffset) const override;
-    void naturalSizeChanged() override;
+    void naturalSizeChanged() override { }
 
     void layout() override;
 
@@ -81,7 +81,7 @@ private:
     RefPtr<NativeImage> m_oldDisplayOnlyImage;
     // The overflow rect that the captured image represents, in RenderLayer coordinates
     // of the captured renderer (see layerToLayoutOffset in ViewTransition.cpp).
-    // The intrisic size subset of the image is stored as the intrinsic size of the RenderReplaced.
+    // m_imageNaturalSize is the size of the subset that is the captured box.
     LayoutRect m_overflowRect;
     // The offset between coordinates used by RenderLayer, and RenderObject
     // for the captured renderer

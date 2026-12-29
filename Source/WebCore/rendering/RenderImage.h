@@ -161,10 +161,13 @@ protected:
 
     void naturalSizeChanged() override;
 
-    NaturalDimensions zoomedNaturalDimensions() const override;
-    bool isSizedByNaturalDimensions() const final { return !!m_zoomedNaturalDimensions; }
+    NaturalDimensions zoomedNaturalDimensions() const final;
+    FloatSize zoomedNaturalLogicalSize() const final;
+    bool usesImageNaturalDimensions() const { return !!m_zoomedNaturalDimensions; }
+    NaturalDimensions zoomedNaturalDimensionsWithoutImage() const { return m_zoomedNaturalDimensionsWithoutImage; }
+    void setZoomedNaturalDimensionsWithoutImage(NaturalDimensions naturalDimensions) { m_zoomedNaturalDimensionsWithoutImage = naturalDimensions; }
 
-    virtual bool shouldBeSizedByNaturalDimensions() const;
+    virtual bool shouldUseImageNaturalDimensions() const;
     bool updateZoomedNaturalDimensions();
 
     NaturalDimensions imageNaturalDimensionsInImagePixels() const;
@@ -197,7 +200,10 @@ private:
     void imageFinishedLoading(const Style::Image&) override final;
 
     IntSize imageSizeForError(CachedImage*) const;
+
     NaturalDimensions zoomedImageNaturalDimensions() const;
+    bool shouldUseLegacyGeneratedImageSizing() const;
+
     // Update the size of the image to be rendered. Object-fit may cause this to be different from the CSS box's content rect.
     IntSize imageContainerSize() const;
 
@@ -221,6 +227,8 @@ private:
     bool m_hasShadowControls { false };
     bool m_hasImageOverlay { false };
     std::optional<NaturalDimensions> m_zoomedNaturalDimensions;
+    // The natural dimensions of the alt text, the broken image icon or a video.
+    NaturalDimensions m_zoomedNaturalDimensionsWithoutImage { NaturalDimensions::zero() };
 };
 
 } // namespace WebCore
