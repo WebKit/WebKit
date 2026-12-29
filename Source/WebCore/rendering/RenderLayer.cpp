@@ -2281,7 +2281,7 @@ bool RenderLayer::computeHasVisibleContent() const
         }
         return { };
     };
-    const auto* renderer = this->renderer().firstChild();
+    CheckedPtr<const RenderObject> renderer = this->renderer().firstChild();
     while (renderer) {
         if (CheckedPtr renderElement = dynamicDowncast<RenderElement>(renderer); renderElement && !renderElement->hasSelfPaintingLayer()) {
             if (renderElement->usedStyle().visibility() == UsedVisibility::Visible)
@@ -2384,13 +2384,13 @@ bool RenderLayer::updateLayerPosition(OptionSet<UpdateLayerPositionsFlag>* flags
     }
 
     if (!renderer().isOutOfFlowPositioned()) {
-        auto* ancestor = renderer().parent();
+        CheckedPtr ancestor = renderer().parent();
         // We must adjust our position by walking up the render tree looking for the
         // nearest enclosing object with a layer.
         while (ancestor && !ancestor->hasLayer()) {
-            if (auto* boxRenderer = dynamicDowncast<RenderBox>(ancestor))
+            if (CheckedPtr boxRenderer = dynamicDowncast<RenderBox>(ancestor))
                 localPoint += boxRenderer->topLeftLocationOffset();
-            else if (auto* svgModelObject = dynamicDowncast<RenderSVGModelObject>(ancestor))
+            else if (CheckedPtr svgModelObject = dynamicDowncast<RenderSVGModelObject>(ancestor))
                 localPoint += svgModelObject->locationOffsetEquivalent();
             ancestor = ancestor->parent();
         }
@@ -2554,7 +2554,7 @@ bool RenderLayer::ancestorLayerIsInContainingBlockChain(const RenderLayer& ances
     if (&ancestor == this)
         return true;
 
-    for (const auto* currentBlock = renderer().containingBlock(); currentBlock && !is<RenderView>(*currentBlock); currentBlock = currentBlock->containingBlock()) {
+    for (CheckedPtr<const RenderBlock> currentBlock = renderer().containingBlock(); currentBlock && !is<RenderView>(*currentBlock); currentBlock = currentBlock->containingBlock()) {
         auto* currLayer = currentBlock->layer();
         if (currLayer == &ancestor)
             return true;
@@ -6723,7 +6723,7 @@ void RenderLayer::updateSelfPaintingLayer()
 
 static bool hasVisibleBoxDecorationsOrBackground(const RenderElement& renderer)
 {
-    return renderer.hasVisibleBoxDecorations() || renderer.style().hasOutline();
+    return renderer.hasVisibleBoxDecorations() || protect(renderer.style())->hasOutline();
 }
 
 #if HAVE(SUPPORT_HDR_DISPLAY)

@@ -1757,7 +1757,7 @@ private:
     LayoutSize fromAncestorGraphicsLayer()
     {
         if (!m_fromAncestorGraphicsLayer) {
-            LayoutPoint localPointInAncestorRenderLayerCoords = protect(m_renderLayer)->convertToLayerCoords(protect(m_compositingAncestor).get(), m_location, RenderLayer::AdjustForColumns);
+            LayoutPoint localPointInAncestorRenderLayerCoords = m_renderLayer->convertToLayerCoords(m_compositingAncestor, m_location, RenderLayer::AdjustForColumns);
             m_fromAncestorGraphicsLayer = computeOffsetFromAncestorGraphicsLayer(m_compositingAncestor, localPointInAncestorRenderLayerCoords, m_pixelSnappingScaleFactor);
         }
         return m_fromAncestorGraphicsLayer.value();
@@ -1767,8 +1767,8 @@ private:
     std::optional<LayoutSize> m_fromParentGraphicsLayer;
     std::optional<LayoutSize> m_fromPrimaryGraphicsLayer;
     
-    const RenderLayer& m_renderLayer;
-    const RenderLayer* m_compositingAncestor;
+    const CheckedRef<const RenderLayer> m_renderLayer;
+    const CheckedPtr<const RenderLayer> m_compositingAncestor;
     // Location is relative to the renderer.
     const LayoutPoint m_location;
     const LayoutSize m_parentGraphicsLayerOffset;

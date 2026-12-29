@@ -1,5 +1,3 @@
 rendering/RenderLayer.h
-rendering/RenderLayerBacking.cpp
-rendering/RenderLayerCompositor.cpp
 xml/XPathGrammar.cpp
 xml/XPathGrammar.h
