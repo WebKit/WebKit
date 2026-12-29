@@ -59,19 +59,17 @@ static std::span<const T> consumeElements(std::span<const uint8_t>& bytes, const
     return spanReinterpretCast<const T>(consumeSpan(bytes, writtenVector.size() * sizeof(T)));
 }
 
-template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
-static constexpr bool hasZeroInlineCapacity(const Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>&)
-{
-    return !inlineCapacity;
-}
+template<typename> inline constexpr bool hasZeroInlineCapacity = false;
+template<typename T, typename OverflowHandler, size_t minCapacity, typename Malloc>
+inline constexpr bool hasZeroInlineCapacity<Vector<T, 0, OverflowHandler, minCapacity, Malloc>> = true;
 
 std::optional<SerializedNFA> SerializedNFA::serialize(NFA&& nfa)
 {
-    static_assert(hasZeroInlineCapacity(nfa.nodes)
-        && hasZeroInlineCapacity(nfa.transitions)
-        && hasZeroInlineCapacity(nfa.targets)
-        && hasZeroInlineCapacity(nfa.epsilonTransitionsTargets)
-        && hasZeroInlineCapacity(nfa.actions),
+    static_assert(hasZeroInlineCapacity<decltype(NFA::nodes)>
+        && hasZeroInlineCapacity<decltype(NFA::transitions)>
+        && hasZeroInlineCapacity<decltype(NFA::targets)>
+        && hasZeroInlineCapacity<decltype(NFA::epsilonTransitionsTargets)>
+        && hasZeroInlineCapacity<decltype(NFA::actions)>,
         "SerializedNFA stores spans into m_storage, which requires zero inline capacity so moving NFA preserves element addresses.");
 
     if (nfa.memoryUsed() <= maxInMemoryNFASize) {
