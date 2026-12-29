@@ -26,6 +26,8 @@
 #include "config.h"
 #include "RenderLayerCompositor.h"
 
+#include "AcceleratedEffectStackUpdater.h"
+#include "AnimationTimelinesController.h"
 #include "AsyncScrollingCoordinator.h"
 #include "BorderData.h"
 #include "BorderShapePainter.h"
@@ -48,6 +50,7 @@
 #endif
 #include "HitTestResult.h"
 #include "InspectorInstrumentation.h"
+#include "KeyframeEffect.h"
 #include "KeyframeEffectStack.h"
 #include "LayerAncestorClippingStack.h"
 #include "LayerOverlapMap.h"
@@ -1172,10 +1175,21 @@ bool RenderLayerCompositor::updateCompositingLayers(CompositingUpdateType update
         BackingSharingState backingSharingState;
         LayerOverlapMap overlapMap(rootLayer);
 
+        m_requirementsTraversalPostLayoutOnlyLayerCount = 0;
+        m_requirementsTraversalHadOtherWork = false;
+
         beginWillChangeAreaEstimate();
         computeCompositingRequirements(nullptr, rootLayer, overlapMap, compositingState, backingSharingState);
 
+        // See layerStyleChanged(): only a traversal that the progress of threaded transform animations alone started,
+        // and that changed no compositing decision, allows later progress to skip the post-layout update.
+        m_canSkipPostLayoutUpdateForThreadedTransformProgress = !m_requirementsTraversalHadOtherWork
+            && m_requirementsTraversalPostLayoutOnlyLayerCount
+            && m_requirementsTraversalPostLayoutOnlyLayerCount == m_layersDirtiedOnlyByThreadedTransformProgressCount;
+        m_layersDirtiedOnlyByThreadedTransformProgressCount = 0;
+
         if (willChangeAreaEstimateExceedsBudget()) {
+            m_canSkipPostLayoutUpdateForThreadedTransformProgress = false;
             rootLayer->setDescendantsNeedCompositingRequirementsTraversal();
 
             CompositingState overBudgetCompositingState(updateRoot);
@@ -1340,6 +1354,15 @@ void RenderLayerCompositor::computeCompositingRequirements(RenderLayer* ancestor
     }
 
     LOG_WITH_STREAM(Compositing, stream << TextStream::Repeat(treeDepth * 2, ' ') << &layer << " computeCompositingRequirements (backing provider candidates " << backingSharingState.backingProviderCandidates() << ")");
+
+    if (layer.needsCompositingRequirementsTraversal()) {
+        bool needsOnlyPostLayoutUpdate = layer.needsPostLayoutCompositingUpdate() && !layer.needsCompositingPaintOrderChildrenUpdate()
+            && !layer.descendantsNeedCompositingRequirementsTraversal() && !layer.subsequentLayersNeedCompositingRequirementsTraversal();
+        if (needsOnlyPostLayoutUpdate)
+            ++m_requirementsTraversalPostLayoutOnlyLayerCount;
+        else
+            m_requirementsTraversalHadOtherWork = true;
+    }
 
     // FIXME: maybe we can avoid updating all remaining layers in paint order.
     compositingState.fullPaintOrderTraversalRequired |= layer.needsCompositingRequirementsTraversal();
@@ -1602,6 +1625,8 @@ void RenderLayerCompositor::computeCompositingRequirements(RenderLayer* ancestor
     updateBackingSharingAfterDescendantTraversal(backingSharingState, treeDepth, overlapMap, layer, layerExtent, protect(compositingState.stackingContextAncestor).get(), backingSharingSnapshot);
 
     needsCompositingStatusUpdate |= layer.backingProviderLayerAtEndOfCompositingUpdate() != providedBackingLayer;
+    if (needsCompositingStatusUpdate)
+        m_requirementsTraversalHadOtherWork = true;
 
     // Update the cached repaint rects now that we've finished updating backing
     // sharing state on descendants
@@ -2297,13 +2322,9 @@ static bool filterOutsetsChanged(const Style::ComputedStyle& oldStyle, const Sty
     return oldStyle.filter().calculateOutsets(oldStyle.usedZoomForLength()) != newStyle.filter().calculateOutsets(newStyle.usedZoomForLength());
 }
 
-static bool recompositeChangeRequiresGeometryUpdate(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+static bool recompositeChangeRequiresGeometryUpdateIgnoringTransformValues(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
-    return oldStyle.transform() != newStyle.transform()
-        || oldStyle.translate() != newStyle.translate()
-        || oldStyle.scale() != newStyle.scale()
-        || oldStyle.rotate() != newStyle.rotate()
-        || oldStyle.transformBox() != newStyle.transformBox()
+    return oldStyle.transformBox() != newStyle.transformBox()
         || oldStyle.transformOriginX() != newStyle.transformOriginX()
         || oldStyle.transformOriginY() != newStyle.transformOriginY()
         || oldStyle.transformOriginZ() != newStyle.transformOriginZ()
@@ -2319,6 +2340,55 @@ static bool recompositeChangeRequiresGeometryUpdate(const Style::ComputedStyle& 
         || oldStyle.clipPath() != newStyle.clipPath()
         || oldStyle.overscrollBehaviorX() != newStyle.overscrollBehaviorX()
         || oldStyle.overscrollBehaviorY() != newStyle.overscrollBehaviorY();
+}
+
+static bool recompositeChangeRequiresGeometryUpdate(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+    return oldStyle.transform() != newStyle.transform()
+        || oldStyle.translate() != newStyle.translate()
+        || oldStyle.scale() != newStyle.scale()
+        || oldStyle.rotate() != newStyle.rotate()
+        || recompositeChangeRequiresGeometryUpdateIgnoringTransformValues(oldStyle, newStyle);
+}
+
+// When something else on the element (for example a non-accelerated animation) resolves style, the style of a layer with a
+// threaded transform animation gets the animation's current transform. That progress cannot change compositing decisions:
+// the layer stays composited for the animation, and its overlap extent comes from the keyframes and ignores the current
+// transform (see computeExtent()). Changes to the keyframes, timing or underlying values schedule an accelerated effect stack
+// update, which marks the layer for a post-layout compositing update when it runs.
+static bool transformChangeIsOnlyThreadedAnimationProgress(const RenderLayer& layer, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
+{
+#if ENABLE(THREADED_ANIMATIONS)
+    if (!layer.isComposited() || recompositeChangeRequiresGeometryUpdateIgnoringTransformValues(oldStyle, newStyle))
+        return false;
+
+    CheckedPtr timelinesController = layer.renderer().document().timelinesController();
+    if (!timelinesController)
+        return false;
+    if (auto* updater = timelinesController->existingAcceleratedEffectStackUpdater(); updater && updater->hasTargetsPendingUpdate())
+        return false;
+
+    auto styleable = Styleable::fromRenderer(layer.renderer());
+    auto* effectStack = styleable ? styleable->keyframeEffectStack() : nullptr;
+    if (!effectStack)
+        return false;
+
+    auto isAnimatedByRunningThreadedEffect = [&](CSSPropertyID property) {
+        return effectStack->hasMatchingEffect([property](const KeyframeEffect& effect) {
+            return effect.canHaveAcceleratedRepresentation() && effect.isRunningAcceleratedAnimationForProperty(property);
+        });
+    };
+
+    return (oldStyle.transform() == newStyle.transform() || isAnimatedByRunningThreadedEffect(CSSPropertyID::Transform))
+        && (oldStyle.translate() == newStyle.translate() || isAnimatedByRunningThreadedEffect(CSSPropertyID::Translate))
+        && (oldStyle.scale() == newStyle.scale() || isAnimatedByRunningThreadedEffect(CSSPropertyID::Scale))
+        && (oldStyle.rotate() == newStyle.rotate() || isAnimatedByRunningThreadedEffect(CSSPropertyID::Rotate));
+#else
+    UNUSED_PARAM(layer);
+    UNUSED_PARAM(oldStyle);
+    UNUSED_PARAM(newStyle);
+    return false;
+#endif
 }
 
 NODELETE static bool recompositeChangeRequiresChildrenGeometryUpdate(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
@@ -2486,7 +2556,17 @@ void RenderLayerCompositor::layerStyleChanged(Style::Difference diff, RenderLaye
         }
         if (oldStyle && recompositeChangeRequiresGeometryUpdate(*oldStyle, newStyle)) {
             // FIXME: transform changes really need to trigger layout. See RenderElement::adjustStyleDifference().
-            layer.setNeedsPostLayoutCompositingUpdate();
+            // computeCompositingRequirements() only ignores the current transform of layers it sees as running a transform animation.
+            bool isOnlyAnimationProgress = transformChangeIsOnlyThreadedAnimationProgress(layer, *oldStyle, newStyle) && isRunningTransformAnimation(layer.renderer());
+            ASSERT_IMPLIES(isOnlyAnimationProgress, requiresCompositingForAnimation(layer.renderer()));
+            // A traversal can decide differently from the previous one with the same layer state, depending on which layers
+            // it re-evaluates. So after any traversal with other work or with decision changes, keep one traversal driven
+            // only by this progress, and skip only once such a traversal changed nothing.
+            if (!isOnlyAnimationProgress || !m_canSkipPostLayoutUpdateForThreadedTransformProgress) {
+                if (isOnlyAnimationProgress && !layer.needsCompositingRequirementsTraversal())
+                    ++m_layersDirtiedOnlyByThreadedTransformProgressCount;
+                layer.setNeedsPostLayoutCompositingUpdate();
+            }
             layer.setNeedsCompositingGeometryUpdate();
         }
         if (oldStyle && recompositeChangeRequiresChildrenGeometryUpdate(*oldStyle, newStyle))

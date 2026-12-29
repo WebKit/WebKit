@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        @keyframes fade {
+            from { border-top-color: red; }
+            to { border-top-color: blue; }
+        }
+        #spinner {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 50px;
+            height: 50px;
+            box-sizing: border-box;
+            border: 5px solid green;
+            animation: spin 1s linear infinite, fade 1s linear infinite;
+        }
+        #sibling {
+            position: absolute;
+            top: 0;
+            left: 300px;
+            width: 50px;
+            height: 50px;
+            background-color: blue;
+        }
+    </style>
+    <script src="../../resources/js-test.js"></script>
+    <script src="../../resources/ui-helper.js"></script>
+</head>
+<body>
+    <div id="spinner"></div>
+    <div id="sibling"></div>
+    <script>
+        description("An element with a transform animation and a non-accelerated animation changes style on every frame. A later element must still start and stop overlapping it when the underlying transform changes.");
+        window.jsTestIsAsync = true;
+
+        function layerCount()
+        {
+            return (internals.layerTreeAsText(document).match(/\(GraphicsLayer/g) || []).length;
+        }
+
+        async function renderingUpdates(count)
+        {
+            for (let i = 0; i < count; ++i)
+                await UIHelper.renderingUpdate();
+        }
+
+        var initialCount;
+        var overlappingCount;
+
+        async function runTest()
+        {
+            await renderingUpdates(4);
+            initialCount = layerCount();
+
+            await renderingUpdates(4);
+            shouldBe("layerCount()", "initialCount");
+
+            // The implicit 0% keyframe now starts at translateX(300px), so the animation extent covers #sibling.
+            document.getElementById("spinner").style.transform = "translateX(300px)";
+            await renderingUpdates(4);
+            overlappingCount = layerCount();
+            shouldBe("overlappingCount", "initialCount + 1");
+
+            await renderingUpdates(4);
+            shouldBe("layerCount()", "overlappingCount");
+
+            document.getElementById("spinner").style.transform = "";
+            await renderingUpdates(4);
+            shouldBe("layerCount()", "initialCount");
+
+            finishJSTest();
+        }
+
+        if (window.internals)
+            window.addEventListener("load", runTest, false);
+        else {
+            testFailed("This test requires window.internals.");
+            finishJSTest();
+        }
+    </script>
+</body>
+</html>
