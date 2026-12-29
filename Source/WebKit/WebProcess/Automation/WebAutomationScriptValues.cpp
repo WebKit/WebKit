@@ -132,13 +132,15 @@ static String stringForValue(JSC::JSGlobalObject& globalObject, JSC::JSValue val
     return toStringIgnoringExceptions(globalObject, value);
 }
 
+#if ENABLE(WEBDRIVER_BIDI)
+
 static WebCore::JSDOMGlobalObject* realmOfWrapper(JSC::JSObject& wrapper)
 {
     return dynamicDowncast<WebCore::JSDOMGlobalObject>(wrapper.realmMayBeNull());
 }
 
-// Wrappers for the items of a NodeList, an HTMLCollection or a FileList. New wrappers belong in the collection's realm, which
-// may not be the caller's. Returns false with an exception in the VM if creating a wrapper throws.
+// Wrappers for the items of a NodeList or an HTMLCollection. New wrappers belong in the collection's realm, which may not be
+// the caller's. Returns false with an exception in the VM if creating a wrapper throws.
 template<typename Collection>
 static bool appendItemWrappers(JSC::JSGlobalObject& globalObject, JSC::JSObject& wrapper, Collection& collection, JSC::MarkedArgumentBuffer& items)
 {
@@ -162,8 +164,6 @@ static bool appendItemWrappers(JSC::JSGlobalObject& globalObject, JSC::JSObject&
     }
     return true;
 }
-
-#if ENABLE(WEBDRIVER_BIDI)
 
 IncludeShadowTree parseIncludeShadowTree(StringView string)
 {
@@ -1368,29 +1368,21 @@ auto ClassicJSONCloner::cloneNode(WebCore::JSNode& wrapper) -> Result
 auto ClassicJSONCloner::cloneCollection(JSC::JSObject& collection) -> Result
 {
     auto scope = DECLARE_THROW_SCOPE(m_vm);
-    JSC::MarkedArgumentBuffer items;
-    if (RefPtr nodeList = WebCore::JSNodeList::toWrapped(m_vm, &collection))
-        appendItemWrappers(m_globalObject, collection, *nodeList, items);
-    else if (RefPtr htmlCollection = WebCore::JSHTMLCollection::toWrapped(m_vm, &collection))
-        appendItemWrappers(m_globalObject, collection, *htmlCollection, items);
-    else if (RefPtr fileList = WebCore::JSFileList::toWrapped(m_vm, &collection))
-        appendItemWrappers(m_globalObject, collection, *fileList, items);
-    else {
-        // Arrays, arguments objects and document.all.
-        auto lengthValue = collection.get(&m_globalObject, JSC::Identifiers::lengthAtom());
-        RETURN_IF_EXCEPTION(scope, JSC::JSValue());
-        // ToLength(), as for any array-like object: page script can make the length of an arguments object, or of a proxy of
-        // an array, negative or not a number.
-        double length = lengthValue.toIntegerPreserveNaN(&m_globalObject);
-        RETURN_IF_EXCEPTION(scope, JSC::JSValue());
-        uint64_t itemCount = length > 0 ? static_cast<uint64_t>(std::min(length, JSC::maxSafeInteger())) : 0;
-        for (uint64_t i = 0; i < itemCount && !items.hasOverflowed(); ++i) {
-            auto item = collection.get(&m_globalObject, i);
-            RETURN_IF_EXCEPTION(scope, JSC::JSValue());
-            items.append(item);
-        }
-    }
+    // The spec gets the length with Get(). For DOM collections, that runs a getter on their prototype, which page script can
+    // replace, so unlike BiDi serialization, this doesn't read their items natively.
+    auto lengthValue = collection.get(&m_globalObject, JSC::Identifiers::lengthAtom());
     RETURN_IF_EXCEPTION(scope, JSC::JSValue());
+    // ToLength(), as for any array-like object: page script can make the length of an arguments object, or of a proxy of an
+    // array, negative or not a number.
+    double length = lengthValue.toIntegerPreserveNaN(&m_globalObject);
+    RETURN_IF_EXCEPTION(scope, JSC::JSValue());
+    uint64_t itemCount = length > 0 ? static_cast<uint64_t>(std::min(length, JSC::maxSafeInteger())) : 0;
+    JSC::MarkedArgumentBuffer items;
+    for (uint64_t i = 0; i < itemCount && !items.hasOverflowed(); ++i) {
+        auto item = collection.get(&m_globalObject, i);
+        RETURN_IF_EXCEPTION(scope, JSC::JSValue());
+        items.append(item);
+    }
     if (items.hasOverflowed())
         return makeUnexpected(WebAutomationScriptError { ErrorMessage::InternalError, "The value is too large to serialize."_s });
 
