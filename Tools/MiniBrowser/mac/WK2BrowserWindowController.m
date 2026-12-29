@@ -57,7 +57,9 @@
 #import <WebKit/_WKFindOptions.h>
 #import <WebKit/_WKIconLoadingDelegate.h>
 #import <WebKit/_WKInspector.h>
+#import <WebKit/_WKInspectorConfiguration.h>
 #import <WebKit/_WKInspectorDelegate.h>
+#import <WebKit/_WKInspectorPrivateForTesting.h>
 #import <WebKit/_WKLinkIconParameters.h>
 #import <WebKit/_WKUserInitiatedAction.h>
 #import <objc/runtime.h>
@@ -659,6 +661,28 @@ static BOOL areEssentiallyEqual(double a, double b)
         [inspector hide];
     else
         [inspector show];
+}
+
+// Only under automation, bind the local Web Inspector page to the same process pool the
+// automation session controls, so getBrowsingContexts enumerates the inspector frontend
+// as an automatable browsing context (a second page- handle). Without this the inspector
+// page lands in a separate pool and is filtered out. Mirrors the API-test UI delegate.
+// A window not controlled by automation gets the default inspector configuration.
+- (_WKInspectorConfiguration *)_webView:(WKWebView *)webView configurationForLocalInspector:(_WKInspector *)inspector
+{
+    _WKInspectorConfiguration *configuration = [[_WKInspectorConfiguration alloc] init];
+    if (!webView.configuration._controlledByAutomation)
+        return configuration;
+
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    configuration.processPool = webView.configuration.processPool;
+#pragma clang diagnostic pop
+    // Keep the automated inspector's settings and docking state in the session's
+    // ephemeral store rather than the defaults every MiniBrowser shares; otherwise one
+    // session's dock side or expanded tree leaks into the next. webkit.org/b/281940
+    configuration.websiteDataStore = webView.configuration.websiteDataStore;
+    return configuration;
 }
 
 - (IBAction)toggleAlwaysShowsHorizontalScroller:(id)sender
@@ -1480,8 +1504,20 @@ static BOOL responseIsAttachment(NSURLResponse *response)
     return openedControllers;
 }
 
+// The docked inspector's web view shares the automation window, which is ordered to the
+// back and may sit behind the lock screen. With occlusion detection on, the inspector page is
+// hidden and requestAnimationFrame stops firing, so a driven frontend never renders new rows.
+// Disable it as requestNewWebViewWithOptions: does for the page, then toggle hidden so the new
+// setting is applied to the page's visibility right away. webkit.org/b/281940
 - (void)inspectorFrontendLoaded:(_WKInspector *)inspector
 {
+    if (_webView.configuration._controlledByAutomation) {
+        WKWebView *inspectorWebView = inspector.inspectorWebView;
+        inspectorWebView._windowOcclusionDetectionEnabled = NO;
+        inspectorWebView.hidden = YES;
+        inspectorWebView.hidden = NO;
+    }
+
     _WKSessionState *sessionState = _sessionStateToRestoreWhenInspectorLoads;
     if (!sessionState)
         return;
