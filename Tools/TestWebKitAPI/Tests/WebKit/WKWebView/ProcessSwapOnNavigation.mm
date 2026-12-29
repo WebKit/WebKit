@@ -7528,17 +7528,31 @@ TEST(ProcessSwap, LoadAlternativeHTML)
 
 #if ENABLE(MEDIA_STREAM)
 
-static bool isCapturing = false;
-static bool isNotCapturing = false;
 @interface GetUserMediaUIDelegate : UserMediaCaptureUIDelegate
+@property (nonatomic, readonly) bool isCapturing;
+- (void)waitUntilCapturing;
+- (void)waitUntilNotCapturing;
 - (void)_webView:(WKWebView *)webView mediaCaptureStateDidChange:(_WKMediaCaptureStateDeprecated)state;
 @end
 
-@implementation GetUserMediaUIDelegate
+@implementation GetUserMediaUIDelegate {
+    bool _isNotCapturing;
+}
+
+- (void)waitUntilCapturing
+{
+    TestWebKitAPI::Util::run(&_isCapturing);
+}
+
+- (void)waitUntilNotCapturing
+{
+    TestWebKitAPI::Util::run(&_isNotCapturing);
+}
+
 - (void)_webView:(WKWebView *)webView mediaCaptureStateDidChange:(_WKMediaCaptureStateDeprecated)state
 {
-    isCapturing = state == _WKMediaCaptureStateDeprecatedActiveCamera;
-    isNotCapturing = !state;
+    _isCapturing = state == _WKMediaCaptureStateDeprecatedActiveCamera;
+    _isNotCapturing = !state;
 }
 @end
 
@@ -7583,31 +7597,26 @@ TEST(ProcessSwap, GetUserMediaCaptureState)
     auto request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/getUserMedia.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
-    TestWebKitAPI::Util::run(&isCapturing);
+    [uiDelegate waitUntilCapturing];
 
     auto pid1 = [webView _webProcessIdentifier];
 
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.org/test.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid2 = [webView _webProcessIdentifier];
-    TestWebKitAPI::Util::run(&isNotCapturing);
+    [uiDelegate waitUntilNotCapturing];
 
-    EXPECT_FALSE(isCapturing);
+    EXPECT_FALSE([uiDelegate isCapturing]);
     EXPECT_FALSE(pid1 == pid2);
 
-    isCapturing = false;
     [webView goBack];
 
-    TestWebKitAPI::Util::run(&isCapturing);
-    isCapturing = false;
-    isNotCapturing = true;
+    [uiDelegate waitUntilCapturing];
 }
 
 #endif
@@ -7654,8 +7663,7 @@ TEST(ProcessSwap, PageOverlayLayerPersistence)
     auto request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/page-overlay"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     [webView waitForNextPresentationUpdate];
 
@@ -7668,8 +7676,7 @@ TEST(ProcessSwap, PageOverlayLayerPersistence)
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/page-overlay"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     [webView waitForNextPresentationUpdate];
 
@@ -7702,8 +7709,7 @@ TEST(ProcessSwap, QuickLookRequestsPasswordAfterSwap)
     auto* request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     request = [NSURLRequest requestWithURL:[NSBundle.test_resourcesBundle URLForResource:@"password-protected" withExtension:@"pages"]];
     [webView loadRequest:request];
@@ -7759,8 +7765,7 @@ TEST(ProcessSwap, PassMinimumDeviceWidthOnNewWebView)
     auto* request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     bool finishedRunningScript = false;
     [webView evaluateJavaScript:@"window.innerWidth" completionHandler: [&] (id result, NSError *error) {
@@ -7823,8 +7828,7 @@ TEST(ProcessSwap, PassSandboxExtension)
     [webView setNavigationDelegate:navigationDelegate.get()];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     NSURL *file = [NSBundle.test_resourcesBundle URLForResource:@"autoplay-with-controls" withExtension:@"html"];
     [webView loadFileURL:file allowingReadAccessToURL:file.URLByDeletingLastPathComponent];
@@ -7835,17 +7839,24 @@ TEST(ProcessSwap, PassSandboxExtension)
 
 #if PLATFORM(MAC)
 
-static bool playbackSessionDidEnterPiP;
-
 @interface PlaybackSessionPiPUIDelegate : NSObject <WKUIDelegate>
+- (void)waitForDidEnterPictureInPicture;
 @end
 
-@implementation PlaybackSessionPiPUIDelegate
+@implementation PlaybackSessionPiPUIDelegate {
+    bool _didEnterPictureInPicture;
+}
+
+- (void)waitForDidEnterPictureInPicture
+{
+    TestWebKitAPI::Util::run(&_didEnterPictureInPicture);
+    _didEnterPictureInPicture = false;
+}
 
 - (void)_webView:(WKWebView *)webView hasVideoInPictureInPictureDidChange:(BOOL)value
 {
     if (value)
-        playbackSessionDidEnterPiP = true;
+        _didEnterPictureInPicture = true;
 }
 
 @end
@@ -7871,8 +7882,7 @@ TEST(ProcessSwap, PlaybackSessionStateAfterBackForwardCacheRestore)
 
     NSURL *file = [NSBundle.test_resourcesBundle URLForResource:@"large-video-with-audio" withExtension:@"html"];
     [webView loadFileURL:file allowingReadAccessToURL:file.URLByDeletingLastPathComponent];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     TestWebKitAPI::Util::waitForConditionWithLogging([&] {
         return [webView _hasActiveVideoForControlsManager] && [webView _playbackControlsManagerDuration] > 0;
@@ -7884,18 +7894,15 @@ TEST(ProcessSwap, PlaybackSessionStateAfterBackForwardCacheRestore)
         return [webView _playbackControlsManagerVolume] == 0.5;
     }, 10, @"Timed out waiting for the volume change before navigating away");
 
-    playbackSessionDidEnterPiP = false;
     [webView evaluateJavaScript:@"document.querySelector('video').webkitSetPresentationMode('picture-in-picture')" completionHandler:nil];
-    TestWebKitAPI::Util::run(&playbackSessionDidEnterPiP);
+    [uiDelegate waitForDidEnterPictureInPicture];
 
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     EXPECT_NE(videoPagePID, [webView _webProcessIdentifier]);
 
     [webView goBack];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
     EXPECT_EQ(videoPagePID, [webView _webProcessIdentifier]);
 
     // Restored playback does not reschedule the controls manager update once the player starts, so restart it.
@@ -7932,12 +7939,10 @@ TEST(ProcessSwap, SameSiteWindowWithOpenerNavigateToFile)
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
     [webView setNavigationDelegate:navigationDelegate.get()];
 
-    numberOfDecidePolicyCalls = 0;
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     // Directly create a second web view that is related to the first.
     // This makes it start out sharing a process with the first.
@@ -7947,8 +7952,7 @@ TEST(ProcessSwap, SameSiteWindowWithOpenerNavigateToFile)
     [createdWebView setNavigationDelegate:navigationDelegate.get()];
 
     [createdWebView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/window.html"]]];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid1);
@@ -7962,8 +7966,7 @@ TEST(ProcessSwap, SameSiteWindowWithOpenerNavigateToFile)
 
     [createdWebView loadRequest:[NSURLRequest requestWithURL:url]];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid3 = [createdWebView _webProcessIdentifier];
     EXPECT_TRUE(!!pid3);
@@ -7979,15 +7982,13 @@ TEST(ProcessSwap, SameSiteWindowWithOpenerNavigateToFile)
     });
 
     [createdWebView goBack];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid4 = [createdWebView _webProcessIdentifier];
     EXPECT_NE(pid3, pid4);
 
     [createdWebView goForward];
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid5 = [createdWebView _webProcessIdentifier];
     EXPECT_NE(pid4, pid5);
@@ -8021,8 +8022,7 @@ TEST(ProcessSwap, ResizeWebViewDuringCrossSiteProvisionalNavigation)
     NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     __block bool finishedRunningScript = false;
     [webView evaluateJavaScript:@"window.innerWidth" completionHandler:^(id result, NSError *error) {
@@ -8041,8 +8041,7 @@ TEST(ProcessSwap, ResizeWebViewDuringCrossSiteProvisionalNavigation)
     request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
     [webView loadRequest:request];
 
-    TestWebKitAPI::Util::run(&done);
-    done = false;
+    [delegate waitForDidFinishNavigation];
 
     [webView waitForNextPresentationUpdate];
 
@@ -8078,20 +8077,17 @@ TEST(WebProcessCache, ClearWhenEnteringCache)
         NSURLRequest *request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.webkit.org/main.html"]];
         [webView1 loadRequest:request];
 
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [delegate waitForDidFinishNavigation];
 
         request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.apple.com/main.html"]];
         [webView2 loadRequest:request];
 
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [delegate waitForDidFinishNavigation];
 
         request = [NSURLRequest requestWithURL:[NSURL URLWithString:@"pson://www.google.com/main.html"]];
         [webView3 loadRequest:request];
 
-        TestWebKitAPI::Util::run(&done);
-        done = false;
+        [delegate waitForDidFinishNavigation];
     }
 
     TestWebKitAPI::Util::spinRunLoop();
@@ -8125,35 +8121,31 @@ TEST(ProcessSwap, ResponsePolicyDownloadAfterCOOPProcessSwap)
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
     [webView setNavigationDelegate:navigationDelegate.get()];
 
-    done = false;
     [webView loadRequest:server.request("/source.html"_s)];
-    Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
 
     // The next navigation will get converted into a download via decidePolicyForNavigationResponse.
     [navigationDelegate setShouldConvertToDownload:true];
 
-    done = false;
-    failed = false;
     [webView loadRequest:server.request("/destination.html"_s)];
-    Util::run(&failed);
-    failed = false;
+    [navigationDelegate waitForDidFailProvisionalNavigation];
 
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_EQ(pid1, pid2);
 
     // The layer tree should no longer be frozen since the navigation didn't happen.
     __block bool isFrozen = true;
+    __block bool receivedFrozenState = false;
     do {
         Util::runFor(0.1_s);
-        done = false;
         [webView _isLayerTreeFrozenForTesting:^(BOOL frozen) {
             isFrozen = frozen;
-            done = true;
+            receivedFrozenState = true;
         }];
-        Util::run(&done);
+        Util::run(&receivedFrozenState);
+        receivedFrozenState = false;
     } while (isFrozen);
 }
 
@@ -8184,26 +8176,23 @@ TEST(ProcessSwap, MainFrameURLAfterServerSideRedirectToCOOP)
     RetainPtr uiDelegate = adoptNS([[PSONUIDelegate alloc] initWithNavigationDelegate:navigationDelegate.get()]);
     [webView setUIDelegate:uiDelegate.get()];
 
-    done = false;
     [webView loadRequest:server.request("/source.html"_s)];
-    Util::run(&done);
+    [navigationDelegate waitForDidFinishNavigation];
 
-    done = false;
     [webView evaluateJavaScript:@"document.getElementById('testLink').click()" completionHandler:nil];
 
-    TestWebKitAPI::Util::run(&didCreateWebView);
-    didCreateWebView = false;
+    [uiDelegate waitForDidCreateWebView];
 
-    TestWebKitAPI::Util::run(&done);
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
     EXPECT_TRUE(!!pid1);
-    auto pid2 = [createdWebView _webProcessIdentifier];
+    auto pid2 = [[uiDelegate createdWebView] _webProcessIdentifier];
     EXPECT_TRUE(!!pid2);
     EXPECT_NE(pid1, pid2);
 
-    EXPECT_WK_STREQ(server.request("/destination.html"_s).URL.absoluteString, [[createdWebView URL] absoluteString]);
-    EXPECT_WK_STREQ(server.request("/destination.html"_s).URL.absoluteString, [[createdWebView _mainFrameURL] absoluteString]);
+    EXPECT_WK_STREQ(server.request("/destination.html"_s).URL.absoluteString, [[[uiDelegate createdWebView] URL] absoluteString]);
+    EXPECT_WK_STREQ(server.request("/destination.html"_s).URL.absoluteString, [[[uiDelegate createdWebView] _mainFrameURL] absoluteString]);
 }
 
 TEST(ProcessSwap, COOPSwapDoesNotAbortNavigationAPINavigation)
@@ -8271,19 +8260,18 @@ TEST(ProcessSwap, COOPAndCOEPOn304Response)
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
     [webView1 setNavigationDelegate:navigationDelegate.get()];
 
-    done = false;
     [webView1 loadRequest:server.request("/index.html"_s)];
-    Util::run(&done);
+    [navigationDelegate waitForDidFinishNavigation];
 
-    done = false;
+    __block bool finishedRunningScript = false;
     [webView1 _evaluateJavaScriptWithoutUserGesture:@"document.body.innerHTML" completionHandler:^(id result, NSError* error) {
         NSString* resultString = result;
         EXPECT_TRUE(!error);
         EXPECT_WK_STREQ(resultString, @"foo");
-        done = true;
+        finishedRunningScript = true;
     }];
-    Util::run(&done);
-    done = false;
+    Util::run(&finishedRunningScript);
+    finishedRunningScript = false;
 
     RetainPtr webView2Configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [webView2Configuration setProcessPool:processPool.get()];
@@ -8299,19 +8287,16 @@ TEST(ProcessSwap, COOPAndCOEPOn304Response)
     RetainPtr webView2 = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:webView2Configuration.get()]);
     [webView2 setNavigationDelegate:navigationDelegate.get()];
 
-    done = false;
     [webView2 loadRequest:server.request("/index.html"_s)];
-    Util::run(&done);
+    [navigationDelegate waitForDidFinishNavigation];
 
-    done = false;
     [webView2 _evaluateJavaScriptWithoutUserGesture:@"document.body.innerHTML" completionHandler:^(id result, NSError* error) {
         NSString* resultString = result;
         EXPECT_TRUE(!error);
         EXPECT_WK_STREQ(resultString, @"foo");
-        done = true;
+        finishedRunningScript = true;
     }];
-    Util::run(&done);
-    done = false;
+    Util::run(&finishedRunningScript);
 }
 
 TEST(ProcessSwap, NavigateBackAfterNavigatingAwayFromCOOP)
@@ -8340,18 +8325,14 @@ TEST(ProcessSwap, NavigateBackAfterNavigatingAwayFromCOOP)
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
     [webView setNavigationDelegate:navigationDelegate.get()];
 
-    done = false;
     [webView loadRequest:server.request("/source.html"_s)];
-    Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     [webView loadRequest:server.request("/destination.html"_s)];
-    Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     [webView goBack];
-    Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 }
 
 TEST(ProcessSwap, NavigateBackAfterNavigatingAwayFromCrossOriginOpenerPolicyUsingBackForwardCache)
@@ -8377,48 +8358,45 @@ TEST(ProcessSwap, NavigateBackAfterNavigatingAwayFromCrossOriginOpenerPolicyUsin
 
     RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:webViewConfiguration.get()]);
     RetainPtr navigationDelegate = adoptNS([[PSONNavigationDelegate alloc] init]);
+    __block bool didSameDocumentNavigation = false;
     navigationDelegate->didSameDocumentNavigationHandler = ^{
-        done = true;
+        didSameDocumentNavigation = true;
     };
     [webView setNavigationDelegate:navigationDelegate.get()];
 
-    done = false;
     [webView loadRequest:server.request("/"_s)];
-    Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid1 = [webView _webProcessIdentifier];
 
     [webView _evaluateJavaScriptWithoutUserGesture:@"window.history.pushState({}, null, '/foo')" completionHandler:nil];
-    Util::run(&done);
-    done = false;
+    Util::run(&didSameDocumentNavigation);
+    didSameDocumentNavigation = false;
 
     [webView loadRequest:server.request("/destination.html"_s)];
-    Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     auto pid2 = [webView _webProcessIdentifier];
     EXPECT_NE(pid1, pid2);
 
     [webView goBack];
-    Util::run(&done);
-    done = false;
+    [navigationDelegate waitForDidFinishNavigation];
 
     EXPECT_EQ(pid1, [webView _webProcessIdentifier]);
     EXPECT_WK_STREQ([webView _committedURL].absoluteString, server.request("/foo"_s).URL.absoluteString);
 
+    __block bool finishedRunningScript = false;
     [webView _evaluateJavaScriptWithoutUserGesture:@"document.body.innerHTML" completionHandler:^(id result, NSError* error) {
         NSString* resultString = result;
         EXPECT_TRUE(!error);
         EXPECT_WK_STREQ(resultString, @"foo");
-        done = true;
+        finishedRunningScript = true;
     }];
-    Util::run(&done);
-    done = false;
+    Util::run(&finishedRunningScript);
+    finishedRunningScript = false;
 
     [webView goBack];
-    Util::run(&done);
-    done = false;
+    Util::run(&didSameDocumentNavigation);
 
     EXPECT_EQ(pid1, [webView _webProcessIdentifier]);
     EXPECT_WK_STREQ([webView _committedURL].absoluteString, server.request("/"_s).URL.absoluteString);
@@ -8427,10 +8405,9 @@ TEST(ProcessSwap, NavigateBackAfterNavigatingAwayFromCrossOriginOpenerPolicyUsin
         NSString* resultString = result;
         EXPECT_TRUE(!error);
         EXPECT_WK_STREQ(resultString, @"foo");
-        done = true;
+        finishedRunningScript = true;
     }];
-    Util::run(&done);
-    done = false;
+    Util::run(&finishedRunningScript);
 }
 
 TEST(ProcessSwap, MultitabCOOPSwapSameOriginProcessPool)
@@ -8463,22 +8440,19 @@ TEST(ProcessSwap, MultitabCOOPSwapSameOriginProcessPool)
     [webView1 setNavigationDelegate:navigationDelegate.get()];
 
     // 1: load coopSite
-    done = false;
     [webView1 loadRequest:coopSiteServer.request("/coopSite.html"_s)];
-    Util::run(&done);
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid1 = [webView1 _webProcessIdentifier];
 
     // 2: navigate to nonCoopSite (no COOP) => must swap
-    done = false;
     [webView1 loadRequest:nonCoopSiteServer.request("/nonCoopSite.html"_s)];
-    Util::run(&done);
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid2 = [webView1 _webProcessIdentifier];
     EXPECT_NE(pid1, pid2);
 
     // 3: goBack() to coopSite => COOP destination + cross-origin => must swap again
-    done = false;
     [webView1 goBack];
-    Util::run(&done);
+    [navigationDelegate waitForDidFinishNavigation];
     auto pid3 = [webView1 _webProcessIdentifier];
     EXPECT_NE(pid2, pid3);
 
@@ -8488,24 +8462,21 @@ TEST(ProcessSwap, MultitabCOOPSwapSameOriginProcessPool)
     [webView2 setNavigationDelegate:navigationDelegate2.get()];
 
     // 4: load coopSite again in new tab => COOP always spawns a fresh process
-    done = false;
     [webView2 loadRequest:coopSiteServer.request("/coopSite.html"_s)];
-    Util::run(&done);
+    [navigationDelegate2 waitForDidFinishNavigation];
     auto pid4 = [webView2 _webProcessIdentifier];
     EXPECT_NE(pid2, pid4);
     EXPECT_NE(pid3, pid4);
 
     // 5: navigate away
-    done = false;
     [webView2 loadRequest:nonCoopSiteServer.request("/nonCoopSite.html"_s)];
-    Util::run(&done);
+    [navigationDelegate2 waitForDidFinishNavigation];
     auto pid5 = [webView2 _webProcessIdentifier];
     EXPECT_NE(pid4, pid5);
 
     // 6: goBack() to coopSite in new tab must swap again
-    done = false;
     [webView2 goBack];
-    Util::run(&done);
+    [navigationDelegate2 waitForDidFinishNavigation];
     auto pid6 = [webView2 _webProcessIdentifier];
     EXPECT_NE(pid5, pid6);
 
