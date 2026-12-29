@@ -535,6 +535,8 @@ public:
 
     RepaintRects localRectsForRepaint(RepaintOutlineBounds) const override;
     void repaintDuringLayoutIfMoved(const LayoutRect&);
+    // Repaints a rect collected in this box's coordinate space, flipped against a zero size and before its scroll position and clip, while this box deferred the repaints of its content.
+    void repaintDeferredRect(const RenderLayerModelObject* repaintContainer, const LayoutRect&, ClipRepaintToLayer) const;
 
     // Returns false if the rect has no intersection with the applied clip rect. When the context specifies edge-inclusive
     // intersection, this return value allows distinguishing between no intersection and zero-area intersection.

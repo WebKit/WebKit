@@ -1562,8 +1562,12 @@ auto RenderBoxModelObject::computeVisibleRectsInContainer(const RepaintRects& re
 
     if (container == this) {
         if (box) {
-            if (container->writingMode().isBlockFlipped())
-                box->blockStartRelativeToPhysical(adjustedRects);
+            if (container->writingMode().isBlockFlipped()) {
+                if (layoutContext().isDeferringRepaints(*this))
+                    adjustedRects.blockStartRelativeToPhysical({ }, box->isHorizontalWritingMode());
+                else
+                    box->blockStartRelativeToPhysical(adjustedRects);
+            }
             if (state.descendantNeedsEnclosingIntRect)
                 adjustedRects.encloseToIntRects();
         }

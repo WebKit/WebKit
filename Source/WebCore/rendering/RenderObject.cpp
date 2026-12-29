@@ -969,8 +969,12 @@ void RenderObject::propagateRepaintToParentWithOutlineAutoIfNeeded(const RenderL
         bool rendererHasOutlineAutoAncestor = renderer->hasOutlineAutoAncestor() || originalRenderer->hasOutlineAutoAncestor();
         ASSERT(rendererHasOutlineAutoAncestor
             || originalRenderer->style().outlineStyle() == OutlineStyle::Auto);
-        if (originalRenderer == &repaintContainer && rendererHasOutlineAutoAncestor)
+        if (originalRenderer == &repaintContainer && rendererHasOutlineAutoAncestor) {
+            // The root issues its deferred repaints once its size is final, and they propagate from there.
+            if (layoutContext().isDeferringRepaints(repaintContainer))
+                return;
             repaintRectNeedsConverting = true;
+        }
         if (rendererHasOutlineAutoAncestor)
             continue;
         // Issue repaint on the correct repaint container.
@@ -1018,6 +1022,9 @@ void RenderObject::repaintUsingContainer(SingleThreadWeakPtr<const RenderLayerMo
         return;
 
     propagateRepaintToParentWithOutlineAutoIfNeeded(*checkedRepaintContainer, r);
+
+    if (protect(layoutContext())->deferRepaint(*checkedRepaintContainer, r, clipRepaintToLayer))
+        return;
 
     if (repaintContainer->hasFilter()) {
         if (CheckedPtr layer = repaintContainer->layer(); layer && layer->requiresFullLayerImageForFilters()) {
@@ -1073,6 +1080,9 @@ void RenderObject::issueRepaint(std::optional<LayoutRect> partialRepaintRect, Cl
         requestCanvasPaintEventIfNeeded(*this, repaintContainer.renderer.get());
         return;
     }
+
+    if (CheckedPtr deferredRepaintContainer = layoutContext().deferredRepaintContainer(*this, repaintContainer.renderer.get()))
+        repaintContainer.renderer = deferredRepaintContainer.get();
 
     LayoutRect repaintRect;
 

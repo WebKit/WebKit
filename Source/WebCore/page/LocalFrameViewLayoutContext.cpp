@@ -926,6 +926,60 @@ void LocalFrameViewLayoutContext::addLayoutDelta(const LayoutSize& delta)
         layoutState->addLayoutDelta(delta);
 }
 
+bool LocalFrameViewLayoutContext::startDeferringRepaints(const RenderBox& root, const RenderLayerModelObject* repaintContainer)
+{
+    if (isDeferringRepaints(root))
+        return false;
+    m_repaintDeferringRoots.append({ root, repaintContainer ? repaintContainer : renderView(), { } });
+    return true;
+}
+
+auto LocalFrameViewLayoutContext::stopDeferringRepaints(const RenderBox& root) -> Vector<DeferredRepaint>
+{
+    ASSERT_UNUSED(root, m_repaintDeferringRoots.last().root == &root);
+    return m_repaintDeferringRoots.takeLast().repaints;
+}
+
+const RenderBox* LocalFrameViewLayoutContext::deferredRepaintContainer(const RenderObject& renderer, const RenderLayerModelObject* repaintContainer) const
+{
+    if (m_repaintDeferringRoots.isEmpty())
+        return nullptr;
+
+    // Only the innermost root is being laid out. Its content reaches it on the way to the root's own repaint container.
+    auto& innermost = m_repaintDeferringRoots.last();
+    if (!repaintContainer)
+        repaintContainer = renderView();
+    if (repaintContainer != innermost.root && repaintContainer != innermost.repaintContainer)
+        return nullptr;
+
+    // The root's repaint container is the root or one of its ancestors, so it is only inside the root by being the root.
+    if (&renderer == repaintContainer && &renderer != innermost.root)
+        return nullptr;
+
+    ASSERT_UNUSED(renderer, &renderer == innermost.root || renderer.isDescendantOf(innermost.root.get()));
+    return innermost.root.get();
+}
+
+bool LocalFrameViewLayoutContext::isDeferringRepaints(const RenderLayerModelObject& renderer) const
+{
+    for (auto& entry : m_repaintDeferringRoots) {
+        if (entry.root.get() == &renderer)
+            return true;
+    }
+    return false;
+}
+
+bool LocalFrameViewLayoutContext::deferRepaint(const RenderLayerModelObject& repaintContainer, const LayoutRect& rect, RenderObject::ClipRepaintToLayer clipRepaintToLayer)
+{
+    auto index = m_repaintDeferringRoots.findIf([&](auto& entry) {
+        return entry.root.get() == &repaintContainer;
+    });
+    if (index == notFound)
+        return false;
+    m_repaintDeferringRoots[index].repaints.append({ rect, clipRepaintToLayer });
+    return true;
+}
+
 bool LocalFrameViewLayoutContext::isSkippedContentForLayout(const RenderElement& renderer) const
 {
     if (isVisiblityHiddenIgnored() || isVisiblityAutoIgnored() || (isRevealedWhenFoundIgnored() && renderer.style().autoRevealsWhenFound())) {
