@@ -61,6 +61,8 @@ public:
     std::optional<LayoutUnit> firstLineBaseline() const;
     std::optional<LayoutUnit> lastLineBaseline() const;
 
+    // Sets the static position an out-of-flow child is laid out with before its size is known.
+    void prepareOutOfFlowBoxForPositionedLayout(const RenderBox&);
     // Sets the static position of an out-of-flow flex item; returns true if it changed.
     bool setStaticPositionForPositionedLayout(const RenderBox&);
 
@@ -96,7 +98,6 @@ private:
         LayoutUnit min;
     };
     InnerMainSizes innerMainSizes() const;
-    void prepareOutOfFlowBoxForPositionedLayout(RenderBox&);
     CheckedPtr<const RenderBox> flexItemForFirstBaseline() const;
     CheckedPtr<const RenderBox> flexItemForLastBaseline() const;
     LayoutUnit baselineFromFlexItem(const RenderBox&, ItemPosition baselinePreference) const;

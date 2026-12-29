@@ -49,29 +49,6 @@ FlexLayout::FlexLayout(RenderFlexibleBox& flexBox)
 {
 }
 
-void FlexLayout::prepareOutOfFlowBoxForPositionedLayout(RenderBox& outOfFlowBox)
-{
-    ASSERT(outOfFlowBox.isOutOfFlowPositioned());
-    protect(outOfFlowBox.containingBlock())->addOutOfFlowBox(outOfFlowBox);
-    CheckedPtr layer = outOfFlowBox.layer();
-    // The static position setStaticPositionForPositionedLayout computes after layout is this content-box corner plus
-    // alignment offsets that need the box's size. Starting from the same corner means a box with no offset is already
-    // at its static position and isn't laid out a second time.
-    LayoutUnit staticInlinePosition = flexBox().startOffsetForContent();
-    if (layer->staticInlinePosition() != staticInlinePosition) {
-        layer->setStaticInlinePosition(staticInlinePosition);
-        if (outOfFlowBox.style().hasStaticInlinePosition(flexBox().writingMode().isHorizontal()))
-            outOfFlowBox.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    }
-
-    LayoutUnit staticBlockPosition = flexBox().borderAndPaddingBefore();
-    if (layer->staticBlockPosition() != staticBlockPosition) {
-        layer->setStaticBlockPosition(staticBlockPosition);
-        if (outOfFlowBox.style().hasStaticBlockPosition(flexBox().writingMode().isHorizontal()))
-            outOfFlowBox.setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    }
-}
-
 FlexLayoutConstraints FlexLayout::flexLayoutConstraints() const
 {
     FlexFormattingUtils utils { flexBox() };
@@ -171,7 +148,7 @@ void FlexLayout::buildFlexItemList()
     for (CheckedRef child : childrenOfType<RenderBox>(flexBox())) {
         // Out-of-flow children are not flex items, but the container still establishes their static position.
         if (child->isOutOfFlowPositioned()) {
-            prepareOutOfFlowBoxForPositionedLayout(child);
+            protect(child->containingBlock())->addOutOfFlowBox(child);
             continue;
         }
         if (!child->isExcludedFromNormalLayout())
@@ -538,6 +515,14 @@ LayoutUnit FlexLayout::staticInlinePositionForPositionedFlexItem(const RenderBox
 LayoutUnit FlexLayout::staticBlockPositionForPositionedFlexItem(const RenderBox& flexItem)
 {
     return flexBox().borderAndPaddingBefore() + (FlexFormattingUtils::isColumnFlow(flexBox()) ? staticMainAxisPositionForPositionedFlexItem(flexItem) : staticCrossAxisPositionForPositionedFlexItem(flexItem));
+}
+
+void FlexLayout::prepareOutOfFlowBoxForPositionedLayout(const RenderBox& outOfFlowBox)
+{
+    // The static position is this content-box corner plus alignment offsets that need the box's size.
+    CheckedPtr layer = outOfFlowBox.layer();
+    layer->setStaticInlinePosition(flexBox().startOffsetForContent());
+    layer->setStaticBlockPosition(flexBox().borderAndPaddingBefore());
 }
 
 bool FlexLayout::setStaticPositionForPositionedLayout(const RenderBox& flexItem)

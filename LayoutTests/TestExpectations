@@ -8624,7 +8624,6 @@ imported/w3c/web-platform-tests/intersection-observer/animating.html [ Pass Fail
 imported/w3c/web-platform-tests/intersection-observer/v2/3d-transform-occlusion.html [ Skip ] # timeout
 
 # RenderTreeNeedsLayoutChecker hits.
-webkit.org/b/304002 [ Debug ] fast/inline/missing-content-on-autofill-with-out-of-flow-input-descendant.html [ Skip ]
 webkit.org/b/305468 [ Debug ] fast/dynamic/input-crash-after-style-change.html [ Skip ]
 
 # Digital Credentials API tests failing due to lack of implementation

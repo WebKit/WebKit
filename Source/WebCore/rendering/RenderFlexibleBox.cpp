@@ -280,6 +280,11 @@ void RenderFlexibleBox::setFlexItemContentLogicalHeightFromLayout(const RenderBo
     m_flexLayout.setFlexItemContentLogicalHeightFromLayout(flexItem, height);
 }
 
+void RenderFlexibleBox::prepareOutOfFlowBoxForPositionedLayout(const RenderBox& outOfFlowBox)
+{
+    m_flexLayout.prepareOutOfFlowBoxForPositionedLayout(outOfFlowBox);
+}
+
 bool RenderFlexibleBox::setStaticPositionForPositionedLayout(const RenderBox& flexItem)
 {
     return m_flexLayout.setStaticPositionForPositionedLayout(flexItem);

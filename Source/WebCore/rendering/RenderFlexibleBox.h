@@ -80,6 +80,7 @@ public:
 
     void setFlexItemContentLogicalHeightFromLayout(const RenderBox& flexItem, LayoutUnit height);
 
+    void prepareOutOfFlowBoxForPositionedLayout(const RenderBox&);
     // Returns true if the position changed. In that case, the flexItem will have to be laid out again.
     bool setStaticPositionForPositionedLayout(const RenderBox&);
 

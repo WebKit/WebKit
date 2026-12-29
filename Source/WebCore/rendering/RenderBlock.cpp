@@ -375,9 +375,8 @@ void RenderBlock::endAndCommitUpdateScrollInfoAfterLayoutTransaction()
         if (block->hasNonVisibleOverflow())
             RelayoutScopeForScrollbarChange relayoutScope { *block, InOverflowRelayout::No };
 
-        // The scrollbar relayout above may have re-dirtied out-of-flow descendants of ancestor containing blocks
-        // (e.g. via prepareOutOfFlowBoxForPositionedLayout). Process them now since those containing blocks have
-        // already completed their own layoutOutOfFlowBoxes pass.
+        // The scrollbar relayout above may have re-dirtied out-of-flow descendants of ancestor containing blocks.
+        // Process them now since those containing blocks have already completed their own layoutOutOfFlowBoxes pass.
         for (CheckedPtr ancestor = block->parent(); ancestor && ancestor != this; ancestor = ancestor->parent()) {
             CheckedPtr renderBlock = dynamicDowncast<RenderBlock>(*ancestor);
             if (!renderBlock || !renderBlock->outOfFlowChildNeedsLayout())
@@ -898,6 +897,10 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
         outOfFlowBox.clearNeedsLayout();
     }
 
+    CheckedPtr flexibleBox = dynamicDowncast<RenderFlexibleBox>(outOfFlowBox.parent());
+    if (flexibleBox && outOfFlowBox.needsLayout())
+        flexibleBox->prepareOutOfFlowBoxForPositionedLayout(outOfFlowBox);
+
     // If we are paginated or in a line grid, compute a vertical position for our object now.
     // If it's wrong we'll lay out again.
     auto logicalTopInContainingBlock = [&] {
@@ -916,9 +919,8 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
 
     outOfFlowBox.layoutIfNeeded();
     
-    CheckedPtr parent = outOfFlowBox.parent();
     bool layoutChanged = false;
-    if (CheckedPtr flexibleBox = dynamicDowncast<RenderFlexibleBox>(*parent); flexibleBox && flexibleBox->setStaticPositionForPositionedLayout(outOfFlowBox)) {
+    if (flexibleBox && flexibleBox->setStaticPositionForPositionedLayout(outOfFlowBox)) {
         // The static position of an abspos child of a flexbox depends on its size
         // (for example, they can be centered). So we may have to reposition the
         // item after layout.
