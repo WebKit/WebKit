@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Test that the noise injected into a canvas pixel depends only on the original values of its neighbors, not on the noise injected into them.");
+
+const salt = 5;
+const width = 32;
+const height = 32;
+
+function originalColor(x, y) {
+    return [20 + (x * 3 + y * 2) % 200, 100 + ((x + y) % 4) * 2, 50 + x, 255];
+}
+
+function paintAndRead(canvasWidth, canvasHeight, originX, originY) {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvasWidth;
+    canvas.height = canvasHeight;
+    internals.setCanvasNoiseInjectionSalt(canvas, salt);
+    document.body.appendChild(canvas);
+    const ctx = canvas.getContext("2d");
+    for (let y = 0; y < canvasHeight; ++y) {
+        for (let x = 0; x < canvasWidth; ++x) {
+            const [r, g, b, a] = originalColor(originX + x, originY + y);
+            ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a / 255})`;
+            ctx.fillRect(x, y, 1, 1);
+        }
+    }
+    const data = ctx.getImageData(0, 0, canvasWidth, canvasHeight).data;
+    document.body.removeChild(canvas);
+    return data;
+}
+
+if (window.internals) {
+    const full = paintAndRead(width, height, 0, 0);
+
+    let noisedPixelCount = 0;
+    for (let y = 0; y < height; ++y) {
+        for (let x = 0; x < width; ++x) {
+            const offset = (y * width + x) * 4;
+            const expected = originalColor(x, y);
+            if (expected.some((value, i) => value !== full[offset + i]))
+                ++noisedPixelCount;
+        }
+    }
+    if (noisedPixelCount)
+        testPassed("Noise was injected.");
+    else
+        testFailed("No noise was injected.");
+
+    const mismatches = [];
+    for (let y = 1; y < height - 1; ++y) {
+        for (let x = 1; x < width - 1; ++x) {
+            const crop = paintAndRead(3, 3, x - 1, y - 1);
+            const offset = (y * width + x) * 4;
+            const fromFull = Array.from(full.slice(offset, offset + 4));
+            const fromCrop = Array.from(crop.slice(16, 20));
+            if (fromFull.some((value, i) => value !== fromCrop[i]))
+                mismatches.push(`(${x}, ${y}): [${fromFull}] vs [${fromCrop}]`);
+        }
+    }
+    if (!mismatches.length)
+        testPassed("Every interior pixel matches the same pixel noised within its original 3x3 neighborhood.");
+    else
+        testFailed(`${mismatches.length} interior pixels depend on more than their original 3x3 neighborhood: ${mismatches.slice(0, 5).join(", ")}`);
+} else
+    testFailed("window.internals is required for this test.");
+</script>
+</body>
+</html>
