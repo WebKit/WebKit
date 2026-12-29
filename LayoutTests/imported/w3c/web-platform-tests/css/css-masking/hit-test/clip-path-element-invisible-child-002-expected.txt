@@ -1,0 +1,6 @@
+
+PASS visibility: hidden only child
+PASS visibility: collapse only child
+PASS <use> with a hidden target as only child
+PASS visibility: hidden <use> as only child
+

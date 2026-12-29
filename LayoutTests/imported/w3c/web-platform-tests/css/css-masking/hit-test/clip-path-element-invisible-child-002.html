@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<title>Hit-test of clip-path &lt;clipPath> whose only child is invisible</title>
+<link rel="help" href="https://drafts.csswg.org/css-masking-1/#ClipPathElement">
+<meta name="assert" content="If a child element is made invisible by display or visibility it does not contribute to the clipping path. A clipPath with no contributing child clips away the whole element, also for hit-testing.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body {
+  margin: 0;
+}
+.box {
+  position: absolute;
+  left: 0;
+  width: 100px;
+  height: 100px;
+  background-color: blue;
+}
+</style>
+<div class="box" style="top: 0; clip-path: url(#hidden-rect)"></div>
+<div class="box" style="top: 100px; clip-path: url(#collapse-rect)"></div>
+<div class="box" style="top: 200px; clip-path: url(#use-hidden-target)"></div>
+<div class="box" style="top: 300px; clip-path: url(#hidden-use)"></div>
+<svg height="0">
+  <defs>
+    <rect id="hidden-target" width="100" height="100" style="visibility: hidden"/>
+    <rect id="visible-target" width="100" height="100"/>
+  </defs>
+  <clipPath id="hidden-rect">
+    <rect width="100" height="100" style="visibility: hidden"/>
+  </clipPath>
+  <clipPath id="collapse-rect">
+    <rect width="100" height="100" style="visibility: collapse"/>
+  </clipPath>
+  <clipPath id="use-hidden-target">
+    <use href="#hidden-target"/>
+  </clipPath>
+  <clipPath id="hidden-use">
+    <use href="#visible-target" style="visibility: hidden"/>
+  </clipPath>
+</svg>
+<script>
+const descriptions = [
+  "visibility: hidden only child",
+  "visibility: collapse only child",
+  "<use> with a hidden target as only child",
+  "visibility: hidden <use> as only child",
+];
+
+document.querySelectorAll(".box").forEach((box, index) => {
+  test(() => {
+    const top = box.offsetTop;
+    assert_not_equals(document.elementFromPoint(50, top + 50), box);
+  }, descriptions[index]);
+});
+</script>
