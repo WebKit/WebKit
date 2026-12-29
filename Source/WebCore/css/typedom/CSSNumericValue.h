@@ -83,6 +83,9 @@ public:
         UnitMap units;
     };
     using SumValue = Vector<Addend>;
+    // Every consumer of a sum value needs at most one addend per unit plus one unitless addend,
+    // and addend counts never shrink as sum values are combined, so larger sum values can be rejected early.
+    static constexpr size_t maximumSumValueSize = 128;
     virtual std::optional<SumValue> toSumValue() const = 0;
     virtual bool equals(const CSSNumericValue&) const = 0;
 
