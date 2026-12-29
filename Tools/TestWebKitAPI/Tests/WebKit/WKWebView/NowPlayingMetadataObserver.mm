@@ -81,8 +81,10 @@ TEST(NowPlayingMetadataObserver, VideoTitleUpdatedByMediaSession)
 
     [webView stringByEvaluatingJavaScript:@"setMediaSessionMetadata()"];
 
-    hasNowPlayingMetadata = false;
-    TestWebKitAPI::Util::run(&hasNowPlayingMetadata);
+    while ([[nowPlayingMetadata title] isEqualToString:@"foo"]) {
+        hasNowPlayingMetadata = false;
+        TestWebKitAPI::Util::run(&hasNowPlayingMetadata);
+    }
 
     ASSERT_STREQ("bar", [nowPlayingMetadata title].UTF8String);
 }
