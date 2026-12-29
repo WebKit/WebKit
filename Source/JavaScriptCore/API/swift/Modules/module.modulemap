@@ -1,0 +1,4 @@
+module JavaScriptCore_SwiftAPI {
+    header "../../JSLockRefPrivate.h"
+    export *
+}

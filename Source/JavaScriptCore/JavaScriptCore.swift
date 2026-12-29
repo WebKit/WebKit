@@ -23,12 +23,15 @@
 
 // The Swift module shadows the Clang module and the Swift module therefore needs to publicly import and re-export the underlying Clang module.
 
-#if JSC_SUPPORTS_SWIFT
-
 @_exported public import JavaScriptCore
-
 // JavaScriptCore exports libWTF.a's Swift symbols. Importing WTF's Swift module lets `-embed-tbd-for-module wtf`
 // add them to JavaScriptCore's TBD.
 import wtf
 
-#endif
+#if compiler(>=6.4)
+
+/// Namespace for JavaScriptCore's Swift concurrency API.
+@available(TBA, watchOSAndOpenSourceTBA, tvOSAndOpenSourceTBA, *)
+public enum JSC {}
+
+#endif // compiler(>=6.4)

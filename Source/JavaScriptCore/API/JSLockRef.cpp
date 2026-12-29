@@ -50,3 +50,12 @@ void JSUnlock(JSContextRef ctx)
     JSGlobalObject* globalObject = toJS(ctx);
     protect(globalObject->vm().apiLock())->unlock();
 }
+
+bool JSCurrentThreadIsHoldingLock(JSContextRef ctx)
+{
+    if (!ctx) {
+        ASSERT_NOT_REACHED();
+        return false;
+    }
+    return toJS(ctx)->vm().currentThreadIsHoldingAPILock();
+}
