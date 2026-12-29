@@ -371,7 +371,16 @@ std::pair<LayoutUnit, LayoutUnit> RenderBlockFlow::computeIntrinsicLogicalWidths
         }
     } else if (childrenInline())
         std::tie(minLogicalWidth, maxLogicalWidth) = computeInlineIntrinsicLogicalWidths();
-    else
+    else if (CheckedPtr fragmentedFlow = multiColumnFlow()) {
+        auto [columnMinLogicalWidth, columnMaxLogicalWidth] = computeChildIntrinsicLogicalWidths(*fragmentedFlow);
+        columnMaxLogicalWidth = std::max(columnMinLogicalWidth, columnMaxLogicalWidth);
+        adjustIntrinsicLogicalWidthsForColumns(columnMinLogicalWidth, columnMaxLogicalWidth);
+        needAdjustIntrinsicLogicalWidthsForColumns = false;
+
+        auto [spannerMinLogicalWidth, spannerMaxLogicalWidth] = computeBlockIntrinsicLogicalWidths();
+        minLogicalWidth = std::max(columnMinLogicalWidth, spannerMinLogicalWidth);
+        maxLogicalWidth = std::max(columnMaxLogicalWidth, spannerMaxLogicalWidth);
+    } else
         std::tie(minLogicalWidth, maxLogicalWidth) = computeBlockIntrinsicLogicalWidths();
 
     maxLogicalWidth = std::max(minLogicalWidth, maxLogicalWidth);
