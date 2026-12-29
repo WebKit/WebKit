@@ -263,15 +263,8 @@ void RenderTable::updateLogicalWidth()
         setLogicalWidth(std::min(logicalWidth(), computedMaxLogicalWidth));
     }
 
-    // Ensure we aren't smaller than our min preferred width.
-    setLogicalWidth(std::max(logicalWidth(), minContentLogicalWidthContribution()));
-
-    // Ensure we aren't smaller than our min-width style.
-    auto& styleMinLogicalWidth = style().logicalMinWidth();
-    if (styleMinLogicalWidth.isSpecified() || styleMinLogicalWidth.isIntrinsicOrStretch()) {
-        LayoutUnit computedMinLogicalWidth = convertStyleLogicalWidthToComputedWidth(styleMinLogicalWidth, availableLogicalWidth);
-        setLogicalWidth(std::max(logicalWidth(), computedMinLogicalWidth));
-    }
+    // "The used width is the greater of resolved-table-width, and the used min-width of the table."
+    setLogicalWidth(std::max(logicalWidth(), usedMinLogicalWidth(availableLogicalWidth)));
 
     // Finally, with our true width determined, compute our margins for real.
     setMarginStart(0);
@@ -823,6 +816,19 @@ std::pair<LayoutUnit, LayoutUnit> RenderTable::computeIntrinsicLogicalWidths() c
 std::pair<LayoutUnit, LayoutUnit> RenderTable::computeIntrinsicKeywordLogicalWidths() const
 {
     return computeIntrinsicLogicalWidths(TableIntrinsics::ForKeyword);
+}
+
+// "The used min-width of a table is the greater of the resolved min-width, CAPMIN, and GRIDMIN."
+LayoutUnit RenderTable::usedMinLogicalWidth(LayoutUnit availableLogicalWidth) const
+{
+    auto usedMinLogicalWidth = computeIntrinsicLogicalWidths().first + bordersPaddingAndSpacingInRowDirection();
+    for (auto& caption : m_captions) {
+        CheckedPtr protectedCaption = caption.get();
+        usedMinLogicalWidth = std::max(usedMinLogicalWidth, protectedCaption->minContentLogicalWidthContribution() + marginIntrinsicLogicalWidthForChild(*protectedCaption));
+    }
+    if (auto& styleMinLogicalWidth = style().logicalMinWidth(); styleMinLogicalWidth.isSpecified() || styleMinLogicalWidth.isIntrinsicOrStretch())
+        usedMinLogicalWidth = std::max(usedMinLogicalWidth, convertStyleLogicalWidthToComputedWidth(styleMinLogicalWidth, availableLogicalWidth));
+    return usedMinLogicalWidth;
 }
 
 void RenderTable::constrainIntrinsicLogicalWidthContributionsByMinMax(LayoutUnit& minContentLogicalWidthContribution, LayoutUnit& maxContentLogicalWidthContribution) const
