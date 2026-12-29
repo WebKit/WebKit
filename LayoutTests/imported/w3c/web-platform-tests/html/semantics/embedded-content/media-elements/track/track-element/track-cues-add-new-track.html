@@ -8,7 +8,8 @@
 <script>
 async_test(t => {
     const video = document.querySelector("video");
-    let trackAdded = false;
+    let cue2 = null;
+    let deadlineReached = false;
     let cue1Entered = false;
     let cue1Exited = false;
     let cue2Entered = false;
@@ -28,10 +29,9 @@ async_test(t => {
 
     video.ontimeupdate = t.step_func(() => {
         // Test Case 2: Add a new track after video starts playing.
-        if (!trackAdded && video.currentTime > 0.1) {
-            trackAdded = true;
+        if (!cue2 && video.currentTime > 0.1) {
             const track2 = video.addTextTrack("subtitles");
-            let cue2 = new VTTCue(video.currentTime + 0.1, video.currentTime + 0.3, "Cue2");
+            cue2 = new VTTCue(video.currentTime + 0.1, video.currentTime + 0.3, "Cue2");
             cue2.onenter = t.step_func(() => {
                 cue2Entered = true;
             });
@@ -42,7 +42,13 @@ async_test(t => {
             track2.addCue(cue2);
         }
 
-        if (video.currentTime > 1.0) {
+        if (cue2 && video.currentTime > cue2.endTime + 0.5) {
+            // Cue events queued by the same update as this timeupdate are
+            // dispatched after it, so only check on the next timeupdate.
+            if (!deadlineReached) {
+                deadlineReached = true;
+                return;
+            }
             video.ontimeupdate = null;
             // Fail the test if not all events have fired by now
             assert_true(cue1Entered, "Cue1 should have entered");
