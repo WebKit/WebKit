@@ -144,6 +144,10 @@ public:
 
     EditorState& editorState() { return m_editorState; }
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    const String& accessibilityPlugID() const LIFETIME_BOUND { return m_accessibilityPlugID; }
+#endif
+
 private:
     RemotePageProxy(WebPageProxy&, WebProcessProxy&, const WebCore::Site&, WebPageProxyMessageReceiverRegistration*, std::optional<WebCore::PageIdentifier>);
 
@@ -162,6 +166,9 @@ private:
 #endif
 #if ENABLE(MEDIA_STREAM)
     void setShouldListenToVoiceActivity(bool);
+#endif
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    void bindAccessibilityTree(const String& plugID) { m_accessibilityPlugID = plugID; }
 #endif
 
     const WebCore::PageIdentifier m_webPageID;
@@ -206,6 +213,9 @@ private:
 #endif
 
     EditorState m_editorState;
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    String m_accessibilityPlugID;
+#endif
 };
 
 }

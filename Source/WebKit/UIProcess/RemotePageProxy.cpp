@@ -301,6 +301,12 @@ void RemotePageProxy::didReceiveMessage(IPC::Connection& connection, IPC::Decode
         return;
     }
 #endif // HAVE(VISIBILITY_PROPAGATION_VIEW)
+#if PLATFORM(GTK) || PLATFORM(WPE)
+    if (decoder.messageName() == Messages::WebPageProxy::BindAccessibilityTree::name()) {
+        IPC::handleMessage<Messages::WebPageProxy::BindAccessibilityTree>(connection, decoder, this, &RemotePageProxy::bindAccessibilityTree);
+        return;
+    }
+#endif
 
     RefPtr page = m_page.get();
     if (!page)
