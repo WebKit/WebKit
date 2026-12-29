@@ -44,7 +44,6 @@
 #include "DocumentPage.h"
 #include "EventRegion.h"
 #include "FontCascade.h"
-#include "FontSelector.h"
 #include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "GraphicsLayer.h"

@@ -280,7 +280,7 @@ static std::optional<ResolvedFontSize> fontSizeFromUnresolvedFontSize(const CSSP
                         },
                         [&](CSS::LengthUnit lengthUnit) -> std::optional<ResolvedFontSize> {
                             auto fontCascade = FontCascade(FontCascadeDescription(fontDescription));
-                            fontCascade.update(context->cssFontSelector());
+                            fontCascade.update(protect(context->cssFontSelector()));
 
                             // FIXME: Passing null for the RenderView parameter means that vw and vh units will evaluate to
                             //        zero and vmin and vmax units will evaluate as if they were px units.
@@ -445,7 +445,7 @@ std::optional<FontCascade> resolveForUnresolvedFont(const CSSPropertyParserHelpe
     // though there is line-height information on CSSPropertyParserHelpers::UnresolvedFont.
 
     auto fontCascade = FontCascade(WTF::move(fontDescription));
-    fontCascade.update(protectedContext->cssFontSelector());
+    fontCascade.update(protect(protectedContext->cssFontSelector()));
     return fontCascade;
 }
 

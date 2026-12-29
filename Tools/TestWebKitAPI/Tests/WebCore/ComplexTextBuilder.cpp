@@ -29,7 +29,6 @@
 #include <WebCore/ComplexTextBuilder.h>
 #include <WebCore/Font.h>
 #include <WebCore/FontCascadeInlines.h>
-#include <WebCore/FontSelector.h>
 #include <WebCore/TextRun.h>
 #include <WebCore/TextSpacing.h>
 #include <wtf/MainThread.h>

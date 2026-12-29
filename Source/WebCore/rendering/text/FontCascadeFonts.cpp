@@ -30,6 +30,7 @@
 #include "config.h"
 #include "FontCascadeFonts.h"
 
+#include "CSSFontSelector.h"
 #include "FontCache.h"
 #include "FontCascade.h"
 #include "GlyphPage.h"
@@ -131,7 +132,7 @@ FontCascadeFonts::FontCascadeFonts(FontDescription&& description, const FontPlat
 
 FontCascadeFonts::~FontCascadeFonts() = default;
 
-void FontCascadeFonts::determinePitch(const FontCascadeDescription& description, FontSelector* fontSelector)
+void FontCascadeFonts::determinePitch(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     CheckedRef primaryRanges = realizeFallbackRangesAt(description, fontSelector, 0);
     unsigned numRanges = primaryRanges->size();
@@ -141,7 +142,7 @@ void FontCascadeFonts::determinePitch(const FontCascadeDescription& description,
         m_pitch = PitchType::Variable;
 }
 
-void FontCascadeFonts::determineCanTakeFixedPitchFastContentMeasuring(const FontCascadeDescription& description, FontSelector* fontSelector)
+void FontCascadeFonts::determineCanTakeFixedPitchFastContentMeasuring(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     // Upright glyphs use their vertical advance, which differs from the space width that fixed pitch measuring uses for every character.
     if (description.orientation() == FontOrientation::Vertical && description.nonCJKGlyphOrientation() == NonCJKGlyphOrientation::Upright) {
@@ -156,7 +157,7 @@ void FontCascadeFonts::determineCanTakeFixedPitchFastContentMeasuring(const Font
         m_canTakeFixedPitchFastContentMeasuring = TriState::False;
 }
 
-std::optional<float> FontCascadeFonts::ideogramWidth(const FontCascadeDescription& description, FontSelector* fontSelector)
+std::optional<float> FontCascadeFonts::ideogramWidth(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     if (m_hasCachedIdeogramWidth)
         return m_cachedIdeogramWidth;
@@ -219,7 +220,7 @@ static Variant<FontFamily, FontFamilyPlatformSpecification> effectiveFamilyAt(co
     return FontFamily { nullAtom(), FontFamilyKind::Specified };
 }
 
-static UniqueRef<FontRanges> realizeNextFallback(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned& index, FontSelector* fontSelector)
+static UniqueRef<FontRanges> realizeNextFallback(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned& index, CSSFontSelector* fontSelector)
 {
     ASSERT(index < effectiveFamilyCount(description, fontDescription));
 
@@ -262,7 +263,7 @@ const FontRanges& FontCascadeFonts::appendRealizedFallbackRanges(UniqueRef<FontR
     return m_realizedFallbackRanges.last();
 }
 
-const FontRanges& FontCascadeFonts::realizeFallbackRangesAt(const FontCascadeDescription& description, FontSelector* fontSelector, unsigned index)
+const FontRanges& FontCascadeFonts::realizeFallbackRangesAt(const FontCascadeDescription& description, CSSFontSelector* fontSelector, unsigned index)
 {
     if (index < m_realizedFallbackRanges.size())
         return m_realizedFallbackRanges[index];
@@ -411,7 +412,7 @@ static GlyphData glyphDataForNonCJKCharacterWithGlyphOrientation(char32_t charac
     return data;
 }
 
-static RefPtr<const Font> findBestFallbackFont(FontCascadeFonts& fontCascadeFonts, const FontCascadeDescription& description, FontSelector* fontSelector, char32_t character)
+static RefPtr<const Font> findBestFallbackFont(FontCascadeFonts& fontCascadeFonts, const FontCascadeDescription& description, CSSFontSelector* fontSelector, char32_t character)
 {
     for (unsigned fallbackIndex = 0; ; ++fallbackIndex) {
         CheckedRef fontRanges = fontCascadeFonts.realizeFallbackRangesAt(description, fontSelector, fallbackIndex);
@@ -428,7 +429,7 @@ static RefPtr<const Font> findBestFallbackFont(FontCascadeFonts& fontCascadeFont
     return nullptr;
 }
 
-GlyphData FontCascadeFonts::glyphDataForSystemFallback(char32_t character, const FontCascadeDescription& description, FontSelector* fontSelector, FontVariant variant, ResolvedEmojiPolicy resolvedEmojiPolicy, bool systemFallbackShouldBeInvisible)
+GlyphData FontCascadeFonts::glyphDataForSystemFallback(char32_t character, const FontCascadeDescription& description, CSSFontSelector* fontSelector, FontVariant variant, ResolvedEmojiPolicy resolvedEmojiPolicy, bool systemFallbackShouldBeInvisible)
 {
     RefPtr font = findBestFallbackFont(*this, description, fontSelector, character);
 
@@ -472,7 +473,7 @@ enum class FallbackVisibility {
     Invisible
 };
 
-static void opportunisticallyStartFontDataURLLoading(const FontCascadeDescription& description, FontSelector* fontSelector)
+static void opportunisticallyStartFontDataURLLoading(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     // It is a somewhat common practice for a font foundry to break up a single font into two fonts, each having a random half of
     // the alphabet, and then encoding the two fonts as data: urls (with different font-family names).
@@ -486,7 +487,7 @@ static void opportunisticallyStartFontDataURLLoading(const FontCascadeDescriptio
         fontSelector->opportunisticallyStartFontDataURLLoading(description, description.familyAt(i).name);
 }
 
-GlyphData FontCascadeFonts::glyphDataForVariant(char32_t character, const FontCascadeDescription& description, FontSelector* fontSelector, FontVariant variant, ResolvedEmojiPolicy resolvedEmojiPolicy, unsigned fallbackIndex)
+GlyphData FontCascadeFonts::glyphDataForVariant(char32_t character, const FontCascadeDescription& description, CSSFontSelector* fontSelector, FontVariant variant, ResolvedEmojiPolicy resolvedEmojiPolicy, unsigned fallbackIndex)
 {
     FallbackVisibility fallbackVisibility = FallbackVisibility::Immaterial;
     ExternalResourceDownloadPolicy policy = ExternalResourceDownloadPolicy::Allow;
@@ -595,7 +596,7 @@ static RefPtr<GlyphPage> glyphPageFromFontRanges(unsigned pageNumber, const Font
     SUPPRESS_MEMORY_UNSAFE_CAST return const_cast<GlyphPage*>(font->glyphPage(pageNumber));
 }
 
-GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, const FontCascadeDescription& description, FontSelector* fontSelector, FontVariant variant, ResolvedEmojiPolicy resolvedEmojiPolicy)
+GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, const FontCascadeDescription& description, CSSFontSelector* fontSelector, FontVariant variant, ResolvedEmojiPolicy resolvedEmojiPolicy)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(m_creationThreadID ? *m_creationThreadID == currentThreadID() : isMainThread());
     ASSERT(variant != FontVariant::Auto);
@@ -632,7 +633,7 @@ GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, const FontCascadeD
     return glyphData;
 }
 
-GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, bool mirror, const FontCascadeDescription& description, FontSelector* fontSelector, FontVariant variant, std::optional<ResolvedEmojiPolicy> resolvedEmojiPolicy)
+GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, bool mirror, const FontCascadeDescription& description, CSSFontSelector* fontSelector, FontVariant variant, std::optional<ResolvedEmojiPolicy> resolvedEmojiPolicy)
 {
     if (variant == FontVariant::Auto) {
         if (auto capital = capitalForSynthesizedSmallCaps(c, description, fontSelector)) {
@@ -650,7 +651,7 @@ GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, bool mirror, const
     return glyphDataForCharacter(c, description, fontSelector, variant, emojiPolicy);
 }
 
-std::optional<char32_t> FontCascadeFonts::capitalForSynthesizedSmallCaps(char32_t character, const FontCascadeDescription& description, FontSelector* fontSelector)
+std::optional<char32_t> FontCascadeFonts::capitalForSynthesizedSmallCaps(char32_t character, const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     if (description.variantCaps() != FontVariantCaps::Small)
         return std::nullopt;
@@ -669,7 +670,7 @@ std::optional<char32_t> FontCascadeFonts::capitalForSynthesizedSmallCaps(char32_
 
 // FIXME: This function may not work if the emphasis mark uses a complex script, but none of the
 // standard emphasis marks do so.
-std::optional<GlyphData> FontCascadeFonts::emphasisMarkGlyphData(const AtomString& mark, const FontCascadeDescription& description, FontSelector* fontSelector)
+std::optional<GlyphData> FontCascadeFonts::emphasisMarkGlyphData(const AtomString& mark, const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     if (mark.isEmpty())
         return std::nullopt;
@@ -687,7 +688,7 @@ std::optional<GlyphData> FontCascadeFonts::emphasisMarkGlyphData(const AtomStrin
     return glyphData.value().isValid() ? glyphData : std::nullopt;
 }
 
-const Font* FontCascadeFonts::fontForEmphasisMark(const AtomString& mark, const FontCascadeDescription& description, FontSelector* fontSelector)
+const Font* FontCascadeFonts::fontForEmphasisMark(const AtomString& mark, const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     auto markGlyphData = emphasisMarkGlyphData(mark, description, fontSelector);
     if (!markGlyphData)
@@ -762,7 +763,7 @@ static RefPtr<const Font> fontForOrientation(const Font& font, char32_t characte
 }
 #endif
 
-RefPtr<const Font> FontCascadeFonts::fontForCombiningCharacterSequence(StringView stringView, const FontCascadeDescription& description, FontSelector* fontSelector, std::optional<char32_t>& matchedPrecomposedCharacter)
+RefPtr<const Font> FontCascadeFonts::fontForCombiningCharacterSequence(StringView stringView, const FontCascadeDescription& description, CSSFontSelector* fontSelector, std::optional<char32_t>& matchedPrecomposedCharacter)
 {
     matchedPrecomposedCharacter = std::nullopt;
     auto codePoints = stringView.codePoints();

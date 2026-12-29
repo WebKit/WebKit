@@ -33,7 +33,6 @@
 #include <WebCore/DisplayListItems.h>
 #include <WebCore/DisplayListRecorderImpl.h>
 #include <WebCore/FontCascade.h>
-#include <WebCore/FontSelector.h>
 #include <WebCore/GlyphPainter.h>
 #include <WebCore/GraphicsContextCG.h>
 #include <WebCore/ImageBuffer.h>

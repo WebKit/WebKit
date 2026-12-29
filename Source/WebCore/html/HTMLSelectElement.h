@@ -179,7 +179,7 @@ public:
     int clientInsetRight() const override;
     LayoutUnit clientPaddingLeft() const override;
     LayoutUnit clientPaddingRight() const override;
-    FontSelector* fontSelector() const override;
+    CSSFontSelector* fontSelector() const override;
     HostWindow* hostWindow() const override;
 #endif
 

@@ -45,7 +45,6 @@
 #include "FontCascadeDescription.h"
 #include "FontFace.h"
 #include "FontFaceSet.h"
-#include "FontSelectorClient.h"
 #include "FrameLoader.h"
 #include "LocalFrame.h"
 #include "Logging.h"
@@ -58,6 +57,7 @@
 #include <wtf/Ref.h>
 #include <wtf/SetForScope.h>
 #include <wtf/text/AtomString.h>
+#include <wtf/text/TextStream.h>
 
 namespace WebCore {
 
@@ -271,24 +271,15 @@ void CSSFontSelector::addFontFeatureValuesRule(const StyleRuleFontFeatureValues&
     ++m_version;
 }
 
-void CSSFontSelector::registerForInvalidationCallbacks(FontSelectorClient& client)
-{
-    m_clients.add(&client);
-}
-
-void CSSFontSelector::unregisterForInvalidationCallbacks(FontSelectorClient& client)
-{
-    m_clients.remove(&client);
-}
-
-void CSSFontSelector::dispatchInvalidationCallbacks()
+void CSSFontSelector::fontsNeedUpdate()
 {
     ++m_version;
 
-    for (auto& client : copyToVector(m_clients)) {
-        if (m_clients.contains(client))
-            client->fontsNeedUpdate(*this);
-    }
+    if (m_isStopped)
+        return;
+
+    if (RefPtr document = dynamicDowncast<Document>(m_context))
+        document->fontsNeedUpdate();
 }
 
 void CSSFontSelector::opportunisticallyStartFontDataURLLoading(const FontCascadeDescription& description, const AtomString& familyName)
@@ -309,13 +300,13 @@ void CSSFontSelector::opportunisticallyStartFontDataURLLoading(const FontCascade
 
 void CSSFontSelector::fontLoaded(CSSFontFace&)
 {
-    dispatchInvalidationCallbacks();
+    fontsNeedUpdate();
 }
 
 void CSSFontSelector::fontModified()
 {
     if (!m_creatingFont && !m_buildIsUnderway)
-        dispatchInvalidationCallbacks();
+        fontsNeedUpdate();
 }
 
 void CSSFontSelector::updateStyleIfNeeded()
@@ -331,7 +322,7 @@ void CSSFontSelector::updateStyleIfNeeded(CSSFontFace&)
 
 void CSSFontSelector::fontCacheInvalidated()
 {
-    dispatchInvalidationCallbacks();
+    fontsNeedUpdate();
 }
 
 std::optional<AtomString> CSSFontSelector::resolveGenericFamily(const FontCascadeDescription& fontDescription, const AtomString& familyName)
@@ -506,7 +497,6 @@ void CSSFontSelector::clearFonts()
 {
     m_isStopped = true;
     m_cssFontFaceSet->clear();
-    m_clients.clear();
 }
 
 size_t CSSFontSelector::fallbackFontCount()
@@ -548,6 +538,12 @@ bool CSSFontSelector::isSimpleFontSelectorForDescription() const
     }
 
     return !m_cssFontFaceSet->faceCount() && m_featureValues.isEmpty() && m_paletteMap.isEmpty();
+}
+
+TextStream& operator<<(TextStream& ts, const CSSFontSelector& fontSelector)
+{
+    ts << "CSSFontSelector "_s << &fontSelector << " id "_s << fontSelector.uniqueId() << " version "_s << fontSelector.version();
+    return ts;
 }
 
 }

@@ -671,7 +671,6 @@
 #include "FontPalette.h"
 #include "FontPlatformData.h"
 #include "FontSelectionAlgorithm.h"
-#include "FontSelectorClient.h"
 #include "FontSizeAdjust.h"
 #include "FontTaggedSettings.h"
 #include "ForcedAccessibilityValue.h"

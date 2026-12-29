@@ -3236,7 +3236,7 @@ LayoutUnit HTMLSelectElement::clientPaddingRight() const
     return renderer ? renderer->clientPaddingRight() : 0_lu;
 }
 
-FontSelector* HTMLSelectElement::fontSelector() const
+CSSFontSelector* HTMLSelectElement::fontSelector() const
 {
     return &protect(document())->fontSelector();
 }

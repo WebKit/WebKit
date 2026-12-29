@@ -30,7 +30,7 @@
 #include "CSSFontFaceSet.h"
 #include "CachedResourceHandle.h"
 #include "Font.h"
-#include "FontSelector.h"
+#include "FontRanges.h"
 #include "ScriptExecutionContext.h"
 #include "StyleRule.h"
 #include "Timer.h"
@@ -38,7 +38,9 @@
 #include <memory>
 #include <wtf/Forward.h>
 #include <wtf/HashSet.h>
+#include <wtf/RefCountedAndCanMakeWeakPtr.h>
 #include <wtf/RefPtr.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/text/StringHash.h>
 
 namespace WebCore {
@@ -47,25 +49,30 @@ class CSSPrimitiveValue;
 class CSSSegmentedFontFace;
 class CSSValueList;
 class CachedFont;
+class FontCascadeDescription;
+class FontDescription;
 class ScriptExecutionContext;
+struct FontFamily;
 
-class CSSFontSelector final : public FontSelector, public CSSFontFaceClient, public ActiveDOMObject {
+class CSSFontSelector final : public RefCountedAndCanMakeWeakPtr<CSSFontSelector>, public CSSFontFaceClient, public ActiveDOMObject {
 public:
     static Ref<CSSFontSelector> create(ScriptExecutionContext&);
     virtual ~CSSFontSelector();
 
     // ActiveDOMObject, CSSFontFaceClient.
-    void ref() const final { FontSelector::ref(); }
-    void deref() const final { FontSelector::deref(); }
+    void ref() const final { RefCounted::ref(); }
+    void deref() const final { RefCounted::deref(); }
 
-    USING_CAN_MAKE_WEAKPTR(FontSelector);
+    USING_CAN_MAKE_WEAKPTR(CanMakeWeakPtr<CSSFontSelector>);
 
-    NODELETE unsigned version() const final { return m_version; }
-    unsigned uniqueId() const final { return m_uniqueId; }
+    NODELETE unsigned version() const { return m_version; }
+    unsigned uniqueId() const { return m_uniqueId; }
 
-    UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontDescription&, const FontFamily&) final;
-    size_t fallbackFontCount() final;
-    RefPtr<Font> fallbackFontAt(const FontDescription&, size_t) final;
+    UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontDescription&, const FontFamily&);
+    size_t fallbackFontCount();
+    RefPtr<Font> fallbackFontAt(const FontDescription&, size_t);
+
+    void opportunisticallyStartFontDataURLLoading(const FontCascadeDescription&, const AtomString& family);
 
     void clearFonts();
     void emptyCaches();
@@ -76,16 +83,11 @@ public:
     void addFontPaletteValuesRule(const StyleRuleFontPaletteValues&);
     void addFontFeatureValuesRule(const StyleRuleFontFeatureValues&);
 
-    void fontCacheInvalidated() final;
+    void fontCacheInvalidated();
 
     NODELETE bool isEmpty() const;
 
-    void registerForInvalidationCallbacks(FontSelectorClient&) final;
-    void unregisterForInvalidationCallbacks(FontSelectorClient&) final;
-
-    bool isSimpleFontSelectorForDescription() const final;
-
-    bool isCSSFontSelector() const final { return true; }
+    bool isSimpleFontSelectorForDescription() const;
 
     ScriptExecutionContext* scriptExecutionContext() const { return m_context.get(); }
 
@@ -100,9 +102,7 @@ public:
 private:
     explicit CSSFontSelector(ScriptExecutionContext&);
 
-    void dispatchInvalidationCallbacks();
-
-    void opportunisticallyStartFontDataURLLoading(const FontCascadeDescription&, const AtomString& family) final;
+    void fontsNeedUpdate();
 
     std::optional<AtomString> resolveGenericFamily(const FontCascadeDescription&, const AtomString& family);
 
@@ -124,7 +124,6 @@ private:
     WeakPtr<ScriptExecutionContext> m_context;
     const RefPtr<FontFaceSet> m_fontFaceSet;
     const Ref<CSSFontFaceSet> m_cssFontFaceSet;
-    HashSet<FontSelectorClient*> m_clients;
 
     struct PaletteMapHash : DefaultHash<std::pair<AtomString, AtomString>> {
         static unsigned hash(const std::pair<AtomString, AtomString>& key)
@@ -152,8 +151,6 @@ private:
     bool m_isStopped { false };
 };
 
-} // namespace WebCore
+WTF::TextStream& operator<<(WTF::TextStream&, const CSSFontSelector&);
 
-SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::CSSFontSelector)
-    static bool isType(const WebCore::FontSelector& selector) { return selector.isCSSFontSelector(); }
-SPECIALIZE_TYPE_TRAITS_END()
+} // namespace WebCore

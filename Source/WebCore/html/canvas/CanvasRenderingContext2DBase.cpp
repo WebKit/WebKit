@@ -745,7 +745,7 @@ Ref<CanvasRenderingContext2DBase::FontProxy> CanvasRenderingContext2DBase::FontP
     return adoptRef(*new CanvasRenderingContext2DBase::FontProxy(*this));
 }
 
-void CanvasRenderingContext2DBase::FontProxy::initialize(FontSelector& fontSelector, const FontCascade& fontCascade)
+void CanvasRenderingContext2DBase::FontProxy::initialize(CSSFontSelector& fontSelector, const FontCascade& fontCascade)
 {
     // Beware! m_font.fontSelector() might not point to document.fontSelector()!
     ASSERT(fontCascade.fontSelector() == &fontSelector);

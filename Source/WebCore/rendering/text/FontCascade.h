@@ -42,8 +42,8 @@ class TextStream;
 
 namespace WebCore {
 
+class CSSFontSelector;
 class FontCascadeFonts;
-class FontSelector;
 class LayoutRect;
 
 struct GlyphData;
@@ -107,12 +107,12 @@ public:
 
     // MARK: Font Resolution
 
-    WEBCORE_EXPORT void update(RefPtr<FontSelector>&& = nullptr) const;
-    bool isCurrent(const FontSelector&) const;
+    WEBCORE_EXPORT void update(CSSFontSelector* = nullptr) const;
+    bool isCurrent(const CSSFontSelector&) const;
     unsigned generation() const { return m_generation; }
 
     bool hasFontSelector() const { return !!m_fontSelector; }
-    inline FontSelector* fontSelector() const; // Defined in FontCascadeInlines.h
+    inline CSSFontSelector* fontSelector() const; // Defined in FontCascadeInlines.h
 
     FontCascadeFonts* fonts() const LIFETIME_BOUND { return m_fonts.get(); }
     bool isLoadingCustomFonts() const;
@@ -122,8 +122,8 @@ public:
     inline const Font& primaryFont() const; // Defined in FontCascadeInlines.h
     NODELETE inline const Font* cachedPrimaryFont() const; // Defined in FontCascadeInlines.h
     inline const FontMetrics& metricsOfPrimaryFont() const; // Defined in FontCascadeInlines.h
-    inline bool isFixedPitch() const; // Defined in FontCascadeInlines.h
-    inline bool canTakeFixedPitchFastContentMeasuring() const; // Defined in FontCascadeInlines.h
+    bool isFixedPitch() const;
+    WEBCORE_EXPORT bool canTakeFixedPitchFastContentMeasuring() const;
 
     // MARK: Character to Glyph Mapping
 
@@ -132,7 +132,7 @@ public:
     // Sets matchedPrecomposedCharacter when the font was chosen for the precomposed character that the sequence is canonically equivalent to.
     RefPtr<const Font> fontForCombiningCharacterSequence(StringView, std::optional<char32_t>& matchedPrecomposedCharacter) const;
 
-    inline const FontRanges& fallbackRangesAt(FontCascadeFonts&, unsigned) const; // Defined in FontCascadeInlines.h
+    const FontRanges& fallbackRangesAt(FontCascadeFonts&, unsigned) const;
 
     // MARK: Text Analysis
 
@@ -207,6 +207,7 @@ private:
 
     std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t) const;
 
+    WEBCORE_EXPORT const Font& primaryFontSlow() const;
     const Font* fontForEmphasisMark(const AtomString&) const;
 
     friend class FontCascadeFonts;
@@ -245,7 +246,7 @@ private:
     mutable FontCascadeDescription m_fontDescription;
     Spacing m_spacing;
     mutable RefPtr<FontCascadeFonts> m_fonts;
-    mutable RefPtr<FontSelector> m_fontSelector;
+    mutable RefPtr<CSSFontSelector> m_fontSelector;
     mutable unsigned m_generation { 0 };
     bool m_useBackslashAsYenSymbol { false };
     bool m_enableKerning { false }; // Computed from m_fontDescription.

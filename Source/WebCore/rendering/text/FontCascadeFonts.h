@@ -23,7 +23,6 @@
 #include <WebCore/Font.h>
 #include <WebCore/FontCascadeDescription.h>
 #include <WebCore/FontRanges.h>
-#include <WebCore/FontSelector.h>
 #include <WebCore/GlyphBuffer.h>
 #include <WebCore/GlyphPage.h>
 #include <WebCore/TextMeasurementCache.h>
@@ -50,8 +49,8 @@ class TextStream;
 
 namespace WebCore {
 
+class CSSFontSelector;
 class FontPlatformData;
-class FontSelector;
 class GraphicsContext;
 class IntRect;
 class MixedFontGlyphPage;
@@ -139,17 +138,17 @@ public:
 
     const FontDescription& fontDescription() const LIFETIME_BOUND { return m_fontDescription; }
 
-    GlyphData glyphDataForCharacter(char32_t, bool mirror, const FontCascadeDescription&, FontSelector*, FontVariant, std::optional<ResolvedEmojiPolicy> = std::nullopt);
-    std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t, const FontCascadeDescription&, FontSelector*);
+    GlyphData glyphDataForCharacter(char32_t, bool mirror, const FontCascadeDescription&, CSSFontSelector*, FontVariant, std::optional<ResolvedEmojiPolicy> = std::nullopt);
+    std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t, const FontCascadeDescription&, CSSFontSelector*);
 
-    RefPtr<const Font> fontForCombiningCharacterSequence(StringView, const FontCascadeDescription&, FontSelector*, std::optional<char32_t>& matchedPrecomposedCharacter);
+    RefPtr<const Font> fontForCombiningCharacterSequence(StringView, const FontCascadeDescription&, CSSFontSelector*, std::optional<char32_t>& matchedPrecomposedCharacter);
 
-    std::optional<GlyphData> emphasisMarkGlyphData(const AtomString&, const FontCascadeDescription&, FontSelector*);
-    const Font* fontForEmphasisMark(const AtomString&, const FontCascadeDescription&, FontSelector*);
+    std::optional<GlyphData> emphasisMarkGlyphData(const AtomString&, const FontCascadeDescription&, CSSFontSelector*);
+    const Font* fontForEmphasisMark(const AtomString&, const FontCascadeDescription&, CSSFontSelector*);
 
-    bool isFixedPitch(const FontCascadeDescription&, FontSelector*);
+    bool isFixedPitch(const FontCascadeDescription&, CSSFontSelector*);
 
-    bool canTakeFixedPitchFastContentMeasuring(const FontCascadeDescription&, FontSelector*);
+    bool canTakeFixedPitchFastContentMeasuring(const FontCascadeDescription&, CSSFontSelector*);
     NODELETE TriState cachedCanTakeFixedPitchFastContentMeasuring() const
     {
         return m_canTakeFixedPitchFastContentMeasuring;
@@ -192,11 +191,11 @@ public:
     >;
     CharacterAdvancesCache& characterAdvancesCache() LIFETIME_BOUND { return m_characterAdvancesCache; }
 
-    const Font& primaryFont(const FontCascadeDescription&, FontSelector*);
+    const Font& primaryFont(const FontCascadeDescription&, CSSFontSelector*);
     NODELETE const Font* cachedPrimaryFont() const { return m_cachedPrimaryFont.get(); }
 
-    std::optional<float> ideogramWidth(const FontCascadeDescription&, FontSelector*);
-    WEBCORE_EXPORT const FontRanges& realizeFallbackRangesAt(const FontCascadeDescription&, FontSelector*, unsigned fallbackIndex);
+    std::optional<float> ideogramWidth(const FontCascadeDescription&, CSSFontSelector*);
+    WEBCORE_EXPORT const FontRanges& realizeFallbackRangesAt(const FontCascadeDescription&, CSSFontSelector*, unsigned fallbackIndex);
 
     void pruneSystemFallbacks();
 
@@ -211,14 +210,14 @@ private:
 
     static ResolvedEmojiPolicy resolveEmojiPolicy(FontVariantEmoji, char32_t);
 
-    GlyphData glyphDataForCharacter(char32_t, const FontCascadeDescription&, FontSelector*, FontVariant, ResolvedEmojiPolicy);
-    GlyphData glyphDataForSystemFallback(char32_t, const FontCascadeDescription&, FontSelector*, FontVariant, ResolvedEmojiPolicy, bool systemFallbackShouldBeInvisible);
-    GlyphData glyphDataForVariant(char32_t, const FontCascadeDescription&, FontSelector*, FontVariant, ResolvedEmojiPolicy, unsigned fallbackIndex = 0);
+    GlyphData glyphDataForCharacter(char32_t, const FontCascadeDescription&, CSSFontSelector*, FontVariant, ResolvedEmojiPolicy);
+    GlyphData glyphDataForSystemFallback(char32_t, const FontCascadeDescription&, CSSFontSelector*, FontVariant, ResolvedEmojiPolicy, bool systemFallbackShouldBeInvisible);
+    GlyphData glyphDataForVariant(char32_t, const FontCascadeDescription&, CSSFontSelector*, FontVariant, ResolvedEmojiPolicy, unsigned fallbackIndex = 0);
 
     const FontRanges& appendRealizedFallbackRanges(UniqueRef<FontRanges>&&);
 
-    WEBCORE_EXPORT void determinePitch(const FontCascadeDescription&, FontSelector*);
-    WEBCORE_EXPORT void determineCanTakeFixedPitchFastContentMeasuring(const FontCascadeDescription&, FontSelector*);
+    WEBCORE_EXPORT void determinePitch(const FontCascadeDescription&, CSSFontSelector*);
+    WEBCORE_EXPORT void determineCanTakeFixedPitchFastContentMeasuring(const FontCascadeDescription&, CSSFontSelector*);
 
     FontDescription m_fontDescription;
 
@@ -272,21 +271,21 @@ private:
 #endif
 };
 
-inline bool FontCascadeFonts::isFixedPitch(const FontCascadeDescription& description, FontSelector* fontSelector)
+inline bool FontCascadeFonts::isFixedPitch(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     if (m_pitch == PitchType::Unknown)
         determinePitch(description, fontSelector);
     return m_pitch == PitchType::Fixed;
 }
 
-inline bool FontCascadeFonts::canTakeFixedPitchFastContentMeasuring(const FontCascadeDescription& description, FontSelector* fontSelector)
+inline bool FontCascadeFonts::canTakeFixedPitchFastContentMeasuring(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     if (m_canTakeFixedPitchFastContentMeasuring == TriState::Indeterminate)
         determineCanTakeFixedPitchFastContentMeasuring(description, fontSelector);
     return m_canTakeFixedPitchFastContentMeasuring == TriState::True;
 }
 
-inline const Font& FontCascadeFonts::primaryFont(const FontCascadeDescription& description, FontSelector* fontSelector)
+inline const Font& FontCascadeFonts::primaryFont(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     ASSERT_WITH_SECURITY_IMPLICATION(m_creationThreadID ? *m_creationThreadID == currentThreadID() : isMainThread());
     if (!m_cachedPrimaryFont) {

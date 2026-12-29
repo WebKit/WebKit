@@ -40,7 +40,6 @@
 #include <WebCore/ExceptionOr.h>
 #include <WebCore/FindOptions.h>
 #include <WebCore/FocusControllerTypes.h>
-#include <WebCore/FontSelectorClient.h>
 #include <WebCore/FrameDestructionObserver.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/HitTestSource.h>
@@ -482,7 +481,6 @@ class Document
     : public ContainerNode
     , public TreeScope
     , public ScriptExecutionContext
-    , public FontSelectorClient
     , public FrameDestructionObserver
     , public Supplementable<Document>
     , public Logger::Observer
@@ -772,6 +770,7 @@ public:
     CSSFontSelector* fontSelectorIfExists() LIFETIME_BOUND { return m_fontSelector.get(); }
     const CSSFontSelector* fontSelectorIfExists() const LIFETIME_BOUND { return m_fontSelector.get(); }
     inline CSSFontSelector& fontSelector() const; // Defined in DocumentInlines.h.
+    void fontsNeedUpdate();
 
     NODELETE WEBCORE_EXPORT bool haveStylesheetsLoaded() const;
     bool isIgnoringPendingStylesheets() const { return m_ignorePendingStylesheets; }
@@ -2376,9 +2375,6 @@ private:
     CSSFontSelector* cssFontSelector() final;
     RefPtr<FontLoadRequest> fontLoadRequest(const CSS::URL&, bool isSVG, bool isInitiatingElementInUserAgentShadowTree) final;
     void beginLoadingFontSoon(FontLoadRequest&) final;
-
-    // FontSelectorClient
-    void fontsNeedUpdate(FontSelector&) final;
 
     void childrenChanged(const ChildChange&) final;
 

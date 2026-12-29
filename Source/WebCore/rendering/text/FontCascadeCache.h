@@ -42,6 +42,8 @@
 
 namespace WebCore {
 
+class CSSFontSelector;
+
 struct FontCascadeCacheKey {
     struct Family {
         FontFamilyName name;
@@ -79,7 +81,7 @@ inline void add(Hasher& hasher, const FontCascadeCacheKey& key)
     add(hasher, key.fontDescriptionKey, key.families, key.fontSelectorId, key.fontSelectorVersion, key.kerning, key.textRenderingMode, key.textSpacingTrim, key.script, key.nonCJKGlyphOrientation, key.fontSynthesisSmallCaps, key.variantEmoji, key.variantCaps, key.variantAlternates, key.hasFontVariantOrFeatureSettings);
 }
 
-FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, const FontDescription&, FontSelector*);
+FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription&, const FontDescription&, CSSFontSelector*);
 
 struct FontCascadeCacheEntry {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(FontCascadeCacheEntry);
@@ -107,15 +109,15 @@ public:
     static FontCascadeCache& forCurrentThread();
     static FontCascadeCache* forCurrentThreadIfNotDestroyed();
 
-    void addFontSelector(FontSelector&);
-    void removeFontSelector(FontSelector&);
+    void addFontSelector(CSSFontSelector&);
+    void removeFontSelector(CSSFontSelector&);
 
     void invalidate();
     void clearMeasurementCaches();
     void clearShapedTextCaches();
     void pruneUnreferencedEntries();
     void pruneSystemFallbackFonts();
-    Ref<FontCascadeFonts> retrieveOrAddCachedFonts(const FontCascadeDescription&, FontSelector*);
+    Ref<FontCascadeFonts> retrieveOrAddCachedFonts(const FontCascadeDescription&, CSSFontSelector*);
 
 private:
     void willInvalidateFontCache() final;
@@ -125,7 +127,7 @@ private:
     void releaseCriticalMemory() final;
 
     HashMap<FontCascadeCacheKey, std::unique_ptr<FontCascadeCacheEntry>, DefaultHash<FontCascadeCacheKey>, FontCascadeCacheKeyHashTraits> m_entries;
-    WeakHashSet<FontSelector> m_fontSelectors;
+    WeakHashSet<CSSFontSelector> m_fontSelectors;
     const CheckedRef<FontCache> m_fontCache;
 };
 

@@ -120,7 +120,7 @@ static FontCascade bolder(Document& document, const FontCascade& font)
     auto description = font.fontDescription();
     description.setWeight(description.bolderWeight());
     FontCascade result(WTF::move(description), font);
-    result.update(&document.fontSelector());
+    result.update(protect(document.fontSelector()).ptr());
     return result;
 }
 

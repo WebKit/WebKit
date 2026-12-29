@@ -3318,7 +3318,6 @@ rendering/text/FontCascadeCache.cpp
 rendering/text/FontCascadeDescription.cpp
 rendering/text/FontCascadeFonts.cpp
 rendering/text/FontFeatureResolution.cpp
-rendering/text/FontSelector.cpp
 rendering/text/GlyphInkIntersections.cpp
 rendering/text/GlyphPainter.cpp
 rendering/text/SimpleTextBuilder.cpp

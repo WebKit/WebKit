@@ -30,9 +30,9 @@
 #include "config.h"
 #include "FontCascadeCache.h"
 
+#include "CSSFontSelector.h"
 #include "FontCache.h"
 #include "FontCascadeDescription.h"
-#include "FontSelector.h"
 #include "ThreadGlobalData.h"
 #include <wtf/Borrow.h>
 #include <wtf/RefPtr.h>
@@ -63,13 +63,13 @@ FontCascadeCache* FontCascadeCache::forCurrentThreadIfNotDestroyed()
     return threadGlobalDataSingleton().fontCascadeCacheIfNotDestroyed();
 }
 
-void FontCascadeCache::addFontSelector(FontSelector& fontSelector)
+void FontCascadeCache::addFontSelector(CSSFontSelector& fontSelector)
 {
     ASSERT(!m_fontSelectors.contains(fontSelector));
     m_fontSelectors.add(fontSelector);
 }
 
-void FontCascadeCache::removeFontSelector(FontSelector& fontSelector)
+void FontCascadeCache::removeFontSelector(CSSFontSelector& fontSelector)
 {
     ASSERT(m_fontSelectors.contains(fontSelector));
     m_fontSelectors.remove(fontSelector);
@@ -82,7 +82,7 @@ void FontCascadeCache::willInvalidateFontCache()
 
 void FontCascadeCache::fontCacheInvalidated()
 {
-    for (Ref fontSelector : copyToVectorOf<Ref<FontSelector>>(m_fontSelectors))
+    for (Ref fontSelector : copyToVectorOf<Ref<CSSFontSelector>>(m_fontSelectors))
         fontSelector->fontCacheInvalidated();
 }
 
@@ -143,7 +143,7 @@ void FontCascadeCache::pruneSystemFallbackFonts()
         Ref { entry->fonts }->pruneSystemFallbacks();
 }
 
-FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription& description, const FontDescription& fontDescription, FontSelector* fontSelector)
+FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription& description, const FontDescription& fontDescription, CSSFontSelector* fontSelector)
 {
     unsigned familyCount = description.familyCount();
     auto hasComplexFontSelector = fontSelector && !fontSelector->isSimpleFontSelectorForDescription();
@@ -169,7 +169,7 @@ FontCascadeCacheKey makeFontCascadeCacheKey(const FontCascadeDescription& descri
     };
 }
 
-Ref<FontCascadeFonts> FontCascadeCache::retrieveOrAddCachedFonts(const FontCascadeDescription& description, FontSelector* fontSelector)
+Ref<FontCascadeFonts> FontCascadeCache::retrieveOrAddCachedFonts(const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
     auto fontDescription = resolveFontDescription(description);
     auto key = makeFontCascadeCacheKey(description, fontDescription, fontSelector);

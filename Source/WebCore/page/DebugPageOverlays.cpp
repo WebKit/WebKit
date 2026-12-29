@@ -31,7 +31,6 @@
 #include "DocumentView.h"
 #include "ElementIterator.h"
 #include "FloatRoundedRect.h"
-#include "FontSelector.h"
 #include "GlyphPainter.h"
 #include "Gradient.h"
 #include "GraphicsContext.h"

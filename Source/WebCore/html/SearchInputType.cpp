@@ -166,7 +166,7 @@ LayoutUnit SearchInputType::clientPaddingRight() const
     return renderer ? renderer->clientPaddingRight() : 0_lu;
 }
 
-FontSelector* SearchInputType::fontSelector() const
+CSSFontSelector* SearchInputType::fontSelector() const
 {
     return &protect(protect(element())->document())->fontSelector();
 }

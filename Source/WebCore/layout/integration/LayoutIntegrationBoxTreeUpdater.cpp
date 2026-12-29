@@ -26,9 +26,9 @@
 #include "config.h"
 #include "LayoutIntegrationBoxTreeUpdater.h"
 
+#include "CSSFontSelector.h"
 #include "FontCascadeFonts.h"
 #include "FontCascadeInlines.h"
-#include "FontSelector.h"
 #include "FormattingContextBoxIterator.h"
 #include "HTMLButtonElement.h"
 #include "HTMLInputElement.h"
@@ -120,7 +120,7 @@ static std::unique_ptr<Layout::InlineTextBox::CombinedText> computeCombinedText(
     RefPtr fontSelector = style->fontCascade().fontSelector();
     auto fontFor = [&](const FontCascadeDescription& description) {
         auto font = FontCascade { FontCascadeDescription { description }, style->fontCascade() };
-        font.update(fontSelector.copyRef());
+        font.update(fontSelector.get());
         font.setLetterSpacing(0);
         return font;
     };

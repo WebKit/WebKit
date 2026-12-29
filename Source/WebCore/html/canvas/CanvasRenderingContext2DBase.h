@@ -286,7 +286,7 @@ public:
         Ref<FontProxy> clone() const;
 
         bool realized() const { return m_font.hasFontSelector(); }
-        void initialize(FontSelector&, const FontCascade&);
+        void initialize(CSSFontSelector&, const FontCascade&);
         bool updateIfNeeded();
         const FontMetrics& metricsOfPrimaryFont() const LIFETIME_BOUND;
         NODELETE const FontCascadeDescription& fontDescription() const LIFETIME_BOUND;

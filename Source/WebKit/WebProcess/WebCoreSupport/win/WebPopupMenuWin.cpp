@@ -29,7 +29,6 @@
 #include "PlatformPopupMenuData.h"
 #include "WebPage.h"
 #include <WebCore/FontCascadeInlines.h>
-#include <WebCore/FontSelector.h>
 #include <WebCore/GlyphPainter.h>
 #include <WebCore/PlatformRenderTheme.h>
 #include <WebCore/PopupMenuClient.h>

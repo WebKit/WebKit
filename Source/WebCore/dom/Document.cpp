@@ -930,7 +930,7 @@ Document::~Document()
         fontLoader->stopLoadingAndClearFonts();
 
     if (RefPtr fontSelector = m_fontSelector)
-        fontSelector->unregisterForInvalidationCallbacks(*this);
+        fontSelector->clearFonts();
 
     // It's possible for multiple Documents to end up referencing the same CachedResourceLoader (e.g., SVGImages
     // load the initial empty document and the SVGDocument with the same DocumentLoader).
@@ -1266,7 +1266,6 @@ CSSFontSelector& Document::ensureFontSelector()
 {
     ASSERT(m_constructionDidFinish);
     lazyInitialize(m_fontSelector, CSSFontSelector::create(*this));
-    m_fontSelector->registerForInvalidationCallbacks(*this);
     return *m_fontSelector;
 }
 
@@ -3460,7 +3459,7 @@ RectEdges<std::optional<float>> Document::pageMarginInPixels(int pageIndex, Floa
     return pageMarginForStyle(*style, pageBoxSizeInPixels);
 }
 
-void Document::fontsNeedUpdate(FontSelector&)
+void Document::fontsNeedUpdate()
 {
     ASSERT_WITH_SECURITY_IMPLICATION(!deletionHasBegun());
     invalidateMatchedPropertiesCacheAndForceStyleRecalc();

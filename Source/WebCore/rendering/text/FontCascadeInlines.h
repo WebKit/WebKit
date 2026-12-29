@@ -46,9 +46,7 @@ inline const Font& FontCascade::primaryFont() const
 {
     if (m_fonts->cachedPrimaryFont())
         return *m_fonts->cachedPrimaryFont();
-    WeakRef font = protect(m_fonts)->primaryFont(m_fontDescription, protect(fontSelector()).get());
-    m_fontDescription.resolveFontSizeAdjustFromFontIfNeeded(font);
-    return font;
+    return primaryFontSlow();
 }
 
 inline const FontDescription& FontCascade::platformFontDescription() const
@@ -56,25 +54,7 @@ inline const FontDescription& FontCascade::platformFontDescription() const
     return m_fonts->fontDescription();
 }
 
-inline const FontRanges& FontCascade::fallbackRangesAt(FontCascadeFonts& fonts, unsigned index) const
-{
-    return fonts.realizeFallbackRangesAt(m_fontDescription, protect(fontSelector()).get(), index);
-}
-
-inline bool FontCascade::isFixedPitch() const
-{
-    return protect(m_fonts)->isFixedPitch(m_fontDescription, protect(fontSelector()).get());
-}
-
-inline bool FontCascade::canTakeFixedPitchFastContentMeasuring() const
-{
-    auto cachedCanTakeFixedPitch = m_fonts->cachedCanTakeFixedPitchFastContentMeasuring();
-    if (cachedCanTakeFixedPitch != TriState::Indeterminate)
-        return cachedCanTakeFixedPitch == TriState::True;
-    return protect(m_fonts)->canTakeFixedPitchFastContentMeasuring(m_fontDescription, protect(fontSelector()).get());
-}
-
-inline FontSelector* FontCascade::fontSelector() const
+inline CSSFontSelector* FontCascade::fontSelector() const
 {
     return m_fontSelector.get();
 }

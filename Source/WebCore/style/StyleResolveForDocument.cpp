@@ -107,8 +107,7 @@ UniqueRef<Style::ComputedStyle> resolveForDocument(const Document& document)
     auto fontCascade = FontCascade { WTF::move(fontDescription), documentStyle->fontCascade() };
 
     // We don't just call setFontDescription() because we need to provide the fontSelector to the FontCascade.
-    RefPtr fontSelector = document.fontSelector();
-    fontCascade.update(WTF::move(fontSelector));
+    fontCascade.update(protect(document.fontSelector()).ptr());
     documentStyle->setFontCascade(WTF::move(fontCascade));
 
 

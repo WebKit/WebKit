@@ -32,7 +32,7 @@
 #include "FontCreationContext.h"
 #include "FontDescription.h"
 #include "FontPaletteValues.h"
-#include "FontSelector.h"
+#include "FontRanges.h"
 
 namespace WebCore {
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(CSSSegmentedFontFace);

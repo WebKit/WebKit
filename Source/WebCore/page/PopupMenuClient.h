@@ -30,7 +30,7 @@
 namespace WebCore {
 
 class Color;
-class FontSelector;
+class CSSFontSelector;
 class HostWindow;
 class Scrollbar;
 class ScrollableArea;
@@ -64,7 +64,7 @@ public:
     virtual int clientInsetRight() const = 0;
     virtual LayoutUnit clientPaddingLeft() const = 0;
     virtual LayoutUnit clientPaddingRight() const = 0;
-    virtual FontSelector* fontSelector() const = 0;
+    virtual CSSFontSelector* fontSelector() const = 0;
     virtual HostWindow* hostWindow() const = 0;
 #endif
 };

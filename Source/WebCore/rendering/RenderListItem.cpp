@@ -208,7 +208,7 @@ UniqueRef<Style::ComputedStyle> RenderListItem::computeMarkerStyle() const
         auto fontDescription = FontCascadeDescription { markerStyle->fontDescription() };
         fontDescription.setFamilies({ { "system-ui"_s, FontFamilyKind::Generic } });
         markerStyle->setFontDescription(WTF::move(fontDescription));
-        markerStyle->fontCascade().update(&protect(document())->fontSelector());
+        markerStyle->fontCascade().update(protect(protect(document())->fontSelector()).ptr());
     }
 
     // The marker box is a text-decoration boundary: the originating element's text-decoration must

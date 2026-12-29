@@ -32,7 +32,6 @@
 #include "ChromeClient.h"
 #include "CommonVM.h"
 #include "FontCascade.h"
-#include "FontSelector.h"
 #include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "Page.h"

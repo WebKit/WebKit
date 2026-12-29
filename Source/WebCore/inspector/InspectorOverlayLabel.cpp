@@ -34,7 +34,6 @@
 #include "FontCascade.h"
 #include "FontCascadeDescription.h"
 #include "FontCascadeInlines.h"
-#include "FontSelector.h"
 #include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "Path.h"

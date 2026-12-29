@@ -30,7 +30,6 @@
 #include "EventHandler.h"
 #include "EventNames.h"
 #include "FontCascadeInlines.h"
-#include "FontSelector.h"
 #include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "HTMLPlugInElement.h"

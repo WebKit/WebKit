@@ -24,11 +24,11 @@
 
 #include "config.h"
 #include "StyleComputedStyleBase.h"
+#include "CSSFontSelector.h"
 #include "StyleComputedStyleBase+SettersInlines.h"
 
 #include "AutosizeStatus.h"
 #include "FontCascadeInlines.h"
-#include "FontSelector.h"
 #include "Logging.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+DifferenceLogging.h"
@@ -218,7 +218,7 @@ void ComputedStyleBase::setFontDescription(FontCascadeDescription&& description)
     RefPtr fontSelector = existingFontCascade.fontSelector();
 
     auto newCascade = FontCascade { WTF::move(description), existingFontCascade };
-    newCascade.update(WTF::move(fontSelector));
+    newCascade.update(fontSelector.get());
     setFontCascade(WTF::move(newCascade));
 }
 

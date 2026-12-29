@@ -204,7 +204,7 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
         auto description = itemFont.fontDescription();
         description.setWeight(description.bolderWeight());
         itemFont = FontCascade(WTF::move(description), itemFont);
-        itemFont.update(&protect(listBox.document())->fontSelector());
+        itemFont.update(protect(protect(listBox.document())->fontSelector()).ptr());
     }
 
     // Draw the item text

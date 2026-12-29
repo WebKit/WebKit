@@ -26,6 +26,7 @@
 #include "config.h"
 #include "InlineItemsBuilder.h"
 
+#include "CSSFontSelector.h"
 #include "FontCascade.h"
 #include "FontCascadeCache.h"
 #include "FontCascadeFonts.h"
