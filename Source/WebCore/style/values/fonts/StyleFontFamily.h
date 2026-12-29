@@ -25,18 +25,23 @@
 
 #pragma once
 
-#include <WebCore/FontCascadeDescription.h>
 #include <WebCore/StyleFontFamilyName.h>
 #include <WebCore/StyleValueTypes.h>
 #include <WebCore/WebKitFontFamilyNames.h>
-#include <ranges>
+#include <wtf/RefCountedFixedVector.h>
+#include <wtf/text/AtomString.h>
 
 namespace WebCore::Style {
+
+enum class FontFamilyKind : bool { Specified, Generic };
 
 // <single-font-family> = [ <family-name> | <generic-family> ]
 // https://drafts.csswg.org/css-fonts-4/#propdef-font-family
 struct FontFamily {
-    WebCore::FontFamily value;
+    AtomString name;
+    FontFamilyKind kind { FontFamilyKind::Generic };
+
+    bool isGeneric() const { return kind == FontFamilyKind::Generic; }
 
     template<typename... F> decltype(auto) switchOn(NOESCAPE F&&... f) const
     {
@@ -44,27 +49,27 @@ struct FontFamily {
 
         auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
 
-        if (value.isGeneric()) {
+        if (isGeneric()) {
             // <generic-family>
-            if (value.name == sansSerifFamily)
+            if (name == sansSerifFamily)
                 return visitor(CSS::Keyword::SansSerif { });
-            if (value.name == monospaceFamily)
+            if (name == monospaceFamily)
                 return visitor(CSS::Keyword::Monospace { });
-            if (value.name == serifFamily)
+            if (name == serifFamily)
                 return visitor(CSS::Keyword::Serif { });
-            if (value.name == systemUiFamily)
+            if (name == systemUiFamily)
                 return visitor(CSS::Keyword::SystemUi { });
-            if (value.name == cursiveFamily)
+            if (name == cursiveFamily)
                 return visitor(CSS::Keyword::Cursive { });
-            if (value.name == fantasyFamily)
+            if (name == fantasyFamily)
                 return visitor(CSS::Keyword::Fantasy { });
-            if (value.name == mathFamily)
+            if (name == mathFamily)
                 return visitor(CSS::Keyword::Math { });
-            if (value.name == pictographFamily)
+            if (name == pictographFamily)
                 return visitor(CSS::Keyword::WebkitPictograph { });
         }
         // <family-name>
-        return visitor(FontFamilyName { value.name });
+        return visitor(FontFamilyName { name });
     }
 
     bool operator==(const FontFamily&) const = default;
@@ -73,69 +78,34 @@ struct FontFamily {
 // <'font-family'> = [ <family-name> | <generic-family> ]#
 // https://drafts.csswg.org/css-fonts-4/#propdef-font-family
 struct FontFamilies {
-    FontFamilies(Ref<RefCountedFixedVector<WebCore::FontFamily>>&& families, FontFamilyKind firstFontKind)
+    using Container = RefCountedFixedVector<FontFamily>;
+
+    FontFamilies(Ref<Container>&& families)
         : m_families { WTF::move(families) }
-        , m_firstFontKind { firstFontKind }
+    {
+        ASSERT(!m_families->isEmpty());
+    }
+
+    FontFamilies(const AtomString& name, FontFamilyKind kind)
+        : FontFamilies { Container::create({ FontFamily { name, kind } }) }
     {
     }
 
-    FontFamilies(Ref<RefCountedFixedVector<WebCore::FontFamily>>&& families, bool hasAuthorSpecifiedNonGenericPrimaryFont)
-        : FontFamilies { WTF::move(families), hasAuthorSpecifiedNonGenericPrimaryFont ? FontFamilyKind::Specified : FontFamilyKind::Generic }
-    {
-    }
-
-    FontFamilies(const AtomString& family, FontFamilyKind firstFontKind)
-        : FontFamilies { RefCountedFixedVector<WebCore::FontFamily>::create({ WebCore::FontFamily { family, firstFontKind } }), firstFontKind }
-    {
-    }
-
-    class const_iterator {
-    public:
-        using inner_iterator = std::span<const WebCore::FontFamily>::iterator;
-        using iterator_category = std::forward_iterator_tag;
-        using value_type = FontFamily;
-        using difference_type = std::ptrdiff_t;
-
-        const_iterator(inner_iterator it) : m_it { it } { }
-
-        value_type operator*() const { return FontFamily { *m_it }; }
-
-        const_iterator& operator++() { ++m_it; return *this; }
-        const_iterator operator++(int) { auto result = *this; ++(*this); return result; }
-
-        bool operator==(const const_iterator&) const = default;
-
-    private:
-        inner_iterator m_it;
-    };
-
-    const_iterator begin() const LIFETIME_BOUND { return const_iterator(span().begin()); }
-    const_iterator end() const LIFETIME_BOUND { return const_iterator(span().end()); }
+    const FontFamily* begin() const LIFETIME_BOUND { return std::to_address(span().begin()); }
+    const FontFamily* end() const LIFETIME_BOUND { return std::to_address(span().end()); }
 
     unsigned size() const { return m_families->size(); }
 
-    FontFamily first() const { return FontFamily { m_families.get()[0] }; }
-    FontFamily last() const { return FontFamily { m_families.get()[size() - 1] }; }
+    const FontFamily& operator[](unsigned i) const LIFETIME_BOUND { return m_families.get()[i]; }
+    const FontFamily& first() const LIFETIME_BOUND { return m_families.get()[0]; }
 
-    RefCountedFixedVector<WebCore::FontFamily>& toPlatform() LIFETIME_BOUND { return m_families.get(); }
-    const RefCountedFixedVector<WebCore::FontFamily>& toPlatform() const LIFETIME_BOUND { return m_families.get(); }
-    Ref<RefCountedFixedVector<WebCore::FontFamily>> takePlatform() { return WTF::move(m_families); }
-
-    FontFamilyKind firstFontKind() const { return m_firstFontKind; }
-    bool hasAuthorSpecifiedNonGenericPrimaryFont() const { return m_firstFontKind == FontFamilyKind::Specified; }
-
-    bool operator==(const FontFamilies& other) const
-    {
-        return arePointingToEqualData(m_families, other.m_families)
-            && m_firstFontKind == other.m_firstFontKind;
-    }
+    bool operator==(const FontFamilies& other) const { return arePointingToEqualData(m_families, other.m_families); }
 
 private:
     // Ref::operator->() returns a non-const pointer, so explicitly convert to a span of const elements.
-    std::span<const WebCore::FontFamily> span() const LIFETIME_BOUND { return m_families->span(); }
+    std::span<const FontFamily> span() const LIFETIME_BOUND { return m_families->span(); }
 
-    Ref<RefCountedFixedVector<WebCore::FontFamily>> m_families;
-    FontFamilyKind m_firstFontKind { FontFamilyKind::Generic };
+    Ref<Container> m_families;
 };
 
 // MARK: - Conversion

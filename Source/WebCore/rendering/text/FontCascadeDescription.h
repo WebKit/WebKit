@@ -27,6 +27,7 @@
 #include <WebCore/CSSValueKeywords.h>
 #include <WebCore/FontCascadeEnums.h>
 #include <WebCore/FontDescription.h>
+#include <WebCore/StyleFontFamily.h>
 #include <WebCore/StyleFontFeatureSettings.h>
 #include <WebCore/StyleFontKerning.h>
 #include <WebCore/StyleFontOpticalSizing.h>
@@ -48,23 +49,12 @@
 #include <WebCore/StyleTextSpacingTrim.h>
 #include <WebCore/StyleWebKitLocale.h>
 #include <wtf/Platform.h>
-#include <wtf/RefCountedFixedVector.h>
 
 namespace WTF {
 class TextStream;
 }
 
 namespace WebCore {
-
-enum class FontFamilyKind : bool { Specified, Generic };
-
-struct FontFamily {
-    AtomString name;
-    FontFamilyKind kind { FontFamilyKind::Generic };
-
-    bool isGeneric() const { return kind == FontFamilyKind::Generic; }
-    bool operator==(const FontFamily&) const = default;
-};
 
 class Font;
 
@@ -74,10 +64,10 @@ public:
 
     bool operator==(const FontCascadeDescription&) const;
 
-    unsigned familyCount() const { return m_families->size(); }
-    const FontFamily& firstFamily() const { return familyAt(0); }
-    const FontFamily& familyAt(unsigned i) const LIFETIME_BOUND { return m_families.get()[i]; }
-    RefCountedFixedVector<FontFamily>& families() const LIFETIME_BOUND { return m_families.get(); }
+    unsigned familyCount() const { return m_families.size(); }
+    const Style::FontFamily& firstFamily() const LIFETIME_BOUND { return m_families.first(); }
+    const Style::FontFamily& familyAt(unsigned i) const LIFETIME_BOUND { return m_families[i]; }
+    const Style::FontFamilies& families() const LIFETIME_BOUND { return m_families; }
 
     float usedSize() const { return m_usedSize; }
     float usedZoomFactor() const { return m_usedZoomFactor; }
@@ -144,14 +134,10 @@ public:
     // primary font, WebKit respects that font's backslash glyph rather than
     // substituting yen. Only the primary font matters because it represents the
     // author's primary typographic choice.
-    bool hasAuthorSpecifiedNonGenericPrimaryFont() const { return m_hasAuthorSpecifiedNonGenericPrimaryFont; }
+    bool hasAuthorSpecifiedNonGenericPrimaryFont() const { return !firstFamily().isGeneric(); }
 
-    void setOneFamily(FontFamily&& family) { ASSERT(m_families->size() == 1); m_families.get()[0] = WTF::move(family); }
-    void setOneFamily(const FontFamily& family) { ASSERT(m_families->size() == 1); m_families.get()[0] = family; }
-    void setOneFamily(const AtomString& familyName) { setOneFamily(FontFamily { familyName, FontFamilyKind::Specified }); }
-    void setFamilies(const Vector<FontFamily>& families) { m_families = RefCountedFixedVector<FontFamily>::createFromVector(families); }
-    void setFamilies(RefCountedFixedVector<FontFamily>& families) { m_families = families; }
-    void setFamilies(Ref<RefCountedFixedVector<FontFamily>>&& families) { m_families = WTF::move(families); }
+    void setOneFamily(const AtomString& familyName) { m_families = { familyName, Style::FontFamilyKind::Specified }; }
+    void setFamilies(Style::FontFamilies&& families) { m_families = WTF::move(families); }
     void setUsedSize(float size, float zoom = 1.0f) { m_usedSize = clampToFloat(size); m_usedZoomFactor = zoom; }
     void setComputedSize(float size) { m_computedSize = clampToFloat(size); }
     void setIsAbsoluteSize(bool s) { m_isAbsoluteSize = s; }
@@ -199,7 +185,6 @@ public:
         setKeywordSize(identifier != CSSValueID::Invalid ? std::to_underlying(identifier) - std::to_underlying(CSSValueID::XxSmall) + 1 : 0);
     }
     void setFontSmoothing(FontSmoothingMode smoothing) { m_fontSmoothing = static_cast<unsigned>(smoothing); }
-    void setHasAuthorSpecifiedNonGenericPrimaryFont(bool value) { m_hasAuthorSpecifiedNonGenericPrimaryFont = value; }
 
     NODELETE bool familiesEqualForTextAutoSizing(const FontCascadeDescription& other) const;
 
@@ -225,7 +210,7 @@ private:
         m_fontSelectionRequest.penalizeObliqueFontSelection = fontSynthesisStyle() == Style::FontSynthesisStyle::ObliqueOnly && m_fontSelectionRequest.slopeAxis == FontStyleAxis::ital;
     }
 
-    Ref<RefCountedFixedVector<FontFamily>> m_families;
+    Style::FontFamilies m_families;
     Style::WebkitLocale m_computedLocale;
     AtomString m_usedLocale;
     Style::FontFeatureSettings m_featureSettings;
@@ -250,8 +235,6 @@ private:
     // (e.g., 13px monospace vs. 16px everything else). Sizes are 1-8 (like the HTML size values for <font>).
     unsigned m_keywordSize : 4;
     unsigned m_fontSmoothing : 2; // FontSmoothingMode
-    // True if a web page specifies a non-generic font family as the first font family.
-    unsigned m_hasAuthorSpecifiedNonGenericPrimaryFont : 1;
     PREFERRED_TYPE(Style::TextRendering) unsigned m_textRendering : 2;
     PREFERRED_TYPE(Style::FontOpticalSizing) unsigned m_opticalSizing : 1;
     PREFERRED_TYPE(NonCJKGlyphOrientation) unsigned m_nonCJKGlyphOrientation : 1; // Only used by vertical text. Determines the default orientation for non-ideograph glyphs.
@@ -274,7 +257,7 @@ private:
 
 inline bool FontCascadeDescription::operator==(const FontCascadeDescription& other) const
 {
-    return arePointingToEqualData(m_families, other.m_families)
+    return m_families == other.m_families
         && m_computedLocale == other.m_computedLocale
         && m_usedLocale == other.m_usedLocale
         && m_featureSettings == other.m_featureSettings
@@ -293,7 +276,6 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
         && m_kerning == other.m_kerning
         && m_keywordSize == other.m_keywordSize
         && m_fontSmoothing == other.m_fontSmoothing
-        && m_hasAuthorSpecifiedNonGenericPrimaryFont == other.m_hasAuthorSpecifiedNonGenericPrimaryFont
         && m_textRendering == other.m_textRendering
         && m_opticalSizing == other.m_opticalSizing
         && m_nonCJKGlyphOrientation == other.m_nonCJKGlyphOrientation
@@ -315,7 +297,6 @@ inline bool FontCascadeDescription::operator==(const FontCascadeDescription& oth
 // Resolves the CSS values that platform font code needs.
 FontDescription resolveFontDescription(const FontCascadeDescription&);
 
-WTF::TextStream& operator<<(WTF::TextStream&, const FontFamily&);
 WTF::TextStream& operator<<(WTF::TextStream&, const FontCascadeDescription&);
 
 }

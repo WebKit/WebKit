@@ -1258,7 +1258,7 @@ static void setFontFromControlSize(Style::ComputedStyle& style, NSControlSize co
     fontDescription.setIsAbsoluteSize(true);
 
     NSFont* font = [NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:controlSize]];
-    fontDescription.setOneFamily("-apple-system"_s);
+    fontDescription.setFamilies({ "-apple-system"_s, Style::FontFamilyKind::Generic });
     fontDescription.setUsedSize([font pointSize] * style.usedZoom(), style.usedZoom());
     fontDescription.setComputedSize([font pointSize]);
 
@@ -1674,7 +1674,7 @@ std::optional<FontCascadeDescription> RenderThemeMac::controlFont(StyleAppearanc
         fontDescription.setIsAbsoluteSize(true);
 
         NSFont* nsFont = [NSFont systemFontOfSize:[NSFont systemFontSizeForControlSize:controlSizeForFont(font)]];
-        fontDescription.setOneFamily("-apple-system"_s);
+        fontDescription.setFamilies({ "-apple-system"_s, Style::FontFamilyKind::Generic });
         fontDescription.setUsedSize([nsFont pointSize] * zoomFactor, zoomFactor);
         fontDescription.setComputedSize([nsFont pointSize]);
         return fontDescription;

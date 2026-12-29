@@ -138,7 +138,7 @@ float ComputedStyleProperties::fontSize() const
 
 inline FontFamilies ComputedStyleProperties::fontFamily() const
 {
-    return { fontDescription().families(), fontDescription().hasAuthorSpecifiedNonGenericPrimaryFont() };
+    return fontDescription().families();
 }
 
 inline FontPalette ComputedStyleProperties::fontPalette() const

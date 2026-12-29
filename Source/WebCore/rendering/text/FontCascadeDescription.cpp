@@ -42,7 +42,7 @@
 namespace WebCore {
 
 struct SameSizeAsFontCascadeDescription {
-    void* array;
+    Style::FontFamilies families;
     Style::WebkitLocale locale;
     AtomString string;
     Style::FontFeatureSettings featureSettings;
@@ -55,7 +55,7 @@ struct SameSizeAsFontCascadeDescription {
     float zoom;
     float size2;
     unsigned bitfields1;
-    unsigned bitfields2 : 6;
+    unsigned bitfields2 : 4;
     uint8_t variants[3];
     Style::TextSpacingTrim textSpacingTrim;
     Style::TextAutospace textAutospace;
@@ -63,7 +63,7 @@ struct SameSizeAsFontCascadeDescription {
 static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDescription), "FontCascadeDescription should stay small");
 
 FontCascadeDescription::FontCascadeDescription()
-    : m_families(RefCountedFixedVector<FontFamily>::create(1))
+    : m_families(nullAtom(), Style::FontFamilyKind::Generic)
     , m_computedLocale(CSS::Keyword::Auto { })
     , m_featureSettings(CSS::Keyword::Normal { })
     , m_variationSettings(CSS::Keyword::Normal { })
@@ -78,7 +78,6 @@ FontCascadeDescription::FontCascadeDescription()
     , m_kerning(std::to_underlying(Style::FontKerning::Auto))
     , m_keywordSize(0)
     , m_fontSmoothing(std::to_underlying(FontSmoothingMode::Auto))
-    , m_hasAuthorSpecifiedNonGenericPrimaryFont(false)
     , m_textRendering(std::to_underlying(Style::TextRendering::Auto))
     , m_opticalSizing(std::to_underlying(Style::FontOpticalSizing::Auto))
     , m_nonCJKGlyphOrientation(std::to_underlying(NonCJKGlyphOrientation::Mixed))
@@ -212,14 +211,6 @@ FontDescription resolveFontDescription(const FontCascadeDescription& description
     }));
     result.setFontSizeAdjust(Style::toPlatform(description.fontSizeAdjust()));
     return result;
-}
-
-TextStream& operator<<(TextStream& ts, const FontFamily& family)
-{
-    ts << family.name;
-    if (family.isGeneric())
-        ts << " (generic)"_s;
-    return ts;
 }
 
 TextStream& operator<<(TextStream& ts, const FontCascadeDescription& fontCascadeDescription)

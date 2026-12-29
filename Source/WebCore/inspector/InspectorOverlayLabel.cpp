@@ -67,7 +67,7 @@ InspectorOverlayLabel::InspectorOverlayLabel(const String& text, FloatPoint loca
 static FontCascade systemFont()
 {
     FontCascadeDescription fontDescription;
-    fontDescription.setFamilies({ { "system-ui"_s, FontFamilyKind::Generic } });
+    fontDescription.setFamilies({ "system-ui"_s, Style::FontFamilyKind::Generic });
     fontDescription.setWeight(FontSelectionValue(500));
     fontDescription.setUsedSize(12);
 

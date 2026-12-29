@@ -110,15 +110,12 @@ inline void BuilderState::setFontDescriptionFontSize(float fontSize)
 
 inline void BuilderState::setFontDescriptionFamilies(FontFamilies&& families)
 {
-    bool hasAuthorSpecifiedNonGenericPrimaryFont = families.hasAuthorSpecifiedNonGenericPrimaryFont();
-    if (m_style->fontDescription().families() == families.toPlatform()
-        && m_style->fontDescription().hasAuthorSpecifiedNonGenericPrimaryFont() == hasAuthorSpecifiedNonGenericPrimaryFont)
+    if (m_style->fontDescription().families() == families)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setFamilies(families.takePlatform());
-    fontCascade.mutableFontDescription().setHasAuthorSpecifiedNonGenericPrimaryFont(hasAuthorSpecifiedNonGenericPrimaryFont);
+    fontCascade.mutableFontDescription().setFamilies(WTF::move(families));
     fontCascade.updateUseBackslashAsYenSymbol();
 }
 

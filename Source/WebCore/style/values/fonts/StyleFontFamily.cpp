@@ -84,8 +84,7 @@ auto CSSValueConversion<FontFamilies>::operator()(BuilderState& state, const CSS
     if (!valueList)
         return { nullAtom(), FontFamilyKind::Generic };
 
-    std::optional<FontFamilyKind> firstFontKind;
-    auto families = WTF::compactMap(*valueList, [&](auto& contentValue) -> std::optional<WebCore::FontFamily> {
+    auto families = WTF::compactMap(*valueList, [&](auto& contentValue) -> std::optional<FontFamily> {
         auto [family, kind] = [&] -> std::pair<AtomString, FontFamilyKind> {
             if (RefPtr fontFamilyNameContentValue = dynamicDowncast<CSSFontFamilyNameValue>(contentValue)) {
                 return {
@@ -108,10 +107,7 @@ auto CSSValueConversion<FontFamilies>::operator()(BuilderState& state, const CSS
         if (family.isNull())
             return std::nullopt;
 
-        if (!firstFontKind)
-            firstFontKind = kind;
-
-        return WebCore::FontFamily { WTF::move(family), kind };
+        return FontFamily { WTF::move(family), kind };
     });
 
     if (families.isEmpty()) {
@@ -119,17 +115,17 @@ auto CSSValueConversion<FontFamilies>::operator()(BuilderState& state, const CSS
         return { nullAtom(), FontFamilyKind::Generic };
     }
 
-    return {
-        RefCountedFixedVector<WebCore::FontFamily>::createFromVector(WTF::move(families)),
-        *firstFontKind
-    };
+    return FontFamilies::Container::createFromVector(WTF::move(families));
 }
 
 // MARK: - Logging
 
 TextStream& operator<<(TextStream& ts, const FontFamily& fontFamily)
 {
-    return ts << fontFamily.value;
+    ts << fontFamily.name;
+    if (fontFamily.isGeneric())
+        ts << " (generic)"_s;
+    return ts;
 }
 
 } // namespace WebCore::Style

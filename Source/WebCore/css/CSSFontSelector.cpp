@@ -417,7 +417,7 @@ static const MathFontList& mathFontList()
     return list;
 }
 
-UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& description, const FontDescription& fontDescription, const FontFamily& fontFamily)
+UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDescription& description, const FontDescription& fontDescription, const Style::FontFamily& fontFamily)
 {
     // If this ASSERT() fires, it usually means you forgot a document.updateStyleIfNeeded() somewhere.
     ASSERT(!m_buildIsUnderway);
@@ -446,7 +446,7 @@ UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDesc
         const auto& settings = protect(scriptExecutionContext())->settingsValues();
         const String& preferredMathFamily = settings.fontGenericFamilies.mathFontFamily(description.script());
         if (!preferredMathFamily.isEmpty() && familyName != preferredMathFamily) {
-            UniqueRef ranges = fontRangesForFamily(description, fontDescription, FontFamily { AtomString(preferredMathFamily), FontFamilyKind::Specified });
+            UniqueRef ranges = fontRangesForFamily(description, fontDescription, Style::FontFamily { AtomString(preferredMathFamily), Style::FontFamilyKind::Specified });
             if (!ranges->isNull()) {
                 ranges->setIsGenericFontFamily(IsGenericFontFamily::Yes);
                 return ranges;
@@ -455,7 +455,7 @@ UniqueRef<FontRanges> CSSFontSelector::fontRangesForFamily(const FontCascadeDesc
 
         // Otherwise, iterate through the font list to find a valid fallback.
         for (auto& family : mathFontList()) {
-            UniqueRef ranges = fontRangesForFamily(description, fontDescription, FontFamily { family, FontFamilyKind::Specified });
+            UniqueRef ranges = fontRangesForFamily(description, fontDescription, Style::FontFamily { family, Style::FontFamilyKind::Specified });
             if (!ranges->isNull()) {
                 ranges->setIsGenericFontFamily(IsGenericFontFamily::Yes);
                 return ranges;

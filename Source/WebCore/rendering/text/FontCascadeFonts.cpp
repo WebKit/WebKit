@@ -204,7 +204,7 @@ static unsigned effectiveFamilyCount(const FontCascadeDescription& description, 
     return result;
 }
 
-static Variant<FontFamily, FontFamilyPlatformSpecification> effectiveFamilyAt(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned index)
+static Variant<Style::FontFamily, FontFamilyPlatformSpecification> effectiveFamilyAt(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned index)
 {
     for (auto& family : description.families()) {
         if (const auto systemFontFamilies = fontDescription.platformSystemFontFamilies(family.name)) {
@@ -217,7 +217,7 @@ static Variant<FontFamily, FontFamilyPlatformSpecification> effectiveFamilyAt(co
             --index;
     }
     ASSERT_NOT_REACHED();
-    return FontFamily { nullAtom(), FontFamilyKind::Specified };
+    return Style::FontFamily { nullAtom(), Style::FontFamilyKind::Specified };
 }
 
 static UniqueRef<FontRanges> realizeNextFallback(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned& index, CSSFontSelector* fontSelector)
@@ -226,7 +226,7 @@ static UniqueRef<FontRanges> realizeNextFallback(const FontCascadeDescription& d
 
     CheckedRef fontCache = FontCache::forCurrentThread();
     while (index < effectiveFamilyCount(description, fontDescription)) {
-        auto visitor = WTF::makeVisitor([&, fontSelector = RefPtr { fontSelector }](const FontFamily& fontFamily) -> UniqueRef<FontRanges> {
+        auto visitor = WTF::makeVisitor([&, fontSelector = RefPtr { fontSelector }](const Style::FontFamily& fontFamily) -> UniqueRef<FontRanges> {
             if (fontFamily.name.isNull())
                 return makeUniqueRef<FontRanges>();
             if (fontSelector) {
@@ -275,7 +275,7 @@ const FontRanges& FontCascadeFonts::realizeFallbackRangesAt(const FontCascadeDes
     if (!index) {
         UniqueRef fontRanges = realizeNextFallback(description, m_fontDescription, m_lastRealizedFallbackIndex, fontSelector);
         if (fontRanges->isNull() && fontSelector)
-            fontRanges = fontSelector->fontRangesForFamily(description, m_fontDescription, FontFamily { standardFamily.get(), FontFamilyKind::Generic });
+            fontRanges = fontSelector->fontRangesForFamily(description, m_fontDescription, Style::FontFamily { standardFamily.get(), Style::FontFamilyKind::Generic });
         if (fontRanges->isNull())
             fontRanges = makeUniqueRef<FontRanges>(protect(FontCache::forCurrentThread())->lastResortFallbackFont(m_fontDescription));
         return appendRealizedFallbackRanges(WTF::move(fontRanges));

@@ -12532,14 +12532,13 @@ const Style::ComputedStyle& Document::initialStyle() const
 
         cachedInitialStyle->setZoom(zoom);
 
-        auto initialFontFamily = FontFamily { standardFamily, FontFamilyKind::Generic };
         auto initialComputedFontSize = Style::fontSizeForKeyword(CSSValueID::Medium, false, *this);
         auto initialUsedFontSize = Style::usedFontSizeFromComputedSize(initialComputedFontSize, false, zoomForFontDescription, Style::MinimumFontSizeRule::AbsoluteAndRelative, settingsValues());
         auto allowUserInstalledFonts = settings().shouldAllowUserInstalledFonts() ? AllowUserInstalledFonts::Yes : AllowUserInstalledFonts::No;
 
         FontCascadeDescription fontDescription;
         fontDescription.setComputedLocale(contentLanguage());
-        fontDescription.setOneFamily(WTF::move(initialFontFamily));
+        fontDescription.setFamilies({ standardFamily, Style::FontFamilyKind::Generic });
         fontDescription.setKeywordSizeFromIdentifier(CSSValueID::Medium);
         fontDescription.setComputedSize(initialComputedFontSize);
         fontDescription.setUsedSize(initialUsedFontSize, zoomForFontDescription);

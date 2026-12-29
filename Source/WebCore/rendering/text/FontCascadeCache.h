@@ -53,7 +53,7 @@ class CSSFontSelector;
 struct FontCascadeCacheKey {
     struct Family {
         FontFamilyName name;
-        FontFamilyKind kind;
+        Style::FontFamilyKind kind;
 
         bool operator==(const Family&) const = default;
     };

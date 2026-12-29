@@ -164,7 +164,7 @@ inline void ComputedStyleProperties::setFontOpticalSizing(FontOpticalSizing opti
 inline void ComputedStyleProperties::setFontFamily(FontFamilies families)
 {
     auto description = fontDescription();
-    description.setFamilies(families.takePlatform());
+    description.setFamilies(WTF::move(families));
     setFontDescription(WTF::move(description));
 }
 

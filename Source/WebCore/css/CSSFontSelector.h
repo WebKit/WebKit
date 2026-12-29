@@ -52,7 +52,10 @@ class CachedFont;
 class FontCascadeDescription;
 class FontDescription;
 class ScriptExecutionContext;
+
+namespace Style {
 struct FontFamily;
+}
 
 class CSSFontSelector final : public RefCountedAndCanMakeWeakPtr<CSSFontSelector>, public CSSFontFaceClient, public ActiveDOMObject {
 public:
@@ -68,7 +71,7 @@ public:
     NODELETE unsigned version() const { return m_version; }
     unsigned uniqueId() const { return m_uniqueId; }
 
-    UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontDescription&, const FontFamily&);
+    UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontDescription&, const Style::FontFamily&);
     size_t fallbackFontCount();
     RefPtr<Font> fallbackFontAt(const FontDescription&, size_t);
 
