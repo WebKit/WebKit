@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Writing Modes Test: the root element keeps its ::before box when the writing mode propagated from the body changes</title>
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes-3/#principal-flow">
+<link rel="match" href="wm-propagation-body-dynamic-pseudo-element-002-ref.html">
+<meta name="assert" content="When the body's writing mode changes after layout, the new writing mode propagates to the root element and the root element's ::before box stays.">
+<style>
+html::before {
+    content: "";
+    display: block;
+    width: 100px;
+    height: 100px;
+    background-color: green;
+}
+body {
+    margin: 0;
+}
+</style>
+<body>
+<script>
+document.body.offsetTop;
+document.body.style.writingMode = "vertical-rl";
+</script>
+</body>
