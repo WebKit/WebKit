@@ -31,7 +31,7 @@ PointerEventsHitRules::PointerEventsHitRules(HitTestingTargetType hitTestingTarg
     , canHitBoundingBox(false)
 {
     if (request.svgClipContent())
-        pointerEvents = PointerEvents::Fill;
+        pointerEvents = PointerEvents::VisibleFill;
 
     if (hitTestingTargetType == HitTestingTargetType::SVGPath) {
         switch (pointerEvents)

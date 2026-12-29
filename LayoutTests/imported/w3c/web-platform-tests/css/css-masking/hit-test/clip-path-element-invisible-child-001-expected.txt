@@ -1,0 +1,7 @@
+
+PASS visibility: hidden child after a visible one
+PASS visibility: collapse child after a visible one
+PASS <use> with a hidden target after a visible child
+PASS visibility: hidden <use> after a visible child
+PASS visibility: hidden child before a visible one
+
