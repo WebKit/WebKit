@@ -146,7 +146,7 @@ void SecureTextTimer::fired()
 {
     ASSERT(secureTextTimers().get(m_renderer.get()) == this);
     m_offsetAfterLastTypedCharacter = 0;
-    m_renderer->setText(m_renderer->text(), true /* forcing setting text as it may be masked later */);
+    m_renderer->setText(m_renderer->originalText(), true /* forcing setting text as it may be masked later */);
 }
 
 NODELETE static HashMap<SingleThreadWeakRef<const RenderText>, String>& originalTextMap()
