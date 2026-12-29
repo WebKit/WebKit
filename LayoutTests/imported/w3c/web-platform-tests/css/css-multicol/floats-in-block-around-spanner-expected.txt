@@ -1,0 +1,10 @@
+
+PASS #leftFloat left
+PASS #leftFloat top
+PASS #first left
+PASS #first top
+PASS #rightFloat left
+PASS #rightFloat top
+PASS #second left
+PASS #second top
+

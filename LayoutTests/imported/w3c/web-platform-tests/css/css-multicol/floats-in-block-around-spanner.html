@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<title>Floats and the content beside them in a block that contains a column spanner</title>
+<link rel="help" href="https://drafts.csswg.org/css-multicol/#column-span">
+<link rel="help" href="https://drafts.csswg.org/css2/#floats">
+<style>
+  body {
+    margin: 0;
+  }
+  .float {
+    contain: size;
+    width: 50px;
+    height: 10px;
+  }
+  .inline {
+    display: inline-block;
+    vertical-align: top;
+    width: 40px;
+    height: 10px;
+  }
+</style>
+<div style="columns:2; column-gap:0; width:200px; line-height:0;">
+  <div>
+    <div id="leftFloat" class="float" style="float:left;"></div>
+    <span id="first" class="inline"></span>
+    <div style="column-span:all; height:10px;"></div>
+    <div id="rightFloat" class="float" style="float:right;"></div>
+    <span id="second" class="inline"></span>
+  </div>
+</div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  function checkPosition(element, expectedLeft, expectedTop)
+  {
+    let rect = element.getBoundingClientRect();
+    test(()=> { assert_equals(rect.left, expectedLeft); }, `#${element.id} left`);
+    test(()=> { assert_equals(rect.top, expectedTop); }, `#${element.id} top`);
+  }
+
+  checkPosition(leftFloat, 0, 0);
+  checkPosition(first, 50, 0);
+  checkPosition(rightFloat, 50, 20);
+  checkPosition(second, 0, 20);
+</script>

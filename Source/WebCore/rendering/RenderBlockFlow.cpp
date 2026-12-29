@@ -2554,10 +2554,7 @@ bool RenderBlockFlow::hasNextPage(LayoutUnit logicalOffset) const
     if (fragment->isLastFragment())
         return true;
 
-    RenderFragmentContainer* startFragment = nullptr;
-    RenderFragmentContainer* endFragment = nullptr;
-    fragmentedFlow->getFragmentRangeForBox(*this, startFragment, endFragment);
-    return (endFragment && fragment != endFragment);
+    return fragmentedFlow->hasCachedFragmentRangeForBox(*this);
 }
 
 LayoutUnit RenderBlockFlow::adjustForUnsplittableChild(RenderBox& child, LayoutUnit logicalOffset, LayoutUnit childBeforeMargin, LayoutUnit childAfterMargin)
@@ -3867,17 +3864,6 @@ GapRects RenderBlockFlow::inlineSelectionGaps(const RenderBlock& rootBlock, cons
         updateLastLogicalValues(blockDirectionOffset(rootBlock, offsetFromRootBlock) + lastLineSelectionBottom, logicalLeftSelectionOffset(rootBlock, lastLineSelectionBottom, cache), logicalRightSelectionOffset(rootBlock, lastLineSelectionBottom, cache));
     }
     return result;
-}
-
-bool RenderBlockFlow::needsLayoutAfterFragmentRangeChange() const
-{
-    // A block without floats or that expands to enclose them won't need a relayout
-    // after a fragment range change. There is no overflow content needing relayout
-    // in the fragment chain because the fragment range can only shrink after the estimation.
-    if (!containsFloats() || createsNewFormattingContext())
-        return false;
-
-    return true;
 }
 
 void RenderBlockFlow::setMultiColumnFlow(RenderMultiColumnFlow& fragmentedFlow)

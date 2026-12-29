@@ -332,8 +332,8 @@ void RenderMultiColumnFlow::setFragmentRangeForBox(const RenderBox& box, RenderF
             break;
         startFragment = columnSet;
     }
-    for (RenderMultiColumnSet* columnSet = downcast<RenderMultiColumnSet>(*startFragment).nextSiblingMultiColumnSet(); columnSet; columnSet = columnSet->nextSiblingMultiColumnSet()) {
-        if (columnSet->logicalHeightInFragmentedFlow())
+    for (RenderMultiColumnSet* columnSet = downcast<RenderMultiColumnSet>(*endFragment).nextSiblingMultiColumnSet(); columnSet; columnSet = columnSet->nextSiblingMultiColumnSet()) {
+        if (!columnSet->hasBeenFlowed() || columnSet->logicalHeightInFragmentedFlow())
             break;
         endFragment = columnSet;
     }

@@ -2327,15 +2327,7 @@ bool RenderBlock::updateFragmentRangeForBoxChild(const RenderBox& box) const
 
 
     // Changing the start fragment means we shift everything and a relayout is needed.
-    if (newStartFragment != startFragment)
-        return true;
-
-    // The fragment range of the box has changed. Some boxes (e.g floats) may have been positioned assuming
-    // a different range.
-    if (box.needsLayoutAfterFragmentRangeChange() && newEndFragment != endFragment)
-        return true;
-
-    return false;
+    return newStartFragment != startFragment;
 }
 
 bool RenderBlock::hasMarginBeforeQuirk(const RenderBox& child) const

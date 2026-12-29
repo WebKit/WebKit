@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<title>getClientRects() and getBoundingClientRect() of auto-height blocks in the column set before a spanner</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-element-getclientrects">
+<link rel="help" href="https://drafts.csswg.org/css-multicol/#column-span">
+<style>
+  body {
+    margin: 0;
+  }
+  .multicol {
+    columns: 2;
+    column-gap: 0;
+    width: 200px;
+  }
+</style>
+<div class="multicol">
+  <div id="first">
+    <div style="height:20px;"></div>
+  </div>
+  <div id="second">
+    <div style="height:20px;"></div>
+  </div>
+  <div style="column-span:all; height:50px;"></div>
+  <div style="height:40px;"></div>
+</div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  function checkRects(element, expectedRects, expectedBoundingRect)
+  {
+    let rects = element.getClientRects();
+    test(()=> { assert_equals(rects.length, expectedRects.length); }, `#${element.id} rectangle count`);
+    expectedRects.forEach((expected, index) => {
+        for (let property of ["left", "top", "width", "height"])
+            test(()=> { assert_equals(rects[index][property], expected[property]); }, `#${element.id} rect #${index} ${property}`);
+    });
+    let boundingRect = element.getBoundingClientRect();
+    for (let property of ["left", "top", "width", "height"])
+        test(()=> { assert_equals(boundingRect[property], expectedBoundingRect[property]); }, `#${element.id} bounding rect ${property}`);
+  }
+
+  // Ends in the middle of the first column set.
+  checkRects(first, [{ left: 0, top: 0, width: 100, height: 20 }], { left: 0, top: 0, width: 100, height: 20 });
+  // Ends where the first column set ends.
+  checkRects(second, [{ left: 100, top: 0, width: 100, height: 20 }], { left: 100, top: 0, width: 100, height: 20 });
+</script>
