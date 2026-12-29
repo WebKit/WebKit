@@ -423,6 +423,9 @@ public:
     WEBCORE_EXPORT virtual void setContentsToMediaPlayer(MediaPlayer*, ContentsLayerPurpose);
 #endif
     virtual void setContentsDisplayDelegate(RefPtr<GraphicsLayerContentsDisplayDelegate>&&, ContentsLayerPurpose);
+#if ENABLE(MODEL_CONTEXT)
+    virtual void setContentsDisplayDelegateForModel(RefPtr<GraphicsLayerContentsDisplayDelegate>&& delegate, Ref<ModelContext>&&) { setContentsDisplayDelegate(WTF::move(delegate), ContentsLayerPurpose::Canvas); }
+#endif
     WEBCORE_EXPORT virtual RefPtr<GraphicsLayerAsyncContentsDisplayDelegate> createAsyncContentsDisplayDelegate(GraphicsLayerAsyncContentsDisplayDelegate* existing);
 #if ENABLE(MODEL_ELEMENT)
     using ModelInteraction = GraphicsLayerModelInteraction;

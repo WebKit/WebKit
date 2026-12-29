@@ -36,7 +36,7 @@
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_CONTEXT)
 #include <WebCore/NodeIdentifier.h>
 #endif
 
@@ -136,6 +136,9 @@ private:
 
     void createLayer(const IPC::Connection&, const RemoteLayerTreeTransaction::LayerCreationProperties&);
     RefPtr<RemoteLayerTreeNode> makeNode(const IPC::Connection&, const RemoteLayerTreeTransaction::LayerCreationProperties&);
+#if ENABLE(MODEL_CONTEXT) && !PLATFORM(VISION)
+    void setUpModelPresentation(Ref<WebCore::ModelContext>, RemoteLayerTreeNode&);
+#endif
 
     bool updateBannerLayers(const std::optional<MainFrameData>&);
 
@@ -159,7 +162,7 @@ private:
 #if HAVE(AVKIT)
     HashMap<WebCore::PlatformLayerIdentifier, PlaybackSessionContextIdentifier> m_videoLayers;
 #endif
-#if PLATFORM(IOS_FAMILY) && ENABLE(MODEL_PROCESS)
+#if ENABLE(MODEL_CONTEXT)
     HashSet<WebCore::PlatformLayerIdentifier> m_modelLayers;
 #endif
 #if ENABLE(GAZE_GLOW_FOR_INTERACTION_REGIONS)

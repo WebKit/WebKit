@@ -36,9 +36,14 @@ namespace WebCore {
 
 enum class ModelContextDisablePortal : bool { No, Yes };
 
+enum class ModelRenderingStrategy : uint8_t {
+    Composited,
+    Hosted,
+};
+
 class ModelContext final : public RefCounted<ModelContext> {
 public:
-    NODELETE WEBCORE_EXPORT static Ref<ModelContext> create(const PlatformLayerIdentifier&, const LayerHostingContextIdentifier&, const LayoutSize&, const LayoutPoint&, ModelContextDisablePortal, std::optional<Color>);
+    NODELETE WEBCORE_EXPORT static Ref<ModelContext> create(const PlatformLayerIdentifier&, const LayerHostingContextIdentifier&, const LayoutSize&, const LayoutPoint&, ModelContextDisablePortal, std::optional<Color>, ModelRenderingStrategy);
     WEBCORE_EXPORT ~ModelContext();
 
     PlatformLayerIdentifier modelLayerIdentifier() const { return m_modelLayerIdentifier; }
@@ -48,9 +53,10 @@ public:
     ModelContextDisablePortal disablePortal() const { return m_disablePortal; }
     std::optional<Color> backgroundColor() const { return m_backgroundColor; }
     void setBackgroundColor(std::optional<Color> backgroundColor) { m_backgroundColor = backgroundColor; }
+    ModelRenderingStrategy renderingStrategy() const { return m_renderingStrategy; }
 
 private:
-    explicit ModelContext(const PlatformLayerIdentifier&, const LayerHostingContextIdentifier&, const LayoutSize&, const LayoutPoint&, ModelContextDisablePortal, std::optional<Color>);
+    explicit ModelContext(const PlatformLayerIdentifier&, const LayerHostingContextIdentifier&, const LayoutSize&, const LayoutPoint&, ModelContextDisablePortal, std::optional<Color>, ModelRenderingStrategy);
 
     PlatformLayerIdentifier m_modelLayerIdentifier;
     LayerHostingContextIdentifier m_modelContentsLayerHostingContextIdentifier;
@@ -58,6 +64,7 @@ private:
     LayoutPoint m_modelLayoutOrigin;
     ModelContextDisablePortal m_disablePortal;
     std::optional<Color> m_backgroundColor;
+    ModelRenderingStrategy m_renderingStrategy;
 };
 
 } // namespace WebCore

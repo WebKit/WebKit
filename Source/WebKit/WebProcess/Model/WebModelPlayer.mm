@@ -51,6 +51,7 @@
 #import <WebCore/IOSurface.h>
 #endif
 #import <WebCore/ImageBuffer.h>
+#import <WebCore/ModelContext.h>
 #import <WebCore/ModelPlayerAnimationState.h>
 #import <WebCore/ModelPlayerGraphicsLayerConfiguration.h>
 #import <WebCore/ModelPlayerTransformState.h>
@@ -62,6 +63,7 @@
 #import <WebCore/PlatformDynamicRangeLimit.h>
 #import <WebCore/PlatformScreen.h>
 #import <WebCore/ScreenProperties.h>
+#import <WebCore/Settings.h>
 #import <wtf/BlockPtr.h>
 #import <wtf/Borrow.h>
 #import <wtf/RetainPtr.h>
@@ -781,6 +783,19 @@ bool WebModelPlayer::isPlaceholder() const
 void WebModelPlayer::configureGraphicsLayer(WebCore::GraphicsLayer& graphicsLayer, WebCore::ModelPlayerGraphicsLayerConfiguration&& configuration)
 {
     m_graphicsLayer = graphicsLayer;
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    if (RefPtr corePage = m_page; corePage && corePage->settings().unifiedModelRenderingEnabled()) {
+        if (auto modelLayerIdentifier = graphicsLayer.primaryLayerID()) {
+            auto disablePortal = WebCore::ModelContextDisablePortal::Yes;
+#if ENABLE(MODEL_ELEMENT_PORTAL)
+            if (configuration.hasPortal)
+                disablePortal = WebCore::ModelContextDisablePortal::No;
+#endif
+            graphicsLayer.setContentsDisplayDelegateForModel(contentsDisplayDelegate(), WebCore::ModelContext::create(*modelLayerIdentifier, m_layerHostIdentifier, configuration.contentSize, configuration.contentOrigin, disablePortal, configuration.backgroundColor, WebCore::ModelRenderingStrategy::Composited));
+            return;
+        }
+    }
+#endif
     graphicsLayer.setContentsDisplayDelegate(contentsDisplayDelegate(), WebCore::GraphicsLayer::ContentsLayerPurpose::Canvas);
 }
 
@@ -789,6 +804,10 @@ void WebModelPlayer::adoptContentsDisplayDelegateFrom(WebCore::ModelPlayer& prev
     auto* webPrevious = dynamicDowncast<WebModelPlayer>(previousPlayer);
     if (!webPrevious)
         return;
+
+#if ENABLE(UNIFIED_MODEL_RENDERING)
+    m_layerHostIdentifier = webPrevious->m_layerHostIdentifier;
+#endif
 
     RefPtr delegate = std::exchange(webPrevious->m_contentsDisplayDelegate, nullptr);
     if (!delegate)

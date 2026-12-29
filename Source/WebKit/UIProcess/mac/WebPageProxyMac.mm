@@ -1667,6 +1667,13 @@ RetainPtr<NSDictionary> WebPageProxy::frameInspectorHighlightsForTesting() const
     return result;
 }
 
+#if ENABLE(MODEL_CONTEXT)
+RefPtr<PortalPresentationManagerProxy> WebPageProxy::portalPresentationManagerProxy() const
+{
+    return internals().portalPresentationManagerProxy;
+}
+#endif
+
 } // namespace WebKit
 
 #endif // PLATFORM(MAC)

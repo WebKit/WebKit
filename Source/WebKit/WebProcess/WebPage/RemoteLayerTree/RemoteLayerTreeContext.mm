@@ -136,6 +136,16 @@ void RemoteLayerTreeContext::layerDidEnterContext(PlatformCALayerRemote& layer, 
     m_livePlatformLayers.add(layerID, &layer);
 }
 
+#if ENABLE(MODEL_CONTEXT)
+void RemoteLayerTreeContext::layerCreationPropertiesDidChange(PlatformCALayerRemote& layer)
+{
+    auto iterator = m_createdLayers.find(layer.layerID());
+    ASSERT(iterator != m_createdLayers.end());
+    if (iterator != m_createdLayers.end())
+        layer.populateCreationProperties(iterator->value, *this, iterator->value.type);
+}
+#endif
+
 #if HAVE(AVKIT)
 void RemoteLayerTreeContext::layerDidEnterContext(PlatformCALayerRemote& layer, PlatformCALayer::LayerType type, WebCore::HTMLVideoElement& videoElement)
 {
