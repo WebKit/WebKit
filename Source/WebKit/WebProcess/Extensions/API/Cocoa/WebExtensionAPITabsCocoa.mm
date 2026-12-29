@@ -654,15 +654,19 @@ void WebExtensionAPITabs::query(WebPageProxyIdentifier webPageProxyIdentifier, N
     }, extensionContext().identifier());
 }
 
-void WebExtensionAPITabs::get(double tabID, Ref<WebExtensionCallbackHandler>&& callback, NSString **outExceptionString)
+void WebExtensionAPITabs::get(WebPageProxyIdentifier webPageProxyIdentifier, double tabID, Ref<WebExtensionCallbackHandler>&& callback, NSString **outExceptionString)
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/tabs/get
 
-    auto tabIdentifer = toWebExtensionTabIdentifier(tabID);
-    if (!isValid(tabIdentifer, outExceptionString))
-        return;
+    // The UI process treats a missing identifier as the associated tab.
+    std::optional<WebExtensionTabIdentifier> tabIdentifer;
+    if (tabID != WebExtensionTabConstants::Associated) {
+        tabIdentifer = toWebExtensionTabIdentifier(tabID);
+        if (!isValid(tabIdentifer, outExceptionString))
+            return;
+    }
 
-    WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::TabsGet(tabIdentifer.value()), [protectedThis = Ref { *this }, callback = WTF::move(callback)](std::expected<std::optional<WebExtensionTabParameters>, WebExtensionError>&& result) {
+    WebProcess::singleton().sendWithAsyncReply(Messages::WebExtensionContext::TabsGet(webPageProxyIdentifier, tabIdentifer), [protectedThis = Ref { *this }, callback = WTF::move(callback)](std::expected<std::optional<WebExtensionTabParameters>, WebExtensionError>&& result) {
         if (!result) {
             callback->reportError(result.error().createNSString().get());
             return;

@@ -77,7 +77,7 @@ dictionary WebExtensionTabCreateProperties {
 
     [RaisesException, NeedsPageIdentifier] void query([Optional, NSDictionary] any info, [Optional, CallbackHandler] function callback);
 
-    [RaisesException] void get(double tabID, [Optional, CallbackHandler] function callback);
+    [RaisesException, NeedsPageIdentifier] void get(double tabID, [Optional, CallbackHandler] function callback);
     [NeedsPageIdentifier] void getCurrent([Optional, CallbackHandler] function callback);
     [RaisesException, Dynamic, NeedsPageIdentifier] void getSelected([Optional] double windowID, [Optional, CallbackHandler] function callback);
 
@@ -107,6 +107,7 @@ dictionary WebExtensionTabCreateProperties {
     [RaisesException, NeedsFrame, NeedsScriptContext] WebExtensionAPIPort connect(double tabID, [Optional, NSDictionary] any options);
 
     [ImplementedAs=tabIdentifierNone] readonly attribute double TAB_ID_NONE;
+    [ImplementedAs=tabIdentifierAssociated] readonly attribute double TAB_ID_ASSOCIATED;
 
     [ImplementedAs=tabStatus] readonly attribute any TabStatus;
     [ImplementedAs=windowType] readonly attribute any WindowType;
