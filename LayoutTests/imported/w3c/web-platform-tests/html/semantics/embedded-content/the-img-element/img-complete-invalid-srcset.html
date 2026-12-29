@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/embedded-content.html#dom-img-complete">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<title>An image with a malformed srcset URL is incomplete until its error event</title>
+<script>
+"use strict";
+async_test(t => {
+  const img = new Image();
+  img.srcset = "http://malformed:url 1x";
+  assert_false(img.complete, "complete right after setting srcset");
+  img.onload = t.unreached_func("load event");
+  img.onerror = t.step_func_done(() => assert_true(img.complete, "complete in onerror"));
+}, "srcset malformed URL");
+
+async_test(t => {
+  const picture = document.createElement("picture");
+  const source = document.createElement("source");
+  source.srcset = "http://malformed:url";
+  const img = document.createElement("img");
+  picture.append(source, img);
+  assert_false(img.complete, "complete right after building the picture");
+  img.onload = t.unreached_func("load event");
+  img.onerror = t.step_func_done(() => assert_true(img.complete, "complete in onerror"));
+}, "picture source malformed URL");
+</script>

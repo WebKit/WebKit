@@ -243,6 +243,7 @@ void ImageLoader::updateFromElement(RelevantMutation relevantMutation)
         if (LazyLoading::isLazyLoadable(element) && !element->isConnected()) {
             loadEventSenderSingleton().cancelEvent(*this, eventNames().errorEvent);
             m_hasPendingErrorEvent = false;
+            m_imageComplete = true;
         } else {
             m_hasPendingErrorEvent = true;
             loadEventSenderSingleton().dispatchEventSoon(*this, eventNames().errorEvent);
@@ -350,7 +351,8 @@ void ImageLoader::updateFromElement(RelevantMutation relevantMutation)
     // violation occurred, or that the image was blocked via Content
     // Security Policy, or the page is being dismissed. Trigger an
     // error event if the page is not being dismissed.
-    if (!newImage && !pageIsBeingDismissed(document)) {
+    bool requestFailed = !newImage && !pageIsBeingDismissed(document);
+    if (requestFailed) {
         m_failedLoadURL = attr;
         m_hasPendingErrorEvent = true;
         loadEventSenderSingleton().dispatchEventSoon(*this, eventNames().errorEvent);
@@ -358,6 +360,9 @@ void ImageLoader::updateFromElement(RelevantMutation relevantMutation)
         clearFailedLoadURL();
 
     didUpdateCachedImage(relevantMutation, WTF::move(newImage));
+
+    if (requestFailed)
+        m_imageComplete = false;
 }
 
 void ImageLoader::didUpdateCachedImage(RelevantMutation relevantMutation, RefPtr<CachedImage>&& newImage)
@@ -662,11 +667,11 @@ void ImageLoader::decode(Ref<DeferredPromise>&& promise)
         return;
     }
 
-    if (m_imageComplete) {
+    if (m_imageComplete || !m_image) {
         Ref document = element().document();
         document->queueMicrotask([weakThis = WeakPtr { *this }] mutable {
             RefPtr protectedThis = weakThis;
-            if (!protectedThis || !protectedThis->m_imageComplete)
+            if (!protectedThis || (!protectedThis->m_imageComplete && protectedThis->m_image))
                 return;
             protectedThis->decode();
         });
@@ -765,6 +770,7 @@ void ImageLoader::dispatchPendingErrorEvent()
     if (!m_hasPendingErrorEvent)
         return;
     m_hasPendingErrorEvent = false;
+    m_imageComplete = true;
     loadEventSenderSingleton().cancelEvent(*this, eventNames().errorEvent);
     Ref protectedElement = element();
     Ref document = protectedElement->document();
