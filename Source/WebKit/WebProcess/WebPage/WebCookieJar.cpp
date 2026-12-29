@@ -322,6 +322,9 @@ void WebCookieJar::setRawCookie(const WebCore::Document& document, const URL& ur
 
 void WebCookieJar::deleteCookie(const WebCore::Document& document, const URL& url, const String& cookieName, CompletionHandler<void()>&& completionHandler)
 {
+    if (document.firstPartyForCookies().isEmpty() || url.isEmpty())
+        return completionHandler();
+
     protect(WebProcess::singleton().ensureNetworkProcessConnection().connection())->sendWithAsyncReply(Messages::NetworkConnectionToWebProcess::DeleteCookie(document.firstPartyForCookies(), url, cookieName), WTF::move(completionHandler));
 }
 
