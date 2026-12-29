@@ -1418,6 +1418,7 @@ enum LayerType {
     [Conditional=WEB_RTC] readonly attribute DOMString rtcNetworkInterfaceName;
 
     boolean isHardwareVP9DecoderExpected();
+    boolean supportsH264LowLatencyEncodingForMainAndHighProfiles();
 
     DOMString documentIdentifier(Document document);
     boolean isDocumentAlive(DOMString documentIdentifier);

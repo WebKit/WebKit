@@ -29,6 +29,7 @@
     LegacyNoInterfaceObject,
 ] interface WorkerInternals {
     boolean isIOKitAvailable();
+    boolean supportsH264LowLatencyEncodingForMainAndHighProfiles();
 
     [Conditional=WEBGL] undefined simulateEventForWebGLContext(SimulatedWebGLContextEvent event, WebGLRenderingContext context);
     [Conditional=WEBGL] undefined simulateEventForWebGLContext(SimulatedWebGLContextEvent event, WebGL2RenderingContext context);

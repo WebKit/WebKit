@@ -149,7 +149,7 @@ bool GPUVideoEncoderVTBH265::isProfileLevelSupported(CFStringRef profileLevel, I
 {
     CFStringRef encoderID = nullptr;
     CFDictionaryRef supportedProperties = nullptr;
-    if (PAL::VTCopySupportedPropertyDictionaryForEncoder(size.width(), size.height(), kCMVideoCodecType_HEVC, encoderSpecification(false), &encoderID, &supportedProperties) != noErr)
+    if (PAL::VTCopySupportedPropertyDictionaryForEncoder(size.width(), size.height(), kCMVideoCodecType_HEVC, defaultEncoderSpecification(), &encoderID, &supportedProperties) != noErr)
         return false;
     RetainPtr adoptedEncoderID = adoptCF(encoderID);
     RetainPtr adoptedSupportedProperties = adoptCF(supportedProperties);

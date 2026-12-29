@@ -200,14 +200,36 @@ CMVideoCodecType GPUVideoEncoderVTB::codecType() const
     return kCMVideoCodecType_HEVC;
 }
 
-RetainPtr<CFDictionaryRef> GPUVideoEncoderVTB::encoderSpecification(bool isLowLatencyEnabled)
+RetainPtr<CFMutableDictionaryRef> GPUVideoEncoderVTB::defaultEncoderSpecification()
 {
     RetainPtr encoderSpecification = adoptCF(CFDictionaryCreateMutable(nullptr, 2, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
 #if PLATFORM(MAC) && !PLATFORM(MACCATALYST)
     CFDictionarySetValue(encoderSpecification, PAL::kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder, kCFBooleanTrue);
 #endif
-    if (isLowLatencyEnabled)
+    return encoderSpecification;
+}
+
+RetainPtr<CFDictionaryRef> GPUVideoEncoderVTB::encoderSpecification(AllowLowLatency allowLowLatency)
+{
+    assertIsCurrent(queue());
+
+    RetainPtr encoderSpecification = defaultEncoderSpecification();
+
+    if (allowLowLatency == AllowLowLatency::Yes) {
+#if CPU(X86_64) && !PLATFORM(IOS_FAMILY_SIMULATOR)
+        // Intel H.264 encoders need RequiredLowLatency (or usage=1 for small resolutions) to output frames without delay, like RTCVideoEncoderH264.
+        if (codecType() == kCMVideoCodecType_H264) {
+            if (m_width < 192 || m_height < 108) {
+                int usage = 1;
+                CFDictionarySetValue(encoderSpecification, PAL::kVTCompressionPropertyKey_Usage, adoptCF(CFNumberCreate(nullptr, kCFNumberIntType, &usage)).get());
+                return encoderSpecification;
+            }
+            CFDictionarySetValue(encoderSpecification, PAL::kVTVideoEncoderSpecification_RequiredLowLatency, kCFBooleanTrue);
+            return encoderSpecification;
+        }
+#endif // CPU(X86_64) && !PLATFORM(IOS_FAMILY_SIMULATOR)
         CFDictionarySetValue(encoderSpecification, PAL::kVTVideoEncoderSpecification_EnableLowLatencyRateControl, kCFBooleanTrue);
+    }
     return encoderSpecification;
 }
 
@@ -218,15 +240,14 @@ bool GPUVideoEncoderVTB::resetCompressionSession()
     m_encoder = nullptr;
 
 #if PLATFORM(IOS_FAMILY_SIMULATOR)
-    // The simulator has no low-latency encoder.
-    bool requestsLowLatencyEncoder = false;
+    auto allowLowLatency = AllowLowLatency::No;
 #else
-    bool requestsLowLatencyEncoder = m_creationInfo.isLowLatencyEnabled;
+    auto allowLowLatency = m_creationInfo.isLowLatencyEnabled ? AllowLowLatency::Yes : AllowLowLatency::No;
 #endif
-    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(requestsLowLatencyEncoder), nullptr);
-    if (!m_encoder && requestsLowLatencyEncoder) {
+    m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(allowLowLatency), nullptr);
+    if (!m_encoder && allowLowLatency == AllowLowLatency::Yes) {
         RELEASE_LOG(Media, "GPUVideoEncoderVTB::resetCompressionSession: can't create a low-latency encoder, retrying without it");
-        m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(false), nullptr);
+        m_encoder = VideoEncoderVTBSession::create(m_width, m_height, codecType(), encoderSpecification(AllowLowLatency::No), nullptr);
     }
     if (!m_encoder)
         return false;

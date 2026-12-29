@@ -42,6 +42,7 @@ public:
     static Ref<WorkerInternals> create() { return adoptRef(*new WorkerInternals); }
 
     bool isIOKitAvailable();
+    bool supportsH264LowLatencyEncodingForMainAndHighProfiles();
 
 #if ENABLE(WEBGL)
     void simulateEventForWebGLContext(SimulatedWebGLContextEvent, WebGLRenderingContextBase&);
