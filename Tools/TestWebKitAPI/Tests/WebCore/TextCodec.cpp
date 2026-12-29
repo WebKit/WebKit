@@ -372,6 +372,87 @@ TEST(TextCodec, Windows1252LongInputs)
     }
 }
 
+static String decodeSingleByte(ASCIILiteral encodingName, std::span<const uint8_t> bytes, bool stopOnError, bool& sawError)
+{
+    return newTextCodec(PAL::TextEncoding { encodingName })->decode(bytes, true, stopOnError, sawError);
+}
+
+// Decoding one byte at a time stays below the vector width, so it gives the expected result.
+static String decodeSingleByteOneAtATime(ASCIILiteral encodingName, std::span<const uint8_t> bytes, bool stopOnError, bool& sawError)
+{
+    StringBuilder result;
+    for (auto byte : bytes) {
+        bool sawErrorInByte = false;
+        result.append(decodeSingleByte(encodingName, std::span { &byte, 1 }, stopOnError, sawErrorInByte));
+        if (sawErrorInByte) {
+            sawError = true;
+            if (stopOnError)
+                break;
+        }
+    }
+    return result.toString();
+}
+
+static void expectSingleByteDecodingMatchesOneAtATime(ASCIILiteral encodingName, std::span<const uint8_t> bytes)
+{
+    for (bool stopOnError : { false, true }) {
+        bool expectedSawError = false;
+        auto expected = decodeSingleByteOneAtATime(encodingName, bytes, stopOnError, expectedSawError);
+        bool sawError = false;
+        auto decoded = decodeSingleByte(encodingName, bytes, stopOnError, sawError);
+        EXPECT_EQ(expected, decoded) << encodingName.characters();
+        EXPECT_EQ(expectedSawError, sawError) << encodingName.characters();
+        EXPECT_EQ(expected.containsOnlyLatin1(), decoded.is8Bit()) << encodingName.characters();
+    }
+}
+
+TEST(TextCodec, SingleByteLongInputs)
+{
+    for (auto encodingName : { "ISO-8859-3"_s, "ISO-8859-6"_s, "ISO-8859-7"_s, "ISO-8859-8"_s, "ISO-8859-8-I"_s, "windows-874"_s, "windows-1253"_s, "windows-1255"_s, "windows-1257"_s, "KOI8-U"_s, "IBM866"_s }) {
+        // A byte of each kind the decoder tells apart: one that decodes to Latin-1, one that doesn't, and one
+        // that decodes to the replacement character. Not every encoding has all three.
+        std::optional<uint8_t> latin1Byte;
+        std::optional<uint8_t> nonLatin1Byte;
+        std::optional<uint8_t> errorByte;
+        for (unsigned byte = 0x80; byte <= 0xFF; ++byte) {
+            bool sawError = false;
+            uint8_t input = byte;
+            auto decoded = decodeSingleByte(encodingName, std::span { &input, 1 }, false, sawError);
+            ASSERT_EQ(1u, decoded.length());
+            if (sawError)
+                errorByte = errorByte.value_or(byte);
+            else if (isLatin1(decoded[0]))
+                latin1Byte = latin1Byte.value_or(byte);
+            else
+                nonLatin1Byte = nonLatin1Byte.value_or(byte);
+        }
+
+        // Long enough for the vector code, with the bytes around its block boundaries.
+        for (size_t position : { 0, 15, 16, 17, 31, 32, 63, 64, 99 }) {
+            for (auto byte : { latin1Byte, nonLatin1Byte, errorByte }) {
+                if (!byte)
+                    continue;
+                for (bool withEarlierLatin1Byte : { false, true }) {
+                    if (withEarlierLatin1Byte && (!latin1Byte || !position))
+                        continue;
+                    Vector<uint8_t> input(FillWith { }, 100, 'a');
+                    input[position] = *byte;
+                    if (withEarlierLatin1Byte)
+                        input[position / 2] = *latin1Byte;
+                    expectSingleByteDecodingMatchesOneAtATime(encodingName, input.span());
+                }
+            }
+        }
+
+        // Every byte value at every lane position.
+        Vector<uint8_t> allBytes;
+        for (unsigned i = 0; i < 2 * 256 + 16; ++i)
+            allBytes.append(i);
+        for (size_t offset = 0; offset < 16; ++offset)
+            expectSingleByteDecodingMatchesOneAtATime(encodingName, allBytes.span().subspan(offset));
+    }
+}
+
 TEST(TextCodec, UTF8Encode)
 {
     EXPECT_EQ(decodeHexTestBytes("61 62 63"), testEncode("abc"_s));
