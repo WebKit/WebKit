@@ -698,6 +698,7 @@ Vector<ASCIILiteral> serializedIdentifiers()
         "WebKit::RemoteSerializedImageBufferIdentifier"_s,
         "WebKit::RemoteSnapshotRecorderIdentifier"_s,
         "WebKit::RemoteVideoFrameIdentifier"_s,
+        "WebKit::RemoteVideoToolboxPluginDecoderIdentifier"_s,
         "WebKit::RemoteRenderingBackendIdentifier"_s,
         "WebKit::RendererBufferIdentifier"_s,
         "WebKit::RenderingUpdateID"_s,

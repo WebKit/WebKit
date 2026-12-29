@@ -510,6 +510,7 @@ def atomic_object_identifier(type):
         'WebKit::RemoteGraphicsContextGLIdentifier',
         'WebKit::VideoEncoderIdentifier',
         'WebKit::VideoDecoderIdentifier',
+        'WebKit::RemoteVideoToolboxPluginDecoderIdentifier',
     ]
     if type in atomic_object_identifiers:
         return 'Atomic'
@@ -668,6 +669,7 @@ def serialized_identifiers():
         'WebKit::RemoteSerializedImageBufferIdentifier',
         'WebKit::RemoteSnapshotRecorderIdentifier',
         'WebKit::RemoteVideoFrameIdentifier',
+        'WebKit::RemoteVideoToolboxPluginDecoderIdentifier',
         'WebKit::RemoteRenderingBackendIdentifier',
         'WebKit::RendererBufferIdentifier',
         'WebKit::RenderingUpdateID',
@@ -878,6 +880,7 @@ def types_that_cannot_be_forward_declared():
         'WebKit::RemoteVideoFrameReadReference',
         'WebKit::RemoteVideoFrameReference',
         'WebKit::RemoteVideoFrameWriteReference',
+        'WebKit::RemoteVideoToolboxPluginDecoderIdentifier',
         'WebKit::RendererBufferIdentifier',
         'WebKit::RenderingUpdateID',
         'WebKit::TextCheckerRequestID',
@@ -929,6 +932,7 @@ def conditions_for_header(header):
         '"RemoteLegacyCDMIdentifier.h"': ["ENABLE(GPU_PROCESS) && ENABLE(LEGACY_ENCRYPTED_MEDIA)"],
         '"RemoteLegacyCDMSessionIdentifier.h"': ["ENABLE(GPU_PROCESS) && ENABLE(LEGACY_ENCRYPTED_MEDIA)"],
         '"RemoteMediaResourceLoaderIdentifier.h"': ["ENABLE(GPU_PROCESS) && ENABLE(VIDEO)"],
+        '"RemoteVideoToolboxPluginDecoderIdentifier.h"': ["ENABLE(GPU_PROCESS) && PLATFORM(MAC)"],
         '"RevealItem.h"': ["ENABLE(REVEAL)"],
         '"SoupCookiePersistentStorageType.h"': ["USE(SOUP)"],
         '"SharedCARingBuffer.h"': ["PLATFORM(COCOA)"],

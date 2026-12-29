@@ -36,6 +36,7 @@
 #include <WebCore/AudioIOCallback.h>
 #include <WebCore/CDMFactory.h>
 #include <WebCore/MediaPlayer.h>
+#include <WebCore/MediaSamplesBlock.h>
 #include <WebCore/NowPlayingManager.h>
 #include <WebCore/SharedAudioDestination.h>
 #include <wtf/NeverDestroyed.h>
@@ -162,6 +163,28 @@ void WebMediaStrategy::hostedVideoLayerBoundsInGPUProcessForTesting(WebCore::HTM
     UNUSED_PARAM(identifier);
 #endif
     completion(std::nullopt);
+}
+
+void WebMediaStrategy::decodeWithVideoToolboxPluginInGPUProcessForTesting(WebCore::MediaSamplesBlock&& block, CompletionHandler<void(Vector<uint32_t>&&)>&& completion)
+{
+#if ENABLE(GPU_PROCESS) && PLATFORM(MAC)
+    assertIsMainRunLoop();
+    if (m_useGPUProcess) {
+        if (RefPtr gpuProcessConnection = WebProcess::singleton().existingGPUProcessConnection()) {
+            gpuProcessConnection->connection().sendWithAsyncReply(Messages::GPUConnectionToWebProcess::DecodeWithVideoToolboxPluginForTesting(WTF::move(block)), [completion = WTF::move(completion)](bool decoded, uint32_t topLeft, uint32_t topRight, uint32_t bottomLeft, uint32_t bottomRight) mutable {
+                if (!decoded) {
+                    completion({ });
+                    return;
+                }
+                completion({ topLeft, topRight, bottomLeft, bottomRight });
+            }, 0);
+            return;
+        }
+    }
+#else
+    UNUSED_PARAM(block);
+#endif
+    completion({ });
 }
 #endif
 

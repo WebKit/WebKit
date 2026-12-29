@@ -40,6 +40,7 @@
 #import "PixelBufferConverterCV.h"
 #import "PlanarImageConverterCV.h"
 #import "SharedBuffer.h"
+#import "VideoFrame.h"
 #import "WebMAudioUtilitiesCocoa.h"
 #import <CoreMedia/CMFormatDescription.h>
 #import <cmath>
@@ -422,7 +423,7 @@ static CFStringRef convertToCMFieldDetail(PlatformVideoFieldDetail fieldDetail)
     return nullptr;
 }
 
-static std::optional<OSType> pixelFormatTypeForDecodedVideo(const VideoInfo& info)
+std::optional<OSType> pixelFormatTypeForDecodedVideo(const VideoInfo& info)
 {
     if (!info.pixelFormat())
         return { };
@@ -439,31 +440,78 @@ static std::optional<OSType> pixelFormatTypeForDecodedVideo(const VideoInfo& inf
     return PixelBufferConverter::pixelFormatWithAlpha(*colorFormat);
 }
 
+// When the colour properties a stream does set all belong to one standard, fills in the ones it leaves out from that
+// standard. Anything else is left as is.
+static PlatformVideoColorSpace colorSpaceWithMissingPropertiesFromStandard(const PlatformVideoColorSpace& colorSpace)
+{
+    struct Standard {
+        PlatformVideoColorPrimaries primaries;
+        std::optional<PlatformVideoTransferCharacteristics> transfer;
+        PlatformVideoMatrixCoefficients matrix;
+    };
+    static constexpr std::array standards {
+        Standard { PlatformVideoColorPrimaries::Bt709, PlatformVideoTransferCharacteristics::Bt709, PlatformVideoMatrixCoefficients::Bt709 },
+        Standard { PlatformVideoColorPrimaries::Smpte170m, PlatformVideoTransferCharacteristics::Smpte170m, PlatformVideoMatrixCoefficients::Smpte170m },
+        Standard { PlatformVideoColorPrimaries::Bt470bg, std::nullopt, PlatformVideoMatrixCoefficients::Bt470bg },
+        Standard { PlatformVideoColorPrimaries::Bt2020, std::nullopt, PlatformVideoMatrixCoefficients::Bt2020NonconstantLuminance },
+    };
+
+    auto primaries = colorSpace.primaries == PlatformVideoColorPrimaries::Unspecified ? std::nullopt : colorSpace.primaries;
+    auto transfer = colorSpace.transfer == PlatformVideoTransferCharacteristics::Unspecified ? std::nullopt : colorSpace.transfer;
+    auto matrix = colorSpace.matrix == PlatformVideoMatrixCoefficients::Unspecified ? std::nullopt : colorSpace.matrix;
+    if (!primaries && !matrix)
+        return colorSpace;
+
+    std::optional<Standard> match;
+    for (auto& standard : standards) {
+        if (primaries && *primaries != standard.primaries)
+            continue;
+        if (matrix && *matrix != standard.matrix)
+            continue;
+        if (transfer && standard.transfer && *transfer != *standard.transfer)
+            continue;
+        if (match)
+            return colorSpace;
+        match = standard;
+    }
+    if (!match)
+        return colorSpace;
+
+    auto result = colorSpace;
+    if (!primaries)
+        result.primaries = match->primaries;
+    if (!matrix)
+        result.matrix = match->matrix;
+    if (!transfer && match->transfer)
+        result.transfer = match->transfer;
+    return result;
+}
+
 // Calls add() with every property that can be expressed both as a CMFormatDescription extension and
 // as a CVImageBuffer attachment.
 template<typename Add>
-static void addImageBufferProperties(const VideoInfo& videoInfo, Add&& add)
+static void addImageBufferProperties(const VideoInfo& videoInfo, const PlatformVideoColorSpace& colorSpace, Add&& add)
 {
-    if (videoInfo.colorSpace().primaries) {
-        if (RetainPtr cmColorPrimaries = convertToCMColorPrimaries(*videoInfo.colorSpace().primaries))
+    if (colorSpace.primaries) {
+        if (RetainPtr cmColorPrimaries = convertToCMColorPrimaries(*colorSpace.primaries))
             add(kCVImageBufferColorPrimariesKey, cmColorPrimaries.get());
     }
-    if (videoInfo.colorSpace().transfer) {
-        if (RetainPtr cmTransferFunction = convertToCMTransferFunction(*videoInfo.colorSpace().transfer))
+    if (colorSpace.transfer) {
+        if (RetainPtr cmTransferFunction = convertToCMTransferFunction(*colorSpace.transfer))
             add(kCVImageBufferTransferFunctionKey, cmTransferFunction.get());
-        if (*videoInfo.colorSpace().transfer == PlatformVideoTransferCharacteristics::Gamma22curve)
+        if (*colorSpace.transfer == PlatformVideoTransferCharacteristics::Gamma22curve)
             add(kCVImageBufferGammaLevelKey, (__bridge CFTypeRef)@(2.2));
-        else if (*videoInfo.colorSpace().transfer == PlatformVideoTransferCharacteristics::Gamma28curve)
+        else if (*colorSpace.transfer == PlatformVideoTransferCharacteristics::Gamma28curve)
             add(kCVImageBufferGammaLevelKey, (__bridge CFTypeRef)@(2.8));
     }
 
-    if (videoInfo.colorSpace().matrix) {
-        if (RetainPtr cmMatrix = convertToCMYCbCRMatrix(*videoInfo.colorSpace().matrix))
+    if (colorSpace.matrix) {
+        if (RetainPtr cmMatrix = convertToCMYCbCRMatrix(*colorSpace.matrix))
             add(kCVImageBufferYCbCrMatrixKey, cmMatrix.get());
     }
 
-    if (videoInfo.colorSpace().chromaLocation) {
-        if (RetainPtr cmChromaLocation = convertToCMChromaLocation(*videoInfo.colorSpace().chromaLocation)) {
+    if (colorSpace.chromaLocation) {
+        if (RetainPtr cmChromaLocation = convertToCMChromaLocation(*colorSpace.chromaLocation)) {
             add(kCVImageBufferChromaLocationTopFieldKey, cmChromaLocation.get());
             add(kCVImageBufferChromaLocationBottomFieldKey, cmChromaLocation.get());
         }
@@ -619,7 +667,7 @@ RetainPtr<CMFormatDescriptionRef> createFormatDescriptionFromTrackInfo(const Tra
     RetainPtr bitsPerComponent = adoptCF(CFNumberCreate(nullptr, kCFNumberIntType, &bitDepth));
     CFDictionaryAddValue(extensions.get(), PAL::kCMFormatDescriptionExtension_BitsPerComponent, bitsPerComponent.get());
 
-    addImageBufferProperties(videoInfo, [&](CFStringRef key, CFTypeRef value) {
+    addImageBufferProperties(videoInfo, videoInfo.colorSpace(), [&](CFStringRef key, CFTypeRef value) {
         CFDictionaryAddValue(extensions.get(), key, value);
     });
 
@@ -852,9 +900,12 @@ RetainPtr<CMSampleBufferRef> createSampleBufferWithPixelBuffer(CVPixelBufferRef 
     return sampleBuffer;
 }
 
-// A CMSampleBuffer holds a single image buffer, so the block must hold exactly one frame.
-// The format description is always derived from the image buffer.
-static std::expected<RetainPtr<CMSampleBufferRef>, ASCIILiteral> decodedVideoToCMSampleBuffer(const MediaSamplesBlock& samples, const VideoInfo& info)
+CFStringRef videoDecoderRoutingIdentifierAttachmentKey()
+{
+    return CFSTR("WebKitVideoDecoderRoutingIdentifier");
+}
+
+std::expected<RetainPtr<CVPixelBufferRef>, ASCIILiteral> createPixelBufferFromDecodedVideo(const MediaSamplesBlock& samples, const VideoInfo& info, CVPixelBufferRef destination)
 {
     if (samples.size() != 1)
         return makeUnexpected("A decoded video block must hold exactly one frame"_s);
@@ -863,7 +914,6 @@ static std::expected<RetainPtr<CMSampleBufferRef>, ASCIILiteral> decodedVideoToC
     if (!pixelFormatType)
         return makeUnexpected("Unsupported decoded video pixel format"_s);
     auto pixelFormat = *info.pixelFormat();
-    bool hasAlpha = pixelFormatHasAlpha(pixelFormat);
 
     auto& sample = samples.first();
     RefPtr sampleData = sample.data;
@@ -875,22 +925,47 @@ static std::expected<RetainPtr<CMSampleBufferRef>, ASCIILiteral> decodedVideoToC
     if (width <= 0 || height <= 0)
         return makeUnexpected("Invalid decoded video size"_s);
 
-    RetainPtr attributes = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
-    RetainPtr surfaceProperties = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
-    CFDictionarySetValue(attributes.get(), kCVPixelBufferIOSurfacePropertiesKey, surfaceProperties.get());
+    auto byteSize = VideoFrame::planarBufferSize({ width, height }, pixelFormat);
+    if (!byteSize || sampleData->size() != *byteSize)
+        return makeUnexpected("Decoded video data size doesn't match its dimensions"_s);
 
-    CVPixelBufferRef rawPixelBuffer = nullptr;
-    if (CVPixelBufferCreate(kCFAllocatorDefault, width, height, *pixelFormatType, attributes.get(), &rawPixelBuffer) != kCVReturnSuccess || !rawPixelBuffer)
-        return makeUnexpected("CVPixelBufferCreate failed"_s);
-    RetainPtr pixelBuffer = adoptCF(rawPixelBuffer);
+    RetainPtr pixelBuffer = destination;
+    if (pixelBuffer) {
+        if (CVPixelBufferGetPixelFormatType(pixelBuffer) != *pixelFormatType || CVPixelBufferGetWidth(pixelBuffer) != static_cast<size_t>(width) || CVPixelBufferGetHeight(pixelBuffer) != static_cast<size_t>(height))
+            return makeUnexpected("Destination pixel buffer doesn't match the decoded video"_s);
+    } else {
+        RetainPtr attributes = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 1, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+        RetainPtr surfaceProperties = adoptCF(CFDictionaryCreateMutable(kCFAllocatorDefault, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks));
+        CFDictionarySetValue(attributes, kCVPixelBufferIOSurfacePropertiesKey, surfaceProperties);
+
+        CVPixelBufferRef rawPixelBuffer = nullptr;
+        if (CVPixelBufferCreate(kCFAllocatorDefault, width, height, *pixelFormatType, attributes, &rawPixelBuffer) != kCVReturnSuccess || !rawPixelBuffer)
+            return makeUnexpected("CVPixelBufferCreate failed"_s);
+        pixelBuffer = adoptCF(rawPixelBuffer);
+    }
 
     Ref contiguousData = sampleData->makeContiguous();
     if (!copyPlanarYUVToPixelBuffer(contiguousData->span(), pixelFormat, info.colorSpace().fullRange.value_or(false), pixelBuffer))
         return makeUnexpected("Invalid decoded video data"_s);
 
-    addImageBufferProperties(info, [&](CFStringRef key, CFTypeRef value) {
+    addImageBufferProperties(info, colorSpaceWithMissingPropertiesFromStandard(info.colorSpace()), [&](CFStringRef key, CFTypeRef value) {
         CVBufferSetAttachment(pixelBuffer.get(), key, value, kCVAttachmentMode_ShouldPropagate);
     });
+
+    return pixelBuffer;
+}
+
+// A CMSampleBuffer holds a single image buffer, so the block must hold exactly one frame.
+// The format description is always derived from the image buffer.
+static std::expected<RetainPtr<CMSampleBufferRef>, ASCIILiteral> decodedVideoToCMSampleBuffer(const MediaSamplesBlock& samples, const VideoInfo& info)
+{
+    auto pixelBufferOrError = createPixelBufferFromDecodedVideo(samples, info);
+    if (!pixelBufferOrError)
+        return makeUnexpected(pixelBufferOrError.error());
+    RetainPtr pixelBuffer = WTF::move(*pixelBufferOrError);
+
+    bool hasAlpha = pixelFormatHasAlpha(*info.pixelFormat());
+    auto& sample = samples.first();
 
     RetainPtr<CMFormatDescriptionRef> formatDescription;
     if (hasAlpha)
