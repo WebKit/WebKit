@@ -338,6 +338,8 @@ const WebDriverService::Command WebDriverService::s_commands[] = {
     { HTTPMethod::Get, "/session/$sessionId/element/$elementId/enabled", &WebDriverService::isElementEnabled },
     { HTTPMethod::Get, "/session/$sessionId/element/$elementId/computedrole", &WebDriverService::getComputedRole },
     { HTTPMethod::Get, "/session/$sessionId/element/$elementId/computedlabel", &WebDriverService::getComputedLabel },
+    { HTTPMethod::Get, "/session/$sessionId/element/$elementId/accessibilityproperties", &WebDriverService::getAccessibilityPropertiesForElement },
+    { HTTPMethod::Get, "/session/$sessionId/accessibility/node/$accessibilityNodeId/properties", &WebDriverService::getAccessibilityPropertiesForAccessibilityNode },
 
     { HTTPMethod::Post, "/session/$sessionId/element/$elementId/click", &WebDriverService::elementClick },
     { HTTPMethod::Post, "/session/$sessionId/element/$elementId/clear", &WebDriverService::elementClear },
@@ -2187,6 +2189,38 @@ void WebDriverService::getComputedRole(RefPtr<JSON::Object>&& parametersMoveIn, 
         return;
 
     m_session->getComputedRole(elementID.value(), WTF::move(completionHandler));
+}
+
+void WebDriverService::getAccessibilityPropertiesForElement(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
+{
+    const RefPtr parameters = WTF::move(parametersMoveIn);
+    // Get Accessibility Properties For Element
+    // https://github.com/w3c/webdriver/pull/1960
+    if (!findSessionOrCompleteWithError(*parameters, completionHandler))
+        return;
+
+    auto elementID = findElementOrCompleteWithError(*parameters, completionHandler);
+    if (!elementID)
+        return;
+
+    m_session->getAccessibilityPropertiesForElement(elementID.value(), WTF::move(completionHandler));
+}
+
+void WebDriverService::getAccessibilityPropertiesForAccessibilityNode(RefPtr<JSON::Object>&& parametersMoveIn, Function<void (CommandResult&&)>&& completionHandler)
+{
+    const RefPtr parameters = WTF::move(parametersMoveIn);
+    // Get Accessibility Properties For Accessibility Node
+    // https://github.com/w3c/webdriver/pull/1960
+    if (!findSessionOrCompleteWithError(*parameters, completionHandler))
+        return;
+
+    String accessibilityNodeID = parameters->getString("accessibilityNodeId"_s);
+    if (accessibilityNodeID.isEmpty()) {
+        completionHandler(CommandResult::fail(CommandResult::ErrorCode::NoSuchAccessibilityNode));
+        return;
+    }
+
+    m_session->getAccessibilityPropertiesForAccessibilityNode(accessibilityNodeID, WTF::move(completionHandler));
 }
 
 void WebDriverService::consumeUserActivation(RefPtr<JSON::Object>&& parameters, Function<void (CommandResult&&)>&& completionHandler)

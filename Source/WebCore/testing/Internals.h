@@ -1783,6 +1783,8 @@ public:
 
     String getComputedLabel(Element&) const;
     String getComputedRole(Element&) const;
+    String getAccessibilityPropertiesForElement(Element&) const;
+    String getAccessibilityPropertiesForAccessibilityNode(const String& accessibilityNodeID) const;
 
 
     struct PDFAnnotationRect {

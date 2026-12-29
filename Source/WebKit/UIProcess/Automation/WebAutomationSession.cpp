@@ -2939,6 +2939,42 @@ void WebAutomationSession::getComputedLabel(StringImpl* browsingContextHandle, S
     page->sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(frameID, Messages::WebAutomationSessionProxy::GetComputedLabel(page->webPageIDInProcessForFrame(frameID), frameID, nodeHandle), WTF::move(completionHandler));
 }
 
+void WebAutomationSession::getAccessibilityPropertiesForElement(StringImpl* browsingContextHandle, StringImpl* frameHandle, StringImpl* nodeHandle, CommandCallback<RefPtr<StringImpl>>&& callback)
+{
+    auto page = webPageProxyForHandle(browsingContextHandle);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
+
+    bool frameNotFound = false;
+    auto frameID = webFrameIDForHandle(frameHandle, frameNotFound);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(frameNotFound, WindowNotFound);
+
+    WTF::CompletionHandler<void(std::optional<String>&&, String&&)> completionHandler = [callback = WTF::move(callback)](std::optional<String>&& optionalError, String&& properties) mutable {
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF_SET(optionalError);
+
+        callback(properties.isNull() ? RefPtr<StringImpl> { emptyString().impl() } : properties.releaseImpl());
+    };
+
+    page->sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(frameID, Messages::WebAutomationSessionProxy::GetAccessibilityPropertiesForElement(page->webPageIDInProcessForFrame(frameID), frameID, nodeHandle), WTF::move(completionHandler));
+}
+
+void WebAutomationSession::getAccessibilityPropertiesForAccessibilityNode(StringImpl* browsingContextHandle, StringImpl* frameHandle, StringImpl* accessibilityNodeID, CommandCallback<RefPtr<StringImpl>>&& callback)
+{
+    auto page = webPageProxyForHandle(browsingContextHandle);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, WindowNotFound);
+
+    bool frameNotFound = false;
+    auto frameID = webFrameIDForHandle(frameHandle, frameNotFound);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(frameNotFound, WindowNotFound);
+
+    WTF::CompletionHandler<void(std::optional<String>&&, String&&)> completionHandler = [callback = WTF::move(callback)](std::optional<String>&& optionalError, String&& properties) mutable {
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF_SET(optionalError);
+
+        callback(properties.isNull() ? RefPtr<StringImpl> { emptyString().impl() } : properties.releaseImpl());
+    };
+
+    page->sendWithAsyncReplyToProcessContainingFrameWithoutDestinationIdentifier(frameID, Messages::WebAutomationSessionProxy::GetAccessibilityPropertiesForAccessibilityNode(page->webPageIDInProcessForFrame(frameID), frameID, accessibilityNodeID), WTF::move(completionHandler));
+}
+
 void WebAutomationSession::selectOptionElement(StringImpl* browsingContextHandle, StringImpl* frameHandle, StringImpl* nodeHandle, CommandCallback<void>&& callback)
 {
     auto page = webPageProxyForHandle(browsingContextHandle);

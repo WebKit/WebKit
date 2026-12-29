@@ -1,0 +1,6 @@
+
+PASS checkbox with missing aria-checked
+PASS checkbox with aria-checked true
+PASS checkbox with aria-checked false
+PASS checkbox with aria-checked mixed
+

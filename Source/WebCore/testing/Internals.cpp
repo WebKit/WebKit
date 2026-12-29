@@ -9494,6 +9494,38 @@ String Internals::getComputedRole(Element& element) const
     return axObject ? axObject->computedRoleString() : ""_s;
 }
 
+String Internals::getAccessibilityPropertiesForElement(Element& element) const
+{
+    updateLayoutAndStyleForAllFrames();
+
+    RefPtr axObject = axObjectForElement(element);
+    if (!axObject)
+        return { };
+    RefPtr properties = axObject->computedAccessibilityProperties();
+    return properties ? properties->toJSONString() : String();
+}
+
+String Internals::getAccessibilityPropertiesForAccessibilityNode(const String& accessibilityNodeID) const
+{
+    updateLayoutAndStyleForAllFrames();
+
+    RefPtr document = contextDocument();
+    if (!document)
+        return { };
+
+    WebCore::AXObjectCache::enableAccessibility();
+    CheckedPtr cache = document->axObjectCache();
+    if (!cache)
+        return { };
+
+    cache->performDeferredCacheUpdate(ForceLayout::No);
+    RefPtr axObject = cache->objectForAccessibilityNodeID(accessibilityNodeID);
+    if (!axObject)
+        return { };
+    RefPtr properties = axObject->computedAccessibilityProperties();
+    return properties ? properties->toJSONString() : String();
+}
+
 void Internals::setHistoryTotalStateObjectPayloadLimitOverride(uint32_t limit)
 {
     RefPtr window = contextDocument() ? contextDocument()->window() : nullptr;

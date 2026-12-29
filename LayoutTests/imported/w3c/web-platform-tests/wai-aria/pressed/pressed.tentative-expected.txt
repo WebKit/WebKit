@@ -1,0 +1,6 @@
+
+PASS button with missing aria-pressed
+PASS button with aria-pressed true
+PASS button with aria-pressed false
+PASS button with aria-pressed mixed
+

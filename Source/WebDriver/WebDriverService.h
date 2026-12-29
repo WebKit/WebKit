@@ -118,6 +118,8 @@ private:
     void getElementRect(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
     void isElementEnabled(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
     void getComputedRole(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
+    void getAccessibilityPropertiesForElement(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
+    void getAccessibilityPropertiesForAccessibilityNode(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
     void getComputedLabel(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
     void consumeUserActivation(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);
     void isElementDisplayed(RefPtr<JSON::Object>&&, Function<void (CommandResult&&)>&&);

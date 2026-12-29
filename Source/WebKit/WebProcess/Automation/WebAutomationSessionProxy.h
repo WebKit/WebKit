@@ -154,6 +154,8 @@ private:
     void frameViewportInLayoutViewport(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, CompletionHandler<void(std::optional<String>, std::optional<WebCore::FloatRect>)>&&);
     void getComputedRole(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, RefPtr<StringImpl>&& nodeHandle, CompletionHandler<void(std::optional<String>, std::optional<String>)>&&);
     void getComputedLabel(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, RefPtr<StringImpl>&& nodeHandle, CompletionHandler<void(std::optional<String>, std::optional<String>)>&&);
+    void getAccessibilityPropertiesForElement(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, RefPtr<StringImpl>&& nodeHandle, CompletionHandler<void(std::optional<String>, String)>&&);
+    void getAccessibilityPropertiesForAccessibilityNode(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, RefPtr<StringImpl>&& accessibilityNodeID, CompletionHandler<void(std::optional<String>, String)>&&);
     void consumeUserActivation(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, CompletionHandler<void(std::optional<String>, bool)>&&);
     void selectOptionElement(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, RefPtr<StringImpl>&& nodeHandle, CompletionHandler<void(std::optional<String>)>&&);
     void setFilesForInputFileUpload(WebCore::PageIdentifier, std::optional<WebCore::FrameIdentifier>, const String& nodeHandle, Vector<String>&& filenames, CompletionHandler<void(std::optional<String>)>&&);

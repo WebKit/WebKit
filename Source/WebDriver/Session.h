@@ -137,6 +137,8 @@ public:
     void getElementRect(const String& elementID, Function<void(CommandResult&&)>&&);
     void isElementEnabled(const String& elementID, Function<void(CommandResult&&)>&&);
     void getComputedRole(const String& elementID, Function<void(CommandResult&&)>&&);
+    void getAccessibilityPropertiesForElement(const String& elementID, Function<void(CommandResult&&)>&&);
+    void getAccessibilityPropertiesForAccessibilityNode(const String& accessibilityNodeID, Function<void(CommandResult&&)>&&);
     void getComputedLabel(const String& elementID, Function<void(CommandResult&&)>&&);
     void consumeUserActivation(Function<void(CommandResult&&)>&&);
     void isElementDisplayed(const String& elementID, Function<void(CommandResult&&)>&&);

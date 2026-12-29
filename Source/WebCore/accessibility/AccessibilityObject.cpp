@@ -133,6 +133,7 @@
 #include <numeric>
 #include <ranges>
 #include <wtf/Borrow.h>
+#include <wtf/JSONValues.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/MakeString.h>
@@ -396,6 +397,85 @@ String AccessibilityObject::computedLabel()
     if (text.size())
         return text[0].text;
     return { };
+}
+
+static String accessibilityNodeID(const AXCoreObject& object)
+{
+    return String::number(object.objectID().toUInt64());
+}
+
+static ASCIILiteral buttonStateString(AccessibilityButtonState state)
+{
+    switch (state) {
+    case AccessibilityButtonState::On:
+        return "true"_s;
+    case AccessibilityButtonState::Mixed:
+        return "mixed"_s;
+    case AccessibilityButtonState::Off:
+        break;
+    }
+    return "false"_s;
+}
+
+static bool supportsSelectedState(const AccessibilityObject& object)
+{
+    if (object.isTabItem() || object.canSetSelectedAttribute())
+        return true;
+
+    switch (object.role()) {
+    case AccessibilityRole::Cell:
+    case AccessibilityRole::ColumnHeader:
+    case AccessibilityRole::GridCell:
+    case AccessibilityRole::ListBoxOption:
+    case AccessibilityRole::Row:
+    case AccessibilityRole::RowHeader:
+    case AccessibilityRole::TreeItem:
+        return object.hasAttribute(aria_selectedAttr);
+    default:
+        return false;
+    }
+}
+
+RefPtr<JSON::Object> AccessibilityObject::computedAccessibilityProperties()
+{
+    if (isIgnored())
+        return nullptr;
+
+    Ref protectedThis { *this };
+
+    auto properties = JSON::Object::create();
+    properties->setString("accessibilityId"_s, accessibilityNodeID(*this).releaseImpl());
+    properties->setString("role"_s, computedRoleString().releaseImpl());
+    properties->setString("label"_s, computedLabel().releaseImpl());
+
+    if (RefPtr parent = parentObjectUnignored())
+        properties->setString("parent"_s, accessibilityNodeID(*parent).releaseImpl());
+    else
+        properties->setValue("parent"_s, JSON::Value::null());
+
+    auto children = JSON::Array::create();
+    for (const auto& child : unignoredChildren())
+        children->pushString(accessibilityNodeID(child.get()).releaseImpl());
+    properties->setArray("children"_s, WTF::move(children));
+
+    if (isToggleButton())
+        properties->setString("pressed"_s, buttonStateString(checkboxOrRadioValue()));
+    else if (supportsCheckedState())
+        properties->setString("checked"_s, buttonStateString(checkboxOrRadioValue()));
+
+    if (supportsSelectedState(*this))
+        properties->setString("selected"_s, isSelected() ? "true"_s : "false"_s);
+
+    if (supportsRequiredAttribute() && isRequired())
+        properties->setString("required"_s, "true"_s);
+
+    unsigned level = headingLevel();
+    if (!level)
+        level = hierarchicalLevel();
+    if (level)
+        properties->setString("level"_s, String::number(level).releaseImpl());
+
+    return properties;
 }
 
 // FIXME: We should unify all of the special cases for live regions, textUnderElement, title, description, etc. under one method, similar to computedLabel.

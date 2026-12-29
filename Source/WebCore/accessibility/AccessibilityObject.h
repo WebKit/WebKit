@@ -413,6 +413,8 @@ public:
     void accessibilityText(Vector<AccessibilityText>&) const override { };
     // A single method for getting a computed label for an AXObject. It condenses the nuances of accessibilityText. Used by Inspector.
     WEBCORE_EXPORT String computedLabel();
+    // The Core-AAM computed accessibility properties, used by WebDriver.
+    WEBCORE_EXPORT RefPtr<JSON::Object> computedAccessibilityProperties();
     // Used by aria live regions for the text spoken via announcements.
     String announcementText() const;
 
