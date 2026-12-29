@@ -1,0 +1,5 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>.root { display: flow-root; position: absolute; left: 10px; top: 10px; width: 40px; height: 100px; }</style>
+<div class=root id=resized><div style="height: stretch; margin: 5px 0; background: blue"></div></div>
+<div class=root style="left: 60px"><div id=resizedChild style="height: 50px; border-top: 1px solid green"><div style="height: stretch; margin: 5px 0; background: blue"></div></div></div>
+<script>document.body.offsetHeight; document.getElementById("resized").style.height = "150px"; document.getElementById("resizedChild").style.height = "80px";</script>

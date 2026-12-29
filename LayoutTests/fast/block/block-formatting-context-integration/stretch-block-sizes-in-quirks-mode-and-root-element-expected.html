@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<style>div { position: absolute; background: blue; }</style>
+<!-- In quirks mode, unlike percentages, stretch looks past no auto block size but the body's, which stretches to the viewport, also where the block size of the root element is not definite. An out-of-flow box with insets has a definite block size of its own, and the min and max block sizes of the body and the root element apply. A root element with a preferred aspect ratio fills at least the viewport. The last frame gets shorter. -->
+<div style="left: 8px; top: 8px; width: 234px; height: 124px; background: blue"></div>
+<div style="left: 268px; top: 23px; width: 234px; height: 94px; background: blue"></div>
+<div style="left: 528px; top: 8px; width: 234px; height: 7px; background: blue"></div>
+<div style="left: 10px; top: 160px; width: 230px; height: 120px; background: blue"></div>
+<div style="left: 268px; top: 158px; width: 234px; height: 2px; background: green"></div>
+<div style="left: 268px; top: 165px; width: 234px; height: 117px; background: blue"></div>
+<div style="left: 530px; top: 160px; width: 230px; height: 80px; background: blue"></div>
+<div style="left: 8px; top: 300px; width: 50px; height: 140px; background: blue"></div>
+<div style="left: 268px; top: 308px; width: 234px; height: 50px; background: blue"></div>
+<div style="left: 530px; top: 310px; width: 230px; height: 60px; background: blue"></div>
+<div style="left: 8px; top: 458px; width: 234px; height: 124px; background: blue"></div>
+<div style="left: 268px; top: 458px; width: 234px; height: 124px; background: blue"></div>
+<div style="left: 528px; top: 458px; width: 234px; height: 84px; background: blue"></div>

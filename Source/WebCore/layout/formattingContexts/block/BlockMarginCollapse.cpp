@@ -52,10 +52,13 @@ bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, const
     auto& minimumBlockSize = style->logicalMinHeight(writingMode);
     if (minimumBlockSize.isKnownPositive() || minimumBlockSize.isCalculated())
         return false;
+    auto& blockSize = style->logicalHeight(writingMode);
+    // Stretch is not a "zero or 'auto' computed 'height'" or a "zero computed 'min-height'" (CSS 2.2 §8.3.1), also where it resolves to zero or behaves as auto.
+    if (minimumBlockSize.isStretch() || blockSize.isStretch())
+        return false;
     // "For the purpose of margin collapsing, if the block axis is the ratio-dependent axis, it is not considered to have a computed block-size of auto." (css-sizing-4 §4.2.1)
     if (BlockFormattingUtils::isBlockAxisRatioDependent(box, constraints, writingMode))
         return false;
-    auto& blockSize = style->logicalHeight(writingMode);
     return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, constraints);
 }
 

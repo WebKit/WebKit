@@ -27,6 +27,7 @@
 #include "BlockQuirks.h"
 
 #include "BlockFormattingConstraints.h"
+#include "BlockFormattingUtils.h"
 #include "LayoutBoxGeometry.h"
 #include "RenderBox.h"
 #include "RenderElementStyleInlines.h"
@@ -56,13 +57,16 @@ LayoutUnit BlockQuirks::bodyFillingContentBoxBlockSize(const BoxGeometry& geomet
     return std::max(geometry.contentBoxHeight(), borderBoxBlockSize - geometry.verticalBorderAndPadding());
 }
 
-std::optional<LayoutUnit> BlockQuirks::contentBoxBlockSizeForPercentages(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints)
+std::optional<LayoutUnit> BlockQuirks::contentBoxBlockSizeForPercentages(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
 {
-    if (!box.isBody() && !box.isDocumentElementRenderer())
-        return constraints.contentBoxBlockSizeForPercentages();
-    return constraints.contentBoxBlockSizeForPercentages().transform([&](auto blockSize) {
-        return std::max(0_lu, blockSize - geometry.marginBefore() - geometry.marginAfter() - geometry.verticalBorderAndPadding());
-    });
+    auto blockSize = constraints.contentBoxBlockSizeForPercentages();
+    if (!blockSize || (!box.isBody() && !box.isDocumentElementRenderer()))
+        return blockSize;
+    auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
+    auto contentBoxBlockSize = std::max(0_lu, *blockSize - geometry.marginBefore() - geometry.marginAfter() - borderAndPaddingBlockSize);
+    if (!box.stretchesToViewport())
+        return contentBoxBlockSize;
+    return BlockFormattingUtils::borderBoxBlockSize(box, geometry, contentBoxBlockSize, constraints, writingMode) - borderAndPaddingBlockSize;
 }
 
 void QuirkContainerMargins::addNonZeroMargins(NonZeroMargins& nonZeroMargins, NonZeroMargins otherNonZeroMargins)

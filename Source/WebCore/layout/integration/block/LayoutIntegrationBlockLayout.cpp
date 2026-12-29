@@ -47,15 +47,22 @@ BlockLayout::BlockLayout(RenderBlockFlow& root)
 {
 }
 
+static bool isQuirksModeRootElement(const RenderBlockFlow& root)
+{
+    return root.isDocumentElementRenderer() && root.documentState().inQuirksMode() && !root.isFloatingOrOutOfFlowPositioned();
+}
+
 static std::optional<LayoutUnit> contentBoxBlockSize(const RenderBlockFlow& root)
 {
-    // "The html element fills the viewport quirk" (Quirks Mode Standard §3.6): like Blink, the root element is sized as if its content filled the viewport less its margins, and the body fills that.
-    if (root.isDocumentElementRenderer() && root.documentState().inQuirksMode() && !root.isFloatingOrOutOfFlowPositioned()) {
+    // Like Blink, the root element is sized as if its content filled the viewport less its margins, within its min and max block sizes, and the body fills that.
+    if (isQuirksModeRootElement(root)) {
         auto viewportFillingBlockSize = protect(root.view())->pageOrViewLogicalHeight() - root.marginBefore(root.writingMode()) - root.marginAfter(root.writingMode());
-        return root.contentBoxLogicalHeight(root.computeLogicalHeight(viewportFillingBlockSize, root.logicalTop()).extent);
+        return root.contentBoxLogicalHeight(root.constrainLogicalHeightByMinMax(root.computeLogicalHeight(viewportFillingBlockSize, root.logicalTop()).extent, { }));
     }
-    // What RenderBox::computePercentageLogicalHeight resolves the percentage block sizes of the root's children against.
-    return root.availableLogicalHeightForPercentageComputation();
+    // What RenderBox::computeSizingKeywordLogicalContentHeightUsingGeneric resolves the stretch block sizes of the root's children against (RenderBox::isBlockSizeResolvableForStretch), within the min and max block sizes of a body that fills the root element.
+    if (!root.hasDefiniteLogicalHeight() && !root.stretchesToViewport())
+        return { };
+    return root.availableLogicalHeight(AvailableLogicalHeightType::ExcludeMarginBorderPadding);
 }
 
 // "The percentage height calculation quirk" (Quirks Mode Standard §3.5): past the containing blocks with an auto block size, less the margins, border and padding of the body and the root element.
@@ -64,8 +71,12 @@ std::optional<LayoutUnit> BlockLayout::contentBoxBlockSizeForPercentages(const R
     // Percentages behave as auto in an auto-sized view, also past a root element that fills it.
     if (root.stretchesToViewport() && root.view().frameView().isAutoSizeEnabled())
         return { };
-    if (contentBoxBlockSize || !root.skipContainingBlockForPercentHeightCalculation(root, false))
+    // "The html element fills the viewport quirk" (Quirks Mode Standard §3.6) gives a definite block size. A body that fills the root element and is a root itself goes through the walk below, past the auto block sizes.
+    if (isQuirksModeRootElement(root))
         return contentBoxBlockSize;
+    // What RenderBox::computePercentageLogicalHeight resolves the percentage block sizes of the root's children against.
+    if (!root.skipContainingBlockForPercentHeightCalculation(root, false))
+        return root.availableLogicalHeightForPercentageComputation();
     auto isPerpendicular = [&](const RenderBlock& containingBlock) {
         return root.isHorizontalWritingMode() != containingBlock.isHorizontalWritingMode();
     };
@@ -104,7 +115,8 @@ static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBloc
     // (RenderBlockFlow::determineLogicalLeftPositionForChild).
     if (root.shouldPlaceVerticalScrollbarOnLeft() == root.writingMode().isLogicalLeftInlineStart())
         contentBoxInlineStart += std::min<LayoutUnit>(root.verticalScrollbarWidth(), std::max(0_lu, root.logicalWidth() - root.borderAndPaddingLogicalWidth()));
-    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages };
+    // The root is an independent formatting context, so a stretch block size in its content counts the margins.
+    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages, { .blockStart = false, .blockEnd = false } };
 }
 
 void BlockLayout::layout()

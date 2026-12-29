@@ -130,8 +130,12 @@ ConstraintsForBlockContent BlockFormattingContext::computeConstraintsForContent(
     auto contentBoxBlockSizeForPercentages = contentBoxBlockSize;
     // Quirks mode: "If element has a computed value of the height property that is not auto, then return element." (Quirks Mode Standard §3.5), so the percentage block sizes of its children look past an auto block size, also one that a preferred aspect ratio gives.
     if (box->documentState().inQuirksMode() && box->style().logicalHeight(writingMode).isAuto())
-        contentBoxBlockSizeForPercentages = BlockQuirks::contentBoxBlockSizeForPercentages(box, geometry, constraints);
-    return { { { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() }, geometry.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages };
+        contentBoxBlockSizeForPercentages = BlockQuirks::contentBoxBlockSizeForPercentages(box, geometry, constraints, writingMode);
+    // The body that fills the root element has a definite block size, the one its children's percentages resolve against.
+    if (box->stretchesToViewport())
+        contentBoxBlockSize = contentBoxBlockSizeForPercentages;
+    auto stretchFitZeroMargins = ConstraintsForBlockContent::StretchFitZeroMargins { .blockStart = !geometry.borderAndPaddingBefore(), .blockEnd = !geometry.borderAndPaddingAfter() };
+    return { { { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() }, geometry.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages, stretchFitZeroMargins };
 }
 
 void BlockFormattingContext::handleBlockContainerEnd(const RenderBlockFlow& box, BlockLayoutResult& result)
@@ -197,9 +201,11 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
     computeBlockSize(box, maxContentBlockSize, parent.constraintsForContent, geometry);
     // "The bottom margin of an in-flow block box with a 'height' of 'auto' and a 'min-height' of zero collapses with its last in-flow block-level child's bottom margin" (CSS 2.2 §8.3.1). Any min-height or max-height that changes the auto block size separates them as well.
     auto minimumOrMaximumBlockSizeSeparatesMargins = geometry.contentBoxHeight() != maxContentBlockSize;
-    // Quirks mode: unlike min-height, filling the parent does not separate them.
-    if (box->stretchesToViewport())
-        geometry.setContentBoxHeight(BlockQuirks::bodyFillingContentBoxBlockSize(geometry, collapsedBlockStartMargins, blockEndMarginCollapsesWithChildren ? m_marginCollapse.adjoiningMargins() : AdjoiningMargins { }, parent.constraintsForContent));
+    // Quirks mode: unlike min-height, filling the parent does not separate them. The body fills it within its min and max block sizes.
+    if (box->stretchesToViewport()) {
+        auto filledContentBoxBlockSize = BlockQuirks::bodyFillingContentBoxBlockSize(geometry, collapsedBlockStartMargins, blockEndMarginCollapsesWithChildren ? m_marginCollapse.adjoiningMargins() : AdjoiningMargins { }, parent.constraintsForContent);
+        geometry.setContentBoxHeight(BlockFormattingUtils::borderBoxBlockSize(box, geometry, filledContentBoxBlockSize, parent.constraintsForContent, writingMode) - geometry.verticalBorderAndPadding());
+    }
     auto blockEndMarginsAreQuirky = m_marginCollapse.addBlockEndMargin(boxState, blockEndMarginCollapsesWithChildren && !minimumOrMaximumBlockSizeSeparatesMargins);
     geometry.setTop(*boxState.borderBoxBlockStart - *parent.boxState.borderBoxBlockStart);
     result.boxes.append({

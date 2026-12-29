@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<style>div { position: absolute; width: 40px; }</style>
+<!-- Each box takes the block size of its containing block less its margins, but those that would collapse with the containing block, when it is definite, and the initial value otherwise. Stretch keeps the margins from collapsing through a box, like in render tree layout. In a root with a preferred aspect ratio, stretch takes its content box. The last root stays with render tree layout, which applies a max-content min block size to the percentage basis of a stretch box with what it laid out so far. -->
+<div style="left: 10px; top: 20px; height: 180px; background: blue"></div>
+<div style="left: 60px; top: 20px; height: 100px; background: blue"></div>
+<div style="left: 110px; top: 10px; height: 2px; background: green"></div>
+<div style="left: 110px; top: 22px; height: 90px; background: blue"></div>
+<div style="left: 160px; top: 20px; height: 93px; background: blue"></div>
+<div style="left: 210px; top: 14px; height: 92px; background: blue"></div>
+<div style="left: 260px; top: 14px; height: 92px; background: blue"></div>
+<div style="left: 310px; top: 10px; height: 16px; background: gray"></div>
+<div style="left: 310px; top: 13px; height: 13px; background: blue"></div>
+<div style="left: 360px; top: 10px; height: 9px; background: blue"></div>
+<div style="left: 410px; top: 10px; height: 19px; background: blue"></div>
+<div style="left: 460px; top: 30px; height: 160px; background: green"></div>
+<div style="left: 460px; top: 30px; height: 80px; background: blue"></div>
+<div style="left: 510px; top: 13px; height: 94px; background: blue"></div>
+<div style="left: 560px; top: 13px; height: 94px; background: blue"></div>
+<div style="left: 610px; top: 30px; height: 10px; background: blue"></div>
+<div style="left: 660px; top: 15px; height: 100px; background: blue"></div>
+<div style="left: 710px; top: 10px; height: 6px; background: green"></div>
+<div style="left: 710px; top: 16px; height: 194px; background: blue"></div>
+<div style="left: 10px; top: 330px; height: 100px; background: gray"></div>
+<div style="left: 10px; top: 330px; height: 2px; background: blue"></div>
+<div style="left: 60px; top: 330px; height: 6px; background: blue"></div>
+<div style="left: 110px; top: 330px; height: 5px; background: green"></div>
+<div style="left: 110px; top: 365px; height: 4px; background: blue"></div>
+<div style="left: 160px; top: 330px; height: 5px; background: green"></div>
+<div style="left: 160px; top: 365px; height: 4px; background: blue"></div>
+<div style="left: 210px; top: 330px; height: 8px; background: blue"></div>
+<div style="left: 210px; top: 347px; height: 3px; background: green"></div>
+<div style="left: 260px; top: 350px; height: 100px; background: blue"></div>
+<div style="left: 310px; top: 350px; height: 80px; background: blue"></div>
+<div style="left: 360px; top: 330px; height: 100px; background: blue"></div>
+<div style="left: 360px; top: 430px; height: 3px; background: green"></div>
+<div style="left: 410px; top: 330px; height: 11px; background: blue"></div>
+<div style="left: 460px; top: 330px; height: 225px; background: green"></div>
+<div style="left: 460px; top: 480px; height: 75px; background: blue"></div>
