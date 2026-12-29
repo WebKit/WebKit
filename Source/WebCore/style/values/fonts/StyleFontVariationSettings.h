@@ -39,8 +39,9 @@ struct FontVariationSettings {
     FontVariationSettings(WebCore::FontVariationSettings&& platform) : m_platform { WTF::move(platform) } { }
     FontVariationSettings(const WebCore::FontVariationSettings& platform) : m_platform { platform } { }
 
+    bool isNormal() const { return m_platform.isEmpty(); }
+
     const WebCore::FontVariationSettings& platform() const LIFETIME_BOUND { return m_platform; }
-    WebCore::FontVariationSettings takePlatform() { return WTF::move(m_platform); }
 
     bool operator==(const FontVariationSettings&) const = default;
 

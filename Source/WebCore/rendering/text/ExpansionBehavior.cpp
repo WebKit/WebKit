@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 Samuel Weinig <sam@webkit.org>
+ * Copyright (C) 2022-2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -23,37 +23,29 @@
  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#pragma once
+#include "config.h"
+#include "ExpansionBehavior.h"
 
-#include "StyleFontPalette.h"
-#include "StyleFontPaletteMix.h"
+#include <wtf/text/TextStream.h>
 
-namespace WebCore::Style {
+namespace WebCore {
 
-template<typename... F> decltype(auto) FontPalette::switchOn(NOESCAPE F&&... f) const
+WTF::TextStream& operator<<(WTF::TextStream& ts, ExpansionBehavior::Behavior behavior)
 {
-    auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
-    using ResultType = decltype(visitor(std::declval<CSS::Keyword::Normal>()));
-
-    return WTF::switchOn(m_platform,
-        [&](const WebCore::FontPalette::Keyword& keyword) -> ResultType {
-            switch (keyword) {
-            case WebCore::FontPalette::Keyword::Normal:
-                return visitor(CSS::Keyword::Normal { });
-            case WebCore::FontPalette::Keyword::Light:
-                return visitor(CSS::Keyword::Light { });
-            case WebCore::FontPalette::Keyword::Dark:
-                return visitor(CSS::Keyword::Dark { });
-            }
-            RELEASE_ASSERT_NOT_REACHED();
-        },
-        [&](const AtomString& ident) -> ResultType {
-            return visitor(CustomIdent { ident });
-        },
-        [&](const WebCore::FontPaletteMixFunction& mix) -> ResultType {
-            return visitor(fromPlatform(mix));
-        }
-    );
+    switch (behavior) {
+    case ExpansionBehavior::Behavior::Forbid: ts << "forbid"_s; break;
+    case ExpansionBehavior::Behavior::Allow: ts << "allow"_s; break;
+    case ExpansionBehavior::Behavior::Force: ts << "force"_s; break;
+    }
+    return ts;
 }
 
-} // namespace WebCore::Style
+WTF::TextStream& operator<<(WTF::TextStream& ts, ExpansionBehavior expansionBehavior)
+{
+    ts << expansionBehavior.left;
+    ts << ' ';
+    ts << expansionBehavior.right;
+    return ts;
+}
+
+} // namespace WebCore

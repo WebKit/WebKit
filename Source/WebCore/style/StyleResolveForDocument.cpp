@@ -88,7 +88,7 @@ UniqueRef<Style::ComputedStyle> resolveForDocument(const Document& document)
 
         FontCascadeDescription fontDescription;
         fontDescription.setComputedLocale(document.contentLanguage());
-        fontDescription.setOneFamily(WebCore::FontFamily { standardFamily, FontFamilyKind::Generic });
+        fontDescription.setFamilies({ standardFamily, FontFamilyKind::Generic });
         fontDescription.setShouldAllowUserInstalledFonts(settings.shouldAllowUserInstalledFonts() ? AllowUserInstalledFonts::Yes : AllowUserInstalledFonts::No);
 
         fontDescription.setKeywordSizeFromIdentifier(CSSValueID::Medium);

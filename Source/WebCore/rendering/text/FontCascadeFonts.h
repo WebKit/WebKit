@@ -25,6 +25,7 @@
 #include <WebCore/FontRanges.h>
 #include <WebCore/GlyphBuffer.h>
 #include <WebCore/GlyphPage.h>
+#include <WebCore/StyleFontVariantEmoji.h>
 #include <WebCore/TextMeasurementCache.h>
 #include <WebCore/TextRun.h>
 #include <wtf/BitSet.h>
@@ -208,7 +209,7 @@ private:
     explicit FontCascadeFonts(FontDescription&&);
     FontCascadeFonts(FontDescription&&, const FontPlatformData&);
 
-    static ResolvedEmojiPolicy resolveEmojiPolicy(FontVariantEmoji, char32_t);
+    static ResolvedEmojiPolicy resolveEmojiPolicy(Style::FontVariantEmoji, char32_t);
 
     GlyphData glyphDataForCharacter(char32_t, const FontCascadeDescription&, CSSFontSelector*, FontVariant, ResolvedEmojiPolicy);
     GlyphData glyphDataForSystemFallback(char32_t, const FontCascadeDescription&, CSSFontSelector*, FontVariant, ResolvedEmojiPolicy, bool systemFallbackShouldBeInvisible);
@@ -312,9 +313,9 @@ inline const Font& FontCascadeFonts::primaryFont(const FontCascadeDescription& d
         if (!m_cachedPrimaryFont)
             m_cachedPrimaryFont = realizeFallbackRangesAt(description, fontSelector, 0).rangeAt(0).font(ExternalResourceDownloadPolicy::Forbid);
 
-        auto fontSizeAdjust = m_fontDescription.fontSizeAdjust();
+        auto fontSizeAdjust = description.fontSizeAdjust();
         fontSizeAdjust.resolveFromFontIfNeeded(m_fontDescription.usedSize(), m_cachedPrimaryFont->fontMetrics());
-        m_fontDescription.setFontSizeAdjust(fontSizeAdjust);
+        m_fontDescription.setFontSizeAdjust(Style::toPlatform(fontSizeAdjust));
     }
     ASSERT(m_cachedPrimaryFont);
     return *m_cachedPrimaryFont;

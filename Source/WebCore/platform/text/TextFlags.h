@@ -34,15 +34,6 @@ class TextStream;
 
 namespace WebCore {
 
-enum class TextRenderingMode : uint8_t {
-    Auto,
-    OptimizeSpeed,
-    OptimizeLegibility,
-    GeometricPrecision
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, TextRenderingMode);
-
 enum class FontSmoothingMode : uint8_t {
     Auto,
     None,
@@ -57,107 +48,6 @@ enum class FontOrientation : bool {
     Vertical
 };
 
-enum class NonCJKGlyphOrientation : bool {
-    Mixed,
-    Upright
-};
-
-enum class DirectionalOverride : bool { No, Yes };
-
-struct ExpansionBehavior {
-    enum class Behavior : uint8_t {
-        Forbid,
-        Allow,
-        Force
-    };
-
-    ExpansionBehavior()
-        : left(Behavior::Forbid)
-        , right(Behavior::Allow)
-    {
-
-    }
-
-    ExpansionBehavior(Behavior left, Behavior right)
-        : left(left)
-        , right(right)
-    {
-    }
-
-    friend bool operator==(const ExpansionBehavior&, const ExpansionBehavior&) = default;
-
-    static ExpansionBehavior defaultBehavior()
-    {
-        return { };
-    }
-
-    static ExpansionBehavior allowRightOnly()
-    {
-        return { Behavior::Forbid, Behavior::Allow };
-    }
-
-    static ExpansionBehavior allowLeftOnly()
-    {
-        return { Behavior::Allow, Behavior::Forbid };
-    }
-
-    static ExpansionBehavior forceLeftOnly()
-    {
-        return { Behavior::Force, Behavior::Forbid };
-    }
-
-    static ExpansionBehavior forbidAll()
-    {
-        return { Behavior::Forbid, Behavior::Forbid };
-    }
-
-    static constexpr unsigned bitsOfKind = 2;
-    Behavior left : bitsOfKind;
-    Behavior right : bitsOfKind;
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, ExpansionBehavior::Behavior);
-WTF::TextStream& operator<<(WTF::TextStream&, ExpansionBehavior);
-
-enum class FontSynthesisLonghandValue : uint8_t {
-    None,
-    Auto,
-};
-
-enum class FontSynthesisStyleLonghandValue : uint8_t {
-    None,
-    Auto,
-    ObliqueOnly
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, FontSynthesisLonghandValue);
-WTF::TextStream& operator<<(WTF::TextStream&, FontSynthesisStyleLonghandValue);
-
-enum class FontVariantPosition : uint8_t { Normal, Subscript, Superscript };
-
-WTF::TextStream& operator<<(WTF::TextStream&, FontVariantPosition);
-
-enum class FontVariantCaps : uint8_t {
-    Normal,
-    Small,
-    AllSmall,
-    Petite,
-    AllPetite,
-    Unicase,
-    Titling
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, FontVariantCaps);
-
-enum class FontVariantEmoji : uint8_t {
-    Normal,
-    Text,
-    Emoji,
-    Unicode,
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, FontVariantEmoji);
-
 enum class FontWidthVariant : uint8_t {
     RegularWidth,
     HalfWidth,
@@ -169,21 +59,6 @@ enum class FontWidthVariant : uint8_t {
 const unsigned FontWidthVariantWidth = 2;
 
 static_assert(!(static_cast<unsigned>(FontWidthVariant::LastFontWidthVariant) >> FontWidthVariantWidth), "FontWidthVariantWidth is correct");
-
-enum class Kerning : uint8_t {
-    Auto,
-    Normal,
-    NoShift
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, Kerning);
-
-enum class FontOpticalSizing : bool {
-    None,
-    Auto
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, FontOpticalSizing);
 
 // https://www.microsoft.com/typography/otspec/fvar.htm#VAT
 enum class FontStyleAxis : uint8_t {

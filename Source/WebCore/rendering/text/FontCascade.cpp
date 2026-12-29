@@ -98,8 +98,10 @@ static FontCascadeDescription descriptionForPlatformData(const FontPlatformData&
     FontCascadeDescription description;
     description.setComputedSize(platformData.size());
     description.setUsedSize(platformData.size());
-    description.setIsItalic(platformData.hasItalicTrait());
-    description.setWeight(platformData.hasBoldTrait() ? boldWeightValue() : normalWeightValue());
+    if (platformData.hasItalicTrait())
+        description.setFontStyle(CSS::Keyword::Italic { });
+    if (platformData.hasBoldTrait())
+        description.setWeight(CSS::Keyword::Bold { });
     return description;
 }
 
@@ -467,7 +469,7 @@ bool FontCascade::canUseSimplifiedTextMeasuring(StringView text) const
 
 #if USE(FONT_VARIANT_VIA_FEATURES)
     auto fontVariantCaps = fontDescription().variantCaps();
-    if (fontVariantCaps == FontVariantCaps::Small || fontVariantCaps == FontVariantCaps::AllSmall || fontVariantCaps == FontVariantCaps::Petite || fontVariantCaps == FontVariantCaps::AllPetite)
+    if (fontVariantCaps == Style::FontVariantCaps::Small || fontVariantCaps == Style::FontVariantCaps::AllSmall || fontVariantCaps == Style::FontVariantCaps::Petite || fontVariantCaps == Style::FontVariantCaps::AllPetite)
         return false;
 #endif
 
@@ -627,8 +629,8 @@ bool FontCascade::primaryFontCanApplyTransforms() const
     return protect(primaryFont())->canApplyTransforms({
         .enableKerning = enableKerning(),
         .requiresShaping = requiresShaping(),
-        .synthesizesSmallCaps = fontDescription().variantCaps() != FontVariantCaps::Normal,
-        .emojiPresentation = fontDescription().variantEmoji() == FontVariantEmoji::Emoji,
+        .synthesizesSmallCaps = fontDescription().variantCaps() != Style::FontVariantCaps::Normal,
+        .emojiPresentation = fontDescription().variantEmoji() == Style::FontVariantEmoji::Emoji,
     });
 }
 
@@ -1016,7 +1018,7 @@ std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run, Tex
 
     std::optional<float> top;
     std::optional<float> bottom;
-    bool isSmallCaps = fontDescription().variantCaps() == FontVariantCaps::Small;
+    bool isSmallCaps = fontDescription().variantCaps() == Style::FontVariantCaps::Small;
     Ref primaryFont = this->primaryFont();
 
     char32_t character = 0;

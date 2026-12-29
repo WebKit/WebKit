@@ -216,15 +216,15 @@ private:
 
     bool advancedTextRenderingMode() const
     {
-        return m_fontDescription.textRenderingMode() != TextRenderingMode::OptimizeSpeed;
+        return m_fontDescription.textRenderingMode() != Style::TextRendering::OptimizeSpeed;
     }
 
     bool computeEnableKerning() const
     {
         auto kerning = m_fontDescription.kerning();
-        if (kerning == Kerning::Normal)
+        if (kerning == Style::FontKerning::Normal)
             return true;
-        if (kerning == Kerning::NoShift)
+        if (kerning == Style::FontKerning::NoShift)
             return false;
         return advancedTextRenderingMode();
     }

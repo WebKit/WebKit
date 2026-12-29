@@ -3313,6 +3313,7 @@ rendering/svg/legacy/SVGResourcesCache.cpp @header:RenderStyleGetters
 rendering/svg/legacy/SVGResourcesCycleSolver.cpp
 rendering/text/ClusterFontRuns.cpp
 rendering/text/ComplexTextBuilder.cpp
+rendering/text/ExpansionBehavior.cpp
 rendering/text/FontCascade.cpp
 rendering/text/FontCascadeCache.cpp
 rendering/text/FontCascadeDescription.cpp

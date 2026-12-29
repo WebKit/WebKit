@@ -64,8 +64,8 @@
 #include "StyleCalcSizeValue+Serialization.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
-#include "StyleFontPaletteInlines.h"
 #include "StyleExtractorState.h"
+#include "StyleFontPaletteMix.h"
 #include "StyleFontSizeFunctions.h"
 #include "StyleInterpolation.h"
 #include "StyleKeyword+CSSValueConversion.h"
@@ -3295,8 +3295,8 @@ inline void ExtractorCustom::extractFlexFlowShorthandSerialization(ExtractorStat
 inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& state)
 {
     auto& description = state.style->fontDescription();
-    auto fontWidth = fontWidthKeyword(description.width());
-    auto fontStyle = fontStyleKeyword(description.fontStyleSlope(), description.fontStyleAxis());
+    auto fontWidth = fontWidthKeyword(description.width().platform());
+    auto fontStyle = fontStyleKeyword(description.fontStyle().platformSlope(), description.fontStyle().platformAxis());
 
     auto propertiesResetByShorthandAreExpressible = [&] {
         // When we add font-language-override, also add code to check for non-expressible values for it here.
@@ -3305,10 +3305,10 @@ inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& st
             && fontWidth
             && fontStyle
             && description.fontSizeAdjust().isNone()
-            && description.kerning() == Kerning::Auto
-            && description.featureSettings().isEmpty()
+            && description.kerning() == FontKerning::Auto
+            && description.featureSettings().isNormal()
             && description.opticalSizing() == FontOpticalSizing::Auto
-            && description.variationSettings().isEmpty();
+            && description.variationSettings().isNormal();
     };
 
     auto computedFont = CSSFontValue::create();
@@ -3324,7 +3324,7 @@ inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& st
 
     if (description.variantCaps() == FontVariantCaps::Small)
         computedFont->variant = CSSKeywordValue::create(CSSValueID::SmallCaps);
-    if (float weight = description.weight(); weight != 400)
+    if (float weight = description.weight().platform(); weight != 400)
         computedFont->weight = CSSPrimitiveValue::create(weight);
     if (*fontWidth != CSSValueID::Normal)
         computedFont->width = CSSKeywordValue::create(*fontWidth);

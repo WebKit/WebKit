@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "TextFlags.h"
+#include "StyleFontVariantCaps.h"
 #include <optional>
 #include <wtf/ForbidHeapAllocation.h>
 #include <wtf/RefPtr.h>
@@ -57,7 +57,7 @@ private:
     bool needsSynthesis(const Font*, char32_t) const;
 
     const FontCascade& m_fontCascade;
-    const FontVariantCaps m_variantCaps;
+    const Style::FontVariantCaps m_variantCaps;
     RefPtr<const Font> m_selectedFont;
     RefPtr<const Font> m_fullSizeFont;
     RefPtr<const Font> m_smallFont;

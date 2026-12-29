@@ -32,6 +32,7 @@
 #include "FontTaggedSettings.h"
 #include "RenderStyleConstants.h"
 #include "Settings.h"
+#include "StyleFontVariantCaps.h"
 #include "TextFlags.h"
 #include "TrustedFonts.h"
 #include <memory>
@@ -54,7 +55,6 @@ class Document;
 class Font;
 class FontDescription;
 class FontFace;
-class FontPaletteValues;
 class MutableStyleProperties;
 class ScriptExecutionContext;
 class StyleProperties;
@@ -138,7 +138,7 @@ public:
 
     void load();
 
-    RefPtr<Font> font(const FontDescription&, ExternalResourceDownloadPolicy, const FontPaletteValues&, const FontFeatureSettings&);
+    RefPtr<Font> font(const FontDescription&, ExternalResourceDownloadPolicy, const FontFeatureSettings&);
 
     static void appendSources(CSSFontFace&, CSSValueList&, ScriptExecutionContext*, bool isInitiatingElementInUserAgentShadowTree);
 
@@ -162,7 +162,7 @@ public:
 
     void updateStyleIfNeeded();
 
-    bool supportsSVGVariantCaps(FontVariantCaps) const;
+    bool supportsSVGVariantCaps(Style::FontVariantCaps) const;
     void setErrorState();
 
 private:

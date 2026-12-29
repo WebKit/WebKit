@@ -76,7 +76,16 @@ struct TextSpacingTrim;
 struct WebkitLocale;
 struct Zoom;
 
+enum class FontKerning : uint8_t;
+enum class FontOpticalSizing : bool;
+enum class FontSynthesisSmallCaps : bool;
+enum class FontSynthesisStyle : uint8_t;
+enum class FontSynthesisWeight : bool;
+enum class FontVariantCaps : uint8_t;
+enum class FontVariantEmoji : uint8_t;
+enum class FontVariantPosition : uint8_t;
 enum class PositionTryFallbackTactic : uint8_t;
+enum class TextRendering : uint8_t;
 
 enum class ApplyValueType : uint8_t { Value, Initial, Inherit };
 
@@ -240,14 +249,14 @@ public:
     void setFontDescriptionFontSizeAdjust(FontSizeAdjust);
     void setFontDescriptionFontSmoothing(FontSmoothingMode);
     void setFontDescriptionFontStyle(FontStyle);
-    void setFontDescriptionFontSynthesisSmallCaps(FontSynthesisLonghandValue);
-    void setFontDescriptionFontSynthesisStyle(FontSynthesisStyleLonghandValue);
-    void setFontDescriptionFontSynthesisWeight(FontSynthesisLonghandValue);
-    void setFontDescriptionKerning(Kerning);
+    void setFontDescriptionFontSynthesisSmallCaps(FontSynthesisSmallCaps);
+    void setFontDescriptionFontSynthesisStyle(FontSynthesisStyle);
+    void setFontDescriptionFontSynthesisWeight(FontSynthesisWeight);
+    void setFontDescriptionKerning(FontKerning);
     void setFontDescriptionOpticalSizing(FontOpticalSizing);
     void setFontDescriptionLocale(WebkitLocale&&);
     void setFontDescriptionTextAutospace(TextAutospace);
-    void setFontDescriptionTextRenderingMode(TextRenderingMode);
+    void setFontDescriptionTextRenderingMode(TextRendering);
     void setFontDescriptionTextSpacingTrim(TextSpacingTrim);
     void setFontDescriptionVariantCaps(FontVariantCaps);
     void setFontDescriptionVariantEmoji(FontVariantEmoji);

@@ -45,9 +45,15 @@ static constexpr auto defaultMetric = FontSizeAdjust::Metric::ExHeight;
 
 std::optional<float> FontSizeAdjust::resolvedMetricValue(const Style::ComputedStyle& style) const
 {
-    if (m_platform.shouldResolveFromFont())
-        return m_platform.aspectValue(style.usedFontSize(), style.metricsOfPrimaryFont());
-    return m_platform.value;
+    if (shouldResolveFromFont())
+        return toPlatform(*this).aspectValue(style.usedFontSize(), style.metricsOfPrimaryFont());
+    return m_value;
+}
+
+void FontSizeAdjust::resolveFromFontIfNeeded(float computedSize, const FontMetrics& fontMetrics)
+{
+    if (shouldResolveFromFont())
+        m_value = toPlatform(*this).aspectValue(computedSize, fontMetrics);
 }
 
 // MARK: - Conversion
@@ -166,7 +172,15 @@ auto Blending<FontSizeAdjust>::blend(const FontSizeAdjust& a, const FontSizeAdju
 
 TextStream& operator<<(TextStream& ts, const FontSizeAdjust& value)
 {
-    return ts << value.platform();
+    if (value.isNone())
+        return ts << "none"_s;
+
+    if (value.metric() != defaultMetric)
+        ts << nameLiteralForSerialization(toCSSValueID(value.metric())) << ' ';
+
+    if (value.isFromFont())
+        return ts << "from-font"_s;
+    return ts << *value.metricValue();
 }
 
 } // namespace WebCore::Style

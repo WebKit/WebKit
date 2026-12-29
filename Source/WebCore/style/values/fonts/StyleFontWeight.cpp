@@ -37,6 +37,28 @@
 
 namespace WebCore::Style {
 
+FontWeight FontWeight::bolder() const
+{
+    if (m_platform < FontSelectionValue(350))
+        return FontSelectionValue(400);
+    if (m_platform < FontSelectionValue(550))
+        return FontSelectionValue(700);
+    if (m_platform < FontSelectionValue(900))
+        return FontSelectionValue(900);
+    return *this;
+}
+
+FontWeight FontWeight::lighter() const
+{
+    if (m_platform < FontSelectionValue(100))
+        return *this;
+    if (m_platform < FontSelectionValue(550))
+        return FontSelectionValue(100);
+    if (m_platform < FontSelectionValue(750))
+        return FontSelectionValue(400);
+    return FontSelectionValue(700);
+}
+
 // MARK: - Conversion
 
 auto CSSValueConversion<FontWeight>::operator()(BuilderState& state, const CSSValue& value) -> FontWeight
@@ -49,9 +71,9 @@ auto CSSValueConversion<FontWeight>::operator()(BuilderState& state, const CSSVa
         case CSSValueID::Bold:
             return CSS::Keyword::Bold { };
         case CSSValueID::Bolder:
-            return FontCascadeDescription::bolderWeight(state.parentStyle().fontDescription().weight());
+            return state.parentStyle().fontDescription().weight().bolder();
         case CSSValueID::Lighter:
-            return FontCascadeDescription::lighterWeight(state.parentStyle().fontDescription().weight());
+            return state.parentStyle().fontDescription().weight().lighter();
         default:
             if (CSSPropertyParserHelpers::isSystemFontShorthand(valueID))
                 return SystemFontDatabase::singleton().systemFontShorthandWeight(CSSPropertyParserHelpers::lowerFontShorthand(valueID));

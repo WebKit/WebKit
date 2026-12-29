@@ -202,7 +202,7 @@ void FormControlPainter::paintListBoxItemForeground(const RenderListBox& listBox
 
     if (item.kind == RenderListBox::Item::Kind::GroupLabel) {
         auto description = itemFont.fontDescription();
-        description.setWeight(description.bolderWeight());
+        description.setWeight(description.weight().bolder());
         itemFont = FontCascade(WTF::move(description), itemFont);
         itemFont.update(protect(protect(listBox.document())->fontSelector()).ptr());
     }

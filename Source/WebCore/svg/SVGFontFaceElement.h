@@ -25,7 +25,9 @@
 
 namespace WebCore {
 
+namespace Style {
 enum class FontVariantCaps : uint8_t;
+}
 
 class SVGFontElement;
 class StyleRuleFontFace;
@@ -49,7 +51,7 @@ public:
     int descent() const;
     String fontFamily() const;
 
-    bool supportsVariantCaps(FontVariantCaps) const;
+    bool supportsVariantCaps(Style::FontVariantCaps) const;
 
     NODELETE SVGFontElement* associatedFontElement() const;
     void rebuildFontFace();

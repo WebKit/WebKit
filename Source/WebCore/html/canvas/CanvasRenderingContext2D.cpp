@@ -365,7 +365,7 @@ auto CanvasRenderingContext2D::fontProxy() -> const FontProxy*
 
     if (!protect(state().font)->realized())
         setFontWithoutUpdatingStyle(state().unparsedFont);
-    else if (state().lang == "inherit"_s && protect(state().font)->fontDescription().computedLocale() != inheritedLanguage()) {
+    else if (state().lang == "inherit"_s && protect(state().font)->fontDescription().computedLocale().platform() != inheritedLanguage()) {
         realizeSaves();
         protect(modifiableState().font)->update([language = effectiveLanguage()](FontCascadeDescription& description) {
             description.setComputedLocale(language);

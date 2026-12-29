@@ -26,21 +26,9 @@
 #include "config.h"
 #include "TextFlags.h"
 
-#include "TextSpacing.h"
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
-
-WTF::TextStream& operator<<(WTF::TextStream& ts, TextRenderingMode mode)
-{
-    switch (mode) {
-    case TextRenderingMode::Auto: ts << "auto"_s; break;
-    case TextRenderingMode::OptimizeSpeed: ts << "optimize-speed"_s; break;
-    case TextRenderingMode::OptimizeLegibility: ts << "optimize-legibility"_s; break;
-    case TextRenderingMode::GeometricPrecision: ts << "geometric-precision"_s; break;
-    }
-    return ts;
-}
 
 WTF::TextStream& operator<<(TextStream& ts, FontSmoothingMode mode)
 {
@@ -49,97 +37,6 @@ WTF::TextStream& operator<<(TextStream& ts, FontSmoothingMode mode)
     case FontSmoothingMode::None: ts << "none"_s; break;
     case FontSmoothingMode::Antialiased: ts << "antialiased"_s; break;
     case FontSmoothingMode::SubpixelAntialiased: ts << "subpixel-antialiased"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, ExpansionBehavior::Behavior behavior)
-{
-    switch (behavior) {
-    case ExpansionBehavior::Behavior::Forbid: ts << "forbid"_s; break;
-    case ExpansionBehavior::Behavior::Allow: ts << "allow"_s; break;
-    case ExpansionBehavior::Behavior::Force: ts << "force"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, ExpansionBehavior expansionBehavior)
-{
-    ts << expansionBehavior.left;
-    ts << ' ';
-    ts << expansionBehavior.right;
-    return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, Kerning kerning)
-{
-    switch (kerning) {
-    case Kerning::Auto: ts << "auto"_s; break;
-    case Kerning::Normal: ts << "normal"_s; break;
-    case Kerning::NoShift: ts << "no-shift"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, FontOpticalSizing opticalSizing)
-{
-    switch (opticalSizing) {
-    case FontOpticalSizing::Auto: ts << "auto"_s; break;
-    case FontOpticalSizing::None: ts << "none"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(WTF::TextStream& ts, FontSynthesisLonghandValue value)
-{
-    switch (value) {
-    case FontSynthesisLonghandValue::None: ts << "none"_s; break;
-    case FontSynthesisLonghandValue::Auto: ts << "auto"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(WTF::TextStream& ts, FontSynthesisStyleLonghandValue value)
-{
-    switch (value) {
-    case FontSynthesisStyleLonghandValue::None: ts << "none"_s; break;
-    case FontSynthesisStyleLonghandValue::Auto: ts << "auto"_s; break;
-    case FontSynthesisStyleLonghandValue::ObliqueOnly: ts << "oblique-only"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, FontVariantPosition position)
-{
-    switch (position) {
-    case FontVariantPosition::Normal: ts << "normal"_s; break;
-    case FontVariantPosition::Subscript: ts << "subscript"_s; break;
-    case FontVariantPosition::Superscript: ts << "superscript"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, FontVariantCaps caps)
-{
-    switch (caps) {
-    case FontVariantCaps::Normal: ts << "normal"_s; break;
-    case FontVariantCaps::Small: ts << "small"_s; break;
-    case FontVariantCaps::AllSmall: ts << "all-small"_s; break;
-    case FontVariantCaps::Petite: ts << "petite"_s; break;
-    case FontVariantCaps::AllPetite: ts << "all-petite"_s; break;
-    case FontVariantCaps::Unicase: ts << "unicase"_s; break;
-    case FontVariantCaps::Titling: ts << "titling"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(WTF::TextStream& ts, FontVariantEmoji emoji)
-{
-    switch (emoji) {
-    case FontVariantEmoji::Normal: ts << "normal"_s; break;
-    case FontVariantEmoji::Text: ts << "text"_s; break;
-    case FontVariantEmoji::Emoji: ts << "emoji"_s; break;
-    case FontVariantEmoji::Unicode: ts << "unicode"_s; break;
     }
     return ts;
 }

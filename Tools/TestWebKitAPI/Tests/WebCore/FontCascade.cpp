@@ -418,7 +418,7 @@ TEST(FontCascadeTest, CachedWidthsDependOnRunSpacing)
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
     description.setUsedSize(20);
-    description.setTextAutospace(TextAutospace { TextAutospace::Type::Normal });
+    description.setTextAutospace(CSS::Keyword::Normal { });
     FontCascade fontCascade(WTF::move(description));
     fontCascade.update();
 
@@ -486,7 +486,7 @@ TEST(FontCascadeTest, AnalyzedTextHasTheSameWidth)
 
 TEST(FontCascadeTest, AnalyzeText)
 {
-    auto createFontCascade = [](FontVariantCaps caps = FontVariantCaps::Normal) {
+    auto createFontCascade = [](WebCore::Style::FontVariantCaps caps = WebCore::Style::FontVariantCaps::Normal) {
         FontCascadeDescription description;
         description.setOneFamily("Times"_s);
         description.setUsedSize(16);
@@ -513,7 +513,7 @@ TEST(FontCascadeTest, AnalyzeText)
     fontCascade.setWordSpacing(1);
     expectSameWidth(fontCascade);
     EXPECT_FALSE(fontCascade.widthsDependOnlyOnTextAndFonts(fontCascade.analyze("fox"_s)));
-    expectSameWidth(createFontCascade(FontVariantCaps::Small));
+    expectSameWidth(createFontCascade(WebCore::Style::FontVariantCaps::Small));
 }
 
 TEST(FontCascadeTest, AnalyzeTextExcludingFontSpecificChecks)
