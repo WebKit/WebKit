@@ -207,7 +207,7 @@ private:
     static constexpr uintptr_t s_maskIsBytecodeIndexInvalid = 2;
 
     struct OutOfLineCodeOrigin {
-        WTF_MAKE_TZONE_ALLOCATED(OutOfLineCodeOrigin);
+        WTF_MAKE_TZONE_ALLOCATED_EXPORT(OutOfLineCodeOrigin, JS_EXPORT_PRIVATE);
     public:
         InlineCallFrame* inlineCallFrame;
         BytecodeIndex bytecodeIndex;

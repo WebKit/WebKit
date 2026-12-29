@@ -68,11 +68,13 @@ public:
 
 class DeltaCompresseionReader {
 public:
-    DeltaCompresseionReader(uint8_t* buffer, size_t size)
+    DeltaCompresseionReader(uint8_t* buffer, size_t size, size_t offset = 0)
         : m_buffer(buffer)
         , m_size(size)
-        , m_offset(0)
+        , m_offset(offset)
     { }
+
+    size_t offset() const { return m_offset; }
 
     template <typename T>
     NODELETE T read()
@@ -216,6 +218,10 @@ PCToCodeOriginMap::PCToCodeOriginMap(PCToCodeOriginMapBuilder&& builder, LinkBuf
             codeOriginCompressor.write<uintptr_t>(std::bit_cast<uintptr_t>(codeOrigin.inlineCallFrame()));
     };
 
+    size_t checkpointCount = builder.m_codeRanges.size() > 1 ? (builder.m_codeRanges.size() - 2) / checkpointInterval : 0;
+    m_checkpoints = FixedVector<Checkpoint>(checkpointCount);
+    size_t checkpointIndex = 0;
+
     m_pcRangeStart = linkBuffer.locationOf<NoPtrTag>(builder.m_codeRanges.first().start).dataLocation<uintptr_t>();
     m_pcRangeEnd = linkBuffer.locationOf<NoPtrTag>(builder.m_codeRanges.last().end).dataLocation<uintptr_t>();
     m_pcRangeEnd -= 1;
@@ -233,7 +239,18 @@ PCToCodeOriginMap::PCToCodeOriginMap(PCToCodeOriginMapBuilder&& builder, LinkBuf
 
         buildPCTable(start);
         buildCodeOriginTable(codeRange.codeOrigin);
+
+        if (i && i < builder.m_codeRanges.size() - 1 && !(i % checkpointInterval)) {
+            m_checkpoints[checkpointIndex++] = Checkpoint {
+                static_cast<uint32_t>(std::bit_cast<uintptr_t>(start) - m_pcRangeStart),
+                static_cast<uint32_t>(pcCompressor.m_offset),
+                static_cast<uint32_t>(codeOriginCompressor.m_offset),
+                BytecodeIndex(codeRange.codeOrigin.bytecodeIndex().offset()),
+                codeRange.codeOrigin.inlineCallFrame(),
+            };
+        }
     }
+    ASSERT(checkpointIndex == m_checkpoints.size());
 
     m_compressedPCBufferSize = pcCompressor.m_offset;
     m_compressedPCs = static_cast<uint8_t*>(fastRealloc(pcCompressor.m_buffer, m_compressedPCBufferSize));
@@ -257,6 +274,7 @@ double PCToCodeOriginMap::memorySize()
     double size = 0;
     size += m_compressedPCBufferSize;
     size += m_compressedCodeOriginsSize;
+    size += m_checkpoints.size() * sizeof(Checkpoint);
     return size;
 }
 
@@ -269,9 +287,24 @@ std::optional<CodeOrigin> PCToCodeOriginMap::findPC(void* pc) const
     uintptr_t currentPC = 0;
     BytecodeIndex currentBytecodeIndex = BytecodeIndex(0);
     InlineCallFrame* currentInlineCallFrame = nullptr;
+    size_t pcReaderOffset = 0;
+    size_t codeOriginReaderOffset = 0;
 
-    DeltaCompresseionReader pcReader(m_compressedPCs, m_compressedPCBufferSize);
-    DeltaCompresseionReader codeOriginReader(m_compressedCodeOrigins, m_compressedCodeOriginsSize);
+    uint32_t pcOffset = static_cast<uint32_t>(pcAsInt - m_pcRangeStart);
+    auto* checkpoint = std::upper_bound(m_checkpoints.begin(), m_checkpoints.end(), pcOffset, [](uint32_t value, const Checkpoint& checkpoint) {
+        return value < checkpoint.pcOffset;
+    });
+    if (checkpoint != m_checkpoints.begin()) {
+        --checkpoint;
+        currentPC = m_pcRangeStart + checkpoint->pcOffset;
+        currentBytecodeIndex = checkpoint->bytecodeIndex;
+        currentInlineCallFrame = checkpoint->inlineCallFrame;
+        pcReaderOffset = checkpoint->compressedPCOffset;
+        codeOriginReaderOffset = checkpoint->compressedCodeOriginOffset;
+    }
+
+    DeltaCompresseionReader pcReader(m_compressedPCs, m_compressedPCBufferSize, pcReaderOffset);
+    DeltaCompresseionReader codeOriginReader(m_compressedCodeOrigins, m_compressedCodeOriginsSize, codeOriginReaderOffset);
     while (true) {
         uintptr_t previousPC = currentPC;
         {

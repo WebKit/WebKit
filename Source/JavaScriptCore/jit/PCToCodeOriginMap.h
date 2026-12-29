@@ -34,6 +34,7 @@
 #include <JavaScriptCore/MacroAssembler.h>
 #include <JavaScriptCore/VM.h>
 #include <JavaScriptCore/WasmOpcodeOrigin.h>
+#include <wtf/FixedVector.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/ValidatedReinterpretCast.h>
 #include <wtf/Vector.h>
@@ -100,7 +101,7 @@ public:
     bool didBuildMapping() const { return m_shouldBuildMapping; }
 
 private:
-    void appendItemSlow(MacroAssembler::Label, const CodeOrigin&);
+    JS_EXPORT_PRIVATE void appendItemSlow(MacroAssembler::Label, const CodeOrigin&);
 
     struct CodeRange {
         MacroAssembler::Label start;
@@ -117,14 +118,25 @@ class PCToCodeOriginMap {
     WTF_MAKE_TZONE_ALLOCATED(PCToCodeOriginMap);
     WTF_MAKE_NONCOPYABLE(PCToCodeOriginMap);
 public:
-    PCToCodeOriginMap(PCToCodeOriginMapBuilder&&, LinkBuffer&);
-    ~PCToCodeOriginMap();
+    JS_EXPORT_PRIVATE PCToCodeOriginMap(PCToCodeOriginMapBuilder&&, LinkBuffer&);
+    JS_EXPORT_PRIVATE ~PCToCodeOriginMap();
 
-    std::optional<CodeOrigin> findPC(void* pc) const;
+    JS_EXPORT_PRIVATE std::optional<CodeOrigin> findPC(void* pc) const;
 
-    NODELETE double memorySize();
+    NODELETE JS_EXPORT_PRIVATE double memorySize();
 
 private:
+    // Decoding state after a given entry, so lookups decode at most checkpointInterval entries.
+    struct Checkpoint {
+        uint32_t pcOffset;
+        uint32_t compressedPCOffset;
+        uint32_t compressedCodeOriginOffset;
+        BytecodeIndex bytecodeIndex;
+        InlineCallFrame* inlineCallFrame;
+    };
+    static constexpr unsigned checkpointInterval = 32;
+
+    FixedVector<Checkpoint> m_checkpoints;
     size_t m_compressedPCBufferSize;
     size_t m_compressedCodeOriginsSize;
     uint8_t* m_compressedPCs;
