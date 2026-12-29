@@ -26,18 +26,40 @@ import os
 import shutil
 import stat
 import sys
+import time
 import zipfile
 
 FILE_MODE = 0o644
 DIRECTORY_MODE = 0o755
+# ZipFile.extract() creates files with mode 0o666 and directories with mode 0o777, masked by the umask.
+EXTRACT_UMASK = 0o022
 MAX_UNCOMPRESSED_SIZE = 7 * 1024 * 1024 * 1024
 MAX_ENTRIES = 250000
 MAX_NAME_LENGTH = 1024
 MAX_DEPTH = 64
+PROGRESS_INTERVAL = 60
 
 
 class UnsafeArchive(Exception):
     pass
+
+
+class ProgressReporter(object):
+    # The buildmaster kills commands that produce no output for 300 seconds. Extracting tens of thousands of files
+    # onto a network file system can take longer than that, so print a line periodically to show we're still working.
+    def __init__(self, stream=sys.stdout, interval=PROGRESS_INTERVAL, clock=time.monotonic):
+        self.stream = stream
+        self.interval = interval
+        self.clock = clock
+        self.last_report = clock()
+
+    def __call__(self, message):
+        now = self.clock()
+        if now - self.last_report < self.interval:
+            return
+        self.last_report = now
+        self.stream.write(f'{message}\n')
+        self.stream.flush()
 
 
 def entry_components(name):
@@ -105,10 +127,11 @@ def validate(infos, max_size, max_entries):
         check_entry_count()
 
 
-def set_permissions(destination):
-    # ZipFile.extractall() doesn't restore permissions from the archive, so permissions depend on the umask.
-    # Set them explicitly so results are always readable, but never writable or executable by others.
+def set_permissions(destination, progress=None):
+    # Entries that already existed in the destination keep their modes when overwritten, so set them explicitly
+    # so results are always readable, but never writable or executable by others.
     os.chmod(destination, DIRECTORY_MODE)
+    count = 0
     for root, directories, files in os.walk(destination):
         for name in directories + files:
             path = os.path.join(root, name)
@@ -119,6 +142,9 @@ def set_permissions(destination):
                 os.chmod(path, FILE_MODE)
             else:
                 raise UnsafeArchive(f'{path!r} is not a regular file or directory')
+            count += 1
+            if progress:
+                progress(f'Set permissions on {count} entries')
 
 
 def existing_entries(destination):
@@ -157,25 +183,38 @@ def remove_created(destination, existing):
                 pass
 
 
-def extract(archive_path, destination, max_size=MAX_UNCOMPRESSED_SIZE, max_entries=MAX_ENTRIES):
+def extract(archive_path, destination, max_size=MAX_UNCOMPRESSED_SIZE, max_entries=MAX_ENTRIES, progress=None):
     with zipfile.ZipFile(archive_path) as archive:
-        validate(archive.infolist(), max_size, max_entries)
+        infos = archive.infolist()
+        validate(infos, max_size, max_entries)
 
-        # None means we created the destination, so everything in it is ours to remove on failure.
-        existing = None
-        if os.path.lexists(destination):
-            existing = existing_entries(destination)
-        else:
-            parent = os.path.dirname(destination)
-            if parent:
-                os.makedirs(parent, DIRECTORY_MODE, exist_ok=True)
-            os.mkdir(destination, DIRECTORY_MODE)
+        # ZipFile.extract() doesn't restore permissions from the archive, so permissions depend on the umask. Set
+        # one that creates everything with FILE_MODE or DIRECTORY_MODE, rather than walking the tree afterwards to
+        # change them, which doubles the time it takes to extract onto a network file system.
+        old_umask = os.umask(EXTRACT_UMASK)
         try:
-            archive.extractall(destination)
-            set_permissions(destination)
-        except BaseException:
-            remove_created(destination, existing)
-            raise
+            # None means we created the destination, so everything in it is ours to remove on failure.
+            existing = None
+            if os.path.lexists(destination):
+                existing = existing_entries(destination)
+            else:
+                parent = os.path.dirname(destination)
+                if parent:
+                    os.makedirs(parent, DIRECTORY_MODE, exist_ok=True)
+                os.mkdir(destination, DIRECTORY_MODE)
+            try:
+                # Equivalent to ZipFile.extractall(), one entry at a time so progress can be reported.
+                for count, info in enumerate(infos, 1):
+                    archive.extract(info, destination)
+                    if progress:
+                        progress(f'Extracted {count} of {len(infos)} entries')
+                if existing is not None:
+                    set_permissions(destination, progress)
+            except BaseException:
+                remove_created(destination, existing)
+                raise
+        finally:
+            os.umask(old_umask)
 
 
 def main(argv=None):
@@ -185,7 +224,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        extract(args.archive, args.destination)
+        extract(args.archive, args.destination, progress=ProgressReporter())
     except Exception as e:
         sys.stderr.write(f'Failed to extract {args.archive}: {e}\n')
         return 1

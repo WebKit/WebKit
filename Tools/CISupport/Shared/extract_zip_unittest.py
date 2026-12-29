@@ -22,6 +22,7 @@
 
 import importlib.machinery
 import importlib.util
+import io
 import os
 import shutil
 import stat
@@ -29,6 +30,7 @@ import struct
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 
 SCRIPT_PATH = os.path.join(os.path.dirname(__file__), 'extract-zip')
 SPEC = importlib.util.spec_from_file_location(
@@ -40,6 +42,7 @@ extract_zip = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(extract_zip)
 
 UnsafeArchive = extract_zip.UnsafeArchive
+ProgressReporter = extract_zip.ProgressReporter
 entry_components = extract_zip.entry_components
 extract = extract_zip.extract
 main = extract_zip.main
@@ -327,3 +330,82 @@ class TestExtract(unittest.TestCase):
         self.assertEqual(main([self.path('bad.zip'), self.destination]), 1)
         self.assertEqual(main([self.path('missing.zip'), self.destination]), 1)
         self.assertFalse(os.path.lexists(self.destination))
+
+    def test_reports_progress(self):
+        with self.archive() as archive:
+            add_file(archive, 'results.html')
+            add_file(archive, 'dir/full_results.json')
+        messages = []
+        extract(self.path(), self.destination, progress=messages.append)
+        self.assertEqual(messages, [
+            'Extracted 1 of 2 entries',
+            'Extracted 2 of 2 entries',
+        ])
+
+    def test_new_destination_skips_setting_permissions(self):
+        with self.archive() as archive:
+            add_file(archive, 'dir/results.html', mode=0o600)
+        with patch.object(extract_zip, 'set_permissions') as set_permissions:
+            extract(self.path(), self.destination)
+        set_permissions.assert_not_called()
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(self.destination, 'dir')).st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(self.destination, 'dir', 'results.html')).st_mode), 0o644)
+
+    def test_existing_entries_get_permissions(self):
+        os.makedirs(os.path.join(self.destination, 'private-dir'))
+        os.chmod(os.path.join(self.destination, 'private-dir'), 0o700)
+        existing_file = os.path.join(self.destination, 'unexpected_results.json')
+        with open(existing_file, 'w') as f:
+            f.write('existing')
+        os.chmod(existing_file, 0o600)
+        with self.archive() as archive:
+            add_file(archive, 'unexpected_results.json', b'overwritten')
+            add_file(archive, 'private-dir/new.txt')
+        messages = []
+        extract(self.path(), self.destination, progress=messages.append)
+        self.assertEqual(stat.S_IMODE(os.stat(existing_file).st_mode), 0o644)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(self.destination, 'private-dir')).st_mode), 0o755)
+        self.assertEqual(stat.S_IMODE(os.stat(os.path.join(self.destination, 'private-dir', 'new.txt')).st_mode), 0o644)
+        self.assertIn('Set permissions on 3 entries', messages)
+
+    def test_restores_umask(self):
+        with self.archive() as archive:
+            add_file(archive, 'results.html')
+        with self.archive('corrupt.zip') as archive:
+            add_file(archive, 'corrupt.txt', b'A' * 1000)
+        with open(self.path('corrupt.zip'), 'r+b') as f:
+            data = f.read()
+            f.seek(data.index(b'A' * 1000))
+            f.write(b'B')
+        old_umask = os.umask(0o077)
+        try:
+            extract(self.path(), self.destination)
+            self.assertEqual(os.umask(0o077), 0o077)
+            with self.assertRaises(zipfile.BadZipFile):
+                extract(self.path('corrupt.zip'), os.path.join(self.root, 'other'))
+            self.assertEqual(os.umask(0o077), 0o077)
+        finally:
+            os.umask(old_umask)
+
+    def test_main_reports_progress(self):
+        with self.archive() as archive:
+            add_file(archive, 'results.html')
+        stdout = io.StringIO()
+        with patch.object(extract_zip, 'ProgressReporter', lambda: ProgressReporter(stream=stdout, interval=0)):
+            self.assertEqual(main([self.path(), self.destination]), 0)
+        self.assertIn('Extracted 1 of 1 entries\n', stdout.getvalue())
+
+
+class TestProgressReporter(unittest.TestCase):
+    def test_throttles_to_interval(self):
+        now = [0]
+        stream = io.StringIO()
+        reporter = ProgressReporter(stream=stream, interval=60, clock=lambda: now[0])
+        reporter('too soon')
+        now[0] = 60
+        reporter('first')
+        now[0] = 100
+        reporter('throttled')
+        now[0] = 120
+        reporter('second')
+        self.assertEqual(stream.getvalue(), 'first\nsecond\n')
