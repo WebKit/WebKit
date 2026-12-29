@@ -84,6 +84,26 @@ TEST(ScrollViewScrollabilityTests, ScrollableWithOverflowHiddenWhenZoomed)
     EXPECT_EQ([[webView scrollView] isScrollEnabled], YES);
 }
 
+TEST(ScrollViewScrollabilityTests, ScrollableWithOverflowHiddenWhenZoomedBeforeWebProcessCommit)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, viewHeight)]);
+    [webView synchronouslyLoadHTMLString:nonScrollableDocumentMarkup];
+    [[webView scrollView] setZoomScale:1.5 animated:NO];
+    bool done = false;
+    [webView _doAfterNextPresentationUpdate:[&] {
+        done = true;
+    }];
+    sleep(0.5_s);
+    Util::run(&done);
+
+    EXPECT_EQ([[webView scrollView] zoomScale], 1.5);
+    EXPECT_TRUE([[webView scrollView] isScrollEnabled]);
+
+    [webView waitForNextPresentationUpdate];
+    EXPECT_EQ([[webView scrollView] zoomScale], 1.5);
+    EXPECT_TRUE([[webView scrollView] isScrollEnabled]);
+}
+
 TEST(ScrollViewScrollabilityTests, ScrollableWithOverflowHiddenAndInputView)
 {
     RetainPtr inputView = adoptNS([[UIView alloc] init]);
