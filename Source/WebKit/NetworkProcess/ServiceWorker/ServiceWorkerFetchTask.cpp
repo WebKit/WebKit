@@ -44,6 +44,7 @@
 #include "WebSWServerConnection.h"
 #include "WebSWServerToContextConnection.h"
 #include <WebCore/CrossOriginAccessControl.h>
+#include <WebCore/HTTPParsers.h>
 #include <WebCore/RetrieveRecordsOptions.h>
 #include <WebCore/SWServerRegistration.h>
 #include <WebCore/ServiceWorkerFetch.h>
@@ -215,7 +216,18 @@ void ServiceWorkerFetchTask::contextClosed()
         didFail(ResourceError { errorDomainWebKitInternal, 0, { }, "Service Worker context closed"_s });
         return;
     }
+
+    if (cannotFallBackToNetworkOnWorkerFailure()) {
+        didFail(ResourceError { errorDomainWebKitInternal, 0, m_currentRequest.url(), "Service Worker stopped while handling a request with an unsafe method"_s });
+        return;
+    }
+
     cannotHandle();
+}
+
+bool ServiceWorkerFetchTask::cannotFallBackToNetworkOnWorkerFailure() const
+{
+    return m_didSendFetchToServiceWorker && !isSafeMethod(m_currentRequest.httpMethod());
 }
 
 void ServiceWorkerFetchTask::startFetch()
@@ -249,8 +261,10 @@ void ServiceWorkerFetchTask::startFetch()
 
     RefPtr connection = serviceWorkerConnection();
     ASSERT(connection);
-    if (connection)
+    if (connection) {
+        m_didSendFetchToServiceWorker = true;
         connection->send(Messages::WebSWContextManagerConnection::StartFetch { *m_serverConnectionIdentifier, *m_serviceWorkerIdentifier, m_fetchIdentifier, request, options, IPC::FormDataReference { m_currentRequest.httpBody() }, referrer, m_preloader && m_preloader->isServiceWorkerNavigationPreloadEnabled(), clientIdentifier, resultingClientIdentifier }, 0);
+    }
 
     if (m_preloader && m_preloader->didReceiveResponseOrError())
         sendNavigationPreloadUpdate();
@@ -538,7 +552,10 @@ void ServiceWorkerFetchTask::timeoutTimerFired()
 
     softUpdateIfNeeded();
 
-    cannotHandle();
+    if (cannotFallBackToNetworkOnWorkerFailure())
+        didFail(ResourceError { errorDomainWebKitInternal, 0, m_currentRequest.url(), "Service Worker timed out while handling a request with an unsafe method"_s });
+    else
+        cannotHandle();
 
     if (RefPtr swServerConnection = m_swServerConnection.get())
         swServerConnection->fetchTaskTimedOut(*serviceWorkerIdentifier());
