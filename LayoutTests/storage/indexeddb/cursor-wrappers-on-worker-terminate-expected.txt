@@ -1,0 +1,10 @@
+Terminating a worker while cursor.update() replies are on their way back to it must not leave the cursor's cached key/primaryKey/value handles pointing into the destroyed worker heap.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS did not crash
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
