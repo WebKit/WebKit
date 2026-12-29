@@ -147,12 +147,13 @@ Borrow(T&) -> Borrow<T>;
 // Suppress -Wdangling entirely when we're using borrow(x) so that we don't
 // have to suppress at every usage site.
 // FIXME: Remove this once all supported compilers have this fix.
-// Fixed in upstream Clang commit c86c815fc57c (July 2025).
+// Fixed in upstream Clang commit c86c815fc57c (July 2025). Apple clang 2100.5.3.3 is known to have the fix.
 // This intentionally does not push the diagnostic state: an unbalanced push would
 // corrupt any enclosing push / pop pair (e.g. WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN / END
 // in a header that transitively includes this one), leaking its suppressions into the
 // rest of the translation unit.
-#if defined(__clang__) && defined(__clang_major__) && __clang_major__ < 22
+#if defined(__clang__) && defined(__clang_major__) \
+    && (defined(__apple_build_version__) ? __apple_build_version__ < 21000503 : __clang_major__ < 22)
 #pragma clang diagnostic ignored "-Wdangling"
 #endif
 
