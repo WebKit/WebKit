@@ -104,7 +104,8 @@ std::optional<TransformationMatrix> WebXRReferenceSpace::nativeOrigin() const
 
 ExceptionOr<Ref<WebXRReferenceSpace>> WebXRReferenceSpace::getOffsetReferenceSpace(const WebXRRigidTransform& offsetTransform)
 {
-    if (!m_session)
+    RefPtr session = m_session;
+    if (!session)
         return Exception { ExceptionCode::InvalidStateError };
 
     RefPtr document = downcast<Document>(scriptExecutionContext());
@@ -115,7 +116,7 @@ ExceptionOr<Ref<WebXRReferenceSpace>> WebXRReferenceSpace::getOffsetReferenceSpa
     // Set offsetSpace’s origin offset to the result of multiplying base’s origin offset by originOffset in the relevant realm of base.
     auto offset = WebXRRigidTransform::create(originOffset().rawTransform() * offsetTransform.rawTransform());
 
-    return create(*document, *m_session.get(), WTF::move(offset), m_type);
+    return create(*document, *session, WTF::move(offset), m_type);
 }
 
 std::optional<TransformationMatrix> WebXRReferenceSpace::floorOriginTransform() const
