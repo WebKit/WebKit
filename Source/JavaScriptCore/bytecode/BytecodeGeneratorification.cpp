@@ -159,10 +159,11 @@ public:
         // Perform modified liveness analysis to determine which locals are live at the merge points.
         // This produces the conservative results for the question, "which variables should be saved and resumed?".
 
-        runLivenessFixpoint(codeBlock, instructions, m_generatorification.graph());
+        BytecodeLiveness<UnlinkedCodeBlockGenerator> liveness;
+        liveness.compute(codeBlock, instructions, m_generatorification.graph());
 
         for (YieldData& data : m_generatorification.yields())
-            data.liveness = getLivenessInfoAtInstruction(codeBlock, instructions, m_generatorification.graph(), BytecodeIndex(m_generatorification.instructions().at(data.point).next().offset()));
+            data.liveness = getLivenessInfoAtInstruction(codeBlock, instructions, m_generatorification.graph(), liveness, BytecodeIndex(m_generatorification.instructions().at(data.point).next().offset()));
     }
 
 private:
@@ -179,11 +180,24 @@ void BytecodeGeneratorification::run()
     }
 
     {
+        unsigned numBlocks = m_graph.size();
         Vector<unsigned> slotsInUseAtHead;
-        slotsInUseAtHead.fill(0, m_graph.size());
+        slotsInUseAtHead.fill(0, numBlocks);
+
+        Vector<unsigned> handlerTargetForBlock;
+        if (m_codeBlock->numberOfExceptionHandlers()) {
+            handlerTargetForBlock.fill(UINT_MAX, numBlocks);
+            for (unsigned b = 0; b < numBlocks; ++b) {
+                JSBytecodeBasicBlock& block = m_graph[b];
+                if (block.isEntryBlock() || block.isExitBlock())
+                    continue;
+                if (auto handlerBlockIndex = BytecodeLivenessPropagation::handlerBlockIndexForBlock(m_codeBlock, m_graph, block))
+                    handlerTargetForBlock[b] = *handlerBlockIndex;
+            }
+        }
 
         Vector<unsigned> worklist;
-        FastBitVector inWorklist(m_graph.size());
+        FastBitVector inWorklist(numBlocks);
         auto enqueue = [&](unsigned blockIndex) {
             if (inWorklist[blockIndex])
                 return;
@@ -206,13 +220,17 @@ void BytecodeGeneratorification::run()
             inWorklist[blockIndex] = false;
 
             JSBytecodeBasicBlock& block = m_graph[blockIndex];
+            if (block.isEntryBlock() || block.isExitBlock())
+                continue;
+
             unsigned slotsInUse = slotsInUseAtHead[blockIndex];
+            unsigned handlerTarget = handlerTargetForBlock.isEmpty() ? UINT_MAX : handlerTargetForBlock[blockIndex];
             unsigned cursor = 0;
             for (uint8_t delta : block.delta()) {
                 auto instruction = m_instructions.at(block.leaderOffset() + cursor);
                 cursor += delta;
-                if (auto* handler = m_codeBlock->handlerForBytecodeIndex(BytecodeIndex(instruction.offset())))
-                    merge(m_graph.findBasicBlockWithLeaderOffset(handler->target)->index(), slotsInUse);
+                if (handlerTarget != UINT_MAX && slotsInUse)
+                    merge(handlerTarget, slotsInUse);
                 if (instruction->is<OpYield>()) {
                     YieldData& data = m_yields[instruction->as<OpYield>().m_yieldPoint];
                     unsigned liveLocals = data.liveness.bitCount();

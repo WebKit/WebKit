@@ -109,6 +109,7 @@ set(TestWTF_SOURCES
     Tests/WTF/LineEnding.cpp
     Tests/WTF/ListFormatter.cpp
     Tests/WTF/ListHashSet.cpp
+    Tests/WTF/Liveness.cpp
     Tests/WTF/Lock.cpp
     Tests/WTF/Logger.cpp
     Tests/WTF/LoggingHashMap.cpp
