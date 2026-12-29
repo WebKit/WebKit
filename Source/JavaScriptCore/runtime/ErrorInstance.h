@@ -52,6 +52,9 @@ public:
 
     DECLARE_EXPORT_INFO;
 
+    DECLARE_VISIT_CHILDREN_WITH_MODIFIER(JS_EXPORT_PRIVATE);
+    JS_EXPORT_PRIVATE static size_t estimatedSize(JSCell*, VM&);
+
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 
     static ErrorInstance* create(VM&, Structure*, StringImpl* message, JSValue cause, SourceAppender = nullptr, RuntimeType = TypeNothing, ErrorType = ErrorType::Error, bool useCurrentFrame = true, JSCell* subclassCaller = nullptr);
