@@ -191,10 +191,6 @@ void GPUProcessConnection::didClose(IPC::Connection&)
     assertIsMainRunLoop();
     if (webProcess->existingGPUProcessConnection() != this)
         return;
-    invalidate();
-    // Cancelled replies can re-enter ensureGPUProcessConnection(), which closes this connection and replaces it.
-    if (webProcess->existingGPUProcessConnection() != this)
-        return;
     webProcess->gpuProcessConnectionClosed();
 
 #if ENABLE(ROUTING_ARBITRATION)
@@ -211,6 +207,9 @@ void GPUProcessConnection::didClose(IPC::Connection&)
         client.gpuProcessConnectionDidClose(protectedThis);
     });
     m_clients.clear();
+
+    // Cancel the pending replies only after everything above has been told about the close.
+    invalidate();
 }
 
 void GPUProcessConnection::didReceiveInvalidMessage(IPC::Connection&, IPC::MessageName, const Vector<uint32_t>&)
