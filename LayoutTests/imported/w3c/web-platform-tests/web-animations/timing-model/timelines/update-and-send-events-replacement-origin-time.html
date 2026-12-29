@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>Remove events are scheduled at the timeline's current time</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations/#removing-replaced-animations">
+<link rel="help" href="https://drafts.csswg.org/web-animations/#update-animations-and-send-events">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="../../testcommon.js"></script>
+<div id="log"></div>
+<script>
+'use strict';
+
+// The scheduled event time of a remove event is the current time of the
+// animation's timeline converted to an origin-relative time. For any two
+// document timelines of the same document, that is the same value, whatever
+// their origin times. The remove events below therefore share a scheduled
+// event time and must be dispatched in composite order.
+
+function createFinishedAnimation(target, timeline) {
+  const animation = new Animation(
+    new KeyframeEffect(target, { opacity: [0, 1] },
+                       { duration: 1, fill: 'forwards' }),
+    timeline);
+  animation.finish();
+  return animation;
+}
+
+async function testRemoveEventOrder(t, firstTimeline, secondTimeline) {
+  const div = createDiv(t);
+
+  const animA = createFinishedAnimation(div, firstTimeline);
+  const animB = createFinishedAnimation(div, secondTimeline);
+  const animC = createFinishedAnimation(div, document.timeline);
+
+  const events = [];
+  animA.addEventListener('remove', () => events.push('A'));
+  animB.addEventListener('remove', () => events.push('B'));
+  await waitForAnimationFrames(2);
+
+  assert_equals(animA.replaceState, 'removed');
+  assert_equals(animB.replaceState, 'removed');
+  assert_equals(animC.replaceState, 'active');
+  assert_array_equals(events, ['A', 'B'],
+    'remove events are dispatched in composite order');
+}
+
+promise_test(async t => {
+  const timeline = new DocumentTimeline({ originTime: -1000 });
+  await testRemoveEventOrder(t, document.timeline, timeline);
+}, 'Remove events for an animation on a timeline with an earlier origin time'
+   + ' are dispatched in composite order');
+
+promise_test(async t => {
+  const timeline = new DocumentTimeline({ originTime: 1000 });
+  await testRemoveEventOrder(t, timeline, document.timeline);
+}, 'Remove events for an animation on a timeline with a later origin time'
+   + ' are dispatched in composite order');
+
+</script>
