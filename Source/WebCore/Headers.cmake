@@ -1874,6 +1874,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     loader/images/sizing/DefaultSizing.h
     loader/images/sizing/ImageSizingContext.h
     loader/images/sizing/NaturalDimensions.h
+    loader/images/sizing/NaturalSize.h
     loader/images/sizing/ObjectSizeNegotiation.h
 
     loader/images/svg/SVGImage.h

@@ -56,6 +56,7 @@
 #include "LocalFrameView.h"
 #include "NativeImage.h"
 #include "NaturalDimensions.h"
+#include "NaturalSize.h"
 #include "Page.h"
 #include "PaintInfo.h"
 #include "PlatformRenderTheme.h"
@@ -382,14 +383,14 @@ bool RenderImage::shouldUseLegacyGeneratedImageSizing() const
     return !pageSettings().cssContentReplacementForBeforeAfterEnabled && isGeneratedImageInPseudoElement(*this);
 }
 
-FloatSize RenderImage::zoomedNaturalLogicalSize() const
+NaturalSize RenderImage::zoomedNaturalLogicalSize() const
 {
     // With legacy sizing, a generated image without a natural width or height fills its containing block.
     if (shouldUseLegacyGeneratedImageSizing() && hasDecodedImage() && !imageErrorOccurred()) {
         auto naturalDimensions = imageNaturalDimensions();
         CheckedPtr container = isOutOfFlowPositioned() ? this->container() : containingBlock();
         if (CheckedPtr containerBox = dynamicDowncast<RenderBox>(container); containerBox && (!naturalDimensions.width || !naturalDimensions.height))
-            return { containerBox->contentBoxLogicalWidth(), containerBox->availableLogicalHeight(AvailableLogicalHeightType::IncludeMarginBorderPadding) };
+            return { .width = containerBox->contentBoxLogicalWidth(), .height = containerBox->availableLogicalHeight(AvailableLogicalHeightType::IncludeMarginBorderPadding) };
     }
     return RenderReplaced::zoomedNaturalLogicalSize();
 }

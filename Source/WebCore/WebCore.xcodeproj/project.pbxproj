@@ -4140,6 +4140,7 @@
 		9ACC07A825C8110D00DC6386 /* MediaKeySystemClient.h in Headers */ = {isa = PBXBuildFile; fileRef = 9ACC07A725C8110D00DC6386 /* MediaKeySystemClient.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9ACC07AF25C8141D00DC6386 /* MediaKeySystemController.h in Headers */ = {isa = PBXBuildFile; fileRef = 9ACC07AE25C8141C00DC6386 /* MediaKeySystemController.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9AEBF919AAC54D083C5923A8 /* NaturalDimensions.h in Headers */ = {isa = PBXBuildFile; fileRef = 760041D7205CBE677C0EC732 /* NaturalDimensions.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		5C1D7E3A9B2F48066A71D0E4 /* NaturalSize.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C1D7E3B9B2F48066A71D0E4 /* NaturalSize.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9B02E0C8235EAD2A004044B2 /* TextManipulationController.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B02E0C3235E76AA004044B2 /* TextManipulationController.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9B0ABCAE236BB43100B45085 /* TaskSource.h in Headers */ = {isa = PBXBuildFile; fileRef = 9B0ABCAC236BB40A00B45085 /* TaskSource.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		9B1229C423FE4BD2008CA751 /* AudioDestinationCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = 413151862357745E00115E6E /* AudioDestinationCocoa.h */; };
@@ -14897,6 +14898,7 @@
 		75793EC70D0CE72D007FC0AC /* JSMessageEvent.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; path = JSMessageEvent.h; sourceTree = "<group>"; };
 		75FC345681CEC46DD9AE1331 /* UnifiedSource36-header-RenderStyleGetters.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = "UnifiedSource36-header-RenderStyleGetters.cpp"; sourceTree = "<group>"; };
 		760041D7205CBE677C0EC732 /* NaturalDimensions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NaturalDimensions.h; sourceTree = "<group>"; };
+		5C1D7E3B9B2F48066A71D0E4 /* NaturalSize.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NaturalSize.h; sourceTree = "<group>"; };
 		7633A72413D8B33A008501B6 /* LocaleToScriptMapping.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = LocaleToScriptMapping.h; sourceTree = "<group>"; };
 		7633A72513D8B33A008501B6 /* LocaleToScriptMapping.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = LocaleToScriptMapping.cpp; sourceTree = "<group>"; };
 		7694563A1214D97C0007CBAE /* JSDOMTokenList.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = JSDOMTokenList.cpp; sourceTree = "<group>"; };
@@ -44823,6 +44825,7 @@
 				EA9928B2D3DE85B6F7D270CB /* ImageSizingContext.cpp */,
 				257524222FF97A6B8028F838 /* ImageSizingContext.h */,
 				760041D7205CBE677C0EC732 /* NaturalDimensions.h */,
+				5C1D7E3B9B2F48066A71D0E4 /* NaturalSize.h */,
 				6DDDF0DE1D7A0E138E208013 /* ObjectSizeNegotiation.cpp */,
 				5268A3FEA3789C5F09CFB72A /* ObjectSizeNegotiation.h */,
 			);
@@ -48668,6 +48671,7 @@
 				83B2D1751B8BCD6A00A02E47 /* NativeNodeFilter.h in Headers */,
 				E10B9B6C0B747599003ED890 /* NativeXPathNSResolver.h in Headers */,
 				9AEBF919AAC54D083C5923A8 /* NaturalDimensions.h in Headers */,
+				5C1D7E3A9B2F48066A71D0E4 /* NaturalSize.h in Headers */,
 				BA56E3392E7A11C000D10C01 /* NavigateEventDispatchResult.h in Headers */,
 				BA56E3352E7A11C000D10C01 /* NavigateEventIdentifier.h in Headers */,
 				93CCF0270AF6C52900018E89 /* NavigationAction.h in Headers */,

@@ -162,7 +162,7 @@ protected:
     void naturalSizeChanged() override;
 
     NaturalDimensions zoomedNaturalDimensions() const final;
-    FloatSize zoomedNaturalLogicalSize() const final;
+    NaturalSize zoomedNaturalLogicalSize() const final;
     bool usesImageNaturalDimensions() const { return !!m_zoomedNaturalDimensions; }
     NaturalDimensions zoomedNaturalDimensionsWithoutImage() const { return m_zoomedNaturalDimensionsWithoutImage; }
     void setZoomedNaturalDimensionsWithoutImage(NaturalDimensions naturalDimensions) { m_zoomedNaturalDimensionsWithoutImage = naturalDimensions; }

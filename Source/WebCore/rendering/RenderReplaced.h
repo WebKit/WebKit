@@ -28,6 +28,7 @@ namespace WebCore {
 class ConcreteObjectSize;
 
 struct NaturalDimensions;
+struct NaturalSize;
 
 namespace Paint {
 class ReplacedPainter;
@@ -39,9 +40,6 @@ class RenderReplaced : public RenderBox {
     friend class Paint::ReplacedPainter;
 public:
     virtual ~RenderReplaced();
-
-    bool shouldRespectZeroNaturalWidth() const;
-    bool shouldRespectZeroNaturalHeight() const;
 
     void computeReplacedOutOfFlowPositionedLogicalHeight(LogicalExtentComputedValues&) const;
     void computeReplacedOutOfFlowPositionedLogicalWidth(LogicalExtentComputedValues&) const;
@@ -120,7 +118,7 @@ protected:
     template<typename T> LayoutUnit computeReplacedLogicalHeightRespectingMinMaxHeight(T logicalHeight) const { return computeReplacedLogicalHeightRespectingMinMaxHeight(LayoutUnit(logicalHeight)); }
 
     virtual NaturalDimensions zoomedNaturalDimensions() const = 0;
-    virtual FloatSize zoomedNaturalLogicalSize() const;
+    virtual NaturalSize zoomedNaturalLogicalSize() const;
 
     // https://drafts.csswg.org/css-images-3/#concrete-object-size
     virtual ConcreteObjectSize concreteObjectSize(NaturalDimensions zoomedNaturalDimensions) const;
@@ -150,7 +148,7 @@ private:
     bool canBeSelectionLeaf() const override { return true; }
 
     LayoutRect selectionRectForRepaint(const RenderLayerModelObject* repaintContainer, bool clipToVisibleContent = true) final;
-    void computeNaturalSizeConstrainedByTransferredMinMaxSizes(FloatSize& constrainedSize, FloatSize& preferredAspectRatio) const;
+    void computeNaturalSizeConstrainedByTransferredMinMaxSizes(NaturalSize& constrainedSize, FloatSize& preferredAspectRatio) const;
 
     virtual bool shouldDrawSelectionTint() const;
     

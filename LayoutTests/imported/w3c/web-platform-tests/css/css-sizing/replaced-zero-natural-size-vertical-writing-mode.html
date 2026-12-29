@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>A natural width or height of 0 isn't the same as a missing one in a vertical writing mode</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css2/#inline-replaced-width">
+<link rel="help" href="https://drafts.csswg.org/css2/#inline-replaced-height">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+.container { width: 400px; height: 400px; }
+.vertical { writing-mode: vertical-rl; }
+</style>
+<body onload="checkLayout('img')">
+<div class="container"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='0'/%3E" data-expected-width="0" data-expected-height="150"></div>
+<div class="container"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' height='0'/%3E" data-expected-width="300" data-expected-height="0"></div>
+<div class="container vertical"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='0'/%3E" data-expected-width="0" data-expected-height="150"></div>
+<div class="container vertical"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' height='0'/%3E" data-expected-width="300" data-expected-height="0"></div>
+</body>

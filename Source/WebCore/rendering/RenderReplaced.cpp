@@ -44,6 +44,7 @@
 #include "LayoutRepainter.h"
 #include "LocalFrame.h"
 #include "MaskPainter.h"
+#include "NaturalSize.h"
 #include "ObjectSizeNegotiation.h"
 #include "PositionedLayoutConstraints.h"
 #include "PaintInfoInlines.h"
@@ -104,19 +105,6 @@ RenderReplaced::RenderReplaced(Type type, Document& document, UniqueRef<Style::C
 }
 
 RenderReplaced::~RenderReplaced() = default;
-
-bool RenderReplaced::shouldRespectZeroNaturalWidth() const
-{
-    return zoomedNaturalDimensions().width.has_value();
-}
-
-bool RenderReplaced::shouldRespectZeroNaturalHeight() const
-{
-    auto naturalDimensions = zoomedNaturalDimensions();
-    if (!naturalDimensions.height)
-        return false;
-    return !naturalDimensions.width || !(naturalDimensions.hasUsableAspectRatio() || style().aspectRatio().hasRatio());
-}
 
 static bool shouldRepaintOnSizeChange(RenderReplaced& renderer)
 {
@@ -274,17 +262,17 @@ bool RenderReplaced::setNeedsLayoutIfNeededAfterNaturalSizeChange()
     return false;
 }
 
-FloatSize RenderReplaced::zoomedNaturalLogicalSize() const
+NaturalSize RenderReplaced::zoomedNaturalLogicalSize() const
 {
     auto naturalDimensions = zoomedNaturalDimensions();
-    auto naturalSize = FloatSize { naturalDimensions.width.value_or(0), naturalDimensions.height.value_or(0) };
-    return isHorizontalWritingMode() ? naturalSize : naturalSize.transposedSize();
+    auto naturalSize = NaturalSize { .width = naturalDimensions.width, .height = naturalDimensions.height };
+    return isHorizontalWritingMode() ? naturalSize : naturalSize.transposed();
 }
 
-void RenderReplaced::computeNaturalSizeConstrainedByTransferredMinMaxSizes(FloatSize& naturalSize, FloatSize& preferredAspectRatio) const
+void RenderReplaced::computeNaturalSizeConstrainedByTransferredMinMaxSizes(NaturalSize& naturalSize, FloatSize& preferredAspectRatio) const
 {
     if (shouldApplySizeOrInlineSizeContainment()) {
-        naturalSize = FloatSize { naturalLogicalWidthWithDefaultObjectSizeFallback(), naturalLogicalHeightWithDefaultObjectSizeFallback() };
+        naturalSize = { .width = naturalLogicalWidthWithDefaultObjectSizeFallback(), .height = naturalLogicalHeightWithDefaultObjectSizeFallback() };
         preferredAspectRatio = RenderReplaced::preferredAspectRatioAsSize();
     } else {
         naturalSize = zoomedNaturalLogicalSize();
@@ -293,11 +281,12 @@ void RenderReplaced::computeNaturalSizeConstrainedByTransferredMinMaxSizes(Float
         // Apply object-view-box: use view box dimensions as the element's effective natural size.
         // naturalSize here is in logical coordinates; convert to physical for resolvedObjectViewBox,
         // then convert the result back to logical.
-        if (!naturalSize.isEmpty() && !style().objectViewBox().isNone()) {
-            auto physicalSize = isHorizontalWritingMode() ? naturalSize : naturalSize.transposedSize();
+        if (naturalSize.width.value_or(0) > 0 && naturalSize.height.value_or(0) > 0 && !style().objectViewBox().isNone()) {
+            auto logicalSize = FloatSize { *naturalSize.width, *naturalSize.height };
+            auto physicalSize = isHorizontalWritingMode() ? logicalSize : logicalSize.transposedSize();
             if (auto viewBox = resolvedObjectViewBox(physicalSize)) {
                 auto logicalViewBoxSize = isHorizontalWritingMode() ? viewBox->size() : viewBox->size().transposedSize();
-                naturalSize = logicalViewBoxSize;
+                naturalSize = { .width = logicalViewBoxSize.width(), .height = logicalViewBoxSize.height() };
                 // An explicit, non-auto aspect-ratio always wins, but "auto <ratio>" (e.g. from the
                 // width/height content attribute presentational hint) must defer to the natural
                 // ratio, matching preferredAspectRatioAsSize()'s use of isRatio() below.
@@ -307,12 +296,12 @@ void RenderReplaced::computeNaturalSizeConstrainedByTransferredMinMaxSizes(Float
         }
     }
 
-    if (style().aspectRatio().isRatio() && !preferredAspectRatio.isEmpty() && naturalSize.width() > 0) {
+    if (style().aspectRatio().isRatio() && !preferredAspectRatio.isEmpty() && naturalSize.width.value_or(0) > 0) {
         // aspect-ratio: <ratio> overrides the natural aspect ratio, so the natural block size is the natural inline size
         // transferred through the preferred aspect ratio (e.g. a 300x150 canvas with aspect-ratio: 1/4 has a 300x1200 natural size for sizing purposes).
         // https://github.com/w3c/csswg-drafts/issues/11236#issuecomment-2718502765
-        auto coercedLogicalHeight = resolveHeightForRatio(borderAndPaddingLogicalWidth(), borderAndPaddingLogicalHeight(), LayoutUnit { naturalSize.width() }, preferredAspectRatio.transposedSize().aspectRatioDouble(), style().boxSizingForAspectRatio());
-        naturalSize.setHeight(std::max(0_lu, coercedLogicalHeight));
+        auto coercedLogicalHeight = resolveHeightForRatio(borderAndPaddingLogicalWidth(), borderAndPaddingLogicalHeight(), LayoutUnit { *naturalSize.width }, preferredAspectRatio.transposedSize().aspectRatioDouble(), style().boxSizingForAspectRatio());
+        naturalSize.height = std::max(0_lu, coercedLogicalHeight);
     }
 
     // Now constrain the natural size along each axis according to minimum and maximum width/heights along the
@@ -334,18 +323,24 @@ void RenderReplaced::computeNaturalSizeConstrainedByTransferredMinMaxSizes(Float
         auto [minLogicalHeight, maxLogicalHeight] = computeMinMaxLogicalHeightFromAspectRatio();
         removeBorderAndPaddingFromMinMaxSizes(minLogicalHeight, maxLogicalHeight, borderAndPaddingLogicalHeight());
 
-        // Only apply min-constraints upward when the dimension is actually intrinsic (non-zero).
+        // Only apply min-constraints upward when the dimension is non-zero.
         // Max-constraints can always be applied since they only shrink values.
-        LayoutUnit width = LayoutUnit::fromFloatRound(naturalSize.width());
-        if (width > 0)
-            width = std::max(width, minLogicalWidth);
-        naturalSize.setWidth(std::min(width, maxLogicalWidth));
-
-        LayoutUnit height = LayoutUnit::fromFloatRound(naturalSize.height());
-        if (height > 0)
-            height = std::max(height, minLogicalHeight);
-        naturalSize.setHeight(std::min(height, maxLogicalHeight));
+        auto constrained = [](std::optional<float> dimension, LayoutUnit minSize, LayoutUnit maxSize) -> std::optional<float> {
+            if (!dimension)
+                return std::nullopt;
+            auto size = LayoutUnit::fromFloatRound(*dimension);
+            if (size > 0)
+                size = std::max(size, minSize);
+            return std::min(size, maxSize).toFloat();
+        };
+        naturalSize.width = constrained(naturalSize.width, minLogicalWidth, maxLogicalWidth);
+        naturalSize.height = constrained(naturalSize.height, minLogicalHeight, maxLogicalHeight);
     }
+
+    // A natural block size of 0 is replaced by the natural inline size transferred through the preferred aspect ratio.
+    // https://github.com/w3c/csswg-drafts/issues/6286#issuecomment-866986544
+    if (!shouldApplySizeContainment() && naturalSize.width && !naturalSize.height.value_or(0) && !preferredAspectRatio.isEmpty())
+        naturalSize.height = std::nullopt;
 }
 
 bool RenderReplaced::hasObjectViewBoxSet() const
@@ -558,13 +553,13 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
     auto autoLogicalWidth = [&] {
         // 10.3.2 Inline, replaced elements: http://www.w3.org/TR/CSS21/visudet.html#inline-replaced-width
         FloatSize preferredAspectRatio;
-        FloatSize constrainedSize;
+        NaturalSize constrainedSize;
         computeNaturalSizeConstrainedByTransferredMinMaxSizes(constrainedSize, preferredAspectRatio);
 
         if (style->logicalWidth().isAuto()) {
             bool computedHeightIsAuto = behavesAsAutoSize(style->logicalHeight(), style->logicalWidth());
-            bool hasNaturalWidth = constrainedSize.width() > 0 || (!constrainedSize.width() && shouldRespectZeroNaturalWidth()) || shouldApplySizeOrInlineSizeContainment();
-            bool hasNaturalHeight = constrainedSize.height() > 0 || (!constrainedSize.height() && shouldRespectZeroNaturalHeight()) || shouldApplySizeContainment();
+            bool hasNaturalWidth = constrainedSize.width.has_value();
+            bool hasNaturalHeight = constrainedSize.height.has_value();
 
             // For flex or grid items where the logical height has been overriden then we should use that size to compute the replaced width as long as the flex or
             // grid item has an intrinsic size. It is possible (indeed, common) for an SVG graphic to have an intrinsic aspect ratio but not to have an intrinsic
@@ -574,7 +569,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
 
             // If 'height' and 'width' both have computed values of 'auto' and the element also has an intrinsic width, then that intrinsic width is the used value of 'width'.
             if (computedHeightIsAuto && hasNaturalWidth)
-                return computeReplacedLogicalWidthRespectingMinMaxWidth(constrainedSize.width(), isComputingIntrinsicSize);
+                return computeReplacedLogicalWidthRespectingMinMaxWidth(*constrainedSize.width, isComputingIntrinsicSize);
 
             if (!preferredAspectRatio.isEmpty()) {
                 // If 'height' and 'width' both have computed values of 'auto' and the element has no intrinsic width, but does have an intrinsic height and intrinsic ratio;
@@ -583,7 +578,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
                 if (!computedHeightIsAuto || (!hasNaturalWidth && hasNaturalHeight)) {
                     auto estimatedUsedWidth = [&] {
                         if (hasNaturalWidth)
-                            return LayoutUnit(constrainedSize.width());
+                            return LayoutUnit(*constrainedSize.width);
 
                         if (isComputingIntrinsicSize == IsComputingIntrinsicSize::Yes)
                             return computeReplacedLogicalWidthRespectingMinMaxWidth(0_lu, IsComputingIntrinsicSize::Yes);
@@ -634,7 +629,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalWidth(IsComputingIntrinsicSize 
 
             // Otherwise, if 'width' has a computed value of 'auto', and the element has an intrinsic width, then that intrinsic width is the used value of 'width'.
             if (hasNaturalWidth)
-                return computeReplacedLogicalWidthRespectingMinMaxWidth(constrainedSize.width(), isComputingIntrinsicSize);
+                return computeReplacedLogicalWidthRespectingMinMaxWidth(*constrainedSize.width, isComputingIntrinsicSize);
 
             // Otherwise, if 'width' has a computed value of 'auto', but none of the conditions above are met, then the used value of 'width' becomes 300px. If 300px is too
             // wide to fit the device, UAs should use the width of the largest rectangle that has a 2:1 ratio and fits the device instead.
@@ -664,12 +659,12 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeight(std::optional<LayoutUnit
 
     // 10.6.2 Inline, replaced elements: http://www.w3.org/TR/CSS21/visudet.html#inline-replaced-height
     FloatSize preferredAspectRatio;
-    FloatSize constrainedSize;
+    NaturalSize constrainedSize;
     computeNaturalSizeConstrainedByTransferredMinMaxSizes(constrainedSize, preferredAspectRatio);
 
     bool widthIsAuto = behavesAsAutoSize(style().logicalWidth(), style().logicalHeight());
-    bool hasNaturalWidth = constrainedSize.width() > 0 || (!constrainedSize.width() && shouldRespectZeroNaturalWidth()) || shouldApplySizeOrInlineSizeContainment();
-    bool hasNaturalHeight = constrainedSize.height() > 0 || (!constrainedSize.height() && shouldRespectZeroNaturalHeight()) || shouldApplySizeContainment();
+    bool hasNaturalWidth = constrainedSize.width.has_value();
+    bool hasNaturalHeight = constrainedSize.height.has_value();
 
     // See computeReplacedLogicalHeight() for a similar check for heights.
     if (auto overridinglogicalWidth = (!preferredAspectRatio.isEmpty() && (isFlexItem() || isGridItem()) && (hasNaturalWidth || hasNaturalHeight) ? overridingBorderBoxLogicalWidth() : std::nullopt))
@@ -677,7 +672,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeight(std::optional<LayoutUnit
 
     // If 'height' and 'width' both have computed values of 'auto' and the element also has an intrinsic height, then that intrinsic height is the used value of 'height'.
     if (widthIsAuto && hasNaturalHeight)
-        return computeReplacedLogicalHeightRespectingMinMaxHeight(constrainedSize.height());
+        return computeReplacedLogicalHeightRespectingMinMaxHeight(*constrainedSize.height);
 
     // Otherwise, if 'height' has a computed value of 'auto', and the element has an intrinsic ratio then the used value of 'height' is:
     // (used width) / (intrinsic ratio)
@@ -691,7 +686,7 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeight(std::optional<LayoutUnit
 
     // Otherwise, if 'height' has a computed value of 'auto', and the element has an intrinsic height, then that intrinsic height is the used value of 'height'.
     if (hasNaturalHeight)
-        return computeReplacedLogicalHeightRespectingMinMaxHeight(constrainedSize.height());
+        return computeReplacedLogicalHeightRespectingMinMaxHeight(*constrainedSize.height);
 
     // Otherwise, if 'height' has a computed value of 'auto', but none of the conditions above are met, then the used value of 'height' must be set to the height
     // of the largest rectangle that has a 2:1 ratio, has a height not greater than 150px, and has a width not greater than the device width.
@@ -832,10 +827,10 @@ std::optional<LayoutUnit> RenderReplaced::stretchFitLogicalWidthWithoutNaturalSi
         return { };
 
     FloatSize preferredAspectRatio;
-    FloatSize constrainedSize;
+    NaturalSize constrainedSize;
     computeNaturalSizeConstrainedByTransferredMinMaxSizes(constrainedSize, preferredAspectRatio);
-    bool hasNaturalWidth = constrainedSize.width() > 0 || (!constrainedSize.width() && shouldRespectZeroNaturalWidth()) || shouldApplySizeOrInlineSizeContainment();
-    bool hasNaturalHeight = constrainedSize.height() > 0 || (!constrainedSize.height() && shouldRespectZeroNaturalHeight()) || shouldApplySizeContainment();
+    bool hasNaturalWidth = constrainedSize.width.has_value();
+    bool hasNaturalHeight = constrainedSize.height.has_value();
     if (preferredAspectRatio.isEmpty() || hasNaturalWidth || hasNaturalHeight)
         return { };
 
