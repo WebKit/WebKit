@@ -794,9 +794,6 @@ String DataTransfer::dropEffect() const
 
 void DataTransfer::setDropEffect(const String& effect)
 {
-    if (!forDrag())
-        return;
-
     if (effect != "none"_s && effect != "copy"_s && effect != "link"_s && effect != "move"_s)
         return;
 
@@ -815,9 +812,6 @@ String DataTransfer::effectAllowed() const
 
 void DataTransfer::setEffectAllowed(const String& effect)
 {
-    if (!forDrag())
-        return;
-
     // Ignore any attempts to set it to an unknown value.
     if (dragOpFromIEOp(effect) == DragOperation::Private)
         return;

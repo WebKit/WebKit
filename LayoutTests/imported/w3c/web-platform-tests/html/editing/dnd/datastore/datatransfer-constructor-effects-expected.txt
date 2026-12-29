@@ -1,0 +1,7 @@
+
+PASS Setting dropEffect on a constructed DataTransfer changes its value
+PASS Setting dropEffect on a constructed DataTransfer to an invalid value is ignored
+PASS Setting effectAllowed on a constructed DataTransfer changes its value
+PASS Setting effectAllowed on a constructed DataTransfer to an invalid value is ignored
+PASS A dragover listener can set dropEffect on the constructed DataTransfer of a synthetic DragEvent
+
