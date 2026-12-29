@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<meta charset="utf-8">
+<title>Test ChannelSelectorType animation with invalid value: String value in the from attribute.</title>
+<link rel="help" href="https://www.w3.org/TR/2001/REC-smil-animation-20010904/#AnimFuncValues">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/SVGAnimationTestCase-testharness.js"></script>
+
+<svg></svg>
+
+<script>
+var rootSVGElement = document.querySelector("svg");
+
+var displacementMap = createSVGElement("feDisplacementMap");
+displacementMap.setAttribute("xChannelSelector", "G");
+
+var animate = createSVGElement("animate");
+animate.setAttribute("id", "animation");
+animate.setAttribute("attributeName", "xChannelSelector");
+animate.setAttribute("begin", "0s");
+animate.setAttribute("dur", "4s");
+animate.setAttribute("from", "bogus");
+animate.setAttribute("to", "A");
+displacementMap.appendChild(animate);
+
+var filter = createSVGElement("filter");
+filter.setAttribute("id", "filter");
+filter.appendChild(displacementMap);
+
+var defs = createSVGElement("defs");
+defs.appendChild(filter);
+rootSVGElement.appendChild(defs);
+
+// An illegal value makes the animation have no effect, so xChannelSelector keeps
+// its base value G (SVG_CHANNEL_G) at the sampled time.
+function sampleBase() {
+    assert_equals(displacementMap.xChannelSelector.baseVal, SVGFEDisplacementMapElement.SVG_CHANNEL_G);
+    assert_equals(displacementMap.xChannelSelector.animVal, SVGFEDisplacementMapElement.SVG_CHANNEL_G);
+}
+
+smil_async_test((t) => {
+    const expectedValues = [
+        // [animationId, time, sampleCallback]
+        ["animation", 1.0, sampleBase],
+    ];
+    runAnimationTest(t, expectedValues);
+});
+</script>
+</html>
