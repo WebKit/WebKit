@@ -70,7 +70,7 @@ def never_ending_command():
     killing). It should be a process that is unlikely to already be running
     because all instances will be killed."""
     if sys.platform.startswith('win'):
-        return ['wmic']
+        return ['ping', '-t', '127.0.0.1']
     return ['yes']
 
 
@@ -135,17 +135,9 @@ class ExecutiveTest(unittest.TestCase):
         to Executive.run* methods, and they will return unicode()
         objects by default unless decode_output=False"""
         unicode_tor_input = u"WebKit \u2661 Tor Arne Vestb\u00F8!"
-        if sys.platform.startswith('win'):
-            encoding = 'mbcs'
-        else:
-            encoding = 'utf-8'
-        encoded_tor = string_utils.encode(unicode_tor_input, encoding=encoding)
-        # On Windows, we expect the unicode->mbcs->unicode roundtrip to be
-        # lossy. On other platforms, we expect a lossless roundtrip.
-        if sys.platform.startswith('win'):
-            unicode_tor_output = string_utils.decode(encoded_tor, encoding=encoding)
-        else:
-            unicode_tor_output = unicode_tor_input
+        # Executive uses UTF-8 for child processes on every platform.
+        encoded_tor = string_utils.encode(unicode_tor_input, encoding='utf-8')
+        unicode_tor_output = unicode_tor_input
 
         executive = Executive()
 
@@ -276,10 +268,11 @@ def main(platform, stdin, stdout, cmd, args):
     if sys.platform.startswith('win') and hasattr(stdout, 'fileno'):
         import msvcrt
         msvcrt.setmode(stdout.fileno(), os.O_BINARY)
+    # Like Executive, use UTF-8 rather than the locale's encoding.
     if cmd == '--cat':
-        stdout.write(stdin.read())
+        stdout.buffer.write(stdin.buffer.read())
     elif cmd == '--echo':
-        stdout.write(' '.join(args))
+        stdout.buffer.write(' '.join(args).encode('utf-8'))
     return 0
 
 if __name__ == '__main__' and len(sys.argv) > 1 and sys.argv[1] in ('--cat', '--echo'):
