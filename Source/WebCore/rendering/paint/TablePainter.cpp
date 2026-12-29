@@ -467,9 +467,9 @@ void TablePainter::paintContents(const DisplayIterator::TableSectionBox& section
                 const RenderTableSection::CellStruct& current = section->cellAt(row, col);
                 CheckedPtr cell = current.primaryCell();
                 if (!cell) {
-                    if (!c)
+                    if (!col)
                         paintRowGroupBorderIfRequired(sectionBox, paintInfo, origin, row, col, physicalBorderForDirection(section->table()->writingMode(), CollapsedBorderSide::Start), *currentBorder);
-                    else if (c == section->table()->numEffCols())
+                    if (c == section->table()->numEffCols())
                         paintRowGroupBorderIfRequired(sectionBox, paintInfo, origin, row, col, physicalBorderForDirection(section->table()->writingMode(), CollapsedBorderSide::End), *currentBorder);
 
                     shouldPaintRowGroupBorder = true;
