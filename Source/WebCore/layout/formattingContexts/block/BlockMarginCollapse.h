@@ -31,22 +31,18 @@
 #include <optional>
 
 namespace WebCore {
-
-class RenderBox;
-
 namespace Layout {
 
-class BoxGeometry;
-struct ContainingBlockState;
+struct BoxState;
 
 // https://drafts.csswg.org/css2/#collapsing-margins
 class BlockMarginCollapse {
 public:
     // "top and bottom margins of a box that does not establish a new block formatting context and that has zero computed 'min-height', zero
     // or 'auto' computed 'height', and no in-flow children" (CSS 2.2 §8.3.1), once its content did not separate them.
-    static bool marginsCollapseThrough(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode);
+    static bool marginsCollapseThrough(const BoxState&, std::optional<LayoutUnit> parentContentBoxBlockSize, WritingMode);
 
-    class BlockContainer {
+    class CollapsedMargins {
     public:
         // The margins that collapse with its block-start edge, its own included, complete once its content is laid out.
         const AdjoiningMargins& collapsedBlockStartMargins() const LIFETIME_BOUND { return m_collapsedBlockStartMargins; }
@@ -54,9 +50,8 @@ public:
     private:
         friend class BlockMarginCollapse;
         AdjoiningMargins m_collapsedBlockStartMargins;
-        // "top margin of a box and top margin of its first in-flow child": the containing block was still waiting for its block start when
-        // the block container started.
-        bool m_blockStartMarginCollapsesWithContainingBlock { false };
+        // "top margin of a box and top margin of its first in-flow child": the parent was still waiting for its block start when the box started.
+        bool m_blockStartMarginCollapsesWithParent { false };
     };
 
     const AdjoiningMargins& adjoiningMargins() const LIFETIME_BOUND { return m_adjoiningMargins; }
@@ -65,10 +60,10 @@ public:
     LayoutUnit collapsedMarginEnd() const { return m_adjoiningMarginsStart + m_adjoiningMargins.collapsedValue(); }
 
     void resetAdjoiningMargins(LayoutUnit adjoiningMarginsStart);
-    void startBlockContainer(ContainingBlockState& blockContainerState, const ContainingBlockState&);
-    void endBlockContainer(const ContainingBlockState& blockContainerState, ContainingBlockState&);
-    void addCollapsedThroughBlockEndMargin(const ContainingBlockState& blockContainerState, ContainingBlockState&);
-    void addBlockEndMargin(LayoutUnit, bool collapsesWithChildren, LayoutUnit borderBoxBlockEnd);
+    void startBlockContainer(BoxState&, const BoxState& parentBoxState);
+    void endBlockContainer(const BoxState&, BoxState& parentBoxState);
+    void addCollapsedThroughBlockEndMargin(const BoxState&, BoxState& parentBoxState);
+    void addBlockEndMargin(const BoxState&, bool collapsesWithChildren);
 
 private:
     AdjoiningMargins m_adjoiningMargins;

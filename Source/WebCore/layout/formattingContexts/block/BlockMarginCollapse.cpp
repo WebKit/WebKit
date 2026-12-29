@@ -36,17 +36,17 @@
 namespace WebCore {
 namespace Layout {
 
-bool BlockMarginCollapse::marginsCollapseThrough(const RenderBox& box, const BoxGeometry& geometry, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode writingMode)
+bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, std::optional<LayoutUnit> parentContentBoxBlockSize, WritingMode writingMode)
 {
-    if (geometry.borderAndPaddingAfter())
+    if (boxState.geometry.borderAndPaddingAfter())
         return false;
-    CheckedRef style = box.style();
+    CheckedRef style = boxState.box->style();
     // Like RenderBlock::isSelfCollapsingBlock, a calc() min-height counts as not zero.
     auto& minimumBlockSize = style->logicalMinHeight(writingMode);
     if (minimumBlockSize.isKnownPositive() || minimumBlockSize.isCalculated())
         return false;
     auto& blockSize = style->logicalHeight(writingMode);
-    return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, containingBlockContentBoxBlockSize);
+    return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, parentContentBoxBlockSize);
 }
 
 void BlockMarginCollapse::resetAdjoiningMargins(LayoutUnit adjoiningMarginsStart)
@@ -55,38 +55,39 @@ void BlockMarginCollapse::resetAdjoiningMargins(LayoutUnit adjoiningMarginsStart
     m_adjoiningMarginsStart = adjoiningMarginsStart;
 }
 
-void BlockMarginCollapse::startBlockContainer(ContainingBlockState& blockContainerState, const ContainingBlockState& containingBlockState)
+void BlockMarginCollapse::startBlockContainer(BoxState& boxState, const BoxState& parentBoxState)
 {
-    auto blockStartMargin = blockContainerState.geometry.marginBefore();
+    auto blockStartMargin = boxState.geometry.marginBefore();
     m_adjoiningMargins.add(blockStartMargin);
-    auto& margins = blockContainerState.margins;
-    margins.m_collapsedBlockStartMargins.add(blockStartMargin);
-    margins.m_blockStartMarginCollapsesWithContainingBlock = !containingBlockState.borderBoxBlockStart;
+    auto& collapsedMargins = boxState.collapsedMargins;
+    collapsedMargins.m_collapsedBlockStartMargins.add(blockStartMargin);
+    collapsedMargins.m_blockStartMarginCollapsesWithParent = !parentBoxState.borderBoxBlockStart;
 }
 
-void BlockMarginCollapse::endBlockContainer(const ContainingBlockState& blockContainerState, ContainingBlockState& containingBlockState)
+void BlockMarginCollapse::endBlockContainer(const BoxState& boxState, BoxState& parentBoxState)
 {
-    auto& margins = blockContainerState.margins;
-    if (margins.m_blockStartMarginCollapsesWithContainingBlock)
-        containingBlockState.margins.m_collapsedBlockStartMargins.add(margins.m_collapsedBlockStartMargins);
+    auto& collapsedMargins = boxState.collapsedMargins;
+    if (collapsedMargins.m_blockStartMarginCollapsesWithParent)
+        parentBoxState.collapsedMargins.m_collapsedBlockStartMargins.add(collapsedMargins.m_collapsedBlockStartMargins);
 }
 
-void BlockMarginCollapse::addCollapsedThroughBlockEndMargin(const ContainingBlockState& blockContainerState, ContainingBlockState& containingBlockState)
+void BlockMarginCollapse::addCollapsedThroughBlockEndMargin(const BoxState& boxState, BoxState& parentBoxState)
 {
-    auto blockEndMargin = blockContainerState.geometry.marginAfter();
+    auto blockEndMargin = boxState.geometry.marginAfter();
     m_adjoiningMargins.add(blockEndMargin);
-    if (blockContainerState.margins.m_blockStartMarginCollapsesWithContainingBlock)
-        containingBlockState.margins.m_collapsedBlockStartMargins.add(blockEndMargin);
+    if (boxState.collapsedMargins.m_blockStartMarginCollapsesWithParent)
+        parentBoxState.collapsedMargins.m_collapsedBlockStartMargins.add(blockEndMargin);
 }
 
-void BlockMarginCollapse::addBlockEndMargin(LayoutUnit margin, bool collapsesWithChildren, LayoutUnit borderBoxBlockEnd)
+void BlockMarginCollapse::addBlockEndMargin(const BoxState& boxState, bool collapsesWithChildren)
 {
     // "bottom margin of a last in-flow child and bottom margin of its parent if the parent has 'auto' computed height". Otherwise the box
     // separates the margins before it from the ones after it.
     if (!collapsesWithChildren)
         m_adjoiningMargins = { };
-    m_adjoiningMargins.add(margin);
-    m_adjoiningMarginsStart = borderBoxBlockEnd;
+    auto& geometry = boxState.geometry;
+    m_adjoiningMargins.add(geometry.marginAfter());
+    m_adjoiningMarginsStart = *boxState.borderBoxBlockStart + geometry.borderBoxHeight();
 }
 
 }

@@ -34,7 +34,7 @@ namespace Layout {
 struct ConstraintsForBlockContent : public ConstraintsForInFlowContent {
     ConstraintsForBlockContent(const ConstraintsForInFlowContent&, std::optional<LayoutUnit> contentBoxBlockSize);
 
-    // The root's content box block size, when it is definite.
+    // The content box block size, when it is definite.
     std::optional<LayoutUnit> contentBoxBlockSize() const { return m_contentBoxBlockSize; }
 
 private:
