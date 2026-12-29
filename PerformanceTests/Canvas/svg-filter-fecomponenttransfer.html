@@ -1,0 +1,105 @@
+<!-- webkit-test-runner [ CanvasFiltersEnabled=true ] -->
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<title>Measures the cost of applying a long chain of feComponentTransfer primitives</title>
+<style>
+    body {
+        margin: 0;
+    }
+</style>
+</head>
+<body>
+<pre id="log"></pre>
+<svg width="0" height="0" style="position: absolute">
+    <filter id="componentTransfer" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"></filter>
+</svg>
+<canvas id="canvas" width="800" height="600"></canvas>
+<script>
+// The filter is applied to a canvas draw and the pixels are read back right after, so each
+// measured run includes the full filter chain instead of a requestAnimationFrame interval.
+const primitiveCount = 64;
+
+const transferFunctions = [
+    [["table", "0 0.2 0.9 1"], ["discrete", "0 0.25 0.5 0.75 1"], ["gamma", "1.1 0.6 0.02"], ["linear", "0.9 0.1"]],
+    [["gamma", "0.95 1.4 0.01"], ["linear", "1.1 -0.05"], ["table", "1 0.6 0.3 0"], ["discrete", "0.5 0.75 1"]],
+    [["discrete", "0.1 0.4 0.7 1"], ["gamma", "1 0.8 0"], ["linear", "0.8 0.15"], ["table", "0.3 1"]],
+    [["linear", "1.2 -0.1"], ["table", "0 0.6 0.4 1"], ["discrete", "0 0.33 0.66 1"], ["gamma", "1 1.2 0"]],
+];
+
+function createTransferFunction(channel, type, values)
+{
+    const transferFunction = document.createElementNS("http://www.w3.org/2000/svg", "feFunc" + channel);
+    transferFunction.setAttribute("type", type);
+    const numbers = values.split(" ");
+    if (type == "table" || type == "discrete")
+        transferFunction.setAttribute("tableValues", values);
+    else if (type == "linear") {
+        transferFunction.setAttribute("slope", numbers[0]);
+        transferFunction.setAttribute("intercept", numbers[1]);
+    } else {
+        transferFunction.setAttribute("amplitude", numbers[0]);
+        transferFunction.setAttribute("exponent", numbers[1]);
+        transferFunction.setAttribute("offset", numbers[2]);
+    }
+    return transferFunction;
+}
+
+function buildFilter()
+{
+    const filter = document.getElementById("componentTransfer");
+    for (let i = 0; i < primitiveCount; ++i) {
+        const primitive = document.createElementNS("http://www.w3.org/2000/svg", "feComponentTransfer");
+        const functions = transferFunctions[i % transferFunctions.length];
+        ["R", "G", "B", "A"].forEach((channel, index) => {
+            primitive.appendChild(createTransferFunction(channel, functions[index][0], functions[index][1]));
+        });
+        filter.appendChild(primitive);
+    }
+}
+
+const canvas = document.getElementById("canvas");
+const context = canvas.getContext("2d");
+let gradient;
+
+function drawFilteredRect(filter)
+{
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.filter = filter;
+    context.fillStyle = gradient;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.filter = "none";
+
+    // Reading a pixel back waits for the GPU process to finish the filtered draw.
+    return context.getImageData(0, 0, 1, 1).data.join();
+}
+
+onload = () => {
+    if (!("filter" in context)) {
+        PerfTestRunner.log("FAIL: CanvasRenderingContext2D.filter is not supported.");
+        return;
+    }
+
+    buildFilter();
+    document.body.offsetHeight;
+
+    gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+    gradient.addColorStop(0, "hsl(0 90% 50%)");
+    gradient.addColorStop(0.5, "hsla(180 60% 40% / 0.6)");
+    gradient.addColorStop(1, "black");
+
+    if (drawFilteredRect("none") == drawFilteredRect("url(#componentTransfer)")) {
+        PerfTestRunner.log("FAIL: The filter was not applied to the canvas.");
+        return;
+    }
+
+    PerfTestRunner.measureTime({
+        description: "Measures the time to draw an 800x600 rect through 64 feComponentTransfer primitives and read the result back.",
+        customIterationCount: 20,
+        run: () => drawFilteredRect("url(#componentTransfer)"),
+    });
+};
+</script>
+</body>
+</html>
