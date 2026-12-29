@@ -113,7 +113,7 @@ static EncodedJSValue formateDateInstance(JSGlobalObject* globalObject, CallFram
     if (!gregorianDateTime)
         return JSValue::encode(jsNontrivialString(vm, "Invalid Date"_s));
 
-    return JSValue::encode(jsNontrivialString(vm, formatDateTime(gregorianDateTime, format, asUTCVariant, cache).releaseImpl()));
+    return JSValue::encode(jsNontrivialString(vm, formatDateTime(gregorianDateTime, format, asUTCVariant, cache)));
 }
 
 

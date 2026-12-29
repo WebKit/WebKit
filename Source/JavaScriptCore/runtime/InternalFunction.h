@@ -48,9 +48,9 @@ public:
 
     DECLARE_VISIT_CHILDREN_WITH_MODIFIER(JS_EXPORT_PRIVATE);
 
-    JS_EXPORT_PRIVATE String name();
-    String displayName(VM&);
-    String calculatedDisplayName(VM&);
+    JS_EXPORT_PRIVATE RefPtr<StringImpl> name();
+    RefPtr<StringImpl> displayName(VM&);
+    RefPtr<StringImpl> calculatedDisplayName(VM&);
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
 

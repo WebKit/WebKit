@@ -893,7 +893,7 @@ private:
     
 struct CustomSection {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(CustomSection);
-    String name;
+    RefPtr<StringImpl> name;
     BorrowedOrOwnedBytes payload;
 };
 

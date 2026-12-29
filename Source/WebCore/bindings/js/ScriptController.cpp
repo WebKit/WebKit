@@ -275,7 +275,7 @@ JSC::JSPromise* ScriptController::linkAndEvaluateModuleScriptInWorld(LoadableMod
         return nullptr;
     }
 
-    JSC::JSValue onRejected = JSC::JSNativeStdFunction::create(vm, &lexicalGlobalObject, 1, { }, [](JSGlobalObject* globalObject, CallFrame* callFrame) -> EncodedJSValue {
+    JSC::JSValue onRejected = JSC::JSNativeStdFunction::create(vm, &lexicalGlobalObject, 1, nullptr, [](JSGlobalObject* globalObject, CallFrame* callFrame) -> EncodedJSValue {
         reportException(globalObject, callFrame->argument(0), nullptr, fromModule);
         return encodedJSUndefined();
     });
@@ -393,7 +393,7 @@ void ScriptController::setupModuleScriptHandlers(LoadableModuleScript& moduleScr
 
     RefPtr<LoadableModuleScript> moduleScript(&moduleScriptRef);
 
-    auto& fulfillHandler = *JSNativeStdFunction::create(lexicalGlobalObject.vm(), proxy->window(), 1, String(), [moduleScript](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
+    auto& fulfillHandler = *JSNativeStdFunction::create(lexicalGlobalObject.vm(), proxy->window(), 1, nullptr, [moduleScript](JSGlobalObject* globalObject, CallFrame* callFrame) -> JSC::EncodedJSValue {
         VM& vm = globalObject->vm();
         auto scope = DECLARE_THROW_SCOPE(vm);
         Identifier moduleKey = jsValueToModuleKey(globalObject, callFrame->argument(0));
@@ -402,7 +402,7 @@ void ScriptController::setupModuleScriptHandlers(LoadableModuleScript& moduleScr
         return JSValue::encode(jsUndefined());
     });
 
-    auto& rejectHandler = *JSNativeStdFunction::create(lexicalGlobalObject.vm(), proxy->window(), 1, String(), [moduleScript](JSGlobalObject* globalObject, CallFrame* callFrame) {
+    auto& rejectHandler = *JSNativeStdFunction::create(lexicalGlobalObject.vm(), proxy->window(), 1, nullptr, [moduleScript](JSGlobalObject* globalObject, CallFrame* callFrame) {
         VM& vm = globalObject->vm();
         JSValue errorValue = callFrame->argument(0);
         auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
@@ -499,7 +499,7 @@ void ScriptController::setEvalEnabled(bool value, const String& errorMessage)
     auto* jsWindowProxy = protect(windowProxy())->existingJSWindowProxy(mainThreadNormalWorldSingleton());
     if (!jsWindowProxy)
         return;
-    jsWindowProxy->window()->setEvalEnabled(value, errorMessage);
+    jsWindowProxy->window()->setEvalEnabled(value, errorMessage.impl());
 }
 
 void ScriptController::setWebAssemblyEnabled(bool value, const String& errorMessage)
@@ -507,7 +507,7 @@ void ScriptController::setWebAssemblyEnabled(bool value, const String& errorMess
     auto* jsWindowProxy = protect(windowProxy())->existingJSWindowProxy(mainThreadNormalWorldSingleton());
     if (!jsWindowProxy)
         return;
-    jsWindowProxy->window()->setWebAssemblyEnabled(value, errorMessage);
+    jsWindowProxy->window()->setWebAssemblyEnabled(value, errorMessage.impl());
 }
 
 void ScriptController::setTrustedTypesEnforcement(JSC::TrustedTypesEnforcement enforcement)
@@ -848,12 +848,12 @@ void ScriptController::executeAsynchronousUserAgentScriptInWorld(DOMWrapperWorld
         resolveCompletionHandler = nullptr;
     });
 
-    auto* fulfillHandler = JSC::JSNativeStdFunction::create(world.vm(), &globalObject, 1, String { }, [sharedResolveFunction] (JSGlobalObject*, CallFrame* callFrame) mutable {
+    auto* fulfillHandler = JSC::JSNativeStdFunction::create(world.vm(), &globalObject, 1, nullptr, [sharedResolveFunction](JSGlobalObject*, CallFrame* callFrame) mutable {
         sharedResolveFunction->run(callFrame->argument(0));
         return JSValue::encode(jsUndefined());
     });
 
-    auto* rejectHandler = JSC::JSNativeStdFunction::create(world.vm(), &globalObject, 1, String { }, [sharedResolveFunction] (JSGlobalObject* globalObject, CallFrame* callFrame) mutable {
+    auto* rejectHandler = JSC::JSNativeStdFunction::create(world.vm(), &globalObject, 1, nullptr, [sharedResolveFunction](JSGlobalObject* globalObject, CallFrame* callFrame) mutable {
         sharedResolveFunction->run(makeUnexpected(ExceptionDetails { callFrame->argument(0).toWTFString(globalObject) }));
         return JSValue::encode(jsUndefined());
     });

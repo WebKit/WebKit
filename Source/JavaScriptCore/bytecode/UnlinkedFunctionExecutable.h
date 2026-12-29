@@ -212,25 +212,25 @@ public:
 
     InlineAttribute inlineAttribute() const { return static_cast<InlineAttribute>(m_inlineAttribute); }
 
-    String sourceURLDirective() const
+    StringImpl* sourceURLDirective() const
     {
         if (m_rareData)
-            return m_rareData->m_sourceURLDirective;
-        return String();
+            return m_rareData->m_sourceURLDirective.get();
+        return nullptr;
     }
-    String sourceMappingURLDirective() const
+    StringImpl* sourceMappingURLDirective() const
     {
         if (m_rareData)
-            return m_rareData->m_sourceMappingURLDirective;
-        return String();
+            return m_rareData->m_sourceMappingURLDirective.get();
+        return nullptr;
     }
-    void setSourceURLDirective(const String& sourceURL)
+    void setSourceURLDirective(RefPtr<StringImpl>&& sourceURL)
     {
-        ensureRareData().m_sourceURLDirective = sourceURL;
+        ensureRareData().m_sourceURLDirective = WTF::move(sourceURL);
     }
-    void setSourceMappingURLDirective(const String& sourceMappingURL)
+    void setSourceMappingURLDirective(RefPtr<StringImpl>&& sourceMappingURL)
     {
-        ensureRareData().m_sourceMappingURLDirective = sourceMappingURL;
+        ensureRareData().m_sourceMappingURLDirective = WTF::move(sourceMappingURL);
     }
 
     void reconcileWeakReferencesAtGCEnd(VM&, CollectionScope);
@@ -255,8 +255,8 @@ public:
         WTF_MAKE_STRUCT_TZONE_ALLOCATED(RareData);
 
         SourceCode m_classSource;
-        String m_sourceURLDirective;
-        String m_sourceMappingURLDirective;
+        RefPtr<StringImpl> m_sourceURLDirective;
+        RefPtr<StringImpl> m_sourceMappingURLDirective;
         FixedVector<Identifier> m_generatorOrAsyncWrapperFunctionParameterNames;
         FixedVector<ClassElementDefinition> m_classElementDefinitions;
         PrivateNameEnvironment m_parentPrivateNameEnvironment;

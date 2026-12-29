@@ -1398,14 +1398,14 @@ unsigned AbstractModuleRecord::innerModuleLinking(JSGlobalObject* globalObject, 
     return index;
 }
 
-static String printableName(const RefPtr<UniquedStringImpl>& uid)
+static RefPtr<StringImpl> printableName(const RefPtr<UniquedStringImpl>& uid)
 {
     if (uid->isSymbol())
         return uid.get();
-    return WTF::makeString('\'', StringView(uid.get()), '\'');
+    return WTF::makeString('\'', StringView(uid.get()), '\'').releaseImpl();
 }
 
-static String printableName(const Identifier& ident)
+static RefPtr<StringImpl> printableName(const Identifier& ident)
 {
     return printableName(ident.impl());
 }

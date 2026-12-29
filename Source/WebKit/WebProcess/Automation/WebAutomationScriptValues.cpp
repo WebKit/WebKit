@@ -846,7 +846,7 @@ auto BidiLocalValueDeserializer::deserializeDate(const String& string) -> Result
     // Construct(Date, value), as the spec says for any string in the format. It's an invalid date if the time value is out
     // of range, for which parseDate() returns NaN or a value that the date clips.
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(m_vm);
-    double milliseconds = m_vm.dateCache.parseDate(&m_globalObject, m_vm, string);
+    double milliseconds = m_vm.dateCache.parseDate(&m_globalObject, m_vm, string.impl());
     if (scope.exception()) [[unlikely]] {
         scope.clearExceptionExceptTermination();
         return internalError();
@@ -1541,7 +1541,7 @@ std::expected<String, WebAutomationScriptError> serializeClassicScriptResult(Web
     if (!clone)
         return makeUnexpected(WTF::move(clone.error()));
 
-    auto json = JSC::JSONStringify(&globalObject, *clone, 0);
+    String json = JSC::JSONStringify(&globalObject, *clone, 0);
     if (scope.exception())
         return errorForException();
     // JSON.stringify() returns undefined for a value with no JSON representation, such as a function that toJSON() returned.

@@ -204,7 +204,7 @@ RefPtr<StringImpl> DebuggerScope::name() const
     if (!symbolTable)
         return nullptr;
 
-    return symbolTable->inferredName().impl();
+    return symbolTable->inferredName();
 }
 
 DebuggerLocation DebuggerScope::location() const

@@ -77,7 +77,7 @@ struct SlicerDriver {
         StackVisitor::visit(callFrame, vm, functor);
 
         if (!slicer.succeeded()) {
-            errorMessage = slicer.errorMessage().impl();
+            errorMessage = slicer.errorMessage();
             return slicer.didOverrun() ? SlicingOutcome::Overrun : SlicingOutcome::Error;
         }
         slices = slicer.reverseAndTakeSlices();

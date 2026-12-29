@@ -81,20 +81,20 @@ void verifyNoDuplicateCommands(const CommandRegistry& registry)
 {
     bool foundDuplicate = false;
 
-    HashMap<String, ASCIILiteral> seenCommandNames;
+    HashMap<RefPtr<StringImpl>, ASCIILiteral> seenCommandNames;
     for (auto& command : registry.commands()) {
         for (auto name : command.names) {
-            auto result = seenCommandNames.add(String { name }, command.names[0]);
+            auto result = seenCommandNames.add(StringImpl::create(name), command.names[0]);
             if (result.isNewEntry)
                 continue;
             reportDuplicate(name, command.names[0], result.iterator->value, ASCIILiteral());
             foundDuplicate = true;
         }
 
-        HashMap<String, ASCIILiteral> seenSubcommandNames;
+        HashMap<RefPtr<StringImpl>, ASCIILiteral> seenSubcommandNames;
         for (auto& subcommand : command.subcommands) {
             for (auto name : subcommand.names) {
-                auto result = seenSubcommandNames.add(String { name }, subcommand.names[0]);
+                auto result = seenSubcommandNames.add(StringImpl::create(name), subcommand.names[0]);
                 if (result.isNewEntry)
                     continue;
                 reportDuplicate(name, subcommand.names[0], result.iterator->value, command.names[0]);

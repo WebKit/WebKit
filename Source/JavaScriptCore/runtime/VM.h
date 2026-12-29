@@ -247,7 +247,7 @@ public:
     struct ClientData {
         JS_EXPORT_PRIVATE virtual ~ClientData() { };
 
-        JS_EXPORT_PRIVATE virtual String overrideSourceURL(const StackFrame&, const String& originalSourceURL) const = 0;
+        JS_EXPORT_PRIVATE virtual RefPtr<StringImpl> overrideSourceURL(const StackFrame&, StringImpl* originalSourceURL) const = 0;
 
         // Called after marking and before sweeping, alongside the cell types the Heap reconciles
         // itself. The client owns the subspaces for its own cell types, so it has to visit the

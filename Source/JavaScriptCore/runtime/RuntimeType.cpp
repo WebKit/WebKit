@@ -61,7 +61,7 @@ RuntimeType runtimeTypeForValue(JSValue value)
     return TypeNothing;
 }
 
-String runtimeTypeAsString(RuntimeType type)
+ASCIILiteral runtimeTypeAsString(RuntimeType type)
 {
     if (type == TypeUndefined)
         return "Undefined"_s;
@@ -87,7 +87,7 @@ String runtimeTypeAsString(RuntimeType type)
         return "(Nothing)"_s;
 
     RELEASE_ASSERT_NOT_REACHED();
-    return emptyString();
+    return ""_s;
 }
 
 } // namespace JSC

@@ -33,7 +33,7 @@ public:
 
 protected:
     ErrorPrototypeBase(VM&, Structure*);
-    void finishCreation(VM&, const String&);
+    void finishCreation(VM&, ASCIILiteral);
 };
 
 class ErrorPrototype final : public ErrorPrototypeBase {

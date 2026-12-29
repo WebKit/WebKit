@@ -979,7 +979,7 @@ public:
         const char8_t* filter = Options::airGreedyRegAllocDumpFunction();
         if (!filter)
             return false;
-        return find(m_code.proc().name(), String { filter }) != notFound;
+        return find(m_code.proc().name(), StringImpl::create(unsafeSpan(filter))) != notFound;
     }
 
     void dump(PrintStream& out) const

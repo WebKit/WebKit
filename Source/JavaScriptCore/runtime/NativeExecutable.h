@@ -77,7 +77,7 @@ public:
         
     DECLARE_INFO;
 
-    const String& name() const LIFETIME_BOUND { return m_name; }
+    StringImpl* name() const LIFETIME_BOUND { return m_name.get(); }
     JSString* nameJSString(VM&) const;
     unsigned length() const { return m_length; }
 
@@ -106,7 +106,7 @@ private:
     unsigned m_implementationVisibility : bitWidthOfImplementationVisibility;
     unsigned m_length { 0 };
 
-    String m_name;
+    RefPtr<StringImpl> m_name;
     WriteBarrier<JSString> m_asString;
 };
 

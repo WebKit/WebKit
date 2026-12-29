@@ -83,25 +83,25 @@ void InternalFunction::visitChildrenImpl(JSCell* cell, Visitor& visitor)
 
 DEFINE_VISIT_CHILDREN_WITH_MODIFIER(JS_EXPORT_PRIVATE, InternalFunction);
 
-String InternalFunction::name()
+RefPtr<StringImpl> InternalFunction::name()
 {
 #if ASSERT_ENABLED
     auto gcOwnedData = m_originalName->tryGetValue();
     ASSERT(gcOwnedData->get()); // m_originalName was built from a String, and hence, there is no rope to resolve.
     return gcOwnedData->get();
 #else
-    return String { m_originalName->tryGetValue()->get() };
+    return m_originalName->tryGetValue()->get();
 #endif
 }
 
-String InternalFunction::displayName(VM& vm)
+RefPtr<StringImpl> InternalFunction::displayName(VM& vm)
 {
     JSValue displayName = getDirect(vm, Identifiers::displayNameAtom());
     
     if (displayName && isJSString(displayName))
-        return String { asString(displayName)->tryGetValue()->get() };
+        return asString(displayName)->tryGetValue()->get();
     
-    return String();
+    return nullptr;
 }
 
 CallData InternalFunction::getCallData(JSCell* cell)
@@ -132,11 +132,11 @@ CallData InternalFunction::getConstructData(JSCell* cell)
     return constructData;
 }
 
-String InternalFunction::calculatedDisplayName(VM& vm)
+RefPtr<StringImpl> InternalFunction::calculatedDisplayName(VM& vm)
 {
-    String explicitName = displayName(vm);
+    RefPtr<StringImpl> explicitName = displayName(vm);
     
-    if (!explicitName.isEmpty())
+    if (!isEmpty(explicitName))
         return explicitName;
     
     return name();

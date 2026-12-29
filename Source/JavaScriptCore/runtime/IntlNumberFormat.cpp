@@ -598,7 +598,7 @@ JSValue IntlNumberFormat::format(JSGlobalObject* globalObject, double value) con
     status = callBufferProducingFunction(unumf_resultToString, formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "Failed to format a number."_s);
-    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(buffer)->span()));
 }
 
 // https://tc39.es/ecma402/#sec-formatnumber
@@ -622,7 +622,7 @@ JSValue IntlNumberFormat::format(JSGlobalObject* globalObject, IntlMathematicalV
     status = callBufferProducingFunction(unumf_resultToString, formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "Failed to format a BigInt."_s);
-    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(buffer)->span()));
 }
 
 JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, double start, double end)
@@ -654,7 +654,7 @@ JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, double start
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to format a range"_s);
 
-    return jsString(vm, String({ string, static_cast<size_t>(length) }).releaseImpl());
+    return jsString(vm, StringImpl::create(std::span { string, static_cast<size_t>(length) }));
 }
 
 JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, IntlMathematicalValue&& start, IntlMathematicalValue&& end)
@@ -692,7 +692,7 @@ JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, IntlMathemat
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to format a range"_s);
 
-    return jsString(vm, String({ string, static_cast<size_t>(length) }).releaseImpl());
+    return jsString(vm, StringImpl::create(std::span { string, static_cast<size_t>(length) }));
 }
 
 static constexpr int32_t literalField = -1;

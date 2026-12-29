@@ -692,7 +692,7 @@ JSValue IntlDurationFormat::format(JSGlobalObject* globalObject, ISO8601::Durati
     if (!result)
         return throwTypeError(globalObject, scope, "failed to format list of strings"_s);
 
-    return jsString(vm, String { WTF::move(*result) }.releaseImpl());
+    return jsString(vm, WTF::move(*result));
 }
 
 // https://tc39.es/proposal-intl-duration-format/#sec-Intl.DurationFormat.prototype.formatToParts
@@ -763,7 +763,7 @@ JSValue IntlDurationFormat::formatToParts(JSGlobalObject* globalObject, ISO8601:
                 switch (element.m_type) {
                 case ElementType::Element: {
                     IntlFieldIterator iterator(*element.m_fieldIterator);
-                    JSString* type = jsString(vm, String(temporalUnitSingularPropertyName(element.m_unit).uid()).releaseImpl());
+                    JSString* type = jsString(vm, RefPtr<StringImpl> { temporalUnitSingularPropertyName(element.m_unit).uid() });
                     IntlNumberFormat::formatToPartsInternal(globalObject, IntlNumberFormat::Style::Unit, element.m_valueSignBit, IntlMathematicalValue::NumberType::Integer, element.m_string, iterator, parts, nullptr, type);
                     RETURN_IF_EXCEPTION(scope, void());
                     break;

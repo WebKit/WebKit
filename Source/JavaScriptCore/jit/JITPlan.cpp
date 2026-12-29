@@ -209,19 +209,19 @@ void JITPlan::beginSignpostImpl()
     ASSERT(Options::useCompilerSignpost() && !m_signpostMessage.isNull());
     auto id = signpostId(*this);
     UNUSED_VARIABLE(id); // WTFBeginSignpost not always defined
-    String detalString;
+    RefPtr<StringImpl> detalString;
     switch (m_stage) {
     case JITPlanStage::Preparing:
         WTFBeginSignpost(id, JSCJITPlanQueued, "%" PUBLIC_LOG_STRING, m_signpostMessage);
-        detalString = makeString("JSCJITPlanQueued:"_s, m_signpostMessage);
+        detalString = makeString("JSCJITPlanQueued:"_s, m_signpostMessage).releaseImpl();
         break;
     case JITPlanStage::Compiling:
         WTFBeginSignpost(id, JSCJITCompiler, "%" PUBLIC_LOG_STRING, m_signpostMessage);
-        detalString = makeString("JSCJITCompiler:"_s, m_signpostMessage);
+        detalString = makeString("JSCJITCompiler:"_s, m_signpostMessage).releaseImpl();
         break;
     case JITPlanStage::Ready:
         WTFBeginSignpost(id, JSCJITPlanReady, "%" PUBLIC_LOG_STRING, m_signpostMessage);
-        detalString = makeString("JSCJITPlanReady:"_s, m_signpostMessage);
+        detalString = makeString("JSCJITPlanReady:"_s, m_signpostMessage).releaseImpl();
         break;
     case JITPlanStage::Canceled:
         RELEASE_ASSERT_NOT_REACHED();
@@ -238,19 +238,19 @@ void JITPlan::endSignpostImpl(JITPlan::SignpostDetail detail)
         detailStr = "Canceled"_s;
     UNUSED_VARIABLE(id); // WTFEndSignpost not always defined
     UNUSED_VARIABLE(detailStr);
-    String detalString;
+    RefPtr<StringImpl> detalString;
     switch (m_stage) {
     case JITPlanStage::Preparing:
         WTFEndSignpost(id, JSCJITPlanQueued, "%" PUBLIC_LOG_STRING " %" PUBLIC_LOG_STRING, m_signpostMessage, detailStr.characters());
-        detalString = makeString("JSCJITPlanQueued:"_s, m_signpostMessage, " "_s, detailStr);
+        detalString = makeString("JSCJITPlanQueued:"_s, m_signpostMessage, " "_s, detailStr).releaseImpl();
         break;
     case JITPlanStage::Compiling:
         WTFEndSignpost(id, JSCJITCompiler, "%" PUBLIC_LOG_STRING " %" PUBLIC_LOG_STRING, m_signpostMessage, detailStr.characters());
-        detalString = makeString("JSCJITCompiler:"_s, m_signpostMessage, " "_s, detailStr);
+        detalString = makeString("JSCJITCompiler:"_s, m_signpostMessage, " "_s, detailStr).releaseImpl();
         break;
     case JITPlanStage::Ready:
         WTFEndSignpost(id, JSCJITPlanReady, "%" PUBLIC_LOG_STRING " %" PUBLIC_LOG_STRING, m_signpostMessage, detailStr.characters());
-        detalString = makeString("JSCJITPlanReady:"_s, m_signpostMessage, " "_s, detailStr);
+        detalString = makeString("JSCJITPlanReady:"_s, m_signpostMessage, " "_s, detailStr).releaseImpl();
         break;
     case JITPlanStage::Canceled:
         RELEASE_ASSERT_NOT_REACHED();

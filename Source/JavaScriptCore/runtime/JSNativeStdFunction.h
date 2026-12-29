@@ -55,9 +55,13 @@ public:
 
     DECLARE_VISIT_CHILDREN;
 
-    JS_EXPORT_PRIVATE static JSNativeStdFunction* create(VM&, JSGlobalObject*, unsigned length, const String& name, NativeStdFunction&&, Intrinsic = NoIntrinsic, NativeFunction nativeConstructor = callHostFunctionAsConstructor);
+    JS_EXPORT_PRIVATE static JSNativeStdFunction* create(VM&, JSGlobalObject*, unsigned length, StringImpl* name, NativeStdFunction&&, Intrinsic = NoIntrinsic, NativeFunction nativeConstructor = callHostFunctionAsConstructor);
+    static JSNativeStdFunction* create(VM& vm, JSGlobalObject* globalObject, unsigned length, ASCIILiteral name, NativeStdFunction&& nativeFunction, Intrinsic intrinsic = NoIntrinsic, NativeFunction nativeConstructor = callHostFunctionAsConstructor)
+    {
+        return create(vm, globalObject, length, StringImpl::createOrNull(name).get(), WTF::move(nativeFunction), intrinsic, nativeConstructor);
+    }
 
-    static JSNativeStdFunction* create(VM& vm, JSGlobalObject* globalObject, unsigned length, const String& name, NativeStdFunction&& nativeFunction, auto... captures)
+    static JSNativeStdFunction* create(VM& vm, JSGlobalObject* globalObject, unsigned length, StringImpl* name, NativeStdFunction&& nativeFunction, auto... captures)
         requires (sizeof...(captures) > 0)
     {
         NativeExecutable* executable = getHostFunction(vm, NoIntrinsic, callHostFunctionAsConstructor, length, name);
@@ -65,6 +69,12 @@ public:
         JSNativeStdFunction* function = new (NotNull, allocateCell<JSNativeStdFunction>(vm)) JSNativeStdFunction(vm, executable, globalObject, structure, WTF::move(nativeFunction), captures...);
         function->finishCreation(vm);
         return function;
+    }
+
+    static JSNativeStdFunction* create(VM& vm, JSGlobalObject* globalObject, unsigned length, ASCIILiteral name, NativeStdFunction&& nativeFunction, auto... captures)
+        requires (sizeof...(captures) > 0)
+    {
+        return create(vm, globalObject, length, StringImpl::createOrNull(name).get(), WTF::move(nativeFunction), captures...);
     }
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
@@ -79,7 +89,7 @@ private:
     {
     }
 
-    JS_EXPORT_PRIVATE static NativeExecutable* getHostFunction(VM&, Intrinsic, NativeFunction, unsigned length, const String& name);
+    JS_EXPORT_PRIVATE static NativeExecutable* getHostFunction(VM&, Intrinsic, NativeFunction, unsigned length, StringImpl* name);
 
     NativeStdFunction m_function;
     FixedVector<WriteBarrier<Unknown>> m_captures;

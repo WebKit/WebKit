@@ -136,7 +136,7 @@ static void simpleVMTask()
         {
             JSC::JSLockHolder locker(vm);
             JSC::SourceOrigin origin(URL({ }, "test"_s));
-            JSC::SourceCode sourceCode = JSC::makeSource("1 + 1"_s, origin, JSC::SourceTaintedOrigin::Untainted);
+            JSC::SourceCode sourceCode = JSC::makeSource("1 + 1"_si, origin, JSC::SourceTaintedOrigin::Untainted);
 
             NakedPtr<JSC::Exception> exception;
             JSC::evaluate(globalObject, sourceCode, JSC::JSValue(), exception);
@@ -514,7 +514,7 @@ static void activeVMTask()
             JSC::JSLockHolder locker(vm);
             JSC::SourceOrigin origin(URL({ }, "active-vm"_s));
             // Tight loop that checks traps frequently
-            JSC::SourceCode sourceCode = JSC::makeSource("for (var i = 0; i < 1000000; i++) {}"_s, origin, JSC::SourceTaintedOrigin::Untainted);
+            JSC::SourceCode sourceCode = JSC::makeSource("for (var i = 0; i < 1000000; i++) {}"_si, origin, JSC::SourceTaintedOrigin::Untainted);
 
             NakedPtr<JSC::Exception> exception;
             JSC::evaluate(globalObject, sourceCode, JSC::JSValue(), exception);

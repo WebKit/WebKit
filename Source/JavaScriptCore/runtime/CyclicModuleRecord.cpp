@@ -160,7 +160,7 @@ void CyclicModuleRecord::initializeEnvironment(JSGlobalObject* globalObject, Ref
                 RELEASE_ASSERT(vm.exceptionForInspection(), vm.traps().maybeNeedHandling(), vm.exceptionForInspection(), importedModule);
                 RELEASE_ASSERT(vm.traps().maybeNeedHandling(), vm.traps().maybeNeedHandling(), vm.exceptionForInspection(), importedModule);
                 if (!vm.exceptionForInspection() || !vm.traps().maybeNeedHandling()) {
-                    throwSyntaxError(globalObject, scope, makeString("Importing module '"_s, String(in.moduleRequest.impl()), "' is not found."_s).impl());
+                    throwSyntaxError(globalObject, scope, makeString("Importing module '"_s, StringView { in.moduleRequest.impl() }, "' is not found."_s).impl());
                     return;
                 }
             }

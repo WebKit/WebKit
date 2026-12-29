@@ -70,7 +70,7 @@ public:
 
         if (m_remainingCapacityForFrameCapture) {
             auto lineColumn = visitor->computeLineAndColumn();
-            m_frames.append(ScriptCallFrame(visitor->functionName().releaseImpl(), visitor->sourceURL().releaseImpl(), visitor->preRedirectURL().releaseImpl(), visitor->sourceID(), lineColumn));
+            m_frames.append(ScriptCallFrame(visitor->functionName(), visitor->sourceURL(), visitor->preRedirectURL(), visitor->sourceID(), lineColumn));
 
             m_remainingCapacityForFrameCapture--;
             return IterationStatus::Continue;
@@ -180,7 +180,7 @@ Ref<ScriptCallStack> createScriptCallStackFromException(JSC::JSGlobalObject* glo
     for (size_t i = 0; i < stackTrace.size() && i < maxStackSize; i++) {
         auto lineColumn = stackTrace[i].computeLineAndColumn();
         String functionName = stackTrace[i].functionName(vm);
-        frames.append(ScriptCallFrame(functionName.releaseImpl(), stackTrace[i].sourceURL(vm).releaseImpl(), stackTrace[i].sourceID(), lineColumn));
+        frames.append(ScriptCallFrame(functionName.releaseImpl(), stackTrace[i].sourceURL(vm), stackTrace[i].sourceID(), lineColumn));
     }
 
     // Fallback to getting at least the line and sourceURL from the exception object if it has values and the exceptionStack doesn't.
@@ -198,7 +198,7 @@ Ref<ScriptCallStack> createScriptCallStackFromException(JSC::JSGlobalObject* glo
             // example - it uses firstNonNativeCallFrame). This looks like it splats something else
             // over it. That something else is probably already at stackTrace[1].
             // https://bugs.webkit.org/show_bug.cgi?id=176663
-            if (!stackTrace[0].hasLineAndColumnInfo() || stackTrace[0].sourceURL(vm).isEmpty()) {
+            if (!stackTrace[0].hasLineAndColumnInfo() || isEmpty(stackTrace[0].sourceURL(vm))) {
                 const ScriptCallFrame& firstCallFrame = frames.first();
                 if (extractSourceInformationFromException(globalObject, exceptionObject, &lineColumn, &exceptionSourceURL))
                     frames[0] = ScriptCallFrame(protect(firstCallFrame.functionName()), exceptionSourceURL.get(), stackTrace[0].sourceID(), lineColumn);

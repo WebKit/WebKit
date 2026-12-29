@@ -970,7 +970,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 7: Let showOffset be ? GetTemporalShowOffsetOption(resolvedOptions).
-    RefPtr<StringImpl> offsetOpt = "auto"_si;
+    RefPtr offsetOpt = "auto"_si;
     if (options) {
         offsetOpt = intlStringOption(globalObject, options, Identifiers::offsetAtom(),
             { "auto"_s, "never"_s }, "offset must be \"auto\" or \"never\""_s, "auto"_s);
@@ -986,7 +986,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToString, (JSGlobalOb
     RETURN_IF_EXCEPTION(scope, { });
 
     // Step 10: Let showTimeZone be ? GetTemporalShowTimeZoneNameOption(resolvedOptions).
-    RefPtr<StringImpl> tzNameOpt = "auto"_si;
+    RefPtr tzNameOpt = "auto"_si;
     if (options) {
         tzNameOpt = intlStringOption(globalObject, options, Identifiers::timeZoneNameAtom(),
             { "auto"_s, "never"_s, "critical"_s }, "timeZoneName must be \"auto\", \"never\", or \"critical\""_s, "auto"_s);
@@ -1045,11 +1045,11 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToLocaleString, (JSGl
     JSValue formatted = formatter->format(globalObject, zdt->exactTime().epochMilliseconds());
     RETURN_IF_EXCEPTION(scope, { });
     if (isZeroOffset && formatted.isString()) {
-        String str { asString(formatted)->value(globalObject)->get() };
+        RefPtr<StringImpl> str = asString(formatted)->value(globalObject)->get();
         RETURN_IF_EXCEPTION(scope, { });
-        size_t pos = str.find("UTC"_s);
+        size_t pos = find(str, "UTC"_s);
         if (pos != WTF::notFound)
-            return JSValue::encode(jsString(vm, (makeString(str.substring(0, pos), "GMT"_s, str.substring(pos + 3))).releaseImpl()));
+            return JSValue::encode(jsString(vm, (makeString(substring(str, 0, pos), "GMT"_s, substring(str, pos + 3))).releaseImpl()));
     }
     return JSValue::encode(formatted);
 }

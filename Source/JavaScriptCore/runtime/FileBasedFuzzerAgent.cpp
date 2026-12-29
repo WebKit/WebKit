@@ -46,7 +46,7 @@ FileBasedFuzzerAgent::FileBasedFuzzerAgent(VM& vm)
 SpeculatedType FileBasedFuzzerAgent::getPredictionInternal(CodeBlock* codeBlock, PredictionTarget& target, SpeculatedType original)
 {
     FuzzerPredictions& fuzzerPredictions = ensureGlobalFuzzerPredictions();
-    std::optional<SpeculatedType> generated = fuzzerPredictions.predictionFor(target.lookupKey);
+    std::optional<SpeculatedType> generated = fuzzerPredictions.predictionFor(protect(target.lookupKey).get());
 
     SourceProvider* provider = codeBlock->source().provider();
     auto sourceUpToDivot = provider->source().substring(target.info.divot - target.info.startOffset, target.info.startOffset);

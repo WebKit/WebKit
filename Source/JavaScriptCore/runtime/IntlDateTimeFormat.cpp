@@ -1462,10 +1462,10 @@ static RefPtr<StringImpl> flippedEraOverrideYear(UDateFormat* format, double val
     if (!yearIsTwoDigit)
         return String::number(flipped).releaseImpl();
     int32_t twoDigit = ((flipped % 100) + 100) % 100;
-    auto digits = String::number(twoDigit);
-    if (digits.length() < 2)
+    RefPtr<StringImpl> digits = String::number(twoDigit).releaseImpl();
+    if (length(digits) < 2)
         return makeString('0', digits).releaseImpl();
-    return digits.releaseImpl();
+    return digits;
 }
 
 // ICU4C-WORKAROUND: rdar://182953351 - see proposalEraOverrideString. Shared by both format() overloads.
@@ -1509,7 +1509,7 @@ static JSValue formatWithEraOverride(JSGlobalObject* globalObject, UDateFormat* 
         builder.append(resultView);
         if (resultView.isEmpty() || !WTF::isUnicodeWhitespace(resultView[resultView.length() - 1]))
             builder.append(' ');
-        builder.append(String(eraOverride.text));
+        builder.append(eraOverride.text);
         return jsString(vm, builder.toString().impl());
     }
 
@@ -1564,7 +1564,7 @@ JSValue IntlDateTimeFormat::format(JSGlobalObject* globalObject, double value) c
         return throwTypeError(globalObject, scope, "failed to format date value"_s);
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(result);
 
-    return jsString(vm, String(WTF::move(result)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(result)->span()));
 }
 
 static ASCIILiteral partTypeString(UDateFormatField field)
@@ -1682,7 +1682,7 @@ static JSValue buildFormattedDateTimeParts(JSGlobalObject* globalObject, UDateFo
             {
                 // ICU4C-WORKAROUND: rdar://182953351 - replace era field text with override for islamic-* pre-Hijra / coptic pre-AM.
                 if (eraOverride && fieldType == UDAT_ERA_FIELD) {
-                    valueStr = jsNontrivialString(vm, String(eraOverride->text).impl());
+                    valueStr = jsNontrivialString(vm, eraOverride->text);
                     sawEra = true;
                 } else if (eraOverride && eraOverride->needsYearFlip && fieldType == UDAT_YEAR_FIELD) {
                     // ICU4C-WORKAROUND: rdar://182953351 - flip the year the same way formatWithEraOverride does.
@@ -1711,7 +1711,7 @@ static JSValue buildFormattedDateTimeParts(JSGlobalObject* globalObject, UDateFo
                 RETURN_IF_EXCEPTION(scope, { });
             }
             auto type = jsNontrivialString(vm, "era"_s);
-            auto valueStr = jsNontrivialString(vm, String(eraOverride->text).impl());
+            auto valueStr = jsNontrivialString(vm, eraOverride->text);
             JSObject* part = sourceType
                 ? createIntlPartObjectWithSource(globalObject, type, valueStr, sourceType)
                 : createIntlPartObject(globalObject, type, valueStr);
@@ -2601,7 +2601,7 @@ JSValue IntlDateTimeFormat::format(JSGlobalObject* globalObject, JSValue x) cons
     if (U_FAILURE(fmtStatus)) [[unlikely]]
         return throwTypeError(globalObject, scope, "failed to format date value"_s);
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(result);
-    return jsString(vm, String(WTF::move(result)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(result)->span()));
 }
 
 // https://tc39.es/proposal-temporal/#sec-formatdatetimetoparts
@@ -2689,7 +2689,7 @@ JSValue IntlDateTimeFormat::formatRange(JSGlobalObject* globalObject, JSValue xV
         }
         Vector<char16_t, 32> buffer(std::span<const char16_t> { formattedStringPointer, static_cast<size_t>(formattedStringLength) });
         replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(buffer);
-        return jsString(vm, String(WTF::move(buffer)).releaseImpl());
+        return jsString(vm, StringImpl::create(borrow(buffer)->span()));
     }
 
     UErrorCode status = U_ZERO_ERROR;
@@ -2706,12 +2706,12 @@ JSValue IntlDateTimeFormat::formatRange(JSGlobalObject* globalObject, JSValue xV
         if (U_FAILURE(singleStatus)) [[unlikely]]
             return throwTypeError(globalObject, scope, "failed to format date value"_s);
         replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(singleResult);
-        return jsString(vm, String(WTF::move(singleResult)).releaseImpl());
+        return jsString(vm, StringImpl::create(borrow(singleResult)->span()));
     }
 
     Vector<char16_t, 32> resultChars(std::span(chars, length));
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(resultChars);
-    return jsString(vm, String(WTF::move(resultChars)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(resultChars)->span()));
 }
 
 } // namespace JSC

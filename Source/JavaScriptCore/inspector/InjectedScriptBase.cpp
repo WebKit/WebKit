@@ -190,7 +190,7 @@ void InjectedScriptBase::makeAsyncCall(ScriptFunctionCall& function, AsyncCallCa
     {
         JSC::JSLockHolder locker(vm);
 
-        jsFunction = JSC::JSNativeStdFunction::create(vm, globalObject, 1, nullString(), [&, callback = WTF::move(callback)](JSC::JSGlobalObject* globalObject, JSC::CallFrame* callFrame) {
+        jsFunction = JSC::JSNativeStdFunction::create(vm, globalObject, 1, nullptr, [&, callback = WTF::move(callback)](JSC::JSGlobalObject* globalObject, JSC::CallFrame* callFrame) {
             if (!callFrame)
                 checkAsyncCallResult(JSON::Value::create("Exception while making a call."_s), callback);
             else if (auto resultJSONValue = toInspectorValue(globalObject, callFrame->argument(0)))

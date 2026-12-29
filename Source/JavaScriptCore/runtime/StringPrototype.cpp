@@ -49,6 +49,7 @@
 #include <unicode/unorm2.h>
 #include <unicode/ustring.h>
 #include <wtf/ASCIICType.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/StringCommon.h>
 #include <wtf/text/StringView.h>
@@ -1437,14 +1438,14 @@ JSValue stringMatchAllSlow(JSGlobalObject* globalObject, JSString* thisString, J
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String pattern;
+    RefPtr<StringImpl> pattern;
     if (!regexpValue.isUndefined()) {
         pattern = regexpValue.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
     } else
-        pattern = emptyString();
+        pattern = StringImpl::emptySingleton();
 
-    auto* regExpObject = regExpCreate(globalObject, JSValue(), pattern.impl(), OptionSet<Yarr::Flags> { Yarr::Flags::Global });
+    auto* regExpObject = regExpCreate(globalObject, JSValue(), pattern.get(), OptionSet<Yarr::Flags> { Yarr::Flags::Global });
     RETURN_IF_EXCEPTION(scope, { });
 
     if (regExpObject->isSymbolMatchAllFastAndNonObservable(globalObject)) [[likely]] {
@@ -1846,7 +1847,7 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
         return throwVMTypeError(globalObject, scope, String::fromLatin1(u_errorName(status)).impl());
 
     // 18. Return L.
-    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, String { WTF::move(buffer) }.releaseImpl())));
+    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, StringImpl::create(borrow(buffer)->span()))));
 }
 
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncToLocaleLowerCase, (JSGlobalObject* globalObject, CallFrame* callFrame))

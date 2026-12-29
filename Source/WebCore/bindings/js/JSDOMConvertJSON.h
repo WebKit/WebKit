@@ -40,7 +40,7 @@ template<> struct Converter<IDLJSON> : DefaultConverter<IDLJSON> {
         auto& vm = lexicalGlobalObject.vm();
         auto throwScope = DECLARE_THROW_SCOPE(vm);
 
-        auto conversionResult = JSC::JSONStringify(&lexicalGlobalObject, value, 0);
+        String conversionResult = JSC::JSONStringify(&lexicalGlobalObject, value, 0);
 
         RETURN_IF_EXCEPTION(throwScope, Result::exception());
 

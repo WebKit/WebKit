@@ -3039,11 +3039,11 @@ FunctionIPIntMetadataGenerator& IPIntGenerator::finalize()
     return m_metadata;
 }
 
-std::expected<void, String> parseAndInitializeIPIntCallee(IPIntCallee& callee, const ModuleInformation& info, ExceptionProposalMode proposalMode)
+std::expected<void, RefPtr<StringImpl>> parseAndInitializeIPIntCallee(IPIntCallee& callee, const ModuleInformation& info, ExceptionProposalMode proposalMode)
 {
     if (!callee.isLazy())
         return { };
-    if (String failure = callee.parseFailure(); !failure.isNull())
+    if (RefPtr failure = callee.parseFailure())
         return makeUnexpected(WTF::move(failure));
 
     auto functionIndex = callee.functionIndex();
@@ -3055,7 +3055,7 @@ std::expected<void, String> parseAndInitializeIPIntCallee(IPIntCallee& callee, c
     FunctionParser<IPIntGenerator> parser(generator, function.data, signature.get(), info);
     auto parseResult = parser.parse();
     if (!parseResult) [[unlikely]] {
-        String message = makeString(parseResult.error(), ", in function at index "_s, functionIndex.rawIndex());
+        RefPtr<StringImpl> message = makeString(parseResult.error(), ", in function at index "_s, functionIndex.rawIndex()).releaseImpl();
         if (parser.hasAllocatorFailure())
             return makeUnexpected(WTF::move(message));
         return makeUnexpected(callee.recordParseFailure(WTF::move(message)));
@@ -3064,7 +3064,7 @@ std::expected<void, String> parseAndInitializeIPIntCallee(IPIntCallee& callee, c
     auto& metadata = generator.finalize();
 
     if (metadata.usesSIMD() && !Options::useBBQJIT() && !Options::useWasmIPIntSIMD())
-        return makeUnexpected(callee.recordParseFailure(makeString("JIT is disabled, but the entrypoint for "_s, functionIndex.rawIndex(), " requires JIT"_s)));
+        return makeUnexpected(callee.recordParseFailure(makeString("JIT is disabled, but the entrypoint for "_s, functionIndex.rawIndex(), " requires JIT"_s).releaseImpl()));
 
     bool usesLegacy = metadata.usesLegacyExceptions();
     bool usesModern = metadata.usesModernExceptions();
@@ -3074,11 +3074,11 @@ std::expected<void, String> parseAndInitializeIPIntCallee(IPIntCallee& callee, c
         break;
     case ExceptionProposalMode::LazyCall:
         if (!info.claimExceptionProposal(usesLegacy, usesModern)) [[unlikely]]
-            return makeUnexpected(callee.recordParseFailure(makeString("Module uses both legacy exceptions and try_table, in function at index "_s, functionIndex.rawIndex())));
+            return makeUnexpected(callee.recordParseFailure(makeString("Module uses both legacy exceptions and try_table, in function at index "_s, functionIndex.rawIndex()).releaseImpl()));
         break;
     case ExceptionProposalMode::SpeculativeInlining:
         if (!info.allowsSpeculativeExceptionProposal(usesLegacy, usesModern))
-            return makeUnexpected(String());
+            return makeUnexpected(RefPtr<StringImpl> { });
         break;
     }
 

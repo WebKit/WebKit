@@ -267,10 +267,10 @@ String unmaskedSourceURLFromException(JSC::Exception& exception, JSC::VM& vm)
     return emptyString();
 }
 
-String JSVMClientData::overrideSourceURL(const JSC::StackFrame& frame, const String& originalSourceURL) const
+RefPtr<StringImpl> JSVMClientData::overrideSourceURL(const JSC::StackFrame& frame, StringImpl* originalSourceURL) const
 {
-    if (originalSourceURL.isEmpty())
-        return nullString();
+    if (isEmpty(originalSourceURL))
+        return nullptr;
 
     JSGlobalObject* globalObject = nullptr;
     if (auto* codeBlock = frame.codeBlock())
@@ -280,13 +280,13 @@ String JSVMClientData::overrideSourceURL(const JSC::StackFrame& frame, const Str
     RELEASE_ASSERT(globalObject);
 
     if (!globalObject->inherits<JSDOMWindowBase>())
-        return nullString();
+        return nullptr;
 
     RefPtr document = downcast<JSDOMWindowBase>(globalObject)->wrapped().documentIfLocal();
     if (!document)
-        return nullString();
+        return nullptr;
 
-    return document->maskedURLForBindingsIfNeeded(URL(originalSourceURL.impl())).string();
+    return document->maskedURLForBindingsIfNeeded(URL(originalSourceURL)).string();
 }
 
 } // namespace WebCore

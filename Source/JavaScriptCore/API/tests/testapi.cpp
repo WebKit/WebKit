@@ -1363,7 +1363,7 @@ void TestAPI::sourceProfiler()
         unsigned order;
         // v1.1
         JSC::JSGlobalObject* globalObject;
-        String sourceCodeText;
+        RefPtr<StringImpl> sourceCodeText;
         bool hasSourceCode;
     };
     static NeverDestroyed<Vector<ProfiledSource>> profiledSources;
@@ -1375,7 +1375,7 @@ void TestAPI::sourceProfiler()
             sourceFromPayload(*payload),
             ++profileCounter,
             payload->globalObject,
-            payload->sourceCode ? payload->sourceCode->view().toString() : String(),
+            payload->sourceCode ? payload->sourceCode->view().toString().releaseImpl() : nullptr,
             !!payload->sourceCode,
         });
     };
@@ -1414,7 +1414,7 @@ void TestAPI::sourceProfiler()
             JSC::JSGlobalObject* globalObject = context;
             JSC::VM& vm = globalObject->vm();
             JSC::JSLockHolder locker(vm);
-            auto source = JSC::makeSource("export var moduleTestBlurb = 'MODULE_TEST_BLURB';"_s, JSC::SourceOrigin { URL { "file:///sourceProfilerModule.js"_s } }, JSC::SourceTaintedOrigin::Untainted, "sourceProfilerModule.js"_s, TextPosition(), JSC::SourceProviderSourceType::Module);
+            auto source = JSC::makeSource("export var moduleTestBlurb = 'MODULE_TEST_BLURB';"_si, JSC::SourceOrigin { URL { "file:///sourceProfilerModule.js"_s } }, JSC::SourceTaintedOrigin::Untainted, "sourceProfilerModule.js"_si, TextPosition(), JSC::SourceProviderSourceType::Module);
             JSC::JSPromise* promise = JSC::loadAndEvaluateModule(globalObject, WTF::move(source), nullptr);
             vm.drainMicrotasks();
             check(promise->status() == JSC::JSPromise::Status::Fulfilled, "module should load and evaluate");
@@ -1438,7 +1438,7 @@ void TestAPI::sourceProfiler()
         JSC::JSGlobalObject* expectedGlobalObject = context;
         check(match->globalObject == expectedGlobalObject, "SourceProfiler should report the global object for ", description, " source (version ", version.major, ".", version.minor, ")");
         if (check(match->hasSourceCode, "SourceProfiler should report the SourceCode for ", description, " source (version ", version.major, ".", version.minor, ")"))
-            check(equal(match->sourceCodeText.impl(), match->source.get()), "the SourceCode for ", description, " source should match the reported source (version ", version.major, ".", version.minor, ")");
+            check(equal(match->sourceCodeText.get(), match->source.get()), "the SourceCode for ", description, " source should match the reported source (version ", version.major, ".", version.minor, ")");
     };
 
     // The hook fires for all source JSC compiles, not just the sources under test. In order, the profiles are:

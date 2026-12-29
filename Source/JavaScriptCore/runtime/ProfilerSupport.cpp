@@ -76,7 +76,7 @@ ProfilerSupport::ProfilerSupport()
     : m_queue(WorkQueue::create("JSC PerfLog"_s))
 {
     if (Options::useTextMarkers()) {
-        m_file = FileSystem::createDumpFile(makeString("marker-"_s, getCurrentThreadID(), "-"_s, WTF::getCurrentProcessID()), ".txt"_s, String { Options::textMarkersDirectory() });
+        m_file = FileSystem::createDumpFile(makeString("marker-"_s, getCurrentThreadID(), "-"_s, WTF::getCurrentProcessID()), ".txt"_s, StringImpl::create(unsafeSpan(Options::textMarkersDirectory())));
         RELEASE_ASSERT(m_file);
 
 #if OS(LINUX)
@@ -196,7 +196,7 @@ void ProfilerSupport::markInterval(const void* identifier, Category, MonotonicTi
     });
 }
 
-void ProfilerSupport::dumpIonGraphFunction(const String& functionName, ASCIILiteral tier, bool osr, Ref<JSON::Object>&& function)
+void ProfilerSupport::dumpIonGraphFunction(StringImpl* functionName, ASCIILiteral tier, bool osr, Ref<JSON::Object>&& function)
 {
     if (!Options::dumpIonGraph())
         return;
@@ -208,7 +208,7 @@ void ProfilerSupport::dumpIonGraphFunction(const String& functionName, ASCIILite
     auto string = json->toJSONString();
 
     auto tierSuffix = osr ? makeString("-"_s, tier, "-OSR"_s) : makeString("-"_s, tier);
-    auto handle = FileSystem::createDumpFile(makeString("iongraph-"_s, functionName, tierSuffix, "-"_s, WTF::getCurrentProcessID(), "-"_s, generateTimestamp()), ".json"_s, String { Options::ionGraphDirectory() });
+    auto handle = FileSystem::createDumpFile(makeString("iongraph-"_s, functionName, tierSuffix, "-"_s, WTF::getCurrentProcessID(), "-"_s, generateTimestamp()), ".json"_s, StringImpl::create(unsafeSpan(Options::ionGraphDirectory())));
     RELEASE_ASSERT(handle);
     handle.write(utf8Bytes(string));
     handle.flush();

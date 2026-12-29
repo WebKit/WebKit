@@ -31,7 +31,7 @@
 
 namespace JSC::Wasm {
 
-IndexOrName::IndexOrName(Index index, std::pair<const String*, RefPtr<NameSection>>&& name)
+IndexOrName::IndexOrName(Index index, std::pair<const RefPtr<StringImpl>*, RefPtr<NameSection>>&& name)
 {
     static_assert(sizeof(m_indexName.index) == sizeof(m_indexName.name), "bit-tagging depends on sizes being equal");
     ASSERT(!(index & allTags));
@@ -52,11 +52,11 @@ void IndexOrName::dump(PrintStream& out) const
         return;
     }
 
-    const auto& moduleName = this->moduleName();
+    RefPtr moduleName = this->moduleName();
     if (isIndex())
-        out.print(moduleName, ".wasm-function["_s, index(), "]");
+        out.print(moduleName.get(), ".wasm-function["_s, index(), "]");
     else
-        out.print(moduleName, ".wasm-function["_s, *name(), "]");
+        out.print(moduleName.get(), ".wasm-function["_s, name(), "]");
 }
 
 RefPtr<StringImpl> makeString(const IndexOrName& ion)
@@ -64,12 +64,12 @@ RefPtr<StringImpl> makeString(const IndexOrName& ion)
     if (ion.isEmpty() || !ion.nameSection()) {
         if (ion.isIndex())
             return makeString("wasm-stub["_s, ion.index(), "]"_s).releaseImpl();
-        return "wasm-stub"_s;
+        return "wasm-stub"_si;
     }
-    const auto& moduleName = ion.moduleName();
+    RefPtr moduleName = ion.moduleName();
     if (ion.isIndex())
         return makeString(moduleName, ".wasm-function["_s, ion.index(), ']').releaseImpl();
-    return makeString(moduleName, ".wasm-function["_s, *ion.name(), ']').releaseImpl();
+    return makeString(moduleName, ".wasm-function["_s, protect(ion.name()), ']').releaseImpl();
 }
 
 } // namespace JSC::Wasm

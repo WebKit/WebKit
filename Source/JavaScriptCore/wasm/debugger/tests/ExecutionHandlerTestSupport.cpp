@@ -71,13 +71,13 @@ std::atomic<unsigned> replyCount { 0 };
 
 static Lock lastReplyLock;
 
-static String& lastReplyStorage() WTF_REQUIRES_LOCK(lastReplyLock)
+static RefPtr<StringImpl>& lastReplyStorage() WTF_REQUIRES_LOCK(lastReplyLock)
 {
-    static NeverDestroyed<String> storage;
+    static NeverDestroyed<RefPtr<StringImpl>> storage;
     return storage.get();
 }
 
-String lastReply()
+RefPtr<StringImpl> lastReply()
 {
     Locker locker { lastReplyLock };
     return lastReplyStorage();
@@ -211,7 +211,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentStart, (JSC::JSGlobalObject * global
         return JSC::JSValue::encode(JSC::jsUndefined());
 
     JSC::JSValue scriptValue = callFrame->argument(0);
-    String script = scriptValue.toWTFString(globalObject);
+    RefPtr<StringImpl> script = scriptValue.toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, JSC::JSValue::encode(JSC::jsUndefined()));
 
     Lock didStartLock;
@@ -233,7 +233,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarAgentStart, (JSC::JSGlobalObject * global
             }
 
             JSC::SourceOrigin origin(URL({ }, "agent-worker"_s));
-            JSC::SourceCode sourceCode = JSC::makeSource(script, origin, JSC::SourceTaintedOrigin::Untainted);
+            JSC::SourceCode sourceCode = JSC::makeSource(RefPtr { script }, origin, JSC::SourceTaintedOrigin::Untainted);
 
             NakedPtr<JSC::Exception> exception;
             JSC::evaluate(workerGlobal, sourceCode, JSC::JSValue(), exception);
@@ -299,7 +299,7 @@ void setupTestEnvironment(DebugServer*& debugServer, ExecutionHandler*& executio
     Options::setOptions("--enableWasmDebugger=true");
 
     debugServer = &DebugServer::singleton();
-    debugServer->startRWI([](const String& packet) {
+    debugServer->startRWI([](StringImpl* packet) {
         {
             Locker locker { lastReplyLock };
             lastReplyStorage() = packet;
@@ -316,7 +316,7 @@ void setupTestEnvironment(DebugServer*& debugServer, ExecutionHandler*& executio
     dataLogLnIf(verboseLogging, "DebugServer setup complete in RWI mode");
 }
 
-void workerThreadTask(const String& script)
+void workerThreadTask(StringImpl* script)
 {
     dataLogLnIf(verboseLogging, "Worker thread starting");
 

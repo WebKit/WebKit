@@ -157,8 +157,8 @@ auto SectionParser::parseImport() -> PartialResult
     for (uint32_t importNumber = 0; importNumber < importCount; ++importNumber) {
         uint32_t moduleLen;
         uint32_t fieldLen;
-        String moduleString;
-        String fieldString;
+        RefPtr<StringImpl> moduleString;
+        RefPtr<StringImpl> fieldString;
         ExternalKind kind;
         unsigned kindIndex { 0 };
 
@@ -225,7 +225,7 @@ auto SectionParser::parseImport() -> PartialResult
         }
         }
 
-        m_info->imports.append({ AtomStringImpl::add(moduleString.releaseImpl()), AtomStringImpl::add(fieldString.releaseImpl()), kind, kindIndex });
+        m_info->imports.append({ AtomStringImpl::add(WTF::move(moduleString)), AtomStringImpl::add(WTF::move(fieldString)), kind, kindIndex });
     }
 
     m_info->firstInternalGlobal = m_info->globals.size();
@@ -505,13 +505,13 @@ auto SectionParser::parseExport() -> PartialResult
     HashSet<RefPtr<AtomStringImpl>> exportNames;
     for (uint32_t exportNumber = 0; exportNumber < exportCount; ++exportNumber) {
         uint32_t fieldLen;
-        String fieldString;
+        RefPtr<StringImpl> fieldString;
         ExternalKind kind;
         unsigned kindIndex;
 
         WASM_PARSER_FAIL_IF(!parseVarUInt32(fieldLen), "can't get "_s, exportNumber, "th Export's field name length"_s);
         WASM_ALLOCATOR_FAIL_IF(!consumeUTF8String(fieldString, fieldLen), "can't get "_s, exportNumber, "th Export's field name of length "_s, fieldLen);
-        RefPtr fieldName = AtomStringImpl::add(fieldString.releaseImpl());
+        RefPtr fieldName = AtomStringImpl::add(WTF::move(fieldString));
         WASM_PARSER_FAIL_IF(exportNames.contains(fieldName), "duplicate export: '"_s, fieldName, "'"_s);
         exportNames.add(fieldName);
 
@@ -1478,17 +1478,17 @@ auto SectionParser::parseCustom() -> PartialResult
     section.payload = WTF::move(*payload);
     m_offset += payloadBytes;
 
-    if (section.name == "name"_s) {
+    if (equal(section.name.get(), "name"_s)) {
         NameSectionParser nameSectionParser(section.payload, m_info);
         auto nameSection = nameSectionParser.parse();
         if (nameSection)
             m_info->setNameSection(WTF::move(*nameSection));
         else
             dataLogLnIf(Options::dumpWasmWarnings(), "Could not parse name section: ", nameSection.error());
-    } else if (section.name == "metadata.code.branch_hint"_s) {
+    } else if (equal(section.name.get(), "metadata.code.branch_hint"_s)) {
         BranchHintsSectionParser branchHintsSectionParser(section.payload, m_info);
         std::ignore = branchHintsSectionParser.parse();
-    } else if (section.name == "sourceMappingURL"_s) {
+    } else if (equal(section.name.get(), "sourceMappingURL"_s)) {
         SourceMappingURLSectionParser sourceMappingURLSectionParser(section.payload, m_info);
         std::ignore = sourceMappingURLSectionParser.parse();
     }

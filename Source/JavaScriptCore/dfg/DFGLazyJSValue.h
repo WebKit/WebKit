@@ -70,7 +70,7 @@ public:
     }
 
     static LazyJSValue knownStringImpl(Graph&, char16_t);
-    static LazyJSValue newString(Graph&, const String&);
+    static LazyJSValue newString(Graph&, StringImpl*);
 
     LazinessKind kind() const { return m_kind; }
     SpeculatedType speculatedType() const

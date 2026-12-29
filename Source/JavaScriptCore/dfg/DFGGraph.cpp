@@ -104,7 +104,7 @@ Graph::Graph(VM& vm, Plan& plan)
         m_ionGraphFunction = JSON::Object::create();
         auto passes = JSON::Array::create();
         m_ionGraphPasses = passes.get();
-        m_ionGraphFunction->setString("name"_s, m_codeBlock->inferredNameWithHash().impl());
+        m_ionGraphFunction->setString("name"_s, m_codeBlock->inferredNameWithHash());
         m_ionGraphFunction->setString("tier"_s, m_plan.isFTL() ? "FTL"_s : "DFG"_s);
         m_ionGraphFunction->setBoolean("osr"_s, m_plan.mode() == JITCompilationMode::FTLForOSREntry);
         m_ionGraphFunction->setArray("passes"_s, WTF::move(passes));
@@ -2353,11 +2353,11 @@ void Graph::dumpAndReleaseIonGraph()
     if (m_ionGraphFunction) [[unlikely]] {
         ASCIILiteral tier = m_plan.isFTL() ? "FTL"_s : "DFG"_s;
         bool osr = m_plan.mode() == JITCompilationMode::FTLForOSREntry;
-        ProfilerSupport::dumpIonGraphFunction(m_codeBlock->inferredNameWithHash(), tier, osr, m_ionGraphFunction.releaseNonNull());
+        ProfilerSupport::dumpIonGraphFunction(m_codeBlock->inferredNameWithHash().get(), tier, osr, m_ionGraphFunction.releaseNonNull());
     }
 }
 
-void Graph::appendIonGraphPass(const String& passName)
+void Graph::appendIonGraphPass(ASCIILiteral passName)
 {
     if (m_form == LoadStore) // This is even not setting up predecessors. It is not meaningful to have a graph at this point yet.
         return;

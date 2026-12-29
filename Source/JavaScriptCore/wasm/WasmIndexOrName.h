@@ -51,7 +51,7 @@ public:
         m_indexName.index = emptyTag;
     }
 
-    IndexOrName(Index, std::pair<const String*, RefPtr<NameSection>>&&);
+    IndexOrName(Index, std::pair<const RefPtr<StringImpl>*, RefPtr<NameSection>>&&);
 
     bool isEmpty() const
     {
@@ -74,17 +74,17 @@ public:
         return m_indexName.index & ~indexTag;
     }
 
-    const String* name() const
+    StringImpl* name() const
     {
         ASSERT(isName());
-        return m_indexName.name;
+        return m_indexName.name->get();
     }
 
-    const String& moduleName() const
+    StringImpl* moduleName() const
     {
-        if (!nameSection()->moduleName.isEmpty())
-            return nameSection()->moduleName;
-        return nameSection()->moduleHash;
+        if (!WTF::isEmpty(nameSection()->moduleName))
+            return nameSection()->moduleName.get();
+        return nameSection()->moduleHash.get();
     }
 
     NameSection* nameSection() const { return m_nameSection.get(); }
@@ -93,7 +93,7 @@ public:
 private:
     union {
         Index index;
-        const String* name;
+        const RefPtr<StringImpl>* name;
     } m_indexName;
     RefPtr<NameSection> m_nameSection;
 

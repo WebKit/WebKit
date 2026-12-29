@@ -1133,13 +1133,13 @@ void FunctionParser<Context>::willParseOpcodeInstrumented(OpType op, std::span<c
 #endif
 
     if constexpr (verbose) {
-        String extOpString;
+        RefPtr<StringImpl> extOpString;
         auto computeExtOpString = [&]<typename ExtOpEnum> {
             uint32_t extOpBits;
             if (peekVarUInt32(pcAfterOpcode, extOpBits))
-                extOpString = makeString("::"_s, makeString(static_cast<ExtOpEnum>(extOpBits)));
+                extOpString = makeString("::"_s, makeString(static_cast<ExtOpEnum>(extOpBits))).releaseImpl();
             else
-                extOpString = makeString(" with invalid extension: "_s, extOpBits);
+                extOpString = makeString(" with invalid extension: "_s, extOpBits).releaseImpl();
         };
 
 #define HANDLE_EXT_OP_PREFIX(name, id, b3, hasExtra, ExtOpEnumType) \
@@ -4759,27 +4759,27 @@ auto FunctionParser<Context>::parseBrTableBody(std::span<const uint8_t>& pc) -> 
     WASM_FUNCTION_PARSER_FAIL_IF(numberOfTargets == std::numeric_limits<uint32_t>::max(), "br_table's number of targets is too big "_s, numberOfTargets);
 
     WASM_FUNCTION_ALLOCATOR_FAIL_IF(!targets.tryReserveCapacity(numberOfTargets), "can't allocate memory for "_s, numberOfTargets, " br_table targets"_s);
-    String errorMessage;
+    RefPtr<StringImpl> errorMessage;
     double switchShare = 0;
     if constexpr (tracksExecutionCost)
         switchShare = m_executionCost.instructionCost / (static_cast<double>(numberOfTargets) + 1);
     targets.appendUsingFunctor(numberOfTargets, [&](size_t i) -> ControlType* {
         uint32_t target;
         if (!parseVarUInt32(pc, target)) [[unlikely]] {
-            if (errorMessage.isNull())
-                errorMessage = WTF::makeString("can't get "_s, i, "th target for br_table"_s);
+            if (!errorMessage)
+                errorMessage = WTF::makeString("can't get "_s, i, "th target for br_table"_s).releaseImpl();
             return nullptr;
         }
         if (target >= m_controlStack.size()) [[unlikely]] {
-            if (errorMessage.isNull())
-                errorMessage = WTF::makeString("br_table's "_s, i, "th target "_s, target, " exceeds control stack size "_s, m_controlStack.size());
+            if (!errorMessage)
+                errorMessage = WTF::makeString("br_table's "_s, i, "th target "_s, target, " exceeds control stack size "_s, m_controlStack.size()).releaseImpl();
             return nullptr;
         }
         size_t targetIndex = m_controlStack.size() - 1 - target;
         executionCostAddToBranchTarget(targetIndex, switchShare);
         return &m_controlStack[targetIndex].controlData;
     });
-    WASM_FUNCTION_PARSER_FAIL_IF(!errorMessage.isNull(), errorMessage);
+    WASM_FUNCTION_PARSER_FAIL_IF(errorMessage, errorMessage);
 
     WASM_FUNCTION_PARSER_FAIL_IF(!parseVarUInt32(pc, defaultTargetIndex), "can't get default target for br_table"_s);
     WASM_FUNCTION_PARSER_FAIL_IF(defaultTargetIndex >= m_controlStack.size(), "br_table's default target "_s, defaultTargetIndex, " exceeds control stack size "_s, m_controlStack.size());

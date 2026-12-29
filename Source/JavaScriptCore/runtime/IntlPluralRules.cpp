@@ -31,6 +31,7 @@
 #include "IntlObjectInlines.h"
 #include "JSCInlines.h"
 #include "ObjectConstructor.h"
+#include <wtf/Borrow.h>
 
 #ifdef U_HIDE_DRAFT_API
 #undef U_HIDE_DRAFT_API
@@ -268,7 +269,7 @@ JSValue IntlPluralRules::select(JSGlobalObject* globalObject, double targetValue
     status = callBufferProducingFunction(uplrules_selectFormatted, m_pluralRules.get(), formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(buffer)->span()));
 }
 
 
@@ -297,7 +298,7 @@ JSValue IntlPluralRules::select(JSGlobalObject* globalObject, IntlMathematicalVa
     status = callBufferProducingFunction(uplrules_selectFormatted, m_pluralRules.get(), formattedNumber.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(buffer)->span()));
 }
 
 JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, double start, double end) const
@@ -323,7 +324,7 @@ JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, double start,
     status = callBufferProducingFunction(uplrules_selectForRange, m_pluralRules.get(), range.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(buffer)->span()));
 }
 
 JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, IntlMathematicalValue&& start, IntlMathematicalValue&& end) const
@@ -355,7 +356,7 @@ JSValue IntlPluralRules::selectRange(JSGlobalObject* globalObject, IntlMathemati
     status = callBufferProducingFunction(uplrules_selectForRange, m_pluralRules.get(), range.get(), buffer);
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to select plural value"_s);
-    return jsString(vm, String(WTF::move(buffer)).releaseImpl());
+    return jsString(vm, StringImpl::create(borrow(buffer)->span()));
 }
 
 } // namespace JSC

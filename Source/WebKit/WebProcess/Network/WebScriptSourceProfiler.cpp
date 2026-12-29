@@ -161,7 +161,7 @@ void WebScriptSourceProfiler::profile(JSC::SourceProfiler::Type type, JSC::JSGlo
         .type = scriptSourceType(type),
         .startOffset = sourceCode.startOffset(),
         .endOffset = sourceCode.startOffset() + static_cast<int>(length),
-        .sourceURL = provider->sourceURL().left(maximumProfiledURLLength()),
+        .sourceURL = left(provider->sourceURL(), maximumProfiledURLLength()),
     };
     if (RefPtr document = dynamicDowncast<WebCore::Document>(context)) {
         if (RefPtr page = document->page()) {

@@ -148,11 +148,11 @@ RefPtr<StringImpl> DebuggerCallFrame::functionName(VM& vm) const
 
     if (isTailDeleted()) {
         if (JSFunction* func = dynamicDowncast<JSFunction>(m_shadowChickenFrame.callee))
-            return func->calculatedDisplayName(vm).impl();
+            return func->calculatedDisplayName(vm);
         return StringImpl::fromUTF8(m_shadowChickenFrame.codeBlock->inferredName().span());
     }
 
-    return m_validMachineFrame->friendlyFunctionName().releaseImpl();
+    return m_validMachineFrame->friendlyFunctionName();
 }
 
 DebuggerScope* DebuggerCallFrame::scope(VM& vm)

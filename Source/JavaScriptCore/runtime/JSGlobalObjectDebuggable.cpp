@@ -54,8 +54,8 @@ JSGlobalObjectDebuggable::JSGlobalObjectDebuggable(JSGlobalObject& globalObject)
 
 RefPtr<StringImpl> JSGlobalObjectDebuggable::name() const
 {
-    if (m_globalObject && !m_globalObject->name().isEmpty())
-        return m_globalObject->name().impl();
+    if (m_globalObject && !isEmpty(m_globalObject->name()))
+        return m_globalObject->name();
     return "JSContext"_si;
 }
 

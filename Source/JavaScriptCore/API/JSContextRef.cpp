@@ -230,7 +230,7 @@ JSStringRef JSGlobalContextCopyName(JSGlobalContextRef ctx)
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
 
-    RefPtr<StringImpl> name = globalObject->name().impl();
+    RefPtr<StringImpl> name = globalObject->name();
     if (!name)
         return nullptr;
 

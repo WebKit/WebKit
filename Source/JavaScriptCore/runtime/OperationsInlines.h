@@ -99,12 +99,12 @@ ALWAYS_INLINE JSString* jsString(JSGlobalObject* globalObject, StringImpl* u1, J
     ASSERT(!s2->isRope());
     auto u2 = s2->value(globalObject);
     scope.assertNoException();
-    String newString = tryMakeString(u1, u2.data);
+    RefPtr<StringImpl> newString = tryMakeString(u1, u2.data).releaseImpl();
     if (!newString) {
         throwOutOfMemoryError(globalObject, scope);
         return nullptr;
     }
-    return JSString::create(vm, newString.releaseImpl().releaseNonNull());
+    return JSString::create(vm, newString.releaseNonNull());
 }
 
 ALWAYS_INLINE JSString* jsString(JSGlobalObject* globalObject, JSString* s1, StringImpl* u2)
@@ -130,12 +130,12 @@ ALWAYS_INLINE JSString* jsString(JSGlobalObject* globalObject, JSString* s1, Str
     ASSERT(!s1->isRope());
     auto u1 = s1->value(globalObject);
     scope.assertNoException();
-    String newString = tryMakeString(u1.data, u2);
+    RefPtr<StringImpl> newString = tryMakeString(u1.data, u2).releaseImpl();
     if (!newString) {
         throwOutOfMemoryError(globalObject, scope);
         return nullptr;
     }
-    return JSString::create(vm, newString.releaseImpl().releaseNonNull());
+    return JSString::create(vm, newString.releaseNonNull());
 }
 
 ALWAYS_INLINE JSString* jsString(JSGlobalObject* globalObject, JSString* s1, JSString* s2)
@@ -204,12 +204,12 @@ ALWAYS_INLINE JSString* jsString(JSGlobalObject* globalObject, StringImpl* u1, S
     if (shouldMakeRope(static_cast<size_t>(length1) + length2, /* newFiberCount */ 2))
         return JSRopeString::create(vm, jsString(vm, u1), jsString(vm, u2));
 
-    String newString = tryMakeString(u1, u2);
+    RefPtr<StringImpl> newString = tryMakeString(u1, u2).releaseImpl();
     if (!newString) {
         throwOutOfMemoryError(globalObject, scope);
         return nullptr;
     }
-    return JSString::create(vm, newString.releaseImpl().releaseNonNull());
+    return JSString::create(vm, newString.releaseNonNull());
 }
 
 ALWAYS_INLINE JSString* jsString(JSGlobalObject* globalObject, StringImpl* u1, StringImpl* u2, StringImpl* u3)
@@ -242,12 +242,12 @@ ALWAYS_INLINE JSString* jsString(JSGlobalObject* globalObject, StringImpl* u1, S
     if (shouldMakeRope(static_cast<size_t>(length1) + length2 + length3, /* newFiberCount */ 3))
         return JSRopeString::create(vm, jsString(vm, u1), jsString(vm, u2), jsString(vm, u3));
 
-    String newString = tryMakeString(u1, u2, u3);
+    RefPtr<StringImpl> newString = tryMakeString(u1, u2, u3).releaseImpl();
     if (!newString) {
         throwOutOfMemoryError(globalObject, scope);
         return nullptr;
     }
-    return JSString::create(vm, newString.releaseImpl().releaseNonNull());
+    return JSString::create(vm, newString.releaseNonNull());
 }
 
 ALWAYS_INLINE JSValue jsStringFromRegisterArray(JSGlobalObject* globalObject, Register* strings, unsigned count)

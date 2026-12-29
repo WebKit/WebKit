@@ -3288,7 +3288,7 @@ void BBQJIT::emitEntryTierUpCheck()
 {
     if (Options::verboseBBQJITInstructions()) [[unlikely]] {
         auto& nameSection = m_info.nameSection();
-        std::pair<const String*, RefPtr<NameSection>> name = nameSection.get(m_functionIndex);
+        std::pair<const RefPtr<StringImpl>*, RefPtr<NameSection>> name = nameSection.get(m_functionIndex);
         dataLog("BBQ\tFunction ");
         if (name.first)
             dataLog(*name.first);

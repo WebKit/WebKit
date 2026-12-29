@@ -459,7 +459,7 @@ JSC_DEFINE_HOST_FUNCTION(jsonStringify, (JSGlobalObject* globalObject, CallFrame
 {
     VM& vm = globalObject->vm();
     auto result = JSONStringify(globalObject, callFrame->argument(0), callFrame->argument(1));
-    return JSValue::encode(jsString(vm, result.impl()));
+    return JSValue::encode(jsString(vm, WTF::move(result)));
 }
 
 #if ASSERT_ENABLED
@@ -592,10 +592,10 @@ JSC_DEFINE_HOST_FUNCTION(tracePointStop, (JSGlobalObject* globalObject, CallFram
 
 std::atomic<unsigned> activeJSGlobalObjectSignpostIntervalCount { 0 };
 
-static String asSignpostString(JSGlobalObject* globalObject, JSValue v)
+static RefPtr<StringImpl> asSignpostString(JSGlobalObject* globalObject, JSValue v)
 {
     if (v.isUndefined())
-        return emptyString();
+        return StringImpl::emptySingleton();
     return v.toWTFString(globalObject);
 }
 
@@ -623,7 +623,7 @@ JSC_DEFINE_HOST_FUNCTION(signpostStop, (JSGlobalObject* globalObject, CallFrame*
     return JSValue::encode(jsUndefined());
 }
 
-void JSGlobalObject::startSignpost(String&& message)
+void JSGlobalObject::startSignpost(RefPtr<StringImpl>&& message)
 {
     ++activeJSGlobalObjectSignpostIntervalCount;
     auto* identifier = std::bit_cast<void*>(static_cast<uintptr_t>(m_signposts.ensure(message, [] {
@@ -635,7 +635,7 @@ void JSGlobalObject::startSignpost(String&& message)
     ProfilerSupport::markStart(identifier, ProfilerSupport::Category::JSGlobalObjectSignpost, WTF::move(string));
 }
 
-void JSGlobalObject::stopSignpost(String&& message)
+void JSGlobalObject::stopSignpost(RefPtr<StringImpl>&& message)
 {
     void* identifier = std::bit_cast<void*>(this);
     if (auto stored = m_signposts.takeOptional(message))
@@ -3146,10 +3146,10 @@ IntlCollator* JSGlobalObject::cachedLocaleCompareCollator(JSString* locale)
     VM& vm = this->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String localeString { locale->value(this)->get() };
+    RefPtr<StringImpl> localeString = locale->value(this)->get();
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    if (m_cachedLocaleCompareCollator && !vm.intlCache().hasLanguageChange() && m_cachedLocaleCompareCollatorLanguagesEpoch == vm.intlCache().languagesEpoch() && m_cachedLocaleCompareCollatorLocale == localeString)
+    if (m_cachedLocaleCompareCollator && !vm.intlCache().hasLanguageChange() && m_cachedLocaleCompareCollatorLanguagesEpoch == vm.intlCache().languagesEpoch() && equal(m_cachedLocaleCompareCollatorLocale.get(), localeString.get()))
         return m_cachedLocaleCompareCollator.get();
 
     IntlCollator* collator = IntlCollator::create(vm, collatorStructure());
@@ -3167,10 +3167,10 @@ IntlNumberFormat* JSGlobalObject::cachedToLocaleStringNumberFormat(JSString* loc
     VM& vm = this->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    String localeString { locale->value(this)->get() };
+    RefPtr<StringImpl> localeString = locale->value(this)->get();
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    if (m_cachedToLocaleStringNumberFormat && !vm.intlCache().hasLanguageChange() && m_cachedToLocaleStringNumberFormatLanguagesEpoch == vm.intlCache().languagesEpoch() && m_cachedToLocaleStringNumberFormatLocale == localeString)
+    if (m_cachedToLocaleStringNumberFormat && !vm.intlCache().hasLanguageChange() && m_cachedToLocaleStringNumberFormatLanguagesEpoch == vm.intlCache().languagesEpoch() && equal(m_cachedToLocaleStringNumberFormatLocale.get(), localeString.get()))
         return m_cachedToLocaleStringNumberFormat.get();
 
     IntlNumberFormat* numberFormat = IntlNumberFormat::create(vm, numberFormatStructure());
@@ -3664,9 +3664,9 @@ void JSGlobalObject::setIsITML()
 #endif
 }
 
-void JSGlobalObject::setName(const String& name)
+void JSGlobalObject::setName(RefPtr<StringImpl>&& name)
 {
-    m_name = name;
+    m_name = WTF::move(name);
 
 #if ENABLE(REMOTE_INSPECTOR)
     m_inspectorDebuggable->update();
@@ -3882,7 +3882,7 @@ void JSGlobalObject::clearWeakTickets()
     protect(vm().deferredWorkTimer)->cancelPendingWorkSafe(this);
 }
 
-FunctionExecutable* JSGlobalObject::tryGetCachedFunctionExecutableForFunctionConstructor(const Identifier& name, StringView program, const SourceOrigin& sourceOrigin, SourceTaintedness sourceTaintedOrigin, const String& sourceURL, const TextPosition& startPosition, LexicallyScopedFeatures lexicallyScopedFeatures, FunctionConstructionMode functionConstructionMode)
+FunctionExecutable* JSGlobalObject::tryGetCachedFunctionExecutableForFunctionConstructor(const Identifier& name, StringView program, const SourceOrigin& sourceOrigin, SourceTaintedness sourceTaintedOrigin, StringImpl* sourceURL, const TextPosition& startPosition, LexicallyScopedFeatures lexicallyScopedFeatures, FunctionConstructionMode functionConstructionMode)
 {
     if (!defaultCodeGenerationMode().isEmpty())
         return nullptr;
@@ -3917,7 +3917,7 @@ FunctionExecutable* JSGlobalObject::tryGetCachedFunctionExecutableForFunctionCon
     if (storedProvider->sourceOrigin() != sourceOrigin)
         return nullptr;
 
-    if (storedProvider->sourceURL() != sourceURL)
+    if (!equal(storedProvider->sourceURL(), sourceURL))
         return nullptr;
 
     if (storedProvider->taintedness() != sourceTaintedOrigin)

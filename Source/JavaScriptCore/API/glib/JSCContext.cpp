@@ -851,9 +851,9 @@ JSCValue* jsc_context_evaluate(JSCContext* context, const char* code, gssize len
     return jsc_context_evaluate_with_source_uri(context, code, length, nullptr, 0);
 }
 
-static JSValueRef evaluateScriptInContext(JSGlobalContextRef jsContext, String&& script, const char* uri, unsigned lineNumber, JSValueRef* exception)
+static JSValueRef evaluateScriptInContext(JSGlobalContextRef jsContext, RefPtr<StringImpl>&& script, const char* uri, unsigned lineNumber, JSValueRef* exception)
 {
-    RefPtr scriptJS = OpaqueJSString::tryCreate(script.releaseImpl());
+    RefPtr scriptJS = OpaqueJSString::tryCreate(WTF::move(script));
     RefPtr sourceURI = uri ? adoptRef(JSStringCreateWithUTF8CString(uri)) : nullptr;
     return JSEvaluateScript(jsContext, scriptJS.get(), nullptr, sourceURI.get(), lineNumber, exception);
 }
@@ -878,7 +878,7 @@ JSCValue* jsc_context_evaluate_with_source_uri(JSCContext* context, const char* 
     g_return_val_if_fail(code, nullptr);
 
     JSValueRef exception = nullptr;
-    JSValueRef result = evaluateScriptInContext(context->priv->jsContext.get(), length < 0 ? String::fromUTF8(code) : String::fromUTF8(unsafeMakeSpan(code, length)), uri, lineNumber, &exception);
+    JSValueRef result = evaluateScriptInContext(context->priv->jsContext.get(), (length < 0 ? String::fromUTF8(code) : String::fromUTF8(unsafeMakeSpan(code, length))).releaseImpl(), uri, lineNumber, &exception);
     if (jscContextHandleExceptionIfNeeded(context, exception))
         return jsc_value_new_undefined(context);
 
@@ -918,7 +918,7 @@ JSCValue* jsc_context_evaluate_in_object(JSCContext* context, const char* code, 
     JSC::JSLockHolder locker(globalObject);
     globalObject->setGlobalScopeExtension(JSC::JSWithScope::create(vm, globalObject, globalObject->globalScope(), toJS(JSContextGetGlobalObject(context->priv->jsContext.get()))));
     JSValueRef exception = nullptr;
-    JSValueRef result = evaluateScriptInContext(objectContext.get(), length < 0 ? String::fromUTF8(code) : String::fromUTF8(unsafeMakeSpan(code, length)), uri, lineNumber, &exception);
+    JSValueRef result = evaluateScriptInContext(objectContext.get(), (length < 0 ? String::fromUTF8(code) : String::fromUTF8(unsafeMakeSpan(code, length))).releaseImpl(), uri, lineNumber, &exception);
     if (jscContextHandleExceptionIfNeeded(context, exception))
         return jsc_value_new_undefined(context);
 
@@ -978,7 +978,7 @@ JSCCheckSyntaxResult jsc_context_check_syntax(JSCContext* context, const char* c
     JSC::JSLockHolder locker(vm);
 
     URL sourceURL = uri ? URL(String::fromLatin1(uri).releaseImpl()) : URL();
-    JSC::SourceCode source = JSC::makeSource(length < 0 ? String::fromUTF8(code) : String::fromUTF8(unsafeMakeSpan(code, length)), JSC::SourceOrigin { sourceURL }, JSC::SourceTaintedOrigin::Untainted,
+    JSC::SourceCode source = JSC::makeSource((length < 0 ? String::fromUTF8(code) : String::fromUTF8(unsafeMakeSpan(code, length))).releaseImpl(), JSC::SourceOrigin { sourceURL }, JSC::SourceTaintedOrigin::Untainted,
         sourceURL.string() , TextPosition(OrdinalNumber::fromOneBasedInt(lineNumber), OrdinalNumber()));
     bool success = false;
     JSC::ParserError error;

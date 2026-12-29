@@ -346,7 +346,7 @@ void JSDOMWindow::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
 {
     auto* thisObject = downcast<JSDOMWindow>(cell);
     Ref location = protect(thisObject->wrapped())->location();
-    analyzer.setLabelForCell(cell, location->href());
+    analyzer.setLabelForCell(cell, location->href().releaseImpl());
 
     Base::analyzeHeap(cell, analyzer);
 }

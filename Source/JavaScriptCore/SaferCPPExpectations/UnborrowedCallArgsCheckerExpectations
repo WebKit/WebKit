@@ -92,7 +92,6 @@ profiler/ProfilerOriginStack.cpp
 runtime/AbstractModuleRecord.cpp
 runtime/ArrayPrototype.cpp
 runtime/CachedTypes.cpp
-runtime/FileBasedFuzzerAgentBase.cpp
 runtime/ISO8601.cpp
 runtime/IntlDateTimeFormat.cpp
 runtime/IntlDurationFormat.cpp

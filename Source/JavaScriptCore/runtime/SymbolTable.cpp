@@ -218,11 +218,11 @@ void SymbolTable::prepareForTypeProfiling(const ConcurrentJSLocker&)
     }
 }
 
-String SymbolTable::inferredName()
+StringImpl* SymbolTable::inferredName()
 {
     if (!m_rareData)
-        return String();
-    return m_rareData->m_inferredName;
+        return nullptr;
+    return m_rareData->m_inferredName.get();
 }
 
 DebuggerLocation SymbolTable::debuggerLocation()
@@ -235,9 +235,9 @@ DebuggerLocation SymbolTable::debuggerLocation()
 void SymbolTable::collectDebuggerInfo(CodeBlock* codeBlock)
 {
     auto& rareData = ensureRareData();
-    if (!rareData.m_inferredName.isNull())
+    if (rareData.m_inferredName)
         return;
-    rareData.m_inferredName = String::fromUTF8(codeBlock->inferredName().span());
+    rareData.m_inferredName = String::fromUTF8(codeBlock->inferredName().span()).releaseImpl();
     ScriptExecutable* executable = codeBlock->ownerExecutable();
     if (!executable->isHostFunction()) {
         rareData.m_debuggerSourceID = executable->sourceID();
