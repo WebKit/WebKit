@@ -1,4 +1,4 @@
-# Copyright (C) 2021-2025 Apple Inc. All rights reserved.
+# Copyright (C) 2021-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -413,7 +413,18 @@ class PullRequest(Command):
         ) != 'Yes'
 
     @classmethod
-    def pre_pr_checks(cls, repository, add_edits=True):
+    def _command_for_pre_pr_check(cls, command_line, branch_point):
+        # check-webkit-style recomputes the branch point unless it is given a commit range.
+        if not branch_point:
+            return command_line
+        if not any(os.path.basename(argument) == 'check-webkit-style' for argument in command_line):
+            return command_line
+        if any(argument == '-g' or argument.startswith('--git-commit') for argument in command_line):
+            return command_line
+        return command_line + ['--git-commit={}..HEAD'.format(branch_point.hash)]
+
+    @classmethod
+    def pre_pr_checks(cls, repository, add_edits=True, branch_point=None):
         num_checks = 0
         log.info('Running pre-PR checks...')
         for key, path in repository.config().items():
@@ -426,6 +437,7 @@ class PullRequest(Command):
                 command_line = path.split(' ')
                 if command_line[0] == 'python3' and os.name == 'nt':
                     command_line[0] = sys.executable
+                command_line = cls._command_for_pre_pr_check(command_line, branch_point)
                 command = run(command_line, cwd=repository.root_path)
                 if command.returncode == 0:
                     log.info('    Ran {}!'.format(name))
@@ -535,7 +547,7 @@ class PullRequest(Command):
 
         if args.checks is None:
             args.checks = repository.config().get('webkitscmpy.auto-check', 'false') == 'true'
-        if args.checks and not cls.pre_pr_checks(repository, add_edits=not (args.will_add is False)):
+        if args.checks and not cls.pre_pr_checks(repository, add_edits=not (args.will_add is False), branch_point=branch_point):
             sys.stderr.write('Checks have failed, aborting pull request.\n')
             return 1
 
