@@ -64,7 +64,7 @@ void wgpuComputePassEncoderEnd(WGPUComputePassEncoder computePassEncoder)
 void wgpuComputePassEncoderInsertDebugMarker(WGPUComputePassEncoder computePassEncoder, WGPUStringView markerLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(computePassEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel));
+        protect(WebGPU::CAPI::fromAPI(computePassEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel).releaseImpl());
     }
 }
 
@@ -78,7 +78,7 @@ void wgpuComputePassEncoderPopDebugGroup(WGPUComputePassEncoder computePassEncod
 void wgpuComputePassEncoderPushDebugGroup(WGPUComputePassEncoder computePassEncoder, WGPUStringView groupLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(computePassEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel));
+        protect(WebGPU::CAPI::fromAPI(computePassEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel).releaseImpl());
     }
 }
 

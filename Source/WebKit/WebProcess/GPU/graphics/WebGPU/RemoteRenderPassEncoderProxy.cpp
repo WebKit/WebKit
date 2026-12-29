@@ -130,9 +130,9 @@ void RemoteRenderPassEncoderProxy::setImmediates(uint32_t rangeOffset, std::span
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderPassEncoderProxy::pushDebugGroup(String&& groupLabel)
+void RemoteRenderPassEncoderProxy::pushDebugGroup(RefPtr<StringImpl>&& groupLabel)
 {
-    auto sendResult = send(Messages::RemoteRenderPassEncoder::PushDebugGroup(WTF::move(groupLabel)));
+    auto sendResult = send(Messages::RemoteRenderPassEncoder::PushDebugGroup(String { WTF::move(groupLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -142,9 +142,9 @@ void RemoteRenderPassEncoderProxy::popDebugGroup()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderPassEncoderProxy::insertDebugMarker(String&& markerLabel)
+void RemoteRenderPassEncoderProxy::insertDebugMarker(RefPtr<StringImpl>&& markerLabel)
 {
-    auto sendResult = send(Messages::RemoteRenderPassEncoder::InsertDebugMarker(WTF::move(markerLabel)));
+    auto sendResult = send(Messages::RemoteRenderPassEncoder::InsertDebugMarker(String { WTF::move(markerLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -203,9 +203,9 @@ void RemoteRenderPassEncoderProxy::end()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderPassEncoderProxy::makeInvalid(String&& error)
+void RemoteRenderPassEncoderProxy::makeInvalid(RefPtr<StringImpl>&& error)
 {
-    auto sendResult = send(Messages::RemoteRenderPassEncoder::MakeInvalid(WTF::move(error)));
+    auto sendResult = send(Messages::RemoteRenderPassEncoder::MakeInvalid(String { WTF::move(error) }));
     UNUSED_VARIABLE(sendResult);
 }
 

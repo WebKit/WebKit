@@ -48,7 +48,7 @@ WGPUComputePassEncoder wgpuCommandEncoderBeginComputePass(WGPUCommandEncoder com
         WGPUComputePassDescriptor defaultDescriptor = WGPU_COMPUTE_PASS_DESCRIPTOR_INIT;
         auto apiDescriptor = WebGPU::CAPI::fromAPI(descriptor ? *descriptor : defaultDescriptor);
         if (!apiDescriptor)
-            return WebGPU::CAPI::releaseToAPI(protectedCommandEncoder->beginInvalidComputePass("GPUComputePassDescriptor has timestamp writes without a query set"_s));
+            return WebGPU::CAPI::releaseToAPI(protectedCommandEncoder->beginInvalidComputePass("GPUComputePassDescriptor has timestamp writes without a query set"_si));
         return WebGPU::CAPI::releaseToAPI(protectedCommandEncoder->beginComputePass(*apiDescriptor));
     }
 }
@@ -60,7 +60,7 @@ WGPURenderPassEncoder wgpuCommandEncoderBeginRenderPass(WGPUCommandEncoder comma
         WebGPU::CAPI::RenderPassDescriptorStorage storage;
         auto apiDescriptor = WebGPU::CAPI::fromAPI(*descriptor, storage);
         if (!apiDescriptor)
-            return WebGPU::CAPI::releaseToAPI(protectedCommandEncoder->beginInvalidRenderPass("GPURenderPassDescriptor has an invalid enum value, a depth stencil attachment without a view or timestamp writes without a query set"_s));
+            return WebGPU::CAPI::releaseToAPI(protectedCommandEncoder->beginInvalidRenderPass("GPURenderPassDescriptor has an invalid enum value, a depth stencil attachment without a view or timestamp writes without a query set"_si));
         return WebGPU::CAPI::releaseToAPI(protectedCommandEncoder->beginRenderPass(*apiDescriptor));
     }
 }
@@ -129,7 +129,7 @@ WGPUCommandBuffer wgpuCommandEncoderFinish(WGPUCommandEncoder commandEncoder, co
 void wgpuCommandEncoderInsertDebugMarker(WGPUCommandEncoder commandEncoder, WGPUStringView markerLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(commandEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel));
+        protect(WebGPU::CAPI::fromAPI(commandEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel).releaseImpl());
     }
 }
 
@@ -143,7 +143,7 @@ void wgpuCommandEncoderPopDebugGroup(WGPUCommandEncoder commandEncoder)
 void wgpuCommandEncoderPushDebugGroup(WGPUCommandEncoder commandEncoder, WGPUStringView groupLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(commandEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel));
+        protect(WebGPU::CAPI::fromAPI(commandEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel).releaseImpl());
     }
 }
 

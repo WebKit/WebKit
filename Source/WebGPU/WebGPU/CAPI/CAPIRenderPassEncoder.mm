@@ -103,7 +103,7 @@ void wgpuRenderPassEncoderExecuteBundles(WGPURenderPassEncoder renderPassEncoder
 void wgpuRenderPassEncoderInsertDebugMarker(WGPURenderPassEncoder renderPassEncoder, WGPUStringView markerLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderPassEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel));
+        protect(WebGPU::CAPI::fromAPI(renderPassEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel).releaseImpl());
     }
 }
 
@@ -117,7 +117,7 @@ void wgpuRenderPassEncoderPopDebugGroup(WGPURenderPassEncoder renderPassEncoder)
 void wgpuRenderPassEncoderPushDebugGroup(WGPURenderPassEncoder renderPassEncoder, WGPUStringView groupLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderPassEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel));
+        protect(WebGPU::CAPI::fromAPI(renderPassEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel).releaseImpl());
     }
 }
 
@@ -143,7 +143,7 @@ void wgpuRenderPassEncoderSetIndexBuffer(WGPURenderPassEncoder renderPassEncoder
         Ref protectedRenderPassEncoder = WebGPU::CAPI::fromAPI(renderPassEncoder);
         auto apiFormat = WebGPU::CAPI::fromAPI(format);
         if (!apiFormat)
-            return protectedRenderPassEncoder->makeInvalid("setIndexBuffer: invalid index format"_s);
+            return protectedRenderPassEncoder->makeInvalid("setIndexBuffer: invalid index format"_si);
         protectedRenderPassEncoder->setIndexBuffer(protect(WebGPU::CAPI::fromAPI(buffer)), *apiFormat, offset, size == WGPU_WHOLE_SIZE ? std::nullopt : std::optional { size });
     }
 }

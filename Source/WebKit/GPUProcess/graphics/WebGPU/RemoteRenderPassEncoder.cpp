@@ -153,7 +153,7 @@ void RemoteRenderPassEncoder::setImmediates(uint32_t rangeOffset, Vector<uint32_
 
 void RemoteRenderPassEncoder::pushDebugGroup(String&& groupLabel)
 {
-    protect(m_backing)->pushDebugGroup(WTF::move(groupLabel));
+    protect(m_backing)->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void RemoteRenderPassEncoder::popDebugGroup()
@@ -163,7 +163,7 @@ void RemoteRenderPassEncoder::popDebugGroup()
 
 void RemoteRenderPassEncoder::insertDebugMarker(String&& markerLabel)
 {
-    protect(m_backing)->insertDebugMarker(WTF::move(markerLabel));
+    protect(m_backing)->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 void RemoteRenderPassEncoder::setViewport(float x, float y,
@@ -220,7 +220,7 @@ void RemoteRenderPassEncoder::end()
 
 void RemoteRenderPassEncoder::makeInvalid(String&& error)
 {
-    protect(m_backing)->makeInvalid(WTF::move(error));
+    protect(m_backing)->makeInvalid(error.releaseImpl());
 }
 
 void RemoteRenderPassEncoder::setLabel(String&& label)

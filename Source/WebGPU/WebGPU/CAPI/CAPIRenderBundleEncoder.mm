@@ -80,7 +80,7 @@ WGPURenderBundle wgpuRenderBundleEncoderFinish(WGPURenderBundleEncoder renderBun
 void wgpuRenderBundleEncoderInsertDebugMarker(WGPURenderBundleEncoder renderBundleEncoder, WGPUStringView markerLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel));
+        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel).releaseImpl());
     }
 }
 
@@ -94,7 +94,7 @@ void wgpuRenderBundleEncoderPopDebugGroup(WGPURenderBundleEncoder renderBundleEn
 void wgpuRenderBundleEncoderPushDebugGroup(WGPURenderBundleEncoder renderBundleEncoder, WGPUStringView groupLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel));
+        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel).releaseImpl());
     }
 }
 
@@ -108,7 +108,7 @@ void wgpuRenderBundleEncoderSetIndexBuffer(WGPURenderBundleEncoder renderBundleE
         Ref protectedRenderBundleEncoder = WebGPU::CAPI::fromAPI(renderBundleEncoder);
         auto apiFormat = WebGPU::CAPI::fromAPI(format);
         if (!apiFormat)
-            return protectedRenderBundleEncoder->makeInvalid("setIndexBuffer: invalid index format"_s);
+            return protectedRenderBundleEncoder->makeInvalid("setIndexBuffer: invalid index format"_si);
         protectedRenderBundleEncoder->setIndexBuffer(protect(WebGPU::CAPI::fromAPI(buffer)), *apiFormat, offset, size == WGPU_WHOLE_SIZE ? std::nullopt : std::optional { size });
     }
 }

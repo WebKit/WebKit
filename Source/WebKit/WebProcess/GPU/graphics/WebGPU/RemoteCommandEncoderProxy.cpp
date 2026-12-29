@@ -91,20 +91,20 @@ RefPtr<::WebGPU::ComputePassEncoder> RemoteCommandEncoderProxy::beginComputePass
     return result;
 }
 
-RefPtr<::WebGPU::RenderPassEncoder> RemoteCommandEncoderProxy::beginInvalidRenderPass(String&& error)
+RefPtr<::WebGPU::RenderPassEncoder> RemoteCommandEncoderProxy::beginInvalidRenderPass(RefPtr<StringImpl>&& error)
 {
     auto identifier = WebGPURenderPassEncoderIdentifier::generate();
-    auto sendResult = send(Messages::RemoteCommandEncoder::BeginInvalidRenderPass(WTF::move(error), identifier));
+    auto sendResult = send(Messages::RemoteCommandEncoder::BeginInvalidRenderPass(String { WTF::move(error) }, identifier));
     if (sendResult != IPC::Error::NoError)
         return nullptr;
 
     return RemoteRenderPassEncoderProxy::create(*this, identifier);
 }
 
-RefPtr<::WebGPU::ComputePassEncoder> RemoteCommandEncoderProxy::beginInvalidComputePass(String&& error)
+RefPtr<::WebGPU::ComputePassEncoder> RemoteCommandEncoderProxy::beginInvalidComputePass(RefPtr<StringImpl>&& error)
 {
     auto identifier = WebGPUComputePassEncoderIdentifier::generate();
-    auto sendResult = send(Messages::RemoteCommandEncoder::BeginInvalidComputePass(WTF::move(error), identifier));
+    auto sendResult = send(Messages::RemoteCommandEncoder::BeginInvalidComputePass(String { WTF::move(error) }, identifier));
     if (sendResult != IPC::Error::NoError)
         return nullptr;
 
@@ -184,9 +184,9 @@ void RemoteCommandEncoderProxy::clearBuffer(
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteCommandEncoderProxy::pushDebugGroup(String&& groupLabel)
+void RemoteCommandEncoderProxy::pushDebugGroup(RefPtr<StringImpl>&& groupLabel)
 {
-    auto sendResult = send(Messages::RemoteCommandEncoder::PushDebugGroup(WTF::move(groupLabel)));
+    auto sendResult = send(Messages::RemoteCommandEncoder::PushDebugGroup(String { WTF::move(groupLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -196,9 +196,9 @@ void RemoteCommandEncoderProxy::popDebugGroup()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteCommandEncoderProxy::insertDebugMarker(String&& markerLabel)
+void RemoteCommandEncoderProxy::insertDebugMarker(RefPtr<StringImpl>&& markerLabel)
 {
-    auto sendResult = send(Messages::RemoteCommandEncoder::InsertDebugMarker(WTF::move(markerLabel)));
+    auto sendResult = send(Messages::RemoteCommandEncoder::InsertDebugMarker(String { WTF::move(markerLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -237,9 +237,9 @@ RefPtr<::WebGPU::CommandBuffer> RemoteCommandEncoderProxy::finish(const ::WebGPU
     return result;
 }
 
-void RemoteCommandEncoderProxy::makeInvalid(String&& error)
+void RemoteCommandEncoderProxy::makeInvalid(RefPtr<StringImpl>&& error)
 {
-    auto sendResult = send(Messages::RemoteCommandEncoder::MakeInvalid(WTF::move(error)));
+    auto sendResult = send(Messages::RemoteCommandEncoder::MakeInvalid(String { WTF::move(error) }));
     UNUSED_VARIABLE(sendResult);
 }
 

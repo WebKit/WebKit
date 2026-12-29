@@ -238,9 +238,9 @@ void RenderBundleEncoder::makeInvalid(NSString* errorString)
         renderPassEncoder->makeInvalid(errorString);
 }
 
-void RenderBundleEncoder::makeInvalid(String&& error)
+void RenderBundleEncoder::makeInvalid(RefPtr<StringImpl>&& error)
 {
-    makeInvalid(error.createNSString().get());
+    makeInvalid(createNSString(error).get());
 }
 
 RenderBundleEncoder::~RenderBundleEncoder() = default;
@@ -1351,7 +1351,7 @@ void RenderBundleEncoder::replayCommands(RenderPassEncoder& renderPassEncoder, f
     resetIndexBuffer();
 }
 
-void RenderBundleEncoder::insertDebugMarker(String&&)
+void RenderBundleEncoder::insertDebugMarker(RefPtr<StringImpl>&&)
 {
     RETURN_IF_FINISHED();
     // https://gpuweb.github.io/gpuweb/#dom-gpudebugcommandsmixin-insertdebugmarker
@@ -1387,7 +1387,7 @@ void RenderBundleEncoder::popDebugGroup()
     // MTLIndirectCommandBuffers don't support debug commands.
 }
 
-void RenderBundleEncoder::pushDebugGroup(String&&)
+void RenderBundleEncoder::pushDebugGroup(RefPtr<StringImpl>&&)
 {
     RETURN_IF_FINISHED();
     // https://gpuweb.github.io/gpuweb/#dom-gpudebugcommandsmixin-pushdebuggroup

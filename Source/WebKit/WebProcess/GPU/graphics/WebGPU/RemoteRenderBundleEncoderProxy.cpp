@@ -131,9 +131,9 @@ void RemoteRenderBundleEncoderProxy::setImmediates(uint32_t rangeOffset, std::sp
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderBundleEncoderProxy::pushDebugGroup(String&& groupLabel)
+void RemoteRenderBundleEncoderProxy::pushDebugGroup(RefPtr<StringImpl>&& groupLabel)
 {
-    auto sendResult = send(Messages::RemoteRenderBundleEncoder::PushDebugGroup(WTF::move(groupLabel)));
+    auto sendResult = send(Messages::RemoteRenderBundleEncoder::PushDebugGroup(String { WTF::move(groupLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -143,9 +143,9 @@ void RemoteRenderBundleEncoderProxy::popDebugGroup()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderBundleEncoderProxy::insertDebugMarker(String&& markerLabel)
+void RemoteRenderBundleEncoderProxy::insertDebugMarker(RefPtr<StringImpl>&& markerLabel)
 {
-    auto sendResult = send(Messages::RemoteRenderBundleEncoder::InsertDebugMarker(WTF::move(markerLabel)));
+    auto sendResult = send(Messages::RemoteRenderBundleEncoder::InsertDebugMarker(String { WTF::move(markerLabel) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -159,9 +159,9 @@ RefPtr<::WebGPU::RenderBundle> RemoteRenderBundleEncoderProxy::finish(const ::We
     return RemoteRenderBundleProxy::create(m_parent, identifier);
 }
 
-void RemoteRenderBundleEncoderProxy::makeInvalid(String&& error)
+void RemoteRenderBundleEncoderProxy::makeInvalid(RefPtr<StringImpl>&& error)
 {
-    auto sendResult = send(Messages::RemoteRenderBundleEncoder::MakeInvalid(WTF::move(error)));
+    auto sendResult = send(Messages::RemoteRenderBundleEncoder::MakeInvalid(String { WTF::move(error) }));
     UNUSED_VARIABLE(sendResult);
 }
 

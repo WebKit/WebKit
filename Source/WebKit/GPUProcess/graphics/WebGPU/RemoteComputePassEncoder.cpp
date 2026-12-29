@@ -114,7 +114,7 @@ void RemoteComputePassEncoder::setImmediates(uint32_t rangeOffset, Vector<uint32
 
 void RemoteComputePassEncoder::pushDebugGroup(String&& groupLabel)
 {
-    protect(m_backing)->pushDebugGroup(WTF::move(groupLabel));
+    protect(m_backing)->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void RemoteComputePassEncoder::popDebugGroup()
@@ -124,7 +124,7 @@ void RemoteComputePassEncoder::popDebugGroup()
 
 void RemoteComputePassEncoder::insertDebugMarker(String&& markerLabel)
 {
-    protect(m_backing)->insertDebugMarker(WTF::move(markerLabel));
+    protect(m_backing)->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 void RemoteComputePassEncoder::setLabel(String&& label)

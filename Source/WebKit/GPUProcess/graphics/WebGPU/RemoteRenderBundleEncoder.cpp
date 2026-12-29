@@ -159,7 +159,7 @@ void RemoteRenderBundleEncoder::setImmediates(uint32_t rangeOffset, Vector<uint3
 
 void RemoteRenderBundleEncoder::pushDebugGroup(String&& groupLabel)
 {
-    protect(m_backing)->pushDebugGroup(WTF::move(groupLabel));
+    protect(m_backing)->pushDebugGroup(groupLabel.releaseImpl());
 }
 
 void RemoteRenderBundleEncoder::popDebugGroup()
@@ -169,7 +169,7 @@ void RemoteRenderBundleEncoder::popDebugGroup()
 
 void RemoteRenderBundleEncoder::insertDebugMarker(String&& markerLabel)
 {
-    protect(m_backing)->insertDebugMarker(WTF::move(markerLabel));
+    protect(m_backing)->insertDebugMarker(markerLabel.releaseImpl());
 }
 
 void RemoteRenderBundleEncoder::finish(const WebGPU::RenderBundleDescriptor& descriptor, WebGPURenderBundleIdentifier identifier)
@@ -183,7 +183,7 @@ void RemoteRenderBundleEncoder::finish(const WebGPU::RenderBundleDescriptor& des
 
 void RemoteRenderBundleEncoder::makeInvalid(String&& error)
 {
-    protect(m_backing)->makeInvalid(WTF::move(error));
+    protect(m_backing)->makeInvalid(error.releaseImpl());
 }
 
 void RemoteRenderBundleEncoder::setLabel(String&& label)
