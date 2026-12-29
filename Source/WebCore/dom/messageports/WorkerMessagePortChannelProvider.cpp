@@ -81,6 +81,11 @@ void WorkerMessagePortChannelProvider::messagePortClosed(const MessagePortIdenti
     ASSERT_NOT_REACHED();
 }
 
+void WorkerMessagePortChannelProvider::transferredMessagePortsDropped(Vector<TransferredMessagePort>&&)
+{
+    ASSERT_NOT_REACHED();
+}
+
 void WorkerMessagePortChannelProvider::postMessageToRemote(MessageWithMessagePorts&& message, const MessagePortIdentifier& remoteTarget)
 {
     callOnMainThread([message = WTF::move(message), remoteTarget]() mutable {

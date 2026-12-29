@@ -76,6 +76,12 @@ void MessagePortChannelProviderImpl::messagePortClosed(const MessagePortIdentifi
     });
 }
 
+void MessagePortChannelProviderImpl::transferredMessagePortsDropped(Vector<TransferredMessagePort>&& ports)
+{
+    for (auto& port : ports)
+        messagePortClosed(port.first);
+}
+
 void MessagePortChannelProviderImpl::postMessageToRemote(MessageWithMessagePorts&& message, const MessagePortIdentifier& remoteTarget)
 {
     ensureOnMainThread([weakRegistry = WeakPtr { m_registry }, message = WTF::move(message), remoteTarget]() mutable {

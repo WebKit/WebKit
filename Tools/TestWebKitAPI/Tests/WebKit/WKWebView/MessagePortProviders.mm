@@ -74,11 +74,6 @@ TEST(MessagePort, Providers)
 }
 
 static constexpr auto portMessageMemoryBomb = R"PORTRESOURCE(
-<script>
-
-const { port1, port2 } = new MessageChannel();
-port2.close();
-
 var iterations = 0;
 
 setInterval(() => {
@@ -91,10 +86,11 @@ setInterval(() => {
 </script>
 )PORTRESOURCE"_s;
 
-TEST(MessagePort, MessageToClosedPort)
+// The setup script declares port1, whose entangled port must not queue messages in the Networking process.
+static void runPortMessageMemoryBomb(const char* setupScript)
 {
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 400, 400)]);
-    [webView synchronouslyLoadHTMLString:[NSString stringWithUTF8String:portMessageMemoryBomb]];
+    [webView synchronouslyLoadHTMLString:[NSString stringWithFormat:@"<script>%s%s", setupScript, portMessageMemoryBomb.characters()]];
 
     RetainPtr networkProcessInfo = [WKProcessPool _networkingProcessInfo];
     auto startingFootprint = [networkProcessInfo.get()[0] physicalFootprint];
@@ -121,6 +117,21 @@ TEST(MessagePort, MessageToClosedPort)
     // Lets give it 300mb to be safe.
     if (endingFootprint > startingFootprint)
         EXPECT_LT(endingFootprint - startingFootprint, 300000000u);
+}
+
+TEST(MessagePort, MessageToClosedPort)
+{
+    runPortMessageMemoryBomb("const { port1, port2 } = new MessageChannel(); port2.close();");
+}
+
+TEST(MessagePort, MessageToPortTransferredToItsEntangledPort)
+{
+    runPortMessageMemoryBomb("const { port1, port2 } = new MessageChannel(); port1.postMessage(0, [port2]);");
+}
+
+TEST(MessagePort, MessageToPortTransferredFromClosedPort)
+{
+    runPortMessageMemoryBomb("const closed = new MessageChannel(); closed.port1.close(); closed.port2.close(); const { port1, port2 } = new MessageChannel(); closed.port1.postMessage(0, [port2]);");
 }
 
 } // namespace TestWebKitAPI
