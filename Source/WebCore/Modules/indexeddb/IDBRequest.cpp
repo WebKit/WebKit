@@ -297,13 +297,6 @@ void IDBRequest::enqueueEvent(Ref<Event>&& event)
     queueTaskToDispatchEvent(*this, TaskSource::DatabaseAccess, WTF::move(event));
 }
 
-IDBTransaction* IDBRequest::eventParent(const Event& event) const
-{
-    if (!event.isTrusted() || &event == m_openDatabaseSuccessEvent || !m_transaction || m_transaction->didDispatchAbortOrCommit())
-        return nullptr;
-    return m_transaction.get();
-}
-
 void IDBRequest::dispatchEvent(Event& event)
 {
     LOG_WITH_STREAM(IndexedDB, stream << "IDBRequest::dispatchEvent - "_s << event.type().string() << " ("_s << this << ")"_s);
@@ -340,8 +333,6 @@ void IDBRequest::dispatchEvent(Event& event)
         EventDispatcher::dispatchEvent(*this, event);
     }
 
-    if (&event == m_openDatabaseSuccessEvent)
-        m_openDatabaseSuccessEvent = nullptr;
     m_eventBeingDispatched = nullptr;
     RefPtr transaction = m_transaction;
     if (!transaction)
