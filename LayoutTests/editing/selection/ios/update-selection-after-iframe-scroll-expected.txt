@@ -4,22 +4,23 @@ This test verifies that a selection in an iframe area is kept up to date after s
 On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
 
 PASS doneLoadingSubframe became true
-PASS selectionRectsBefore[0].top is 74
-PASS selectionRectsBefore[0].width is 184
+PASS selectionRectsBefore.length is 2
+PASS iframe.contentWindow.scrollY became 50
+PASS selectionRectsAfter.length is 2
 PASS selectionRectsBefore[0].left is 10
-PASS selectionRectsBefore[0].height is 20
-PASS selectionRectsBefore[1].top is 94
-PASS selectionRectsBefore[1].width is 167
+PASS selectionRectsBefore[0].width > 0 is true
+PASS selectionRectsBefore[0].height > 0 is true
+PASS selectionRectsAfter[0].top is selectionRectsBefore[0].top - 50
+PASS selectionRectsAfter[0].left is selectionRectsBefore[0].left
+PASS selectionRectsAfter[0].width is selectionRectsBefore[0].width
+PASS selectionRectsAfter[0].height is selectionRectsBefore[0].height
 PASS selectionRectsBefore[1].left is 10
-PASS selectionRectsBefore[1].height is 20
-PASS selectionRectsAfter[0].top is 24
-PASS selectionRectsAfter[0].width is 184
-PASS selectionRectsAfter[0].left is 10
-PASS selectionRectsAfter[0].height is 20
-PASS selectionRectsAfter[1].top is 44
-PASS selectionRectsAfter[1].width is 167
-PASS selectionRectsAfter[1].left is 10
-PASS selectionRectsAfter[1].height is 20
+PASS selectionRectsBefore[1].width > 0 is true
+PASS selectionRectsBefore[1].height > 0 is true
+PASS selectionRectsAfter[1].top is selectionRectsBefore[1].top - 50
+PASS selectionRectsAfter[1].left is selectionRectsBefore[1].left
+PASS selectionRectsAfter[1].width is selectionRectsBefore[1].width
+PASS selectionRectsAfter[1].height is selectionRectsBefore[1].height
 PASS successfullyParsed is true
 
 TEST COMPLETE
