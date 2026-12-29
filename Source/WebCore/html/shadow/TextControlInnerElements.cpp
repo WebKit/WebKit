@@ -32,6 +32,7 @@
 #include "CSSToLengthConversionData.h"
 #include "CommonAtomStrings.h"
 #include "Document.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "HTMLInputElement.h"
 #include "HTMLNames.h"
@@ -46,7 +47,6 @@
 #include "RenderView.h"
 #include "ResolvedStyle.h"
 #include "ScriptController.h"
-#include "ScriptDisallowedScope.h"
 #include "SearchInputType.h"
 #include "ShadowRoot.h"
 #include "StyleAdjuster.h"
@@ -163,7 +163,7 @@ Ref<TextControlInnerTextElement> TextControlInnerTextElement::create(Document& d
 {
     auto result = adoptRef(*new TextControlInnerTextElement(document));
     constexpr bool initialization = true;
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { result };
+    EventAllowedScope eventAllowedScope { result };
     result->updateInnerTextElementEditabilityImpl(isEditable, initialization);
     return result;
 }
@@ -227,7 +227,7 @@ inline TextControlPlaceholderElement::TextControlPlaceholderElement(Document& do
 Ref<TextControlPlaceholderElement> TextControlPlaceholderElement::create(Document& document)
 {
     auto element = adoptRef(*new TextControlPlaceholderElement(document));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::placeholder());
     return element;
 }
@@ -345,7 +345,7 @@ Ref<SearchFieldCancelButtonElement> SearchFieldCancelButtonElement::create(Docum
 {
     auto element = adoptRef(*new SearchFieldCancelButtonElement(document));
 
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitSearchCancelButton());
 #if !PLATFORM(IOS_FAMILY)
     element->setAttributeWithoutSynchronization(aria_labelAttr, AtomString { AXSearchFieldCancelButtonText() });

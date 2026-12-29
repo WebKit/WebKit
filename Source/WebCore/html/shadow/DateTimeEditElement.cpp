@@ -35,13 +35,13 @@
 #include "DateTimeFormat.h"
 #include "DateTimeSymbolicFieldElement.h"
 #include "Document.h"
+#include "EventAllowedScope.h"
 #include "ExceptionOr.h"
 #include "HTMLNames.h"
 #include "KeyboardEvent.h"
 #include "NodeDocument.h"
 #include "PlatformLocale.h"
 #include "RenderElement.h"
-#include "ScriptDisallowedScope.h"
 #include "Text.h"
 #include "UserAgentParts.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -185,7 +185,7 @@ void DateTimeEditBuilder::visitLiteral(const String& text)
 
     Ref document = m_editElement->document();
     Ref element = HTMLDivElement::create(document.get());
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditText());
 
     // If the literal begins/ends with a space, the gap between two fields will appear
@@ -266,7 +266,7 @@ DateTimeFieldElement* DateTimeEditElement::focusedFieldElement() const
 Ref<DateTimeEditElement> DateTimeEditElement::create(Document& document, DateTimeEditElementEditControlOwner& editControlOwner)
 {
     Ref element = adoptRef(*new DateTimeEditElement(document, editControlOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEdit());
     return element;
 }

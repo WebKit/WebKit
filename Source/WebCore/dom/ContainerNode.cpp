@@ -39,6 +39,7 @@
 #include "ElementChildIteratorInlines.h"
 #include "ElementRareData.h"
 #include "ElementTraversal.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "FloatRect.h"
 #include "GenericCachedHTMLCollection.h"
@@ -125,7 +126,7 @@ ALWAYS_INLINE auto ContainerNode::removeAllChildrenWithScriptAssertion(ChildChan
 
     auto previousTreeVersion = document().domTreeVersion();
 
-    ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(*this));
+    ASSERT_WITH_SECURITY_IMPLICATION(EventAllowedScope::isEventDispatchAllowedInSubtree(*this));
     if (source == ChildChange::Source::API) {
         ChildListMutationScope mutation(*this);
         for (Ref child : children) {
@@ -227,7 +228,7 @@ ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRem
         ChildListMutationScope(*this).willRemoveChild(childToRemove);
     }
 
-    ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(childToRemove));
+    ASSERT_WITH_SECURITY_IMPLICATION(EventAllowedScope::isEventDispatchAllowedInSubtree(childToRemove));
     if (source == ChildChange::Source::API) {
         childToRemove.notifyMutationObserversNodeWillDetach();
         dispatchChildRemovalEvents(protectedChildToRemove);
@@ -421,7 +422,7 @@ static ALWAYS_INLINE void executeNodeInsertionWithScriptAssertion(ContainerNode&
     // FIXME: Move childrenChanged into ScriptDisallowedScope block.
     containerNode.childrenChanged(childChange);
 
-    ASSERT(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(child));
+    ASSERT(EventAllowedScope::isEventDispatchAllowedInSubtree(child));
     for (auto& target : postInsertionNotificationTargets)
         target->postConnectionSteps();
 
@@ -462,7 +463,7 @@ static ALWAYS_INLINE void executeNodeInsertionWithScriptAssertion(ContainerNode&
         containerNode.childrenChanged(childChange);
     }
 
-    ASSERT(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(containerNode));
+    ASSERT(EventAllowedScope::isEventDispatchAllowedInSubtree(containerNode));
     for (auto& target : postInsertionNotificationTargets)
         target->postConnectionSteps();
 
@@ -1287,7 +1288,7 @@ void ContainerNode::cloneChildNodesImpl(Document& document, CustomElementRegistr
         bool childIsElement = is<Element>(*child);
         Ref clonedChild = child->cloneNodeInternal(document, CloningOperation::SelfWithTemplateContent, fallbackRegistry);
         if (childIsElement) {
-            ScriptDisallowedScope::EventAllowedScope eventAllowedScope { uncheckedDowncast<Element>(clonedChild) };
+            EventAllowedScope eventAllowedScope { uncheckedDowncast<Element>(clonedChild) };
             if constexpr (hasFilter)
                 uncheckedDowncast<Element>(*child).cloneShadowTreeIfPossible(uncheckedDowncast<Element>(clonedChild), shouldCloneChild);
             else
@@ -1369,7 +1370,7 @@ static void dispatchChildInsertionEvents(Node& child)
     if (child.isInShadowTree() || document->shouldNotFireMutationEvents())
         return;
 
-    ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(child));
+    ASSERT_WITH_SECURITY_IMPLICATION(EventAllowedScope::isEventDispatchAllowedInSubtree(child));
 
     RefPtr c = child;
     if (c->parentNode() && document->hasListenerType(Document::ListenerType::DOMNodeInserted))
@@ -1384,7 +1385,7 @@ static void dispatchChildInsertionEvents(Node& child)
 
 static void dispatchChildRemovalEvents(Ref<Node>& child)
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(child));
+    ASSERT_WITH_SECURITY_IMPLICATION(EventAllowedScope::isEventDispatchAllowedInSubtree(child));
     Ref<Document> document = child->document();
     InspectorInstrumentation::willRemoveDOMNode(document, child.get());
 

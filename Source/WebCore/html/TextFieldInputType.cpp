@@ -43,6 +43,7 @@
 #include "DocumentView.h"
 #include "Editor.h"
 #include "ElementRareData.h"
+#include "EventAllowedScope.h"
 #include "EventNames.h"
 #include "FrameDestructionObserverInlines.h"
 #include "FrameSelection.h"
@@ -63,7 +64,6 @@
 #include "RenderLayerScrollableArea.h"
 #include "RenderTextControlSingleLine.h"
 #include "RenderTheme.h"
-#include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "StylePropertiesInlines.h"
@@ -351,7 +351,7 @@ void TextFieldInputType::createShadowSubtree()
     m_innerText = innerText.copyRef();
 
     Ref shadowRoot = *element->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    EventAllowedScope eventAllowedScope { shadowRoot };
     if (!createsContainer) {
         shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, innerText);
         updatePlaceholderText();
@@ -473,7 +473,7 @@ void TextFieldInputType::createDataListDropdownIndicator()
     if (!element())
         return;
     
-    ScriptDisallowedScope::EventAllowedScope allowedScope(*m_container);
+    EventAllowedScope allowedScope(*m_container);
     Ref dataListDropdownIndicator = DataListButtonElement::create(protect(element()->document()).get(), *this);
     m_dataListDropdownIndicator = dataListDropdownIndicator.copyRef();
     RefPtr { m_container }->appendChild(dataListDropdownIndicator);
@@ -823,7 +823,7 @@ void TextFieldInputType::createContainer(PreserveSelectionRange preserveSelectio
 
     Ref element = *this->element();
     Ref shadowRoot = *element->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
+    EventAllowedScope allowedScope(shadowRoot);
 
     Ref document = element->document();
     // FIXME: <https://webkit.org/b/245977> Suppress selectionchange events during subtree modification.

@@ -37,6 +37,7 @@
 #include "CSSValueKeywords.h"
 #include "Decimal.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "EventHandler.h"
 #include "EventNames.h"
 #include "HTMLInputElement.h"
@@ -48,7 +49,6 @@
 #include "RenderSliderContainer.h"
 #include "RenderTheme.h"
 #include "ResolvedStyle.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "StepRange.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -75,7 +75,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(SliderContainerElement);
 Ref<SliderThumbElement> SliderThumbElement::create(Document& document)
 {
     auto element = adoptRef(*new SliderThumbElement(document));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitSliderThumb());
     return element;
 }
@@ -494,7 +494,7 @@ inline SliderContainerElement::SliderContainerElement(Document& document)
 Ref<SliderContainerElement> SliderContainerElement::create(Document& document)
 {
     auto element = adoptRef(*new SliderContainerElement(document));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitSliderContainer());
     return element;
 }

@@ -42,6 +42,7 @@
 #include "ElementIterator.h"
 #include "ElementRareData.h"
 #include "ElementTraversal.h"
+#include "EventAllowedScope.h"
 #include "EventDispatcher.h"
 #include "EventHandler.h"
 #include "EventNames.h"
@@ -821,7 +822,7 @@ Ref<Node> Node::cloneNodeWithSubtree(ShouldCloneChild shouldCloneChild) const
     Ref clone = cloneNodeInternal(document, CloningOperation::SelfWithTemplateContent, nullptr);
     if (RefPtr element = dynamicDowncast<Element>(*this)) {
         Ref clonedElement = downcast<Element>(clone);
-        ScriptDisallowedScope::EventAllowedScope eventAllowedScope { clonedElement };
+        EventAllowedScope eventAllowedScope { clonedElement };
         element->cloneShadowTreeIfPossible(clonedElement, shouldCloneChild);
         element->cloneChildNodes(document, clonedElement, shouldCloneChild);
     } else if (RefPtr container = dynamicDowncast<ContainerNode>(*this))
@@ -2838,7 +2839,7 @@ void Node::dispatchSubtreeModifiedEvent()
     if (isInShadowTree() || document().shouldNotFireMutationEvents())
         return;
 
-    ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(*this));
+    ASSERT_WITH_SECURITY_IMPLICATION(EventAllowedScope::isEventDispatchAllowedInSubtree(*this));
 
     if (!document().hasListenerType(Document::ListenerType::DOMSubtreeModified))
         return;

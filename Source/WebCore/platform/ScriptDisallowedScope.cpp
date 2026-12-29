@@ -37,8 +37,5 @@ unsigned& ScriptDisallowedScope::count()
 #else
 thread_local unsigned ScriptDisallowedScope::s_count = 0;
 #endif
-#if ASSERT_ENABLED
-ScriptDisallowedScope::EventAllowedScope* ScriptDisallowedScope::EventAllowedScope::s_currentScope = nullptr;
-#endif
 
 } // namespace WebCore

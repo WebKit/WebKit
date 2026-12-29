@@ -42,6 +42,7 @@
 #include "Decimal.h"
 #include "DocumentPage.h"
 #include "DocumentView.h"
+#include "EventAllowedScope.h"
 #include "FocusController.h"
 #include "HTMLDataListElement.h"
 #include "HTMLDivElement.h"
@@ -54,7 +55,6 @@
 #include "PlatformLocale.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "RenderElement.h"
-#include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "StepRange.h"
@@ -383,7 +383,7 @@ void BaseDateAndTimeInputType::createShadowSubtree()
     Ref document = element->document();
 
     Ref shadowRoot = *element->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    EventAllowedScope eventAllowedScope { shadowRoot };
 
     if (document->settings().dateTimeInputsEditableComponentsEnabled()) {
         Ref dateTimeEditElement = DateTimeEditElement::create(document, *this);

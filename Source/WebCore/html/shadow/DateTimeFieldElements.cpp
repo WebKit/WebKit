@@ -29,9 +29,9 @@
 
 #include "DateComponents.h"
 #include "DateTimeFieldsState.h"
+#include "EventAllowedScope.h"
 #include "HTMLNames.h"
 #include "LocalizedStrings.h"
-#include "ScriptDisallowedScope.h"
 #include "UserAgentParts.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -53,7 +53,7 @@ DateTimeDayFieldElement::DateTimeDayFieldElement(Document& document, DateTimeFie
 Ref<DateTimeDayFieldElement> DateTimeDayFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
     auto element = adoptRef(*new DateTimeDayFieldElement(document, fieldOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditDayField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldDayText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
@@ -83,7 +83,7 @@ DateTimeHourFieldElement::DateTimeHourFieldElement(Document& document, DateTimeF
 Ref<DateTimeHourFieldElement> DateTimeHourFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, int minimum, int maximum)
 {
     auto element = adoptRef(*new DateTimeHourFieldElement(document, fieldOwner, minimum, maximum));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditHourField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldHourText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
@@ -150,7 +150,7 @@ DateTimeMeridiemFieldElement::DateTimeMeridiemFieldElement(Document& document, D
 Ref<DateTimeMeridiemFieldElement> DateTimeMeridiemFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
 {
     auto element = adoptRef(*new DateTimeMeridiemFieldElement(document, fieldOwner, labels));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMeridiemField());
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
     element->updateAriaValueAttributes();
@@ -199,7 +199,7 @@ DateTimeMillisecondFieldElement::DateTimeMillisecondFieldElement(Document& docum
 Ref<DateTimeMillisecondFieldElement> DateTimeMillisecondFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
     auto element = adoptRef(*new DateTimeMillisecondFieldElement(document, fieldOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMillisecondField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldMillisecondText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
@@ -229,7 +229,7 @@ DateTimeMinuteFieldElement::DateTimeMinuteFieldElement(Document& document, DateT
 Ref<DateTimeMinuteFieldElement> DateTimeMinuteFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
     auto element = adoptRef(*new DateTimeMinuteFieldElement(document, fieldOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMinuteField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldMinuteText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
@@ -259,7 +259,7 @@ DateTimeMonthFieldElement::DateTimeMonthFieldElement(Document& document, DateTim
 Ref<DateTimeMonthFieldElement> DateTimeMonthFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
     auto element = adoptRef(*new DateTimeMonthFieldElement(document, fieldOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMonthField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldMonthText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
@@ -290,7 +290,7 @@ DateTimeSecondFieldElement::DateTimeSecondFieldElement(Document& document, DateT
 Ref<DateTimeSecondFieldElement> DateTimeSecondFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
     auto element = adoptRef(*new DateTimeSecondFieldElement(document, fieldOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditSecondField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXTimeFieldSecondText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
@@ -320,7 +320,7 @@ DateTimeSymbolicMonthFieldElement::DateTimeSymbolicMonthFieldElement(Document& d
 Ref<DateTimeSymbolicMonthFieldElement> DateTimeSymbolicMonthFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner, const Vector<String>& labels)
 {
     auto element = adoptRef(*new DateTimeSymbolicMonthFieldElement(document, fieldOwner, labels));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditMonthField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldMonthText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());
@@ -350,7 +350,7 @@ DateTimeYearFieldElement::DateTimeYearFieldElement(Document& document, DateTimeF
 Ref<DateTimeYearFieldElement> DateTimeYearFieldElement::create(Document& document, DateTimeFieldElementFieldOwner& fieldOwner)
 {
     auto element = adoptRef(*new DateTimeYearFieldElement(document, fieldOwner));
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { element };
+    EventAllowedScope eventAllowedScope { element };
     element->setUserAgentPart(UserAgentParts::webkitDatetimeEditYearField());
     element->setAttributeWithoutSynchronization(HTMLNames::aria_labelAttr, AtomString { AXDateFieldYearText() });
     element->setAttributeWithoutSynchronization(HTMLNames::roleAttr, spinbuttonRole());

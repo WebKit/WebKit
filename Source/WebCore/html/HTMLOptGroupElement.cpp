@@ -29,6 +29,7 @@
 #include "Document.h"
 #include "ElementAncestorIteratorInlines.h"
 #include "ElementIterator.h"
+#include "EventAllowedScope.h"
 #include "HTMLDivElement.h"
 #include "HTMLLegendElement.h"
 #include "HTMLNames.h"
@@ -37,7 +38,6 @@
 #include "HTMLSlotElement.h"
 #include "PseudoClassChangeInvalidation.h"
 #include "NodeRenderStyle.h"
-#include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "StyleResolver.h"
 #include "TypedElementDescendantIteratorInlines.h"
@@ -97,7 +97,7 @@ void HTMLOptGroupElement::updateUserAgentShadowTree()
 
     Ref labelContainer = *m_labelContainer;
 
-    ScriptDisallowedScope::EventAllowedScope labelContainerScope { labelContainer };
+    EventAllowedScope labelContainerScope { labelContainer };
 
     if (auto label = groupLabelText(); labelContainer->textContent() != label) {
         labelContainer->setTextContent(WTF::move(label));
@@ -114,10 +114,10 @@ void HTMLOptGroupElement::updateUserAgentShadowTree()
 void HTMLOptGroupElement::didAddUserAgentShadowRoot(ShadowRoot& root)
 {
     Ref document = this->document();
-    ScriptDisallowedScope::EventAllowedScope rootScope { root };
+    EventAllowedScope rootScope { root };
 
     Ref labelContainer = HTMLDivElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope labelContainerScope { labelContainer };
+    EventAllowedScope labelContainerScope { labelContainer };
     labelContainer->setUserAgentPart(UserAgentParts::internalOptgroupLabel());
     m_labelContainer = labelContainer;
     root.appendChild(WTF::move(labelContainer));

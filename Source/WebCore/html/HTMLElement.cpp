@@ -52,6 +52,7 @@
 #include "ElementRareData.h"
 #include "EnterKeyHint.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "EventHandler.h"
 #include "EventListener.h"
 #include "EventLoop.h"
@@ -92,7 +93,6 @@
 #include "RenderBlock.h"
 #include "RenderElement.h"
 #include "ScriptController.h"
-#include "ScriptDisallowedScope.h"
 #include "ScriptElement.h"
 #include "SelectionGeometry.h"
 #include "Settings.h"
@@ -487,7 +487,7 @@ static Ref<DocumentFragment> textToFragment(Document& document, const String& te
     Ref fragment = DocumentFragment::create(document);
 
     // It's safe to dispatch events on the new fragment since author scripts have no access to it yet.
-    ScriptDisallowedScope::EventAllowedScope allowedScope(fragment);
+    EventAllowedScope allowedScope(fragment);
 
     for (unsigned start = 0, length = text.length(); start < length; ) {
         // Find next line break.
@@ -567,7 +567,7 @@ ExceptionOr<void> HTMLElement::setInnerText(String&& text)
     // Add text nodes and <br> elements.
     Ref fragment = textToFragment(protect(document()), WTF::move(text));
     // It's safe to dispatch events on the new fragment since author scripts have no access to it yet.
-    ScriptDisallowedScope::EventAllowedScope allowedScope(fragment.get());
+    EventAllowedScope allowedScope(fragment.get());
     return replaceChildrenWithFragment(*this, WTF::move(fragment));
 }
 

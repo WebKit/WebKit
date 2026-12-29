@@ -29,6 +29,7 @@
 #include "ContainerNodeInlines.h"
 #include "DocumentView.h"
 #include "Event.h"
+#include "EventAllowedScope.h"
 #include "EventListener.h"
 #include "EventNames.h"
 #include "FontCascade.h"
@@ -276,7 +277,7 @@ void FallbackPopupMenu::buildPopupTree(const IntRect& elementRect, LocalFrameVie
     Ref shadowRoot = element->ensureUserAgentShadowRoot();
 
     ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-    ScriptDisallowedScope::EventAllowedScope allowedScope(shadowRoot);
+    EventAllowedScope allowedScope(shadowRoot);
 
     Ref document = element->document();
 
@@ -379,7 +380,7 @@ void FallbackPopupMenu::deletePopupTree()
         Ref container = m_container.releaseNonNull();
         if (RefPtr element = m_element.get()) {
             if (RefPtr shadowRoot = element->userAgentShadowRoot()) {
-                ScriptDisallowedScope::EventAllowedScope allowedScope(*shadowRoot);
+                EventAllowedScope allowedScope(*shadowRoot);
                 shadowRoot->removeChild(container);
             }
         }

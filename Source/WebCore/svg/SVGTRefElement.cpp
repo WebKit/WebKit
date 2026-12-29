@@ -24,6 +24,7 @@
 #include "SVGTRefElement.h"
 
 #include "ElementRareData.h"
+#include "EventAllowedScope.h"
 #include "EventListener.h"
 #include "EventNames.h"
 #include "LegacyRenderSVGResource.h"
@@ -33,7 +34,6 @@
 #include "SVGElementInlines.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGNames.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "Text.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -138,7 +138,7 @@ void SVGTRefElement::updateReferencedText(Element* target)
 
     RefPtr root = userAgentShadowRoot();
     ASSERT(root);
-    ScriptDisallowedScope::EventAllowedScope allowedScope(*root);
+    EventAllowedScope allowedScope(*root);
     if (!root->firstChild())
         root->appendChild(Text::create(protect(document()), WTF::move(textContent)));
     else {

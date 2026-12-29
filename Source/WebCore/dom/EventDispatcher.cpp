@@ -30,6 +30,7 @@
 #include "CompositionEvent.h"
 #include "DocumentInlines.h"
 #include "DocumentView.h"
+#include "EventAllowedScope.h"
 #include "EventContext.h"
 #include "EventNames.h"
 #include "EventPath.h"
@@ -44,7 +45,6 @@
 #include "MouseEvent.h"
 #include "NodeDocument.h"
 #include "ScopedEventQueue.h"
-#include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "TextEvent.h"
@@ -192,7 +192,7 @@ static void dispatchEventWithoutDebuggerDeferral(Node&, Event&);
 
 void EventDispatcher::dispatchEventToNode(Node& node, Event& event)
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(ScriptDisallowedScope::InMainThread::isEventDispatchAllowedInSubtree(node));
+    ASSERT_WITH_SECURITY_IMPLICATION(EventAllowedScope::isEventDispatchAllowedInSubtree(node));
 
     Ref document = node.document();
     if (document->shouldDeferLifecycleEventForDebugger(event)) [[unlikely]] {

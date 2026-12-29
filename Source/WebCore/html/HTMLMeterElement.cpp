@@ -25,6 +25,7 @@
 #include "Attribute.h"
 #include "ContainerNodeInlines.h"
 #include "ElementInlines.h"
+#include "EventAllowedScope.h"
 #include "HTMLDivElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
@@ -34,7 +35,6 @@
 #include "PlatformRenderTheme.h"
 #include "RenderMeter.h"
 #include "RenderTheme.h"
-#include "ScriptDisallowedScope.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "StyleAppearance.h"
@@ -222,27 +222,27 @@ void HTMLMeterElement::appendShadowTreeForAutoAppearance(ShadowRoot& root)
 
     Ref document = this->document();
     Ref styleElement = HTMLStyleElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope styleScope { styleElement };
+    EventAllowedScope styleScope { styleElement };
     styleElement->setTextContent(String { shadowStyle });
-    ScriptDisallowedScope::EventAllowedScope rootScope { root };
+    EventAllowedScope rootScope { root };
     root.appendChild(WTF::move(styleElement));
 
     // Pseudos are set to allow author styling.
     Ref innerElement = HTMLDivElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope innerScope { innerElement };
+    EventAllowedScope innerScope { innerElement };
     innerElement->setIdAttribute("inner"_s);
     innerElement->setUserAgentPart(UserAgentParts::webkitMeterInnerElement());
     innerElement->setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(inline-block, none)"_s, IsImportant::Yes);
     root.appendChild(innerElement);
 
     Ref barElement = HTMLDivElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope barScope { barElement };
+    EventAllowedScope barScope { barElement };
     barElement->setIdAttribute("bar"_s);
     barElement->setUserAgentPart(UserAgentParts::webkitMeterBar());
     innerElement->appendChild(barElement);
 
     Ref valueElement = HTMLDivElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope valueElementScope { valueElement };
+    EventAllowedScope valueElementScope { valueElement };
     valueElement->setIdAttribute("value"_s);
     barElement->appendChild(valueElement);
     m_valueElement = valueElement;
@@ -252,15 +252,15 @@ void HTMLMeterElement::appendShadowTreeForBaseAppearance(ShadowRoot& root)
 {
     Ref document = this->document();
     Ref trackElement = HTMLDivElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope trackScope { trackElement };
+    EventAllowedScope trackScope { trackElement };
     trackElement->setUserAgentPart(UserAgentParts::sliderTrack());
     trackElement->setInlineStyleProperty(CSSPropertyID::Appearance, "inherit"_s);
     trackElement->setInlineStyleProperty(CSSPropertyID::Display, "-internal-auto-base(none, inline-block)"_s, IsImportant::Yes);
-    ScriptDisallowedScope::EventAllowedScope rootScope { root };
+    EventAllowedScope rootScope { root };
     root.appendChild(trackElement);
 
     Ref fillElement = HTMLDivElement::create(document);
-    ScriptDisallowedScope::EventAllowedScope fillScope { fillElement };
+    EventAllowedScope fillScope { fillElement };
     fillElement->setUserAgentPart(UserAgentParts::sliderFill());
     trackElement->appendChild(fillElement);
     m_fillElement = fillElement;

@@ -30,12 +30,12 @@
 #include "ContainerNodeInlines.h"
 #include "CSSValueKeywords.h"
 #include "Document.h"
+#include "EventAllowedScope.h"
 #include "HTMLOptionElement.h"
 #include "HTMLSelectElement.h"
 #include "PlatformRenderTheme.h"
 #include "RenderTheme.h"
 #include "ResolvedStyle.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleKeyword+Mappings.h"
@@ -71,7 +71,7 @@ static std::unique_ptr<Style::ComputedStyle> resolveOptionStyle(HTMLOptionElemen
 Ref<SelectFallbackButtonElement> SelectFallbackButtonElement::create(Document& document)
 {
     Ref element = adoptRef(*new SelectFallbackButtonElement(document));
-    ScriptDisallowedScope::EventAllowedScope scope { element };
+    EventAllowedScope scope { element };
     element->setUserAgentPart(UserAgentParts::fieldContent());
     element->appendChild(Text::create(document, "\n"_s));
     return element;

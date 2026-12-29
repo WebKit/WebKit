@@ -33,11 +33,11 @@
 #include "BaseButtonInputType.h"
 
 #include "AXObjectCache.h"
+#include "EventAllowedScope.h"
 #include "HTMLInputElement.h"
 #include "HTMLNames.h"
 #include "NodeDocument.h"
 #include "RenderButton.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "Text.h"
 #include <wtf/TZoneMallocInlines.h>
@@ -93,7 +93,7 @@ void BaseButtonInputType::createShadowSubtree()
 
     Ref element = *this->element();
     Ref shadowRoot = *element->userAgentShadowRoot();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { shadowRoot };
+    EventAllowedScope eventAllowedScope { shadowRoot };
     shadowRoot->appendChild(ContainerNode::ChildChange::Source::Parser, Text::create(protect(element->document()), element->buttonLabel()));
 }
 
@@ -103,7 +103,7 @@ void BaseButtonInputType::attributeChanged(const QualifiedName& name)
         RefPtr element = this->element();
         RefPtr shadowRoot = element ? element->userAgentShadowRoot() : nullptr;
         if (RefPtr label = shadowRoot ? dynamicDowncast<Text>(shadowRoot->firstChild()) : nullptr) {
-            ScriptDisallowedScope::EventAllowedScope eventAllowedScope { *shadowRoot };
+            EventAllowedScope eventAllowedScope { *shadowRoot };
             label->setData(element->buttonLabel());
         }
     }

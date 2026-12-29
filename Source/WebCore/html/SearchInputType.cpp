@@ -39,6 +39,7 @@
 #include "DocumentPage.h"
 #include "DocumentView.h"
 #include "ElementInlines.h"
+#include "EventAllowedScope.h"
 #include "HTMLInputElement.h"
 #include "HTMLNames.h"
 #include "HTMLParserIdioms.h"
@@ -51,7 +52,6 @@
 #include "RenderElementInlines.h"
 #include "RenderObjectInlines.h"
 #include "RenderSearchField.h"
-#include "ScriptDisallowedScope.h"
 #include "ShadowRoot.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePreferredSize.h"
@@ -370,7 +370,7 @@ void SearchInputType::createShadowSubtree()
     Ref document = element()->document();
     RefPtr container = containerElement();
     RefPtr textWrapper = innerBlockElement();
-    ScriptDisallowedScope::EventAllowedScope eventAllowedScope { *container };
+    EventAllowedScope eventAllowedScope { *container };
     ASSERT(container);
     ASSERT(textWrapper);
 
