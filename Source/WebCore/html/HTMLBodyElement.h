@@ -45,6 +45,8 @@ private:
     void collectPresentationalHintsForAttribute(const QualifiedName&, const AtomString&, MutableStyleProperties&) final;
 
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) final;
+    void removingSteps(RemovalType, ContainerNode&) final;
+    void movingSteps(MovingType, ContainerNode&, Node& subtreeRoot) final;
     void postConnectionSteps() final;
 
     NODELETE bool isURLAttribute(const Attribute&) const final;

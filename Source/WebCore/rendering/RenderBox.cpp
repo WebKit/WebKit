@@ -422,13 +422,12 @@ bool RenderBox::computeHasNonVisibleOverflow(const RenderBox& box, const Style::
         return true;
     // Overflow on the body can propagate to the viewport under the following conditions.
     // (1) The root element is <html>.
-    // (2) We are the primary <body> (can be checked by looking at document.body).
+    // (2) We are the primary <body>.
     // (3) The root element has visible overflow.
     // (4) No containment is set either on the body or on the html document element.
-    Ref documentElement = *box.document().documentElement();
-    CheckedRef documentElementRenderer = *documentElement->renderer();
-    auto overflowPropagatesToViewport = is<HTMLHtmlElement>(documentElement)
-        && box.document().body() == box.element()
+    CheckedRef documentElementRenderer = *box.view().documentElementRenderer();
+    auto overflowPropagatesToViewport = documentElementRenderer->elementName() == ElementName::HTML_html
+        && box.view().bodyRenderer() == &box
         && Style::Adjuster::bodyOverflowPropagatesToViewport(protect(documentElementRenderer->style()), styleToUse);
     return !overflowPropagatesToViewport;
 }
@@ -1853,7 +1852,7 @@ bool RenderBox::repaintLayerRectsForImage(const Style::Image& image, const Layer
     for (auto& layer : layers.usedValues()) {
         if (RefPtr layerImage = layer.image().tryStyleImage(); layerImage.get() == &image && (layerImage->isLoaded(this) || layerImage->canRender(this))) {
             // Now that we know this image is being used, compute the renderer and the rect if we haven't already.
-            bool drawingRootBackground = drawingBackground && (isDocumentElementRenderer() || (isBody() && !protect(document().documentElement()->renderer())->hasBackground()));
+            bool drawingRootBackground = drawingBackground && (isDocumentElementRenderer() || (isBody() && !protect(view().documentElementRenderer())->hasBackground()));
             if (!layerRenderer) {
                 if (drawingRootBackground) {
                     layerRenderer = &view();
@@ -1870,7 +1869,7 @@ bool RenderBox::repaintLayerRectsForImage(const Style::Image& image, const Layer
                     // If we're drawing the root background, then we want to use the bounds of the view
                     // (since root backgrounds cover the canvas, not just the element). If the root element
                     // is composited though, we need to issue the repaint to that root element.
-                    CheckedPtr documentElementRenderer = downcast<RenderBox>(document().documentElement()->renderer());
+                    CheckedPtr documentElementRenderer = downcast<RenderBox>(view().documentElementRenderer());
                     CheckedPtr rendererLayer = documentElementRenderer->layer();
                     if (rendererLayer && rendererLayer->isComposited())
                         layerRenderer = documentElementRenderer;
@@ -3067,7 +3066,7 @@ LayoutUnit RenderBox::logicalHeightWithViewportFillQuirks(LayoutUnit logicalHeig
             return false;
         if (isDocumentElementRenderer())
             return true;
-        auto* documentElementRenderer = document().documentElement()->renderer();
+        auto* documentElementRenderer = view().documentElementRenderer();
         return isBody() && parent() == documentElementRenderer && documentElementRenderer->style().logicalHeight().isPercentOrCalculated();
     };
     if (!stretchesToViewport() && !paginatedContentNeedsBaseHeight())

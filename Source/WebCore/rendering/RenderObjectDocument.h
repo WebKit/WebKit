@@ -44,7 +44,9 @@ inline Document& RenderObject::document() const
 
 inline bool RenderObject::isDocumentElementRenderer() const
 {
-    return document().documentElement() == m_node.ptr();
+    bool isDocumentElementRenderer = m_view->documentElementRenderer() == this;
+    ASSERT(isDocumentElementRenderer == (document().documentElement() == m_node.ptr()));
+    return isDocumentElementRenderer;
 }
 
 inline RenderView& RenderObject::view() const LIFETIME_BOUND

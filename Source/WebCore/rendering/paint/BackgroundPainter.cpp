@@ -166,7 +166,7 @@ bool BackgroundPainter::paintsOwnBackground(const RenderBoxModelObject& renderer
     // hence it'll be painted by the root background painter. <body> only paints its background
     // if the root element has defined a background independent of the body, or if the <body>'s
     // parent is not the document element's renderer (e.g. inside SVG foreignObject).
-    CheckedPtr documentElementRenderer = renderer.document().documentElement()->renderer();
+    CheckedPtr documentElementRenderer = renderer.view().documentElementRenderer();
     return !documentElementRenderer || documentElementRenderer->shouldApplyAnyContainment() || documentElementRenderer->hasBackground() || documentElementRenderer != renderer.parent();
 }
 

@@ -3059,8 +3059,10 @@ static bool renderViewStateIsCurrent(const Document& document)
     CheckedPtr renderView = document.renderView();
     if (!renderView || document.needsStyleRecalc() || document.renderTreeState() != Document::RenderTreeState::Built || document.backForwardCacheState() != Document::NotInBackForwardCache)
         return true;
+    RefPtr body = document.body();
     return renderView->documentState() == RenderTreeUpdater::documentState(document)
-        && renderView->pageSettings() == RenderTreeUpdater::pageSettings(document);
+        && renderView->pageSettings() == RenderTreeUpdater::pageSettings(document)
+        && renderView->bodyRenderer() == (body ? body->renderer() : nullptr);
 }
 #endif
 

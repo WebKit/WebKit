@@ -26,9 +26,11 @@
 #include "config.h"
 #include "RenderTreeUpdaterElementState.h"
 
+#include "Document.h"
 #include "ElementInlines.h"
 #include "FrameSelection.h"
 #include "HTMLAreaElement.h"
+#include "HTMLBodyElement.h"
 #include "HTMLDataListElement.h"
 #include "HTMLFormControlElement.h"
 #include "HTMLHRElement.h"
@@ -69,6 +71,7 @@
 #include "RenderTextControlMultiLine.h"
 #include "RenderTextControlSingleLine.h"
 #include "RenderTheme.h"
+#include "RenderView.h"
 #include "RenderWidget.h"
 #include "SliderThumbElement.h"
 #include "SpinButtonElement.h"
@@ -239,6 +242,21 @@ bool RenderTreeUpdater::ElementState::updateControlStates(const Element& element
             repaintControl(*inputRenderer);
     }
     return needsRepaint;
+}
+
+void RenderTreeUpdater::ElementState::linkRenderer(const Element& element, RenderElement& renderer)
+{
+    linkRootRenderer(element, renderer);
+    linkShadowPartRenderer(element, renderer);
+}
+
+void RenderTreeUpdater::ElementState::linkRootRenderer(const Element& element, RenderElement& renderer)
+{
+    Ref document = element.document();
+    if (&element == document->documentElement())
+        protect(document->renderView())->m_documentElementRenderer = renderer;
+    else if (&element == document->body())
+        protect(document->renderView())->m_bodyRenderer = renderer;
 }
 
 void RenderTreeUpdater::ElementState::linkShadowPartRenderer(const Element& element, RenderElement& renderer)

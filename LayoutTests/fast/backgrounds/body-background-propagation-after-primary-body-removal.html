@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html>
+<body id="first"></body>
+<script>
+const second = document.createElement("body");
+second.style.backgroundColor = "green";
+document.documentElement.appendChild(second);
+document.documentElement.offsetWidth;
+if (window.internals)
+    internals.updateLayoutAndStyleForAllFrames();
+document.getElementById("first").remove();
+</script>
+</html>

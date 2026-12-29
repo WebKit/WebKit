@@ -116,6 +116,8 @@ public:
 
     // Return the renderer whose background style is used to paint the root background.
     CheckedPtr<RenderElement> rendererForRootBackground() const;
+    RenderElement* documentElementRenderer() const { return m_documentElementRenderer.get(); }
+    RenderElement* bodyRenderer() const { return m_bodyRenderer.get(); }
 
     RenderSelection& selection() LIFETIME_BOUND { return m_selection; }
 
@@ -307,6 +309,8 @@ private:
     SingleThreadWeakHashSet<const RenderBox> m_positionTryBoxes;
 
     SingleThreadWeakPtr<RenderBlockFlow> m_viewTransitionContainingBlock;
+    SingleThreadWeakPtr<RenderElement> m_documentElementRenderer;
+    SingleThreadWeakPtr<RenderElement> m_bodyRenderer;
     HashMap<AtomString, SingleThreadWeakPtr<RenderBox>> m_viewTransitionGroups;
 };
 

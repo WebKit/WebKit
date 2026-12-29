@@ -34,6 +34,7 @@
 #include "DocumentQuirks.h"
 #include "Element.h"
 #include "FrameSelection.h"
+#include "HTMLBodyElement.h"
 #include "HTMLSlotElement.h"
 #include "LayoutState.h"
 #include "LayoutTreeBuilder.h"
@@ -616,10 +617,10 @@ void RenderTreeUpdater::createRenderer(Element& element, UniqueRef<Style::Comput
         return;
 
     element.setRenderer(newRenderer.get());
+    ElementState::linkRenderer(element, *newRenderer);
 
     newRenderer->initializeStyle();
     ElementState::update(element, *newRenderer);
-    ElementState::linkShadowPartRenderer(element, *newRenderer);
 
     m_builder.attach(insertionPosition.parent(), WTF::move(newRenderer), protect(insertionPosition.nextSibling()));
 
@@ -796,6 +797,9 @@ void RenderTreeUpdater::updateRenderViewStyle()
     CheckedRef renderView = *m_document->renderView();
     renderView->setDocumentState(documentState(m_document));
     renderView->setPageSettings(pageSettings(m_document));
+    // The primary body can change to an element that already has a renderer.
+    RefPtr body = m_document->body();
+    renderView->m_bodyRenderer = body ? body->renderer() : nullptr;
 
     if (m_styleUpdate->initialContainingBlockUpdate()) {
         auto style = Style::ComputedStyle::clone(protect(*m_styleUpdate->initialContainingBlockUpdate()));

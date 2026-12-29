@@ -171,9 +171,24 @@ Node::NeedsPostConnectionSteps HTMLBodyElement::insertionSteps(InsertionType ins
     HTMLElement::insertionSteps(insertionType, parentOfInsertedTree);
     if (!insertionType.connectedToDocument)
         return NeedsPostConnectionSteps::No;
+    // The render tree links the renderer of the primary body.
+    protect(document())->updateRenderViewState();
     if (!is<HTMLFrameElementBase>(document().ownerElement()))
         return NeedsPostConnectionSteps::No;
     return NeedsPostConnectionSteps::Yes;
+}
+
+void HTMLBodyElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
+{
+    HTMLElement::removingSteps(removalType, oldParentOfRemovedTree);
+    if (removalType.disconnectedFromDocument)
+        protect(document())->updateRenderViewState();
+}
+
+void HTMLBodyElement::movingSteps(MovingType movingType, ContainerNode& oldParent, Node& subtreeRoot)
+{
+    HTMLElement::movingSteps(movingType, oldParent, subtreeRoot);
+    protect(document())->updateRenderViewState();
 }
 
 void HTMLBodyElement::postConnectionSteps()

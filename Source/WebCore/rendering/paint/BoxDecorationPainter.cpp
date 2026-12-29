@@ -335,8 +335,7 @@ void BoxDecorationPainter::paintViewBackground(const RenderView& view)
     bool rootFillsViewport = false;
     bool rootObscuresBackground = false;
     auto shouldPropagateBackgroundPaintingToInitialContainingBlock = true;
-    RefPtr documentElement = document->documentElement();
-    if (CheckedPtr rootRenderer = documentElement ? documentElement->renderer() : nullptr) {
+    if (CheckedPtr rootRenderer = view.documentElementRenderer()) {
         // The document element's renderer is currently forced to be a block, but may not always be.
         CheckedPtr rootBox = dynamicDowncast<RenderBox>(*rootRenderer);
         rootFillsViewport = rootBox && !rootBox->x() && !rootBox->y() && rootBox->borderBoxWidth() >= view.borderBoxWidth() && rootBox->borderBoxHeight() >= view.borderBoxHeight();

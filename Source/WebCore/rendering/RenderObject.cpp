@@ -492,8 +492,7 @@ static CheckedPtr<RenderBox> enclosingScrollableContainer(const RenderObject& re
     }
 
     // If we reach the root, then the root element is the scrolling container.
-    RefPtr documentElement = renderer.document().documentElement();
-    return documentElement ? documentElement->renderBox() : nullptr;
+    return dynamicDowncast<RenderBox>(renderer.view().documentElementRenderer());
 }
 
 CheckedPtr<RenderBox> RenderObject::enclosingScrollableContainer() const
