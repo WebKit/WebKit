@@ -83,6 +83,7 @@ RenderFragmentedFlow::RenderFragmentedFlow(Type type, Document& document, Unique
     , m_fragmentsInvalidated(false)
     , m_fragmentsHaveUniformLogicalHeight(true)
     , m_pageLogicalSizeChanged(false)
+    , m_fragmentIndicesNeedUpdate(false)
 {
     ASSERT(isRenderFragmentedFlow());
 }
@@ -98,6 +99,7 @@ void RenderFragmentedFlow::removeFlowChildInfo(RenderElement& child)
 void RenderFragmentedFlow::removeFragmentFromThread(RenderFragmentContainer& renderFragmentContainer)
 {
     m_fragmentList.remove(renderFragmentContainer);
+    fragmentListDidChange();
 }
 
 void RenderFragmentedFlow::invalidateFragments(MarkingBehavior markingParents)
@@ -550,15 +552,32 @@ bool RenderFragmentedFlow::fragmentInRange(const RenderFragmentContainer* target
 {
     ASSERT(targetFragment);
 
-    for (auto it = m_fragmentList.find(*startFragment), end = m_fragmentList.end(); it != end; ++it) {
-        const RenderFragmentContainer& currFragment = *it;
-        if (targetFragment == &currFragment)
-            return true;
-        if (&currFragment == endFragment)
-            break;
-    }
+    if (!m_fragmentList.contains(*startFragment) || !m_fragmentList.contains(*targetFragment))
+        return false;
 
-    return false;
+    updateFragmentIndicesIfNeeded();
+
+    auto startIndex = startFragment->indexInFragmentedFlow();
+    auto targetIndex = targetFragment->indexInFragmentedFlow();
+    if (targetIndex < startIndex)
+        return false;
+
+    if (!endFragment || !m_fragmentList.contains(*endFragment))
+        return true;
+
+    auto endIndex = endFragment->indexInFragmentedFlow();
+    return endIndex < startIndex || targetIndex <= endIndex;
+}
+
+void RenderFragmentedFlow::updateFragmentIndicesIfNeeded() const
+{
+    if (!m_fragmentIndicesNeedUpdate)
+        return;
+
+    unsigned index = 0;
+    for (auto& fragment : m_fragmentList)
+        fragment.setIndexInFragmentedFlow(index++);
+    m_fragmentIndicesNeedUpdate = false;
 }
 
 bool RenderFragmentedFlow::objectShouldFragmentInFlowFragment(const RenderObject* object, const RenderFragmentContainer* fragment) const

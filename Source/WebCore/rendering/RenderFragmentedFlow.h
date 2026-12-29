@@ -172,6 +172,8 @@ protected:
     void mapLocalToContainer(const RenderLayerModelObject* ancestorContainer, TransformState&, OptionSet<MapCoordinatesMode>, bool* wasFixed) const override;
 
     void updateFragmentsFragmentedFlowPortionRect();
+    void fragmentListDidChange() { m_fragmentIndicesNeedUpdate = true; }
+    NODELETE void updateFragmentIndicesIfNeeded() const;
     NODELETE bool shouldRepaint(const LayoutRect&) const;
 
     NODELETE bool getFragmentRangeForBoxFromCachedInfo(const RenderBox&, RenderFragmentContainer*& startFragment, RenderFragmentContainer*& endFragment) const;
@@ -217,6 +219,7 @@ protected:
     bool m_fragmentsInvalidated : 1;
     bool m_fragmentsHaveUniformLogicalHeight : 1;
     bool m_pageLogicalSizeChanged : 1;
+    mutable bool m_fragmentIndicesNeedUpdate : 1;
 };
 
 } // namespace WebCore
