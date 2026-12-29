@@ -448,8 +448,11 @@ void TextFieldInputType::disabledStateChanged()
     if (!hasCreatedShadowSubtree())
         return;
 
-    if (RefPtr innerSpinButton = m_innerSpinButton)
+    if (RefPtr innerSpinButton = m_innerSpinButton) {
         innerSpinButton->releaseCapture();
+        // The spin button takes its disabled state from the input.
+        innerSpinButton->invalidateRendererState();
+    }
     capsLockStateMayHaveChanged();
     updateAutoFillButton();
 }
