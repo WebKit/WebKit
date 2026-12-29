@@ -526,6 +526,11 @@ WI.SpreadsheetCSSStyleDeclarationEditor = class SpreadsheetCSSStyleDeclarationEd
             this._delegate.spreadsheetCSSStyleDeclarationEditorSelectProperty(property);
     }
 
+    spreadsheetStylePropertyShowFunction(propertyView, name)
+    {
+        this._delegate?.spreadsheetCSSStyleDeclarationEditorShowFunction?.(this, name);
+    }
+
     spreadsheetStylePropertyAddBlankPropertySoon(propertyView, {index})
     {
         if (isNaN(index))

@@ -40,6 +40,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         this._inheritedRules = [];
         this._pseudoElements = new Map;
         this._keyframes = [];
+        this._functionRules = [];
         this._inlineStyle = null;
         this._attributesStyle = null;
         this._computedStyle = null;
@@ -136,6 +137,18 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         return uniqueOrderedStyles;
     }
 
+    // The name of the @function rule with the declarations of the rule, if any.
+    static functionNameOfRule(rule)
+    {
+        let grouping = rule?.groupings.find((grouping) => grouping.type === WI.CSSGrouping.Type.FunctionRule);
+        if (!grouping?.text)
+            return null;
+
+        // The prelude of a @function rule starts with a <function-token>.
+        let index = grouping.text.indexOf("(");
+        return index === -1 ? grouping.text : grouping.text.substring(0, index);
+    }
+
     // Public
 
     get node() { return this._node; }
@@ -152,6 +165,9 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
     get missingCharacterRanges() { return this._missingCharacterRanges; }
     get usedCSSVariables() { return this._usedCSSVariables; }
     get allCSSVariables() { return this._allCSSVariables; }
+
+    // The rules with the declarations of the @function rules that the styles call, and that these functions call.
+    get functionRules() { return this._functionRules; }
 
     set ignoreNextContentDidChangeForStyleSheet(ignoreNextContentDidChangeForStyleSheet) { this._ignoreNextContentDidChangeForStyleSheet = ignoreNextContentDidChangeForStyleSheet; }
 
@@ -234,7 +250,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             return result;
         };
 
-        function fetchedMatchedStyles(error, matchedRulesPayload, pseudoElementRulesPayload, inheritedRulesPayload, keyframesPayload)
+        function fetchedMatchedStyles(error, matchedRulesPayload, pseudoElementRulesPayload, inheritedRulesPayload, keyframesPayload, functionRulesPayload)
         {
             matchedRulesPayload = matchedRulesPayload || [];
             pseudoElementRulesPayload = pseudoElementRulesPayload || [];
@@ -281,6 +297,8 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             }
 
             this._keyframes = (keyframesPayload || []).map((keyframePayload) => this._parseRulePayload(keyframePayload, this._node));
+            // COMPATIBILITY (macOS 27.3, iOS 27.3): CSS.getMatchedStylesForNode.functionRules did not exist yet.
+            this._functionRules = (functionRulesPayload || []).map((functionRulePayload) => this._parseRulePayload(functionRulePayload, this._node));
 
             fetchedMatchedStylesPromise.resolve();
         }
@@ -493,6 +511,12 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             WI.cssManager.preferredInspectorStyleSheetForFrame(this._node.frame, inspectorStyleSheetAvailable.bind(this), this._node.owningTarget);
 
         return result.promise;
+    }
+
+    // Whether the styles call the @function rule with the name, which the Styles sidebar shows then.
+    callsFunction(name)
+    {
+        return this._functionRules.some((rule) => WI.DOMNodeStyles.functionNameOfRule(rule) === name);
     }
 
     effectivePropertyForName(name)

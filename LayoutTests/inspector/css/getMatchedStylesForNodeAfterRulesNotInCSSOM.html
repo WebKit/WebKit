@@ -1,0 +1,161 @@
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/protocol-test.js"></script>
+<style>
+    .commented-out {
+        @media (min-width: 0px) {
+            /* color: red; */
+        }
+    }
+
+    .after-commented-out {
+        color: green;
+    }
+
+    .invalid {
+        @media (min-width: 0px) {
+            colr: red;
+        }
+    }
+
+    .after-invalid {
+        color: green;
+    }
+
+    .keyframes {
+        @keyframes in-style-rule { }
+    }
+
+    .after-keyframes {
+        color: green;
+    }
+
+    .toggled {
+        @media (min-width: 0px) {
+            color: red;
+        }
+    }
+
+    .after-toggled {
+        color: green;
+    }
+
+    .deleted {
+        color: red;
+        .x { }
+        margin: 0px;
+        .y { }
+        /* padding: 0px; */
+    }
+
+    .after-deleted {
+        color: green;
+    }
+
+    .dropped {
+        color: green;
+        @keyframes in-style-rule { }
+        background-color: green;
+    }
+</style>
+<script>
+function test() {
+    let suite = ProtocolTest.createAsyncSuite("CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM");
+
+    async function authorRulesForSelector(selector) {
+        let {root} = await InspectorProtocol.awaitCommand({method: "DOM.getDocument"});
+        let {nodeId} = await InspectorProtocol.awaitCommand({method: "DOM.querySelector", params: {nodeId: root.nodeId, selector}});
+        let {matchedCSSRules} = await InspectorProtocol.awaitCommand({method: "CSS.getMatchedStylesForNode", params: {nodeId}});
+        return matchedCSSRules.map(({rule}) => rule).filter((rule) => rule.origin === "author");
+    }
+
+    async function styleSheetText(styleSheetId) {
+        let {text} = await InspectorProtocol.awaitCommand({method: "CSS.getStyleSheetText", params: {styleSheetId}});
+        return text;
+    }
+
+    async function expectRule(selector) {
+        let rule = (await authorRulesForSelector(selector)).find((rule) => rule.selectorList.text === selector);
+        if (!rule) {
+            ProtocolTest.fail(`Should find the rule for ${selector}.`);
+            return null;
+        }
+        let line = (await styleSheetText(rule.style.styleId.styleSheetId)).split("\n").findIndex((line) => line.includes(`${selector} {`));
+        ProtocolTest.expectEqual(rule.selectorList.range?.startLine, line, `The rule for ${selector} should be on its line.`);
+        ProtocolTest.expectEqual(JSON.stringify(rule.style.cssProperties.map((property) => property.text)), JSON.stringify(["color: green;"]), `The rule for ${selector} should have its declarations.`);
+        return rule;
+    }
+
+    for (let [name, selector] of [
+        ["CommentedOutDeclarations", ".after-commented-out"],
+        ["InvalidDeclarations", ".after-invalid"],
+        ["DroppedRule", ".after-keyframes"],
+    ]) {
+        suite.addTestCase({
+            name: `CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.${name}`,
+            description: "A rule after a rule that the CSSOM doesn't have should have its source data.",
+            async test() {
+                let rule = await expectRule(selector);
+                if (!rule)
+                    return;
+                await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: "color: blue;"}});
+                let text = await styleSheetText(rule.style.styleId.styleSheetId);
+                ProtocolTest.expectThat(text.includes(`${selector} {color: blue;}`), `Editing the rule for ${selector} should edit its declarations.`);
+                await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: "color: green;"}});
+            },
+        });
+    }
+
+    suite.addTestCase({
+        name: "CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.CommentedOutByInspector",
+        description: "A rule after a nested declarations rule whose declarations Web Inspector commented out should have its source data.",
+        async test() {
+            let rule = (await authorRulesForSelector(".toggled")).find((rule) => rule.groupings?.[1]?.text === ".toggled");
+            ProtocolTest.expectEqual(rule?.groupings[0].type, "media-rule", "Should find the nested declarations rule.");
+            await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: "/* color: red; */"}});
+            await expectRule(".after-toggled");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.CommentedOutByInspectorThenReparsed",
+        description: "A rule after a nested declarations rule whose declarations Web Inspector commented out should have its source data after the style sheet is parsed again.",
+        async test() {
+            let rule = await expectRule(".after-toggled");
+            let text = await styleSheetText(rule.style.styleId.styleSheetId);
+            await InspectorProtocol.awaitCommand({method: "CSS.setStyleSheetText", params: {styleSheetId: rule.style.styleId.styleSheetId, text}});
+            await expectRule(".after-toggled");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.DeletedByInspector",
+        description: "A rule after a nested declarations rule whose declarations Web Inspector removed should have its source data.",
+        async test() {
+            let rule = (await authorRulesForSelector(".deleted")).find((rule) => rule.style.cssProperties.some((property) => property.name === "margin"));
+            ProtocolTest.expectEqual(rule?.groupings?.[0]?.text, ".deleted", "Should find the nested declarations rule.");
+            await InspectorProtocol.awaitCommand({method: "CSS.setStyleText", params: {styleId: rule.style.styleId, text: ""}});
+            await expectRule(".after-deleted");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.DeclarationsAfterDroppedRule",
+        description: "The declarations after a rule that the parser drops should be in the rule containing it.",
+        async test() {
+            let rule = (await authorRulesForSelector(".dropped")).find((rule) => rule.selectorList.text === ".dropped");
+            ProtocolTest.expectEqual(JSON.stringify(rule.style.cssProperties.map((property) => property.text)), JSON.stringify(["color: green;", "background-color: green;"]), "The rule should have both declarations.");
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+</head>
+<body onload="runTest()">
+    <div class="commented-out after-commented-out invalid after-invalid keyframes after-keyframes after-toggled"></div>
+    <div class="toggled"></div>
+    <div class="deleted after-deleted"></div>
+    <div class="dropped"></div>
+</body>
+</html>

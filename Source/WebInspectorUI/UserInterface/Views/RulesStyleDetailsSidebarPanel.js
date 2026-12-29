@@ -36,4 +36,39 @@ WI.RulesStyleDetailsSidebarPanel = class RulesStyleDetailsSidebarPanel extends W
     {
         return WI.settings.enableElementsTabIndependentStylesDetailsSidebarPanel.value;
     }
+
+    // StyleDetailsPanel delegate
+
+    styleDetailsPanelShowFunction(styleDetailsPanel, name)
+    {
+        this._functionsGroup?.revealFunction(name);
+    }
+
+    // SpreadsheetCSSFunctionsGroup delegate
+
+    spreadsheetCSSFunctionsGroupSelectProperty(functionsGroup, property)
+    {
+        this.panel.scrollToSectionAndHighlightProperty(property);
+    }
+
+    // Protected
+
+    initialLayout()
+    {
+        super.initialLayout();
+
+        // The functions are pinned under the rules, so that they stay visible next to the rules calling them.
+        this._functionsGroup = new WI.SpreadsheetCSSFunctionsGroup(this);
+        this.element.insertBefore(this._functionsGroup.element, this.contentView.element.nextSibling);
+        this.addSubview(this._functionsGroup);
+        this._functionsGroup.nodeStyles = this.panel.nodeStyles;
+    }
+
+    layout()
+    {
+        super.layout();
+
+        if (this._functionsGroup)
+            this._functionsGroup.nodeStyles = this.panel.nodeStyles;
+    }
 };

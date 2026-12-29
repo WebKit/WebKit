@@ -308,6 +308,11 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         this._delegate?.spreadsheetCSSStyleDeclarationSectionSetAllPropertyVisibilityMode?.(this, propertyVisibilityMode);
     }
 
+    spreadsheetCSSStyleDeclarationEditorShowFunction(editor, name)
+    {
+        this._delegate?.spreadsheetCSSStyleDeclarationSectionShowFunction?.(this, name);
+    }
+
     spreadsheetCSSStyleDeclarationEditorStyleLockedChanged(editor, locked)
     {
         this._delegate?.spreadsheetCSSStyleDeclarationSectionStyleLockedChanged(this, locked);

@@ -78,6 +78,8 @@ private:
     Ref<StyleProperties> m_properties;
 };
 
+void serializeFunctionPrelude(StringBuilder&, const StyleRuleFunction&);
+
 }
 
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StyleRuleFunction)

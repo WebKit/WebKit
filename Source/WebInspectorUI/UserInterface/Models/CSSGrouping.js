@@ -57,6 +57,7 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         switch (this._type) {
         case WI.CSSGrouping.Type.StartingStyleRule:
+        case WI.CSSGrouping.Type.FunctionRule:
             return false;
         }
 
@@ -155,6 +156,9 @@ WI.CSSGrouping = class CSSGrouping extends WI.Object
 
         case WI.CSSGrouping.Type.StartingStyleRule:
             return "@starting-style";
+
+        case WI.CSSGrouping.Type.FunctionRule:
+            return "@function";
         }
 
         console.assert(this._type === WI.CSSGrouping.Type.StyleRule, this._type);
@@ -175,6 +179,7 @@ WI.CSSGrouping.Type = {
     StartingStyleRule: "starting-style-rule",
     StyleRule: "style-rule",
     KeyframesRule: "keyframes-rule",
+    FunctionRule: "function-rule",
 };
 
 WI.CSSGrouping.Event = {

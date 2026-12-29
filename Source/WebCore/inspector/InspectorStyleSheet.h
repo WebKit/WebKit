@@ -48,6 +48,7 @@ class IdentifierRegistry;
 
 namespace WebCore {
 
+class CSSFunctionRule;
 class CSSRule;
 class CSSRuleList;
 class CSSSelector;
@@ -57,8 +58,17 @@ class CSSStyleSheet;
 class Document;
 class Element;
 class InspectorStyleSheet;
+class StyleProperties;
+class StyleRuleFunction;
+
+namespace Style {
+struct MatchedStyleRule;
+enum class ScopeOrdinal : int8_t;
+}
 
 enum class StyleSheetMutation : uint8_t;
+
+using FlatRuleSourceDataList = Vector<RefPtr<CSSRuleSourceData>>;
 
 class ParsedStyleSheet {
     WTF_MAKE_TZONE_ALLOCATED(ParsedStyleSheet);
@@ -69,8 +79,8 @@ public:
     void setText(const String&);
     void clearText();
     NODELETE bool hasText() const { return m_hasText; }
-    NODELETE RuleSourceDataList* sourceData() const LIFETIME_BOUND { return m_sourceData.get(); }
-    void setSourceData(std::unique_ptr<RuleSourceDataList>);
+    // The source data of the rules of the CSSOM, by index, or null for the rules without source data.
+    void setSourceData(std::unique_ptr<FlatRuleSourceDataList>);
     NODELETE bool hasSourceData() const { return m_sourceData != nullptr; }
     CSSRuleSourceData* ruleSourceDataAt(unsigned) const;
 
@@ -78,7 +88,7 @@ private:
 
     String m_text;
     bool m_hasText;
-    std::unique_ptr<RuleSourceDataList> m_sourceData;
+    std::unique_ptr<FlatRuleSourceDataList> m_sourceData;
 };
 
 class InspectorCSSId {
@@ -309,6 +319,26 @@ private:
     // Contains "style" attribute value.
     mutable String m_styleText;
     mutable bool m_isStyleTextValid;
+};
+
+// The @function rules that the declarations of the rules matching elements call, and that these functions call, for Web Inspector.
+class InspectorFunctionRulesCollector {
+public:
+    InspectorFunctionRulesCollector();
+    ~InspectorFunctionRulesCollector();
+
+    enum class OnlyInheritedProperties : bool { No, Yes };
+    void addFunctionsCalledByRules(Element&, const Vector<Style::MatchedStyleRule>&, OnlyInheritedProperties = OnlyInheritedProperties::No);
+    void addFunctionsCalledByDeclarations(Element&, const StyleProperties&, Style::ScopeOrdinal, OnlyInheritedProperties = OnlyInheritedProperties::No);
+
+    // The rules with the declarations of the @function rules, in the order the functions were found.
+    Vector<Ref<CSSRule>> functionDeclarationsRules() const;
+
+private:
+    void addFunctions(Element&, const Vector<AtomString>& names, Style::ScopeOrdinal);
+
+    Vector<Ref<CSSFunctionRule>> m_functionRules;
+    HashSet<const StyleRuleFunction*> m_seenFunctions;
 };
 
 class StyleSheetAction : public InspectorHistory::Action {

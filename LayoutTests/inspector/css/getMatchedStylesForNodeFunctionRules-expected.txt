@@ -1,0 +1,63 @@
+Tests for the @function rules of the CSS.getMatchedStyleForNode command.
+
+
+== Running test suite: CSS.getMatchedStyleForNode.FunctionRules
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.Called
+@function --double(--value) { result: calc(var(--value) * 2); }
+PASS: The styles should call --double.
+PASS: The styles should not call --unused.
+PASS: The name of the function should be --double.
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.CalledByFunction
+@function --outer(--value) { --local: --inner(var(--value)); result: var(--local); }
+@function --outer(--value) > @media (min-width: 0px) { result: --inner(calc(var(--value) + 1px)); }
+@function --inner(--value) { result: var(--value); }
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.CalledByShorthand
+@function --margin() { result: 1px; }
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.CalledByCustomProperty
+@function --color() { result: green; }
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.Inherited
+@function --inherited() { result: green; }
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.CalledByInlineStyle
+@function --inline() { result: 5px; }
+@function --inherited-inline() { result: green; }
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.CalledByParameterDefault
+@function --with-default(--value: --default()) { result: var(--value); }
+@function --default() { result: 3px; }
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.UnknownFunction
+No function rules.
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.ShadowTree
+@function --in-shadow-tree() { result: 2px; }
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.FunctionWithoutValidDeclarations
+@function --without-valid-declarations() > @media (min-width: 0px) { result: 2px; }
+PASS: The rule calling the function should have its own text.
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.Edit
+@function --double(--value) { result: calc(var(--value) * 2); }
+After editing the result:
+@function --double(--value) { result: calc(var(--value) * 3); }
+PASS: The new result should apply.
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.Disable
+@function --disabled() { result: 4px; }
+After disabling the result:
+@function --disabled() { /* result: 4px; */ }
+PASS: The function should have no result.
+
+-- Running test case: CSS.getMatchedStyleForNode.FunctionRules.InvalidName
+@function --renamed(--value) { result: var(--value); }
+After renaming the result and back:
+@function --renamed(--value) { result: var(--value); }
+PASS: The rule calling the function should not change.
+PASS: The result should apply.
+After undoing:
+@function --renamed(--value) { result: var(--value); }
+

@@ -56,7 +56,8 @@ body.narrow .single-sidebar.trailing {
     flex-grow: 1;
 }
 
-.single-sidebar.trailing .resizer.horizontal-rule,
-body.narrow .single-sidebar.trailing .resizer.vertical-rule {
+/* These are the resizers of the sidebar, not the ones of its panels. */
+.single-sidebar.trailing > .resizer.horizontal-rule,
+body.narrow .single-sidebar.trailing > .resizer.vertical-rule {
     display: none;
 }

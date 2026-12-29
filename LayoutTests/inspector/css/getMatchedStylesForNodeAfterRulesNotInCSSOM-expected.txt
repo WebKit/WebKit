@@ -1,0 +1,36 @@
+
+== Running test suite: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM
+-- Running test case: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.CommentedOutDeclarations
+PASS: The rule for .after-commented-out should be on its line.
+PASS: The rule for .after-commented-out should have its declarations.
+PASS: Editing the rule for .after-commented-out should edit its declarations.
+
+-- Running test case: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.InvalidDeclarations
+PASS: The rule for .after-invalid should be on its line.
+PASS: The rule for .after-invalid should have its declarations.
+PASS: Editing the rule for .after-invalid should edit its declarations.
+
+-- Running test case: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.DroppedRule
+PASS: The rule for .after-keyframes should be on its line.
+PASS: The rule for .after-keyframes should have its declarations.
+PASS: Editing the rule for .after-keyframes should edit its declarations.
+
+-- Running test case: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.CommentedOutByInspector
+PASS: Should find the nested declarations rule.
+PASS: The rule for .after-toggled should be on its line.
+PASS: The rule for .after-toggled should have its declarations.
+
+-- Running test case: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.CommentedOutByInspectorThenReparsed
+PASS: The rule for .after-toggled should be on its line.
+PASS: The rule for .after-toggled should have its declarations.
+PASS: The rule for .after-toggled should be on its line.
+PASS: The rule for .after-toggled should have its declarations.
+
+-- Running test case: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.DeletedByInspector
+PASS: Should find the nested declarations rule.
+PASS: The rule for .after-deleted should be on its line.
+PASS: The rule for .after-deleted should have its declarations.
+
+-- Running test case: CSS.getMatchedStylesForNode.AfterRulesNotInCSSOM.DeclarationsAfterDroppedRule
+PASS: The rule should have both declarations.
+

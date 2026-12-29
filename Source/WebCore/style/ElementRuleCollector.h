@@ -50,6 +50,8 @@ struct MatchedRule {
 struct MatchedStyleRule {
     Ref<const StyleRule> rule;
     unsigned selectorListIndex { 0 };
+    // The scope of the rule, where the tree-scoped references of its declarations resolve.
+    ScopeOrdinal styleScopeOrdinal { ScopeOrdinal::Element };
 };
 
 class ElementRuleCollector {

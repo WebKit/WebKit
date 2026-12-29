@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../http/tests/inspector/resources/inspector-test.js"></script>
+<script>
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("CSS.getMatchedStyleForNode.FunctionRules");
+
+    async function nodeStylesForSelector(selector)
+    {
+        let documentNode = await WI.domManager.requestDocument();
+        let domNode = WI.domManager.nodeForId(await documentNode.querySelector(selector));
+        InspectorTest.assert(domNode, `Should find DOM Node for selector "${selector}".`);
+
+        let domNodeStyles = WI.cssManager.stylesForNode(domNode);
+        await domNodeStyles.refresh();
+        return domNodeStyles;
+    }
+
+    function logFunctionRules(domNodeStyles)
+    {
+        for (let rule of domNodeStyles.functionRules) {
+            let groupings = rule.groupings.toReversed().map((grouping) => [grouping.prefix, grouping.text].filter(Boolean).join(" ")).join(" > ");
+            let declarations = rule.style.properties.filter((property) => !property.implicit).map((property) => property.text);
+            InspectorTest.log(`${groupings} { ${declarations.join(" ")} }${rule.sourceCodeLocation ? "" : " (no source)"}`);
+        }
+        if (!domNodeStyles.functionRules.length)
+            InspectorTest.log("No function rules.");
+    }
+
+    function addTestCase({name, description, selector, handler})
+    {
+        suite.addTestCase({
+            name: "CSS.getMatchedStyleForNode.FunctionRules." + name,
+            description,
+            async test() {
+                let domNodeStyles = await nodeStylesForSelector(selector);
+                logFunctionRules(domNodeStyles);
+                await handler?.(domNodeStyles);
+            },
+        });
+    }
+
+    addTestCase({
+        name: "Called",
+        description: "The function rules should be the ones of the functions that the declarations call.",
+        selector: "#called",
+        handler(domNodeStyles) {
+            InspectorTest.expectThat(domNodeStyles.callsFunction("--double"), "The styles should call --double.");
+            InspectorTest.expectFalse(domNodeStyles.callsFunction("--unused"), "The styles should not call --unused.");
+            InspectorTest.expectEqual(WI.DOMNodeStyles.functionNameOfRule(domNodeStyles.functionRules[0]), "--double", "The name of the function should be --double.");
+        },
+    });
+
+    addTestCase({
+        name: "CalledByFunction",
+        description: "The function rules should include the functions that the called functions call, and the conditional rules of their bodies.",
+        selector: "#called-by-function",
+    });
+
+    addTestCase({
+        name: "CalledByShorthand",
+        description: "A function called in a shorthand should be found.",
+        selector: "#called-by-shorthand",
+    });
+
+    addTestCase({
+        name: "CalledByCustomProperty",
+        description: "A function called in a custom property should be found.",
+        selector: "#called-by-custom-property",
+    });
+
+    addTestCase({
+        name: "Inherited",
+        description: "A function called by an inherited declaration of an ancestor should be found, and not one called by a declaration that isn't inherited.",
+        selector: "#inherited-child",
+    });
+
+    addTestCase({
+        name: "CalledByInlineStyle",
+        description: "A function called by the inline style of the element, or by an inherited declaration of the inline style of an ancestor, should be found.",
+        selector: "#called-by-inline-style-child",
+    });
+
+    addTestCase({
+        name: "CalledByParameterDefault",
+        description: "A function called by the default value of a parameter of a called function should be found.",
+        selector: "#called-by-parameter-default",
+    });
+
+    addTestCase({
+        name: "UnknownFunction",
+        description: "A call of a function that doesn't exist should not add a rule.",
+        selector: "#unknown-function",
+    });
+
+    addTestCase({
+        name: "ShadowTree",
+        description: "A function called by a rule of a shadow tree should be the one of the shadow tree.",
+        selector: "#shadow-host",
+    });
+
+    addTestCase({
+        name: "FunctionWithoutValidDeclarations",
+        description: "A block of a function body without valid declarations should not change the source data of the rules after it.",
+        selector: "#after-function-without-valid-declarations",
+        handler(domNodeStyles) {
+            let rule = domNodeStyles.matchedRules.find((rule) => rule.selectorText === "#after-function-without-valid-declarations");
+            InspectorTest.expectEqual(rule?.style.text.trim(), "width: --without-valid-declarations();", "The rule calling the function should have its own text.");
+        },
+    });
+
+    addTestCase({
+        name: "Edit",
+        description: "Editing a declaration of a function should edit the function.",
+        selector: "#called",
+        async handler(domNodeStyles) {
+            let style = domNodeStyles.functionRules[0].style;
+            let property = style.enabledProperties.find((property) => property.name === "result");
+            let refreshed = domNodeStyles.awaitEvent(WI.DOMNodeStyles.Event.Refreshed);
+            property.rawValue = "calc(var(--value) * 3)";
+            await refreshed;
+
+            InspectorTest.log("After editing the result:");
+            logFunctionRules(domNodeStyles);
+            let computedWidth = await InspectorTest.evaluateInPage(`getComputedStyle(document.getElementById("called")).width`);
+            InspectorTest.expectEqual(computedWidth, "30px", "The new result should apply.");
+        },
+    });
+
+    addTestCase({
+        name: "Disable",
+        description: "Disabling the result of a function should keep it as a disabled declaration.",
+        selector: "#disabled",
+        async handler(domNodeStyles) {
+            let property = domNodeStyles.functionRules[0].style.enabledProperties.find((property) => property.name === "result");
+            let refreshed = domNodeStyles.awaitEvent(WI.DOMNodeStyles.Event.Refreshed);
+            property.commentOut(true);
+            await refreshed;
+
+            InspectorTest.log("After disabling the result:");
+            logFunctionRules(domNodeStyles);
+            let computedValue = await InspectorTest.evaluateInPage(`getComputedStyle(document.getElementById("disabled")).getPropertyValue("--disabled")`);
+            InspectorTest.expectEqual(computedValue, "", "The function should have no result.");
+        },
+    });
+
+    addTestCase({
+        name: "InvalidName",
+        description: "Editing the name of the result of a function to an invalid one, then back, should only edit the function.",
+        selector: "#renamed",
+        async handler(domNodeStyles) {
+            let styleSheetId = domNodeStyles.functionRules[0].ownerStyleSheet.id;
+            for (let name of ["resul", "result"]) {
+                let property = domNodeStyles.functionRules[0].style.properties.find((property) => property.name.startsWith("resul"));
+                let refreshed = domNodeStyles.awaitEvent(WI.DOMNodeStyles.Event.Refreshed);
+                property.name = name;
+                await refreshed;
+            }
+
+            InspectorTest.log("After renaming the result and back:");
+            logFunctionRules(domNodeStyles);
+            let {text} = await WI.assumingMainTarget().CSSAgent.getStyleSheetText(styleSheetId);
+            InspectorTest.expectThat(text.includes("#renamed {\n        width: --renamed(10px);\n    }"), "The rule calling the function should not change.");
+            let computedWidth = await InspectorTest.evaluateInPage(`getComputedStyle(document.getElementById("renamed")).width`);
+            InspectorTest.expectEqual(computedWidth, "10px", "The result should apply.");
+
+            await WI.domUndoCoordinator.undo();
+            await domNodeStyles.refresh();
+            InspectorTest.log("After undoing:");
+            logFunctionRules(domNodeStyles);
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<style>
+    @function --double(--value) {
+        result: calc(var(--value) * 2);
+    }
+
+    @function --unused() {
+        result: 1px;
+    }
+
+    @function --inner(--value) {
+        result: var(--value);
+    }
+
+    @function --outer(--value) {
+        --local: --inner(var(--value));
+        result: var(--local);
+        @media (min-width: 0px) {
+            result: --inner(calc(var(--value) + 1px));
+        }
+    }
+
+    @function --margin() {
+        result: 1px;
+    }
+
+    @function --color() {
+        result: green;
+    }
+
+    @function --inherited() {
+        result: green;
+    }
+
+    @function --not-inherited() {
+        result: 1px;
+    }
+
+    #called {
+        width: --double(10px);
+    }
+
+    #called-by-function {
+        width: --outer(10px);
+    }
+
+    #called-by-shorthand {
+        margin: --margin() 0;
+    }
+
+    #called-by-custom-property {
+        --color: --color();
+    }
+
+    #inherited-parent {
+        color: --inherited();
+        width: --not-inherited();
+    }
+
+    #unknown-function {
+        width: --unknown(1px);
+    }
+
+    @function --default() {
+        result: 3px;
+    }
+
+    @function --with-default(--value: --default()) {
+        result: var(--value);
+    }
+
+    #called-by-parameter-default {
+        width: --with-default();
+    }
+
+    @function --disabled() {
+        result: 4px;
+    }
+
+    #disabled {
+        --disabled: --disabled();
+    }
+
+    @function --renamed(--value) {
+        result: var(--value);
+    }
+
+    #renamed {
+        width: --renamed(10px);
+    }
+
+    @function --inline() {
+        result: 5px;
+    }
+
+    @function --inherited-inline() {
+        result: green;
+    }
+
+    @function --without-valid-declarations() {
+        /* result: 1px; */
+        color: red;
+        @media (min-width: 0px) {
+            result: 2px;
+        }
+    }
+
+    #after-function-without-valid-declarations {
+        width: --without-valid-declarations();
+    }
+</style>
+</head>
+<body onload="runTest()">
+    <p>Tests for the @function rules of the CSS.getMatchedStyleForNode command.</p>
+    <div id="called"></div>
+    <div id="called-by-function"></div>
+    <div id="called-by-shorthand"></div>
+    <div id="called-by-custom-property"></div>
+    <div id="inherited-parent"><div id="inherited-child"></div></div>
+    <div id="unknown-function"></div>
+    <div id="called-by-inline-style-parent" style="color: --inherited-inline(); width: --not-inherited()"><div id="called-by-inline-style-child" style="height: --inline()"></div></div>
+    <div id="called-by-parameter-default"></div>
+    <div id="disabled"></div>
+    <div id="renamed"></div>
+    <div id="after-function-without-valid-declarations"></div>
+    <div id="shadow-host"></div>
+    <script>
+        let shadowRoot = document.getElementById("shadow-host").attachShadow({mode: "open"});
+        shadowRoot.innerHTML = `<style>
+            @function --in-shadow-tree() {
+                result: 2px;
+            }
+            :host {
+                width: --in-shadow-tree();
+            }
+        </style>`;
+    </script>
+</body>
+</html>
