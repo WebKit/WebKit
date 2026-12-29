@@ -1,0 +1,15 @@
+Two loads of one URL that start at the same time with different Accept headers must each get the response for their own Accept header, even though the response sends Vary: Accept and Cache-Control: no-store (https://bugs.webkit.org/show_bug.cgi?id=333023).
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+xhr:
+PASS firstBody is "application/x-a"
+PASS secondBody is "application/x-b"
+fetch:
+PASS firstBody is "application/x-a"
+PASS secondBody is "application/x-b"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
