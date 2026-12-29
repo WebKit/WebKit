@@ -68,7 +68,7 @@ public:
     NODELETE static void mute();
     NODELETE static void unmute();
 
-    void addMessage(std::unique_ptr<Inspector::ConsoleMessage>&&);
+    void addMessage(std::unique_ptr<Inspector::ConsoleMessage>&&) override;
 
     // The following addMessage function are deprecated.
     // Callers should try to create the ConsoleMessage themselves.

@@ -1,0 +1,91 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="/inspector/resources/inspector-test.js"></script>
+<script src="resources/site-isolation-debugger-test-utilities.js"></script>
+<script>
+window.watchedObject = {value: 0};
+
+function writeWatchedObject(value)
+{
+    watchedObject.value = value;
+    return watchedObject.value;
+}
+
+function test()
+{
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Debugger.WatchedObject");
+
+    async function evaluate(target, expression, includeCommandLineAPI = false)
+    {
+        let {result, wasThrown} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true, includeCommandLineAPI});
+        if (wasThrown)
+            throw new Error(result.description);
+        return result.value;
+    }
+
+    async function expectWrite(target, value, shouldPause)
+    {
+        let pausedTargets = [];
+        let resumePromises = [];
+        let listener = WI.debuggerManager.addEventListener(WI.DebuggerManager.Event.CallFramesDidChange, (event) => {
+            let pausedTarget = event.data.target;
+            let targetData = WI.debuggerManager.dataForTarget(pausedTarget);
+            if (!targetData.paused)
+                return;
+
+            pausedTargets.push(pausedTarget);
+            InspectorTest.expectEqual(targetData.pauseReason, WI.DebuggerManager.PauseReason.WatchedObject, "Pause reason should be WatchedObject.");
+            resumePromises.push(WI.debuggerManager.resume());
+        });
+
+        try {
+            let result = await evaluate(target, `writeWatchedObject(${value})`);
+            await Promise.all(resumePromises);
+            InspectorTest.expectEqual(result, value, "The write should complete.");
+        } finally {
+            WI.debuggerManager.removeEventListener(WI.DebuggerManager.Event.CallFramesDidChange, listener);
+        }
+
+        if (shouldPause)
+            InspectorTest.expectTrue(pausedTargets.length === 1 && pausedTargets[0] === target, "Only the writing frame should pause.");
+        else
+            InspectorTest.expectEqual(pausedTargets.length, 0, "The write should not pause after the last unwatch.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Debugger.WatchedObject.SharedVM",
+        async test() {
+            let mainTarget = InspectorTest.mainFrameTarget;
+            let subframeTarget = await waitForFrameTargetForURLContaining("about:srcdoc");
+            if (!subframeTarget)
+                throw new Error("Missing the subframe target.");
+            InspectorTest.expectNotEqual(mainTarget, subframeTarget, "The frames should have distinct targets.");
+            InspectorTest.expectEqual(mainTarget.processIdentifier, subframeTarget.processIdentifier, "The frames should share a process.");
+
+            WI.debuggerManager.createWatchedObjectBreakpoint();
+
+            await evaluate(mainTarget, "watch(watchedObject)", true);
+            await evaluate(mainTarget, "void Object.create(watchedObject)");
+            await expectWrite(subframeTarget, 1, true);
+
+            await evaluate(subframeTarget, "watch(parent.watchedObject)", true);
+            await evaluate(mainTarget, "unwatch(watchedObject)", true);
+            await expectWrite(mainTarget, 2, true);
+
+            await evaluate(subframeTarget, "unwatch(parent.watchedObject)", true);
+            await expectWrite(subframeTarget, 3, false);
+        },
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+<body onload="runTest()">
+<p>Tests that a watched object can pause writes from any attached frame in the same process until the last debugger unwatches it.</p>
+<iframe srcdoc="&lt;script>
+function writeWatchedObject(value)
+{
+    parent.watchedObject.value = value;
+    return parent.watchedObject.value;
+}
+&lt;/script>"></iframe>
+</body>

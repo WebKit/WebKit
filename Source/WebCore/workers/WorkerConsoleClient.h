@@ -46,6 +46,7 @@ public:
     virtual ~WorkerConsoleClient();
 
 private:
+    void addMessage(std::unique_ptr<Inspector::ConsoleMessage>&&) override;
     void messageWithTypeAndLevel(JSC::MessageType, MessageLevel, JSC::JSGlobalObject*, Ref<Inspector::ScriptArguments>&&) override;
     void count(JSC::JSGlobalObject*, StringImpl* label) override;
     void countReset(JSC::JSGlobalObject*, StringImpl* label) override;
