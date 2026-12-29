@@ -209,7 +209,7 @@ RefPtr<WebPageProxy> WebInspectorUIProxy::platformCreateFrontendPage()
     m_inspectorView.reset(GTK_WIDGET(webkitWebViewBaseCreate(*pageConfiguration.ptr())));
     g_signal_connect(m_inspectorView.get(), "destroy", G_CALLBACK(inspectorViewDestroyed), this);
 
-    if (m_underTest) {
+    if (frontendMode() == InspectorFrontendMode::UnderTest) {
         GtkAllocation allocation = { 0, 0, static_cast<int>(initialWindowWidth), static_cast<int>(initialWindowHeight) };
 #if USE(GTK4)
         gtk_widget_size_allocate(m_inspectorView.get(), &allocation, -1);

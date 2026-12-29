@@ -28,6 +28,7 @@
 @interface _WKInspector (WKTesting)
 - (void)_fetchURLForTesting:(NSURL *)url;
 - (void)_openURLExternallyForTesting:(NSURL *)url useFrontendAPI:(BOOL)useFrontendAPI;
+- (void)_setSelfTestingEnabledForTesting:(BOOL)enabled;
 - (WKWebView *)inspectorWebView;
 - (void)_attachRightForTesting;
 - (void)_attachLeftForTesting;
