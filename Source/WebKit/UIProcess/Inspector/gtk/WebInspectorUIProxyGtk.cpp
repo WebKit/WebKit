@@ -199,17 +199,24 @@ RefPtr<WebPageProxy> WebInspectorUIProxy::platformCreateFrontendPage()
     preferences->setThreadedScrollingEnabled(inspectedPagePreferences->threadedScrollingEnabled());
     auto pageGroup = WebPageGroup::create(WebKit::defaultInspectorPageGroupIdentifierForPage(protect(inspectedPage()).get()));
     auto websiteDataStore = inspectorWebsiteDataStore();
-    auto& processPool = WebKit::defaultInspectorProcessPool(inspectionLevel());
+    Ref<WebProcessPool> processPool = WebKit::defaultInspectorProcessPool(inspectionLevel());
 
     auto pageConfiguration = API::PageConfiguration::create();
-    pageConfiguration->setProcessPool(&processPool);
+    if (frontendMode() == InspectorFrontendMode::SelfTesting) {
+        // A self-testing frontend is driven through automation, so its page must be enumerable by the automation session.
+        pageConfiguration->setControlledByAutomation(true);
+        pageConfiguration->setDelaysWebProcessLaunchUntilFirstLoad(false);
+        if (inspectionLevel() == 1)
+            processPool = protect(inspectedPage())->configuration().processPool();
+    }
+    pageConfiguration->setProcessPool(processPool.ptr());
     pageConfiguration->setPreferences(preferences.ptr());
     pageConfiguration->setPageGroup(pageGroup.ptr());
     pageConfiguration->setWebsiteDataStore(websiteDataStore.ptr());
     m_inspectorView.reset(GTK_WIDGET(webkitWebViewBaseCreate(*pageConfiguration.ptr())));
     g_signal_connect(m_inspectorView.get(), "destroy", G_CALLBACK(inspectorViewDestroyed), this);
 
-    if (m_underTest) {
+    if (frontendMode() == InspectorFrontendMode::UnderTest) {
         GtkAllocation allocation = { 0, 0, static_cast<int>(initialWindowWidth), static_cast<int>(initialWindowHeight) };
 #if USE(GTK4)
         gtk_widget_size_allocate(m_inspectorView.get(), &allocation, -1);
