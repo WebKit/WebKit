@@ -24,6 +24,8 @@ static constexpr InitialValue initialValueForLonghand(CSSPropertyID longhand)
     case CSSPropertyID::TestHighPriority:
     case CSSPropertyID::TestLogicalPropertyGroupPhysicalHorizontal:
     case CSSPropertyID::TestLogicalPropertyGroupPhysicalVertical:
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
     case CSSPropertyID::TestMatchOne:
     case CSSPropertyID::TestMatchOneWithGroupWithSettingsFlag:
     case CSSPropertyID::TestMatchOneWithKeywordWithSettingsFlag:

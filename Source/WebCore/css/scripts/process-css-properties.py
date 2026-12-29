@@ -2272,7 +2272,7 @@ class Term:
         if isinstance(node, BNFGroupingNode):
             if node.kind == BNFGroupingNode.Kind.MATCH_ALL_ORDERED:
                 # FIXME: This should be part of the GroupTerm's simplification.
-                if len(node.members) == 1:
+                if len(node.members) == 1 and not node.has_directive('no-single-item-opt'):
                     term = Term.from_node(node.members[0])
                 else:
                     term = MatchAllOrderedTerm.from_node(node)
@@ -2945,14 +2945,14 @@ class MatchAllOrderedTerm:
     def perform_fixups(self, all_rules):
         self.subterms = [subterm.perform_fixups(all_rules) for subterm in self.subterms]
 
-        if len(self.subterms) == 1:
+        if len(self.subterms) == 1 and self.single_value_optimization:
             return self.subterms[0]
         return self
 
     def perform_fixups_for_values_references(self, values):
         self.subterms = [subterm.perform_fixups_for_values_references(values) for subterm in self.subterms]
 
-        if len(self.subterms) == 1:
+        if len(self.subterms) == 1 and self.single_value_optimization:
             return self.subterms[0]
         return self
 
@@ -3060,6 +3060,7 @@ class OptionalTerm:
         self.subterm = subterm
         self.annotation = annotation
 
+        self.default = None
         self._process_annotation(annotation)
 
     def __str__(self):
@@ -3078,7 +3079,10 @@ class OptionalTerm:
         if not annotation:
             return
         for directive in annotation.directives:
-            raise Exception(f"Unknown optional term annotation directive '{directive}'.")
+            if directive.name == 'default':
+                self.default = ValueKeywordName(directive.value[0])
+            else:
+                raise Exception(f"Unknown optional term annotation directive '{directive}'.")
 
     @staticmethod
     def wrapping_term(subterm, *, annotation):
@@ -9468,6 +9472,8 @@ class TermGeneratorOptionalTerm(TermGenerator):
         self.term = optional_term
         self.subterm_generator = TermGenerator.make(optional_term.subterm, None)
         self.requires_state = self.subterm_generator.requires_state
+        # Set by a parent generator that drops values equal to the default.
+        self.handles_default = False
 
     def __str__(self):
         return str(self.term)
@@ -9479,10 +9485,16 @@ class TermGeneratorOptionalTerm(TermGenerator):
     def produces_group(self):
         return self.subterm_generator.produces_group
 
+    def _check_default_is_handled(self):
+        if self.term.default and not self.handles_default:
+            raise Exception(f"Optional term '{self.term}' uses @(default=...), which is only supported directly inside a '[ a b ]' group.")
+
     def generate_conditional(self, *, to, range_string, state_string):
+        self._check_default_is_handled()
         self.subterm_generator.generate_conditional(to=to, range_string=range_string, state_string=state_string)
 
     def generate_unconditional(self, *, to, range_string, state_string):
+        self._check_default_is_handled()
         self.subterm_generator.generate_unconditional(to=to, range_string=range_string, state_string=state_string)
 
 
@@ -9945,6 +9957,13 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
         self.number_of_terms = count_iterable(self.subterm_generators)
         self.number_of_optional_terms = count_iterable(filter(lambda x: isinstance(x, TermGeneratorOptionalTerm), self.subterm_generators))
 
+        for subterm_generator in self.subterm_generators:
+            if not isinstance(subterm_generator, TermGeneratorOptionalTerm) or not subterm_generator.term.default:
+                continue
+            if subterm_generator.term.default.name not in subterm_generator.term.supported_keywords:
+                raise Exception(f"Optional term '{subterm_generator.term}' has a default that is not one of its keywords.")
+            subterm_generator.handles_default = True
+
     def __str__(self):
         return str(self.term)
 
@@ -9956,11 +9975,15 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
         return True
 
     def generate_conditional(self, *, to, range_string, state_string):
-        to.write(f"// {str(self)}")
-        self._generate_lambda(to=to)
-        to.write(f"if (auto result = {self._generate_call_string(range_string=range_string, state_string=state_string)})")
+        # Scoped so that several ordered alternatives can each declare their own lambda.
+        to.write(f"{{")
         with to.indent():
-            to.write(f"return result;")
+            to.write(f"// {str(self)}")
+            self._generate_lambda(to=to)
+            to.write(f"if (auto result = {self._generate_call_string(range_string=range_string, state_string=state_string)})")
+            with to.indent():
+                to.write(f"return result;")
+        to.write(f"}}")
 
     def generate_unconditional(self, *, to, range_string, state_string):
         to.write(f"// {str(self)}")
@@ -9983,6 +10006,20 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
                 subterm_generator.generate_unconditional(to=to, range_string="range", state_string="state")
             to.write(f"}};")
 
+    @staticmethod
+    def _generate_append_subterm_value(*, to, index, subterm_generator):
+        if isinstance(subterm_generator, TermGeneratorOptionalTerm) and subterm_generator.term.default:
+            to.write(f"if (value{index} && !isValueID(*value{index}, {subterm_generator.term.default.id}))")
+        else:
+            to.write(f"if (value{index})")
+        with to.indent():
+            to.write(f"list.append(value{index}.releaseNonNull());")
+
+        if not isinstance(subterm_generator, TermGeneratorOptionalTerm):
+            to.write(f"else")
+            with to.indent():
+                to.write(f"return {{ }};")
+
     def _generate_lambda(self, *, to):
         lambda_declaration_parameters = ["CSSParserTokenRange& range"]
         if self.requires_state:
@@ -10002,24 +10039,22 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
             else:
                 return_type_create = f"{self.term.type}::create"
 
+            # Consume from a copy so a partial match leaves the range untouched for any following alternative.
+            to.write(f"CSSParserTokenRange rangeCopy = range;")
+
             if self.number_of_optional_terms > 0:
                 to.write(f"CSSValueListBuilder list;")
 
                 for (i, subterm_generator) in enumerate(self.subterm_generators):
-                    inner_lambda_call_parameters = ["range"]
+                    inner_lambda_call_parameters = ["rangeCopy"]
                     if subterm_generator.requires_state:
                         inner_lambda_call_parameters += ["state"]
 
                     to.write(f"// {str(subterm_generator)}")
                     to.write(f"auto value{i} = consumeTerm{i}({', '.join(inner_lambda_call_parameters)});")
-                    to.write(f"if (value{i})")
-                    with to.indent():
-                        to.write(f"list.append(value{i}.releaseNonNull());")
+                    TermGeneratorMatchAllOrderedTerm._generate_append_subterm_value(to=to, index=i, subterm_generator=subterm_generator)
 
-                    if not isinstance(subterm_generator, TermGeneratorOptionalTerm):
-                        to.write(f"else")
-                        with to.indent():
-                            to.write(f"return {{ }};")
+                to.write(f"range = rangeCopy;")
 
                 if self.term.type == 'CSSValueList':
                     if self.number_of_terms - self.number_of_optional_terms <= 1 and self.term.single_value_optimization:
@@ -10053,7 +10088,7 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
                 return_value_strings = []
 
                 for (i, subterm_generator) in enumerate(self.subterm_generators):
-                    inner_lambda_call_parameters = ["range"]
+                    inner_lambda_call_parameters = ["rangeCopy"]
                     if subterm_generator.requires_state:
                         inner_lambda_call_parameters += ["state"]
 
@@ -10064,6 +10099,7 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
                         to.write(f"return {{ }};")
                     return_value_strings.append(f"value{i}.releaseNonNull()")
 
+                to.write(f"range = rangeCopy;")
                 to.write(f"return {return_type_create}({', '.join(return_value_strings)});")
         to.write(f"}};")
 
@@ -10085,14 +10121,7 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
 
                 to.write(f"// {str(subterm_generator)}")
                 to.write(f"auto value{i} = consumeTerm{i}({', '.join(inner_lambda_call_parameters)});")
-                to.write(f"if (value{i})")
-                with to.indent():
-                    to.write(f"list.append(value{i}.releaseNonNull());")
-
-                if not isinstance(subterm_generator, TermGeneratorOptionalTerm):
-                    to.write(f"else")
-                    with to.indent():
-                        to.write(f"return {{ }};")
+                TermGeneratorMatchAllOrderedTerm._generate_append_subterm_value(to=to, index=i, subterm_generator=subterm_generator)
 
             to.write(f"return {{ WTF::move(list) }};")
 
@@ -11484,6 +11513,7 @@ class BNFNodeMultiplier:
                 BNFNodeMultiplier.Kind.COMMA_SEPARATED_EXACT,
             },
             'default': {
+                BNFNodeMultiplier.Kind.ZERO_OR_ONE,
                 BNFNodeMultiplier.Kind.SPACE_SEPARATED_BETWEEN,
                 BNFNodeMultiplier.Kind.COMMA_SEPARATED_BETWEEN,
             },
@@ -11534,6 +11564,9 @@ class BNFGroupingNode:
 
     def add(self, member):
         self.members.append(member)
+
+    def has_directive(self, name):
+        return self.annotation is not None and any(directive.name == name for directive in self.annotation.directives)
 
     def add_annotation(self, annotation):
         if self.annotation:

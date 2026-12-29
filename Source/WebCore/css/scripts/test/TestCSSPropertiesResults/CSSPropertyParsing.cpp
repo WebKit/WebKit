@@ -2035,19 +2035,66 @@ static RefPtr<CSSValue> consumeTestMatchAllOrdered(CSSParserTokenRange& range, C
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (!value0)
             return { };
         // <custom-ident>
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (!value1)
             return { };
         // <length>
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (!value2)
             return { };
+        range = rangeCopy;
         return CSSValueList::createSpaceSeparated(value0.releaseNonNull(), value1.releaseNonNull(), value2.releaseNonNull());
+    };
+    return consumeMatchAllOrdered(range, state);
+}
+
+static RefPtr<CSSValue> consumeTestMatchAllOrderedAlternatives(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+{
+    {
+        // [ <number> <length> ]
+        auto consumeMatchAllOrdered = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
+            auto consumeTerm0 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
+                // <number>
+                return CSSPrimitiveValueResolver<CSS::Number<>>::consumeAndResolve(range, state);
+            };
+            auto consumeTerm1 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
+                // <length>
+                return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
+            };
+            CSSParserTokenRange rangeCopy = range;
+            // <number>
+            auto value0 = consumeTerm0(rangeCopy, state);
+            if (!value0)
+                return { };
+            // <length>
+            auto value1 = consumeTerm1(rangeCopy, state);
+            if (!value1)
+                return { };
+            range = rangeCopy;
+            return CSSValueList::createSpaceSeparated(value0.releaseNonNull(), value1.releaseNonNull());
+        };
+        if (auto result = consumeMatchAllOrdered(range, state))
+            return result;
+    }
+    // [ <number> ]@(no-single-item-opt)
+    auto consumeMatchAllOrdered = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
+        auto consumeTerm0 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
+            // <number>
+            return CSSPrimitiveValueResolver<CSS::Number<>>::consumeAndResolve(range, state);
+        };
+        CSSParserTokenRange rangeCopy = range;
+        // <number>
+        auto value0 = consumeTerm0(rangeCopy, state);
+        if (!value0)
+            return { };
+        range = rangeCopy;
+        return CSSValueList::createSpaceSeparated(value0.releaseNonNull());
     };
     return consumeMatchAllOrdered(range, state);
 }
@@ -2068,18 +2115,20 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithCustomType(CSSParserTokenR
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (!value0)
             return { };
         // <custom-ident>
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (!value1)
             return { };
         // <length>
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (!value2)
             return { };
+        range = rangeCopy;
         return CSSCustomType::create(value0.releaseNonNull(), value1.releaseNonNull(), value2.releaseNonNull());
     };
     return consumeMatchAllOrdered(range, state);
@@ -2101,23 +2150,25 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptional(CSSParserTokenRan
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         CSSValueListBuilder list;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (value0)
             list.append(value0.releaseNonNull());
         else
             return { };
         // <custom-ident>?
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (value1)
             list.append(value1.releaseNonNull());
         // <length>
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (value2)
             list.append(value2.releaseNonNull());
         else
             return { };
+        range = rangeCopy;
         return CSSValueList::createSpaceSeparated(WTF::move(list));
     };
     return consumeMatchAllOrdered(range, state);
@@ -2139,21 +2190,23 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndCustomType(CSSP
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         CSSValueListBuilder list;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (value0)
             list.append(value0.releaseNonNull());
         else
             return { };
         // <custom-ident>?
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (value1)
             list.append(value1.releaseNonNull());
         // <length>?
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (value2)
             list.append(value2.releaseNonNull());
+        range = rangeCopy;
         if (list.size() == 1)
             return WTF::move(list[0]); // single item optimization
         if (list.size() == 2)
@@ -2179,21 +2232,23 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndCustomTypeAndNo
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         CSSValueListBuilder list;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (value0)
             list.append(value0.releaseNonNull());
         else
             return { };
         // <custom-ident>?
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (value1)
             list.append(value1.releaseNonNull());
         // <length>?
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (value2)
             list.append(value2.releaseNonNull());
+        range = rangeCopy;
         if (list.size() == 1)
             return CSSCustomType::create(WTF::move(list[0]));
         if (list.size() == 2)
@@ -2219,23 +2274,25 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndMultipleRequire
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         CSSValueListBuilder list;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (value0)
             list.append(value0.releaseNonNull());
         else
             return { };
         // <custom-ident>
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (value1)
             list.append(value1.releaseNonNull());
         else
             return { };
         // <length>?
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (value2)
             list.append(value2.releaseNonNull());
+        range = rangeCopy;
         return CSSValueList::createSpaceSeparated(WTF::move(list));
     };
     return consumeMatchAllOrdered(range, state);
@@ -2257,26 +2314,67 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndMultipleRequire
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         CSSValueListBuilder list;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (value0)
             list.append(value0.releaseNonNull());
         else
             return { };
         // <custom-ident>
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (value1)
             list.append(value1.releaseNonNull());
         else
             return { };
         // <length>?
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (value2)
             list.append(value2.releaseNonNull());
+        range = rangeCopy;
         if (list.size() == 2)
             return CSSCustomType::create(WTF::move(list[0]), WTF::move(list[1]));
         return CSSCustomType::create(WTF::move(list[0]), WTF::move(list[1]), WTF::move(list[2]));
+    };
+    return consumeMatchAllOrdered(range, state);
+}
+
+static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalDefault(CSSParserTokenRange& range, CSS::PropertyParserState& state)
+{
+    // [ <number> [ auto | none ]?@(default=auto) ]
+    auto consumeMatchAllOrdered = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
+        auto consumeTerm0 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
+            // <number>
+            return CSSPrimitiveValueResolver<CSS::Number<>>::consumeAndResolve(range, state);
+        };
+        auto consumeTerm1 = [](CSSParserTokenRange& range) -> RefPtr<CSSValue> {
+            // auto | none
+            switch (auto keyword = range.peek().id(); keyword) {
+            case CSSValueID::Auto:
+            case CSSValueID::None:
+                range.consumeIncludingWhitespace();
+                return CSSKeywordValue::create(CSS::Keyword { keyword });
+            default:
+                return nullptr;
+            }
+        };
+        CSSParserTokenRange rangeCopy = range;
+        CSSValueListBuilder list;
+        // <number>
+        auto value0 = consumeTerm0(rangeCopy, state);
+        if (value0)
+            list.append(value0.releaseNonNull());
+        else
+            return { };
+        // [ auto | none ]?@(default=auto)
+        auto value1 = consumeTerm1(rangeCopy);
+        if (value1 && !isValueID(*value1, CSSValueID::Auto))
+            list.append(value1.releaseNonNull());
+        range = rangeCopy;
+        if (list.size() == 1)
+            return WTF::move(list[0]); // single item optimization
+        return CSSValueList::createSpaceSeparated(WTF::move(list));
     };
     return consumeMatchAllOrdered(range, state);
 }
@@ -2297,21 +2395,23 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalNoSingleItemOpt(CS
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         CSSValueListBuilder list;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (value0)
             list.append(value0.releaseNonNull());
         else
             return { };
         // <custom-ident>?
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (value1)
             list.append(value1.releaseNonNull());
         // <length>?
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (value2)
             list.append(value2.releaseNonNull());
+        range = rangeCopy;
         return CSSValueList::createSpaceSeparated(WTF::move(list));
     };
     return consumeMatchAllOrdered(range, state);
@@ -2333,21 +2433,23 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalSingleItemOpt(CSSP
             // <length>
             return CSSPrimitiveValueResolver<CSS::Length<>>::consumeAndResolve(range, state, { .unitlessZeroLength = UnitlessZeroQuirk::Allow });
         };
+        CSSParserTokenRange rangeCopy = range;
         CSSValueListBuilder list;
         // <number>
-        auto value0 = consumeTerm0(range, state);
+        auto value0 = consumeTerm0(rangeCopy, state);
         if (value0)
             list.append(value0.releaseNonNull());
         else
             return { };
         // <custom-ident>?
-        auto value1 = consumeTerm1(range, state);
+        auto value1 = consumeTerm1(rangeCopy, state);
         if (value1)
             list.append(value1.releaseNonNull());
         // <length>?
-        auto value2 = consumeTerm2(range, state);
+        auto value2 = consumeTerm2(rangeCopy, state);
         if (value2)
             list.append(value2.releaseNonNull());
+        range = rangeCopy;
         if (list.size() == 1)
             return WTF::move(list[0]); // single item optimization
         return CSSValueList::createSpaceSeparated(WTF::move(list));
@@ -3550,6 +3652,8 @@ RefPtr<CSSValue> CSSPropertyParsing::parseStylePropertyLonghand(CSSParserTokenRa
         return consumeTestMatchAllAnyOrderWithPreserveOrderNoSingleItemOpt(range, state);
     case CSSPropertyID::TestMatchAllOrdered:
         return consumeTestMatchAllOrdered(range, state);
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
+        return consumeTestMatchAllOrderedAlternatives(range, state);
     case CSSPropertyID::TestMatchAllOrderedWithCustomType:
         return consumeTestMatchAllOrderedWithCustomType(range, state);
     case CSSPropertyID::TestMatchAllOrderedWithOptional:
@@ -3562,6 +3666,8 @@ RefPtr<CSSValue> CSSPropertyParsing::parseStylePropertyLonghand(CSSParserTokenRa
         return consumeTestMatchAllOrderedWithOptionalAndMultipleRequired(range, state);
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType:
         return consumeTestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType(range, state);
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
+        return consumeTestMatchAllOrderedWithOptionalDefault(range, state);
     case CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt:
         return consumeTestMatchAllOrderedWithOptionalNoSingleItemOpt(range, state);
     case CSSPropertyID::TestMatchAllOrderedWithOptionalSingleItemOpt:

@@ -4758,7 +4758,7 @@
                         "type": "Style::BorderShape"
                     }
                 },
-                "parser": "none | [ <basic-shape> <geometry-box>? ]{1,2}@(no-single-item-opt)"
+                "parser": "none | [ [ <basic-shape> <geometry-box>?@(default=border-box) ] [ <basic-shape> <geometry-box>?@(default=padding-box) ] ] | [ [ <basic-shape> <geometry-box>?@(default=half-border-box) ] ]@(no-single-item-opt)"
             },
             "specification": {
                 "category": "css-borders",
