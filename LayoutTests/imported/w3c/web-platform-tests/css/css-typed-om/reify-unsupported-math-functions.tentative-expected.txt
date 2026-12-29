@@ -1,0 +1,18 @@
+
+PASS CSSStyleValue.parse('width', 'round(1em, 3px)') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'round(1em, 3px)' returns a CSSStyleValue that round-trips
+PASS CSSStyleValue.parse('width', 'round(up, 1em, 3px)') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'round(up, 1em, 3px)' returns a CSSStyleValue that round-trips
+PASS CSSStyleValue.parse('width', 'mod(10em, 3px)') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'mod(10em, 3px)' returns a CSSStyleValue that round-trips
+PASS CSSStyleValue.parse('width', 'rem(10em, 3px)') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'rem(10em, 3px)' returns a CSSStyleValue that round-trips
+PASS CSSStyleValue.parse('width', 'abs(1em - 20px)') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'abs(1em - 20px)' returns a CSSStyleValue that round-trips
+PASS CSSStyleValue.parse('width', 'calc(sign(1em - 10px) * 1px)') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'calc(sign(1em - 10px) * 1px)' returns a CSSStyleValue that round-trips
+PASS CSSStyleValue.parse('width', 'calc(1px + round(1em, 3px))') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'calc(1px + round(1em, 3px))' returns a CSSStyleValue that round-trips
+PASS CSSStyleValue.parse('width', 'max(1px, round(1em, 3px))') returns a CSSStyleValue
+PASS attributeStyleMap.get('width') for 'max(1px, round(1em, 3px))' returns a CSSStyleValue that round-trips
+
