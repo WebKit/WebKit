@@ -630,7 +630,7 @@ const HashSet<RegistrableDomain>& Quirks::domainsWhoseUserInteractionEnablesAQui
         HashSet<RegistrableDomain> domains;
         for (const auto& quirk : borrow(quirkTable().quirks)) {
             for (const auto& behavior : borrow(quirk.behaviors)) {
-                if (behavior.id == QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk || behavior.id == QuirkBehaviorID::NeedsStorageAccessForYouTubeWatchLaterQuirk)
+                if (behavior.id == QuirkBehaviorID::NeedsStorageAccessForYouTubeWatchLaterQuirk)
                     domains.addAll(secondaryURLDomains(behavior));
             }
         }
@@ -708,8 +708,6 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
 
     QUIRKS_EARLY_RETURN_IF_DISABLED_WITH_VALUE(Quirks::StorageAccessResult::ShouldNotCancelEvent);
 
-    static NeverDestroyed<String> loginPopupWindowFeatureString = "toolbar=no,location=yes,directories=no,status=no,menubar=no,scrollbars=yes,resizable=yes,copyhistory=no,width=599,height=600,top=420,left=980.5"_s;
-
     if (isAnyClick(eventType)) {
         RefPtr document = m_document.get();
         if (!document)
@@ -730,45 +728,6 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
             if (elementMatchesSelectorCondition(behavior.elementSelector, &element))
                 DocumentStorageAccess::requestStorageAccessForDocumentQuirk(*document, [](StorageAccessWasGranted) { });
             return Quirks::StorageAccessResult::ShouldNotCancelEvent;
-        }
-
-        // Kinja login case.
-        for (const auto& behavior : m_quirksData.behaviorsMatching(QuirkBehaviorID::NeedsKinjaLoginStorageAccessQuirk)) {
-            if (!elementMatchesSelectorCondition(behavior.elementSelector, &element))
-                continue;
-
-            const RegistrableDomain* kinjaDomainPointer = nullptr;
-            for (const auto& pattern : borrow(behavior.secondaryURL)) {
-                if (!pattern.host().isEmpty()) {
-                    kinjaDomainPointer = &registrableDomainForPatternHost(pattern.host());
-                    break;
-                }
-            }
-            if (!kinjaDomainPointer)
-                continue;
-            auto& kinjaDomain = *kinjaDomainPointer;
-
-            if (ResourceLoadObserver::singleton().hasHadUserInteraction(kinjaDomain)) {
-                DocumentStorageAccess::requestStorageAccessForNonDocumentQuirk(*document, RegistrableDomain { kinjaDomain }, [](StorageAccessWasGranted) { });
-                return Quirks::StorageAccessResult::ShouldNotCancelEvent;
-            }
-
-            RefPtr window = document->window();
-            if (!window)
-                return Quirks::StorageAccessResult::ShouldNotCancelEvent;
-
-            ExceptionOr<RefPtr<WindowProxy>> proxyOrException = window->open(*window, *window, makeString("https://"_s, kinjaDomain.string()), emptyAtom(), loginPopupWindowFeatureString);
-            if (proxyOrException.hasException())
-                return Quirks::StorageAccessResult::ShouldNotCancelEvent;
-            auto proxy = proxyOrException.releaseReturnValue();
-
-            RefPtr abstractFrame = proxy->frame();
-            if (RefPtr frame = dynamicDowncast<LocalFrame>(abstractFrame)) {
-                auto world = ScriptController::createWorld("kinjaComQuirkWorld"_s, ScriptController::WorldType::User);
-                UserScript kinjaLoginUserScript { String { behavior.script }, URL(aboutBlankURL()), Vector<String>(), Vector<String>(), UserScriptInjectionTime::DocumentEnd, UserContentInjectedFrames::InjectInTopFrameOnly };
-                frame->injectUserScriptImmediately(world.get(), kinjaLoginUserScript);
-                return Quirks::StorageAccessResult::ShouldCancelEvent;
-            }
         }
 
         // If the click is synthetic, the user has already gone through the storage access flow and we should not request again.
