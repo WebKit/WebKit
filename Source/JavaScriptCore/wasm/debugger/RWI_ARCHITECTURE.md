@@ -161,8 +161,8 @@ if m_wasmDebuggerDebuggable:
     - detach from RemoteInspector
     send ResetServer IPC   ──────►  resetServer()
                                     - DebugServer::reset()
-                                    - if VM stopped: resumeImpl()
                                     - clearAllBreakpoints()
+                                    - stop every VM, then resumeImpl()
                                     - reset protocol state
 ```
 

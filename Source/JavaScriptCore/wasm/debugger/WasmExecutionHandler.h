@@ -70,6 +70,7 @@ public:
     enum class DebuggerState : uint8_t {
         Replied, // Sent reply to LLDB, waiting for next command.
         InterruptRequested, // Interrupt all mutators requested.
+        ResetRequested, // Stop all mutators for reset(), without a stop reply.
         ContinueRequested, // Resume all mutators requested.
         StepRequested, // Step debuggee requested.
         SwitchRequested, // Switch to debuggee requested.
@@ -141,9 +142,13 @@ private:
 
     void resumeImpl(Locker<Lock>&) WTF_REQUIRES_LOCK(m_lock);
 
-    void requestStopAllAndWait(Locker<Lock>&) WTF_REQUIRES_LOCK(m_lock);
+    template<DebuggerState> void requestStopAllAndWait(Locker<Lock>&) WTF_REQUIRES_LOCK(m_lock);
 
-    bool stepAtBytecode(Locker<Lock>&, DebugState*) WTF_REQUIRES_LOCK(m_lock);
+    enum class StepPlan : uint8_t {
+        RunDebuggee, // Run only the debuggee to the step's one-time breakpoints.
+        RunAll, // Resume as resume() does.
+    };
+    StepPlan stepAtBytecode(DebugState*) WTF_REQUIRES_LOCK(m_lock);
 
     void sendStopReply(AbstractLocker&);
     void sendStopReplyForThread(AbstractLocker&, uint64_t threadId);
@@ -160,8 +165,20 @@ private:
     {
         switch (m_debuggerState) {
         case DebuggerState::InterruptRequested:
-        case DebuggerState::StepRequested:
+        case DebuggerState::ResetRequested:
         case DebuggerState::SwitchRequested:
+            return true;
+        default:
+            return false;
+        }
+    }
+
+    bool requiresStopReply() const WTF_REQUIRES_LOCK(m_lock)
+    {
+        switch (m_debuggerState) {
+        case DebuggerState::InterruptRequested:
+        case DebuggerState::ContinueRequested:
+        case DebuggerState::StepRequested:
             return true;
         default:
             return false;
@@ -178,6 +195,10 @@ private:
     DebuggerState m_debuggerState WTF_GUARDED_BY_LOCK(m_lock) { DebuggerState::Replied };
     bool m_awaitingResumeNotification WTF_GUARDED_BY_LOCK(m_lock) { false };
     bool m_continueDebuggeeOnly WTF_GUARDED_BY_LOCK(m_lock) { false };
+    // True while a VM is parked in stopCode() waiting for a debugger command, with any stop reply already sent.
+    // DebugState::isStopped can't show this, because VMManager sets it as soon as a VM starts to stop or blocks
+    // in a wait. interrupt() and reset() use the difference to tell a parked VM from a stop still under way.
+    bool m_codeIsStopped WTF_GUARDED_BY_LOCK(m_lock) { false };
     VM* m_debuggee WTF_GUARDED_BY_LOCK(m_lock) { nullptr };
     std::optional<uint64_t> m_debugServerThreadId;
 };
