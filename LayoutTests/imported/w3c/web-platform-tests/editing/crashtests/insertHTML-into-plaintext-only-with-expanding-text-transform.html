@@ -1,0 +1,24 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+div {
+  font: 20px/1 monospace;
+  width: 5ch;
+  text-transform: uppercase;
+}
+</style>
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const editingHost = document.querySelector("div[contenteditable]");
+  editingHost.focus();
+  // "ß" is uppercased to "SS", so the rendered text is longer than the DOM text.
+  document.execCommand("insertHTML", false, "ßß ßß ßß ßß ßß");
+});
+</script>
+</head>
+<body>
+<div contenteditable="plaintext-only"></div>
+</body>
+</html>
