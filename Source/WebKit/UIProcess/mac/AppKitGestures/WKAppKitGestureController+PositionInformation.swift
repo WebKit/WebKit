@@ -44,7 +44,7 @@ extension WebKit.InteractionInformationAtPosition {
         }
         #endif
 
-        return isRangeInput || isARIASlider || hasDirectionalResizeCursor || isInResizeControl || isCustomSlider
+        return isRangeInput || isARIASlider || hasDirectionalResizeCursor || isInResizeControl || isCustomSlider || isPointerDrivenCanvas
     }
 
     var representsSecondaryClickableElement: Bool {
