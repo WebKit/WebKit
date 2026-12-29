@@ -60,6 +60,7 @@ class WebDriverSeleniumFinder(importlib.abc.MetaPathFinder):
 sys.meta_path.insert(0, WebDriverSeleniumFinder())
 
 from webkitpy.common.webkit_finder import WebKitFinder
+from webkitpy.layout_tests.run_webkit_tests import EXCEPTIONAL_EXIT_STATUS  # noqa: E402
 from webkitpy.results.upload import Upload  # noqa: E402
 from webkitpy.webdriver_tests.webdriver_driver import create_driver
 from webkitpy.webdriver_tests.webdriver_test_expectations import WebDriverTestExpectations  # noqa: E402
@@ -83,6 +84,8 @@ class WebDriverTestRunner(object):
         'XPASS': (Upload.Expectations.FAIL, None),
         'XPASS_TIMEOUT': (Upload.Expectations.TIMEOUT, None),
     }
+    # The failure count is the exit status, so keep it below 254 (an exit status wraps at 256).
+    MAX_FAILURE_EXIT_STATUS = 253
     UPLOAD_HARNESS_RESULTS = {
         'CRASH': Upload.Expectations.CRASH,
         'TIMEOUT': Upload.Expectations.TIMEOUT,
@@ -140,8 +143,13 @@ class WebDriverTestRunner(object):
                 self._runners[i].run(runner_tests[i])
         self._end_time = time.time()
 
+    def _infrastructure_failed(self):
+        return any(getattr(runner, 'infrastructure_failed', False) for runner in self._runners)
+
     def process_results(self):
+        infrastructure_failed = self._infrastructure_failed()
         results = {}
+        not_run_count = 0
         expected_count = 0
         passed_count = 0
         failures_count = 0
@@ -150,6 +158,9 @@ class WebDriverTestRunner(object):
         for runner in self._runners:
             test_results.extend(runner.results())
         for result in test_results:
+            if infrastructure_failed and getattr(result, 'not_run', False):
+                not_run_count += 1
+                continue
             if result.status == 'OK':
                 for subtest, status, _, _ in result.subtest_results:
                     if status in ['PASS', 'SKIP', 'XFAIL']:
@@ -172,11 +183,13 @@ class WebDriverTestRunner(object):
         _log.info('')
         retval = 0
 
-        if not results:
+        if not results and not infrastructure_failed:
             _log.info('All tests ran as expected')
             return retval
 
         _log.info('%d tests ran as expected, %d didn\'t\n' % (expected_count, failures_count + timeout_count + passed_count))
+        if infrastructure_failed:
+            _log.error('Infrastructure failure: %d test files were not run because WebDriver could not be started or stopped' % not_run_count)
 
         def report(status, actual, expected=None):
             retval = 0
@@ -201,7 +214,9 @@ class WebDriverTestRunner(object):
         retval += report('FAIL', 'failures')
         retval += report('TIMEOUT', 'timeouts')
 
-        return retval
+        if infrastructure_failed:
+            return EXCEPTIONAL_EXIT_STATUS
+        return min(retval, self.MAX_FAILURE_EXIT_STATUS)
 
     @classmethod
     def log_for_upload(cls, *texts: Optional[str]) -> Optional[str]:
@@ -226,6 +241,9 @@ class WebDriverTestRunner(object):
         return results
 
     def upload_results(self, options):
+        if self._infrastructure_failed():
+            _log.error('Not uploading the test results: WebDriver could not be started or stopped')
+            return True
         test_results = [result for runner in self._runners for result in runner.results()]
         upload = Upload(
             suite=options.suite or 'webdriver-tests',
@@ -249,6 +267,16 @@ class WebDriverTestRunner(object):
         return succeeded
 
     def dump_results_to_json_file(self, output_path):
+        if self._infrastructure_failed():
+            _log.error('Not writing the JSON results file: WebDriver could not be started or stopped')
+            # Do not leave an earlier run's results behind to be read as this run's.
+            try:
+                os.remove(output_path)
+            except FileNotFoundError:
+                pass
+            except OSError as e:
+                _log.error('Could not remove the stale JSON results file %s: %s' % (output_path, e))
+            return
         json_results = {}
         json_results['results'] = []
         test_results = []
