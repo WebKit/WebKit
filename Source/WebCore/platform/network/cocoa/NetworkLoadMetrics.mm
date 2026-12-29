@@ -70,7 +70,7 @@ Box<NetworkLoadMetrics> copyTimingData(NSURLSessionTaskMetrics *incompleteMetric
 {
     RetainPtr<NSArray<NSURLSessionTaskTransactionMetrics *>> transactionMetrics = incompleteMetrics.transactionMetrics;
     RetainPtr<NSURLSessionTaskTransactionMetrics> metrics = transactionMetrics.get().lastObject;
-    return packageTimingData(
+    auto timing = packageTimingData(
         dateToMonotonicTime(retainPtr(transactionMetrics.get().firstObject.fetchStartDate).get()),
         retainPtr(metrics.get().fetchStartDate).get(),
         retainPtr(metrics.get().domainLookupStartDate).get(),
@@ -86,6 +86,9 @@ Box<NetworkLoadMetrics> copyTimingData(NSURLSessionTaskMetrics *incompleteMetric
         metricsFromTask.failsTAOCheck,
         metricsFromTask.hasCrossOriginRedirect
     );
+    // The ALPN id is known once the response arrives, so report it with the response, as the completion metrics do.
+    timing->protocol = String(metrics.get().networkProtocolName);
+    return timing;
 }
 
 Box<NetworkLoadMetrics> copyTimingData(NSURLConnection *connection, const ResourceHandle& handle)
