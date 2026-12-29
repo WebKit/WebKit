@@ -1073,13 +1073,15 @@ macro(_WEBKIT_TARGET_INTERFACE _target)
     endif ()
     if (TARGET ${_target}_CodeSign)
         get_target_property(_link_stamp ${_target} LINK_STAMP)
+        get_target_property(_target_type ${_target} TYPE)
         if (_link_stamp)
             # add_dependencies() on a utility target would order every consumer's
             # objects behind signing; only linking reads the signed binary.
             set_property(TARGET ${_target}_PostBuild APPEND PROPERTY
                 INTERFACE_LINK_DEPENDS "${_link_stamp}")
-        else ()
+        elseif (NOT _target_type STREQUAL "SHARED_LIBRARY")
             # Executables sign in POST_BUILD and have no stamp.
+            # Linking a dylib already waits for its signing.
             add_dependencies(${_target}_PostBuild ${_target}_CodeSign)
         endif ()
     endif ()
