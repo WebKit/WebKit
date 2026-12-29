@@ -55,6 +55,7 @@ public:
     void updateNowPlaying(NowPlayingInfo&);
     void playbackStatusChanged(PlatformMediaSessionInterface&);
 
+    void removeMprisPlayer();
     void unregisterMprisSession();
 
     using MprisRegistrationEligiblilty = MediaSessionGLibMprisRegistrationEligiblilty;

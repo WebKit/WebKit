@@ -65,6 +65,9 @@
     "TestInspectorServer": {
         "expected": {"all": {"slow": true}}
     },
+    "TestMediaSession": {
+        "expected": {"all": {"slow": true}}
+    },
     "TestAutomationSession": {
         "subtests": {
             "/webkit/WebKitAutomationSession/request-session": {

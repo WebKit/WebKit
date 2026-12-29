@@ -185,7 +185,6 @@ void MediaSessionManagerGLib::addSession(PlatformMediaSessionInterface& platform
     if (!session)
         return;
 
-    session->setMprisRegistrationEligibility(MediaSessionGLib::MprisRegistrationEligiblilty::Eligible);
     m_sessions.add(identifier, WTF::move(session));
     m_nowPlayingManager->addClient(*this);
 
@@ -214,6 +213,13 @@ void MediaSessionManagerGLib::setCurrentSession(PlatformMediaSessionInterface& s
 void MediaSessionManagerGLib::sessionWillEndPlayback(PlatformMediaSessionInterface& session, DelayCallingUpdateNowPlaying delayCallingUpdateNowPlaying)
 {
     PlatformMediaSessionManager::sessionWillEndPlayback(session, delayCallingUpdateNowPlaying);
+
+    // Ended audio, like a notification sound, stays eligible for Now Playing even if the page resets it, but there is
+    // nothing to control until it plays again.
+    if (session.presentationType() == PlatformMediaSession::MediaType::Audio && session.isEnded()) {
+        if (auto glibSession = m_sessions.get(session.mediaSessionIdentifier()))
+            glibSession->unregisterMprisSession();
+    }
 
     callOnMainThread([weakSession = WeakPtr { session }] {
         if (weakSession)
@@ -311,6 +317,9 @@ void MediaSessionManagerGLib::updateNowPlayingInfo()
             nowPlayingInfo = platformSession->nowPlayingInfo();
     }
     if (!platformSession) {
+        for (auto& session : m_sessions.values())
+            session->removeMprisPlayer();
+
         if (m_registeredAsNowPlayingApplication) {
             ALWAYS_LOG(LOGIDENTIFIER, "clearing now playing info");
             m_nowPlayingManager->clearNowPlayingInfoForPage(pageIdentifier());
