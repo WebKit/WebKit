@@ -6,10 +6,17 @@ This tests that a table's title UI element is its caption.
 #captionAndAriaLabel titleUIElement: null
 #twoCaptions titleUIElement: #firstCaption
 #displayNoneCaption titleUIElement: null
+#hiddenFirstCaption titleUIElement: #visibleSecondCaption
+#visibilityHiddenCaption titleUIElement: null
+#ariaHiddenCaption titleUIElement: null
 #grid titleUIElement: #gridCaption
 #outerTable titleUIElement: null
 #innerTable titleUIElement: #innerCaption
 PASS: accessibilityController.accessibleElementById('plain').title === 'AXTitle: Quarterly results'
+PASS: accessibilityController.accessibleElementById('displayNoneCaption').title === 'AXTitle: '
+PASS: accessibilityController.accessibleElementById('hiddenFirstCaption').title === 'AXTitle: Visible'
+PASS: accessibilityController.accessibleElementById('visibilityHiddenCaption').title === 'AXTitle: '
+PASS: accessibilityController.accessibleElementById('ariaHiddenCaption').title === 'AXTitle: '
 
 Adding a caption.
 PASS: titleUIElementIdentifier('captionAdded') === '#captionAddedCaption'

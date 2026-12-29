@@ -52,10 +52,19 @@ namespace WebCore::AXTableHelpers {
 
 using namespace HTMLNames;
 
+RefPtr<HTMLTableCaptionElement> captionForAccessibleName(HTMLTableElement& table)
+{
+    for (Ref caption : childrenOfType<HTMLTableCaptionElement>(table)) {
+        if (!isRenderHidden(safeStyleFrom(caption)) && !equalLettersIgnoringASCIICase(caption->attributeWithoutSynchronization(aria_hiddenAttr), "true"_s))
+            return caption;
+    }
+    return nullptr;
+}
+
 bool appendCaptionTextIfNecessary(Element& element, Vector<AccessibilityText>& textOrder)
 {
     if (RefPtr tableElement = dynamicDowncast<HTMLTableElement>(element)) {
-        RefPtr caption = tableElement->caption();
+        RefPtr caption = captionForAccessibleName(*tableElement);
         if (String captionText = caption ? caption->innerText() : emptyString(); !captionText.isEmpty()) {
             textOrder.append(AccessibilityText(WTF::move(captionText), AccessibilityTextSource::LabelByElement));
             return true;

@@ -45,6 +45,23 @@
 <thead><tr><th>Quarter</th><th>Revenue</th></tr></thead><tr><td>Q1</td><td>100</td></tr>
 </table>
 
+<!-- 6b: a hidden first caption doesn't name the table, the next caption does. -->
+<table id="hiddenFirstCaption">
+<caption id="hiddenFirstCaptionCaption" hidden>Hidden</caption>
+<caption id="visibleSecondCaption">Visible</caption>
+<thead><tr><th>Quarter</th><th>Revenue</th></tr></thead><tr><td>Q1</td><td>100</td></tr>
+</table>
+
+<!-- 6c: visibility: hidden and aria-hidden captions. -->
+<table id="visibilityHiddenCaption">
+<caption style="visibility: hidden;">Visibility hidden</caption>
+<thead><tr><th>Quarter</th><th>Revenue</th></tr></thead><tr><td>Q1</td><td>100</td></tr>
+</table>
+<table id="ariaHiddenCaption">
+<caption aria-hidden="true">ARIA hidden</caption>
+<thead><tr><th>Quarter</th><th>Revenue</th></tr></thead><tr><td>Q1</td><td>100</td></tr>
+</table>
+
 <!-- 7: role="grid" table with a caption. -->
 <table id="grid" role="grid">
 <caption id="gridCaption">Grid caption</caption>
@@ -114,6 +131,9 @@ if (window.accessibilityController) {
         "captionAndAriaLabel",
         "twoCaptions",
         "displayNoneCaption",
+        "hiddenFirstCaption",
+        "visibilityHiddenCaption",
+        "ariaHiddenCaption",
         "grid",
         "outerTable",
         "innerTable",
@@ -123,6 +143,10 @@ if (window.accessibilityController) {
         for (var tableId of tableIds)
             output += `#${tableId} titleUIElement: ${titleUIElementIdentifier(tableId)}\n`;
         output += expect("accessibilityController.accessibleElementById('plain').title", "'AXTitle: Quarterly results'");
+        output += expect("accessibilityController.accessibleElementById('displayNoneCaption').title", "'AXTitle: '");
+        output += expect("accessibilityController.accessibleElementById('hiddenFirstCaption').title", "'AXTitle: Visible'");
+        output += expect("accessibilityController.accessibleElementById('visibilityHiddenCaption').title", "'AXTitle: '");
+        output += expect("accessibilityController.accessibleElementById('ariaHiddenCaption').title", "'AXTitle: '");
 
         output += "\nAdding a caption.\n";
         var caption = document.createElement("caption");
