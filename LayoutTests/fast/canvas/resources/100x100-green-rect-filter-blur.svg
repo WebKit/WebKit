@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120">
-    <filter id="filter">
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="140">
+    <filter id="filter" x="-20%" y="-20%" width="140%" height="140%" color-interpolation-filters="sRGB">
       <feGaussianBlur in="SourceGraphic" stdDeviation="5"/>
     </filter>
-    <rect x="10" y="10" width="100" height="100" style="fill:green; filter:url(#filter);" />
+    <rect x="20" y="20" width="100" height="100" style="fill:green; filter:url(#filter);" />
 </svg>

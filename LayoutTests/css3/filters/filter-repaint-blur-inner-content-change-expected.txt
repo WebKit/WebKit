@@ -1,4 +1,4 @@
 (repaint rects
-  (rect 122 122 156 156)
+  (rect 120 120 160 160)
 )
 

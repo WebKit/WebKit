@@ -13,13 +13,13 @@ While running:
           (bounds 100.00 100.00)
           (children 1
             (GraphicsLayer
-              (offsetFromRenderer width=16 height=0)
-              (position -84.00 0.00)
-              (bounds 184.00 100.00)
+              (offsetFromRenderer width=10 height=0)
+              (position -90.00 0.00)
+              (bounds 190.00 100.00)
               (children 1
                 (GraphicsLayer
-                  (offsetFromRenderer width=16 height=0)
-                  (bounds 84.00 100.00)
+                  (offsetFromRenderer width=10 height=0)
+                  (bounds 90.00 100.00)
                   (drawsContent 1)
                 )
               )

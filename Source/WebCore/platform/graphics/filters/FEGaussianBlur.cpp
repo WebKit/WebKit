@@ -29,7 +29,6 @@
 #include "FEGaussianBlurSoftwareApplier.h"
 #include "Filter.h"
 #include "GraphicsContext.h"
-#include <numbers>
 #include <wtf/text/TextStream.h>
 
 #if USE(CORE_IMAGE)
@@ -94,18 +93,26 @@ FloatSize FEGaussianBlur::effectiveStdDeviation(OptionSet<FilterRenderingOption>
     return { m_stdX, m_stdY };
 }
 
-static inline float gaussianKernelFactor()
+// The variance of the three box blurs that FEGaussianBlurSoftwareApplier::kernelPosition() lays out for a kernel size.
+static float boxBlursVariance(unsigned kernelSize)
 {
-    return 3 / 4.f * sqrtf(2 * std::numbers::pi_v<float>);
+    if (kernelSize % 2)
+        return (kernelSize * kernelSize - 1) / 4.f;
+    return (3.f * kernelSize * kernelSize + 2 * kernelSize - 2) / 12;
 }
 
-static int clampedToKernelSize(float value)
+static int clampedToKernelSize(float stdDeviation)
 {
     static constexpr unsigned maxKernelSize = 500;
 
+    // Match the Gaussian's variance, which the spec's floor(1.88 * stdDeviation + 0.5) undershoots by about 6%.
+    auto variance = stdDeviation * stdDeviation;
+    unsigned size = std::max<unsigned>(2, static_cast<unsigned>(floorf(2 * stdDeviation)));
+    if (std::abs(boxBlursVariance(size + 1) - variance) < std::abs(boxBlursVariance(size) - variance))
+        ++size;
+
     // Limit the kernel size to 500. A bigger radius won't make a big difference for the result image but
     // inflates the absolute paint rect too much. This is compatible with Firefox' behavior.
-    unsigned size = std::max<unsigned>(2, static_cast<unsigned>(floorf(value * gaussianKernelFactor() + 0.5f)));
     return clampTo<int>(std::min(size, maxKernelSize));
 }
     
@@ -205,8 +212,13 @@ std::unique_ptr<FilterEffectApplier> FEGaussianBlur::createSoftwareApplier() con
 std::optional<GraphicsStyle> FEGaussianBlur::createGraphicsStyle(GraphicsContext&, const Filter& filter) const
 {
     auto stdDeviation = effectiveStdDeviation(filter.renderingOptions());
-    auto radius = calculateUnscaledKernelSize(filter.resolvedSize(stdDeviation));
-    return GraphicsGaussianBlur { radius };
+    return GraphicsGaussianBlur { graphicsStyleRadius(filter.resolvedSize(stdDeviation)) };
+}
+
+FloatSize FEGaussianBlur::graphicsStyleRadius(FloatSize stdDeviation)
+{
+    // A CoreGraphics blur or shadow style's radius is two standard deviations.
+    return stdDeviation * 2;
 }
 
 TextStream& FEGaussianBlur::externalRepresentation(TextStream& ts, FilterRepresentation representation) const

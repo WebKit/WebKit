@@ -11,13 +11,13 @@
           (bounds 100.00 100.00)
           (children 1
             (GraphicsLayer
-              (offsetFromRenderer width=-28 height=-28)
-              (position -28.00 -28.00)
-              (bounds 156.00 156.00)
+              (offsetFromRenderer width=-30 height=-30)
+              (position -30.00 -30.00)
+              (bounds 160.00 160.00)
               (children 1
                 (GraphicsLayer
-                  (offsetFromRenderer width=22 height=22)
-                  (bounds 156.00 156.00)
+                  (offsetFromRenderer width=20 height=20)
+                  (bounds 160.00 160.00)
                   (contentsOpaque 1)
                 )
               )
