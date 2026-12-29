@@ -635,6 +635,7 @@ void WebProcess::platformInitializeWebProcess(WebProcessCreationParameters& para
     if (setContentSizeCategory(parameters.contentSizeCategory))
         Page::invalidateAllFontCaches();
 #if ENABLE(VIDEO_PRESENTATION_MODE)
+    m_supportsPictureInPicture = parameters.supportsPictureInPicture;
     setSupportsPictureInPicture(parameters.supportsPictureInPicture);
 #endif
 #endif
