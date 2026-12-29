@@ -614,12 +614,21 @@ static void overrideDefaults()
         else
             gcMarkers = std::min<unsigned>(7, kernTCSMAwareNumberOfProcessorCores());
         Options::numberOfGCMarkers() = gcMarkers;
+
+        unsigned jitCompilerThreads = maxJITCompilerThreads;
+#if PLATFORM(MAC)
+        bool hasMiddleTier = hwNumberOfCores(CoreCategory::Super) > 0 && hwNumberOfCores(CoreCategory::Performance) > 0;
+        if (hasMiddleTier || !efficiencyCores)
+            jitCompilerThreads = minJITCompilerThreads;
+#endif
+        jitCompilerThreads = std::min<unsigned>(jitCompilerThreads, kernTCSMAwareNumberOfProcessorCores());
+        Options::maxNumberOfJITCompilerThreads() = jitCompilerThreads;
+        Options::numberOfBaselineCompilerThreads() = jitCompilerThreads;
+        Options::numberOfDFGCompilerThreads() = jitCompilerThreads;
+        Options::numberOfFTLCompilerThreads() = jitCompilerThreads;
     }
 
     Options::minNumberOfWorklistThreads() = 1;
-    Options::numberOfBaselineCompilerThreads() = std::min<unsigned>(maxJITCompilerThreads, kernTCSMAwareNumberOfProcessorCores());
-    Options::numberOfDFGCompilerThreads() = std::min<unsigned>(maxJITCompilerThreads, kernTCSMAwareNumberOfProcessorCores());
-    Options::numberOfFTLCompilerThreads() = std::min<unsigned>(maxJITCompilerThreads, kernTCSMAwareNumberOfProcessorCores());
     Options::worklistLoadFactor() = 20;
     Options::worklistBaselineLoadWeight() = 2;
     Options::worklistDFGLoadWeight() = 5;
