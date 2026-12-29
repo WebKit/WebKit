@@ -665,7 +665,7 @@ BidiNodeLocator::NodesOrError BidiNodeLocator::locateUsingXPath(WebCore::Documen
     static constexpr unsigned short orderedNodeSnapshotType = 7;
 
     Vector<Ref<WebCore::Node>> returnedNodes;
-    for (auto& contextNode : borrow(contextNodes)) {
+    for (Ref contextNode : borrow(contextNodes)) {
         auto result = document.evaluate(expression, contextNode, nullptr, orderedNodeSnapshotType, nullptr);
         if (result.hasException()) {
             auto& exception = result.exception();
@@ -702,7 +702,7 @@ Vector<Ref<WebCore::Node>> BidiNodeLocator::locateUsingInnerText(const Vector<Re
     Vector<Ref<WebCore::Node>> returnedNodes;
     if (!isSafeToRecurse()) [[unlikely]]
         return returnedNodes;
-    for (auto& contextNode : borrow(contextNodes)) {
+    for (Ref contextNode : borrow(contextNodes)) {
         if (is<WebCore::Document>(contextNode) || is<WebCore::DocumentFragment>(contextNode)) {
             // Max depth isn't decreased, so searching a document matches searching its document element.
             returnedNodes.appendVector(locateUsingInnerText(elementChildren(contextNode), searchText, maxDepth, partialMatch, ignoreCase));
@@ -746,7 +746,7 @@ bool BidiNodeLocator::collectUsingAccessibilityAttributes(const Vector<Ref<WebCo
     if (!isSafeToRecurse()) [[unlikely]]
         return true;
 
-    for (auto& contextNode : borrow(contextNodes)) {
+    for (Ref contextNode : borrow(contextNodes)) {
         bool match = false;
         if (RefPtr element = dynamicDowncast<WebCore::Element>(contextNode)) {
             auto properties = accessibilityPropertiesForElement(*element, m_includeRole, m_includeName, m_needsAccessibilityCacheUpdate);

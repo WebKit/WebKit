@@ -246,7 +246,7 @@ OptionSet<FilterRenderingMode> CSSFilterRenderer::supportedFilterRenderingModes(
 
 bool CSSFilterRenderer::renderingTaintsOrigin() const
 {
-    for (auto& function : m_functions) {
+    for (Ref function : m_functions) {
         if (function->renderingTaintsOrigin())
             return true;
     }

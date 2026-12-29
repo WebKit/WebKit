@@ -1932,8 +1932,8 @@ private:
         if (m_namedCaptureGroups.isEmpty())
             return true;
 
-        for (auto& entry : m_forwardReferenceNames) {
-            if (!m_namedCaptureGroups.contains(entry))
+        for (RefPtr entry : m_forwardReferenceNames) {
+            if (!m_namedCaptureGroups.contains(entry.get()))
                 return true;
         }
 

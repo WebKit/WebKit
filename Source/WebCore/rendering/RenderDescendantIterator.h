@@ -53,7 +53,7 @@ public:
     RenderDescendantIterator<T> at(T&);
 
 private:
-    CheckedRef<RenderElement> m_root;
+    const CheckedRef<RenderElement> m_root;
 };
 
 template <typename T>
@@ -65,7 +65,7 @@ public:
     RenderDescendantConstIterator<T> at(const T&) const;
 
 private:
-    CheckedRef<const RenderElement> m_root;
+    const CheckedRef<const RenderElement> m_root;
 };
 
 template <typename T>
@@ -91,7 +91,7 @@ public:
     RenderDescendantPostOrderIterator<T> at(T&);
 
 private:
-    CheckedRef<RenderElement> m_root;
+    const CheckedRef<RenderElement> m_root;
 };
 
 template <typename T>
@@ -103,7 +103,7 @@ public:
     RenderDescendantPostOrderConstIterator<T> at(const T&) const;
 
 private:
-    CheckedRef<const RenderElement> m_root;
+    const CheckedRef<const RenderElement> m_root;
 };
 
 template <typename T> RenderDescendantIteratorAdapter<T> descendantsOfType(RenderElement&);

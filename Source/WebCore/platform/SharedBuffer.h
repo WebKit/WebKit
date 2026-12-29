@@ -231,7 +231,7 @@ public:
     WEBCORE_EXPORT Ref<SharedBuffer> makeContiguous() const;
 
     WEBCORE_EXPORT IPCData toIPCData() const;
-    // Used by the IPC serializer when encoding an rvalue Ref or RefPtr. When the buffer is a single SharedMemorySegment
+    // Used by the IPC serializer when encoding an rvalue Ref or RefPtr. When the buffer is a single SharedMemoryDataSegment
     // nothing else references, it is released and its memory returned as IPCData, so the receiver gets exclusive access.
     // Returns { } otherwise, with the buffer left as it was or replaced by one with the same contents.
     WEBCORE_EXPORT static std::optional<IPCData> takeIPCData(RefPtr<FragmentedSharedBuffer>&);

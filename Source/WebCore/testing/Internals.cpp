@@ -9737,7 +9737,7 @@ ExceptionOr<void> Internals::setQuirkTableForTesting(JSDOMGlobalObject& globalOb
         return Exception { ExceptionCode::SyntaxError, "the quirk table must be an array of rows"_s };
 
     StringBuilder lines;
-    for (auto& row : *rows)
+    for (Ref row : *rows)
         lines.append(row->toJSONString(), '\n');
 
     auto result = parseQuirkTable(lines.toString());

@@ -298,7 +298,7 @@ bool JSCallbackObject<Parent>::put(JSCell* cell, JSGlobalObject* globalObject, P
                     bool result;
                     {
                         JSLock::DropAllLocks dropAllLocks(globalObject);
-                        result = setProperty(ctx, thisRef, entry->propertyNameRef.get(), valueRef, &exception);
+                        result = setProperty(ctx, thisRef, protect(entry->propertyNameRef).get(), valueRef, &exception);
                     }
                     if (exception)
                         throwException(globalObject, scope, toJS(globalObject, exception));
@@ -361,7 +361,7 @@ bool JSCallbackObject<Parent>::putByIndex(JSCell* cell, JSGlobalObject* globalOb
                 bool result;
                 {
                     JSLock::DropAllLocks dropAllLocks(globalObject);
-                    result = setProperty(ctx, thisRef, entry->propertyNameRef.get(), valueRef, &exception);
+                    result = setProperty(ctx, thisRef, protect(entry->propertyNameRef).get(), valueRef, &exception);
                 }
                 if (exception)
                     throwException(globalObject, scope, toJS(globalObject, exception));
@@ -652,7 +652,7 @@ JSValue JSCallbackObject<Parent>::getStaticValue(JSGlobalObject* globalObject, P
                     JSValueRef value;
                     {
                         JSLock::DropAllLocks dropAllLocks(globalObject);
-                        value = getProperty(toRef(globalObject), thisRef, entry->propertyNameRef.get(), &exception);
+                        value = getProperty(toRef(globalObject), thisRef, protect(entry->propertyNameRef).get(), &exception);
                     }
                     if (exception) {
                         throwException(globalObject, scope, toJS(globalObject, exception));

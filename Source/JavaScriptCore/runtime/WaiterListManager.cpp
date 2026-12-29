@@ -313,7 +313,7 @@ void Waiter::cancelSoonAndClear(const AbstractLocker& listLocker)
         return;
     }
 
-    m_vm->deferredWorkTimer->cancelPendingWorkSoon(m_ticket);
+    protect(m_vm->deferredWorkTimer)->cancelPendingWorkSoon(m_ticket);
     clearTicket(listLocker);
     clearTimer(listLocker);
 }

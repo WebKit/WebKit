@@ -333,7 +333,7 @@ OptionSet<FilterRenderingMode> SVGFilterRenderer::supportedFilterRenderingModes(
 
 bool SVGFilterRenderer::renderingTaintsOrigin() const
 {
-    for (auto& effect : m_effects) {
+    for (Ref effect : m_effects) {
         if (effect->renderingTaintsOrigin())
             return true;
     }
