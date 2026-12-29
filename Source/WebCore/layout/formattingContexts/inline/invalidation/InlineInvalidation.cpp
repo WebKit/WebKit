@@ -485,7 +485,7 @@ static InlineDamage::TrailingContentList trailingContentAfterDamagedLine(size_t 
     return trailingContentList;
 }
 
-bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLine, InlineDamage::Reason reason, ShouldApplyRangeLayout shouldApplyRangeLayout, LayoutUnit pageTopAdjustment)
+bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLine, InlineDamage::Reason reason, LayoutUnit pageTopAdjustment)
 {
     auto isValidDamage = [&] {
         // Check for consistency.
@@ -524,8 +524,7 @@ bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLi
     m_inlineDamage.setDamageReason(reason);
     m_inlineDamage.setLayoutStartPosition(WTF::move(layoutStartPosition));
 
-    if (shouldApplyRangeLayout == ShouldApplyRangeLayout::Yes)
-        m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.damagedLineIndex, m_displayContent));
+    m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.damagedLineIndex, m_displayContent));
     return true;
 }
 
@@ -609,7 +608,7 @@ bool InlineInvalidation::textInserted(const InlineTextBox& newOrDamagedInlineTex
     }
 
     if (invalidatedLine)
-        return updateInlineDamage(*invalidatedLine, damageReason, ShouldApplyRangeLayout::Yes);
+        return updateInlineDamage(*invalidatedLine, damageReason);
 
     m_inlineDamage.resetLayoutPosition();
     return false;
@@ -624,8 +623,11 @@ bool InlineInvalidation::textWillBeRemoved(const InlineTextBox& damagedInlineTex
 
     auto invalidatedLine = invalidatedLineByDamagedBox({ damagedInlineTextBox, offset.value_or(0), DamagedContent::Type::Removal }, m_inlineItemList, displayBoxes());
     // No offset means the text box itself is removed from the tree.
-    if (invalidatedLine && (offset || !startsAtRemovedBox(*invalidatedLine, damagedInlineTextBox, m_inlineItemList)))
-        return updateInlineDamage(*invalidatedLine, InlineDamage::Reason::Remove, ShouldApplyRangeLayout::No);
+    if (invalidatedLine && (offset || !startsAtRemovedBox(*invalidatedLine, damagedInlineTextBox, m_inlineItemList))) {
+        // The content after the removed text moved within the text box, so a line that ends in the text box may look the same as before.
+        invalidatedLine->damagedLineIndex = std::max(invalidatedLine->damagedLineIndex, lastLineIndexWithContentOf(damagedInlineTextBox, displayBoxes()));
+        return updateInlineDamage(*invalidatedLine, InlineDamage::Reason::Remove);
+    }
 
     m_inlineDamage.resetLayoutPosition();
     return false;
@@ -658,7 +660,7 @@ bool InlineInvalidation::inlineLevelBoxInserted(const Box& layoutBox)
             invalidatedLine = invalidatedLineByDamagedBox({ *previousSibling }, m_inlineItemList, displayBoxes);
     }
     if (invalidatedLine)
-        return updateInlineDamage(*invalidatedLine, !layoutBox.nextInFlowSibling() ? InlineDamage::Reason::Append : InlineDamage::Reason::Insert, ShouldApplyRangeLayout::Yes);
+        return updateInlineDamage(*invalidatedLine, !layoutBox.nextInFlowSibling() ? InlineDamage::Reason::Append : InlineDamage::Reason::Insert);
 
     m_inlineDamage.resetLayoutPosition();
     return false;
@@ -673,7 +675,7 @@ bool InlineInvalidation::inlineLevelBoxWillBeRemoved(const Box& layoutBox)
 
     auto invalidatedLine = invalidatedLineByDamagedBox({ layoutBox, { }, DamagedContent::Type::Removal }, m_inlineItemList, displayBoxes());
     if (invalidatedLine && !startsAtRemovedBox(*invalidatedLine, layoutBox, m_inlineItemList))
-        return updateInlineDamage(*invalidatedLine, InlineDamage::Reason::Remove, ShouldApplyRangeLayout::Yes);
+        return updateInlineDamage(*invalidatedLine, InlineDamage::Reason::Remove);
 
     m_inlineDamage.resetLayoutPosition();
     return false;
@@ -688,7 +690,7 @@ bool InlineInvalidation::restartForPagination(size_t lineIndex, LayoutUnit pageT
     if (!inlineItemPositionForLeadingDisplayBox || !*inlineItemPositionForLeadingDisplayBox)
         return false;
 
-    return updateInlineDamage({ lineIndex, *inlineItemPositionForLeadingDisplayBox, lineIndex }, InlineDamage::Reason::Pagination, ShouldApplyRangeLayout::Yes, pageTopAdjustment);
+    return updateInlineDamage({ lineIndex, *inlineItemPositionForLeadingDisplayBox, lineIndex }, InlineDamage::Reason::Pagination, pageTopAdjustment);
 }
 
 void InlineInvalidation::resetInlineDamage(InlineDamage& inlineDamage)
