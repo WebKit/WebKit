@@ -26,9 +26,35 @@
 #pragma once
 
 #include <JavaScriptCore/ArrayIteratorPrototype.h>
+#include <JavaScriptCore/BuiltinNames.h>
+#include <JavaScriptCore/Identifiers.h>
+#include <JavaScriptCore/JSArrayIterator.h>
+#include <JavaScriptCore/PropertyOffset.h>
 #include <JavaScriptCore/StructureCreateInlines.h>
 
 namespace JSC {
+
+ALWAYS_INLINE bool arrayIteratorProtocolIsFastAndNonObservable(VM& vm, JSArrayIterator* arrayIterator)
+{
+    JSGlobalObject* globalObject = arrayIterator->realm();
+
+    if (!globalObject->isArrayPrototypeIteratorProtocolFastAndNonObservable())
+        return false;
+
+    if (arrayIterator->getPrototypeDirect() != globalObject->arrayIteratorPrototype())
+        return false;
+
+    if (arrayIterator->hasCustomProperties()) {
+        if (arrayIterator->getDirectOffset(vm, Identifiers::nextAtom()) != invalidOffset)
+            return false;
+        if (arrayIterator->getDirectOffset(vm, Identifiers::returnAtom()) != invalidOffset)
+            return false;
+        if (arrayIterator->getDirectOffset(vm, Identifiers::iteratorSymbol()) != invalidOffset)
+            return false;
+    }
+
+    return true;
+}
 
 inline Structure* ArrayIteratorPrototype::createStructure(VM& vm, JSGlobalObject* globalObject, JSValue prototype)
 {
