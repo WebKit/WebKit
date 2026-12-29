@@ -61,6 +61,7 @@ private:
     bool canUpdateRendering() const override;
     void updateRendering() override;
     void sizeDidChange() override;
+    void backgroundColorDidChange() override { m_surface->backgroundColorDidChange(); }
     bool ensureDrawing() override;
     void fillGLInformation(RenderProcessInfo&&, CompletionHandler<void(RenderProcessInfo&&)>&&) override;
 #if PLATFORM(WPE) && ENABLE(WPE_PLATFORM) && (USE(GBM) || OS(ANDROID))
