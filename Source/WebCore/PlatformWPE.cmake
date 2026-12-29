@@ -164,7 +164,11 @@ if (ENABLE_GAMEPAD)
 endif ()
 
 if (USE_VULKAN)
-    list(APPEND WebCore_PRIVATE_LIBRARIES volk::volk)
+    if (USE_VOLK)
+        list(APPEND WebCore_PRIVATE_LIBRARIES volk::volk)
+    else ()
+        list(APPEND WebCore_PRIVATE_LIBRARIES Vulkan::Vulkan)
+    endif ()
     list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
         "${WEBCORE_DIR}/platform/graphics/vulkan"
     )
