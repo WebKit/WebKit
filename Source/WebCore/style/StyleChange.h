@@ -47,6 +47,8 @@ constexpr OptionSet<Change> inheritedChanges() { return { Change::Inherited, Cha
 
 WEBCORE_EXPORT OptionSet<Change> determineChanges(const Style::ComputedStyle&, const Style::ComputedStyle&);
 
+bool columnPropertiesCreateMultiColumnFlow(const Style::ComputedStyle&);
+
 WTF::TextStream& operator<<(WTF::TextStream&, Change);
 WTF::TextStream& operator<<(WTF::TextStream&, OptionSet<Change>);
 

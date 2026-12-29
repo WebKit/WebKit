@@ -42,6 +42,10 @@ RenderTreeBuilder::BlockFlow::BlockFlow(RenderTreeBuilder& builder)
 
 void RenderTreeBuilder::BlockFlow::attach(RenderBlockFlow& parent, RenderPtr<RenderObject> child, RenderObject* beforeChild)
 {
+    // The multi-column flow is created before the first child, so content, column spanners included, is built inside it instead of being moved into it.
+    if (!parent.firstChild() && parent.willCreateColumns())
+        m_builder.multiColumnBuilder().createFragmentedFlow(parent);
+
     if (CheckedPtr multicolumnFlow = parent.multiColumnFlow()) {
         auto legendAvoidsMulticolumn = parent.isFieldset() && child->isLegend();
         if (legendAvoidsMulticolumn)

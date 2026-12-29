@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Multi-column Layout Test: changing an absolutely positioned box in a balanced multicol container rebalances the columns</title>
+<link rel="help" href="https://drafts.csswg.org/css-multicol-1/#cf">
+<link rel="help" href="https://drafts.csswg.org/css-multicol-1/#the-multi-column-model">
+<meta name="assert" content="An absolutely positioned box whose containing block is inside a balanced multicol container is fragmented into its columns, so removing it, changing its height or inserting it changes the column height.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.multicol {
+    columns: 3;
+}
+.containing-block {
+    position: relative;
+}
+.abspos {
+    position: absolute;
+    width: 100%;
+    height: 300px;
+}
+</style>
+<div class="multicol" id="removal"><div class="containing-block"><div class="abspos"></div></div></div>
+<div class="multicol" id="height-change"><div class="containing-block"><div class="abspos"></div></div></div>
+<div class="multicol" id="insertion"><div class="containing-block"><div class="abspos" style="display: none"></div></div></div>
+<script>
+test(() => {
+    const multicol = document.getElementById("removal");
+    assert_equals(multicol.getBoundingClientRect().height, 100, "before the removal");
+    multicol.querySelector(".abspos").remove();
+    assert_equals(multicol.getBoundingClientRect().height, 0, "after the removal");
+}, "Removing the absolutely positioned box");
+
+test(() => {
+    const multicol = document.getElementById("height-change");
+    assert_equals(multicol.getBoundingClientRect().height, 100, "before the height change");
+    multicol.querySelector(".abspos").style.height = "0";
+    assert_equals(multicol.getBoundingClientRect().height, 0, "after the height change");
+}, "Changing the height of the absolutely positioned box");
+
+test(() => {
+    const multicol = document.getElementById("insertion");
+    assert_equals(multicol.getBoundingClientRect().height, 0, "before the insertion");
+    multicol.querySelector(".abspos").style.display = "block";
+    assert_equals(multicol.getBoundingClientRect().height, 100, "after the insertion");
+}, "Inserting the absolutely positioned box");
+</script>
