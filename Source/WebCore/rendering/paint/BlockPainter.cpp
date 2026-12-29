@@ -766,7 +766,7 @@ void BlockPainter::paintFloat(PaintInfo& paintInfo, const DisplayIterator::Unfra
 
     auto clipBlockEndIfNeeded = [&] {
         // The clip rect in the float's own coordinates, moved to where the float's border box paints.
-        auto clipRect = LineClampUpdater::blockEndClipRect(floatBox, floatBox);
+        auto clipRect = floatDisplayBox.lineClampClipRect();
         if (!clipRect)
             return;
         clipRect->moveBy(origin);

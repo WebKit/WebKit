@@ -253,7 +253,7 @@ bool BlockHitTester::hitTestFloat(const RenderBlock& block, const DisplayIterato
     // A float is hit tested all actions at once.
     if (!hitTestAllActions(floatDisplayBox, request, result, location, adjustedOrigin))
         return false;
-    block.updateHitTestResult(result, location.point() - toLayoutSize(adjustedOrigin) + toLayoutSize(floatBox->location()));
+    block.updateHitTestResult(result, location.point() - toLayoutSize(adjustedOrigin) + floatDisplayBox.blockStartRelativeOffsetInParent());
     return true;
 }
 

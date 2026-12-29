@@ -32,6 +32,7 @@
 
 #include "BackgroundPainter.h"
 #include "BorderPainter.h"
+#include "BoxDecorationPainter.h"
 #include "GraphicsContext.h"
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
@@ -68,9 +69,7 @@ void MaskPainter::paintMask()
     if (!shouldPaint())
         return;
 
-    LayoutRect paintRect = LayoutRect(m_paintOffset, m_box.borderBoxSize());
-    m_renderer->adjustBorderBoxRectForPainting(paintRect);
-    paintMaskImages(paintRect);
+    paintMaskImages(borderBoxRectForPainting(m_box, m_paintOffset));
 }
 
 void MaskPainter::paintClippingMask()

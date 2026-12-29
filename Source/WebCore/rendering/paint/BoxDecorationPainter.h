@@ -63,5 +63,8 @@ private:
     const LayoutPoint m_paintOffset;
 };
 
+// The border box at the origin, without the part a fieldset legend or table captions take.
+LayoutRect borderBoxRectForPainting(const DisplayIterator::UnfragmentedBox&, const LayoutPoint& origin);
+
 } // namespace Paint
 } // namespace WebCore

@@ -30,6 +30,7 @@
 #include "InlineIteratorInlineBox.h"
 #include "LayoutIntegrationInlineContent.h"
 #include "LayoutIntegrationLineLayout.h"
+#include "LineClampUpdater.h"
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
 #include "RenderFlexibleBox.h"
@@ -186,6 +187,32 @@ LayoutRect UnfragmentedBox::contentBoxRect() const
 LayoutPoint UnfragmentedBox::physicalToBlockStartRelative(const LayoutPoint& point) const
 {
     return protect(renderer())->physicalToBlockStartRelative(point);
+}
+
+LayoutSize UnfragmentedBox::blockStartRelativeOffsetInParent() const
+{
+    return toLayoutSize(renderer().location());
+}
+
+bool UnfragmentedBox::hasControlClip() const
+{
+    return protect(renderer())->hasControlClip();
+}
+
+LayoutRect UnfragmentedBox::controlClipRect(const LayoutPoint& origin) const
+{
+    return protect(renderer())->controlClipRect(origin);
+}
+
+LayoutRect UnfragmentedBox::overflowClipRect(const LayoutPoint& origin, OverlayScrollbarSizeRelevancy relevancy, PaintPhase phase) const
+{
+    return protect(renderer())->overflowClipRect(origin, relevancy, phase);
+}
+
+std::optional<LayoutRect> UnfragmentedBox::lineClampClipRect() const
+{
+    CheckedRef box = renderer();
+    return LineClampUpdater::blockEndClipRect(box, box);
 }
 
 LayoutRect UnfragmentedBox::visualOverflowRect() const

@@ -51,11 +51,11 @@ bool TableHitTester::hitTestTable(const DisplayIterator::TableBox& box, const Hi
     // Check kids first.
     if (!clipsContents(box, ContentsClipUse::HitTesting) || locationInContainer.intersects(contentsClipRect(box, origin, ContentsClipUse::HitTesting))) {
         for (auto child = DisplayIterator::lastChildFor(box); child; child.traversePreviousSibling()) {
-            CheckedRef box = child->renderer();
-            if (!box->hasSelfPaintingLayer() && (box->isRenderTableSection() || box->isRenderTableCaption())) {
+            CheckedRef childRenderer = child->renderer();
+            if (!childRenderer->hasSelfPaintingLayer() && (childRenderer->isRenderTableSection() || childRenderer->isRenderTableCaption())) {
                 auto childOrigin = origin + child->offsetInParent();
                 if (Paint::hitTest(*child, request, result, locationInContainer, childOrigin, action)) {
-                    table->updateHitTestResult(result, toLayoutPoint(locationInContainer.point() - childOrigin + toLayoutSize(box->location())));
+                    table->updateHitTestResult(result, toLayoutPoint(locationInContainer.point() - childOrigin + child->blockStartRelativeOffsetInParent()));
                     return true;
                 }
             }
@@ -126,7 +126,7 @@ bool TableHitTester::hitTestSection(const DisplayIterator::TableSectionBox& box,
                 auto cellBox = DisplayIterator::boxFor(*cell);
                 auto cellOrigin = origin + DisplayIterator::boxFor(row)->offsetInParent() + cellBox->offsetInParent();
                 if (Paint::hitTest(*cellBox, request, result, locationInContainer, cellOrigin, action)) {
-                    section->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellOrigin) + toLayoutSize(cell->location()));
+                    section->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellOrigin) + cellBox->blockStartRelativeOffsetInParent());
                     return true;
                 }
             }
@@ -158,7 +158,7 @@ bool TableHitTester::hitTestRow(const DisplayIterator::TableRowBox& box, const H
             continue;
         auto cellOrigin = origin + child->offsetInParent();
         if (Paint::hitTest(*child, request, result, locationInContainer, cellOrigin, action)) {
-            row->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellOrigin) + toLayoutSize(cell->location()));
+            row->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(cellOrigin) + child->blockStartRelativeOffsetInParent());
             return true;
         }
     }

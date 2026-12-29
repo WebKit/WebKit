@@ -87,9 +87,7 @@ void BoxDecorationPainter::paintBoxDecorations()
         return;
     }
 
-    LayoutRect paintRect = m_box.borderBoxRect();
-    paintRect.moveBy(m_paintOffset);
-    m_renderer->adjustBorderBoxRectForPainting(paintRect);
+    auto paintRect = borderBoxRectForPainting(m_box, m_paintOffset);
 
     auto& theme = m_renderer->theme();
     paintRect = theme.adjustedPaintRect(m_renderer, paintRect);
@@ -213,8 +211,7 @@ void BoxDecorationPainter::paintBoxDecorations()
 
 void BoxDecorationPainter::paintTableDecorations(const RenderTable& table)
 {
-    LayoutRect rect(m_paintOffset, m_box.borderBoxSize());
-    m_renderer->adjustBorderBoxRectForPainting(rect);
+    auto rect = borderBoxRectForPainting(m_box, m_paintOffset);
 
     BackgroundPainter backgroundPainter { table, m_paintInfo };
 
@@ -250,8 +247,7 @@ void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell
 
     CheckedPtr table = cell.table();
 
-    LayoutRect paintRect = LayoutRect(m_paintOffset, m_box.borderBoxSize());
-    m_renderer->adjustBorderBoxRectForPainting(paintRect);
+    auto paintRect = borderBoxRectForPainting(m_box, m_paintOffset);
 
     BackgroundPainter backgroundPainter { cell, m_paintInfo };
     backgroundPainter.paintBoxShadow(paintRect, cell.usedStyle(), Style::ShadowStyle::Normal);
@@ -271,6 +267,13 @@ void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell
 
     BorderPainter borderPainter { m_box, m_paintInfo };
     borderPainter.paintBorder(paintRect, cell.usedStyle());
+}
+
+LayoutRect borderBoxRectForPainting(const DisplayIterator::UnfragmentedBox& box, const LayoutPoint& origin)
+{
+    auto rect = LayoutRect { origin, box.borderBoxSize() };
+    protect(box.renderer())->adjustBorderBoxRectForPainting(rect);
+    return rect;
 }
 
 static inline bool rendererObscuresBackground(const RenderElement& rootElement)

@@ -26,10 +26,14 @@
 #pragma once
 
 #include "LayoutRect.h"
+#include <optional>
 #include <wtf/CheckedPtr.h>
 #include <wtf/TypeCasts.h>
 
 namespace WebCore {
+
+enum class OverlayScrollbarSizeRelevancy : bool;
+enum class PaintPhase : uint16_t;
 
 class RenderBlock;
 class RenderBlockFlow;
@@ -119,6 +123,14 @@ public:
     // Maps a point relative to the border box origin to the box's block-start-relative coordinates, which the local point of
     // a hit test result is in.
     LayoutPoint physicalToBlockStartRelative(const LayoutPoint&) const;
+    // offsetInParent() in the parent's block-start-relative coordinates.
+    LayoutSize blockStartRelativeOffsetInParent() const;
+
+    bool hasControlClip() const;
+    LayoutRect controlClipRect(const LayoutPoint& origin) const;
+    LayoutRect overflowClipRect(const LayoutPoint& origin, OverlayScrollbarSizeRelevancy, PaintPhase) const;
+    // A float in a line-clamp container is clipped to the container's block-end content edge. In the box's coordinates.
+    std::optional<LayoutRect> lineClampClipRect() const;
 };
 
 class BlockBox : public UnfragmentedBox {

@@ -119,8 +119,7 @@ void TablePainter::paintContentsAndDecorations(const DisplayIterator::TableBox& 
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
     if (paintPhase == PaintPhase::AXCustomColorCollectBackgrounds) {
-        LayoutRect rect(origin, box.borderBoxSize());
-        table->adjustBorderBoxRectForPainting(rect);
+        auto rect = borderBoxRectForPainting(box, origin);
         protect(paintInfo.axCustomColorBackdropContext())->recordBackdrop(table, FloatRect { rect }, paintInfo.paintBehavior);
     }
 #endif
@@ -663,8 +662,7 @@ void TablePainter::paintRowShadow(const DisplayIterator::TableRowBox& box, Paint
     if (paintInfo.phase != PaintPhase::BlockBackground && paintInfo.phase != PaintPhase::ChildBlockBackground)
         return;
 
-    LayoutRect rect(origin, box.borderBoxSize());
-    row->adjustBorderBoxRectForPainting(rect);
+    auto rect = borderBoxRectForPainting(box, origin);
 
     BackgroundPainter backgroundPainter { row, paintInfo };
     backgroundPainter.paintBoxShadow(rect, row->usedStyle(), Style::ShadowStyle::Normal);

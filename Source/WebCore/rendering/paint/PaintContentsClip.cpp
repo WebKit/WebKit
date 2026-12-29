@@ -48,16 +48,16 @@ static void clipToPaddingBoxShape(const DisplayIterator::UnfragmentedBox& box, G
     borderShape.clipToInnerShape(context, deviceScaleFactor);
 }
 
-static bool usesControlClip(const RenderBox& renderer, ContentsClipUse use)
+static bool usesControlClip(const DisplayIterator::UnfragmentedBox& box, ContentsClipUse use)
 {
-    return use != ContentsClipUse::EventRegion && renderer.hasControlClip();
+    return use != ContentsClipUse::EventRegion && box.hasControlClip();
 }
 
 bool clipsContents(const DisplayIterator::UnfragmentedBox& box, ContentsClipUse use)
 {
-    CheckedRef renderer = box.renderer();
-    if (usesControlClip(renderer, use))
+    if (usesControlClip(box, use))
         return true;
+    CheckedRef renderer = box.renderer();
     if (!renderer->hasNonVisibleOverflow())
         return false;
     return use == ContentsClipUse::HitTesting || !renderer->layer()->isSelfPaintingLayer();
@@ -66,11 +66,10 @@ bool clipsContents(const DisplayIterator::UnfragmentedBox& box, ContentsClipUse 
 LayoutRect contentsClipRect(const DisplayIterator::UnfragmentedBox& box, const LayoutPoint& origin, ContentsClipUse use, PaintPhase phase)
 {
     ASSERT(clipsContents(box, use));
-    CheckedRef renderer = box.renderer();
-    if (usesControlClip(renderer, use))
-        return renderer->controlClipRect(origin);
+    if (usesControlClip(box, use))
+        return box.controlClipRect(origin);
     auto relevancy = use == ContentsClipUse::HitTesting ? OverlayScrollbarSizeRelevancy::IncludeOverlayScrollbarSize : OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize;
-    return renderer->overflowClipRect(origin, relevancy, phase);
+    return box.overflowClipRect(origin, relevancy, phase);
 }
 
 static ContentsClipUse contentsClipUse(PaintPhase phase)
