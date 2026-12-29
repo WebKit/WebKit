@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>'box-decoration-break: slice' and 'border-image' on a fragmented inline in 'writing-mode: sideways-lr' (reference)</title>
+<style>
+  .wrapper {
+    position: relative;
+    height: 100px;
+  }
+  .square {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+  }
+</style>
+<p>There should be four squares below: orange at the bottom then blue at the top, and blue at the top then orange at the bottom.</p>
+<div class="wrapper">
+  <div class="square" style="left: 0; top: 80px; background: orange"></div>
+  <div class="square" style="left: 20px; top: 0; background: blue"></div>
+  <div class="square" style="left: 100px; top: 0; background: blue"></div>
+  <div class="square" style="left: 120px; top: 80px; background: orange"></div>
+</div>

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>'box-decoration-break: slice' and 'border-image' on a fragmented right-to-left inline (reference)</title>
+<style>
+  div {
+    position: relative;
+    width: 100px;
+    height: 40px;
+  }
+  div > div {
+    position: absolute;
+    width: 20px;
+    height: 20px;
+  }
+</style>
+<p>There should be a blue square at the top right and an orange square at the bottom left.</p>
+<div>
+  <div style="top: 0; left: 80px; background: blue"></div>
+  <div style="top: 20px; left: 0; background: orange"></div>
+</div>

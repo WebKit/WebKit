@@ -150,14 +150,22 @@ LayoutRect InlineBoxPainter::computeNinePieceImageStrip(const LayoutPoint& adjus
     // strip. Even though that strip has been broken up across multiple lines, you still paint it
     // as though you had one single line. This means each line has to pick up the image where
     // the previous line left off.
-    // FIXME: What the heck do we do with RTL here? The math we're using is obviously not right,
-    // but it isn't even clear how this should work at all.
+    // FIXME: Fragments on the same line should be joined in visual order, but in RTL this joins them right to left.
     LayoutUnit logicalOffsetOnLine;
-    for (auto box = m_inlineBox.nextInlineBoxLineLeftward(); box; box.traverseInlineBoxLineLeftward())
-        logicalOffsetOnLine += box->logicalWidth();
-    LayoutUnit totalLogicalWidth = logicalOffsetOnLine;
-    for (auto box = m_inlineBox.iterator(); box; box.traverseInlineBoxLineRightward())
-        totalLogicalWidth += box->logicalWidth();
+    LayoutUnit totalLogicalWidth;
+    if (renderer().writingMode().isLogicalLeftInlineStart()) {
+        for (auto box = m_inlineBox.nextInlineBoxLineLeftward(); box; box.traverseInlineBoxLineLeftward())
+            logicalOffsetOnLine += box->logicalWidth();
+        totalLogicalWidth = logicalOffsetOnLine;
+        for (auto box = m_inlineBox.iterator(); box; box.traverseInlineBoxLineRightward())
+            totalLogicalWidth += box->logicalWidth();
+    } else {
+        for (auto box = m_inlineBox.nextInlineBoxLineRightward(); box; box.traverseInlineBoxLineRightward())
+            logicalOffsetOnLine += box->logicalWidth();
+        totalLogicalWidth = logicalOffsetOnLine;
+        for (auto box = m_inlineBox.iterator(); box; box.traverseInlineBoxLineLeftward())
+            totalLogicalWidth += box->logicalWidth();
+    }
 
     LayoutUnit stripX = adjustedPaintOffset.x() - (isHorizontal() ? logicalOffsetOnLine : 0_lu);
     LayoutUnit stripY = adjustedPaintOffset.y() - (isHorizontal() ? 0_lu : logicalOffsetOnLine);
