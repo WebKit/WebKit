@@ -5580,6 +5580,11 @@ void TestController::setStatisticsMinimumTimeBetweenDataRecordsRemoval(double se
     WKWebsiteDataStoreSetStatisticsMinimumTimeBetweenDataRecordsRemoval(websiteDataStore(), seconds);
 }
 
+void TestController::setStatisticsDataRecordsRemovalPostponement(double quietPeriod, double maximumPostponement)
+{
+    WKWebsiteDataStoreSetStatisticsDataRecordsRemovalPostponement(websiteDataStore(), quietPeriod, maximumPostponement);
+}
+
 void TestController::setStatisticsGrandfatheringTime(double seconds)
 {
     WKWebsiteDataStoreSetStatisticsGrandfatheringTime(websiteDataStore(), seconds);
@@ -5701,6 +5706,7 @@ void TestController::statisticsResetToConsistentState()
     runUntil(context.done, noTimeout);
     // WKWebsiteDataStoreStatisticsResetToConsistentState re-enables script-written storage removal.
     m_scriptWrittenStorageRemovalEnabled = true;
+    WKWebsiteDataStoreSetStatisticsDataRecordsRemovalPostponement(websiteDataStore(), 0, 0);
 }
 
 void TestController::setStatisticsScriptWrittenStorageRemovalEnabled(bool enabled)

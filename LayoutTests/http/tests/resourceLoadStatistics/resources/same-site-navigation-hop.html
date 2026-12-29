@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script>
+    const lastHop = 2;
+
+    const params = new URLSearchParams(location.search);
+    const hop = parseInt(params.get("hop"));
+
+    if (hop < lastHop) {
+        params.set("hop", hop + 1);
+        setTimeout(() => location.href = location.pathname + "?" + params, 100);
+    } else
+        window.opener.postMessage("navigation-flow-in-progress", "*");
+</script>
+</body>
+</html>

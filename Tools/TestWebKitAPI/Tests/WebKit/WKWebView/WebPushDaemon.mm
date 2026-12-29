@@ -46,6 +46,7 @@
 #import <WebKit/WKUIDelegatePrivate.h>
 #import <WebKit/WKWebsiteDataRecordPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
+#import <WebKit/WKWebsiteDataStoreRef.h>
 #import <WebKit/WebPushDaemonConstants.h>
 #import <WebKit/_WKFeature.h>
 #import <WebKit/_WKNotificationData.h>
@@ -1479,6 +1480,8 @@ public:
             webPushDaemonDone = true;
         }];
         TestWebKitAPI::Util::run(&webPushDaemonDone);
+
+        WKWebsiteDataStoreSetStatisticsDataRecordsRemovalPostponement((__bridge WKWebsiteDataStoreRef)m_dataStore.get(), 0, 0);
 
         webPushDaemonDone = false;
         [m_dataStore _processStatisticsAndDataRecords:^{

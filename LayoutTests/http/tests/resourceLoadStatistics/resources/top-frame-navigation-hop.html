@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="/resourceLoadStatistics/resources/util.js"></script>
+</head>
+<body>
+<pre id="output"></pre>
+<script>
+    const maximumPostponement = 4000;
+    const giveUpAfter = 15000;
+
+    const params = new URLSearchParams(location.search);
+    const hop = parseInt(params.get("hop"));
+    const hasCookie = () => document.cookie.includes("tracker=value");
+    const output = document.getElementById("output");
+
+    function navigateToNextHop(origin) {
+        params.set("hop", hop + 1);
+        setTimeout(() => location.href = origin + "/resourceLoadStatistics/resources/top-frame-navigation-hop.html?" + params, 100);
+    }
+
+    function finish() {
+        document.cookie = "tracker=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+        setEnableFeature(false, () => testRunner.notifyDone());
+    }
+
+    async function settle() {
+        await testRunner.statisticsProcessStatisticsAndDataRecords();
+        output.textContent += "Cookie present right after the removal pass: " + hasCookie() + "\n";
+
+        while (hasCookie())
+            await new Promise(resolve => setTimeout(resolve, 100));
+        output.textContent += "Cookie removed after top frame navigations settle: true\n";
+        finish();
+    }
+
+    async function continuous() {
+        if (!params.has("start"))
+            params.set("start", Date.now());
+        const elapsed = () => Date.now() - parseInt(params.get("start"));
+
+        await testRunner.statisticsProcessStatisticsAndDataRecords();
+        if (!params.has("presentAfterFirstPass"))
+            params.set("presentAfterFirstPass", hasCookie());
+
+        if (hasCookie() && elapsed() < giveUpAfter)
+            return navigateToNextHop("http://localhost:8000");
+
+        output.textContent += "Cookie present right after the first removal pass: " + params.get("presentAfterFirstPass") + "\n";
+        output.textContent += "Cookie removed while navigating continuously: " + !hasCookie() + "\n";
+        if (!hasCookie())
+            output.textContent += "Cookie removed no earlier than the maximum postponement: " + (elapsed() >= maximumPostponement - 100) + "\n";
+        finish();
+    }
+
+    if (location.hostname == "localhost")
+        navigateToNextHop("http://127.0.0.1:8000");
+    else if (params.get("mode") == "settle")
+        settle();
+    else
+        continuous();
+</script>
+</body>
+</html>

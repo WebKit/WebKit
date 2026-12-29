@@ -347,6 +347,7 @@ private:
     std::optional<WebCore::NetworkLoadMetrics> computeResponseMetrics(const WebCore::ResourceResponse&) const;
 
     void startRequest(const WebCore::ResourceRequest&);
+    void logTopFrameNavigationActivityIfNecessary();
     bool abortIfServiceWorkersOnly();
 
     NODELETE bool shouldSendResourceLoadMessages() const;

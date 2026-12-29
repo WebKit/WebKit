@@ -404,6 +404,8 @@ void ResourceLoadStatisticsStore::setIsRunningTest(bool value)
 {
     assertIsCurrent(m_workQueue);
     m_parameters.isRunningTest = value;
+    if (value)
+        m_parameters.dataRecordsRemovalNavigationQuietPeriod = 0_s;
 }
 
 void ResourceLoadStatisticsStore::setShouldClassifyResourcesBeforeDataRecordsRemoval(bool value)
@@ -417,6 +419,12 @@ void ResourceLoadStatisticsStore::removeDataRecords(CompletionHandler<void()>&& 
     assertIsCurrent(m_workQueue);
 
     if (!shouldRemoveDataRecords()) {
+        completionHandler();
+        return;
+    }
+
+    if (shouldPostponeDataRecordsRemoval()) {
+        scheduleStatisticsProcessingRequestIfNecessary();
         completionHandler();
         return;
     }
@@ -459,6 +467,23 @@ void ResourceLoadStatisticsStore::removeDataRecords(CompletionHandler<void()>&& 
             });
         });
     });
+}
+
+bool ResourceLoadStatisticsStore::shouldPostponeDataRecordsRemoval()
+{
+    assertIsCurrent(m_workQueue);
+
+    auto now = MonotonicTime::now();
+    bool isNavigating = now - m_lastTopFrameNavigationTime < m_parameters.dataRecordsRemovalNavigationQuietPeriod;
+    bool hasReachedMaximumPostponement = m_dataRecordsRemovalPostponedSince && now - *m_dataRecordsRemovalPostponedSince >= m_parameters.maximumDataRecordsRemovalPostponement;
+    if (!isNavigating || hasReachedMaximumPostponement) {
+        m_dataRecordsRemovalPostponedSince = std::nullopt;
+        return false;
+    }
+
+    if (!m_dataRecordsRemovalPostponedSince)
+        m_dataRecordsRemovalPostponedSince = now;
+    return true;
 }
 
 void ResourceLoadStatisticsStore::processStatisticsAndDataRecords(CompletionHandler<void()>&& completionHandler)
@@ -606,6 +631,16 @@ void ResourceLoadStatisticsStore::setMinimumTimeBetweenDataRecordsRemoval(Second
     m_parameters.minimumTimeBetweenDataRecordsRemoval = seconds;
 }
 
+void ResourceLoadStatisticsStore::setDataRecordsRemovalPostponement(Seconds quietPeriod, Seconds maximumPostponement)
+{
+    assertIsCurrent(m_workQueue);
+    ASSERT(quietPeriod >= 0_s);
+    ASSERT(maximumPostponement >= 0_s);
+
+    m_parameters.dataRecordsRemovalNavigationQuietPeriod = quietPeriod;
+    m_parameters.maximumDataRecordsRemovalPostponement = maximumPostponement;
+}
+
 void ResourceLoadStatisticsStore::setGrandfatheringTime(Seconds seconds)
 {
     assertIsCurrent(m_workQueue);
@@ -727,6 +762,8 @@ void ResourceLoadStatisticsStore::resetParametersToDefaultValues()
     m_shortWindowOperatingDate = std::nullopt;
     m_longWindowOperatingDate = std::nullopt;
     m_lastTimeDataRecordsWereRemoved = { };
+    m_lastTopFrameNavigationTime = { };
+    m_dataRecordsRemovalPostponedSince = std::nullopt;
 }
 
 void ResourceLoadStatisticsStore::logTestingEvent(String&& event)
@@ -2109,6 +2146,13 @@ void ResourceLoadStatisticsStore::logFrameNavigation(const RegistrableDomain& ta
 
     if (statisticsWereUpdated)
         scheduleStatisticsProcessingRequestIfNecessary();
+}
+
+void ResourceLoadStatisticsStore::logTopFrameNavigationActivity()
+{
+    assertIsCurrent(m_workQueue);
+
+    m_lastTopFrameNavigationTime = MonotonicTime::now();
 }
 
 void ResourceLoadStatisticsStore::logCrossSiteLoadWithLinkDecoration(const NavigatedFromDomain& fromDomain, const NavigatedToDomain& toDomain, DidFilterKnownLinkDecoration didFilterKnownLinkDecoration)

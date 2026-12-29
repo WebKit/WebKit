@@ -1603,6 +1603,19 @@ void NetworkProcess::setMaxStatisticsEntries(PAL::SessionID sessionID, uint64_t 
     }
 }
 
+void NetworkProcess::setDataRecordsRemovalPostponement(PAL::SessionID sessionID, Seconds quietPeriod, Seconds maximumPostponement, CompletionHandler<void()>&& completionHandler)
+{
+    if (CheckedPtr session = networkSession(sessionID)) {
+        if (RefPtr resourceLoadStatistics = session->resourceLoadStatistics())
+            resourceLoadStatistics->setDataRecordsRemovalPostponement(quietPeriod, maximumPostponement, WTF::move(completionHandler));
+        else
+            completionHandler();
+    } else {
+        ASSERT_NOT_REACHED();
+        completionHandler();
+    }
+}
+
 void NetworkProcess::setMinimumTimeBetweenDataRecordsRemoval(PAL::SessionID sessionID, Seconds seconds, CompletionHandler<void()>&& completionHandler)
 {
     if (CheckedPtr session = networkSession(sessionID)) {
