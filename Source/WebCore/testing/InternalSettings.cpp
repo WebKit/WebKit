@@ -352,7 +352,7 @@ ExceptionOr<void> InternalSettings::setUserInterfaceDirectionPolicy(UserInterfac
 {
     if (!m_page)
         return Exception { ExceptionCode::InvalidAccessError };
-    settings().setUserInterfaceDirectionPolicy(policy);
+    protect(settings())->setUserInterfaceDirectionPolicy(policy);
     return { };
 }
 
@@ -360,7 +360,7 @@ ExceptionOr<void> InternalSettings::setSystemLayoutDirection(SystemLayoutDirecti
 {
     if (!m_page)
         return Exception { ExceptionCode::InvalidAccessError };
-    settings().setSystemLayoutDirection(direction);
+    protect(settings())->setSystemLayoutDirection(direction);
     return { };
 }
 

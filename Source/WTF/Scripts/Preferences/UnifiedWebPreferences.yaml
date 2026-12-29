@@ -6772,6 +6772,8 @@ SwitchControlEnabled:
 # FIXME: There is no custom binding implemented for WebKitLegacy.
 SystemLayoutDirection:
   type: uint32_t
+  webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   refinedType: WebCore::TextDirection
   status: embedder
   defaultValue: TextDirection::LTR
@@ -7351,6 +7353,8 @@ UserGesturePromisePropagationEnabled:
 # FIXME: There is no custom binding implemented for WebKitLegacy.
 UserInterfaceDirectionPolicy:
   type: uint32_t
+  webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
   refinedType: WebCore::UserInterfaceDirectionPolicy
   status: embedder
   defaultValue: UserInterfaceDirectionPolicy::Content

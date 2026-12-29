@@ -193,11 +193,11 @@ bool RenderLayerModelObject::shouldPlaceVerticalScrollbarOnLeft() const
 #if PLATFORM(IOS_FAMILY)
     return false;
 #else
-    switch (settings().userInterfaceDirectionPolicy()) {
+    switch (pageSettings().userInterfaceDirectionPolicy) {
     case UserInterfaceDirectionPolicy::Content:
         return style().shouldPlaceVerticalScrollbarOnLeft();
     case UserInterfaceDirectionPolicy::System:
-        return settings().systemLayoutDirection() == TextDirection::RTL;
+        return pageSettings().systemLayoutDirection == TextDirection::RTL;
     }
     ASSERT_NOT_REACHED();
     return style().shouldPlaceVerticalScrollbarOnLeft();
