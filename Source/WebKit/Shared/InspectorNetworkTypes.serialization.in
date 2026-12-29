@@ -68,6 +68,7 @@ enum class Inspector::InitiatorType : uint8_t {
     String parserURL;
     std::optional<int> parserLineNumber;
     std::optional<int> nodeId;
+    bool nodeIdIsFromFrameTarget;
 };
 
 [CustomHeader] struct Inspector::RequestExtras {

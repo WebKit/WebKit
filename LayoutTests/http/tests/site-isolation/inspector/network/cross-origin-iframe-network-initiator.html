@@ -133,11 +133,136 @@ function test() {
         }
     });
 
+    function awaitResourceWithURLContaining(substring) {
+        return new Promise((resolve) => {
+            let listener = WI.Frame.addEventListener(WI.Frame.Event.ResourceWasAdded, (event) => {
+                let resource = event.data.resource;
+                if (!resource.url.includes(substring))
+                    return;
+                WI.Frame.removeEventListener(WI.Frame.Event.ResourceWasAdded, listener);
+                resolve(resource);
+            });
+        });
+    }
+
+    async function testNodeInitiatorInFrameTarget({frameURLSubstring, imageId, imageQuery}) {
+        let frameTarget = await waitForFrameTargetForURLContaining(frameURLSubstring);
+        InspectorTest.assert(frameTarget instanceof WI.FrameTarget, "Frame target should exist.");
+        if (!frameTarget)
+            return;
+
+        // The backend only issues node ids for a document the frontend has requested.
+        while (!WI.domManager.frameTargetDocumentForTarget(frameTarget))
+            await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+
+        let resourcePromise = awaitResourceWithURLContaining(imageQuery);
+        await frameTarget.RuntimeAgent.evaluate.invoke({expression: `addImage("${imageId}", "${imageQuery}")`, objectGroup: "test"});
+        let resource = await resourcePromise;
+
+        InspectorTest.expectNotNull(resource.initiatorNode, "Resource should have an initiator node.");
+        if (!resource.initiatorNode)
+            return;
+
+        InspectorTest.expectEqual(resource.initiatorNode.nodeName(), "IMG", "Initiator node should be an image element.");
+        InspectorTest.expectEqual(resource.initiatorNode.getAttribute("id"), imageId, "Initiator node should be the image added to the frame.");
+        InspectorTest.expectEqual(resource.initiatorNode.owningTarget, frameTarget, "Initiator node should belong to the frame's frame target.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.CrossOriginIFrame.Node",
+        description: "An image loaded by an element in a cross-origin iframe should name that element, resolved in the iframe's frame target rather than in the page target.",
+        async test() {
+            await testNodeInitiatorInFrameTarget({frameURLSubstring: "iframe-with-initiators.html", imageId: "iframe-image", imageQuery: "cross-origin-iframe-node-initiator"});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.SameSiteFrameUnderCrossOriginIFrame.Node",
+        description: "An image loaded by an element in a frame that is same-site with the main frame, but nested in a cross-origin iframe, should name that element in its own frame target, since the page target's tree cannot reach it.",
+        async test() {
+            await testNodeInitiatorInFrameTarget({frameURLSubstring: "same-site-frame-under-cross-origin-iframe.html", imageId: "nested-image", imageQuery: "same-site-frame-under-cross-origin-iframe-node-initiator"});
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MemoryCache.Node",
+        description: "An image served from the memory cache should name the element of the load served from the cache, not the element of the load that filled the cache, which here is in another target's tree.",
+        async test() {
+            const imageQuery = "memory-cache-node-initiator";
+
+            // Fill the memory cache from the nested same-site frame, which shares the main frame's process.
+            let frameTarget = await waitForFrameTargetForURLContaining("same-site-frame-under-cross-origin-iframe.html");
+            InspectorTest.assert(frameTarget instanceof WI.FrameTarget, "Frame target should exist.");
+            if (!frameTarget)
+                return;
+            while (!WI.domManager.frameTargetDocumentForTarget(frameTarget))
+                await WI.domManager.awaitEvent(WI.DOMManager.Event.FrameDocumentAvailable);
+
+            let fillingResourcePromise = awaitResourceWithURLContaining(imageQuery);
+            await frameTarget.RuntimeAgent.evaluate.invoke({expression: `addImage("cache-filling-image", "${imageQuery}")`, objectGroup: "test"});
+            let fillingResource = await fillingResourcePromise;
+            if (!fillingResource.finished)
+                await fillingResource.awaitEvent(WI.Resource.Event.LoadingDidFinish);
+
+            // The backend only issues node ids for a document the frontend has requested.
+            await WI.domManager.requestDocument();
+
+            // Once a document uses a cached image, loading it again with a new fragment identifier is reported
+            // through InspectorInstrumentation::didLoadResourceFromMemoryCache().
+            let mainFrameResourcePromise = awaitResourceWithURLContaining(imageQuery);
+            InspectorTest.evaluateInPage(`addImage("main-frame-cache-user-image", "${imageQuery}")`);
+            await mainFrameResourcePromise;
+
+            let cachedResourcePromise = awaitResourceWithURLContaining(imageQuery + "#fragment");
+            InspectorTest.evaluateInPage(`addImage("main-frame-fragment-image", "${imageQuery}#fragment")`);
+            let cachedResource = await cachedResourcePromise;
+
+            InspectorTest.expectEqual(cachedResource.responseSource, WI.Resource.ResponseSource.MemoryCache, "Load should be served from the memory cache.");
+            InspectorTest.expectNotNull(cachedResource.initiatorNode, "Resource should have an initiator node.");
+            if (!cachedResource.initiatorNode)
+                return;
+
+            InspectorTest.expectEqual(cachedResource.initiatorNode.getAttribute("id"), "main-frame-fragment-image", "Initiator node should be the image whose load was served from the cache.");
+            InspectorTest.expectNull(cachedResource.initiatorNode.owningTarget, "Initiator node should belong to the page target's tree.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MainFrame.Node",
+        description: "An image loaded by an element in the main frame should name that element in the page target's tree.",
+        async test() {
+            // The backend only issues node ids for a document the frontend has requested.
+            await WI.domManager.requestDocument();
+
+            const imageQuery = "main-frame-node-initiator";
+            let resourcePromise = awaitResourceWithURLContaining(imageQuery);
+            InspectorTest.evaluateInPage(`addImage("main-frame-image", "${imageQuery}")`);
+            let resource = await resourcePromise;
+
+            InspectorTest.expectNotNull(resource.initiatorNode, "Resource should have an initiator node.");
+            if (!resource.initiatorNode)
+                return;
+
+            InspectorTest.expectEqual(resource.initiatorNode.nodeName(), "IMG", "Initiator node should be an image element.");
+            InspectorTest.expectEqual(resource.initiatorNode.getAttribute("id"), "main-frame-image", "Initiator node should be the image added to the main frame.");
+            // FIXME: <https://webkit.org/b/334198> Expect the main frame's frame target once the backend reports
+            // frame-scoped ids for nodes in the page's process.
+            InspectorTest.expectNull(resource.initiatorNode.owningTarget, "Initiator node should belong to the page target's tree.");
+        }
+    });
+
     suite.runTestCasesAndFinish();
 }
 
 function triggerMainFrameEvalFetch() {
     eval("fetch('resources/data.json?main-eval-initiated-' + Math.random()); //# sourceURL=main-eval-initiated-fetch.js");
+}
+
+function addImage(id, query) {
+    let image = document.createElement("img");
+    image.id = id;
+    image.src = "/inspector/network/resources/white.png?" + query;
+    document.body.appendChild(image);
 }
 
 function addParserStylesheetIFrame() {
@@ -148,6 +273,7 @@ function addParserStylesheetIFrame() {
 </script>
 
 <body onload="runTest()">
-<p>Test that Network initiator information (script stack traces and parser URLs) reaches the frontend for loads in a cross-origin iframe under Site Isolation.</p>
+<p>Test that Network initiator information (script stack traces, parser URLs, and initiator nodes) reaches the frontend for loads in a cross-origin iframe under Site Isolation.</p>
 <iframe src="http://localhost:8000/site-isolation/inspector/network/resources/iframe-with-initiators.html"></iframe>
+<iframe src="http://localhost:8000/site-isolation/inspector/network/resources/cross-origin-iframe-with-same-site-frame.html"></iframe>
 </body>

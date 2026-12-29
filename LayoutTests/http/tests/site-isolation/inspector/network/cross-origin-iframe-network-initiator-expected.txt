@@ -1,4 +1,4 @@
-Test that Network initiator information (script stack traces and parser URLs) reaches the frontend for loads in a cross-origin iframe under Site Isolation.
+Test that Network initiator information (script stack traces, parser URLs, and initiator nodes) reaches the frontend for loads in a cross-origin iframe under Site Isolation.
 
 
 
@@ -28,4 +28,28 @@ PASS: Async parent stack should name the function that scheduled the fetch.
 PASS: Should have found the parser-initiated stylesheet.
 PASS: A parser-initiated load should have no script stack.
 PASS: A parser initiator should resolve to a source code location.
+
+-- Running test case: SiteIsolation.Network.Initiator.CrossOriginIFrame.Node
+PASS: Resource should have an initiator node.
+PASS: Initiator node should be an image element.
+PASS: Initiator node should be the image added to the frame.
+PASS: Initiator node should belong to the frame's frame target.
+
+-- Running test case: SiteIsolation.Network.Initiator.SameSiteFrameUnderCrossOriginIFrame.Node
+PASS: Resource should have an initiator node.
+PASS: Initiator node should be an image element.
+PASS: Initiator node should be the image added to the frame.
+PASS: Initiator node should belong to the frame's frame target.
+
+-- Running test case: SiteIsolation.Network.Initiator.MemoryCache.Node
+PASS: Load should be served from the memory cache.
+PASS: Resource should have an initiator node.
+PASS: Initiator node should be the image whose load was served from the cache.
+PASS: Initiator node should belong to the page target's tree.
+
+-- Running test case: SiteIsolation.Network.Initiator.MainFrame.Node
+PASS: Resource should have an initiator node.
+PASS: Initiator node should be an image element.
+PASS: Initiator node should be the image added to the main frame.
+PASS: Initiator node should belong to the page target's tree.
 

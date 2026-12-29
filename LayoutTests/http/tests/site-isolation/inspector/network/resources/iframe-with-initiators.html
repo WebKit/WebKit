@@ -1,2 +1,10 @@
 <p>Cross-origin iframe whose fetch is started from a separate script file.</p>
 <script src="script-initiated-fetch.js"></script>
+<script>
+function addImage(id, query) {
+    let image = document.createElement("img");
+    image.id = id;
+    image.src = "/inspector/network/resources/white.png?" + query;
+    document.body.appendChild(image);
+}
+</script>
