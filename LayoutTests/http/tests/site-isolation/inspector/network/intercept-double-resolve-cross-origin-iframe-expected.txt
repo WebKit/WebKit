@@ -1,0 +1,29 @@
+Test that resolving a load Web Inspector paused in a cross-origin iframe's process a second time fails, because the first resolution released the load.
+
+
+== Running test suite: SiteIsolation.Network.InterceptDoubleResolve
+-- Running test case: SiteIsolation.Network.InterceptDoubleResolve.CrossOriginIFrameTargetExists
+PASS: Added target should be a FrameTarget, proving a separate-process OOPIF.
+PASS: Network should be enabled on the backend target.
+
+-- Running test case: SiteIsolation.Network.InterceptDoubleResolve.ContinueRequestTwice
+PASS: Fetch should not complete while its load is paused.
+PASS: The first Network.interceptContinue of the paused request should succeed.
+PASS: Status should be the original one.
+PASS: Content should be the original one.
+PASS: A second Network.interceptContinue of the same request should fail.
+
+-- Running test case: SiteIsolation.Network.InterceptDoubleResolve.ContinueResponseTwice
+PASS: Fetch should not complete while its load is paused.
+PASS: The first Network.interceptContinue of the paused response should succeed.
+PASS: Status should be the original one.
+PASS: Content should be the original one.
+PASS: A second Network.interceptContinue of the same response should fail.
+
+-- Running test case: SiteIsolation.Network.InterceptDoubleResolve.FulfillThenWithRequest
+PASS: Fetch should not complete while its load is paused.
+PASS: Network.interceptRequestWithResponse of the paused request should succeed.
+PASS: Status should be the fulfilled one.
+PASS: Content should be the fulfilled one.
+PASS: Network.interceptWithRequest after the request was fulfilled should fail.
+

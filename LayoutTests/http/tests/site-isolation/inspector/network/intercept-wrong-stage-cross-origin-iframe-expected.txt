@@ -1,0 +1,25 @@
+Test that resolving a load Web Inspector paused in a cross-origin iframe's process at the wrong stage fails and leaves the load paused, so the command for the right stage still resumes it.
+
+
+== Running test suite: SiteIsolation.Network.InterceptWrongStage
+-- Running test case: SiteIsolation.Network.InterceptWrongStage.CrossOriginIFrameTargetExists
+PASS: Added target should be a FrameTarget, proving a separate-process OOPIF.
+PASS: Network should be enabled on the backend target.
+
+-- Running test case: SiteIsolation.Network.InterceptWrongStage.RequestPausedResolvedAsResponse
+PASS: Fetch should not complete while its load is paused.
+PASS: Network.interceptContinue at the response stage of a paused request should fail.
+PASS: Network.interceptWithResponse of a paused request should fail.
+PASS: Network.interceptContinue at the request stage should still resume the paused request.
+PASS: Status should be the original one.
+PASS: Content should be the original one.
+
+-- Running test case: SiteIsolation.Network.InterceptWrongStage.ResponsePausedResolvedAsRequest
+PASS: Fetch should not complete while its load is paused.
+PASS: Network.interceptContinue at the request stage of a paused response should fail.
+PASS: Network.interceptWithRequest of a paused response should fail.
+PASS: Network.interceptRequestWithResponse of a paused response should fail.
+PASS: Network.interceptContinue at the response stage should still resume the paused response.
+PASS: Status should be the original one.
+PASS: Content should be the original one.
+
