@@ -69,9 +69,12 @@ template<typename T>
 TextStream& operator<<(TextStream& ts, ValueOrUnstreamableMessage<T> item)
 {
     if constexpr (WTF::supports_text_stream_insertion<T>::value) {
-        if constexpr (is_pointer_wrapper<T>::value)
-            ts << ValueOrNull(item.value.get());
-        else
+        if constexpr (is_pointer_wrapper<T>::value) {
+            if constexpr (requires { ts << item.value; })
+                ts << item.value;
+            else
+                ts << ValueOrNull(item.value.get());
+        } else
             ts << item.value;
     } else
         ts << "(unstreamable)"_s;

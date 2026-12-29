@@ -1765,7 +1765,7 @@ bool KeyframeEffect::isRunningOrAboutToRunAcceleratedTransformRelatedAnimation()
 
 void KeyframeEffect::invalidate()
 {
-    LOG_WITH_STREAM(Animations, stream << "KeyframeEffect::invalidate on element " << ValueOrNull(m_target.get()));
+    LOG_WITH_STREAM(Animations, stream << "KeyframeEffect::invalidate on element " << m_target);
     invalidateElement(targetStyleable());
 }
 

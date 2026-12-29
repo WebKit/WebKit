@@ -116,7 +116,7 @@ ImageBuffer* FilterImage::filterResultImageBuffer(const Filter& filter)
     if (task)
         [task waitUntilCompletedAndReturnError:nil];
 
-    LOG_WITH_STREAM(Filters, stream << "FilterImage::filterResultImageBuffer - output rect " << m_absoluteImageRect << " result " << ValueOrNull(m_imageBuffer.get()));
+    LOG_WITH_STREAM(Filters, stream << "FilterImage::filterResultImageBuffer - output rect " << m_absoluteImageRect << " result " << m_imageBuffer);
     return m_imageBuffer.get();
 
     END_BLOCK_OBJC_EXCEPTIONS
