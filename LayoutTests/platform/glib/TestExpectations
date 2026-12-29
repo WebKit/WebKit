@@ -1072,7 +1072,6 @@ accessibility/aria-expanded-links.html [ Skip ]
 # Timing out since added in https://bugs.webkit.org/show_bug.cgi?id=249283.
 accessibility/progress-element-value-changes.html [ Skip ]
 
-accessibility/svg-font-face.html [ Skip ]
 accessibility/aria-labelledby-on-password-input.html [ Failure ]
 accessibility/aria-labelledby-text.html [ Skip ]
 
