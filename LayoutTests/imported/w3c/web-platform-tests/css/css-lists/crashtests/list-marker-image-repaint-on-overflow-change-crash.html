@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Lists: list marker image repaint when overflow changes on layerless boxes</title>
+<link rel="help" href="https://drafts.csswg.org/css-lists-3/">
+<style>
+li {
+    list-style: url(data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7) outside;
+}
+</style>
+<ul>
+    <li class="target" data-overflow="hidden"></li>
+    <li class="target" data-overflow="scroll"></li>
+    <li class="target" data-overflow="clip"></li>
+</ul>
+<svg width="100" height="100">
+    <defs>
+        <foreignObject width="100" height="100">
+            <ul xmlns="http://www.w3.org/1999/xhtml">
+                <li class="target" data-overflow="hidden"></li>
+                <li class="target" data-overflow="scroll"></li>
+                <li class="target" data-overflow="clip"></li>
+            </ul>
+        </foreignObject>
+    </defs>
+</svg>
+<script>
+onload = () => {
+    document.body.offsetHeight;
+    const markerImage = document.styleSheets[0].cssRules[0].style.listStyleImage;
+    for (const item of document.querySelectorAll(".target")) {
+        item.style.overflow = item.dataset.overflow;
+        item.style.borderImageSource = markerImage;
+    }
+    document.body.offsetHeight;
+};
+</script>
