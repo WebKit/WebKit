@@ -133,30 +133,37 @@ PAS_CREATE_MIN_HEAP(
 
 /* The globals are exposed to make testing and debugging easier. */
 
-PAS_API extern bool pas_large_sharing_pool_enabled;
+struct pas_large_sharing_pool;
+typedef struct pas_large_sharing_pool pas_large_sharing_pool;
 
-/* This contains a node for every possible VA page. By default, it assumes that memory is
-   allocated and committed. This has two natural implications:
-   
-   1) It means that we keep our dirty paws off memory we were never told about, since we
-      naturally keep our dirty paws off allocated memory.
-   
-   2) We correctly assume that newly reserved memory is also committed. That happens to be
-      true since we reserve memory in a way that causes the OS to give us memory that is
-      also committed (at least by our definition of committing). */
-PAS_API extern pas_red_black_tree pas_large_sharing_tree;
+struct pas_large_sharing_pool {
+    bool enabled;
 
-PAS_API extern pas_red_black_tree_jettisoned_nodes pas_large_sharing_tree_jettisoned_nodes;
+    /* This contains a node for every possible VA page. By default, it assumes that memory is
+       allocated and committed. This has two natural implications:
 
-/* This min_heap contains nodes the are committed and totally free. */
-PAS_API extern pas_large_sharing_min_heap pas_large_sharing_min_heap_instance;
+       1) It means that we keep our dirty paws off memory we were never told about, since we
+          naturally keep our dirty paws off allocated memory.
 
-PAS_API extern pas_page_sharing_participant_payload_with_use_epoch pas_large_sharing_participant_payload;
+       2) We correctly assume that newly reserved memory is also committed. That happens to be
+          true since we reserve memory in a way that causes the OS to give us memory that is
+          also committed (at least by our definition of committing). */
+    pas_red_black_tree tree;
 
-PAS_API extern bool pas_large_sharing_pool_aggressive_asserts;
-PAS_API extern bool pas_large_sharing_pool_validate_each_splat;
+    pas_red_black_tree_jettisoned_nodes tree_jettisoned_nodes;
 
-PAS_API extern pas_large_sharing_pool_epoch_update_mode pas_large_sharing_pool_epoch_update_mode_setting;
+    /* This min_heap contains nodes the are committed and totally free. */
+    pas_large_sharing_min_heap min_heap;
+
+    pas_page_sharing_participant_payload_with_use_epoch participant_payload;
+
+    bool aggressive_asserts;
+    bool validate_each_splat;
+
+    pas_large_sharing_pool_epoch_update_mode epoch_update_mode_setting;
+};
+
+PAS_API extern pas_large_sharing_pool pas_large_sharing_pool_instance;
 
 /* Registers the range as free in the tracker and bumps the epoch. The range MUST be
    page-aligned at both ends - the splat needs to carve it into whole-page nodes, and the

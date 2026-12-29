@@ -186,7 +186,7 @@ Environment::Environment(const LockHolder&)
     if (statusReporter) {
         unsigned enabled;
         if (sscanf(statusReporter, "%u", &enabled) == 1)
-            pas_status_reporter_enabled = enabled;
+            pas_status_reporter_instance.enabled = enabled;
     }
 #endif
     BASSERT(!m_shouldBmallocAllocateThroughSystemHeap || m_isSystemHeapEnabled);

@@ -31,18 +31,29 @@
 
 PAS_BEGIN_EXTERN_C;
 
-PAS_API extern size_t pas_compact_heap_reservation_size;
-PAS_API extern size_t pas_compact_heap_reservation_guard_size;
-PAS_API extern uintptr_t pas_compact_heap_reservation_base;
-PAS_API extern size_t pas_compact_heap_reservation_available_size;
-PAS_API extern size_t pas_compact_heap_reservation_bump;
-PAS_API extern size_t pas_compact_heap_reservation_top_bump;
+struct pas_compact_heap_reservation;
+typedef struct pas_compact_heap_reservation pas_compact_heap_reservation;
+
+struct pas_compact_heap_reservation {
+    size_t size;
+    size_t guard_size;
+    uintptr_t base;
+    size_t available_size;
+    size_t bump;
+    size_t top_bump;
+#if PAS_PLATFORM(PLAYSTATION)
+    uintptr_t committed;
+    uintptr_t top_committed;
+#endif
+};
+
+PAS_API extern pas_compact_heap_reservation pas_compact_heap_reservation_instance;
 
 /* The reservation is allocated from two fronts. Allocations that are at least
    PAS_OVERALIGNED_COMPACT_PTR_ALIGN-aligned come from the top, growing down; everything else comes
-   from the bottom, growing up (tracked by pas_compact_heap_reservation_bump). This keeps the bottom
-   front within reach of PAS_DEFINE_COMPACT_PTR, while PAS_DEFINE_OVERALIGNED_COMPACT_PTR can reach
-   either front. Both bumps are offsets from pas_compact_heap_reservation_base. */
+   from the bottom, growing up (tracked by bump). This keeps the bottom front within reach of
+   PAS_DEFINE_COMPACT_PTR, while PAS_DEFINE_OVERALIGNED_COMPACT_PTR can reach either front. Both
+   bumps (bump and top_bump in pas_compact_heap_reservation_instance) are offsets from base. */
 static inline bool pas_compact_heap_reservation_is_overaligned(size_t alignment)
 {
     return alignment >= PAS_OVERALIGNED_COMPACT_PTR_ALIGN;

@@ -32,29 +32,31 @@
 #include "pas_log.h"
 #include "pas_monotonic_time.h"
 
-uint64_t pas_current_epoch;
-bool pas_epoch_is_counter = false;
+pas_epoch_data pas_epoch_data_instance = {
+    .is_counter = false,
+    .current_epoch = 0,
+    .is_first_get = true,
+};
 
 uint64_t pas_get_epoch(void)
 {
     static const bool verbose = false;
-    static bool first = true;
     
     uint64_t result;
     
-    if (pas_epoch_is_counter) {
+    if (pas_epoch_data_instance.is_counter) {
         /* This is just for testing. */
-        result = ++pas_current_epoch;
+        result = ++pas_epoch_data_instance.current_epoch;
     } else
         result = pas_get_current_monotonic_time_nanoseconds();
 
     PAS_ASSERT(result >= PAS_EPOCH_MIN);
     PAS_ASSERT(result <= PAS_EPOCH_MAX);
 
-    if (first) {
+    if (pas_epoch_data_instance.is_first_get) {
         if (verbose)
             pas_log("first epoch = %llu\n", (unsigned long long)result);
-        first = false;
+        pas_epoch_data_instance.is_first_get = false;
     }
 
     return result;

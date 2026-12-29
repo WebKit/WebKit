@@ -54,30 +54,17 @@ size_t backtrace(void** buffer, size_t size)
 }
 #endif
 
-static size_t free_wasted_mem  = PAS_PGM_MAX_WASTED_MEMORY;
-static size_t free_virtual_mem = PAS_PGM_MAX_VIRTUAL_MEMORY;
-static pas_ptr_hash_map_entry pgm_metadata_vector[MAX_PGM_DEALLOCATED_METADATA_ENTRIES];
-static size_t pgm_metadata_index = 0;
-
-uint16_t pas_probabilistic_guard_malloc_random;
-uint16_t pas_probabilistic_guard_malloc_counter = 0;
-
-bool pas_probabilistic_guard_malloc_can_use = false;
-bool pas_probabilistic_guard_malloc_is_initialized = false;
-
-/*
- * Flag to indicate if PGM has enabled at all for this process,
- * even if it been subsequently disabled, or no guarded allocations have been made
-*/
-bool pas_probabilistic_guard_malloc_has_been_used = false;
-
-/*
- * the hash map is used to keep track of all pgm allocations
- * key   : user's starting memory address
- * value : metadata for tracking that allocation (pas_pgm_storage)
- */
-pas_ptr_hash_map pas_pgm_hash_map = PAS_HASHTABLE_INITIALIZER;
-pas_ptr_hash_map_in_flux_stash pas_pgm_hash_map_in_flux_stash;
+pas_probabilistic_guard_malloc_data pas_probabilistic_guard_malloc_data_instance = {
+    .can_use = false,
+    .is_initialized = false,
+    .has_been_used = false,
+    .random = 0,
+    .counter = 0,
+    .free_wasted_mem = PAS_PGM_MAX_WASTED_MEMORY,
+    .free_virtual_mem = PAS_PGM_MAX_VIRTUAL_MEMORY,
+    .metadata_index = 0,
+    .hash_map = PAS_HASHTABLE_INITIALIZER,
+};
 
 static void pas_probabilistic_guard_malloc_debug_info(const void* key, const pas_pgm_storage* value, const char* operation);
 
@@ -141,10 +128,10 @@ pas_allocation_result pas_probabilistic_guard_malloc_allocate(pas_large_heap* la
      * | lower guard page | | user alloc pages | | upper guard page |
      * *------------------* *------------------* *------------------*
      */
-    if (mem_to_waste > free_wasted_mem)
+    if (mem_to_waste > pas_probabilistic_guard_malloc_data_instance.free_wasted_mem)
         return result;
 
-    if (mem_to_alloc > free_virtual_mem)
+    if (mem_to_alloc > pas_probabilistic_guard_malloc_data_instance.free_virtual_mem)
         return result;
 
     result = pas_large_heap_try_allocate_and_forget(large_heap, mem_to_alloc, page_size, heap_config, transaction);
@@ -231,14 +218,14 @@ pas_allocation_result pas_probabilistic_guard_malloc_allocate(pas_large_heap* la
     value->large_heap                   = large_heap;
     value->right_align                  = right_align;
 
-    pas_ptr_hash_map_add_result add_result = pas_ptr_hash_map_add(&pas_pgm_hash_map, (void*)key, NULL, &pas_large_utility_free_heap_allocation_config);
+    pas_ptr_hash_map_add_result add_result = pas_ptr_hash_map_add(&pas_probabilistic_guard_malloc_data_instance.hash_map, (void*)key, NULL, &pas_large_utility_free_heap_allocation_config);
     PAS_ASSERT(add_result.is_new_entry);
 
     add_result.entry->key = (void*)key;
     add_result.entry->value = value;
 
-    free_wasted_mem  -= mem_to_waste;
-    free_virtual_mem -= mem_to_alloc;
+    pas_probabilistic_guard_malloc_data_instance.free_wasted_mem  -= mem_to_waste;
+    pas_probabilistic_guard_malloc_data_instance.free_virtual_mem -= mem_to_alloc;
 
     if (verbose)
         pas_probabilistic_guard_malloc_debug_info((void*)key, value, "Allocating memory");
@@ -246,8 +233,8 @@ pas_allocation_result pas_probabilistic_guard_malloc_allocate(pas_large_heap* la
     result.begin = (uintptr_t)key;
 
     /* 3 pages are the minimum required for PGM */
-    if (free_virtual_mem < 3 * page_size)
-        pas_probabilistic_guard_malloc_can_use = false;
+    if (pas_probabilistic_guard_malloc_data_instance.free_virtual_mem < 3 * page_size)
+        pas_probabilistic_guard_malloc_data_instance.can_use = false;
 
     return result;
 }
@@ -264,7 +251,7 @@ void pas_probabilistic_guard_malloc_deallocate(void* mem)
     PAS_PROFILE(PGM_DEALLOCATE, key);
     PAS_MTE_CLEAR(key);
 
-    pas_ptr_hash_map_entry* entry = pas_ptr_hash_map_find(&pas_pgm_hash_map, (void*)key);
+    pas_ptr_hash_map_entry* entry = pas_ptr_hash_map_find(&pas_probabilistic_guard_malloc_data_instance.hash_map, (void*)key);
     if (!entry || !entry->value)
         return;
 
@@ -307,30 +294,30 @@ void pas_probabilistic_guard_malloc_deallocate(void* mem)
     PAS_ASSERT(!madvise_res);
 #endif
 
-    free_wasted_mem  += value->mem_to_waste;
-    free_virtual_mem += value->size_of_allocated_pages;
+    pas_probabilistic_guard_malloc_data_instance.free_wasted_mem  += value->mem_to_waste;
+    pas_probabilistic_guard_malloc_data_instance.free_virtual_mem += value->size_of_allocated_pages;
 
     /*
      * Mark the physical memory status free and check if the max entries reached.
      * If so deallocate the space for metadata as well
      */
     value->free_status = true;
-    pas_ptr_hash_map_entry* old_entry = &pgm_metadata_vector[pgm_metadata_index];
+    pas_ptr_hash_map_entry* old_entry = &pas_probabilistic_guard_malloc_data_instance.metadata_vector[pas_probabilistic_guard_malloc_data_instance.metadata_index];
     if (old_entry->key) {
         pas_pgm_storage* old_pas_pgm_storage = (pas_pgm_storage*)(old_entry->value);
         pas_utility_heap_deallocate((void*)old_pas_pgm_storage->alloc_backtrace);
         pas_utility_heap_deallocate((void*)old_pas_pgm_storage->dealloc_backtrace);
         pas_utility_heap_deallocate((void*)old_pas_pgm_storage);
-        bool removed = pas_ptr_hash_map_remove(&pas_pgm_hash_map, (void*)old_entry->key, NULL, &pas_large_utility_free_heap_allocation_config);
+        bool removed = pas_ptr_hash_map_remove(&pas_probabilistic_guard_malloc_data_instance.hash_map, (void*)old_entry->key, NULL, &pas_large_utility_free_heap_allocation_config);
         PAS_ASSERT(removed);
     }
-    pgm_metadata_vector[pgm_metadata_index] = *entry;
-    pgm_metadata_index = (pgm_metadata_index + 1) % MAX_PGM_DEALLOCATED_METADATA_ENTRIES;
+    pas_probabilistic_guard_malloc_data_instance.metadata_vector[pas_probabilistic_guard_malloc_data_instance.metadata_index] = *entry;
+    pas_probabilistic_guard_malloc_data_instance.metadata_index = (pas_probabilistic_guard_malloc_data_instance.metadata_index + 1) % MAX_PGM_DEALLOCATED_METADATA_ENTRIES;
 
     if (verbose)
         pas_probabilistic_guard_malloc_debug_info((void*)key, value, "Deallocating Memory");
 
-    pas_probabilistic_guard_malloc_can_use = true;
+    pas_probabilistic_guard_malloc_data_instance.can_use = true;
 }
 
 bool pas_probabilistic_guard_malloc_check_exists(uintptr_t mem)
@@ -341,7 +328,7 @@ bool pas_probabilistic_guard_malloc_check_exists(uintptr_t mem)
     if (verbose)
         pas_log("Checking if is PGM entry\n");
 
-    pas_ptr_hash_map_entry* entry = pas_ptr_hash_map_find(&pas_pgm_hash_map, (void*)mem);
+    pas_ptr_hash_map_entry* entry = pas_ptr_hash_map_find(&pas_probabilistic_guard_malloc_data_instance.hash_map, (void*)mem);
     return (entry && entry->value);
 }
 
@@ -355,7 +342,7 @@ pas_large_map_entry pas_probabilistic_guard_malloc_return_as_large_map_entry(uin
     if (verbose)
         pas_log("Grabbing PGM allocated size\n");
 
-    pas_ptr_hash_map_entry* entry = pas_ptr_hash_map_find(&pas_pgm_hash_map, (void*)mem);
+    pas_ptr_hash_map_entry* entry = pas_ptr_hash_map_find(&pas_probabilistic_guard_malloc_data_instance.hash_map, (void*)mem);
     if (entry && entry->value) {
         pas_pgm_storage* entry_val = (pas_pgm_storage*)entry->value;
         ret.begin = mem;
@@ -374,18 +361,18 @@ pas_large_map_entry pas_probabilistic_guard_malloc_return_as_large_map_entry(uin
 size_t pas_probabilistic_guard_malloc_get_free_virtual_memory(void)
 {
     pas_heap_lock_assert_held();
-    return free_virtual_mem;
+    return pas_probabilistic_guard_malloc_data_instance.free_virtual_mem;
 }
 
 size_t pas_probabilistic_guard_malloc_get_free_wasted_memory(void)
 {
     pas_heap_lock_assert_held();
-    return free_wasted_mem;
+    return pas_probabilistic_guard_malloc_data_instance.free_wasted_mem;
 }
 
 pas_ptr_hash_map_entry* pas_probabilistic_guard_malloc_get_metadata_array(void)
 {
-    return pgm_metadata_vector;
+    return pas_probabilistic_guard_malloc_data_instance.metadata_vector;
 }
 
 
@@ -411,10 +398,10 @@ pas_ptr_hash_map_entry* pas_probabilistic_guard_malloc_get_metadata_array(void)
  */
 void pas_probabilistic_guard_malloc_initialize_pgm(void)
 {
-    if (!pas_probabilistic_guard_malloc_is_initialized) {
-        pas_probabilistic_guard_malloc_is_initialized = true;
-        pas_probabilistic_guard_malloc_can_use = false;
-        pas_probabilistic_guard_malloc_has_been_used = true;
+    if (!pas_probabilistic_guard_malloc_data_instance.is_initialized) {
+        pas_probabilistic_guard_malloc_data_instance.is_initialized = true;
+        pas_probabilistic_guard_malloc_data_instance.can_use = false;
+        pas_probabilistic_guard_malloc_data_instance.has_been_used = true;
     }
 }
 
@@ -423,12 +410,12 @@ void pas_probabilistic_guard_malloc_initialize_pgm(void)
  */
 void pas_probabilistic_guard_malloc_initialize_pgm_as_enabled(uint16_t pgm_random_rate)
 {
-    pas_probabilistic_guard_malloc_is_initialized = true;
-    pas_probabilistic_guard_malloc_can_use = true;
-    pas_probabilistic_guard_malloc_has_been_used = true;
-    pas_probabilistic_guard_malloc_random = pgm_random_rate;
-    pas_probabilistic_guard_malloc_counter = 0;
-    memset(pgm_metadata_vector, 0, sizeof(pgm_metadata_vector));
+    pas_probabilistic_guard_malloc_data_instance.is_initialized = true;
+    pas_probabilistic_guard_malloc_data_instance.can_use = true;
+    pas_probabilistic_guard_malloc_data_instance.has_been_used = true;
+    pas_probabilistic_guard_malloc_data_instance.random = pgm_random_rate;
+    pas_probabilistic_guard_malloc_data_instance.counter = 0;
+    memset(pas_probabilistic_guard_malloc_data_instance.metadata_vector, 0, sizeof(pas_probabilistic_guard_malloc_data_instance.metadata_vector));
 }
 
 void pas_probabilistic_guard_malloc_debug_info(const void* key, const pas_pgm_storage* value, const char* operation)
@@ -457,8 +444,8 @@ void pas_probabilistic_guard_malloc_debug_info(const void* key, const pas_pgm_st
         " Memory Address for User   : %p  \n"
         "******************************************************\n\n\n",
         operation,
-        free_wasted_mem,
-        free_virtual_mem,
+        pas_probabilistic_guard_malloc_data_instance.free_wasted_mem,
+        pas_probabilistic_guard_malloc_data_instance.free_virtual_mem,
         value->allocation_size_requested,
         value->page_size,
         value->mem_to_waste,

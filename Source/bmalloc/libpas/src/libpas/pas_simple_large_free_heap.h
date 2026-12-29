@@ -47,6 +47,20 @@ struct pas_simple_large_free_heap {
     size_t num_mapped_bytes;
 };
 
+/* Counts of how hard merging and first-fit searches work, across all simple large free heaps. For
+   debugging. */
+struct pas_simple_large_free_heap_stats;
+typedef struct pas_simple_large_free_heap_stats pas_simple_large_free_heap_stats;
+
+struct pas_simple_large_free_heap_stats {
+    uint64_t num_merge_calls;
+    uint64_t num_merge_nodes_considered;
+    uint64_t num_find_first_calls;
+    uint64_t num_find_first_nodes_considered;
+};
+
+PAS_API extern pas_simple_large_free_heap_stats pas_simple_large_free_heap_stats_instance;
+
 /* Note that all of these functions have to be called with the heap lock held. */
 
 #define PAS_SIMPLE_LARGE_FREE_HEAP_INITIALIZER { \

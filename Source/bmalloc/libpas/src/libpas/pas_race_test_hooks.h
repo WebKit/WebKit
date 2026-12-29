@@ -62,16 +62,23 @@ typedef struct pas_lock pas_lock;
 typedef void (*pas_race_test_hook_callback)(pas_race_test_hook_kind kind);
 typedef void (*pas_race_test_lock_callback)(pas_lock* lock);
 
-PAS_API extern pas_race_test_hook_callback pas_race_test_hook_callback_instance;
-PAS_API extern pas_race_test_lock_callback pas_race_test_will_lock_callback;
-PAS_API extern pas_race_test_lock_callback pas_race_test_did_lock_callback;
-PAS_API extern pas_race_test_lock_callback pas_race_test_did_try_lock_callback;
-PAS_API extern pas_race_test_lock_callback pas_race_test_will_unlock_callback;
+struct pas_race_test_hooks;
+typedef struct pas_race_test_hooks pas_race_test_hooks;
+
+struct pas_race_test_hooks {
+    pas_race_test_hook_callback hook;
+    pas_race_test_lock_callback will_lock;
+    pas_race_test_lock_callback did_lock;
+    pas_race_test_lock_callback did_try_lock;
+    pas_race_test_lock_callback will_unlock;
+};
+
+PAS_API extern pas_race_test_hooks pas_race_test_hooks_instance;
 
 static inline void pas_race_test_hook(pas_race_test_hook_kind kind)
 {
     pas_race_test_hook_callback callback;
-    callback = pas_race_test_hook_callback_instance;
+    callback = pas_race_test_hooks_instance.hook;
     if (callback)
         callback(kind);
 }
@@ -79,7 +86,7 @@ static inline void pas_race_test_hook(pas_race_test_hook_kind kind)
 static inline void pas_race_test_will_lock(pas_lock* lock)
 {
     pas_race_test_lock_callback callback;
-    callback = pas_race_test_will_lock_callback;
+    callback = pas_race_test_hooks_instance.will_lock;
     if (callback)
         callback(lock);
 }
@@ -87,7 +94,7 @@ static inline void pas_race_test_will_lock(pas_lock* lock)
 static inline void pas_race_test_did_lock(pas_lock* lock)
 {
     pas_race_test_lock_callback callback;
-    callback = pas_race_test_did_lock_callback;
+    callback = pas_race_test_hooks_instance.did_lock;
     if (callback)
         callback(lock);
 }
@@ -95,7 +102,7 @@ static inline void pas_race_test_did_lock(pas_lock* lock)
 static inline void pas_race_test_did_try_lock(pas_lock* lock)
 {
     pas_race_test_lock_callback callback;
-    callback = pas_race_test_did_try_lock_callback;
+    callback = pas_race_test_hooks_instance.did_try_lock;
     if (callback)
         callback(lock);
 }
@@ -103,7 +110,7 @@ static inline void pas_race_test_did_try_lock(pas_lock* lock)
 static inline void pas_race_test_will_unlock(pas_lock* lock)
 {
     pas_race_test_lock_callback callback;
-    callback = pas_race_test_will_unlock_callback;
+    callback = pas_race_test_hooks_instance.will_unlock;
     if (callback)
         callback(lock);
 }

@@ -175,7 +175,7 @@ public:
         : TestScope(
             "install-bitfit-race-hook",
             [] () {
-                pas_race_test_hook_callback_instance = hookCallbackAdapter;
+                pas_race_test_hooks_instance.hook = hookCallbackAdapter;
             })
     {
     }

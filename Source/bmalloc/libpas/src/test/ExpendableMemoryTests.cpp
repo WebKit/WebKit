@@ -52,9 +52,9 @@ void testPayloadImpl(pas_heap_ref& heap, bool firstRun)
 
     if (firstRun) {
         // Check that so far, we don't need any expendable memories.
-        CHECK(!pas_compact_expendable_memory_header.header.size);
-        CHECK(!pas_compact_expendable_memory_header.header.bump);
-        CHECK(!pas_compact_expendable_memory_payload);
+        CHECK(!pas_compact_expendable_memory_instance.header.header.size);
+        CHECK(!pas_compact_expendable_memory_instance.header.header.bump);
+        CHECK(!pas_compact_expendable_memory_instance.payload);
         CHECK(!pas_large_expendable_memory_head);
     }
 
@@ -79,9 +79,9 @@ void testPayloadImpl(pas_heap_ref& heap, bool firstRun)
     CHECK_EQUAL(bmalloc_get_allocation_size(largestArray), 100000);
 
     // Check that the test indeed created expendable memories.
-    CHECK(pas_compact_expendable_memory_header.header.size);
-    CHECK(pas_compact_expendable_memory_header.header.bump);
-    CHECK(pas_compact_expendable_memory_payload);
+    CHECK(pas_compact_expendable_memory_instance.header.header.size);
+    CHECK(pas_compact_expendable_memory_instance.header.header.bump);
+    CHECK(pas_compact_expendable_memory_instance.payload);
     CHECK(pas_large_expendable_memory_head);
     CHECK(pas_large_expendable_memory_head->header.size);
     CHECK(pas_large_expendable_memory_head->header.bump);
@@ -96,7 +96,7 @@ template<typename Func>
 void forEachExpendableMemory(const Func& func)
 {
     pas_heap_lock_lock();
-    func(pas_compact_expendable_memory_header.header, pas_compact_expendable_memory_payload);
+    func(pas_compact_expendable_memory_instance.header.header, pas_compact_expendable_memory_instance.payload);
     for (pas_large_expendable_memory* largeMemory = pas_large_expendable_memory_head;
          largeMemory;
          largeMemory = largeMemory->next)
@@ -170,11 +170,11 @@ void scavengerWillShutDown()
 void testScavengerExpendsExpendableMemory()
 {
     // Make the scavenger very fast so that this test does not run for too long.
-    pas_scavenger_deep_sleep_timeout_in_milliseconds = 1;
-    pas_scavenger_period_in_milliseconds = 1;
+    pas_scavenger_instance.deep_sleep_timeout_in_milliseconds = 1;
+    pas_scavenger_instance.period_in_milliseconds = 1;
 
     scavengerIsDone = false;
-    pas_scavenger_will_shut_down_callback = scavengerWillShutDown;
+    pas_scavenger_instance.will_shut_down_callback = scavengerWillShutDown;
 
     testPayloadImpl();
 

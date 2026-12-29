@@ -33,31 +33,29 @@
 #include "pas_local_allocator_inlines.h"
 #include "pas_utility_heap_config.h"
 
-pas_utility_heap_support pas_utility_heap_support_instance = PAS_UTILITY_HEAP_SUPPORT_INITIALIZER;
-
-pas_heap_runtime_config pas_utility_heap_runtime_config = {
-    .lookup_kind = pas_segregated_heap_lookup_primitive,
-    .sharing_mode = pas_share_pages,
-    .statically_allocated = true,
-    .is_part_of_heap = false,
-    .directory_size_bound_for_baseline_allocators = PAS_UTILITY_BOUND_FOR_BASELINE_ALLOCATORS,
-    .directory_size_bound_for_no_view_cache = PAS_UTILITY_BOUND_FOR_NO_VIEW_CACHE,
-    .max_segregated_object_size = PAS_UTILITY_MAX_SEGREGATED_OBJECT_SIZE,
-    .max_bitfit_object_size = PAS_UTILITY_MAX_BITFIT_OBJECT_SIZE,
-    .view_cache_capacity_for_object_size = pas_heap_runtime_config_zero_view_cache_capacity
+pas_utility_heap pas_utility_heap_instance = {
+    .support = PAS_UTILITY_HEAP_SUPPORT_INITIALIZER,
+    .runtime_config = {
+        .lookup_kind = pas_segregated_heap_lookup_primitive,
+        .sharing_mode = pas_share_pages,
+        .statically_allocated = true,
+        .is_part_of_heap = false,
+        .directory_size_bound_for_baseline_allocators = PAS_UTILITY_BOUND_FOR_BASELINE_ALLOCATORS,
+        .directory_size_bound_for_no_view_cache = PAS_UTILITY_BOUND_FOR_NO_VIEW_CACHE,
+        .max_segregated_object_size = PAS_UTILITY_MAX_SEGREGATED_OBJECT_SIZE,
+        .max_bitfit_object_size = PAS_UTILITY_MAX_BITFIT_OBJECT_SIZE,
+        .view_cache_capacity_for_object_size = pas_heap_runtime_config_zero_view_cache_capacity
+    },
+    .segregated_heap = {
+        .runtime_config = &pas_utility_heap_instance.runtime_config,
+        .parent_heap = NULL,
+        .basic_size_directory_and_head = PAS_COMPACT_ATOMIC_PTR_INITIALIZER,
+        .index_to_small_size_directory = pas_utility_heap_instance.support.index_to_size_directory,
+        .rare_data = PAS_COMPACT_ATOMIC_PTR_INITIALIZER,
+        .index_to_small_allocator_index = NULL,
+        .small_index_upper_bound = PAS_NUM_UTILITY_SIZE_CLASSES,
+    },
 };
-
-pas_segregated_heap pas_utility_segregated_heap = {
-    .runtime_config = &pas_utility_heap_runtime_config,
-    .parent_heap = NULL,
-    .basic_size_directory_and_head = PAS_COMPACT_ATOMIC_PTR_INITIALIZER,
-    .index_to_small_size_directory = pas_utility_heap_support_instance.index_to_size_directory,
-    .rare_data = PAS_COMPACT_ATOMIC_PTR_INITIALIZER,
-    .index_to_small_allocator_index = NULL,
-    .small_index_upper_bound = PAS_NUM_UTILITY_SIZE_CLASSES,
-};
-
-pas_allocator_counts pas_utility_allocator_counts;
 
 void* pas_utility_heap_try_allocate_with_alignment(
     size_t size,
@@ -83,7 +81,7 @@ void* pas_utility_heap_try_allocate_with_alignment(
         PAS_ASSERT(index < PAS_NUM_UTILITY_SIZE_CLASSES);
     }
 
-    allocators = pas_utility_heap_support_instance.allocators;
+    allocators = pas_utility_heap_instance.support.allocators;
     if (!allocators) {
         size_t index_to_init;
         
@@ -95,7 +93,7 @@ void* pas_utility_heap_try_allocate_with_alignment(
         for (index_to_init = PAS_NUM_UTILITY_SIZE_CLASSES; index_to_init--;)
             allocators[index_to_init].allocator = PAS_LOCAL_ALLOCATOR_NULL_INITIALIZER;
         
-        pas_utility_heap_support_instance.allocators = allocators;
+        pas_utility_heap_instance.support.allocators = allocators;
     }
     allocator = &allocators[index].allocator;
 
@@ -103,10 +101,10 @@ void* pas_utility_heap_try_allocate_with_alignment(
         || alignment > pas_local_allocator_alignment(allocator)) {
         pas_segregated_size_directory* directory;
         
-        pas_utility_heap_support_instance.slow_path_count++;
+        pas_utility_heap_instance.support.slow_path_count++;
 
         directory = pas_segregated_heap_ensure_size_directory_for_size(
-            &pas_utility_segregated_heap, aligned_size, alignment,
+            &pas_utility_heap_instance.segregated_heap, aligned_size, alignment,
             pas_force_size_lookup, &pas_utility_heap_config, NULL,
             pas_segregated_size_directory_full_creation_mode);
 
@@ -120,7 +118,7 @@ void* pas_utility_heap_try_allocate_with_alignment(
         aligned_size,
         alignment,
         PAS_UTILITY_HEAP_CONFIG,
-        &pas_utility_allocator_counts,
+        &pas_utility_heap_instance.allocator_counts,
         pas_allocation_result_identity).begin;
 
     pas_did_allocate(result, size, pas_utility_heap_kind, name, pas_object_allocation);
@@ -170,7 +168,7 @@ void pas_utility_heap_deallocate(void* ptr)
 
 size_t pas_utility_heap_get_num_free_bytes(void)
 {
-    return pas_segregated_heap_get_num_free_bytes(&pas_utility_segregated_heap);
+    return pas_segregated_heap_get_num_free_bytes(&pas_utility_heap_instance.segregated_heap);
 }
 
 typedef struct {
@@ -202,7 +200,7 @@ bool pas_utility_heap_for_each_live_object(pas_utility_heap_for_each_live_object
     data.callback = callback;
     data.arg = arg;
     
-    return pas_segregated_heap_for_each_live_object(&pas_utility_segregated_heap,
+    return pas_segregated_heap_for_each_live_object(&pas_utility_heap_instance.segregated_heap,
                                                     for_each_live_object_small_object_callback,
                                                     &data);
 }
@@ -217,10 +215,10 @@ bool pas_utility_heap_for_all_allocators(pas_allocator_scavenge_action action,
     
     pas_heap_lock_lock_conditionally(heap_lock_hold_mode);
 
-    if (pas_utility_heap_support_instance.allocators) {
+    if (pas_utility_heap_instance.support.allocators) {
         for (index = PAS_NUM_UTILITY_SIZE_CLASSES; index--;) {
             result |= pas_local_allocator_scavenge(
-                &pas_utility_heap_support_instance.allocators[index].allocator,
+                &pas_utility_heap_instance.support.allocators[index].allocator,
                 action);
         }
     }

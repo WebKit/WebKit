@@ -27,12 +27,21 @@
 #define PAS_BASELINE_ALLOCATOR_TABLE_H
 
 #include "pas_baseline_allocator.h"
+#include "pas_thread.h"
 
 PAS_BEGIN_EXTERN_C;
 
-PAS_API extern pas_baseline_allocator* pas_baseline_allocator_table;
-PAS_API extern uint64_t pas_num_baseline_allocator_evictions;
-PAS_API extern unsigned pas_baseline_allocator_table_bound;
+struct pas_baseline_allocator_table;
+typedef struct pas_baseline_allocator_table pas_baseline_allocator_table;
+
+struct pas_baseline_allocator_table {
+    pas_baseline_allocator* table;
+    uint64_t num_evictions;
+    unsigned bound;
+    pthread_once_t once_control;
+};
+
+PAS_API extern pas_baseline_allocator_table pas_baseline_allocator_table_instance;
 
 PAS_API void pas_baseline_allocator_table_initialize_if_necessary(void);
 

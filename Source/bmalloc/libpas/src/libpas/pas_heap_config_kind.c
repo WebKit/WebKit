@@ -61,23 +61,23 @@ bool pas_heap_config_kind_for_each(
     return true;    
 }
 
-const pas_heap_config* pas_heap_config_kind_for_config_table[pas_heap_config_kind_num_kinds] = {
+pas_heap_config_kinds pas_heap_config_kinds_instance = {
+    .config_table = {
 #define PAS_DEFINE_HEAP_CONFIG_KIND(name, value) \
-    (value).config_ptr,
+        (value).config_ptr,
 #include "pas_heap_config_kind.def"
 #undef PAS_DEFINE_HEAP_CONFIG_KIND
+    },
+    .is_active_bitvector = { 0 },
 };
-
-unsigned pas_heap_config_kind_is_active_bitvector[
-    PAS_BITVECTOR_NUM_WORDS(pas_heap_config_kind_num_kinds)];
 
 bool pas_heap_config_kind_set_active(pas_heap_config_kind kind)
 {
     PAS_TESTING_ASSERT((unsigned)kind < (unsigned)pas_heap_config_kind_num_kinds);
     pas_heap_lock_assert_held();
-    if (pas_bitvector_get(pas_heap_config_kind_is_active_bitvector, (size_t)kind))
+    if (pas_bitvector_get(pas_heap_config_kinds_instance.is_active_bitvector, (size_t)kind))
         return false;
-    pas_bitvector_set(pas_heap_config_kind_is_active_bitvector, (size_t)kind, true);
+    pas_bitvector_set(pas_heap_config_kinds_instance.is_active_bitvector, (size_t)kind, true);
     return true;
 }
 

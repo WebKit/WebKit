@@ -32,30 +32,32 @@
 #include "pas_heap_lock.h"
 #include "pas_bootstrap_free_heap.h"
 
-pas_large_heap** pas_heap_table = NULL;
-unsigned pas_heap_table_bump_index = 0;
+pas_heap_table pas_heap_table_instance = {
+    .table = NULL,
+    .bump_index = 0,
+};
 
 void pas_heap_table_try_allocate_index(pas_large_heap* heap)
 {
     pas_heap_lock_assert_held();
 
-    if (!pas_heap_table) {
-        PAS_ASSERT(!pas_heap_table_bump_index);
+    if (!pas_heap_table_instance.table) {
+        PAS_ASSERT(!pas_heap_table_instance.bump_index);
         
-        pas_heap_table = pas_bootstrap_free_heap_allocate_simple(
+        pas_heap_table_instance.table = pas_bootstrap_free_heap_allocate_simple(
             sizeof(pas_large_heap*) * PAS_HEAP_TABLE_SIZE,
             "pas_heap_table",
             pas_delegate_allocation);
     }
 
-    if (pas_heap_table_bump_index >= PAS_HEAP_TABLE_SIZE) {
-        PAS_ASSERT(pas_heap_table_bump_index == PAS_HEAP_TABLE_SIZE);
+    if (pas_heap_table_instance.bump_index >= PAS_HEAP_TABLE_SIZE) {
+        PAS_ASSERT(pas_heap_table_instance.bump_index == PAS_HEAP_TABLE_SIZE);
         heap->table_state = pas_heap_table_state_failed;
         return;
     }
 
-    heap->index = pas_heap_table_bump_index++;
-    pas_heap_table[heap->index] = heap;
+    heap->index = pas_heap_table_instance.bump_index++;
+    pas_heap_table_instance.table[heap->index] = heap;
     heap->table_state = pas_heap_table_state_has_index;
 }
 

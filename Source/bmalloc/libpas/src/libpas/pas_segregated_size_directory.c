@@ -438,7 +438,7 @@ pas_segregated_size_directory_select_allocator_slow(
 
         selected_index = pas_segregated_size_directory_baseline_allocator_index(directory);
         if (selected_index < PAS_NUM_BASELINE_ALLOCATORS) {
-            selected_allocator = pas_baseline_allocator_table + selected_index;
+            selected_allocator = pas_baseline_allocator_table_instance.table + selected_index;
 
             pas_lock_lock(&selected_allocator->lock);
 
@@ -458,8 +458,8 @@ pas_segregated_size_directory_select_allocator_slow(
             a_index = pas_baseline_allocator_table_get_random_index();
             b_index = pas_baseline_allocator_table_get_random_index();
 
-            a_allocator = pas_baseline_allocator_table + a_index;
-            b_allocator = pas_baseline_allocator_table + b_index;
+            a_allocator = pas_baseline_allocator_table_instance.table + a_index;
+            b_allocator = pas_baseline_allocator_table_instance.table + b_index;
 
             /* If it's cheap to stop one of these then just pick either one. */
             if (!pas_local_allocator_is_active(&a_allocator->u.allocator))
@@ -488,7 +488,7 @@ pas_segregated_size_directory_select_allocator_slow(
                 continue;
         }
 
-        selected_allocator = pas_baseline_allocator_table + selected_index;
+        selected_allocator = pas_baseline_allocator_table_instance.table + selected_index;
 
         pas_lock_lock(&selected_allocator->lock);
 
@@ -502,7 +502,7 @@ pas_segregated_size_directory_select_allocator_slow(
         }
 
         if (!pas_local_allocator_is_null(&selected_allocator->u.allocator)) {
-            pas_num_baseline_allocator_evictions++;
+            pas_baseline_allocator_table_instance.num_evictions++;
             selected_directory = pas_segregated_view_get_size_directory(selected_allocator->u.allocator.view);
             pas_baseline_allocator_detach_directory(selected_allocator);
             /* We rely on the set function having a fence because it uses a CAS. */
@@ -868,7 +868,7 @@ pas_segregated_size_directory_take_last_empty(
 
     PAS_ASSERT(pas_segregated_directory_is_doing_sharing(directory));
     pas_page_sharing_pool_did_create_delta(
-        &pas_physical_page_sharing_pool,
+        &pas_physical_page_sharing_pool_instance.base,
         pas_page_sharing_participant_create(
             directory,
             pas_page_sharing_participant_kind_select_for_segregated_directory(
@@ -918,7 +918,7 @@ pas_segregated_size_directory_get_allocator_from_tlc(
     if (baseline_allocator_index < PAS_NUM_BASELINE_ALLOCATORS) {
         pas_baseline_allocator* baseline_allocator;
 
-        baseline_allocator = pas_baseline_allocator_table + baseline_allocator_index;
+        baseline_allocator = pas_baseline_allocator_table_instance.table + baseline_allocator_index;
 
         pas_lock_lock(&baseline_allocator->lock);
 

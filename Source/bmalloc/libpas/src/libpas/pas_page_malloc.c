@@ -52,19 +52,25 @@
 #include "pas_utils.h"
 #include "pas_zero_memory.h"
 
-size_t pas_page_malloc_num_allocated_bytes;
-size_t pas_page_malloc_cached_alignment;
-size_t pas_page_malloc_cached_alignment_shift;
+pas_page_malloc_data pas_page_malloc_data_instance = {
+    .num_allocated_bytes = 0,
+    .cached_alignment = 0,
+    .cached_alignment_shift = 0,
+#if PAS_OS(DARWIN)
+    .decommit_zero_fill = false,
+#endif /* PAS_OS(DARWIN) */
+};
+
+pas_syscall_support_data pas_syscall_support_data_instance = {
+    .madv_zero_once_control = PTHREAD_ONCE_INIT,
+    .madv_zero_supported = false,
+};
 
 #if defined(MADV_ZERO) && PAS_OS(DARWIN)
 #define PAS_USE_MADV_ZERO 1
 #else
 #define PAS_USE_MADV_ZERO 0
 #endif
-
-#if PAS_OS(DARWIN)
-bool pas_page_malloc_decommit_zero_fill = false;
-#endif /* PAS_OS(DARWIN) */
 
 void pas_page_malloc_populate(void* base, size_t size)
 {
@@ -137,13 +143,6 @@ bool pas_page_malloc_fault_in_without_writing(void* base, size_t size, pas_memor
 /* No Apple OS floor applies here. */
 #define PAS_PREFER_MADV_ZERO 1
 #endif /* PAS_OS(DARWIN) */
-
-/* It is possible that MADV_ZERO is defined but still not supported by the
- * running OS. In this case, we check once to see if we get ENOSUP, and if
- * we thereafter short-circuit to the fallback (mmap), thus avoiding the
- * extra overhead of calling into madvise(MADV_ZERO) every time. */
-static pthread_once_t madv_zero_once_control = PTHREAD_ONCE_INIT;
-static bool madv_zero_supported = false;
 #endif
 
 #if PAS_OS(DARWIN)
@@ -376,7 +375,7 @@ pas_page_malloc_try_allocate_without_deallocating_padding(
     
     PAS_ASSERT(pas_alignment_is_ptr_aligned(alignment, (uintptr_t)aligned));
     
-    pas_page_malloc_num_allocated_bytes += mapped_size;
+    pas_page_malloc_data_instance.num_allocated_bytes += mapped_size;
     
     result.result = aligned;
     result.result_size = size;
@@ -403,7 +402,7 @@ static bool should_try_madv_zero(void)
 static void pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported(void)
 {
     if (!should_try_madv_zero()) {
-        madv_zero_supported = false;
+        pas_syscall_support_data_instance.madv_zero_supported = false;
         return;
     }
 
@@ -423,9 +422,9 @@ static void pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported(void)
 
     int rc = madvise(base, size, MADV_ZERO);
     if (rc)
-        madv_zero_supported = (errno != ENOTSUP);
+        pas_syscall_support_data_instance.madv_zero_supported = (errno != ENOTSUP);
     else
-        madv_zero_supported = true;
+        pas_syscall_support_data_instance.madv_zero_supported = true;
     munmap(base, size);
 }
 #endif
@@ -479,8 +478,8 @@ void pas_page_malloc_zero_fill(void* base, size_t size, pas_memory_flavor flavor
     int tag = PAS_VM_TAG;
 
 #if PAS_USE_MADV_ZERO
-    pthread_once(&madv_zero_once_control, pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported);
-    if (madv_zero_supported) {
+    pthread_once(&pas_syscall_support_data_instance.madv_zero_once_control, pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported);
+    if (pas_syscall_support_data_instance.madv_zero_supported) {
         int rc = madvise(base, size, MADV_ZERO);
         if (rc != -1)
             return;
@@ -613,7 +612,7 @@ static void decommit_impl(void* ptr, size_t size,
 
 #if PAS_OS(DARWIN)
     PAS_ASSERT(!is_symmetric);
-    if (pas_page_malloc_decommit_zero_fill && !client_owns_permissions)
+    if (pas_page_malloc_data_instance.decommit_zero_fill && !client_owns_permissions)
         pas_page_malloc_zero_fill(ptr, size, flavor);
     else
         PAS_SYSCALL(madvise(ptr, size, MADV_FREE_REUSABLE));
@@ -720,7 +719,7 @@ void pas_page_malloc_deallocate(void* ptr, size_t size)
     munmap(ptr, size);
 #endif
 
-    pas_page_malloc_num_allocated_bytes -= size;
+    pas_page_malloc_data_instance.num_allocated_bytes -= size;
 }
 
 #endif /* LIBPAS_ENABLED */

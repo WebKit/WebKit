@@ -47,7 +47,7 @@ PAS_BEGIN_EXTERN_C;
         PAS_TESTING_ASSERT(!((uintptr_t)value & PAS_LENIENT_COMPACT_PTR_FULL_PTR_BIT)); \
         name ## _destruct(ptr); \
         if ((uintptr_t)value >= PAS_INTERNAL_MIN_ALIGN \
-            && (uintptr_t)value - pas_compact_heap_reservation_base >= pas_compact_heap_reservation_size) { \
+            && (uintptr_t)value - pas_compact_heap_reservation_instance.base >= pas_compact_heap_reservation_instance.size) { \
             type** box; \
             box = pas_utility_heap_allocate(sizeof(type*), #name "/box"); \
             *box = value; \

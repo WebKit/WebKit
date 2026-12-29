@@ -387,8 +387,8 @@ void testAllocateFromStoppedBaselineImpl()
 
     bool foundInBaselineTable = false;
     unsigned foundIndex = UINT_MAX;
-    for (unsigned i = pas_baseline_allocator_table_bound; i--;) {
-        if (pas_segregated_view_get_size_directory(pas_baseline_allocator_table[i].u.allocator.view)
+    for (unsigned i = pas_baseline_allocator_table_instance.bound; i--;) {
+        if (pas_segregated_view_get_size_directory(pas_baseline_allocator_table_instance.table[i].u.allocator.view)
             == directory) {
             foundInBaselineTable = true;
             foundIndex = i;
@@ -399,7 +399,7 @@ void testAllocateFromStoppedBaselineImpl()
 
     pas_baseline_allocator_table_for_all(pas_allocator_scavenge_force_stop_action);
 
-    CHECK_EQUAL(pas_baseline_allocator_table[foundIndex].u.allocator.scavenger_data.kind,
+    CHECK_EQUAL(pas_baseline_allocator_table_instance.table[foundIndex].u.allocator.scavenger_data.kind,
                 pas_local_allocator_stopped_allocator_kind);
 
     if (verbose)

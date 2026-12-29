@@ -69,7 +69,7 @@ void pas_bitfit_directory_construct(pas_bitfit_directory* directory,
        of bitfit global directories is that there won't be too many of them. */
     if (config->base.is_enabled && pas_bitfit_directory_does_sharing(directory)) {
         pas_page_sharing_pool_add(
-            &pas_physical_page_sharing_pool,
+            &pas_physical_page_sharing_pool_instance.base,
             pas_page_sharing_participant_create(
                 directory, pas_page_sharing_participant_bitfit_directory));
     }
@@ -364,7 +364,7 @@ void pas_bitfit_directory_view_did_become_empty_at_index(
         return;
     
     pas_page_sharing_pool_did_create_delta(
-        &pas_physical_page_sharing_pool,
+        &pas_physical_page_sharing_pool_instance.base,
         pas_page_sharing_participant_create(
             directory, pas_page_sharing_participant_bitfit_directory));
 }
@@ -541,7 +541,7 @@ pas_page_sharing_pool_take_result pas_bitfit_directory_take_last_empty(
         PAS_ASSERT(pas_bitfit_directory_does_sharing(directory));
         
         pas_page_sharing_pool_did_create_delta(
-            &pas_physical_page_sharing_pool,
+            &pas_physical_page_sharing_pool_instance.base,
             pas_page_sharing_participant_create(
                 directory, pas_page_sharing_participant_bitfit_directory));
         

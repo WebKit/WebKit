@@ -47,10 +47,17 @@ typedef struct pas_segregated_size_directory pas_segregated_size_directory;
    PAS_UTILITY_LOOKUP_SIZE_UPPER_BOUND, but not exactly - the math gets discretized). You have
    to hold the heap lock to allocate and deallocate in it. */
 
-PAS_API extern pas_utility_heap_support pas_utility_heap_support_instance;
-PAS_API extern pas_heap_runtime_config pas_utility_heap_runtime_config;
-PAS_API extern pas_segregated_heap pas_utility_segregated_heap;
-PAS_API extern pas_allocator_counts pas_utility_allocator_counts;
+struct pas_utility_heap;
+typedef struct pas_utility_heap pas_utility_heap;
+
+struct pas_utility_heap {
+    pas_utility_heap_support support;
+    pas_heap_runtime_config runtime_config;
+    pas_segregated_heap segregated_heap;
+    pas_allocator_counts allocator_counts;
+};
+
+PAS_API extern pas_utility_heap pas_utility_heap_instance;
 
 PAS_API void* pas_utility_heap_try_allocate(size_t size, const char* name);
 PAS_API void* pas_utility_heap_allocate(size_t size, const char* name);

@@ -64,10 +64,11 @@
 #include <unistd.h>
 #endif
 
-unsigned pas_status_reporter_enabled = 0;
-unsigned pas_status_reporter_period_in_microseconds = 10 * 1000 * 1000;
-
-static pthread_once_t once_control = PTHREAD_ONCE_INIT;
+pas_status_reporter pas_status_reporter_instance = {
+    .enabled = 0,
+    .period_in_microseconds = 10 * 1000 * 1000,
+    .once_control = PTHREAD_ONCE_INIT,
+};
 
 static void dump_ratio_initial(
     pas_stream* stream, const char* full, uintptr_t numerator, uintptr_t denominator)
@@ -379,7 +380,7 @@ void pas_status_reporter_dump_heap_table(pas_stream* stream)
     pas_stream_printf(
         stream,
         "Heap Table Size: %u",
-        pas_heap_table_bump_index);
+        pas_heap_table_instance.bump_index);
 }
 
 void pas_status_reporter_dump_immortal_heap(pas_stream* stream)
@@ -387,8 +388,8 @@ void pas_status_reporter_dump_immortal_heap(pas_stream* stream)
     pas_stream_printf(
         stream,
         "Alloc Internal: %zu, External: %zu",
-        pas_immortal_heap_allocated_internal,
-        pas_immortal_heap_allocated_external);
+        pas_immortal_heap_instance.allocated_internal,
+        pas_immortal_heap_instance.allocated_external);
 }
 
 void pas_status_reporter_dump_compact_large_utility_free_heap(pas_stream* stream)
@@ -460,7 +461,7 @@ void pas_status_reporter_dump_bitfit_heap(pas_stream* stream, pas_bitfit_heap* h
     pas_heap_summary_dump(pas_bitfit_heap_compute_summary(heap), stream);
     pas_stream_printf(stream, "\n");
 
-    if (pas_status_reporter_enabled >= 3) {
+    if (pas_status_reporter_instance.enabled >= 3) {
         pas_bitfit_page_config_variant variant;
         for (PAS_EACH_BITFIT_PAGE_CONFIG_VARIANT_ASCENDING(variant)) {
             pas_status_reporter_dump_bitfit_directory(
@@ -492,7 +493,7 @@ void pas_status_reporter_dump_segregated_heap(pas_stream* stream, pas_segregated
     pas_heap_summary_dump(summary, stream);
     pas_stream_printf(stream, "\n");
 
-    if (pas_status_reporter_enabled >= 3) {
+    if (pas_status_reporter_instance.enabled >= 3) {
         pas_segregated_heap_for_each_size_directory(
             heap, dump_segregated_heap_directory_callback, stream);
     }
@@ -609,7 +610,7 @@ void pas_status_reporter_dump_large_sharing_pool(pas_stream* stream)
 void pas_status_reporter_dump_utility_heap(pas_stream* stream)
 {
     pas_stream_printf(stream, "    Utility Heap:\n");
-    pas_status_reporter_dump_segregated_heap(stream, &pas_utility_segregated_heap);
+    pas_status_reporter_dump_segregated_heap(stream, &pas_utility_heap_instance.segregated_heap);
 }
 
 #define SIZE_HISTOGRAM_MAX_SIZE 65536
@@ -697,7 +698,7 @@ void pas_status_reporter_dump_total_fragmentation(pas_stream* stream)
     pas_zero_memory(&data, sizeof(data));
     pas_all_heaps_for_each_heap(total_fragmentation_heap_callback, &data);
     pas_segregated_heap_for_each_size_directory(
-        &pas_utility_segregated_heap, total_fragmentation_size_directory_callback, &data);
+        &pas_utility_heap_instance.segregated_heap, total_fragmentation_size_directory_callback, &data);
     data.large_fragmentation += pas_heap_summary_fragmentation(
         pas_large_utility_free_heap_compute_summary());
     pas_stream_printf(stream, "    Segregated Exclusive Fragmentation Histogram:\n");
@@ -822,7 +823,7 @@ void pas_status_reporter_dump_baseline_allocators(pas_stream* stream)
 
     pas_stream_printf(stream, "    Baseline Allocators:\n");
 
-    if (!pas_baseline_allocator_table) {
+    if (!pas_baseline_allocator_table_instance.table) {
         pas_stream_printf(stream, "        N/A\n");
         return;
     }
@@ -830,7 +831,7 @@ void pas_status_reporter_dump_baseline_allocators(pas_stream* stream)
     for (index = 0; index < PAS_NUM_BASELINE_ALLOCATORS; ++index) {
         pas_local_allocator* allocator;
 
-        allocator = &pas_baseline_allocator_table[index].u.allocator;
+        allocator = &pas_baseline_allocator_table_instance.table[index].u.allocator;
 
         pas_stream_printf(stream, "         %zu: ", index);
         dump_allocator_state(stream, allocator);
@@ -904,7 +905,7 @@ void pas_status_reporter_dump_configuration(pas_stream* stream)
 void pas_status_reporter_dump_physical_page_sharing_pool(pas_stream* stream)
 {
     pas_stream_printf(stream, "    Physical Page Sharing Pool Balance: %zd\n",
-                      pas_physical_page_sharing_pool_balance);
+                      pas_physical_page_sharing_pool_instance.balance);
 }
 
 static void dump_expendable_memory(pas_stream* stream,
@@ -949,7 +950,7 @@ void pas_status_reporter_dump_expendable_memories(pas_stream* stream)
 
     pas_stream_printf(stream, "    Compact Expendable Memory: ");
     dump_expendable_memory(
-        stream, &pas_compact_expendable_memory_header.header, pas_compact_expendable_memory_payload);
+        stream, &pas_compact_expendable_memory_instance.header.header, pas_compact_expendable_memory_instance.payload);
     pas_stream_printf(stream, "\n");
 
     for (large_memory = pas_large_expendable_memory_head; large_memory; large_memory = large_memory->next) {
@@ -968,12 +969,12 @@ void pas_status_reporter_dump_everything(pas_stream* stream)
     pas_status_reporter_dump_all_heaps(stream);
     pas_status_reporter_dump_all_heaps_non_utility_summaries(stream);
     
-    if (pas_status_reporter_enabled >= 3)
+    if (pas_status_reporter_instance.enabled >= 3)
         pas_status_reporter_dump_large_sharing_pool(stream);
     
     pas_status_reporter_dump_utility_heap(stream);
 
-    if (pas_status_reporter_enabled >= 3) {
+    if (pas_status_reporter_instance.enabled >= 3) {
         pas_status_reporter_dump_large_map(stream);
         pas_status_reporter_dump_baseline_allocators(stream);
         pas_status_reporter_dump_thread_local_caches(stream);
@@ -995,7 +996,7 @@ void pas_status_reporter_dump_everything(pas_stream* stream)
     pas_status_reporter_dump_large_utility_free_heap(stream);
     pas_stream_printf(stream, "\n");
 
-    if (pas_status_reporter_enabled >= 3) {
+    if (pas_status_reporter_instance.enabled >= 3) {
         pas_status_reporter_dump_total_fragmentation(stream);
         pas_status_reporter_dump_view_stats(stream);
         pas_status_reporter_dump_tier_up_rates(stream);
@@ -1044,12 +1045,12 @@ static void* status_reporter_thread_main(void* arg)
     pas_fd_stream_construct(&fd_stream, PAS_LOG_DEFAULT_FD);
     
     for (;;) {
-        pas_sleep(pas_status_reporter_period_in_microseconds);
+        pas_sleep(pas_status_reporter_instance.period_in_microseconds);
 
-        PAS_ASSERT(pas_status_reporter_enabled);
+        PAS_ASSERT(pas_status_reporter_instance.enabled);
 
-        if (pas_status_reporter_enabled == 1) {
-            pas_fd_stream_printf(&fd_stream, "%d: Num Heaps: %zu\n", getpid(), pas_all_heaps_count);
+        if (pas_status_reporter_instance.enabled == 1) {
+            pas_fd_stream_printf(&fd_stream, "%d: Num Heaps: %zu\n", getpid(), pas_all_heaps_instance.count);
             continue;
         }
         
@@ -1074,8 +1075,8 @@ static void start_reporter(void)
 
 void pas_status_reporter_start_if_necessary(void)
 {
-    if (pas_status_reporter_enabled)
-        pthread_once(&once_control, start_reporter);
+    if (pas_status_reporter_instance.enabled)
+        pthread_once(&pas_status_reporter_instance.once_control, start_reporter);
 }
 
 #endif /* LIBPAS_ENABLED */

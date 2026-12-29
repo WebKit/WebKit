@@ -48,8 +48,8 @@ bool pas_local_allocator_scavenger_data_is_baseline_allocator(pas_local_allocato
     uintptr_t baseline_end;
 
     data_ptr = (uintptr_t)data;
-    baseline_begin = (uintptr_t)pas_baseline_allocator_table;
-    baseline_end = (uintptr_t)(pas_baseline_allocator_table + pas_baseline_allocator_table_bound);
+    baseline_begin = (uintptr_t)pas_baseline_allocator_table_instance.table;
+    baseline_end = (uintptr_t)(pas_baseline_allocator_table_instance.table + pas_baseline_allocator_table_instance.bound);
 
     return data_ptr >= baseline_begin && data_ptr < baseline_end;
 }

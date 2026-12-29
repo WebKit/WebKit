@@ -295,7 +295,7 @@ pas_thread_local_cache* pas_thread_local_cache_create(void)
     unsigned allocator_index_upper_bound;
     pas_thread_local_cache_layout_node layout_node;
 
-    allocator_index_upper_bound = pas_thread_local_cache_layout_next_allocator_index;
+    allocator_index_upper_bound = pas_thread_local_cache_layout_data_instance.next_allocator_index;
     
     thread_local_cache = allocate_cache(allocator_index_upper_bound);
     
@@ -392,9 +392,9 @@ pas_local_allocator_result pas_thread_local_cache_get_local_allocator_slow(
     scavenger_lock = &thread_local_cache->node->scavenger_lock;
     pas_lock_lock(scavenger_lock);
 
-    PAS_ASSERT(desired_allocator_index < pas_thread_local_cache_layout_next_allocator_index);
+    PAS_ASSERT(desired_allocator_index < pas_thread_local_cache_layout_data_instance.next_allocator_index);
 
-    desired_index_upper_bound = pas_thread_local_cache_layout_next_allocator_index;
+    desired_index_upper_bound = pas_thread_local_cache_layout_data_instance.next_allocator_index;
     if (desired_index_upper_bound <= thread_local_cache->allocator_index_capacity)
         new_thread_local_cache = thread_local_cache;
     else {
@@ -1172,7 +1172,7 @@ bool pas_thread_local_cache_for_all(pas_allocator_scavenge_action allocator_acti
 
             begin_segment = NULL;
             begin_node_index = 0;
-            segment = pas_thread_local_cache_layout_first_segment;
+            segment = pas_thread_local_cache_layout_data_instance.first_segment;
             node_index = 0;
             for (PAS_THREAD_LOCAL_CACHE_LAYOUT_EACH_ALLOCATOR_WITH_SEGMENT_AND_INDEX(layout_node, segment, node_index)) {
                 pas_allocator_index allocator_index;

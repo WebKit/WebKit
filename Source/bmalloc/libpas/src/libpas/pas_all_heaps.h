@@ -45,8 +45,15 @@ typedef struct pas_heap_config pas_heap_config;
 typedef struct pas_segregated_directory pas_segregated_directory;
 typedef struct pas_segregated_heap pas_segregated_heap;
 
-PAS_API extern pas_heap* pas_all_heaps_first_heap;
-PAS_API extern size_t pas_all_heaps_count;
+struct pas_all_heaps;
+typedef struct pas_all_heaps pas_all_heaps;
+
+struct pas_all_heaps {
+    pas_heap* first_heap;
+    size_t count;
+};
+
+PAS_API extern pas_all_heaps pas_all_heaps_instance;
 
 /* Have to hold the heap lock to call this. */
 PAS_API void pas_all_heaps_add_heap(pas_heap* heap);

@@ -30,8 +30,20 @@
 
 PAS_BEGIN_EXTERN_C;
 
-PAS_API extern bool pas_epoch_is_counter;
-PAS_API extern uint64_t pas_current_epoch;
+struct pas_epoch_data;
+typedef struct pas_epoch_data pas_epoch_data;
+
+struct pas_epoch_data {
+    /* For testing: makes each pas_get_epoch return the next value of current_epoch rather than the
+       monotonic time. */
+    bool is_counter;
+    uint64_t current_epoch;
+
+    /* True until the first pas_get_epoch, which logs the first epoch when verbose. */
+    bool is_first_get;
+};
+
+PAS_API extern pas_epoch_data pas_epoch_data_instance;
 
 #define PAS_EPOCH_INVALID 0
 #define PAS_EPOCH_MIN 1
