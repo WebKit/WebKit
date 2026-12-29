@@ -1311,6 +1311,28 @@ public:
         RELEASE_ASSERT_NOT_REACHED();
     }
 
+    inline StorageType storageTypeOfStoreOp(StoreOpType op)
+    {
+        switch (op) {
+        case StoreOpType::I32Store8:
+        case StoreOpType::I64Store8:
+            return StorageType(PackedType::I8);
+        case StoreOpType::I32Store16:
+        case StoreOpType::I64Store16:
+            return StorageType(PackedType::I16);
+        case StoreOpType::I32Store:
+        case StoreOpType::I64Store32:
+            return StorageType(Types::I32);
+        case StoreOpType::F32Store:
+            return StorageType(Types::F32);
+        case StoreOpType::I64Store:
+            return StorageType(Types::I64);
+        case StoreOpType::F64Store:
+            return StorageType(Types::F64);
+        }
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+
     constexpr static const char* STORE_OP_NAMES[9] = {
         "I32Store", "I64Store", "F32Store", "F64Store",
         "I32Store8", "I32Store16",
