@@ -3522,8 +3522,8 @@ NODELETE static bool ancestorLayerWillCombineTransform(const RenderLayer* compos
 bool RenderLayerBacking::updateTransformFlatteningLayer(const RenderLayer* compositingAncestor)
 {
     bool needsFlatteningLayer = false;
-    // If our parent layer has preserve-3d or perspective, and it's not our DOM parent, then we need a flattening layer to block that from being applied in 3d.
-    if (ancestorLayerWillCombineTransform(compositingAncestor) && !protect(*m_owningLayer)->ancestorLayerIsDOMParent(compositingAncestor))
+    // If our parent layer has preserve-3d or perspective, and it doesn't belong to our parent element, then we need a flattening layer to block that from being applied in 3d.
+    if (ancestorLayerWillCombineTransform(compositingAncestor) && !protect(*m_owningLayer)->isChildElementLayerOf(compositingAncestor))
         needsFlatteningLayer = true;
 
     bool layerChanged = false;

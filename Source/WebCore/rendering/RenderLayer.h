@@ -1022,7 +1022,7 @@ public:
 
     void setIsHiddenByOverflowTruncation(bool);
 
-    bool ancestorLayerIsDOMParent(const RenderLayer* ancestor) const;
+    bool isChildElementLayerOf(const RenderLayer* ancestor) const;
 
     struct LayerPaintingInfo {
         LayerPaintingInfo(RenderLayer* inRootLayer, const LayoutRect& inDirtyRect, OptionSet<PaintBehavior> inPaintBehavior, const LayoutSize& inSubpixelOffset, RenderObject* inSubtreePaintRoot = nullptr, OverlapTestRequestMap* inOverlapTestRequests = nullptr, bool inRequireSecurityOriginAccessForWidgets = false)

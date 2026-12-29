@@ -5146,37 +5146,20 @@ std::optional<TransformationMatrix> RenderLayer::hostedPortalContentProjection(c
 }
 #endif
 
-static RefPtr<Element> flattenedParent(Element* element)
-{
-    if (!element)
-        return nullptr;
-    RefPtr parent = element->parentElementInComposedTree();
-    while (parent) {
-        if (!parent->isConnected() || parent->computedStyle()->display() != Style::DisplayType::Contents)
-            break;
-        parent = parent->parentElementInComposedTree();
-    }
-    return parent;
-}
-
-bool RenderLayer::ancestorLayerIsDOMParent(const RenderLayer* ancestor) const
+bool RenderLayer::isChildElementLayerOf(const RenderLayer* ancestor) const
 {
     if (!ancestor)
         return false;
-    RefPtr element = renderer().element();
-    auto parent = flattenedParent(element.get());
-    if (parent && ancestor->renderer().element() == parent)
-        return true;
-    if (renderer().style().pseudoElementType()) {
-        auto parentPseudoId = parentPseudoElement(*renderer().style().pseudoElementType());
-        return parentPseudoId && *parentPseudoId == ancestor->renderer().style().pseudoElementType();
-    }
-    return false;
+    // The principal box of the nearest ancestor element or pseudo-element that generates a box.
+    CheckedPtr parentElementBox = renderer().parent();
+    while (parentElementBox && parentElementBox->isAnonymous() && !parentElementBox->style().pseudoElementType())
+        parentElementBox = parentElementBox->parent();
+    return parentElementBox == &ancestor->renderer();
 }
 
 bool RenderLayer::participatesInPreserve3D() const
 {
-    return parent() && parent()->preserves3D() && ancestorLayerIsDOMParent(protect(parent())) && (transform() || renderer().style().backfaceVisibility() == BackfaceVisibility::Hidden || preserves3D());
+    return parent() && parent()->preserves3D() && isChildElementLayerOf(protect(parent())) && (transform() || renderer().style().backfaceVisibility() == BackfaceVisibility::Hidden || preserves3D());
 }
 
 bool RenderLayer::setAnchorScrollAdjustment(LayoutSize offset)
