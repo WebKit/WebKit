@@ -132,6 +132,16 @@ const testCases = [
         change: container => textNode(container, "aaaa").insertData(11, "x"),
     },
     {
+        description: "Insert text that repeats the content of a text node",
+        content: `${"aaaa ".repeat(12)}<br>${lines(4)}`,
+        change: container => textNode(container, "aaaa").insertData(0, "aaaa "),
+    },
+    {
+        description: "Replace the text of a text node that spans lines with text that is longer at the end",
+        content: `first<br>${longText}<br>${lines(4)}`,
+        change: container => textNode(container, "aaaa").data = longText.replace("llll", "lllll"),
+    },
+    {
         description: "Replace the text of a text node",
         content: lines(8),
         change: container => textNode(container, "line 3").data = "LINE 3",
