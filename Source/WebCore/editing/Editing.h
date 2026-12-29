@@ -103,7 +103,7 @@ NODELETE bool isRenderedTable(const Node*);
 NODELETE bool isTableCell(const Node&);
 NODELETE bool isEmptyTableCell(const Node*);
 NODELETE bool isTableStructureNode(const Node&);
-NODELETE bool isListHTMLElement(Node*);
+NODELETE bool isListHTMLElement(const Node*);
 NODELETE bool isListItem(const Node&);
 bool isRenderedAsNonInlineTableImageOrHR(const Node*);
 NODELETE bool isNonTableCellHTMLBlockElement(const Node*);

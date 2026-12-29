@@ -1,0 +1,37 @@
+This test verifies that backspacing an empty first list item correctly removes the first list item.
+
+After first Enter:
+| <ul>
+|   <li>
+|     <br>
+|   <li>
+|     "<#selection-caret>List Item 1"
+
+After second Enter:
+| <ul>
+|   <li>
+|     <br>
+|   <li>
+|     <br>
+|   <li>
+|     "<#selection-caret>List Item 1"
+
+After breakout Enter:
+| <div>
+|   <#selection-caret>
+|   <br>
+| <ul>
+|   <li>
+|     <br>
+|   <li>
+|     "List Item 1"
+
+After final Backspace:
+| <div>
+|   <br>
+| <div>
+|   <#selection-caret>
+|   <br>
+| <ul>
+|   <li>
+|     "List Item 1"

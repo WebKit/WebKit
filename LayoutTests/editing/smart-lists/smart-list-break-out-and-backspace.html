@@ -1,0 +1,48 @@
+<!DOCTYPE html><!-- webkit-test-runner [ SmartListsAvailable=true ] -->
+<html>
+<head>
+<script src="../editing.js"></script>
+<script src="../../resources/dump-as-markup.js"></script>
+</head>
+<body>
+<div id="test" contenteditable><ul><li>List Item 1</li></ul></div>
+<script>
+Markup.description('This test verifies that backspacing an empty first list item correctly removes the first list item.');
+
+const test = document.getElementById('test');
+test.focus();
+
+const list = test.querySelector('ul');
+const firstItem = list.querySelector('li');
+
+setSelectionCommand(firstItem.firstChild, 0, firstItem.firstChild, 0);
+insertParagraphCommand();
+
+if (test.querySelectorAll('li').length !== 2)
+    document.write('FAIL: Expected 2 list items after first Enter.<br>');
+Markup.dump(test, 'After first Enter');
+
+insertParagraphCommand();
+if (test.querySelectorAll('li').length !== 3)
+    document.write('FAIL: Expected 3 list items after second Enter.<br>');
+Markup.dump(test, 'After second Enter');
+
+const items = test.querySelectorAll('li');
+setSelectionCommand(items[0], 0, items[0], 0);
+insertParagraphCommand();
+
+if (test.querySelectorAll('li').length !== 2)
+    document.write('FAIL: Expected 2 list items after breaking out.<br>');
+Markup.dump(test, 'After breakout Enter');
+
+const remainingItems = test.querySelectorAll('li');
+setSelectionCommand(remainingItems[0], 0, remainingItems[0], 0);
+deleteCommand();
+
+if (test.querySelectorAll('li').length !== 1)
+    document.write('FAIL: Expected 1 list item after final Backspace.<br>');
+Markup.dump(test, 'After final Backspace');
+
+</script>
+</body>
+</html>
