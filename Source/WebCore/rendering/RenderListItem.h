@@ -132,14 +132,13 @@ private:
 NODELETE bool isHTMLListElement(const Node&);
 
 // The room an image marker keeps between itself and the content it labels.
-constexpr int listMarkerImagePadding = 7;
+constexpr int listMarkerPadding = 7;
 ListMarkerTextContent listMarkerTextContent(const Style::ComputedStyle& markerStyle, RenderListItem&);
 NODELETE bool listMarkerUsesContentProperty(const Style::ComputedStyle& markerStyle, const RenderTreePageSettings&);
 bool listMarkerSynthesizesGlyph(const Style::ComputedStyle& markerStyle, const RenderTreePageSettings&);
 RefPtr<Style::Image> listMarkerImage(const Style::ComputedStyle& markerStyle);
 bool listMarkerIsDisclosure(const Style::ComputedStyle& markerStyle, Document&);
 bool listMarkerIsDisclosure(const RenderElement*);
-void setListMarkerInlineMargins(Style::ComputedStyle& markerStyle, WritingMode listItemWritingMode, LayoutUnit marginStart, LayoutUnit marginEnd);
 
 // How far an outside marker's start edge is from the start edge of the line it goes on, in its list item's inline direction. It is negative: the marker hangs off the start of the line.
 LayoutUnit outsideMarkerOffsetFromLineStart(const RenderBlockFlow&);

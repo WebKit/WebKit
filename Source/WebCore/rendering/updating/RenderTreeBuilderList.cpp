@@ -60,6 +60,22 @@ RenderTreeBuilder::List::List(RenderTreeBuilder& builder)
 {
 }
 
+static void setListMarkerInlineMargins(Style::ComputedStyle& style, WritingMode listItemWritingMode, LayoutUnit marginStart, LayoutUnit marginEnd)
+{
+    auto zoom = style.usedZoomForLength().value;
+    auto startEdge = Style::MarginEdge::Fixed { marginStart / zoom };
+    auto endEdge = Style::MarginEdge::Fixed { marginEnd / zoom };
+    if (listItemWritingMode.isHorizontal()) {
+        auto startIsLeft = listItemWritingMode.isInlineLeftToRight();
+        style.setMarginLeft(startIsLeft ? startEdge : endEdge);
+        style.setMarginRight(startIsLeft ? endEdge : startEdge);
+        return;
+    }
+    auto startIsTop = listItemWritingMode.isInlineTopToBottom();
+    style.setMarginTop(startIsTop ? startEdge : endEdge);
+    style.setMarginBottom(startIsTop ? endEdge : startEdge);
+}
+
 // An inside marker among the list item's own inline content is not a box of its own: it is an anonymous inline box
 // holding the marker's content renderers, so that they are inline content of the list item's formatting context and are
 // laid out, reordered and painted with the rest of the line.
@@ -76,6 +92,15 @@ static void adjustStyleForInlineMarker(Style::ComputedStyle& markerStyle, const 
     CheckedRef fontMetrics = markerStyle.metricsOfPrimaryFont();
     auto glyphWidth = LayoutUnit { std::floor(Layout::InlineTextBox::listBulletSize(fontMetrics->intAscent())) + 2 };
     setListMarkerInlineMargins(markerStyle, listItemRenderer.writingMode(), -1_lu, fontMetrics->intAscent() - glyphWidth + 1);
+}
+
+static UniqueRef<Style::ComputedStyle> createStyleForInlineMarkerImage(const Style::ComputedStyle& markerStyle, const RenderListItem& listItemRenderer)
+{
+    auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(markerStyle);
+    // The image is a renderer of its own; all the marker owes the line is the room after it, which the image keeps
+    // on its own end edge so that the inline formatting context puts it on the side the line runs towards.
+    setListMarkerInlineMargins(imageStyle, listItemRenderer.writingMode(), { }, listMarkerPadding);
+    return imageStyle;
 }
 
 // css-lists-3 §3.3 generates the marker contents "exactly as for ::before". An outside marker is an anonymous
@@ -145,7 +170,10 @@ void RenderTreeBuilder::List::updateItemMarker(RenderListItem& listItemRenderer)
             CheckedRef inlineMarkerRenderer = *inlineMarker;
             adjustStyleForInlineMarker(newStyle, listItemRenderer);
             inlineMarkerRenderer->setStyle(WTF::move(newStyle));
-            RenderTreeUpdater::GeneratedContent::updateStyleForContentRenderers(inlineMarkerRenderer, protect(inlineMarkerRenderer->style()));
+            if (CheckedPtr imageRenderer = dynamicDowncast<RenderListMarkerImage>(inlineMarkerRenderer->firstChild()))
+                imageRenderer->setStyle(createStyleForInlineMarkerImage(protect(inlineMarkerRenderer->style()), listItemRenderer));
+            else
+                RenderTreeUpdater::GeneratedContent::updateStyleForContentRenderers(inlineMarkerRenderer, protect(inlineMarkerRenderer->style()));
             m_builder.addListItemNeedingMarkerUpdate(listItemRenderer);
             return;
         }
@@ -234,7 +262,7 @@ void RenderTreeBuilder::List::buildInlineMarker(RenderListItem& listItemRenderer
 
     // css-lists-3 §3.3: a list-style-image draws in place of the counter style's text, as an image of its own.
     if (RefPtr styleImage = marker->style().listStyleImage().tryStyleImage(); styleImage && !styleImage->errorOccurred()) {
-        auto imageStyle = Style::ComputedStyle::createStyleInheritingFromPseudoStyle(protect(marker->style()));
+        auto imageStyle = createStyleForInlineMarkerImage(protect(marker->style()), listItemRenderer);
         auto imageRenderer = WebCore::createRenderer<RenderListMarkerImage>(document, WTF::move(imageStyle), *styleImage);
         imageRenderer->initializeStyle();
         m_builder.attach(marker.get(), WTF::move(imageRenderer));
