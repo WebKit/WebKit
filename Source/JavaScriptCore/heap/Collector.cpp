@@ -481,6 +481,7 @@ NEVER_INLINE bool Collector::runBeginPhase(GCConductor conn)
     setUpVisitors(scope);
 
     m_parallelMarkersShouldExit = false;
+    m_didScanAuxiliariesFoundOnStack = false;
 
     HelperThreadPool::singleton().setDemand(*m_helperClient, m_parallelSlotVisitors.size());
 
@@ -599,7 +600,15 @@ NEVER_INLINE bool Collector::runFixpointPhase(GCConductor conn)
         // https://bugs.webkit.org/show_bug.cgi?id=180310
         if (converged && visitor.isEmpty()) {
             assertMarkStacksEmpty();
-            return changePhase(conn, CollectorPhase::End);
+            forEachHeap([&](Heap& heap) {
+                assertIsConductorWithWorldStopped(conn);
+                heap.scanUnscannedAuxiliariesFoundOnStack(visitor);
+            });
+            if (visitor.isEmpty())
+                return changePhase(conn, CollectorPhase::End);
+            // Once stack-found detached auxiliaries have been marked, the mutator must not resume
+            // before End, or it could store unmarked cells into them without a write barrier.
+            m_didScanAuxiliariesFoundOnStack = true;
         }
 
         m_scheduler->didExecuteConstraints();
@@ -609,7 +618,7 @@ NEVER_INLINE bool Collector::runFixpointPhase(GCConductor conn)
 
     {
         ParallelModeEnabler enabler(visitor);
-        visitor.drainInParallel(m_scheduler->timeToResume());
+        visitor.drainInParallel(m_didScanAuxiliariesFoundOnStack ? MonotonicTime::infinity() : m_scheduler->timeToResume());
     }
 
     m_scheduler->synchronousDrainingDidStall();
@@ -626,7 +635,7 @@ NEVER_INLINE bool Collector::runFixpointPhase(GCConductor conn)
     if (visitor.didReachTermination())
         return true; // This is like relooping to the top of runFixpointPhase().
 
-    if (!m_scheduler->shouldResume())
+    if (m_didScanAuxiliariesFoundOnStack || !m_scheduler->shouldResume())
         return true;
 
     m_scheduler->willResume();

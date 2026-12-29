@@ -911,6 +911,63 @@ void Heap::gatherVMRoots(ConservativeRoots& roots)
 #endif
 }
 
+void Heap::noteAuxiliaryFoundOnStack(HeapCell* cell, HeapVersion markingVersion)
+{
+    ASSERT(cell->cellKind() == HeapCell::Auxiliary);
+    ASSERT(cell->subspace() == &auxiliarySpace);
+    if (Heap::isMarked(markingVersion, cell))
+        return;
+
+    m_unmarkedAuxiliariesFoundOnStack.add(cell);
+}
+
+void Heap::scanUnscannedAuxiliariesFoundOnStack(SlotVisitor& visitor)
+{
+    if (m_unmarkedAuxiliariesFoundOnStack.isEmpty())
+        return;
+
+    TimingScope timingScope(*this, "Heap::scanUnscannedAuxiliariesFoundOnStack"_s);
+    m_collector->assertIsMarkerWithWorldStopped();
+    m_objectSpace.prepareForConservativeScan();
+    HeapVersion markingVersion = m_objectSpace.markingVersion();
+    VerifierSlotVisitor* verifierVisitor = m_collector->m_verifierSlotVisitor.get();
+    size_t scannedCount = 0;
+
+    while (!m_unmarkedAuxiliariesFoundOnStack.isEmpty()) {
+        HashSet<HeapCell*> unmarkedAuxiliaries = std::exchange(m_unmarkedAuxiliariesFoundOnStack, { });
+        std::optional<ConservativeRoots> auxRoots;
+
+        for (HeapCell* cell : unmarkedAuxiliaries) {
+            if (Heap::isMarked(markingVersion, cell))
+                continue;
+
+            ++scannedCount;
+            visitor.markAuxiliary(cell);
+            if (verifierVisitor) [[unlikely]] {
+                SetRootMarkReasonScope rootScope(*verifierVisitor, RootMarkReason::ConservativeAuxiliaryScan);
+                verifierVisitor->markAuxiliary(cell);
+            }
+
+            if (!auxRoots)
+                auxRoots.emplace(*this);
+            auxRoots->add(cell, std::bit_cast<void*>(std::bit_cast<uintptr_t>(cell) + cell->cellSize()));
+        }
+
+        if (auxRoots && auxRoots->size()) {
+            {
+                SetRootMarkReasonScope rootScope(visitor, RootMarkReason::ConservativeAuxiliaryScan);
+                visitor.append(*auxRoots);
+            }
+            if (verifierVisitor) [[unlikely]] {
+                SetRootMarkReasonScope rootScope(*verifierVisitor, RootMarkReason::ConservativeAuxiliaryScan);
+                verifierVisitor->append(*auxRoots);
+            }
+        }
+    }
+
+    dataLogIf(Options::logGC() && scannedCount, "Cas(", scannedCount, ") ");
+}
+
 void Heap::beginMarking()
 {
     TimingScope timingScope(*this, "Heap::beginMarking"_s);
@@ -1491,6 +1548,7 @@ void Heap::resumeThePeriphery()
     //   last active block.
     // - During collection cycle: it reinstates the last active block.
     m_objectSpace.resumeAllocating();
+    m_unmarkedAuxiliariesFoundOnStack.clear();
 
     m_barriersExecuted = 0;
 

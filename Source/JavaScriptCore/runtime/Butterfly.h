@@ -131,6 +131,12 @@ using ContiguousJSValues = ContiguousData<WriteBarrier<Unknown>>;
 using ConstContiguousDoubles = ContiguousData<const double>;
 using ConstContiguousJSValues = ContiguousData<const WriteBarrier<Unknown>>;
 
+// A Butterfly allocated in vm.auxiliarySpace() (i.e. not a JSImmutableButterfly) is owned by at most
+// one JSObject. Once installed on an object and later replaced, it must never be installed into
+// another object, mutated, or read except through an owning object. Freshly allocated butterflies
+// that have not yet been installed may be populated while reachable only from conservative roots
+// (stack, scratch buffers, etc.): the GC relies on this invariant by conservatively scanning only
+// unmarked auxiliarySpace cells found by conservative scanning at marking convergence.
 class Butterfly {
     WTF_MAKE_NONCOPYABLE(Butterfly);
 private:
