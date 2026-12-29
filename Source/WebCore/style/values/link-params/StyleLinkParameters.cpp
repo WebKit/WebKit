@@ -26,6 +26,7 @@
 #include "config.h"
 #include "StyleLinkParameters.h"
 
+#include "CSSCustomPropertySyntax.h"
 #include "CSSDeclarationValue.h"
 #include "CSSLinkParameter.h"
 #include "CSSParamValue.h"
@@ -41,6 +42,7 @@
 #include "StyleColor.h"
 #include "StyleColorResolver.h"
 #include "StyleCustomProperty.h"
+#include <wtf/NeverDestroyed.h>
 
 namespace WebCore::Style {
 
@@ -93,12 +95,23 @@ LinkParameters linkParametersForResource(const LinkParameters& fromProperty, con
 
 static LinkParameter::ResolvedValue resolveTypedValue(const ParamSpec& spec, const DeclarationValue& value, BuilderState& state)
 {
+    // The color and accent-color parameters are always of type <color>.
+    // https://drafts.csswg.org/css-link-params-1/#valdef-param-color
+    static NeverDestroyed<const CSSCustomPropertySyntax> colorSyntax { CSSCustomPropertySyntax { { { CSSCustomPropertySyntax::Type::Color } } } };
+
+    auto* syntax = WTF::switchOn(spec.value,
+        [](CSS::Keyword::Color) -> const CSSCustomPropertySyntax* { return &colorSyntax.get(); },
+        [](CSS::Keyword::AccentColor) -> const CSSCustomPropertySyntax* { return &colorSyntax.get(); },
+        [](const ParamSpec::Custom& custom) -> const CSSCustomPropertySyntax* {
+            return custom.type ? &custom.type->syntax : nullptr;
+        }
+    );
+
     // Untyped parameters pass through unchanged.
-    auto* custom = std::get_if<ParamSpec::Custom>(&spec.value);
-    if (!custom || !custom->type)
+    if (!syntax)
         return LinkParameter::Unresolved { };
 
-    auto parsed = CSSPropertyParser::parseTypedCustomPropertyValue(spec.name(), custom->type->syntax, value.value->tokenRange(), state, value.value->context(), value.value->isAttrTainted());
+    auto parsed = CSSPropertyParser::parseTypedCustomPropertyValue(spec.name(), *syntax, value.value->tokenRange(), state, value.value->context(), value.value->isAttrTainted());
     if (!parsed)
         return LinkParameter::Invalid { };
 
