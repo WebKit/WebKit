@@ -1,0 +1,4 @@
+
+FAIL window.devicePixelRatio reflects a BiDi devicePixelRatio override promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'test_driver.bidi.browsing_context.set_viewport')"
+FAIL resolution media queries reflect a BiDi devicePixelRatio override promise_test: Unhandled rejection with value: object "TypeError: undefined is not an object (evaluating 'test_driver.bidi.browsing_context.set_viewport')"
+
