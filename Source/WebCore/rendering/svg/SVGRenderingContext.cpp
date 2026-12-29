@@ -94,6 +94,9 @@ SVGRenderingContext::~SVGRenderingContext()
         m_filterSourceImage = nullptr;
     }
 
+    if (m_renderingFlags & EndMaskLayer)
+        m_paintInfo->context().endTransparencyLayer();
+
     if (m_renderingFlags & EndOpacityLayer)
         m_paintInfo->context().endTransparencyLayer();
 
@@ -172,6 +175,9 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
             m_paintInfo->setContext(*contextPtr);
             if (!resourceWasApplied(result))
                 return;
+
+            m_paintInfo->context().beginTransparencyLayer(1);
+            m_renderingFlags |= EndMaskLayer;
         }
     }
 
@@ -292,6 +298,7 @@ void SVGRenderingContext::clipToNativeImage(GraphicsContext& context, const IntR
     // The mask image has been created in the absolute coordinate space, as the image should not be scaled.
     // So the actual masking process has to be done in the absolute coordinate space as well.
     context.concatCTM(valueOrDefault(absoluteTransform.inverse()));
+    context.clip(scaledRect);
     context.clipToNativeImage(*image, scaledRect);
     context.concatCTM(absoluteTransform);
 

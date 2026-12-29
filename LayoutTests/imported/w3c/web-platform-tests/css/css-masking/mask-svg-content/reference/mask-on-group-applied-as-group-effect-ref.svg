@@ -1,0 +1,4 @@
+<svg width="200" height="200" xmlns="http://www.w3.org/2000/svg">
+  <path d="M20,20 H120 V60 H60 V120 H20 Z" fill="blue" fill-opacity="0.5"/>
+  <rect x="60" y="60" width="120" height="120" fill="green" fill-opacity="0.5"/>
+</svg>

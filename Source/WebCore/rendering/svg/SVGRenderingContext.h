@@ -85,11 +85,12 @@ private:
         RestoreGraphicsContext = 1 << 1,
         EndOpacityLayer = 1 << 2,
         EndFilterLayer = 1 << 3,
-        PrepareToRenderSVGContentWasCalled = 1 << 4
+        EndMaskLayer = 1 << 4,
+        PrepareToRenderSVGContentWasCalled = 1 << 5
     };
 
     // List of those flags which require actions during the destructor.
-    static constexpr int ActionsNeeded = RestoreGraphicsContext | EndOpacityLayer | EndFilterLayer;
+    static constexpr int ActionsNeeded = RestoreGraphicsContext | EndOpacityLayer | EndFilterLayer | EndMaskLayer;
 
     CheckedPtr<RenderElement> m_renderer;
     PaintInfo* m_paintInfo { nullptr };
