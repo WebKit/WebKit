@@ -73,6 +73,20 @@ TEST(WTF, SaturatingArithmeticAddition)
     EXPECT_EQ(INT_MAX, saturatingSum<int32_t>(INT_MAX / 2 + 1, INT_MAX / 2 + 1));
     EXPECT_EQ(-1, saturatingSum<int32_t>(INT_MIN, INT_MAX));
 
+    EXPECT_EQ(254, saturatingSum(uint8_t { 253 }, uint8_t { 1 }));
+    EXPECT_EQ(255, saturatingSum(uint8_t { 255 }, uint8_t { 1 }));
+    EXPECT_EQ(255, saturatingSum(uint8_t { 1 }, uint8_t { 255 }));
+    EXPECT_EQ(255, saturatingSum(uint8_t { 255 }, uint8_t { 255 }));
+    EXPECT_EQ(255, saturatingSum<uint8_t>(uint8_t { 128 }, uint8_t { 64 }, uint8_t { 64 }));
+    static_assert(saturatingSum(uint8_t { 1 }, uint8_t { 255 }) == 255);
+
+    EXPECT_EQ(65534, saturatingSum(uint16_t { 65533 }, uint16_t { 1 }));
+    EXPECT_EQ(65535, saturatingSum(uint16_t { 65535 }, uint16_t { 1 }));
+    EXPECT_EQ(65535, saturatingSum(uint16_t { 1 }, uint16_t { 65535 }));
+    EXPECT_EQ(65535, saturatingSum(uint16_t { 65535 }, uint16_t { 65535 }));
+    EXPECT_EQ(65535, saturatingSum<uint16_t>(uint16_t { 32768 }, uint16_t { 16384 }, uint16_t { 16384 }));
+    static_assert(saturatingSum(uint16_t { 1 }, uint16_t { 65535 }) == 65535);
+
     EXPECT_EQ(0U, saturatingSum<uint32_t>(0U, 0U));
     EXPECT_EQ(1U, saturatingSum<uint32_t>(0U, 1U));
     EXPECT_EQ(100U, saturatingSum<uint32_t>(0U, 100U));
