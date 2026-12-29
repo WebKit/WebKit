@@ -1,0 +1,21 @@
+This test verifies that navigating to a text fragment reports the element containing the match as the focused accessibility element, without moving keyboard focus.
+
+PASS: focusedDOMIdentifier() === 'paragraph' === false
+PASS: focusedDOMIdentifier() === 'paragraph'
+PASS: document.activeElement === document.body === true
+
+Navigating to another text fragment reports the element containing its match:
+PASS: focusedDOMIdentifier() === 'heading'
+
+Focusing an element moves accessibility focus to it:
+PASS: focusedDOMIdentifier() === 'button'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Button
+The quick brown fox jumps over the lazy dog.
+
+Second destination
+
+

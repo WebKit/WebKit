@@ -1,0 +1,48 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<button id="button">Button</button>
+<div style="height: 3000px"></div>
+<p id="paragraph">The quick brown fox jumps over the lazy dog.</p>
+<div style="height: 3000px"></div>
+<h2 id="heading">Second destination</h2>
+<div style="height: 3000px"></div>
+
+<script>
+var output = "This test verifies that navigating to a text fragment reports the element containing the match as the focused accessibility element, without moving keyboard focus.\n\n";
+
+function focusedDOMIdentifier() {
+    const focusedElement = accessibilityController.focusedElement;
+    return focusedElement ? focusedElement.domIdentifier : "";
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async () => {
+        output += expect("focusedDOMIdentifier() === 'paragraph'", "false");
+
+        await waitForNotification(null, "AXFocusChanged", () => { location.href = "#:~:text=brown%20fox"; });
+        output += await expectAsync("focusedDOMIdentifier()", "'paragraph'");
+        output += expect("document.activeElement === document.body", "true");
+
+        output += "\nNavigating to another text fragment reports the element containing its match:\n";
+        await waitForNotification(null, "AXFocusChanged", () => { location.href = "#:~:text=Second%20destination"; });
+        output += await expectAsync("focusedDOMIdentifier()", "'heading'");
+
+        output += "\nFocusing an element moves accessibility focus to it:\n";
+        document.getElementById("button").focus();
+        output += await expectAsync("focusedDOMIdentifier()", "'button'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
