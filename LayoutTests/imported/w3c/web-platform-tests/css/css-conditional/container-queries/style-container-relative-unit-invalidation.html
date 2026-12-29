@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<title>CSS Container Queries Test: style() range queries with relative units are invalidated when the container changes</title>
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#style-container">
+<link rel="help" href="https://drafts.csswg.org/css-conditional-5/#typedef-style-range">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  @property --registered-length {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --registered-universal {
+    syntax: "*";
+    inherits: false;
+  }
+  .force { outline-color: blue; }
+</style>
+<div id="cases"></div>
+<script>
+  const red = "rgb(255, 0, 0)";
+  const green = "rgb(0, 128, 0)";
+
+  // Each case builds:
+  //   [size container] > parent > style container > middle element(s) > target
+  // The middle elements pin the changed property, so the target can only see the change
+  // through the style() query. Every case starts with the query false and the change makes
+  // it true. "change.on" names the element that changes, through a class (default) or an
+  // inline style.
+
+  // Font-relative units resolved with Ahem: 1em = 1ch = 1ic, 1ex = 1cap = 0.8em.
+  const font = {
+    containerCSS: "font: 10px/1 Ahem; --t: 15px;",
+    midCSS: "font: 16px/1 Ahem;",
+    change: { css: "font-size: 20px;" },
+  };
+  // Ahem vs monospace at 30px: ch 30px vs about 18px, ex and cap 24px vs at most about 22px.
+  const fontFamily = {
+    containerCSS: "font: 30px/1 monospace;",
+    midCSS: "font: 30px/1 monospace;",
+    change: { css: "font-family: Ahem;" },
+  };
+  // The size container is 300px wide and 100px tall: cqi 300px -> 100px, cqb 100px -> 300px.
+  const writingMode = {
+    sizeCSS: "width: 300px; height: 100px;",
+    containerCSS: "writing-mode: horizontal-tb; --t: 200px;",
+    midCSS: "writing-mode: horizontal-tb;",
+    change: { css: "writing-mode: vertical-rl;" },
+  };
+  const resize = {
+    sizeCSS: "width: 300px; height: 300px;",
+    containerCSS: "--t: 200px;",
+    change: { on: "size", css: "width: 150px;" },
+  };
+
+  const cases = [
+    // Unit in the query, container font-size changes.
+    { name: "em, font-size", ...font, query: "style(--t < 1em)" },
+    { name: "ex, font-size", ...font, containerCSS: "font: 10px/1 Ahem; --t: 12px;", query: "style(--t < 1ex)" },
+    { name: "cap, font-size", ...font, containerCSS: "font: 10px/1 Ahem; --t: 12px;", query: "style(--t < 1cap)" },
+    { name: "ch, font-size", ...font, query: "style(--t < 1ch)" },
+    { name: "ic, font-size", ...font, query: "style(--t < 1ic)" },
+    { name: "lh, font-size", ...font, query: "style(--t < 1lh)" },
+
+    // Unit in the query, another font property changes.
+    { name: "lh, line-height", ...font, change: { css: "line-height: 20px;" }, query: "style(--t < 1lh)" },
+    { name: "ch, font-family", ...fontFamily, containerCSS: fontFamily.containerCSS + " --t: 24px;", query: "style(--t < 1ch)" },
+    { name: "ex, font-family", ...fontFamily, containerCSS: fontFamily.containerCSS + " --t: 20px;", query: "style(--t < 1ex)" },
+    { name: "cap, font-family", ...fontFamily, containerCSS: fontFamily.containerCSS + " --t: 23px;", query: "style(--t < 1cap)" },
+
+    // Where the unit appears, container font-size changes.
+    { name: "em in container's unregistered custom property", ...font, containerCSS: "font: 10px/1 Ahem; --len: 1em;", query: "style(--len > 15px)" },
+    { name: "em in unregistered custom property inherited from container's parent", ...font, parentCSS: "--len: 1em;", containerCSS: "font: 10px/1 Ahem;", query: "style(--len > 15px)" },
+    { name: "em through var() in query", ...font, containerCSS: "font: 10px/1 Ahem; --t: 15px; --unit: 1em;", query: "style(--t < var(--unit))" },
+    { name: "em in registered universal-syntax custom property", ...font, containerCSS: "font: 10px/1 Ahem; --registered-universal: 1em;", query: "style(--registered-universal > 15px)" },
+    { name: "em in both operands as literals", ...font, query: "style(1em > 15px)" },
+    { name: "em inside calc()", ...font, query: "style(--t < calc(0.5em + 0.5em))" },
+    { name: "em on the left of the comparison", ...font, query: "style(1em > --t)" },
+    { name: "em in equality range", ...font, change: { css: "font-size: 15px;" }, query: "style(--t = 1em)" },
+    { name: "em in three-operand range", ...font, query: "style(5px < --t < 1em)" },
+
+    // Which element changes and how.
+    { name: "em, font-size changes on container's parent", ...font, parentCSS: "font: 10px/1 Ahem;", containerCSS: "--t: 15px;", change: { on: "parent", css: "font-size: 20px;" }, query: "style(--t < 1em)" },
+    { name: "em, font-size changes through inline style", ...font, change: { inline: ["fontSize", "20px"] }, query: "style(--t < 1em)" },
+    { name: "em, two middle elements", ...font, mids: 2, query: "style(--t < 1em)" },
+    { name: "em, pseudo-element target", ...font, pseudo: "::before", query: "style(--t < 1em)" },
+
+    // Container writing-mode changes.
+    { name: "cqi, writing-mode", ...writingMode, query: "style(--t > 100cqi)" },
+    { name: "cqb, writing-mode", ...writingMode, query: "style(--t < 100cqb)" },
+    { name: "cqi in container's unregistered custom property, writing-mode", ...writingMode, containerCSS: "writing-mode: horizontal-tb; --len: 100cqi;", query: "style(--len < 150px)" },
+    { name: "cqi, writing-mode changes on container's parent", ...writingMode, parentCSS: "writing-mode: horizontal-tb;", containerCSS: "--t: 200px;", change: { on: "parent", css: "writing-mode: vertical-rl;" }, query: "style(--t > 100cqi)" },
+    { name: "cqi, writing-mode changes through inline style", ...writingMode, change: { inline: ["writingMode", "vertical-rl"] }, query: "style(--t > 100cqi)" },
+
+    // Size container ancestor of the style container is resized.
+    { name: "cqw, size container resized", ...resize, query: "style(--t > 100cqw)" },
+    { name: "cqh, size container resized", ...resize, change: { on: "size", css: "height: 150px;" }, query: "style(--t > 100cqh)" },
+    { name: "cqi, size container resized", ...resize, query: "style(--t > 100cqi)" },
+    { name: "cqmin, size container resized", ...resize, query: "style(--t > 100cqmin)" },
+    { name: "cqmax, size container resized", ...resize, sizeCSS: "width: 150px; height: 150px;", change: { on: "size", css: "width: 300px;" }, query: "style(--t < 100cqmax)" },
+    { name: "cqw in container's unregistered custom property, size container resized", ...resize, containerCSS: "--len: 100cqw;", query: "style(--len < 200px)" },
+
+    // Controls.
+    { name: "control: em in registered <length> custom property", ...font, containerCSS: "font: 10px/1 Ahem; --registered-length: 1em;", query: "style(--registered-length > 15px)" },
+    { name: "control: em, no middle element", ...font, mids: 0, query: "style(--t < 1em)" },
+  ];
+
+  const casesRoot = document.getElementById("cases");
+  const styleRules = [];
+
+  function makeDiv(id) {
+    const div = document.createElement("div");
+    if (id)
+      div.id = id;
+    return div;
+  }
+
+  const built = cases.map((testCase, index) => {
+    const name = `c${index}`;
+    const size = makeDiv(`${name}-size`);
+    const parent = makeDiv(`${name}-parent`);
+    const container = makeDiv(name);
+    let leaf = container;
+    for (let i = 0; i < (testCase.mids ?? 1); ++i) {
+      const mid = makeDiv();
+      mid.className = "mid";
+      leaf.append(mid);
+      leaf = mid;
+    }
+    const target = makeDiv(`${name}-target`);
+    leaf.append(target);
+    parent.append(container);
+    size.append(parent);
+    casesRoot.append(size);
+
+    const pseudo = testCase.pseudo ?? "";
+    const change = testCase.change;
+    const changed = { size, parent, container }[change.on ?? "container"];
+
+    if (testCase.sizeCSS)
+      styleRules.push(`#${name}-size { container-type: size; ${testCase.sizeCSS} }`);
+    styleRules.push(`#${name}-parent { ${testCase.parentCSS ?? ""} }`);
+    styleRules.push(`#${name} { container-name: ${name}; ${testCase.containerCSS} }`);
+    styleRules.push(`#${name} .mid { ${testCase.midCSS ?? ""} }`);
+    if (change.css)
+      styleRules.push(`#${changed.id}.changed { ${change.css} }`);
+    styleRules.push(`#${name}-target${pseudo} { ${pseudo ? 'content: "";' : ""} color: ${red}; }`);
+    styleRules.push(`@container ${name} ${testCase.query} { #${name}-target${pseudo} { color: ${green}; } }`);
+
+    const apply = () => {
+      if (change.inline)
+        changed.style[change.inline[0]] = change.inline[1];
+      else
+        changed.classList.add("changed");
+    };
+    const revert = () => {
+      if (change.inline)
+        changed.style[change.inline[0]] = "";
+      else
+        changed.classList.remove("changed");
+    };
+    const color = () => getComputedStyle(target, pseudo || null).color;
+    const forceTargetRestyle = () => {
+      target.classList.toggle("force");
+      color();
+      target.classList.toggle("force");
+    };
+    return { name: testCase.name, apply, revert, color, forceTargetRestyle };
+  });
+
+  const style = document.createElement("style");
+  style.textContent = styleRules.join("\n");
+  document.head.append(style);
+
+  promise_setup(() => document.fonts.load("10px Ahem"));
+
+  for (const { name, apply, revert, color, forceTargetRestyle } of built) {
+    promise_test(async (t) => {
+      t.add_cleanup(revert);
+      assert_equals(color(), red, "initial");
+      apply();
+      assert_equals(color(), green, "after change");
+      revert();
+      assert_equals(color(), red, "after revert");
+    }, `${name}: dynamic change invalidates style() query`);
+
+    promise_test(async (t) => {
+      t.add_cleanup(revert);
+      apply();
+      forceTargetRestyle();
+      assert_equals(color(), green, "after change and forced restyle");
+    }, `${name}: style() query evaluates correctly after forced restyle`);
+  }
+</script>

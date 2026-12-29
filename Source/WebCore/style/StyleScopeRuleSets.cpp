@@ -318,7 +318,7 @@ void ScopeRuleSets::collectFeatures() const
     m_pseudoClassInvalidationRuleSets.clear();
     m_hasPseudoClassInvalidationRuleSets.clear();
 
-    m_customPropertyNamesInStyleContainerQueries = std::nullopt;
+    m_styleContainerQueryFeatures = std::nullopt;
 
     m_cachedSelectorsForStyleAttribute = std::nullopt;
 
@@ -478,8 +478,18 @@ const Vector<InvalidationRuleSet>* ScopeRuleSets::hasPseudoClassInvalidationRule
 
 const HashSet<AtomString>& ScopeRuleSets::customPropertyNamesInStyleContainerQueries() const
 {
-    if (!m_customPropertyNamesInStyleContainerQueries) {
-        HashSet<AtomString> propertyNames;
+    return styleContainerQueryFeatures().customPropertyNames;
+}
+
+bool ScopeRuleSets::hasStyleContainerQueriesWithValues() const
+{
+    return styleContainerQueryFeatures().hasValues;
+}
+
+const ScopeRuleSets::StyleContainerQueryFeatures& ScopeRuleSets::styleContainerQueryFeatures() const
+{
+    if (!m_styleContainerQueryFeatures) {
+        StyleContainerQueryFeatures features;
 
         auto collectPropertyNames = [&](RefPtr<RuleSet>&& ruleSetMoveIn) {
             const RefPtr ruleSet = WTF::move(ruleSetMoveIn);
@@ -488,7 +498,9 @@ const HashSet<AtomString>& ScopeRuleSets::customPropertyNamesInStyleContainerQue
             for (auto rule : ruleSet->containerQueryRules()) {
                 for (const auto& condition : rule->containerQuery()) {
                     traverseFeatures(condition.condition, [&](auto& containerFeature) {
-                        CQ::collectCustomPropertyNames(containerFeature, propertyNames);
+                        CQ::collectCustomPropertyNames(containerFeature, features.customPropertyNames);
+                        if (CQ::isStyleFeatureWithValue(containerFeature))
+                            features.hasValues = true;
                     });
                 }
             }
@@ -498,9 +510,9 @@ const HashSet<AtomString>& ScopeRuleSets::customPropertyNamesInStyleContainerQue
         collectPropertyNames(userStyle());
         collectPropertyNames(quirkStyle());
 
-        m_customPropertyNamesInStyleContainerQueries = propertyNames;
+        m_styleContainerQueryFeatures = WTF::move(features);
     }
-    return *m_customPropertyNamesInStyleContainerQueries;
+    return *m_styleContainerQueryFeatures;
 }
 
 SelectorsForStyleAttribute ScopeRuleSets::selectorsForStyleAttribute() const

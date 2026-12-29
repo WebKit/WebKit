@@ -102,6 +102,7 @@ public:
     const Vector<InvalidationRuleSet>* hasPseudoClassInvalidationRuleSets(const PseudoClassInvalidationKey&) const LIFETIME_BOUND;
 
     const HashSet<AtomString>& customPropertyNamesInStyleContainerQueries() const LIFETIME_BOUND;
+    bool hasStyleContainerQueriesWithValues() const;
 
     SelectorsForStyleAttribute selectorsForStyleAttribute() const;
 
@@ -149,7 +150,12 @@ private:
     mutable HashMap<PseudoClassInvalidationKey, std::unique_ptr<Vector<InvalidationRuleSet>>> m_pseudoClassInvalidationRuleSets;
     mutable HashMap<PseudoClassInvalidationKey, std::unique_ptr<Vector<InvalidationRuleSet>>> m_hasPseudoClassInvalidationRuleSets;
 
-    mutable std::optional<HashSet<AtomString>> m_customPropertyNamesInStyleContainerQueries;
+    struct StyleContainerQueryFeatures {
+        HashSet<AtomString> customPropertyNames;
+        bool hasValues { false };
+    };
+    const StyleContainerQueryFeatures& styleContainerQueryFeatures() const LIFETIME_BOUND;
+    mutable std::optional<StyleContainerQueryFeatures> m_styleContainerQueryFeatures;
 
     mutable std::optional<SelectorsForStyleAttribute> m_cachedSelectorsForStyleAttribute;
 

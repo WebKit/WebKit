@@ -1,0 +1,74 @@
+
+PASS em, font-size: dynamic change invalidates style() query
+PASS em, font-size: style() query evaluates correctly after forced restyle
+PASS ex, font-size: dynamic change invalidates style() query
+PASS ex, font-size: style() query evaluates correctly after forced restyle
+PASS cap, font-size: dynamic change invalidates style() query
+PASS cap, font-size: style() query evaluates correctly after forced restyle
+PASS ch, font-size: dynamic change invalidates style() query
+PASS ch, font-size: style() query evaluates correctly after forced restyle
+PASS ic, font-size: dynamic change invalidates style() query
+PASS ic, font-size: style() query evaluates correctly after forced restyle
+PASS lh, font-size: dynamic change invalidates style() query
+PASS lh, font-size: style() query evaluates correctly after forced restyle
+PASS lh, line-height: dynamic change invalidates style() query
+PASS lh, line-height: style() query evaluates correctly after forced restyle
+PASS ch, font-family: dynamic change invalidates style() query
+PASS ch, font-family: style() query evaluates correctly after forced restyle
+PASS ex, font-family: dynamic change invalidates style() query
+PASS ex, font-family: style() query evaluates correctly after forced restyle
+PASS cap, font-family: dynamic change invalidates style() query
+PASS cap, font-family: style() query evaluates correctly after forced restyle
+PASS em in container's unregistered custom property: dynamic change invalidates style() query
+PASS em in container's unregistered custom property: style() query evaluates correctly after forced restyle
+PASS em in unregistered custom property inherited from container's parent: dynamic change invalidates style() query
+PASS em in unregistered custom property inherited from container's parent: style() query evaluates correctly after forced restyle
+PASS em through var() in query: dynamic change invalidates style() query
+PASS em through var() in query: style() query evaluates correctly after forced restyle
+PASS em in registered universal-syntax custom property: dynamic change invalidates style() query
+PASS em in registered universal-syntax custom property: style() query evaluates correctly after forced restyle
+PASS em in both operands as literals: dynamic change invalidates style() query
+PASS em in both operands as literals: style() query evaluates correctly after forced restyle
+PASS em inside calc(): dynamic change invalidates style() query
+PASS em inside calc(): style() query evaluates correctly after forced restyle
+PASS em on the left of the comparison: dynamic change invalidates style() query
+PASS em on the left of the comparison: style() query evaluates correctly after forced restyle
+PASS em in equality range: dynamic change invalidates style() query
+PASS em in equality range: style() query evaluates correctly after forced restyle
+PASS em in three-operand range: dynamic change invalidates style() query
+PASS em in three-operand range: style() query evaluates correctly after forced restyle
+PASS em, font-size changes on container's parent: dynamic change invalidates style() query
+PASS em, font-size changes on container's parent: style() query evaluates correctly after forced restyle
+PASS em, font-size changes through inline style: dynamic change invalidates style() query
+PASS em, font-size changes through inline style: style() query evaluates correctly after forced restyle
+PASS em, two middle elements: dynamic change invalidates style() query
+PASS em, two middle elements: style() query evaluates correctly after forced restyle
+PASS em, pseudo-element target: dynamic change invalidates style() query
+PASS em, pseudo-element target: style() query evaluates correctly after forced restyle
+PASS cqi, writing-mode: dynamic change invalidates style() query
+PASS cqi, writing-mode: style() query evaluates correctly after forced restyle
+PASS cqb, writing-mode: dynamic change invalidates style() query
+PASS cqb, writing-mode: style() query evaluates correctly after forced restyle
+PASS cqi in container's unregistered custom property, writing-mode: dynamic change invalidates style() query
+PASS cqi in container's unregistered custom property, writing-mode: style() query evaluates correctly after forced restyle
+PASS cqi, writing-mode changes on container's parent: dynamic change invalidates style() query
+PASS cqi, writing-mode changes on container's parent: style() query evaluates correctly after forced restyle
+PASS cqi, writing-mode changes through inline style: dynamic change invalidates style() query
+PASS cqi, writing-mode changes through inline style: style() query evaluates correctly after forced restyle
+PASS cqw, size container resized: dynamic change invalidates style() query
+PASS cqw, size container resized: style() query evaluates correctly after forced restyle
+PASS cqh, size container resized: dynamic change invalidates style() query
+PASS cqh, size container resized: style() query evaluates correctly after forced restyle
+PASS cqi, size container resized: dynamic change invalidates style() query
+PASS cqi, size container resized: style() query evaluates correctly after forced restyle
+PASS cqmin, size container resized: dynamic change invalidates style() query
+PASS cqmin, size container resized: style() query evaluates correctly after forced restyle
+PASS cqmax, size container resized: dynamic change invalidates style() query
+PASS cqmax, size container resized: style() query evaluates correctly after forced restyle
+PASS cqw in container's unregistered custom property, size container resized: dynamic change invalidates style() query
+PASS cqw in container's unregistered custom property, size container resized: style() query evaluates correctly after forced restyle
+PASS control: em in registered <length> custom property: dynamic change invalidates style() query
+PASS control: em in registered <length> custom property: style() query evaluates correctly after forced restyle
+PASS control: em, no middle element: dynamic change invalidates style() query
+PASS control: em, no middle element: style() query evaluates correctly after forced restyle
+

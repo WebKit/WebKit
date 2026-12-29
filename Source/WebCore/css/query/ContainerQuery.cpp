@@ -97,6 +97,11 @@ void collectCustomPropertyNames(const MQ::Feature& feature, HashSet<AtomString>&
         collectFromValue(feature.rightComparison.value);
 }
 
+bool isStyleFeatureWithValue(const MQ::Feature& feature)
+{
+    return feature.schema == &Features::style() && feature.syntax != MQ::Syntax::Boolean;
+}
+
 void serialize(StringBuilder& builder, const ContainerCondition& condition)
 {
     auto name = condition.name;

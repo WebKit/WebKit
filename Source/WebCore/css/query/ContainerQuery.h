@@ -58,6 +58,8 @@ OptionSet<Axis> requiredAxesForFeature(const MQ::Feature&);
 // the queried property and, for style ranges, bare <custom-property-name> operands and var() references.
 void collectCustomPropertyNames(const MQ::Feature&, HashSet<AtomString>&);
 
+bool isStyleFeatureWithValue(const MQ::Feature&);
+
 struct ContainerRequirements {
     OptionSet<Axis> sizeAxes;
     bool scrollState { false };
