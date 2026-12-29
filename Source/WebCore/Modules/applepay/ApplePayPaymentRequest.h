@@ -38,6 +38,11 @@
 #include "ApplePaySessionPaymentRequest.h"
 #include "ApplePayShippingMethod.h"
 
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+#include <JavaScriptCore/JSObject.h>
+#include <JavaScriptCore/Strong.h>
+#endif
+
 namespace WebCore {
 
 struct ApplePayPaymentRequest : ApplePayRequestBase {
@@ -69,6 +74,10 @@ struct ApplePayPaymentRequest : ApplePayRequestBase {
 
 #if ENABLE(APPLE_PAY_DISBURSEMENTS)
     std::optional<ApplePayDisbursementRequest> disbursementRequest;
+#endif
+
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    JSC::Strong<JSC::JSObject> referenceMerchantSession;
 #endif
 };
 

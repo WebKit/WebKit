@@ -48,4 +48,5 @@
     [Conditional=APPLE_PAY_MULTI_MERCHANT_PAYMENTS] sequence<ApplePayPaymentTokenContext> multiTokenContexts;
     [Conditional=APPLE_PAY_DEFERRED_PAYMENTS] ApplePayDeferredPaymentRequest deferredPaymentRequest;
     [Conditional=APPLE_PAY_DISBURSEMENTS] ApplePayDisbursementRequest disbursementRequest;
+    [Conditional=APPLE_PAY_REFERENCE_SESSION, EnabledBySetting=ApplePayReferenceSessionEnabled] object referenceMerchantSession;
 };

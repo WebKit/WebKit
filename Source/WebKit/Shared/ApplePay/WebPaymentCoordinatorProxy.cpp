@@ -100,6 +100,12 @@ void WebPaymentCoordinatorProxy::showPaymentUI(WebCore::PageIdentifier destinati
         MESSAGE_CHECK_COMPLETION(sharedPreferences && sharedPreferences->applePayDelegatedWebCheckoutEnabled, completionHandler(false));
     }
 #endif
+#if ENABLE(APPLE_PAY_REFERENCE_SESSION)
+    if (!paymentRequest.referenceMerchantSession().isNull()) {
+        auto sharedPreferences = sharedPreferencesForWebProcess();
+        MESSAGE_CHECK_COMPLETION(sharedPreferences && sharedPreferences->applePayReferenceSessionEnabled, completionHandler(false));
+    }
+#endif
 
     m_destinationID = destinationID;
     m_state = State::Activating;
@@ -235,12 +241,17 @@ void WebPaymentCoordinatorProxy::prepareReferenceSession(const WebCore::ApplePay
 {
     MESSAGE_CHECK_COMPLETION(!request.clientIdentifier.isEmpty(), completionHandler(std::nullopt));
 
-    // PassKit admits the network process for any app with a web view, so check that the app is a web browser.
-    CheckedPtr client = m_client;
-    if (!client || !client->paymentCoordinatorHostAppHasWebBrowserEntitlement(*this))
+    if (!hostAppHasWebBrowserEntitlement())
         return completionHandler(std::nullopt);
 
     platformPrepareReferenceSession(request, shouldDiscloseCapability, WTF::move(completionHandler));
+}
+
+// PassKit admits the network process for any app with a web view, so check that the app is a web browser.
+bool WebPaymentCoordinatorProxy::hostAppHasWebBrowserEntitlement() const
+{
+    CheckedPtr client = m_client;
+    return client && client->paymentCoordinatorHostAppHasWebBrowserEntitlement(*this);
 }
 
 #endif // ENABLE(APPLE_PAY_REFERENCE_SESSION)

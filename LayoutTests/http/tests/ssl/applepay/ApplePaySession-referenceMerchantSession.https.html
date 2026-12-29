@@ -1,0 +1,81 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ApplePayReferenceSessionEnabled=true ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script src="/resources/payment-request.js"></script>
+</head>
+<body>
+<script>
+
+description("Test that ApplePaySession passes ApplePayPaymentRequest.referenceMerchantSession to the payment coordinator.");
+
+window.jsTestIsAsync = true;
+
+function validRequest() {
+    return {
+        countryCode: 'US',
+        currencyCode: 'USD',
+        supportedNetworks: ['visa', 'masterCard'],
+        merchantCapabilities: ['supports3DS'],
+        total: { label: 'Total', amount: '10.00' },
+    };
+}
+
+function validSession() {
+    return { session: 'session' };
+}
+
+function requestWithSession(session) {
+    return { ...validRequest(), referenceMerchantSession: session };
+}
+
+function thrownError(sessionConstructor, request) {
+    try {
+        new sessionConstructor(3, request);
+        return { name: "none", message: "none" };
+    } catch (error) {
+        return error;
+    }
+}
+
+function beginThenAbort(request, expectedSession) {
+    return activateThen(() => {
+        const session = new ApplePaySession(3, request);
+        session.begin();
+        shouldBe("internals.mockPaymentCoordinator.referenceMerchantSession", JSON.stringify(expectedSession));
+        session.abort();
+    });
+}
+
+var throwingSession = { toJSON() { throw new Error("toJSON threw"); } };
+var undefinedSession = { toJSON() { return undefined; } };
+var frame;
+var detachingSession = { toJSON() { frame.remove(); return validSession(); } };
+
+(async () => {
+    await beginThenAbort(validRequest(), null);
+    await beginThenAbort(requestWithSession(undefined), null);
+    await beginThenAbort(requestWithSession(validSession()), JSON.stringify(validSession()));
+
+    frame = document.createElement("iframe");
+    await new Promise(resolve => {
+        frame.onload = resolve;
+        frame.src = "/paymentrequest/resources/blank.html";
+        document.body.appendChild(frame);
+    });
+
+    await activateThen(() => {
+        shouldBeEqualToString("thrownError(ApplePaySession, requestWithSession(null)).name", "TypeError");
+        shouldBeEqualToString("thrownError(ApplePaySession, requestWithSession('session')).name", "TypeError");
+        shouldBeEqualToString("thrownError(ApplePaySession, requestWithSession(throwingSession)).message", "toJSON threw");
+        shouldBeEqualToString("thrownError(ApplePaySession, requestWithSession(undefinedSession)).message", "referenceMerchantSession is not a valid reference merchant session.");
+        shouldBeEqualToString("thrownError(frame.contentWindow.ApplePaySession, requestWithSession(detachingSession)).message", "Frame is detached");
+    });
+
+    finishJSTest();
+})();
+</script>
+</body>
+</html>
