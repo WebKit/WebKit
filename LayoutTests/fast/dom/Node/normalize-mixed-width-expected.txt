@@ -1,0 +1,14 @@
+Tests that normalize() merges runs that mix 8-bit and 16-bit text.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS normalized("ab", "一") is "ab一"
+PASS normalized("a", "一", "b") is "a一b"
+PASS normalized("一", "ab", "cd") is "一abcd"
+PASS normalized("ab", "cd", "一丁", "ef") is "abcd一丁ef"
+PASS normalized("x".repeat(100), "一".repeat(100)) is "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一一"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

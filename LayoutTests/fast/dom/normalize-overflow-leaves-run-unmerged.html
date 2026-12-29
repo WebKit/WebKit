@@ -1,0 +1,22 @@
+<html>
+<head>
+    <script src="../../resources/js-test.js"></script>
+    <script>
+        function runTest() {
+            description("Tests that normalize() checks the merged length of a run of text nodes before merging any of them.");
+
+            const largeString = 'A'.repeat(1 << 28);
+            container = document.getElementById('container');
+            for (let i = 0; i < 9; ++i)
+                container.appendChild(document.createTextNode(largeString));
+
+            shouldThrowErrorName('container.normalize()', 'InvalidModificationError');
+            shouldBe('container.childNodes.length', '9');
+            shouldBe('container.firstChild.length', '1 << 28');
+        }
+    </script>
+</head>
+<body onload="runTest()">
+    <div id="container" hidden></div>
+</body>
+</html>

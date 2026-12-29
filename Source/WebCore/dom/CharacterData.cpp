@@ -134,6 +134,23 @@ void CharacterData::appendData(const String& data)
     setDataAndUpdate(makeString(m_data, data), m_data.length(), 0, data.length(), UpdateLiveRanges::No);
 }
 
+void CharacterData::appendData(StringView data, StringBuilder& buffer)
+{
+    // The caller may have filled buffer with a copy of the data, and mutation event listeners may have
+    // changed the data since the last append into buffer.
+    if (!buffer.isEmpty()) {
+        auto& bufferString = buffer.toStringPreserveCapacity();
+        if (bufferString.impl() != m_data.impl() && bufferString != m_data)
+            buffer.clear();
+    }
+    if (buffer.isEmpty())
+        buffer.append(m_data);
+
+    unsigned oldLength = m_data.length();
+    buffer.append(data);
+    setDataAndUpdate(buffer.toStringPreserveCapacity(), oldLength, 0, data.length(), UpdateLiveRanges::No);
+}
+
 ExceptionOr<void> CharacterData::insertData(unsigned offset, const String& data)
 {
     if (offset > length())
