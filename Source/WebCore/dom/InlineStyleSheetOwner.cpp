@@ -157,7 +157,7 @@ void InlineStyleSheetOwner::createSheet(Element& element, const String& text)
     auto mediaQueries = MQ::MediaQueryParser::parse(m_media, document->cssParserContext());
 
     if (CheckedPtr scope = m_styleScope.get())
-        scope->addPendingSheet(element);
+        scope->addPendingSheet(element, m_isParsingChildren ? Style::Scope::IsParserBlocking::Yes : Style::Scope::IsParserBlocking::No);
 
     Style::StyleSheetContentsCache::Key cacheKey { text, parserContextForElement(element) };
     if (RefPtr cachedSheet = Style::StyleSheetContentsCache::singleton().get(cacheKey)) {

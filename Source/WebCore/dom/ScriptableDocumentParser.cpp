@@ -49,7 +49,19 @@ void ScriptableDocumentParser::executeScriptsWaitingForStylesheetsSoon()
 
     if (m_scriptsWaitingForStylesheetsExecutionTimer.isActive())
         return;
-    if (!hasScriptsWaitingForStylesheets())
+    if (!isWaitingForStylesheets())
+        return;
+
+    m_scriptsWaitingForStylesheetsExecutionTimer.startOneShot(0_s);
+}
+
+void ScriptableDocumentParser::resumeParsingAfterBodyStylesheetsSoon()
+{
+    ASSERT(!document()->styleScope().hasPendingParserBlockingSheetsInBody());
+
+    if (m_scriptsWaitingForStylesheetsExecutionTimer.isActive())
+        return;
+    if (!isWaitingForBodyStylesheets())
         return;
 
     m_scriptsWaitingForStylesheetsExecutionTimer.startOneShot(0_s);
@@ -60,7 +72,10 @@ void ScriptableDocumentParser::scriptsWaitingForStylesheetsExecutionTimerFired()
     ASSERT(!isDetached());
 
     RefPtr document = this->document();
-    if (!document->styleScope().hasPendingSheets())
+    if (!document->styleScope().hasPendingParserBlockingSheetsInBody())
+        resumeParsingAfterBodyStylesheets();
+
+    if (!isDetached() && !document->styleScope().hasPendingSheets())
         executeScriptsWaitingForStylesheets();
 
     if (!isDetached())

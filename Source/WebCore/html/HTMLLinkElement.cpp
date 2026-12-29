@@ -796,7 +796,7 @@ void HTMLLinkElement::addPendingSheet(PendingSheetType type)
 
     if (m_pendingSheetType == PendingSheetType::Inactive)
         return;
-    protect(m_styleScope)->addPendingSheet(*this);
+    protect(m_styleScope)->addPendingSheet(*this, m_createdByParser ? Style::Scope::IsParserBlocking::Yes : Style::Scope::IsParserBlocking::No);
 }
 
 void HTMLLinkElement::removePendingSheet()

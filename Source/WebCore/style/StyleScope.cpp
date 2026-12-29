@@ -101,6 +101,7 @@ Scope::Scope(ShadowRoot& shadowRoot)
 Scope::~Scope()
 {
     ASSERT(!hasPendingSheets());
+    ASSERT(!hasPendingParserBlockingSheetsInBody());
     weakPtrFactory().revokeAll();
 }
 
@@ -244,7 +245,7 @@ const Scope* Scope::forOrdinal(const Element& element, ScopeOrdinal ordinal)
     return forOrdinal(const_cast<Element&>(element), ordinal);
 }
 
-void Scope::addPendingSheet(const Element& element)
+void Scope::addPendingSheet(const Element& element, IsParserBlocking isParserBlocking)
 {
     ASSERT(!hasPendingSheet(element));
 
@@ -254,8 +255,11 @@ void Scope::addPendingSheet(const Element& element)
 
     if (isInHead)
         m_elementsInHeadWithPendingSheets.add(element);
-    else
+    else {
         m_elementsInBodyWithPendingSheets.add(element);
+        if (isParserBlocking == IsParserBlocking::Yes)
+            m_parserBlockingElementsInBodyWithPendingSheets.add(element);
+    }
 }
 
 // This method is called whenever a top-level stylesheet has finished loading.
@@ -263,10 +267,11 @@ void Scope::removePendingSheet(const Element& element)
 {
     ASSERT(hasPendingSheet(element));
 
+    bool wasParserBlockingInBody = m_parserBlockingElementsInBodyWithPendingSheets.remove(element);
     if (!m_elementsInHeadWithPendingSheets.remove(element))
         m_elementsInBodyWithPendingSheets.remove(element);
 
-    didRemovePendingStylesheet();
+    didRemovePendingStylesheet(wasParserBlockingInBody);
 }
 
 void Scope::addPendingSheet(const ProcessingInstruction& processingInstruction)
@@ -300,8 +305,16 @@ bool Scope::hasPendingSheetsInBody() const
     return !m_elementsInBodyWithPendingSheets.computeIsEmpty();
 }
 
-void Scope::didRemovePendingStylesheet()
+bool Scope::hasPendingParserBlockingSheetsInBody() const
 {
+    return !m_parserBlockingElementsInBodyWithPendingSheets.computeIsEmpty();
+}
+
+void Scope::didRemovePendingStylesheet(bool wasParserBlockingInBody)
+{
+    if (wasParserBlockingInBody && !hasPendingParserBlockingSheetsInBody() && !m_shadowRoot)
+        m_document->didRemoveAllPendingParserBlockingStylesheets();
+
     if (hasPendingSheets())
         return;
 

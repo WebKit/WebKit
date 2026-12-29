@@ -98,9 +98,13 @@ private:
     void prepareToStopParsing() final;
     void stopParsing() final;
     NODELETE bool isWaitingForScripts() const;
+    NODELETE bool isWaitingForScriptsOrStylesheets() const;
+    NODELETE bool shouldWaitForBodyStylesheets() const;
     bool isExecutingScript() const final;
-    bool hasScriptsWaitingForStylesheets() const final;
+    bool isWaitingForStylesheets() const final;
+    bool isWaitingForBodyStylesheets() const final;
     void executeScriptsWaitingForStylesheets() final;
+    void resumeParsingAfterBodyStylesheets() final;
     void suspendScheduledTasks() final;
     void resumeScheduledTasks() final;
 
@@ -158,6 +162,7 @@ private:
     bool m_endWasDelayed { false };
     unsigned m_pumpSessionNestingLevel { 0 };
     bool m_shouldEmitTracePoints { false };
+    bool m_isWaitingForBodyStylesheets { false };
 };
 
 inline HTMLTokenizer& HTMLDocumentParser::tokenizer()

@@ -1091,7 +1091,7 @@ void FrameLoader::checkCompleted()
             return true;
 
         RefPtr scriptableParser = document->scriptableDocumentParser();
-        if (scriptableParser && scriptableParser->hasScriptsWaitingForStylesheets())
+        if (scriptableParser && scriptableParser->isWaitingForStylesheets())
             return true;
 
         // Any frame that hasn't completed yet?

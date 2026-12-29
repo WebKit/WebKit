@@ -95,13 +95,15 @@ public:
 
     void establishPreferredStylesheetSetName(const Element&, const CSSStyleSheet&);
 
-    void addPendingSheet(const Element&);
+    enum class IsParserBlocking : bool { No, Yes };
+    void addPendingSheet(const Element&, IsParserBlocking = IsParserBlocking::No);
     void removePendingSheet(const Element&);
     void addPendingSheet(const ProcessingInstruction&);
     void removePendingSheet(const ProcessingInstruction&);
     NODELETE bool hasPendingSheets() const;
     NODELETE bool hasPendingSheetsBeforeBody() const;
     NODELETE bool hasPendingSheetsInBody() const;
+    NODELETE bool hasPendingParserBlockingSheetsInBody() const;
     NODELETE bool hasPendingSheet(const Element&) const;
     NODELETE bool hasPendingSheetInBody(const Element&) const;
     NODELETE bool hasPendingSheet(const ProcessingInstruction&) const;
@@ -167,7 +169,7 @@ private:
 
     NODELETE bool isForUserAgentShadowTree() const;
 
-    void didRemovePendingStylesheet();
+    void didRemovePendingStylesheet(bool wasParserBlockingInBody = false);
 
     enum class UpdateType : uint8_t { ActiveSet, FullForExtensionStyleSheets, ContentsOrInterpretation };
     void updateActiveStyleSheets(UpdateType);
@@ -226,6 +228,7 @@ private:
     WeakHashSet<const ProcessingInstruction, WeakPtrImplWithEventTargetData> m_processingInstructionsWithPendingSheets;
     WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsInHeadWithPendingSheets;
     WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_elementsInBodyWithPendingSheets;
+    WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_parserBlockingElementsInBodyWithPendingSheets;
 
     WeakListHashSet<Node, WeakPtrImplWithEventTargetData> m_styleSheetCandidateNodes;
 
