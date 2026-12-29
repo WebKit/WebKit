@@ -1206,6 +1206,62 @@ struct WKWebExtensionContextTests {
     }
 
     @Test
+    func loadBackgroundContentReportsFailedServiceWorkerLoad() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Test Extension",
+            "description": "Test",
+            "version": "1.0",
+            "background": [
+                "service_worker": "background.js"
+            ],
+        ]
+
+        // A parse error makes the service worker registration fail.
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": ")("])
+        let context = try requireNonNil(manager.context)
+
+        var loadError: NSError?
+
+        do {
+            try await context.loadBackgroundContent()
+        } catch {
+            loadError = error as NSError
+        }
+
+        let error = try requireNonNil(loadError)
+        expectEqual(error.code, WKWebExtensionContext.Error.Code.backgroundContentFailedToLoad.rawValue)
+    }
+
+    @Test
+    func loadBackgroundContentRetriesAfterFailedServiceWorkerLoad() async throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Test Extension",
+            "description": "Test",
+            "version": "1.0",
+            "background": [
+                "service_worker": "background.js"
+            ],
+        ]
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": ")("])
+        let context = try requireNonNil(manager.context)
+
+        var failureCount = 0
+
+        for _ in 0..<2 {
+            do {
+                try await context.loadBackgroundContent()
+            } catch {
+                failureCount += 1
+            }
+        }
+
+        expectEqual(failureCount, 2)
+    }
+
+    @Test
     func noErrorForCaughtExceptionsInBackground() async throws {
         let manifest: [String: Any] = [
             "manifest_version": 3,
