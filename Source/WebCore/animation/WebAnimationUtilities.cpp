@@ -71,7 +71,7 @@ bool compareStyleablePositionsInDocumentTreeOrder(const Styleable& a, const Styl
     // list rather than appended at the end. For the "any other pseudo-elements" group, that place
     // is where its selector falls in ascending codepoint order: "-" sorts before "c", "c" before
     // "f", and so on.
-    enum SortingIndex : uint8_t { NotPseudo, Marker, Before, WebKitScrollbar, Checkmark, FirstLetter, FirstLine, GrammarError, Highlight, PickerIcon, Selection, SpellingError, TargetText, After, ViewTransition, ViewTransitionGroup, ViewTransitionImagePair, ViewTransitionOld, ViewTransitionNew, Other };
+    enum SortingIndex : uint8_t { NotPseudo, Marker, Before, WebKitScrollbar, Backdrop, Checkmark, FirstLetter, FirstLine, GrammarError, Highlight, PickerIcon, Selection, SpellingError, TargetText, After, ViewTransition, ViewTransitionGroup, ViewTransitionImagePair, ViewTransitionOld, ViewTransitionNew, Other };
     auto sortingIndex = [](const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier) -> SortingIndex {
         if (!pseudoElementIdentifier)
             return NotPseudo;
@@ -81,6 +81,8 @@ bool compareStyleablePositionsInDocumentTreeOrder(const Styleable& a, const Styl
             return Marker;
         case PseudoElementType::Before:
             return Before;
+        case PseudoElementType::Backdrop:
+            return Backdrop;
         case PseudoElementType::FirstLetter:
             return FirstLetter;
         case PseudoElementType::FirstLine:
@@ -332,6 +334,7 @@ String pseudoElementIdentifierAsString(const std::optional<Style::PseudoElementI
     if (!pseudoElementIdentifier)
         return emptyString();
     static NeverDestroyed<const String> after(MAKE_STATIC_STRING_IMPL("::after"));
+    static NeverDestroyed<const String> backdrop(MAKE_STATIC_STRING_IMPL("::backdrop"));
     static NeverDestroyed<const String> before(MAKE_STATIC_STRING_IMPL("::before"));
     static NeverDestroyed<const String> firstLetter(MAKE_STATIC_STRING_IMPL("::first-letter"));
     static NeverDestroyed<const String> firstLine(MAKE_STATIC_STRING_IMPL("::first-line"));
@@ -347,6 +350,8 @@ String pseudoElementIdentifierAsString(const std::optional<Style::PseudoElementI
     switch (pseudoElementIdentifier->type) {
     case PseudoElementType::After:
         return after;
+    case PseudoElementType::Backdrop:
+        return backdrop;
     case PseudoElementType::Before:
         return before;
     case PseudoElementType::FirstLetter:
