@@ -42,6 +42,7 @@ class StorageManager : public RefCounted<StorageManager> {
 public:
     NODELETE static Ref<StorageManager> create(NavigatorBase&);
     ~StorageManager();
+    NODELETE NavigatorBase* navigator();
     void persisted(DOMPromiseDeferred<IDLBoolean>&&);
     void persist(DOMPromiseDeferred<IDLBoolean>&&);
     using Estimate = StorageEstimate;
