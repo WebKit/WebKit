@@ -25,6 +25,7 @@
 #include <WebCore/FontRanges.h>
 #include <WebCore/GlyphBuffer.h>
 #include <WebCore/GlyphPage.h>
+#include <WebCore/StyleFontVariantEmoji.h>
 #include <WebCore/TextMeasurementCache.h>
 #include <WebCore/TextRun.h>
 #include <wtf/BitSet.h>
@@ -208,7 +209,7 @@ private:
     explicit FontCascadeFonts(FontDescription&&);
     FontCascadeFonts(FontDescription&&, const FontPlatformData&);
 
-    static ResolvedEmojiPolicy resolveEmojiPolicy(FontVariantEmoji, char32_t);
+    static ResolvedEmojiPolicy resolveEmojiPolicy(Style::FontVariantEmoji, char32_t);
 
     GlyphData glyphDataForCharacter(char32_t, const FontCascadeDescription&, CSSFontSelector*, FontVariant, ResolvedEmojiPolicy);
     GlyphData glyphDataForSystemFallback(char32_t, const FontCascadeDescription&, CSSFontSelector*, FontVariant, ResolvedEmojiPolicy, bool systemFallbackShouldBeInvisible);

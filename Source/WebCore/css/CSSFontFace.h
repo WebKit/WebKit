@@ -32,6 +32,7 @@
 #include "FontTaggedSettings.h"
 #include "RenderStyleConstants.h"
 #include "Settings.h"
+#include "StyleFontVariantCaps.h"
 #include "TextFlags.h"
 #include "TrustedFonts.h"
 #include <memory>
@@ -162,7 +163,7 @@ public:
 
     void updateStyleIfNeeded();
 
-    bool supportsSVGVariantCaps(FontVariantCaps) const;
+    bool supportsSVGVariantCaps(Style::FontVariantCaps) const;
     void setErrorState();
 
 private:

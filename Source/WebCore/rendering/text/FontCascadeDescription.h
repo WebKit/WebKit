@@ -25,11 +25,16 @@
 #pragma once
 
 #include <WebCore/CSSValueKeywords.h>
+#include <WebCore/FontCascadeEnums.h>
 #include <WebCore/FontDescription.h>
+#include <WebCore/StyleFontKerning.h>
 #include <WebCore/StyleFontVariantAlternates.h>
+#include <WebCore/StyleFontVariantCaps.h>
 #include <WebCore/StyleFontVariantEastAsian.h>
+#include <WebCore/StyleFontVariantEmoji.h>
 #include <WebCore/StyleFontVariantLigatures.h>
 #include <WebCore/StyleFontVariantNumeric.h>
+#include <WebCore/StyleFontVariantPosition.h>
 #include <WebCore/TextSpacing.h>
 #include <wtf/Platform.h>
 #include <wtf/RefCountedFixedVector.h>
@@ -96,10 +101,10 @@ public:
     const FontPalette& fontPalette() const LIFETIME_BOUND { return m_fontPalette; }
     FontSizeAdjust fontSizeAdjust() const { return m_sizeAdjust; }
     AllowUserInstalledFonts shouldAllowUserInstalledFonts() const { return static_cast<AllowUserInstalledFonts>(m_shouldAllowUserInstalledFonts); }
-    FontVariantPosition variantPosition() const { return static_cast<FontVariantPosition>(m_variantPosition); }
-    FontVariantCaps variantCaps() const { return static_cast<FontVariantCaps>(m_variantCaps); }
+    Style::FontVariantPosition variantPosition() const { return static_cast<Style::FontVariantPosition>(m_variantPosition); }
+    Style::FontVariantCaps variantCaps() const { return static_cast<Style::FontVariantCaps>(m_variantCaps); }
     const Style::FontVariantAlternates& variantAlternates() const LIFETIME_BOUND { return m_variantAlternates; }
-    FontVariantEmoji variantEmoji() const { return static_cast<FontVariantEmoji>(m_variantEmoji); }
+    Style::FontVariantEmoji variantEmoji() const { return static_cast<Style::FontVariantEmoji>(m_variantEmoji); }
     Style::FontVariantLigatures variantLigatures() const { return m_variantLigatures; }
     Style::FontVariantNumeric variantNumeric() const { return m_variantNumeric; }
     Style::FontVariantEastAsian variantEastAsian() const { return m_variantEastAsian; }
@@ -111,8 +116,8 @@ public:
     bool hasAutoFontSynthesisStyle() const { return fontSynthesisStyle() == FontSynthesisStyleLonghandValue::Auto; }
     bool hasAutoFontSynthesisSmallCaps() const { return fontSynthesisSmallCaps() == FontSynthesisLonghandValue::Auto; }
     bool shouldDisableLigaturesForSpacing() const { return m_shouldDisableLigaturesForSpacing; }
-    bool hasFontVariantOrFeatureSettings() const { return !featureSettings().isEmpty() || variantCaps() != FontVariantCaps::Normal || !hasNormalVariantsExceptCaps(); }
-    Kerning kerning() const { return static_cast<Kerning>(m_kerning); }
+    bool hasFontVariantOrFeatureSettings() const { return !featureSettings().isEmpty() || variantCaps() != Style::FontVariantCaps::Normal || !hasNormalVariantsExceptCaps(); }
+    Style::FontKerning kerning() const { return static_cast<Style::FontKerning>(m_kerning); }
     unsigned keywordSize() const { return m_keywordSize; }
     CSSValueID keywordSizeAsIdentifier() const
     {
@@ -157,11 +162,11 @@ public:
     void setFontPalette(const FontPalette& palette) { m_fontPalette = palette; }
     void setFontSizeAdjust(FontSizeAdjust adjustment) { m_sizeAdjust = adjustment; }
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts policy) { m_shouldAllowUserInstalledFonts = std::to_underlying(policy); }
-    void setVariantPosition(FontVariantPosition variant) { m_variantPosition = std::to_underlying(variant); }
-    void setVariantCaps(FontVariantCaps variant) { m_variantCaps = std::to_underlying(variant); }
+    void setVariantPosition(Style::FontVariantPosition variant) { m_variantPosition = std::to_underlying(variant); }
+    void setVariantCaps(Style::FontVariantCaps variant) { m_variantCaps = std::to_underlying(variant); }
     void setVariantAlternates(const Style::FontVariantAlternates& variant) { m_variantAlternates = variant; }
     void setVariantAlternates(Style::FontVariantAlternates&& variant) { m_variantAlternates = WTF::move(variant); }
-    void setVariantEmoji(FontVariantEmoji variant) { m_variantEmoji = std::to_underlying(variant); }
+    void setVariantEmoji(Style::FontVariantEmoji variant) { m_variantEmoji = std::to_underlying(variant); }
     void setVariantLigatures(Style::FontVariantLigatures variant) { m_variantLigatures = variant; }
     void setVariantNumeric(Style::FontVariantNumeric variant) { m_variantNumeric = variant; }
     void setVariantEastAsian(Style::FontVariantEastAsian variant) { m_variantEastAsian = variant; }
@@ -169,7 +174,7 @@ public:
     void setFontSynthesisStyle(FontSynthesisStyleLonghandValue value) { m_fontSynthesisStyle = std::to_underlying(value); updatePenalizeObliqueFontSelection(); }
     void setFontSynthesisSmallCaps(FontSynthesisLonghandValue value) { m_fontSynthesisCaps = std::to_underlying(value); }
     void setShouldDisableLigaturesForSpacing(bool shouldDisableLigaturesForSpacing) { m_shouldDisableLigaturesForSpacing = shouldDisableLigaturesForSpacing; }
-    void setKerning(Kerning kerning) { m_kerning = static_cast<unsigned>(kerning); }
+    void setKerning(Style::FontKerning kerning) { m_kerning = static_cast<unsigned>(kerning); }
     void setKeywordSize(unsigned size)
     {
         ASSERT(size <= 8);
@@ -223,12 +228,12 @@ private:
 
     // Computed CSS value. Independent of rendering issues such as integer rounding, minimum font sizes, and zooming. Used for "em" and "rem" units and CSS inheritance.
     float m_computedSize { 0 };
-    PREFERRED_TYPE(FontVariantPosition) unsigned m_variantPosition : 2;
-    PREFERRED_TYPE(FontVariantCaps) unsigned m_variantCaps : 3;
+    PREFERRED_TYPE(Style::FontVariantPosition) unsigned m_variantPosition : 2;
+    PREFERRED_TYPE(Style::FontVariantCaps) unsigned m_variantCaps : 3;
     PREFERRED_TYPE(bool) unsigned m_shouldDisableLigaturesForSpacing : 1; // If letter-spacing is nonzero, we need to disable ligatures, which affects font preparation
     // Whether or not CSS specified an explicit size (logical sizes like "medium" don't count).
     unsigned m_isAbsoluteSize : 1;
-    unsigned m_kerning : 2; // Kerning
+    unsigned m_kerning : 2; // Style::FontKerning
     // We cache whether or not a font is currently represented by a CSS keyword (e.g., medium). If so,
     // then we can accurately translate across different generic families to adjust for different preference settings
     // (e.g., 13px monospace vs. 16px everything else). Sizes are 1-8 (like the HTML size values for <font>).
@@ -241,7 +246,7 @@ private:
     PREFERRED_TYPE(NonCJKGlyphOrientation) unsigned m_nonCJKGlyphOrientation : 1; // Only used by vertical text. Determines the default orientation for non-ideograph glyphs.
     unsigned m_script : 7; // UScriptCode - Used to help choose an appropriate font for generic font families.
     PREFERRED_TYPE(FontSynthesisLonghandValue) unsigned m_fontSynthesisCaps : 1;
-    PREFERRED_TYPE(FontVariantEmoji) unsigned m_variantEmoji : 2;
+    PREFERRED_TYPE(Style::FontVariantEmoji) unsigned m_variantEmoji : 2;
     PREFERRED_TYPE(FontOrientation) unsigned m_orientation : 1; // Whether the font is rendering on a horizontal line or a vertical line.
     PREFERRED_TYPE(FontWidthVariant) unsigned m_widthVariant : 2;
     PREFERRED_TYPE(FontSynthesisLonghandValue) unsigned m_fontSynthesisWeight : 1;

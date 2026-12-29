@@ -34,6 +34,7 @@
 #include "FontDescriptionKey.h"
 #include "FontFeatureResolution.h"
 #include "LocaleToScriptMapping.h"
+#include "StyleKeyword+Logging.h"
 #include <wtf/Language.h>
 #include <wtf/text/StringHash.h>
 #include <wtf/text/TextStream.h>
@@ -66,11 +67,11 @@ FontCascadeDescription::FontCascadeDescription()
     , m_variantAlternates(CSS::Keyword::Normal { })
     , m_fontPalette(FontPalette::Keyword::Normal)
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
-    , m_variantPosition(std::to_underlying(FontVariantPosition::Normal))
-    , m_variantCaps(std::to_underlying(FontVariantCaps::Normal))
+    , m_variantPosition(std::to_underlying(Style::FontVariantPosition::Normal))
+    , m_variantCaps(std::to_underlying(Style::FontVariantCaps::Normal))
     , m_shouldDisableLigaturesForSpacing(false)
     , m_isAbsoluteSize(false)
-    , m_kerning(std::to_underlying(Kerning::Auto))
+    , m_kerning(std::to_underlying(Style::FontKerning::Auto))
     , m_keywordSize(0)
     , m_fontSmoothing(std::to_underlying(FontSmoothingMode::Auto))
     , m_hasAuthorSpecifiedNonGenericPrimaryFont(false)
@@ -79,7 +80,7 @@ FontCascadeDescription::FontCascadeDescription()
     , m_nonCJKGlyphOrientation(std::to_underlying(NonCJKGlyphOrientation::Mixed))
     , m_script(USCRIPT_COMMON)
     , m_fontSynthesisCaps(std::to_underlying(FontSynthesisLonghandValue::Auto))
-    , m_variantEmoji(std::to_underlying(FontVariantEmoji::Normal))
+    , m_variantEmoji(std::to_underlying(Style::FontVariantEmoji::Normal))
     , m_orientation(std::to_underlying(FontOrientation::Horizontal))
     , m_widthVariant(std::to_underlying(FontWidthVariant::RegularWidth))
     , m_fontSynthesisWeight(std::to_underlying(FontSynthesisLonghandValue::Auto))
@@ -116,11 +117,11 @@ FontSelectionValue FontCascadeDescription::bolderWeight(FontSelectionValue weigh
 bool FontCascadeDescription::hasNormalVariantsExceptCaps() const
 {
     return m_variantLigatures.isNormal()
-        && variantPosition() == FontVariantPosition::Normal
+        && variantPosition() == Style::FontVariantPosition::Normal
         && m_variantNumeric.isNormal()
         && m_variantAlternates.isNormal()
         && m_variantEastAsian.isNormal()
-        && variantEmoji() == FontVariantEmoji::Normal;
+        && variantEmoji() == Style::FontVariantEmoji::Normal;
 }
 
 void FontCascadeDescription::setComputedLocale(const AtomString& computedLocale)
@@ -228,7 +229,7 @@ TextStream& operator<<(TextStream& ts, const FontCascadeDescription& fontCascade
     ts << ", specified size "_s << fontCascadeDescription.computedSize();
     ts << ", used size "_s << fontCascadeDescription.usedSize();
     ts << ", is absolute size "_s << fontCascadeDescription.isAbsoluteSize();
-    if (fontCascadeDescription.kerning() != Kerning::Auto)
+    if (fontCascadeDescription.kerning() != Style::FontKerning::Auto)
         ts << ", kerning "_s << fontCascadeDescription.kerning();
 
     if (fontCascadeDescription.fontSmoothing() != FontSmoothingMode::Auto)

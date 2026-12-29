@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include <WebCore/TextFlags.h>
+#include <WebCore/ExpansionBehavior.h>
 #include <WebCore/TextRun.h>
 #include <span>
 #include <wtf/Forward.h>

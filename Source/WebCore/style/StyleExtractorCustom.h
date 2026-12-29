@@ -3305,7 +3305,7 @@ inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& st
             && fontWidth
             && fontStyle
             && description.fontSizeAdjust().isNone()
-            && description.kerning() == Kerning::Auto
+            && description.kerning() == FontKerning::Auto
             && description.featureSettings().isEmpty()
             && description.opticalSizing() == FontOpticalSizing::Auto
             && description.variationSettings().isEmpty();

@@ -79,35 +79,35 @@ static void applyFontVariantFeatures(FontFeatureSettings& features, const FontCa
     }
 
     switch (description.variantPosition()) {
-    case FontVariantPosition::Normal:
+    case Style::FontVariantPosition::Normal:
         break;
-    case FontVariantPosition::Subscript:
+    case Style::FontVariantPosition::Subscript:
         features.insert({ fontFeatureTag("subs"), 1 });
         break;
-    case FontVariantPosition::Superscript:
+    case Style::FontVariantPosition::Superscript:
         features.insert({ fontFeatureTag("sups"), 1 });
         break;
     }
 
     switch (description.variantCaps()) {
-    case FontVariantCaps::Normal:
+    case Style::FontVariantCaps::Normal:
         break;
-    case FontVariantCaps::AllSmall:
+    case Style::FontVariantCaps::AllSmall:
         features.insert({ fontFeatureTag("c2sc"), 1 });
         [[fallthrough]];
-    case FontVariantCaps::Small:
+    case Style::FontVariantCaps::Small:
         features.insert({ fontFeatureTag("smcp"), 1 });
         break;
-    case FontVariantCaps::AllPetite:
+    case Style::FontVariantCaps::AllPetite:
         features.insert({ fontFeatureTag("c2pc"), 1 });
         [[fallthrough]];
-    case FontVariantCaps::Petite:
+    case Style::FontVariantCaps::Petite:
         features.insert({ fontFeatureTag("pcap"), 1 });
         break;
-    case FontVariantCaps::Unicase:
+    case Style::FontVariantCaps::Unicase:
         features.insert({ fontFeatureTag("unic"), 1 });
         break;
-    case FontVariantCaps::Titling:
+    case Style::FontVariantCaps::Titling:
         features.insert({ fontFeatureTag("titl"), 1 });
         break;
     }

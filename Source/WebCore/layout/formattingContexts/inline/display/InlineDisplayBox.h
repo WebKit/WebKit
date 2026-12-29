@@ -25,10 +25,10 @@
 
 #pragma once
 
+#include <WebCore/ExpansionBehavior.h>
 #include <WebCore/GlyphDisplayListCacheRemoval.h>
 #include <WebCore/InlineRect.h>
 #include <WebCore/LayoutBox.h>
-#include <WebCore/TextFlags.h>
 #include <algorithm>
 #include <cmath>
 #include <limits>

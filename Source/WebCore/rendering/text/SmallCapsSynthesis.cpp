@@ -37,8 +37,8 @@ namespace WebCore {
 SmallCapsSynthesis::SmallCapsSynthesis(const FontCascade& fontCascade)
     : m_fontCascade(fontCascade)
     , m_variantCaps(fontCascade.fontDescription().variantCaps())
-    , m_isAllowed(m_variantCaps != FontVariantCaps::Normal && fontCascade.fontDescription().hasAutoFontSynthesisSmallCaps())
-    , m_appliesToAllCharacters(m_variantCaps == FontVariantCaps::AllSmall || m_variantCaps == FontVariantCaps::AllPetite)
+    , m_isAllowed(m_variantCaps != Style::FontVariantCaps::Normal && fontCascade.fontDescription().hasAutoFontSynthesisSmallCaps())
+    , m_appliesToAllCharacters(m_variantCaps == Style::FontVariantCaps::AllSmall || m_variantCaps == Style::FontVariantCaps::AllPetite)
 {
 }
 
@@ -57,20 +57,20 @@ std::optional<char32_t> SmallCapsSynthesis::capitalIgnoringLanguageAndContext(ch
     return capital;
 }
 
-static bool needsSynthesisForCaps(const Font& font, FontVariantCaps variantCaps)
+static bool needsSynthesisForCaps(const Font& font, Style::FontVariantCaps variantCaps)
 {
     switch (variantCaps) {
-    case FontVariantCaps::Small:
+    case Style::FontVariantCaps::Small:
         return !font.supportsSmallCaps();
-    case FontVariantCaps::AllSmall:
+    case Style::FontVariantCaps::AllSmall:
         return !font.supportsAllSmallCaps();
-    case FontVariantCaps::Petite:
+    case Style::FontVariantCaps::Petite:
         return !font.supportsPetiteCaps();
-    case FontVariantCaps::AllPetite:
+    case Style::FontVariantCaps::AllPetite:
         return !font.supportsAllPetiteCaps();
-    case FontVariantCaps::Normal:
-    case FontVariantCaps::Unicase:
-    case FontVariantCaps::Titling:
+    case Style::FontVariantCaps::Normal:
+    case Style::FontVariantCaps::Unicase:
+    case Style::FontVariantCaps::Titling:
         // These are never synthesized.
         return false;
     }
@@ -82,7 +82,7 @@ bool SmallCapsSynthesis::needsSynthesis(const Font* font, char32_t character) co
 {
     if (!font || font->isSystemFontFallbackPlaceholder())
         return false;
-    if (m_variantCaps == FontVariantCaps::Small && font->isSmallCapsFace())
+    if (m_variantCaps == Style::FontVariantCaps::Small && font->isSmallCapsFace())
         return false;
     if (m_appliesToAllCharacters ? isUnicodeCompatibleASCIIWhitespace(character) : !capitalIgnoringLanguageAndContext(character))
         return false;

@@ -1652,7 +1652,6 @@ class StyleProperty:
             'ApplePayButtonStyle': 'ApplePayButtonPart.h',
             'ApplePayButtonType': 'ApplePayButtonPart.h',
             'AppleVisualEffect': 'AppleVisualEffect.h',
-            'Kerning': 'TextFlags.h',
             'FontOpticalSizing': 'TextFlags.h',
             'UnicodeBidi': 'UnicodeBidi.h',
         }
