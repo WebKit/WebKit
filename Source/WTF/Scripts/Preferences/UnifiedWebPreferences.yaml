@@ -1667,12 +1667,12 @@ CanvasColorTypeEnabled:
 
 CanvasFiltersEnabled:
   type: bool
-  status: testable
+  status: stable
   category: dom
   webcoreOnChange: setNeedsRelayoutAllFrames
   humanReadableName: "Canvas Filters"
   humanReadableDescription: "Canvas Filters"
-  defaultValue: false
+  defaultValue: true
 
 CanvasFingerprintingQuirkEnabled:
   type: bool
