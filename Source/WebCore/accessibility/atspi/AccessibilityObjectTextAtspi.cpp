@@ -452,7 +452,9 @@ IntPoint AccessibilityObjectAtspi::boundaryOffset(unsigned utf16Offset, TextGran
         break;
     }
 
-    auto startOffset = m_coreObject->indexForVisiblePosition(startPosition);
+    // The boundary can be before this object, for example in the paragraph around an inline object. The index of such
+    // a position is its distance to the start of the object.
+    auto startOffset = startPosition <= m_coreObject->visiblePositionForIndex(0) ? 0 : m_coreObject->indexForVisiblePosition(startPosition);
     // For no word boundaries, include the list marker if start offset is 0.
     if (!startOffset && m_hasListMarkerAtStart && (granularity == TextGranularity::WordStart || granularity == TextGranularity::WordEnd))
         startOffset = adjustOutputOffset(startOffset, m_hasListMarkerAtStart);
@@ -475,8 +477,9 @@ UTF8CString AccessibilityObjectAtspi::textAtOffset(int offset, TextGranularity g
         auto mapping = offsetMapping(utf16Text);
         auto utf16Offset = UTF8OffsetToUTF16(mapping, offset);
         auto boundaryOffset = this->boundaryOffset(utf16Offset, granularity);
-        startOffset = UTF16OffsetToUTF8(mapping, std::max<int>(boundaryOffset.x(), 0));
-        endOffset = UTF16OffsetToUTF8(mapping, std::min<int>(boundaryOffset.y(), utf16Text.length()));
+        // The position after a line break at the end of the text is after this object.
+        startOffset = UTF16OffsetToUTF8(mapping, std::clamp<int>(boundaryOffset.x(), 0, utf16Text.length()));
+        endOffset = std::max<int>(startOffset, UTF16OffsetToUTF8(mapping, std::min<int>(boundaryOffset.y(), utf16Text.length())));
     }
 
     GUniquePtr<char> substring(g_utf8_substring(utf8Text.legacyCStringPointer(), startOffset, endOffset));

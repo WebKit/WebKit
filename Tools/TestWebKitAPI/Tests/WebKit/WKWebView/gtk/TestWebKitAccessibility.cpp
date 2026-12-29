@@ -3665,6 +3665,68 @@ static void testCollectionGetMatches(AccessibilityTest* test, gconstpointer)
     g_array_free(matches, TRUE);
 }
 
+static void testTextRangeOfInlineObject(AccessibilityTest* test, gconstpointer)
+{
+    test->showInWindow(800, 600);
+    test->loadHtml(
+        "<html>"
+        "  <body>"
+        "    <p>Some words before a note<sup><a href='#'>2</a></sup> and after</p>"
+        "    <p>Some words before <sup>2nd</sup> after</p>"
+        "    <p>2<sup>10</sup> is 1024</p>"
+        "    <p><sup><a href='#'>2</a></sup> Text of the note</p>"
+        "    <ul><li style='display: inline'><a href='#'>One</a></li> <li style='display: inline'><a href='#'>Two</a></li></ul>"
+        "    <div role='group'>\342\200\234One\342\200\235<p>Two</p></div>"
+        "    <p><a href='#'>Next</a></p>"
+        "  </body>"
+        "</html>",
+        nullptr);
+    test->waitUntilLoadFinished();
+
+    auto testApp = test->findTestApplication();
+    g_assert_true(ATSPI_IS_ACCESSIBLE(testApp.get()));
+
+    auto documentWeb = test->findDocumentWeb(testApp.get());
+    g_assert_true(ATSPI_IS_ACCESSIBLE(documentWeb.get()));
+    g_assert_cmpint(atspi_accessible_get_child_count(documentWeb.get(), nullptr), ==, 7);
+
+    // The words, sentences, lines and paragraphs start before the inline object or with it, and it is a part of them.
+    auto assertRanges = [&](int index, int childIndex, const char* text) {
+        GRefPtr<AtspiAccessible> parent = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), index, nullptr));
+        g_assert_true(ATSPI_IS_ACCESSIBLE(parent.get()));
+        GRefPtr<AtspiAccessible> object = adoptGRef(atspi_accessible_get_child_at_index(parent.get(), childIndex, nullptr));
+        g_assert_true(ATSPI_IS_TEXT(object.get()));
+        int length = g_utf8_strlen(text, -1);
+        g_assert_cmpint(atspi_text_get_character_count(ATSPI_TEXT(object.get()), nullptr), ==, length);
+        for (auto granularity : { ATSPI_TEXT_GRANULARITY_WORD, ATSPI_TEXT_GRANULARITY_SENTENCE, ATSPI_TEXT_GRANULARITY_LINE, ATSPI_TEXT_GRANULARITY_PARAGRAPH }) {
+            for (int offset = 0; offset < length; ++offset) {
+                GUniqueOutPtr<GError> error;
+                UniqueAtspiTextRange range(atspi_text_get_string_at_offset(ATSPI_TEXT(object.get()), offset, granularity, &error.outPtr()));
+                g_assert_no_error(error.get());
+                g_assert_cmpstr(range->content, ==, text);
+                g_assert_cmpint(range->start_offset, ==, 0);
+                g_assert_cmpint(range->end_offset, ==, length);
+            }
+        }
+    };
+    assertRanges(0, 0, "\357\277\274");
+    assertRanges(1, 0, "2nd");
+    assertRanges(2, 0, "10");
+    assertRanges(3, 0, "\357\277\274");
+    assertRanges(4, 1, "\357\277\274");
+
+    // The text of the group ends with a line break. The position after it is the start of the link in the next paragraph.
+    GRefPtr<AtspiAccessible> group = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), 5, nullptr));
+    g_assert_true(ATSPI_IS_TEXT(group.get()));
+    int length = atspi_text_get_character_count(ATSPI_TEXT(group.get()), nullptr);
+    GUniqueOutPtr<GError> error;
+    UniqueAtspiTextRange range(atspi_text_get_string_at_offset(ATSPI_TEXT(group.get()), length, ATSPI_TEXT_GRANULARITY_SENTENCE, &error.outPtr()));
+    g_assert_no_error(error.get());
+    g_assert_cmpstr(range->content, ==, "");
+    g_assert_cmpint(range->start_offset, ==, length);
+    g_assert_cmpint(range->end_offset, ==, length);
+}
+
 void beforeAll()
 {
 #ifdef ATSPI_CHECK_VERSION
@@ -3699,6 +3761,7 @@ void beforeAll()
     AccessibilityTest::add("WebKitAccessibility", "text/for-range-heading", testTextForRangeHeading);
     AccessibilityTest::add("WebKitAccessibility", "text/for-range-list-item", testTextForRangeListItem);
     AccessibilityTest::add("WebKitAccessibility", "text/for-range-table-cell", testTextForRangeTableCell);
+    AccessibilityTest::add("WebKitAccessibility", "text/range-of-inline-object", testTextRangeOfInlineObject);
     AccessibilityTest::add("WebKitAccessibility", "value/basic", testValueBasic);
     AccessibilityTest::add("WebKitAccessibility", "hyperlink/basic", testHyperlinkBasic);
     AccessibilityTest::add("WebKitAccessibility", "hypertext/basic", testHypertextBasic);
