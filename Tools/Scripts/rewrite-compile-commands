@@ -33,10 +33,11 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import sys
 
 parser = argparse.ArgumentParser(
-    description='This tool takes the compile_commands.json output by CMake and expands any UnifiedSources in it to regular sources.'
+    description='This tool takes the compile_commands.json output by CMake, expands UnifiedSources to regular sources, and unwraps swiftc-wrapper.py invocations for SourceKit-LSP.'
 )
 parser.add_argument('input_file')
 parser.add_argument('output_file')
@@ -48,10 +49,13 @@ source_dir = args.source_dir
 build_dir = args.build_dir
 
 # CMake regenerates the input on every reconfigure with a fresh mtime even when
-# content is identical, so ninja keeps invoking us. Short-circuit on input hash.
+# content is identical, so ninja keeps invoking us. Short-circuit on input hash
+# (also hashing this script so edits to the rewriter invalidate the cache).
 with open(args.input_file, 'rb') as f:
     input_data = f.read()
-input_hash = hashlib.sha256(input_data).hexdigest()
+with open(__file__, 'rb') as f:
+    script_data = f.read()
+input_hash = hashlib.sha256(script_data + b'\0' + input_data).hexdigest()
 hash_sentinel = args.output_file + '.input_hash'
 try:
     with open(hash_sentinel) as f:
@@ -64,6 +68,114 @@ output_is_symlink = os.path.islink(args.output_file)
 if last_hash == input_hash and os.path.exists(args.output_file) and not output_is_symlink:
     sys.exit(0)
 
+SWIFTC_WRAPPER_PY = 'swiftc-wrapper.py'
+
+# Flags consumed exclusively by Tools/Scripts/swift/swiftc-wrapper.py.
+# CMakeLists.txt sets CMAKE_Swift_COMPILER to swiftc-wrapper.py and passes the
+# real compiler via --original-swift-compiler=<path> (along with depfile/stamp
+# flags from WebKitMacros.cmake). Tools like SourceKit-LSP / sourcekitd feed
+# compile_commands.json arguments straight into swiftc's driver, which rejects
+# these wrapper-only flags with "error: unknown argument".
+# Keep this list in sync with Tools/Scripts/swift/swiftc-wrapper.py.
+SWIFTC_WRAPPER_FLAGS = (
+    '--original-swift-compiler=',
+    '--swift-wrapper=',
+    '--emit-ninja-depfile=',
+    '--ninja-depfile-target=',
+    '--ninja-depfile-exclude=',
+    '--emit-compile-stamp=',
+)
+
+# Unlike C/C++ (one compile command per file),
+# Swift compiles all .swift files of a module together in one `swiftc` invocation.
+# CMake still writes one entry per .swift file into compile_commands.json,
+# repeating the exact same command string for every file in that module.
+#
+# Concretely, at this moment, there are 384 Swift entries,
+# but they come from only 19 Swift targets/modules (only 19 unique pattern!).
+# Memoizing works efficiently fot this situation.
+# Without this memoize, this script execution time will be to 1.07s from 6.38s. (~6x slower)
+_unwrap_swiftc_wrapper_cache = {}
+_rewrite_swift_entry_cache = {}
+
+# Rewrite a swiftc-wrapper.py argv into a direct swiftc invocation.
+#
+# Returns the unwrapped argv list, or None if argv does not invoke swiftc-wrapper.py.
+def unwrap_swiftc_wrapper(argv):
+    # On macOS/Linux, CMakeLists.txt sets CMAKE_Swift_COMPILER directly to
+    # swiftc-wrapper.py (argv[0]). On Windows, CMAKE_Swift_COMPILER is Python
+    # and CMAKE_Swift_COMPILER_ARG1 is swiftc-wrapper.py (argv[1]).
+    wrapper_idx = None
+    if argv and os.path.basename(argv[0]) == SWIFTC_WRAPPER_PY:
+        wrapper_idx = 0
+    elif len(argv) >= 2 and os.path.basename(argv[1]) == SWIFTC_WRAPPER_PY:
+        wrapper_idx = 1
+    if wrapper_idx is None:
+        return None
+
+    argv_key = tuple(argv[wrapper_idx + 1:])
+    if argv_key in _unwrap_swiftc_wrapper_cache:
+        return list(_unwrap_swiftc_wrapper_cache[argv_key])
+
+    # Default to bare 'swiftc' if --original-swift-compiler= is absent.
+    real_swiftc = 'swiftc'
+    cleaned = []
+    seen_response_files = set()
+    for arg in argv_key:
+        if arg.startswith('--original-swift-compiler='):
+            real_swiftc = arg[len('--original-swift-compiler='):]
+        elif arg.startswith(SWIFTC_WRAPPER_FLAGS) or arg == '--dry-run':
+            # Drop wrapper-only flags that swiftc / sourcekitd do not understand.
+            continue
+        elif arg.startswith('@'):
+            # CMake's Ninja generator duplicates $FLAGS in Swift compile_commands.json
+            # entries; repeated response files (e.g. -define-availability) cause swiftc
+            # and sourcekitd to reject the command with duplicate-definition errors.
+            if arg in seen_response_files:
+                continue
+            seen_response_files.add(arg)
+            cleaned.append(arg)
+        else:
+            cleaned.append(arg)
+    result = [real_swiftc] + cleaned
+    _unwrap_swiftc_wrapper_cache[argv_key] = tuple(result)
+    return result
+
+# Unwrap swiftc-wrapper.py in a compilation database entry if present.
+#
+# Supports both the 'arguments' array format and the shell-escaped 'command'
+# string format defined by the JSON Compilation Database spec.
+def rewrite_swift_entry(entry):
+    if 'arguments' in entry:
+        argv = entry['arguments']
+        if not any(SWIFTC_WRAPPER_PY in arg for arg in argv[:2]):
+            return entry
+        unwrapped = unwrap_swiftc_wrapper(argv)
+        if unwrapped is None:
+            return entry
+        updated = dict(entry)
+        updated['arguments'] = unwrapped
+        return updated
+
+    command = entry.get('command', '')
+
+    if SWIFTC_WRAPPER_PY not in command:
+        return entry
+
+    if command in _rewrite_swift_entry_cache:
+        rewritten_command = _rewrite_swift_entry_cache[command]
+    else:
+        unwrapped = unwrap_swiftc_wrapper(shlex.split(command))
+        rewritten_command = None if unwrapped is None else shlex.join(unwrapped)
+        _rewrite_swift_entry_cache[command] = rewritten_command
+
+    if rewritten_command is None:
+        return entry
+    updated = dict(entry)
+    updated['command'] = rewritten_command
+    return updated
+
+
 generated_compile_commands = []
 
 compile_commands = json.loads(input_data)
@@ -71,7 +183,7 @@ compile_commands = json.loads(input_data)
 for entry in compile_commands:
     entry_file = entry['file']
     if not 'UnifiedSource' in entry_file:
-        generated_compile_commands.append(entry)
+        generated_compile_commands.append(rewrite_swift_entry(entry))
         continue
 
     # The paths we expect are in the style of:

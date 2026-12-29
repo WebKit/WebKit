@@ -445,13 +445,13 @@ if (NOT HAS_RUN_WEBKIT_COMMON)
     endif ()
 
     # -----------------------------------------------------------------------------
-    # Generate a usable compile_commands.json when using unified builds
+    # Generate a usable compile_commands.json (unified builds & Swift wrapper)
     # -----------------------------------------------------------------------------
     # Ideally this would be done during configure or generation, but CMake doesn't
     # produce compile_commands.json until generation has ended. Having a build
     # target that processes it is the next best thing we can do.
     if (CMAKE_EXPORT_COMPILE_COMMANDS)
-        if (ENABLE_UNIFIED_BUILDS)
+        if (ENABLE_UNIFIED_BUILDS OR SWIFT_REQUIRED)
             # compile_commands.json
             add_custom_command(
                 OUTPUT  ${CMAKE_BINARY_DIR}/DeveloperTools/compile_commands.json

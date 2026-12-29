@@ -154,16 +154,27 @@ def make_launch(build_dir: Path, source_dir: Path):
     return {"version": "0.2.0", "configurations": configs}
 
 
-def make_settings(build_dir: Path):
+def make_settings(build_dir: Path, source_dir: Path):
+    compile_commands_dir = build_dir / "DeveloperTools"
+    try:
+        compilation_db_search_path = str(compile_commands_dir.relative_to(source_dir))
+    except ValueError:
+        compilation_db_search_path = str(compile_commands_dir)
+
     return {
         # clangd reads .clangd from the first workspace folder (the repo root);
-        # --compile-commands-dir makes it look up flags in the ninja build's
-        # database instead of guessing, so headers resolve via the same -I set
-        # the compiler used.
+        # --compile-commands-dir makes it look up flags in the rewritten
+        # DeveloperTools compilation database (with UnifiedSources expanded).
         "clangd.arguments": [
-            f"--compile-commands-dir={build_dir}",
+            f"--compile-commands-dir={compile_commands_dir}",
             "--header-insertion=never",
             "--background-index",
+        ],
+        # Point SourceKit-LSP at the rewritten DeveloperTools compilation
+        # database where swiftc-wrapper.py and its custom flags are unwrapped.
+        "swift.sourcekit-lsp.serverArguments": [
+            "--compilation-db-search-path",
+            compilation_db_search_path,
         ],
         # Microsoft C/C++ IntelliSense and clangd fight over the same hover /
         # go-to-definition providers; turn IntelliSense off but leave the
@@ -194,12 +205,13 @@ def make_workspace(build_dir: Path, source_dir: Path, ninja_path: str):
 
     return {
         "folders": folders,
-        "settings": make_settings(build_dir),
+        "settings": make_settings(build_dir, source_dir),
         "tasks": make_tasks(build_dir, ninja_path),
         "launch": make_launch(build_dir, source_dir),
         "extensions": {
             "recommendations": [
                 "llvm-vs-code-extensions.vscode-clangd",
+                "swiftlang.swift-vscode",
                 "vadimcn.vscode-lldb",
             ],
         },
@@ -247,7 +259,8 @@ def main():
     print()
     print("  # one-time: install the extensions the workspace recommends")
     print("  code --install-extension vadimcn.vscode-lldb                  # debugger")
-    print("  code --install-extension llvm-vs-code-extensions.vscode-clangd # go-to-definition")
+    print("  code --install-extension llvm-vs-code-extensions.vscode-clangd # C/C++/ObjC go-to-definition")
+    print("  code --install-extension swiftlang.swift-vscode               # Swift go-to-definition")
 
 
 if __name__ == "__main__":
