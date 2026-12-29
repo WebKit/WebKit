@@ -65,11 +65,10 @@ RefPtr<CSSFilterRenderer> CSSFilterRenderer::create(RenderElement* renderer, con
         return nullptr;
     }
 
-    if (renderingOptions.contains(FilterRenderingOption::ApplyToSVGRenderer)) {
+    if (renderingOptions.contains(FilterRenderingOption::ApplyToSVGRenderer))
         filterRenderer->expandFilterRegionForSVGReferences();
-        filterRenderer->computeEnclosingFilterRegion(renderingOptions);
-    }
 
+    filterRenderer->computeEnclosingFilterRegion();
     filterRenderer->setFilterRenderingModes(preferredRenderingModes);
 
     LOG_WITH_STREAM(Filters, stream << "CSSFilterRenderer::create built filter " << filterRenderer.get() << " for " << filter << " supported rendering mode(s) " << filterRenderer->filterRenderingModes());
@@ -83,8 +82,7 @@ Ref<CSSFilterRenderer> CSSFilterRenderer::create(Vector<Ref<FilterFunction>>&& f
     // Setting filter rendering modes cannot be moved to the constructor because it ends up
     // calling supportedFilterRenderingModes() which is a virtual function.
     filter->setFilterRenderingModes(preferredRenderingModes);
-    if (renderingOptions.contains(FilterRenderingOption::ApplyToSVGRenderer))
-        filter->computeEnclosingFilterRegion(renderingOptions);
+    filter->computeEnclosingFilterRegion();
     return filter;
 }
 
@@ -134,6 +132,17 @@ static bool hasFEImageTaintingOriginReferenceFilter(const Style::FilterReference
 
     return SVGFilterRenderer::hasFEImageTaintingOrigin(*filterElement, origin);
 }
+
+#if ENABLE(ACCELERATED_REFERENCE_FILTERS)
+static std::optional<ColorSpace> acceleratedColorSpaceForReferenceFilter(const Style::FilterReference& filterReference, const RenderElement& renderer)
+{
+    RefPtr filterElement = referenceFilterElement(filterReference, renderer);
+    if (!filterElement)
+        return std::nullopt;
+
+    return SVGFilterRenderer::acceleratedColorSpace(*filterElement);
+}
+#endif
 
 static IntOutsets calculateReferenceFilterOutsets(const Style::FilterReference& filterReference, const RenderElement& renderer, const FloatRect& targetBoundingBox)
 {
@@ -293,25 +302,20 @@ void CSSFilterRenderer::expandFilterRegionForSVGReferences()
     clampFilterRegionIfNeeded();
 }
 
-void CSSFilterRenderer::computeEnclosingFilterRegion(OptionSet<FilterRenderingOption> renderingOptions)
+void CSSFilterRenderer::computeEnclosingFilterRegion()
 {
 #if USE(CORE_IMAGE)
+    // For SVG renderers, expandFilterRegionForSVGReferences() has already made this enclose the regions of the inner filters.
+    // For CSS boxes, don't unite them. The region of a referenced <filter> can be so large that floats can't represent single
+    // pixels at its edges, while the coordinates of the repainted area are small.
     auto enclosingFilterRegion = filterRegion();
-    for (auto& function : m_functions) {
-        if (auto* filter = dynamicDowncast<Filter>(function))
-            enclosingFilterRegion.unite(filter->filterRegion());
-    }
     setEnclosingFilterRegion(enclosingFilterRegion);
 
-    if (renderingOptions.contains(FilterRenderingOption::ApplyToSVGRenderer)) {
-        // Propagate to inner filters so CoreImage coordinate spaces stay consistent across the chain.
-        for (auto& function : m_functions) {
-            if (auto* filter = dynamicDowncast<Filter>(function))
-                filter->setEnclosingFilterRegion(enclosingFilterRegion);
-        }
+    // Propagate to inner filters so CoreImage coordinate spaces stay consistent across the chain.
+    for (auto& function : m_functions) {
+        if (auto* filter = dynamicDowncast<Filter>(function))
+            filter->setEnclosingFilterRegion(enclosingFilterRegion);
     }
-#else
-    UNUSED_PARAM(renderingOptions);
 #endif
 }
 
@@ -395,6 +399,30 @@ bool CSSFilterRenderer::hasFEImageTaintingOrigin(const RenderElement& renderer, 
         );
     });
 }
+
+#if ENABLE(ACCELERATED_REFERENCE_FILTERS)
+bool CSSFilterRenderer::canAccelerateReferenceFilters(const RenderElement& renderer, const Style::Filter& filter)
+{
+    // The Core Image appliers don't convert colors between effects, so all the filters have to use the same color space.
+    std::optional<ColorSpace> commonColorSpace;
+
+    for (auto& value : filter) {
+        auto colorSpace = WTF::switchOn(value,
+            [&](const Style::FilterReference& filterReference) {
+                return acceleratedColorSpaceForReferenceFilter(filterReference, renderer);
+            },
+            [](const auto&) -> std::optional<ColorSpace> { return std::nullopt; }
+        );
+
+        if (!colorSpace || (commonColorSpace && *commonColorSpace != *colorSpace))
+            return false;
+
+        commonColorSpace = colorSpace;
+    }
+
+    return commonColorSpace.has_value();
+}
+#endif
 
 IntOutsets CSSFilterRenderer::calculateOutsets(const RenderElement& renderer, const Style::Filter& filter, const FloatRect& targetBoundingBox)
 {

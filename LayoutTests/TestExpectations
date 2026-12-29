@@ -27,6 +27,9 @@ http/wpt/site-isolation/accessibility [ Skip ]
 # Exercises iOS-specific remote-frame accessibility search behavior; enabled only on iOS (see platform/ios/TestExpectations).
 http/tests/site-isolation/accessibility/heading-search-returns-remote-frame.html [ Skip ]
 displaylists [ Skip ]
+# Requires Core Image and accelerated drawing.
+css3/filters/reference-filter-accelerated.html [ Skip ]
+css3/filters/reference-filter-accelerated-turbulence.html [ Skip ]
 editing/mac [ Skip ]
 editing/caret/ios [ Skip ]
 editing/editable-region [ Skip ]

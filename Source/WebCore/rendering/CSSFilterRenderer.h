@@ -62,6 +62,9 @@ public:
 
     static bool isIdentity(const RenderElement&, const Style::Filter&);
     static bool hasFEImageTaintingOrigin(const RenderElement&, const Style::Filter&);
+#if ENABLE(ACCELERATED_REFERENCE_FILTERS)
+    static bool canAccelerateReferenceFilters(const RenderElement&, const Style::Filter&);
+#endif
     static IntOutsets calculateOutsets(const RenderElement&, const Style::Filter&, const FloatRect& targetBoundingBox);
     static IntOutsets calculateOutsets(const Style::ComputedStyle&, const Style::Filter&, const FloatRect& targetBoundingBox);
 
@@ -74,7 +77,7 @@ private:
     RefPtr<FilterFunction> buildFilterFunction(RenderElement*, const Style::ComputedStyle&, const Style::FilterValue&, OptionSet<FilterRenderingMode>, OptionSet<FilterRenderingOption>, const GraphicsContext& destinationContext);
     bool buildFilterFunctions(RenderElement*, const Style::ComputedStyle&, const Style::Filter&, OptionSet<FilterRenderingMode>, OptionSet<FilterRenderingOption>, const GraphicsContext& destinationContext);
 
-    void computeEnclosingFilterRegion(OptionSet<FilterRenderingOption>);
+    void computeEnclosingFilterRegion();
     void expandFilterRegionForSVGReferences();
 
     OptionSet<FilterRenderingMode> supportedFilterRenderingModes(OptionSet<FilterRenderingMode> preferredFilterRenderingModes) const final;

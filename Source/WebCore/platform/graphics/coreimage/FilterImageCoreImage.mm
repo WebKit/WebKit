@@ -66,7 +66,7 @@ size_t FilterImage::memoryCostOfCIImage() const
     return FloatSize([m_ciImage.get() extent].size).area() * 4;
 }
 
-ImageBuffer* FilterImage::filterResultImageBuffer(const Filter& filter)
+ImageBuffer* FilterImage::filterResultImageBuffer(const Filter& filter, const FloatRect& destinationClipRect)
 {
     TraceScope traceScope(CoreImageRenderStart, CoreImageRenderEnd);
     BEGIN_BLOCK_OBJC_EXCEPTIONS
@@ -77,6 +77,16 @@ ImageBuffer* FilterImage::filterResultImageBuffer(const Filter& filter)
     if (m_imageBuffer)
         return m_imageBuffer.get();
 
+    // Core Image is lazy, so by rendering only what will be drawn, it computes only the pixels that are needed. This matters for
+    // feTurbulence, whose result fills the whole filter region. The results of SVGFilterRenderer are cached and can be drawn again
+    // with a different clip, so they have to be complete.
+    if (filter.isCSSFilterRenderer()) {
+        auto absoluteClipRect = filter.scaledByFilterScale(destinationClipRect);
+        m_absoluteImageRect = enclosingIntRect(intersection(FloatRect { m_absoluteImageRect }, absoluteClipRect));
+        if (m_absoluteImageRect.isEmpty())
+            return nullptr;
+    }
+
     RefPtr imageBuffer = m_allocator.createImageBuffer(m_absoluteImageRect.size(), m_colorSpace, RenderingMode::Accelerated);
     m_imageBuffer = imageBuffer;
     if (!imageBuffer)
@@ -86,9 +96,9 @@ ImageBuffer* FilterImage::filterResultImageBuffer(const Filter& filter)
 
     RetainPtr context = colorSpace() == ColorSpace::LinearSRGB() ? sharedLinearSRGBCIContext() : sharedSRGBCIContext();
 
-    // We use -[CIContext:startTaskToRender...] because it lets us specify `fromRect`, which provides the rect against which earlier
-    // CIImages extents are computed (in flipped coordinates). -[CIContext render:...] uses the size of the IOSurface, which is only
-    // the output size of the last filter operation.
+    // We use -[CIContext:startTaskToRender...] because it lets us specify `fromRect`, which selects the area of the CIImage to render
+    // (in flipped coordinates). -[CIContext render:...] uses the size of the IOSurface, which is only the output size of the last
+    // filter operation.
     RetainPtr destination = adoptNS([[CIRenderDestination alloc] initWithIOSurface:(__bridge ::IOSurface *)protect(imageBuffer->surface()->surface()).get()]);
     [destination setColorSpace:protect(m_colorSpace.platformColorSpace())];
 
@@ -105,14 +115,8 @@ ImageBuffer* FilterImage::filterResultImageBuffer(const Filter& filter)
         image = [rotatedStripes imageByCompositingOverImage:image.get()];
     }
 
-    auto absoluteFilterRegion = filter.absoluteEnclosingFilterRegion();
-    auto sourceRect = FloatRect { { }, absoluteFilterRegion.size() };
-    auto location = FloatPoint { m_absoluteImageRect.x() - absoluteFilterRegion.x(), absoluteFilterRegion.maxY() - m_absoluteImageRect.maxY() };
-    RetainPtr task = [context startTaskToRender:image.get()
-                                       fromRect:sourceRect
-                                  toDestination:destination.get()
-                                        atPoint:-location
-                                          error:nil];
+    auto sourceRect = filter.flippedRectRelativeToAbsoluteEnclosingFilterRegion(m_absoluteImageRect);
+    RetainPtr task = [context startTaskToRender:image.get() fromRect:sourceRect toDestination:destination.get() atPoint:CGPointZero error:nil];
     if (task)
         [task waitUntilCompletedAndReturnError:nil];
 

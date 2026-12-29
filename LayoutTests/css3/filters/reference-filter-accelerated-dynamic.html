@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+    <title>An accelerated reference filter is repainted when its slope is changed by script.</title>
+    <meta name="fuzzy" content="maxDifference=0-3; totalPixels=0-20000"/>
+    <link rel="stylesheet" href="resources/reference-filter-accelerated.css">
+    <script src="../../resources/ui-helper.js"></script>
+    <script>
+        // This uses Core Image even where AcceleratedReferenceFiltersEnabled doesn't exist.
+        window.internals?.settings.setAcceleratedFiltersEnabled?.(true);
+        window.internals?.settings.setAcceleratedReferenceFiltersEnabled?.(true);
+        window.testRunner?.waitUntilDone();
+
+        window.addEventListener("load", async () => {
+            await UIHelper.renderingUpdate();
+            document.getElementById("alpha").setAttribute("slope", "5");
+            await UIHelper.renderingUpdate();
+            document.documentElement.classList.remove("reftest-wait");
+            window.testRunner?.notifyDone();
+        });
+    </script>
+</head>
+<body>
+    <svg>
+        <filter id="filter">
+            <feComponentTransfer>
+                <feFuncA id="alpha" type="linear" slope="1"/>
+            </feComponentTransfer>
+        </filter>
+    </svg>
+    <div class="box" style="background-color: rgba(255, 128, 0, 0.4); filter: url(#filter)"></div>
+    <div class="box" style="background-color: rgba(255, 0, 0, 0.1); filter: url(#filter)"></div>
+</body>
+</html>

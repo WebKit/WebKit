@@ -44,6 +44,9 @@ public:
 
     static bool isIdentity(SVGFilterElement&);
     static bool hasFEImageTaintingOrigin(SVGFilterElement&, SecurityOrigin&);
+#if ENABLE(ACCELERATED_REFERENCE_FILTERS)
+    static std::optional<ColorSpace> acceleratedColorSpace(SVGFilterElement&);
+#endif
     static IntOutsets calculateOutsets(SVGFilterElement&, const FloatRect& targetBoundingBox);
 
     SVGUnitTypes::SVGUnitType primitiveUnits() const { return m_primitiveUnits; }

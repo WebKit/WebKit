@@ -37,6 +37,16 @@
 /* Please keep the following in alphabetical order so we can notice duplicates. */
 /* Items should only be here if they are different from the defaults in PlatformEnable.h. */
 
+// Before these versions, Core Image can draw feTurbulence without its noise.
+#if !defined(ENABLE_ACCELERATED_REFERENCE_FILTERS) \
+    && ((PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 270000) \
+    || ((PLATFORM(IOS) || PLATFORM(MACCATALYST)) && __IPHONE_OS_VERSION_MIN_REQUIRED >= 270000) \
+    || (PLATFORM(APPLETV) && __TV_OS_VERSION_MIN_REQUIRED >= 270000) \
+    || (PLATFORM(WATCHOS) && __WATCH_OS_VERSION_MIN_REQUIRED >= 270000) \
+    || (PLATFORM(VISION) && __VISION_OS_VERSION_MIN_REQUIRED >= 270000))
+#define ENABLE_ACCELERATED_REFERENCE_FILTERS 1
+#endif
+
 #if !defined(ENABLE_ACCESSIBILITY_ANIMATION_CONTROL) \
     && PLATFORM(MAC) \
     || PLATFORM(IOS) || PLATFORM(MACCATALYST) \

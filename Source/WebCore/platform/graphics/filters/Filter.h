@@ -84,8 +84,8 @@ public:
 
 #if USE(CORE_IMAGE)
     // When CSS filter has a mixture of CSS and SVG filters, we need to compute CI filter geometry
-    // against a consistent enclosing rect, which we compute as the union of the filter regions
-    // of all the filters in the chain.
+    // against a consistent rect, which is the filter region of the outermost filter. The region of
+    // an inner filter can extend beyond it, unless the filter is applied to an SVG renderer.
     FloatRect enclosingFilterRegion() const { return m_enclosingFilterRegion; }
     void setEnclosingFilterRegion(const FloatRect& rect) { m_enclosingFilterRegion = rect; }
 
@@ -100,7 +100,7 @@ public:
     WEBCORE_EXPORT RefPtr<FilterImage> apply(ImageBuffer* sourceImage, const FloatRect& sourceImageRect, FilterResults&);
     WEBCORE_EXPORT FilterStyleVector createFilterStyles(GraphicsContext&, const FloatRect& sourceImageRect) const;
 
-    ImageBuffer* filterResultBuffer(FilterImage&) const;
+    ImageBuffer* filterResultBuffer(FilterImage&, const FloatRect& destinationClipRect) const;
 
 protected:
     Filter(Filter::Type, std::optional<RenderingResourceIdentifier> = std::nullopt);

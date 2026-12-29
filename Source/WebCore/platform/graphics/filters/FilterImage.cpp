@@ -52,6 +52,17 @@ RefPtr<FilterImage> FilterImage::create(const FloatRect& primitiveSubregion, con
 
 RefPtr<FilterImage> FilterImage::create(const FloatRect& primitiveSubregion, FilterImage& other, ImageBufferAllocator& allocator)
 {
+#if USE(CORE_IMAGE)
+    if (RetainPtr ciImage = other.ciImage()) {
+        RefPtr result = create(primitiveSubregion, other.imageRect(), other.absoluteImageRect(), other.isAlphaImage(), other.m_isValidPremultiplied, other.renderingMode(), other.colorSpace(), allocator);
+        if (!result)
+            return nullptr;
+
+        result->setCIImage(WTF::move(ciImage));
+        return result;
+    }
+#endif
+
     RefPtr buffer = other.imageBuffer();
     if (!buffer)
         return nullptr;

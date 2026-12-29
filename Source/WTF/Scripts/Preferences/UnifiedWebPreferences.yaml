@@ -190,6 +190,17 @@ AcceleratedImageBufferLimit:
   defaultValue: 10000
   sharedPreferenceForWebProcess: true
 
+AcceleratedReferenceFiltersEnabled:
+  type: bool
+  status: testable
+  category: media
+  webcoreOnChange: renderTreeSettingChanged
+  webcoreRenderTreePageSetting: true
+  humanReadableName: "Accelerated Reference Filter Rendering"
+  humanReadableDescription: "Accelerated rendering of common SVG filters referenced by the CSS filter property"
+  condition: ENABLE(ACCELERATED_REFERENCE_FILTERS)
+  defaultValue: false
+
 AccentColorEnabled:
   type: bool
   status: stable

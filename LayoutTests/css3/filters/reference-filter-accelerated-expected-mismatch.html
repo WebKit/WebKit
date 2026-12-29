@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="resources/reference-filter-accelerated.css">
+    <script>
+        if (window.internals) {
+            internals.settings.setShowDebugBorders(true);
+            internals.settings.setAcceleratedReferenceFiltersEnabled?.(false);
+        }
+    </script>
+</head>
+<body>
+    <svg>
+        <filter id="alpha-slope5">
+            <feComponentTransfer>
+                <feFuncR type="identity"/>
+                <feFuncG type="identity"/>
+                <feFuncB type="identity"/>
+                <feFuncA type="linear" slope="5"/>
+            </feComponentTransfer>
+        </filter>
+    </svg>
+    <div class="box" style="filter: url(#alpha-slope5)"></div>
+</body>
+</html>

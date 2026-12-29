@@ -143,6 +143,14 @@ GraphicsContext* RenderLayerFilters::beginFilterEffect(RenderElement& renderer, 
     // grows it to cover <filter> reference regions. The caller passes the nominal SVG position
     // as the offset, so the buffer shares the SVG coordinate space and needs no shift compensation.
     bool usesSVGUserSpace = renderer.isSVGLayerAwareRenderer() && !renderer.isRenderSVGRoot();
+
+#if ENABLE(ACCELERATED_REFERENCE_FILTERS)
+    if (!usesSVGUserSpace && context.renderingMode() == RenderingMode::Accelerated
+        && renderer.pageSettings().acceleratedReferenceFiltersEnabled
+        && CSSFilterRenderer::canAccelerateReferenceFilters(renderer, renderer.style().filter()))
+        preferredFilterRenderingModes.add(FilterRenderingMode::Accelerated);
+#endif
+
     if (usesSVGUserSpace) {
         auto boundingBox = renderer.objectBoundingBox();
         filterRegion = dirtyFilterRegion = enclosingLayoutRect(boundingBox);
