@@ -3007,6 +3007,225 @@ void testBranchOnPhiOfTakenComparesFoldPathConstant()
     }
 }
 
+void testThreadJumpsThroughPhiOfConstants()
+{
+    // Models a polymorphic call: a dispatch on x selects a constant callee, and the callees are
+    // then dispatched on again through a Phi.
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* secondCheck = proc.addBlock();
+    BasicBlock* caseA = proc.addBlock();
+    BasicBlock* caseB = proc.addBlock();
+    BasicBlock* caseC = proc.addBlock();
+    BasicBlock* join = proc.addBlock();
+    BasicBlock* secondJoin = proc.addBlock();
+    BasicBlock* resultA = proc.addBlock();
+    BasicBlock* resultB = proc.addBlock();
+    BasicBlock* resultC = proc.addBlock();
+
+    auto arguments = cCallArgumentValues<int64_t>(proc, root);
+    Value* argument = arguments[0];
+    root->appendNew<Value>(proc, Branch, Origin(), root->appendNew<Value>(proc, Equal, Origin(), argument, root->appendNew<Const64Value>(proc, Origin(), 1)));
+    root->setSuccessors(FrequentedBlock(caseA), FrequentedBlock(secondCheck));
+
+    secondCheck->appendNew<Value>(proc, Branch, Origin(), secondCheck->appendNew<Value>(proc, Equal, Origin(), argument, secondCheck->appendNew<Const64Value>(proc, Origin(), 2)));
+    secondCheck->setSuccessors(FrequentedBlock(caseB), FrequentedBlock(caseC));
+
+    Value* phi = join->appendNew<Value>(proc, Phi, Int64, Origin());
+    for (auto [block, value] : { std::pair { caseA, 100 }, std::pair { caseB, 200 }, std::pair { caseC, 300 } }) {
+        UpsilonValue* upsilon = block->appendNew<UpsilonValue>(proc, Origin(), block->appendNew<Const64Value>(proc, Origin(), value));
+        upsilon->setPhi(phi);
+        block->appendNew<Value>(proc, Jump, Origin());
+        block->setSuccessors(FrequentedBlock(join));
+    }
+
+    PatchpointValue* keepAlive = join->appendNew<PatchpointValue>(proc, Void, Origin());
+    keepAlive->effects = Effects::none();
+    keepAlive->effects.writesLocalState = true;
+    keepAlive->effects.reads = HeapRange::top();
+    keepAlive->append(argument, ValueRep::ColdAny);
+    keepAlive->setGenerator([](CCallHelpers&, const StackmapGenerationParams&) { });
+    join->appendNew<Value>(proc, Branch, Origin(), join->appendNew<Value>(proc, Equal, Origin(), phi, join->appendNew<Const64Value>(proc, Origin(), 300)));
+    join->setSuccessors(FrequentedBlock(resultC), FrequentedBlock(secondJoin));
+
+    secondJoin->appendNew<Value>(proc, Branch, Origin(), secondJoin->appendNew<Value>(proc, Equal, Origin(), phi, secondJoin->appendNew<Const64Value>(proc, Origin(), 200)));
+    secondJoin->setSuccessors(FrequentedBlock(resultB), FrequentedBlock(resultA));
+
+    resultA->appendNew<Value>(proc, Return, Origin(), resultA->appendNew<Value>(proc, Add, Origin(), argument, resultA->appendNew<Const64Value>(proc, Origin(), 1000)));
+    resultB->appendNew<Value>(proc, Return, Origin(), resultB->appendNew<Value>(proc, Add, Origin(), phi, resultB->appendNew<Const64Value>(proc, Origin(), 1)));
+    resultC->appendNew<Value>(proc, Return, Origin(), resultC->appendNew<Value>(proc, Mul, Origin(), argument, argument));
+
+    auto code = compileProc(proc);
+
+    if (proc.optLevel() >= 2 && Options::useB3TailDup() && Options::useB3JumpThreading()) {
+        for (Value* value : proc.values()) {
+            if (value->opcode() == Equal)
+                CHECK(!value->child(1)->isInt(200) && !value->child(1)->isInt(300));
+        }
+    }
+
+    for (int64_t i : { -1, 0, 1, 2, 3, 300 }) {
+        int64_t expected = i == 1 ? 1001 : i == 2 ? 201 : i * i;
+        CHECK_EQ(invoke<int64_t>(*code, i), expected);
+    }
+}
+
+void testThreadJumpsDoesNotUseFactsAboutRedefinedValues()
+{
+    // The branch that leads to the latch proves index == 3 for this iteration, but the next
+    // iteration redefines index, so the latch must not jump straight to the block that branch selected.
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* header = proc.addBlock();
+    BasicBlock* matched = proc.addBlock();
+    BasicBlock* latch = proc.addBlock();
+    BasicBlock* checkEnd = proc.addBlock();
+    BasicBlock* unmatched = proc.addBlock();
+    BasicBlock* done = proc.addBlock();
+    BasicBlock* overflowed = proc.addBlock();
+
+    Value* indexPhi = header->appendNew<Value>(proc, Phi, Int32, Origin());
+    Value* countPhi = header->appendNew<Value>(proc, Phi, Int32, Origin());
+    auto appendUpsilon = [&](BasicBlock* block, Value* value, Value* phi) {
+        block->appendNew<UpsilonValue>(proc, Origin(), value)->setPhi(phi);
+    };
+
+    appendUpsilon(root, root->appendNew<Const32Value>(proc, Origin(), 0), indexPhi);
+    appendUpsilon(root, root->appendNew<Const32Value>(proc, Origin(), 0), countPhi);
+    root->appendNew<Value>(proc, Jump, Origin());
+    root->setSuccessors(FrequentedBlock(header));
+
+    header->appendNew<Value>(proc, Branch, Origin(), header->appendNew<Value>(proc, Equal, Origin(), indexPhi, header->appendNew<Const32Value>(proc, Origin(), 3)));
+    header->setSuccessors(FrequentedBlock(matched), FrequentedBlock(checkEnd));
+
+    // Enough work that the thread through the header has to stop here instead of looping back.
+    Value* mixed = countPhi;
+    for (unsigned i = 0; i < 12; ++i) {
+        Value* operand = i % 2 ? indexPhi : matched->appendNew<Const32Value>(proc, Origin(), i + 3);
+        mixed = matched->appendNew<Value>(proc, i % 3 ? Add : BitXor, Origin(), mixed, operand);
+    }
+    matched->appendNew<Value>(proc, Branch, Origin(), matched->appendNew<Value>(proc, LessThan, Origin(), mixed, matched->appendNew<Const32Value>(proc, Origin(), 1000000)));
+    matched->setSuccessors(FrequentedBlock(latch), FrequentedBlock(overflowed));
+
+    appendUpsilon(latch, latch->appendNew<Value>(proc, Add, Origin(), indexPhi, latch->appendNew<Const32Value>(proc, Origin(), 1)), indexPhi);
+    appendUpsilon(latch, mixed, countPhi);
+    latch->appendNew<Value>(proc, Jump, Origin());
+    latch->setSuccessors(FrequentedBlock(header));
+
+    checkEnd->appendNew<Value>(proc, Branch, Origin(), checkEnd->appendNew<Value>(proc, LessThan, Origin(), indexPhi, checkEnd->appendNew<Const32Value>(proc, Origin(), 6)));
+    checkEnd->setSuccessors(FrequentedBlock(unmatched), FrequentedBlock(done));
+
+    appendUpsilon(unmatched, unmatched->appendNew<Value>(proc, Add, Origin(), indexPhi, unmatched->appendNew<Const32Value>(proc, Origin(), 1)), indexPhi);
+    appendUpsilon(unmatched, unmatched->appendNew<Value>(proc, Add, Origin(), countPhi, unmatched->appendNew<Const32Value>(proc, Origin(), 1)), countPhi);
+    unmatched->appendNew<Value>(proc, Jump, Origin());
+    unmatched->setSuccessors(FrequentedBlock(header));
+
+    done->appendNew<Value>(proc, Return, Origin(), countPhi);
+    overflowed->appendNew<Value>(proc, Return, Origin(), overflowed->appendNew<Const32Value>(proc, Origin(), -1));
+
+    int32_t expected = 0;
+    for (int32_t index = 0; index < 6; ++index) {
+        if (index != 3) {
+            ++expected;
+            continue;
+        }
+        for (unsigned i = 0; i < 12; ++i) {
+            int32_t operand = i % 2 ? index : static_cast<int32_t>(i + 3);
+            expected = i % 3 ? expected + operand : expected ^ operand;
+        }
+    }
+
+    CHECK_EQ(compileAndRun<int32_t>(proc), expected);
+}
+
+void testThreadJumpsUsesLastUpsilonInPredecessor()
+{
+    // The predecessor first feeds a constant to the Phi and then overwrites it with a comparison,
+    // so the branch on the Phi is not decided by that constant.
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* compare = proc.addBlock();
+    BasicBlock* skip = proc.addBlock();
+    BasicBlock* join = proc.addBlock();
+    BasicBlock* taken = proc.addBlock();
+    BasicBlock* notTaken = proc.addBlock();
+
+    auto arguments = cCallArgumentValues<int32_t, int32_t>(proc, root).eager();
+    Value* phi = join->appendNew<Value>(proc, Phi, Int32, Origin());
+
+    root->appendNew<Value>(proc, Branch, Origin(), arguments[1]);
+    root->setSuccessors(FrequentedBlock(skip), FrequentedBlock(compare));
+
+    compare->appendNew<UpsilonValue>(proc, Origin(), compare->appendNew<Const32Value>(proc, Origin(), 0))->setPhi(phi);
+    Value* equal = compare->appendNew<Value>(proc, Equal, Origin(), arguments[0], compare->appendNew<Const32Value>(proc, Origin(), 42));
+    compare->appendNew<UpsilonValue>(proc, Origin(), equal)->setPhi(phi);
+    compare->appendNew<Value>(proc, Jump, Origin());
+    compare->setSuccessors(FrequentedBlock(join));
+
+    skip->appendNew<UpsilonValue>(proc, Origin(), skip->appendNew<Const32Value>(proc, Origin(), 0))->setPhi(phi);
+    skip->appendNew<Value>(proc, Jump, Origin());
+    skip->setSuccessors(FrequentedBlock(join));
+
+    join->appendNew<Value>(proc, Branch, Origin(), phi);
+    join->setSuccessors(FrequentedBlock(taken), FrequentedBlock(notTaken));
+
+    taken->appendNew<Value>(proc, Return, Origin(), taken->appendNew<Const32Value>(proc, Origin(), 1));
+    notTaken->appendNew<Value>(proc, Return, Origin(), notTaken->appendNew<Const32Value>(proc, Origin(), 2));
+
+    auto code = compileProc(proc);
+    CHECK_EQ(invoke<int32_t>(*code, 42, 0), 1);
+    CHECK_EQ(invoke<int32_t>(*code, 41, 0), 2);
+    CHECK_EQ(invoke<int32_t>(*code, 42, 1), 2);
+}
+
+void testThreadJumpsDoesNotCloneUseBeforeDefinition()
+{
+    // Threading the latch through the loop header would clone the Store of the previous
+    // iteration's sum ahead of the clone of the header that computes the next one.
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* header = proc.addBlock();
+    BasicBlock* check = proc.addBlock();
+    BasicBlock* dispatch = proc.addBlock();
+    BasicBlock* other = proc.addBlock();
+    BasicBlock* latch = proc.addBlock();
+    BasicBlock* bail = proc.addBlock();
+    BasicBlock* done = proc.addBlock();
+
+    auto arguments = cCallArgumentValues<int32_t*, int32_t>(proc, root).eager();
+    Value* pointer = arguments[0];
+    Value* isSeven = root->appendNew<Value>(proc, Equal, Origin(), arguments[1], root->appendNew<Const32Value>(proc, Origin(), 7));
+    root->appendNew<Value>(proc, Jump, Origin());
+    root->setSuccessors(FrequentedBlock(header));
+
+    Value* sum = header->appendNew<Value>(proc, Add, Origin(), header->appendNew<MemoryValue>(proc, Load, Int32, Origin(), pointer), header->appendNew<Const32Value>(proc, Origin(), 1));
+    header->appendNew<Value>(proc, Branch, Origin(), isSeven);
+    header->setSuccessors(FrequentedBlock(check), FrequentedBlock(bail));
+
+    check->appendNew<Value>(proc, Branch, Origin(), check->appendNew<Value>(proc, LessThan, Origin(), check->appendNew<MemoryValue>(proc, Load, Int32, Origin(), pointer), check->appendNew<Const32Value>(proc, Origin(), 100)));
+    check->setSuccessors(FrequentedBlock(dispatch), FrequentedBlock(done));
+
+    dispatch->appendNew<Value>(proc, Branch, Origin(), isSeven);
+    dispatch->setSuccessors(FrequentedBlock(latch), FrequentedBlock(other));
+
+    other->appendNew<MemoryValue>(proc, Store, Origin(), other->appendNew<Const32Value>(proc, Origin(), 5), pointer);
+    other->appendNew<Value>(proc, Jump, Origin());
+    other->setSuccessors(FrequentedBlock(latch));
+
+    latch->appendNew<MemoryValue>(proc, Store, Origin(), sum, pointer);
+    latch->appendNew<Value>(proc, Jump, Origin());
+    latch->setSuccessors(FrequentedBlock(header));
+
+    bail->appendNew<Value>(proc, Return, Origin(), bail->appendNew<Const32Value>(proc, Origin(), -1));
+    done->appendNew<Value>(proc, Return, Origin(), done->appendNew<MemoryValue>(proc, Load, Int32, Origin(), pointer));
+
+    auto code = compileProc(proc);
+    int32_t slot = 0;
+    CHECK_EQ(invoke<int32_t>(*code, &slot, 7), 100);
+    slot = 0;
+    CHECK_EQ(invoke<int32_t>(*code, &slot, 3), -1);
+}
+
 void testSwitchOnConstant(int64_t key, bool is64Bit)
 {
     Procedure proc;
