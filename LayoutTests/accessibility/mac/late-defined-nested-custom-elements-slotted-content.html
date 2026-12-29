@@ -1,0 +1,43 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<section id="section">
+<y-outer><div id="wrapper"><y-inner><a id="link" href="#section">Slotted link</a></y-inner></div></y-outer>
+<p>End of section.</p>
+</section>
+
+<script>
+var output = "This test ensures content slotted through two nested custom elements stays in the accessibility tree when both elements are defined after the page is first rendered.\n\n";
+
+function slottedContentState() {
+    const button = accessibilityController.rootElement.uiElementForSearchPredicate(null, true, "AXButtonSearchKey", "", false);
+    const link = accessibilityController.accessibleElementById("link");
+    return `${button ? button.title : "no button"}, link: ${link ? link.title : "none"}`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    touchAccessibilityTree(accessibilityController.rootElement);
+
+    setTimeout(async function() {
+        customElements.define("y-outer", class extends HTMLElement {
+            constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<div><slot></slot></div>"; }
+        });
+        customElements.define("y-inner", class extends HTMLElement {
+            constructor() { super(); this.attachShadow({ mode: "open" }).innerHTML = "<div><p>Inner text</p><button>Inner button</button> <slot></slot></div>"; }
+        });
+
+        output += await expectAsync("slottedContentState()", "'AXTitle: Inner button, link: AXTitle: Slotted link'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
