@@ -1,0 +1,8 @@
+
+PASS Property color value 'if(else: {rgb(1, 2, 3)})'
+PASS Property color value 'if(else: { rgb(1, 2, 3) })'
+PASS Property color value 'if({else}: rgb(1, 2, 3))'
+PASS Property font-family value 'if(else: {Arial, sans-serif})'
+PASS e.style['color'] = "if(else: {rgb(1, 2, 3)} rgb(4, 5, 6))" should not set the property value
+PASS e.style['color'] = "if({else} else: rgb(1, 2, 3))" should not set the property value
+

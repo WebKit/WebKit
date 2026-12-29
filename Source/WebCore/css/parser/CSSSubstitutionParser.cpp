@@ -369,11 +369,9 @@ bool isValidAttrReference(CSSParserTokenRange range, const CSSParserContext& par
         range.consumeComponentValue();
     auto firstArgRange = firstArgStart.rangeUntil(range);
 
-    // The first arg (<declaration-value>) must be non-empty.
-    if (firstArgRange.atEnd())
-        return false;
-
-    if (!classifyBlock(firstArgRange, parserContext))
+    // Like var()'s name argument, the first argument is a non-empty <declaration-value> that is
+    // substituted and then parsed as <attr-name> <attr-type>? at substitution time.
+    if (!isValidDeclarationValueArgument(firstArgRange, parserContext, /* allowEmpty */ false))
         return false;
 
     // Optional second arg (fallback).
@@ -398,11 +396,9 @@ bool isValidRandomItemReference(CSSParserTokenRange range, const CSSParserContex
         range.consumeComponentValue();
     auto keyRange = keyStart.rangeUntil(range);
 
-    // The <random-key> argument must be non-empty.
-    if (keyRange.atEnd())
-        return false;
-
-    if (!classifyBlock(keyRange, parserContext))
+    // The <random-key> argument is a non-empty <declaration-value> that is substituted and then parsed
+    // as a <random-key> at substitution time.
+    if (!isValidDeclarationValueArgument(keyRange, parserContext, /* allowEmpty */ false))
         return false;
 
     // A comma must separate the key from the list of items.
@@ -450,7 +446,23 @@ bool isValidIfReference(CSSParserTokenRange range, const CSSParserContext& parse
         if (branchRange.atEnd())
             continue;
 
-        if (!classifyBlock(branchRange, parserContext))
+        // <if-args-branch> = <declaration-value> : <declaration-value>?
+        // The condition excludes top-level colons, so the first one separates it from the value.
+        auto conditionStart = branchRange;
+        while (!branchRange.atEnd() && branchRange.peek().type() != ColonToken)
+            branchRange.consumeComponentValue();
+        auto conditionRange = conditionStart.rangeUntil(branchRange);
+
+        // A branch without a colon is invalid at substitution time.
+        if (branchRange.atEnd()) {
+            if (!classifyBlock(conditionRange, parserContext))
+                return false;
+            continue;
+        }
+        branchRange.consume(); // colon
+
+        if (!isValidDeclarationValueArgument(conditionRange, parserContext, /* allowEmpty */ true)
+            || !isValidDeclarationValueArgument(branchRange, parserContext, /* allowEmpty */ true))
             return false;
     }
     return true;
