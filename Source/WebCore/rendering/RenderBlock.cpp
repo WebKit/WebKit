@@ -374,15 +374,6 @@ void RenderBlock::endAndCommitUpdateScrollInfoAfterLayoutTransaction()
             block->clearLayoutOverflow();
         if (block->hasNonVisibleOverflow())
             RelayoutScopeForScrollbarChange relayoutScope { *block, InOverflowRelayout::No };
-
-        // The scrollbar relayout above may have re-dirtied out-of-flow descendants of ancestor containing blocks.
-        // Process them now since those containing blocks have already completed their own layoutOutOfFlowBoxes pass.
-        for (CheckedPtr ancestor = block->parent(); ancestor && ancestor != this; ancestor = ancestor->parent()) {
-            CheckedPtr renderBlock = dynamicDowncast<RenderBlock>(*ancestor);
-            if (!renderBlock || !renderBlock->outOfFlowChildNeedsLayout())
-                continue;
-            renderBlock->layoutOutOfFlowBoxes(RelayoutChildren::No);
-        }
     }
 }
 
