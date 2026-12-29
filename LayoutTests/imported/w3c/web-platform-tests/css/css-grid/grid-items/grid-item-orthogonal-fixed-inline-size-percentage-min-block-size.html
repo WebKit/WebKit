@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: orthogonal grid item with a fixed inline size and a percentage min-block-size in minmax(auto, 100px) columns</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-single-span-items">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution">
+<meta name="assert" content="A percentage min-block-size of an orthogonal grid item is a cyclic percentage while the column sizes are being resolved, so it is resolved against zero when the minimum contribution of the item is computed and the minmax(auto, 100px) columns share the inline size of the grid equally.">
+<link rel="match" href="grid-item-orthogonal-fixed-inline-size-percentage-min-block-size-ref.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+  grid-template-columns: minmax(auto, 100px) minmax(auto, 100px);
+  background: red;
+}
+.item {
+  writing-mode: vertical-lr;
+  inline-size: 20px;
+  min-block-size: 80%;
+  background: green;
+}
+</style>
+<p>Test passes if there is a green 50x20 rectangle at the top left of a red 100x20 rectangle.</p>
+<div id="grid">
+  <div class="item"></div>
+</div>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: stretched grid item with a fixed min-block-size and a percentage block size child when a sibling item in the same cell shrinks</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-single-span-items">
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#grid-item-sizing">
+<meta name="assert" content="After the row of an auto-height grid shrinks, a grid item with a fixed min-block-size is stretched to the new block size of its grid area, and a child with a percentage block size resolves against that stretched size.">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+}
+.item {
+  grid-area: 1 / 1;
+  background: red;
+  min-block-size: 100px;
+}
+.child {
+  background: green;
+  block-size: 100%;
+}
+.content {
+  grid-area: 1 / 1;
+  block-size: 300px;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<div id="grid">
+  <div class="item"><div class="child"></div></div>
+  <div class="content"></div>
+</div>
+<script>
+grid.offsetHeight;
+grid.querySelector(".content").style.blockSize = "100px";
+</script>

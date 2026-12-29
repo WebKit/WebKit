@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Grid Layout Test: grid item with a calc() percentage min-block-size in a grid inserted after the first layout</title>
+<link rel="help" href="https://drafts.csswg.org/css-grid-2/#algo-single-span-items">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#cyclic-percentage-contribution">
+<meta name="assert" content="A percentage in the calc() min-block-size of a grid item is a cyclic percentage while the grid area block size is indefinite, so it is resolved against zero and the length part of the calc() alone sizes the minimum contribution of the item.">
+<link rel="match" href="../../reference/ref-filled-green-100px-square-only.html">
+<style>
+#grid {
+  display: grid;
+  inline-size: 100px;
+  background: red;
+}
+.bg {
+  grid-area: 1 / 1;
+  background: green;
+  min-block-size: calc(10% + 50px);
+}
+.content {
+  grid-area: 2 / 1;
+  background: green;
+  block-size: 50px;
+}
+</style>
+<p>Test passes if there is a filled green square.</p>
+<script>
+// Insert the grid only after the first layout, so its first layout computes
+// the row sizes with no grid area block size resolved yet.
+document.body.offsetHeight;
+const grid = document.createElement("div");
+grid.id = "grid";
+const bg = document.createElement("div");
+bg.className = "bg";
+const content = document.createElement("div");
+content.className = "content";
+grid.append(bg, content);
+document.body.appendChild(grid);
+</script>
