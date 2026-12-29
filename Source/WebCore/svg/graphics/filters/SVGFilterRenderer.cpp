@@ -58,6 +58,7 @@ RefPtr<SVGFilterRenderer> SVGFilterRenderer::create(SVGElement *contextElement, 
     filter->setEffects(WTF::move(effects));
 
     filter->setFilterRenderingModes(preferredRenderingModes);
+    filter->setIsInsideVisitedLink(filterElement.enclosingLinkElement());
 
     LOG_WITH_STREAM(Filters, stream << "SVGFilterRenderer::create - rendering modes " << filter->filterRenderingModes());
     return filter;
@@ -335,6 +336,8 @@ bool SVGFilterRenderer::renderingTaintsOrigin() const
 {
     for (auto& effect : m_effects) {
         if (effect->renderingTaintsOrigin())
+            return true;
+        if (m_isInsideVisitedLink && effect->taintsOrigin())
             return true;
     }
     return false;
