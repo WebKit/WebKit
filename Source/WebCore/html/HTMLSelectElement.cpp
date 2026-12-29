@@ -1060,7 +1060,6 @@ void HTMLSelectElement::childrenChanged(const ChildChange& change)
 
 void HTMLSelectElement::descendantsChanged()
 {
-    selectAddedOption();
     updateValidity();
 }
 
@@ -1095,16 +1094,26 @@ void HTMLSelectElement::selectDefaultOptionIfNeeded(HTMLOptionElement& candidate
     }
 }
 
+// recalcListItems() deselects the other options, so that adding options one by one doesn't recalculate the list each time.
 void HTMLSelectElement::selectedOptionAdded(HTMLOptionElement& option)
 {
-    if (!m_multiple)
-        m_addedSelectedOption = option;
+    if (m_multiple)
+        return;
+    m_addedSelectedOption = option;
+    m_addedSelectedOptionWasRemoved = false;
 }
 
-void HTMLSelectElement::selectAddedOption()
+// Adding the pending option deselected the other options, including those removed before recalcListItems() runs.
+void HTMLSelectElement::selectedOptionRemoved(HTMLOptionElement& option)
 {
-    if (RefPtr option = std::exchange(m_addedSelectedOption, nullptr); option && option->ownerSelectElement() == this)
-        selectOption(option->index(), SelectOptionFlag::SkipSelectedContentUpdate);
+    if (!m_addedSelectedOption)
+        return;
+    if (m_addedSelectedOption.get() != &option) {
+        option.setSelectedState(false);
+        return;
+    }
+    m_addedSelectedOption = nullptr;
+    m_addedSelectedOptionWasRemoved = true;
 }
 
 auto HTMLSelectElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree) -> NeedsPostConnectionSteps
@@ -1675,17 +1684,33 @@ void HTMLSelectElement::setRecalcListItems()
 void HTMLSelectElement::recalcListItems(bool updateSelectedStates, AllowStyleInvalidation allowStyleInvalidation) const
 {
     m_listItems.shrink(0);
+    m_optionListIndices.shrink(0);
 
     m_shouldRecalcListItems = false;
 
+    RefPtr<HTMLOptionElement> addedSelectedOption;
+    bool addedSelectedOptionWasRemoved = false;
+    if (updateSelectedStates) {
+        addedSelectedOption = std::exchange(m_addedSelectedOption, nullptr).get();
+        addedSelectedOptionWasRemoved = std::exchange(m_addedSelectedOptionWasRemoved, false);
+    }
+
     RefPtr<HTMLOptionElement> foundSelected;
     auto handleOptionElement = [&](HTMLOptionElement& option) {
+        option.setCachedIndex(m_optionListIndices.size());
+        m_optionListIndices.append(m_listItems.size());
         m_listItems.append(&option);
         if (updateSelectedStates && !m_multiple) {
+            if (addedSelectedOptionWasRemoved)
+                option.setSelectedState(false, allowStyleInvalidation);
             if (option.selected()) {
-                if (foundSelected)
-                    foundSelected->setSelectedState(false, allowStyleInvalidation);
-                foundSelected = option;
+                if (foundSelected && foundSelected == addedSelectedOption)
+                    option.setSelectedState(false, allowStyleInvalidation);
+                else {
+                    if (foundSelected)
+                        foundSelected->setSelectedState(false, allowStyleInvalidation);
+                    foundSelected = option;
+                }
             } else if (m_size <= 1 && !foundSelected && !option.isDisabledFormControl()) {
                 foundSelected = option;
                 foundSelected->setSelectedState(true, allowStyleInvalidation);
@@ -1816,9 +1841,11 @@ void HTMLSelectElement::selectOption(int optionIndex, OptionSet<SelectOptionFlag
 
     // Update the button text element to display the new selection and ensure it picks up the new
     // selection's direction and unicode-bidi.
-    updateButtonText(selectedOption.get(), optionIndex);
-    if (!flags.contains(SelectOptionFlag::SkipSelectedContentUpdate))
-        updateSelectedContentIfEnabled(selectedOption.get());
+    if (m_multiple)
+        invalidateButtonText();
+    else
+        updateButtonText(selectedOption.get(), optionIndex);
+    updateSelectedContentIfEnabled(selectedOption.get());
 
     scrollToSelection();
 
@@ -1832,21 +1859,11 @@ void HTMLSelectElement::selectOption(int optionIndex, OptionSet<SelectOptionFlag
 
 int HTMLSelectElement::optionToListIndex(int optionIndex) const
 {
-    auto& items = listItems();
-    int listSize = static_cast<int>(items.size());
-    if (optionIndex < 0 || optionIndex >= listSize)
+    listItems();
+    if (optionIndex < 0 || static_cast<unsigned>(optionIndex) >= m_optionListIndices.size())
         return -1;
 
-    int optionIndex2 = -1;
-    for (int listIndex = 0; listIndex < listSize; ++listIndex) {
-        if (is<HTMLOptionElement>(*items[listIndex])) {
-            ++optionIndex2;
-            if (optionIndex2 == optionIndex)
-                return listIndex;
-        }
-    }
-
-    return -1;
+    return m_optionListIndices[optionIndex];
 }
 
 int HTMLSelectElement::listToOptionIndex(int listIndex) const
@@ -1855,14 +1872,7 @@ int HTMLSelectElement::listToOptionIndex(int listIndex) const
     if (listIndex < 0 || listIndex >= static_cast<int>(items.size()) || !is<HTMLOptionElement>(*items[listIndex]))
         return -1;
 
-    // Actual index of option not counting OPTGROUP entries that may be in list.
-    int optionIndex = 0;
-    for (int i = 0; i < listIndex; ++i) {
-        if (is<HTMLOptionElement>(*items[i]))
-            ++optionIndex;
-    }
-
-    return optionIndex;
+    return protect(downcast<HTMLOptionElement>(*items[listIndex]))->index();
 }
 
 void HTMLSelectElement::disabledStateChanged()

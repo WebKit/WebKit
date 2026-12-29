@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<title>Inserting a selected option should deselect the other options of a select without the multiple attribute</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<div id=log></div>
+<form id=form></form>
+
+<script>
+function createSelect(t, markup = "<option>a</option><option selected>p</option><option>c</option>", size = 0) {
+  const select = document.createElement("select");
+  if (size)
+    select.size = size;
+  select.innerHTML = markup;
+  document.getElementById("form").append(select);
+  t.add_cleanup(() => select.remove());
+  return select;
+}
+
+function selectedOption(value) {
+  return new Option(value, value, true, true);
+}
+
+const cases = [
+  ["The other options should stay deselected when the inserted option is removed", t => {
+    const select = createSelect(t);
+    const x = selectedOption("x");
+    select.add(x);
+    x.remove();
+    return select.value;
+  }, "a"],
+  ["The other options should stay deselected when the last of two inserted options is removed", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    const y = selectedOption("y");
+    select.add(y);
+    y.remove();
+    return select.value;
+  }, "a"],
+  ["The last inserted option should stay selected when the first is removed", t => {
+    const select = createSelect(t);
+    const x = selectedOption("x");
+    select.add(x);
+    select.add(selectedOption("y"));
+    x.remove();
+    return select.value;
+  }, "y"],
+  ["Deselecting the inserted option should select the first option of a dropdown box", t => {
+    const select = createSelect(t);
+    const x = selectedOption("x");
+    select.add(x);
+    x.selected = false;
+    return select.value;
+  }, "a"],
+  ["Deselecting the inserted option should leave a list box without a selected option", t => {
+    const select = createSelect(t, undefined, 3);
+    const x = selectedOption("x");
+    select.add(x);
+    x.selected = false;
+    return select.selectedIndex;
+  }, -1],
+  ["The last selected option of an inserted fragment should be selected", t => {
+    const select = createSelect(t);
+    const fragment = new DocumentFragment();
+    fragment.append(selectedOption("x"), selectedOption("y"));
+    select.append(fragment);
+    return select.value;
+  }, "y"],
+  ["A selected option inserted before the selected option should be selected", t => {
+    const select = createSelect(t);
+    select.options[0].before(selectedOption("x"));
+    return select.value;
+  }, "x"],
+  ["Adding the selected attribute to another option should select it", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    select.options[2].setAttribute("selected", "");
+    return select.value;
+  }, "c"],
+  ["Removing the selected attribute from the previously selected option should keep the inserted option selected", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    select.options[1].removeAttribute("selected");
+    return select.value;
+  }, "x"],
+  ["Resetting the form should select the last option with the selected attribute", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    document.getElementById("form").reset();
+    return select.value;
+  }, "x"],
+  ["Removing the inserted option after reading the selection should select the first option", t => {
+    const select = createSelect(t);
+    const x = selectedOption("x");
+    select.add(x);
+    select.selectedIndex;
+    x.remove();
+    return select.value;
+  }, "a"],
+  ["Removing the inserted option after inserting an option before it should select the first option", t => {
+    const select = createSelect(t);
+    const x = selectedOption("x");
+    select.add(x);
+    select.add(new Option("z"), x);
+    x.remove();
+    return select.value;
+  }, "a"],
+  [":checked should only match the inserted option", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    return [...select.querySelectorAll("option:checked")].map(option => option.value).join();
+  }, "x"],
+  ["The previously selected option should not be selected", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    return select.options[1].selected;
+  }, false],
+  ["selectedOptions should only contain the inserted option", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    return [...select.selectedOptions].map(option => option.value).join();
+  }, "x"],
+  ["Appending the inserted option to another select should select the first option of the first select", t => {
+    const select = createSelect(t);
+    const other = createSelect(t, "<option selected>q</option>");
+    const x = selectedOption("x");
+    select.add(x);
+    other.append(x);
+    return select.value + "/" + other.value;
+  }, "a/x"],
+  ["Moving the inserted option within the select should keep it selected", t => {
+    const select = createSelect(t);
+    const x = selectedOption("x");
+    select.add(x);
+    select.moveBefore(x, select.options[0]);
+    return select.value + " " + [...select.options].map(option => option.value).join();
+  }, "x x,a,p,c"],
+  ["Inserting an option after removing all options should select it", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    select.length = 0;
+    select.add(new Option("n"));
+    return select.value;
+  }, "n"],
+  ["A selected option inserted into an optgroup should be selected", t => {
+    const select = createSelect(t, "<optgroup><option>a</option></optgroup><option selected>p</option>");
+    select.firstChild.append(selectedOption("x"));
+    return select.value;
+  }, "x"],
+  ["A disabled selected option should be selected when inserted", t => {
+    const select = createSelect(t);
+    const x = selectedOption("x");
+    x.disabled = true;
+    select.add(x);
+    return select.value;
+  }, "x"],
+  ["Adding the multiple attribute should keep only the inserted option selected", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    select.multiple = true;
+    return [...select.selectedOptions].map(option => option.value).join();
+  }, "x"],
+  ["A selected option inserted into a disconnected select should be selected", t => {
+    const select = document.createElement("select");
+    select.innerHTML = "<option>a</option><option selected>p</option><option>c</option>";
+    select.add(selectedOption("x"));
+    return select.value;
+  }, "x"],
+  ["Option indices should follow the insertion of a selected option", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"), 1);
+    return [...select.options].map(option => option.index).join();
+  }, "0,1,2,3"],
+  ["Deselecting the previously selected option should not make it dirty", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    select.options[1].selected = false;
+    document.getElementById("form").reset();
+    return select.value;
+  }, "x"],
+  ["Appending the previously selected option to another select should not select it there", t => {
+    const select = createSelect(t);
+    const other = createSelect(t, "<option selected>q</option><option>r</option>");
+    select.add(selectedOption("x"));
+    other.append(select.options[1]);
+    return select.value + "/" + other.value;
+  }, "x/q"],
+  ["Removing and appending the previously selected option again should keep the inserted option selected", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    const p = select.options[1];
+    p.remove();
+    select.append(p);
+    return select.value;
+  }, "x"],
+  ["The previously selected option should not be selected after it is removed", t => {
+    const select = createSelect(t);
+    select.add(selectedOption("x"));
+    const p = select.options[1];
+    p.remove();
+    return p.selected;
+  }, false],
+];
+
+for (const [name, run, expected] of cases)
+  test(t => assert_equals(run(t), expected), name);
+</script>
