@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<title>An embed element whose image fails to load has no fallback content</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/iframe-embed-object.html#the-embed-element">
+<link rel="match" href="embed-image-failed-to-load-ref.html">
+<style>
+embed { width: 100px; height: 40px; background-color: lightgreen; }
+</style>
+<embed src="/images/does-not-exist.png" type="image/png" alt="Alternative text" title="Title">

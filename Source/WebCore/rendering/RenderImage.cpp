@@ -44,6 +44,7 @@
 #include "GlyphPainter.h"
 #include "GraphicsContext.h"
 #include "HTMLImageElement.h"
+#include "HTMLInputElement.h"
 #include "HitTestResult.h"
 #include "ImageBuffer.h"
 #include "ImageMap.h"
@@ -256,6 +257,9 @@ IntSize RenderImage::imageSizeForError(CachedImage* newImage) const
 // image size changed.
 ImageSizeChangeType RenderImage::setImageSizeForAltText(CachedImage* newImage /* = 0 */)
 {
+    if (!hasFallbackContent())
+        return ImageSizeChangeNone;
+
     IntSize imageSize;
     // An img that represents nothing is a replaced element with natural dimensions of 0.
     // https://html.spec.whatwg.org/multipage/rendering.html#images-3
@@ -744,7 +748,7 @@ bool RenderImage::isShowingMissingOrImageError() const
 
 bool RenderImage::isShowingAltText() const
 {
-    return isShowingMissingOrImageError() && !altText().isEmpty();
+    return isShowingMissingOrImageError() && hasFallbackContent() && !altText().isEmpty();
 }
 
 String RenderImage::accessibilityDescription() const
@@ -755,9 +759,14 @@ String RenderImage::accessibilityDescription() const
     return styleImage->accessibilityDescription();
 }
 
+bool RenderImage::hasFallbackContent() const
+{
+    return !isGeneratedContent() && element() && isAnyOf<HTMLImageElement, HTMLInputElement>(*element());
+}
+
 bool RenderImage::shouldDisplayBrokenImageIcon() const
 {
-    return imageErrorOccurred();
+    return imageErrorOccurred() && hasFallbackContent();
 }
 
 #if ENABLE(MULTI_REPRESENTATION_HEIC)

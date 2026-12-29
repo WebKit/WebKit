@@ -212,6 +212,7 @@ private:
     bool hasShadowContent() const { return m_hasShadowControls || m_hasImageOverlay; }
 
     bool imageRepresentsNothing() const;
+    bool hasFallbackContent() const;
 
     bool needsToSetSizeForAltText() const { return m_needsToSetSizeForAltText; }
     void setNeedsToSetSizeForAltText(bool needsToSetSizeForAltText) { m_needsToSetSizeForAltText = needsToSetSizeForAltText; }

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>An img with alternative text shows the image of its content property after another one failed to load</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="element-replacement-ref.html">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+img {
+  content: url(resources/does-not-exist.png);
+}
+img.replaced {
+  content: url(resources/rect.svg);
+}
+</style>
+<img alt="Alternative text">
+<script>
+addEventListener("load", async () => {
+  await waitForAtLeastOneFrame();
+  document.querySelector("img").className = "replaced";
+  takeScreenshot();
+});
+</script>
+</html>

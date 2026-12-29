@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<title>An image in the content property that fails to load shows nothing</title>
+<link rel="author" title="Sam Weinig" href="mailto:sam@webkit.org">
+<link rel="help" href="https://drafts.csswg.org/css-content-3/#content-property">
+<link rel="match" href="content-image-failed-to-load-ref.html">
+<style>
+.box { display: inline-block; font: 16px/1 monospace; margin: 4px; border: 1px solid blue; }
+.sized { width: 100px; height: 40px; background-color: lightgreen; }
+#image::before { content: url(resources/does-not-exist.png); }
+#imageWithAlt::before { content: url(resources/does-not-exist.png) / "Alternative text"; }
+#list::before { content: "x" url(resources/does-not-exist.png) "y"; }
+#block::before { display: block; content: url(resources/does-not-exist.png) / "Alternative text"; }
+#replaced, #replacedSized, #replacedImage { content: url(resources/does-not-exist.png) / "Alternative text"; }
+</style>
+<div><span id="image" class="box">text</span></div>
+<div><span id="imageWithAlt" class="box">text</span></div>
+<div><span id="list" class="box">text</span></div>
+<div><span id="block" class="box">text</span></div>
+<div>[<span id="replaced">text</span>]</div>
+<div>[<img id="replacedImage" alt="Alternative text">]</div>
+<div id="replacedSized" class="sized">text</div>
