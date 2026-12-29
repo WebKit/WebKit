@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An svg text element as the document element has no SVG box as its parent: with float: right it is a
+     float in the RenderView's inline formatting context. -->
+<text xmlns="http://www.w3.org/2000/svg" style="float: right">text</text>

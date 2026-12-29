@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<p>Destroys a render tree in which an svg text element, with no SVG box as its parent, is a float in an
+inline formatting context. This test passes if it does not crash.</p>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function destroyRenderTreeOf(url)
+{
+    return new Promise(resolve => {
+        const frame = document.createElement("iframe");
+        let loads = 0;
+        frame.onload = () => {
+            if (++loads == 1) {
+                // Replacing the document destroys the render tree holding the float.
+                frame.contentWindow.location.replace("about:blank");
+                return;
+            }
+            frame.remove();
+            resolve();
+        };
+        frame.src = url;
+        document.body.appendChild(frame);
+    });
+}
+
+onload = async () => {
+    await destroyRenderTreeOf("resources/float-svg-text-document-element.xml");
+    await destroyRenderTreeOf("resources/float-svg-text-in-display-contents.html");
+    document.body.appendChild(document.createTextNode("PASS"));
+    if (window.testRunner)
+        testRunner.notifyDone();
+};
+</script>
