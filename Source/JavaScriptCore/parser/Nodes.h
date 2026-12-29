@@ -56,6 +56,7 @@ IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
     class ArgumentListNode;
     class BytecodeGenerator;
     class FunctionMetadataNode;
+    class FunctionNode;
     class FunctionParameters;
     class ModuleAnalyzer;
     class PropertyListNode;
@@ -2236,6 +2237,7 @@ IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
             int functionNameStart, int parametersStart, ImplementationVisibility, LexicallyScopedFeatures,
             ConstructorKind, SuperBinding, unsigned parameterCount,
             SourceParseMode, bool isArrowFunctionBodyExpression);
+        ~FunctionMetadataNode() final;
 
         void dump(PrintStream&) const;
 
@@ -2280,6 +2282,9 @@ IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
 
         bool isArrowFunctionBodyExpression() const { return m_isArrowFunctionBodyExpression; }
 
+        void setEagerIIFETree(std::unique_ptr<FunctionNode>&&);
+        std::unique_ptr<FunctionNode> takeEagerIIFETree() { return WTF::move(m_eagerIIFETree); }
+
         bool operator==(const FunctionMetadataNode&) const;
 
     public:
@@ -2303,6 +2308,7 @@ IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
         SourceCode m_classSource;
         int m_startStartOffset;
         unsigned m_parameterCount;
+        std::unique_ptr<FunctionNode> m_eagerIIFETree;
     };
 
     class FunctionNode final : public ScopeNode {

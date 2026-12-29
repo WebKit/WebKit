@@ -51,37 +51,45 @@ static_assert(sizeof(UnlinkedFunctionExecutable) <= 128, "UnlinkedFunctionExecut
 const ClassInfo UnlinkedFunctionExecutable::s_info = { "UnlinkedFunctionExecutable"_s, nullptr, nullptr, nullptr, CREATE_METHOD_TABLE(UnlinkedFunctionExecutable) };
 
 static UnlinkedFunctionCodeBlock* generateUnlinkedFunctionCodeBlock(
+    VM& vm, UnlinkedFunctionExecutable* executable, FunctionNode& function, const SourceCode& source,
+    CodeSpecializationKind kind, OptionSet<CodeGenerationMode> codeGenerationMode,
+    UnlinkedFunctionKind functionKind, ParserError& error, SourceParseMode parseMode)
+{
+    function.finishParsing(executable->name().impl(), executable->functionMode());
+    executable->recordParse(function.features(), function.lexicallyScopedFeatures(), function.hasCapturedVariables());
+
+    bool isClassContext = executable->superBinding() == SuperBinding::Needed || executable->parseMode() == SourceParseMode::ClassFieldInitializerMode;
+
+    UnlinkedFunctionCodeBlock* result = UnlinkedFunctionCodeBlock::create(vm, FunctionCode, ExecutableInfo(kind == CodeSpecializationKind::CodeForConstruct, executable->privateBrandRequirement(), functionKind == UnlinkedBuiltinFunction, executable->constructorKind(), executable->scriptMode(), executable->superBinding(), parseMode, executable->derivedContextType(), executable->needsClassFieldInitializer(), false, isClassContext, executable->evalContextType(), executable->isBuiltinDefaultClassConstructor()), codeGenerationMode);
+
+    auto parentScopeTDZVariables = executable->parentScopeTDZVariables();
+    const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames = executable->generatorOrAsyncWrapperFunctionParameterNames();
+    const PrivateNameEnvironment* parentPrivateNameEnvironment = executable->parentPrivateNameEnvironment();
+    error = BytecodeGenerator::generate(vm, &function, source, result, codeGenerationMode, parentScopeTDZVariables, generatorOrAsyncWrapperFunctionParameterNames, parentPrivateNameEnvironment);
+
+    if (error.isValid())
+        return nullptr;
+    return result;
+}
+
+static UnlinkedFunctionCodeBlock* parseAndGenerateUnlinkedFunctionCodeBlock(
     VM& vm, UnlinkedFunctionExecutable* executable, const SourceCode& source,
     CodeSpecializationKind kind, OptionSet<CodeGenerationMode> codeGenerationMode,
     UnlinkedFunctionKind functionKind, ParserError& error, SourceParseMode parseMode, UnlinkedFunctionExecutable::UpdateCodeCache updateCodeCache)
 {
     JSParserBuiltinMode builtinMode = executable->isBuiltinFunction() ? JSParserBuiltinMode::Builtin : JSParserBuiltinMode::NotBuiltin;
-    JSParserScriptMode scriptMode = executable->scriptMode();
     ASSERT(isFunctionParseMode(executable->parseMode()));
     auto* classElementDefinitions = executable->classElementDefinitions();
     std::unique_ptr<FunctionNode> function = parse<FunctionNode>(
-        vm, source, executable->name(), executable->implementationVisibility(), builtinMode, executable->lexicallyScopedFeatures(), scriptMode, executable->parseMode(), executable->functionMode(), executable->superBinding(), error, executable->constructorKind(), executable->derivedContextType(), EvalContextType::None, nullptr, classElementDefinitions);
+        vm, source, executable->name(), executable->implementationVisibility(), builtinMode, executable->lexicallyScopedFeatures(), executable->scriptMode(), executable->parseMode(), executable->functionMode(), executable->superBinding(), error, executable->constructorKind(), executable->derivedContextType(), EvalContextType::None, nullptr, classElementDefinitions);
 
     if (!function) {
         ASSERT(error.isValid());
         return nullptr;
     }
 
-    function->finishParsing(executable->name().impl(), executable->functionMode());
-    executable->recordParse(function->features(), function->lexicallyScopedFeatures(), function->hasCapturedVariables());
-
-    bool isClassContext = executable->superBinding() == SuperBinding::Needed || executable->parseMode() == SourceParseMode::ClassFieldInitializerMode;
-
-    UnlinkedFunctionCodeBlock* result = UnlinkedFunctionCodeBlock::create(vm, FunctionCode, ExecutableInfo(kind == CodeSpecializationKind::CodeForConstruct, executable->privateBrandRequirement(), functionKind == UnlinkedBuiltinFunction, executable->constructorKind(), scriptMode, executable->superBinding(), parseMode, executable->derivedContextType(), executable->needsClassFieldInitializer(), false, isClassContext, executable->evalContextType(), executable->isBuiltinDefaultClassConstructor()), codeGenerationMode);
-
-    auto parentScopeTDZVariables = executable->parentScopeTDZVariables();
-    const FixedVector<Identifier>* generatorOrAsyncWrapperFunctionParameterNames = executable->generatorOrAsyncWrapperFunctionParameterNames();
-    const PrivateNameEnvironment* parentPrivateNameEnvironment = executable->parentPrivateNameEnvironment();
-    error = BytecodeGenerator::generate(vm, function.get(), source, result, codeGenerationMode, parentScopeTDZVariables, generatorOrAsyncWrapperFunctionParameterNames, parentPrivateNameEnvironment);
-
-    if (error.isValid())
-        return nullptr;
-    if (updateCodeCache == UnlinkedFunctionExecutable::UpdateCodeCache::Yes)
+    UnlinkedFunctionCodeBlock* result = generateUnlinkedFunctionCodeBlock(vm, executable, *function, source, kind, codeGenerationMode, functionKind, error, parseMode);
+    if (result && updateCodeCache == UnlinkedFunctionExecutable::UpdateCodeCache::Yes)
         vm.codeCache()->updateCache(executable, source, kind, result);
     return result;
 }
@@ -265,7 +273,7 @@ UnlinkedFunctionCodeBlock* UnlinkedFunctionExecutable::unlinkedCodeBlockFor(
         break;
     }
 
-    UnlinkedFunctionCodeBlock* result = generateUnlinkedFunctionCodeBlock(
+    UnlinkedFunctionCodeBlock* result = parseAndGenerateUnlinkedFunctionCodeBlock(
         vm, this, source, specializationKind, codeGenerationMode, 
         isBuiltinFunction() ? UnlinkedBuiltinFunction : UnlinkedNormalFunction, 
         error, parseMode, updateCodeCache);
@@ -273,17 +281,35 @@ UnlinkedFunctionCodeBlock* UnlinkedFunctionExecutable::unlinkedCodeBlockFor(
     if (error.isValid())
         return nullptr;
 
+    setUnlinkedCodeBlock(vm, specializationKind, result);
+    return result;
+}
+
+void UnlinkedFunctionExecutable::setUnlinkedCodeBlock(VM& vm, CodeSpecializationKind specializationKind, UnlinkedFunctionCodeBlock* codeBlock)
+{
     switch (specializationKind) {
     case CodeSpecializationKind::CodeForCall:
-        m_unlinkedCodeBlockForCall.set(vm, this, result);
+        m_unlinkedCodeBlockForCall.set(vm, this, codeBlock);
         break;
     case CodeSpecializationKind::CodeForConstruct:
-        m_unlinkedCodeBlockForConstruct.set(vm, this, result);
+        m_unlinkedCodeBlockForConstruct.set(vm, this, codeBlock);
         break;
     }
-    // FIXME GlobalGC: Need syncrhonization here for accessing the Heap server.
+    // FIXME GlobalGC: Need synchronization here for accessing the Heap server.
     vm.heap.unlinkedFunctionExecutableSpaceAndSet.set.add(this);
-    return result;
+}
+
+// Generates the code block for calls from a tree that the parse of the enclosing code built. The
+// bytecode cache is not updated, because the enclosing code block's encoding includes this one.
+bool UnlinkedFunctionExecutable::generateCodeBlockForCall(VM& vm, const SourceCode& source, OptionSet<CodeGenerationMode> codeGenerationMode, std::unique_ptr<FunctionNode> function)
+{
+    ASSERT(!m_isCached && !m_unlinkedCodeBlockForCall);
+    ParserError error;
+    UnlinkedFunctionCodeBlock* result = generateUnlinkedFunctionCodeBlock(vm, this, *function, source, CodeSpecializationKind::CodeForCall, codeGenerationMode, isBuiltinFunction() ? UnlinkedBuiltinFunction : UnlinkedNormalFunction, error, parseMode());
+    if (!result)
+        return false;
+    setUnlinkedCodeBlock(vm, CodeSpecializationKind::CodeForCall, result);
+    return true;
 }
 
 void UnlinkedFunctionExecutable::decodeCachedCodeBlocks(VM& vm)

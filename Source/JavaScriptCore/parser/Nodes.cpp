@@ -225,6 +225,13 @@ FunctionMetadataNode::FunctionMetadataNode(
     ASSERT(m_constructorKind == static_cast<unsigned>(constructorKind));
 }
 
+FunctionMetadataNode::~FunctionMetadataNode() = default;
+
+void FunctionMetadataNode::setEagerIIFETree(std::unique_ptr<FunctionNode>&& tree)
+{
+    m_eagerIIFETree = WTF::move(tree);
+}
+
 void FunctionMetadataNode::finishParsing(const SourceCode& source, UniquedStringImpl* uid, FunctionMode functionMode)
 {
     m_source = source;

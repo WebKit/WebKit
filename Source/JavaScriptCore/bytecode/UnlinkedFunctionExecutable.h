@@ -49,6 +49,7 @@ class CachedFunctionExecutable;
 class Decoder;
 class FunctionExecutable;
 class FunctionMetadataNode;
+class FunctionNode;
 class JSGlobalObject;
 class ParserError;
 class ScriptExecutable;
@@ -130,6 +131,7 @@ public:
     UnlinkedFunctionCodeBlock* unlinkedCodeBlockFor(
         VM&, const SourceCode&, CodeSpecializationKind, OptionSet<CodeGenerationMode>,
         ParserError&, SourceParseMode, UpdateCodeCache = UpdateCodeCache::Yes);
+    bool generateCodeBlockForCall(VM&, const SourceCode&, OptionSet<CodeGenerationMode>, std::unique_ptr<FunctionNode>);
 
     static UnlinkedFunctionExecutable* fromGlobalCode(
         const Identifier&, JSGlobalObject*, const SourceCode&, LexicallyScopedFeatures, JSObject*& exception,
@@ -285,6 +287,7 @@ private:
     DECLARE_VISIT_CHILDREN;
 
     void decodeCachedCodeBlocks(VM&);
+    void setUnlinkedCodeBlock(VM&, CodeSpecializationKind, UnlinkedFunctionCodeBlock*);
 
     bool codeBlockEdgeMayBeWeak() const
     {
