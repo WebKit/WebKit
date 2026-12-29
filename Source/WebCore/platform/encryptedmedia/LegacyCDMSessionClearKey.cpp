@@ -27,7 +27,6 @@
 #include "LegacyCDMSessionClearKey.h"
 
 #include "Logging.h"
-#include "WebKitMediaKeyError.h"
 #include <JavaScriptCore/GenericTypedArrayViewInlines.h>
 #include <JavaScriptCore/TypedArrayAdaptors.h>
 #include <wtf/Borrow.h>
@@ -59,14 +58,14 @@ RefPtr<Uint8Array> CDMSessionClearKey::generateKeyRequest(const String& mimeType
     UNUSED_PARAM(systemCode);
 
     if (!initData) {
-        errorCode = WebKitMediaKeyError::MEDIA_KEYERR_CLIENT;
+        errorCode = LegacyCDMSessionClient::MediaKeyErrorClient;
         return nullptr;
     }
     m_initData = initData;
 
     auto initDataCharacters = byteCast<char8_t>(initData->span());
     if (WTF::Unicode::checkUTF8WithoutUTF16Length(initDataCharacters).size() != initDataCharacters.size()) {
-        errorCode = WebKitMediaKeyError::MEDIA_KEYERR_CLIENT;
+        errorCode = LegacyCDMSessionClient::MediaKeyErrorClient;
         return nullptr;
     }
 
@@ -165,7 +164,7 @@ bool CDMSessionClearKey::update(JSC::Uint8Array* rawKeysData, RefPtr<JSC::Uint8A
 
     } while (false);
 
-    errorCode = WebKitMediaKeyError::MEDIA_KEYERR_CLIENT;
+    errorCode = LegacyCDMSessionClient::MediaKeyErrorClient;
     return false;
 }
 

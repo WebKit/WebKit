@@ -857,8 +857,6 @@ list(REMOVE_ITEM WebCore_PRIVATE_FRAMEWORK_HEADERS
 
     Modules/encryptedmedia/CDM.h
 
-    Modules/encryptedmedia/legacy/LegacyCDMPrivateClearKey.h
-
     Modules/fetch/FetchBodyConsumer.h
     Modules/fetch/FetchBodySource.h
     Modules/fetch/FetchRequestInit.h
@@ -1025,6 +1023,7 @@ list(REMOVE_ITEM WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/StringEntropyHelpers.h
 
     platform/encryptedmedia/CDMUtilities.h
+    platform/encryptedmedia/LegacyCDMPrivateClearKey.h
 
     platform/generic/ScrollbarsControllerGeneric.h
 
@@ -1134,9 +1133,6 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/applepay/PaymentInstallmentConfigurationWebCore.h
     Modules/applepay/PaymentSessionError.h
     Modules/applepay/PaymentSummaryItems.h
-
-    Modules/encryptedmedia/legacy/LegacyCDM.h
-    Modules/encryptedmedia/legacy/LegacyCDMPrivate.h
 
     Modules/mediasession/CallToActionLabel.h
     Modules/mediasession/MediaPositionState.h
@@ -1295,6 +1291,9 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/cocoa/WebCoreObjCExtras.h
     platform/cocoa/WebKitAvailability.h
     platform/cocoa/WebNSAttributedStringExtras.h
+
+    platform/encryptedmedia/LegacyCDM.h
+    platform/encryptedmedia/LegacyCDMPrivate.h
 
     platform/gamepad/cocoa/GameControllerGamepadProvider.h
     platform/gamepad/cocoa/GameControllerSPI.h

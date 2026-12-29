@@ -72,7 +72,7 @@ MediaSample is an abstract base class representing a sample parsed from a media 
 
 ### SampleMap ###
 
-_([.h](SampleMap.h), [.cpp](SampleMap.cpp))_
+_([.h](../../platform/graphics/SampleMap.h), [.cpp](../../platform/graphics/SampleMap.cpp))_
 
 SampleMap is a high-performance, binary-tree, storage structure for holding MediaSamples.
 
