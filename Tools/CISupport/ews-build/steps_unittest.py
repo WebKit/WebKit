@@ -1887,6 +1887,28 @@ class TestCompileWebKit(BuildStepMixinAdditions, unittest.TestCase):
         )
 
     @defer.inlineCallbacks
+    def test_failure_adds_errors_log_win(self):
+        self.setup_step(CompileWebKit())
+        self.setProperty('platform', 'win')
+        self.setProperty('fullPlatform', 'win')
+        self.setProperty('configuration', 'release')
+        self.expectRemoteCommands(
+            ExpectShell(workdir='wkdir',
+                        timeout=3600,
+                        log_environ=False,
+                        command=['perl', 'Tools/Scripts/build-webkit', '--release'],
+                        )
+            .log('stdio', stdout='[1/2] Building CXX object A.cpp.obj\nFAILED: [code=1] A.cpp.obj\nIn file included from ..\\..\\A.cpp:1:\nC:\\B.h(10,5): error: overload resolution selected deleted operator \'==\'\n1 error generated.\n')
+            .exit(1),
+        )
+        self.expect_outcome(result=FAILURE, state_string='Failed to compile WebKit')
+        yield self.run_step()
+        self.assertEqual(
+            self.get_nth_step(0).logs['errors'].stdout,
+            '[1/2] Building CXX object A.cpp.obj\nFAILED: [code=1] A.cpp.obj\nIn file included from ..\\..\\A.cpp:1:\nC:\\B.h(10,5): error: overload resolution selected deleted operator \'==\'\n',
+        )
+
+    @defer.inlineCallbacks
     def test_success_has_no_errors_log(self):
         self.setup_step(CompileWebKit())
         self.setProperty('platform', 'gtk')
