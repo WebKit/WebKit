@@ -27,6 +27,7 @@
 #include <wtf/text/SymbolImpl.h>
 
 #include <atomic>
+#include <wtf/HashFunctions.h>
 
 namespace WTF {
 
@@ -95,8 +96,8 @@ RegisteredSymbolImpl::RegisteredSymbolImpl(std::span<const char16_t> characters,
 unsigned SymbolImpl::nextHashForSymbol()
 {
     static std::atomic<unsigned> s_nextHashForSymbol { 0 };
-    unsigned nextHash = s_nextHashForSymbol.fetch_add(1u << s_flagCount, std::memory_order_relaxed) + (1u << s_flagCount);
-    return nextHash | (1u << 31);
+    unsigned counter = s_nextHashForSymbol.fetch_add(1u, std::memory_order_relaxed) + 1u;
+    return (intHash(counter) << s_flagCount) | (1u << 31);
 }
 
 Ref<SymbolImpl> SymbolImpl::create(StringImpl& rep)

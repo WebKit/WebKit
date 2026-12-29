@@ -37,7 +37,7 @@
 namespace WTF {
 
 template<> struct DefaultHash<webrtc::SocketAddress> {
-    static unsigned hash(const webrtc::SocketAddress& address) { return address.Hash(); }
+    static unsigned hash(const webrtc::SocketAddress& address) { return WTF::IntHash<size_t>::hash(address.Hash()); }
     static bool equal(const webrtc::SocketAddress& a, const webrtc::SocketAddress& b) { return a == b || (a.IsNil() && b.IsNil() && a.scope_id() == b.scope_id()); }
     static constexpr bool safeToCompareToEmptyOrDeleted = true;
 };

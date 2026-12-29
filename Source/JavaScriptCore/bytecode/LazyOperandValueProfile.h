@@ -66,7 +66,10 @@ public:
     
     unsigned hash() const
     {
-        return m_bytecodeIndex.hash() + m_operand.value() + static_cast<unsigned>(m_operand.kind());
+        uint64_t key = (static_cast<uint64_t>(m_bytecodeIndex.asBits()) << 32)
+            ^ static_cast<uint32_t>(m_operand.value())
+            ^ (static_cast<uint64_t>(m_operand.kind()) << 28);
+        return WTF::IntHash<uint64_t>::hash(key);
     }
     
     BytecodeIndex bytecodeIndex() const

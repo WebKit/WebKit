@@ -102,7 +102,7 @@ public:
     
     unsigned hash() const
     {
-        return m_kind + m_info;
+        return WTF::IntHash<uint64_t>::hash((static_cast<uint64_t>(m_kind) << 32) | m_info);
     }
     
     friend bool operator==(const PromotedLocationDescriptor&, const PromotedLocationDescriptor&) = default;
@@ -178,7 +178,8 @@ public:
     
     unsigned hash() const
     {
-        return m_meta.hash() + WTF::PtrHash<Node*>::hash(m_base);
+        uint64_t meta = (static_cast<uint64_t>(m_meta.kind()) << 32) | m_meta.info();
+        return WTF::IntHash<uint64_t>::hash(static_cast<uint64_t>(std::bit_cast<uintptr_t>(m_base)) ^ std::rotl(meta, 17));
     }
     
     friend bool operator==(const PromotedHeapLocation&, const PromotedHeapLocation&) = default;

@@ -743,10 +743,12 @@ namespace WTF {
 struct MarkedBlockHash : PtrHash<JSC::MarkedBlock*> {
     static unsigned hash(JSC::MarkedBlock* const& key)
     {
-        // Aligned VM regions tend to be monotonically increasing integers,
-        // which is a great hash function, but we have to remove the low bits,
-        // since they're always zero, which is a terrible hash function!
-        return reinterpret_cast<uintptr_t>(key) / JSC::MarkedBlock::blockSize;
+        // MarkedBlock pointers have log2(blockSize) trailing zero bits. Without shifting them out
+        // first, the low bits of IntHash's 128-bit product are constant and bucket-index entropy
+        // comes solely from the high 64-bit half, which clusters for contiguous blocks at many base
+        // addresses. Mixing with IntHash is also needed since the StatusByte rotates based on the
+        // size of the HashTable.
+        return IntHash<uintptr_t>::hash(reinterpret_cast<uintptr_t>(key) / JSC::MarkedBlock::blockSize);
     }
 };
 

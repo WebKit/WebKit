@@ -67,7 +67,7 @@ namespace JSC {
 
             CacheKey() = default;
 
-            unsigned hash() const { return m_source->hash() + m_bytecodeIndex.asBits(); }
+            unsigned hash() const { return WTF::IntHash<uint64_t>::hash((static_cast<uint64_t>(m_source->hash()) << 32) | m_bytecodeIndex.asBits()); }
 
             bool isEmptyValue() const { return !m_source; }
 
@@ -97,7 +97,7 @@ namespace JSC {
 
             CacheLookupKey() = default;
 
-            unsigned hash() const { return m_source->hash() + m_bytecodeIndex.asBits(); }
+            unsigned hash() const { return WTF::IntHash<uint64_t>::hash((static_cast<uint64_t>(m_source->hash()) << 32) | m_bytecodeIndex.asBits()); }
 
             bool operator==(const CacheKey& other) const
             {

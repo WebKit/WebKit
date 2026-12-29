@@ -133,7 +133,11 @@ public:
 
     unsigned hash() const
     {
-        return m_kind.hash() + m_type.hash() + WTF::IntHash<int32_t>::hash(u.indices[0]) + u.indices[1] + u.indices[2] + u.indices[3];
+        uint64_t low = (static_cast<uint64_t>(u.indices[1]) << 32) | u.indices[0];
+        uint64_t high = (static_cast<uint64_t>(u.indices[3]) << 32) | u.indices[2];
+        uint64_t meta = (static_cast<uint64_t>(m_kind.hash()) << 32) | m_type.hash();
+        meta ^= (static_cast<uint64_t>(m_simdInfo.lane) << 56) | (static_cast<uint64_t>(m_simdInfo.signMode) << 52);
+        return WTF::IntHash<uint64_t>::hash(low ^ std::rotl(high, 17) ^ std::rotl(meta, 37));
     }
 
     explicit operator bool() const { return *this != ValueKey(); }
