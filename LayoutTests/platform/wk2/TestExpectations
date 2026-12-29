@@ -350,12 +350,6 @@ http/tests/navigation/anchor-frames-cross-origin.html [ Skip ]
 # Unexplained plugin failures
 platform/mac/plugins/testplugin-onnew-onpaint.html [ Skip ]
 
-# New history tests added in r76205 fail on WebKit2 (perhaps the change
-# as coded doesn't affect both processes for WebKit2)
-http/tests/history/history-replace-updates-current-item.html [ Skip ]
-http/tests/navigation/redirect-on-back-updates-history-item.html [ Skip ]
-http/tests/navigation/redirect-on-reload-updates-history-item.html [ Skip ]
-
 # Newly added test fails in WebKit2 for mysterious reasons
 webkit.org/b/158703 userscripts/window-onerror-for-isolated-world-1.html [ Skip ]
 webkit.org/b/158703 userscripts/window-onerror-for-isolated-world-2.html [ Skip ]
