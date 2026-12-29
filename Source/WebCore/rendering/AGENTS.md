@@ -67,7 +67,7 @@ The bar for changing this file is high. Entries state rules, invariants and dire
 
 - Painting and hit testing live in `rendering/paint/`. `Paint::paint()` and `Paint::hitTest()` (`PaintDispatcher.h`) dispatch by renderer type. The SVG renderers below an SVG root still paint and hit test themselves.
 - Painting and hit testing see const renderers and change no state. SVG isn't const yet (`Paint::mutableSVGRenderer()`). Whatever they need is set up at style change, layout or compositing update, not lazily at paint. The exception is lazily resolved pseudo-element styles (see Building the render tree).
-- Block subtrees are walked by `Paint::PaintOrderIterator`, in paint order, or reverse paint order for hit testing, without recursion. Floats, grid and flex items and atomic inline-level boxes paint as stacking containers.
+- Block subtrees are walked by `Paint::BlockPaintOrderIterator`, in paint order, or reverse paint order for hit testing, without recursion. Floats, grid and flex items and atomic inline-level boxes paint as stacking containers.
 - Positioning decisions such as writing-mode cases and baselines belong in layout output, not in painters.
 
 ## Direction

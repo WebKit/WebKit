@@ -59,7 +59,7 @@ namespace Paint {
 //
 // The iterator only knows the tree and the geometry. Paint state such as PaintInfo belongs to
 // the consumer.
-class PaintOrderIterator {
+class BlockPaintOrderIterator {
 public:
     enum class Event : uint8_t {
         EnterBlock,
@@ -75,7 +75,7 @@ public:
 
     static bool canIterate(const RenderBlock&);
 
-    PaintOrderIterator(const DisplayIterator::BlockBox& root, const LayoutPoint& origin, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
+    BlockPaintOrderIterator(const DisplayIterator::BlockBox& root, const LayoutPoint& origin, Direction = Direction::Forward, FloatOrder = FloatOrder::TreeOrder);
 
     bool atEnd() const { return m_parentStack.isEmpty(); }
     Event event() const { return parent().event; }
@@ -103,7 +103,7 @@ public:
     const DisplayIterator::UnfragmentedBox& childBox() const;
     LayoutPoint childOrigin() const;
 
-    PaintOrderIterator& traverseNext();
+    BlockPaintOrderIterator& traverseNext();
 
     // From EnterBlock: continue after the block without reporting its contents or LeaveBlock.
     void skipBlock();

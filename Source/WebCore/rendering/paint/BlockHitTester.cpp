@@ -26,6 +26,7 @@
 #include "config.h"
 #include "BlockHitTester.h"
 
+#include "BlockPaintOrderIterator.h"
 #include "BoxHitTester.h"
 #include "DisplayIteratorBox.h"
 #include "FormControlHitTester.h"
@@ -35,7 +36,6 @@
 #include "LocalFrameViewInlines.h"
 #include "PaintContentsClip.h"
 #include "PaintDispatcher.h"
-#include "PaintOrderIterator.h"
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
@@ -96,7 +96,7 @@ bool BlockHitTester::hitTestAtOrigin(const DisplayIterator::BlockBox& box, const
 bool BlockHitTester::hitTestBlockOrSubtree(const DisplayIterator::BlockBox& box, const HitTestRequest& request, HitTestResult& result, const HitTestLocation& location, const LayoutPoint& origin, HitTestAction action)
 {
     CheckedRef block = box.renderer();
-    if (PaintOrderIterator::canIterate(block))
+    if (BlockPaintOrderIterator::canIterate(block))
         return BlockHitTester { box, request, result, location, origin, action }.hitTestSubtree();
     return hitTestBlock(box, request, result, location, origin, action);
 }
@@ -162,7 +162,7 @@ bool BlockHitTester::hitTestChildren(const DisplayIterator::BlockBox& box, const
 {
     CheckedRef block = box.renderer();
     ASSERT(!isSkippedContentRoot(block));
-    // Grids hit test with PaintOrderIterator.
+    // Grids hit test with BlockPaintOrderIterator.
     ASSERT(!is<RenderGrid>(block));
 
     if (CheckedPtr flexBox = dynamicDowncast<RenderFlexibleBox>(block))
@@ -307,9 +307,9 @@ bool BlockHitTester::hitTestOutsideListMarker(const RenderBlock& block, HitTestA
 
 bool BlockHitTester::hitTestSubtree()
 {
-    using Event = PaintOrderIterator::Event;
+    using Event = BlockPaintOrderIterator::Event;
 
-    auto iterator = PaintOrderIterator { m_box, m_origin, PaintOrderIterator::Direction::Reverse };
+    auto iterator = BlockPaintOrderIterator { m_box, m_origin, BlockPaintOrderIterator::Direction::Reverse };
 
     // On a hit, each block whose contents contain it updates the result, innermost first,
     // like the recursive code does while unwinding.

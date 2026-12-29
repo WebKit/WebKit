@@ -24,7 +24,7 @@
  */
 
 #include "config.h"
-#include "PaintOrderIterator.h"
+#include "BlockPaintOrderIterator.h"
 
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
@@ -49,12 +49,12 @@ static bool isIterableBlockType(const RenderObject& renderer)
     }
 }
 
-bool PaintOrderIterator::canIterate(const RenderBlock& block)
+bool BlockPaintOrderIterator::canIterate(const RenderBlock& block)
 {
     return isIterableBlockType(block);
 }
 
-PaintOrderIterator::PaintOrderIterator(const DisplayIterator::BlockBox& root, const LayoutPoint& origin, Direction direction, FloatOrder floatOrder)
+BlockPaintOrderIterator::BlockPaintOrderIterator(const DisplayIterator::BlockBox& root, const LayoutPoint& origin, Direction direction, FloatOrder floatOrder)
     : m_direction(direction)
     , m_floatOrder(floatOrder)
 {
@@ -63,7 +63,7 @@ PaintOrderIterator::PaintOrderIterator(const DisplayIterator::BlockBox& root, co
     m_parentStack.append({ root, block, origin });
 }
 
-LayoutPoint PaintOrderIterator::scrolledOffset() const
+LayoutPoint BlockPaintOrderIterator::scrolledOffset() const
 {
     CheckedRef block = parent().block;
     auto offset = parent().paintOffset;
@@ -71,50 +71,50 @@ LayoutPoint PaintOrderIterator::scrolledOffset() const
     return offset;
 }
 
-const RenderBlock* PaintOrderIterator::enclosingBlock() const
+const RenderBlock* BlockPaintOrderIterator::enclosingBlock() const
 {
     if (m_parentStack.size() < 2)
         return nullptr;
     return m_parentStack[m_parentStack.size() - 2].block.ptr();
 }
 
-const DisplayIterator::UnfragmentedBox& PaintOrderIterator::childBox() const
+const DisplayIterator::UnfragmentedBox& BlockPaintOrderIterator::childBox() const
 {
     ASSERT(event() == Event::Child);
     return *parent().child;
 }
 
-LayoutPoint PaintOrderIterator::childOrigin() const
+LayoutPoint BlockPaintOrderIterator::childOrigin() const
 {
     ASSERT(event() == Event::Child);
     return scrolledOffset() + parent().child->offsetInParent();
 }
 
-void PaintOrderIterator::skipBlock()
+void BlockPaintOrderIterator::skipBlock()
 {
     ASSERT(event() == Event::EnterBlock);
     parent().skip = Skip::Block;
 }
 
-void PaintOrderIterator::skipContents()
+void BlockPaintOrderIterator::skipContents()
 {
     ASSERT(event() == firstSelfEvent());
     parent().skip = Skip::Contents;
 }
 
-void PaintOrderIterator::skipToLeave()
+void BlockPaintOrderIterator::skipToLeave()
 {
     ASSERT(event() == firstSelfEvent());
     parent().skip = Skip::ToLeave;
 }
 
-void PaintOrderIterator::reenterBlock()
+void BlockPaintOrderIterator::reenterBlock()
 {
     ASSERT(event() == Event::LeaveBlock && isStackingContainer());
     parent().skip = Skip::Reenter;
 }
 
-void PaintOrderIterator::beginContents()
+void BlockPaintOrderIterator::beginContents()
 {
     CheckedRef block = parent().block;
     if (block->childrenInline()) {
@@ -127,12 +127,12 @@ void PaintOrderIterator::beginContents()
     advanceToChild();
 }
 
-DisplayIterator::UnfragmentedBoxIterator PaintOrderIterator::firstChild(const DisplayIterator::UnfragmentedBox& box) const
+DisplayIterator::UnfragmentedBoxIterator BlockPaintOrderIterator::firstChild(const DisplayIterator::UnfragmentedBox& box) const
 {
     return m_direction == Direction::Forward ? DisplayIterator::firstChildFor(box) : DisplayIterator::lastChildFor(box);
 }
 
-void PaintOrderIterator::traverseToNextChild(DisplayIterator::UnfragmentedBoxIterator& child) const
+void BlockPaintOrderIterator::traverseToNextChild(DisplayIterator::UnfragmentedBoxIterator& child) const
 {
     if (m_direction == Direction::Forward)
         child.traverseNextSibling();
@@ -140,7 +140,7 @@ void PaintOrderIterator::traverseToNextChild(DisplayIterator::UnfragmentedBoxIte
         child.traversePreviousSibling();
 }
 
-bool PaintOrderIterator::isInCurrentPass(const RenderBox& child) const
+bool BlockPaintOrderIterator::isInCurrentPass(const RenderBox& child) const
 {
     // Grid and flex items don't float.
     if (m_floatOrder == FloatOrder::TreeOrder || !is<RenderBlockFlow>(parent().block))
@@ -148,7 +148,7 @@ bool PaintOrderIterator::isInCurrentPass(const RenderBox& child) const
     return child.isFloating() == parent().isFloatsPass;
 }
 
-void PaintOrderIterator::advanceToChild()
+void BlockPaintOrderIterator::advanceToChild()
 {
     for (auto& child = parent().child; child; traverseToNextChild(child)) {
         CheckedRef renderer = child->renderer();
@@ -177,7 +177,7 @@ void PaintOrderIterator::advanceToChild()
     parent().event = lastSelfEvent();
 }
 
-void PaintOrderIterator::visitChild()
+void BlockPaintOrderIterator::visitChild()
 {
     auto& child = parent().child;
     CheckedRef renderer = child->renderer();
@@ -195,21 +195,21 @@ void PaintOrderIterator::visitChild()
     parent().isStackingContainer = isStackingContainer;
 }
 
-void PaintOrderIterator::continueAfterChild()
+void BlockPaintOrderIterator::continueAfterChild()
 {
     // The current child was either entered as a parent or reported as an opaque item.
     traverseToNextChild(parent().child);
     advanceToChild();
 }
 
-void PaintOrderIterator::popParent()
+void BlockPaintOrderIterator::popParent()
 {
     m_parentStack.removeLast();
     if (!m_parentStack.isEmpty())
         continueAfterChild();
 }
 
-PaintOrderIterator& PaintOrderIterator::traverseNext()
+BlockPaintOrderIterator& BlockPaintOrderIterator::traverseNext()
 {
     // Forward: EnterBlock, BeforeContents, contents, AfterContents, LeaveBlock.
     // Reverse: EnterBlock, AfterContents, contents in reverse, BeforeContents, LeaveBlock.

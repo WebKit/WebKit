@@ -42,7 +42,7 @@ class RenderBox;
 namespace Paint {
 
 // The static functions hit test one block. hitTest() walks the block's subtree in reverse paint order with
-// PaintOrderIterator when the subtree can be iterated, using a BlockHitTester instance for the walk.
+// BlockPaintOrderIterator when the subtree can be iterated, using a BlockHitTester instance for the walk.
 class BlockHitTester {
 public:
     static bool hitTestAtOrigin(const DisplayIterator::BlockBox&, const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& origin, HitTestAction);

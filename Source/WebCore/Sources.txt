@@ -3195,6 +3195,7 @@ rendering/mathml/RenderMathMLUnderOver.cpp @header:RenderStyleGetters
 rendering/mathml/MathVariant.cpp
 rendering/paint/BackgroundPainter.cpp @header:RenderStyleGetters @cost:7
 rendering/paint/BlockHitTester.cpp @header:RenderStyleGetters @cost:3
+rendering/paint/BlockPaintOrderIterator.cpp @header:RenderStyleGetters @cost:3
 rendering/paint/BlockPainter.cpp @header:RenderStyleGetters @cost:8
 rendering/paint/BorderPainter.cpp @header:RenderStyleGetters @cost:6
 rendering/paint/BorderShapePainter.cpp @header:RenderStyleGetters @cost:5
@@ -3213,7 +3214,6 @@ rendering/paint/OutlinePainter.cpp @header:RenderStyleGetters @cost:6
 rendering/paint/PaintClipPathScope.cpp
 rendering/paint/PaintContentsClip.cpp @header:RenderStyleGetters
 rendering/paint/PaintDispatcher.cpp
-rendering/paint/PaintOrderIterator.cpp @header:RenderStyleGetters @cost:3
 rendering/paint/PaintSelectionFillTracker.cpp
 rendering/paint/PaintTextStyle.cpp @header:RenderStyleGetters
 rendering/paint/ReplacedHitTester.cpp

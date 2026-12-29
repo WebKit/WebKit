@@ -27,6 +27,7 @@
 #include "BlockPainter.h"
 
 #include "AccessibilityRegionContext.h"
+#include "BlockPaintOrderIterator.h"
 #include "BorderShapePainter.h"
 #include "BoxDecorationPainter.h"
 #include "DisplayIteratorBox.h"
@@ -49,7 +50,6 @@
 #include "PaintDispatcher.h"
 #include "PaintInfo.h"
 #include "PaintInfoInlines.h"
-#include "PaintOrderIterator.h"
 #include "RenderBlockFlowInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementInlines.h"
@@ -235,12 +235,12 @@ void BlockPainter::endStackingContainer()
 
 void BlockPainter::paintSubtree()
 {
-    using Event = PaintOrderIterator::Event;
+    using Event = BlockPaintOrderIterator::Event;
 
     auto& paintInfo = m_paintInfo;
     // The non-painting traversal phases walk the tree once, so they take the floats after the other children.
-    auto floatOrder = isNonPaintingTraversalPhase(paintInfo.phase) ? PaintOrderIterator::FloatOrder::AfterOtherChildren : PaintOrderIterator::FloatOrder::TreeOrder;
-    for (auto iterator = PaintOrderIterator { m_rootBox, m_origin, PaintOrderIterator::Direction::Forward, floatOrder }; !iterator.atEnd(); iterator.traverseNext()) {
+    auto floatOrder = isNonPaintingTraversalPhase(paintInfo.phase) ? BlockPaintOrderIterator::FloatOrder::AfterOtherChildren : BlockPaintOrderIterator::FloatOrder::TreeOrder;
+    for (auto iterator = BlockPaintOrderIterator { m_rootBox, m_origin, BlockPaintOrderIterator::Direction::Forward, floatOrder }; !iterator.atEnd(); iterator.traverseNext()) {
         CheckedRef block = iterator.block();
         auto paintOffset = iterator.paintOffset();
 
@@ -366,7 +366,7 @@ void BlockPainter::paintAtOrigin(const DisplayIterator::BlockBox& box, PaintInfo
     // Inline content is painted the same way with or without the walk, so it only pays off for blocks with block children.
     // List items paint their outside marker in the walk.
     bool hasChildrenToWalk = !block->childrenInline() || is<RenderListItem>(block);
-    if (hasChildrenToWalk && PaintOrderIterator::canIterate(block)) {
+    if (hasChildrenToWalk && BlockPaintOrderIterator::canIterate(block)) {
         BlockPainter { box, paintInfo, origin }.paintSubtree();
         return;
     }
@@ -423,7 +423,7 @@ void BlockPainter::paintChildren(const RenderBlock& block, PaintInfo& paintInfo,
 {
     ASSERT(!isSkippedContentRoot(block));
 
-    // Grids paint with PaintOrderIterator.
+    // Grids paint with BlockPaintOrderIterator.
     ASSERT(!is<RenderGrid>(block));
 
     if (is<RenderFlexibleBox>(block)) {

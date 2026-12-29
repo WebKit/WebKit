@@ -46,7 +46,7 @@ class LineLayout;
 
 namespace Paint {
 
-// The static functions paint one block. paint() walks the block's subtree with PaintOrderIterator
+// The static functions paint one block. paint() walks the block's subtree with BlockPaintOrderIterator
 // when the subtree can be iterated, using a BlockPainter instance for the walk.
 class BlockPainter {
 public:
