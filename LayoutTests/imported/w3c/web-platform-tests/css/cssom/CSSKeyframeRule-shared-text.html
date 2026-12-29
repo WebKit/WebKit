@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<title>CSSOM: changing a keyframe only changes its style sheet</title>
+<link rel="author" title="Tim Nguyen" href="https://github.com/nt1m">
+<link rel="help" href="https://drafts.csswg.org/css-animations/#interface-csskeyframerule">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  function sheetWithText(text) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    return sheet;
+  }
+
+  test(() => {
+    const text = '@keyframes key-text { from { margin-left: 1px; } }';
+    const first = sheetWithText(text);
+    first.cssRules[0].cssRules[0].keyText = '50%';
+    assert_equals(first.cssRules[0].cssRules[0].keyText, '50%');
+
+    const second = sheetWithText(text);
+    assert_equals(second.cssRules[0].cssRules[0].keyText, '0%');
+  }, 'Setting the key of a keyframe does not change another style sheet with the same text');
+
+  test(() => {
+    const text = '@keyframes append { from { margin-left: 1px; } }';
+    const first = sheetWithText(text);
+    const keyframe = first.cssRules[0].cssRules[0];
+    first.cssRules[0].appendRule('to { margin-left: 3px; }');
+    keyframe.style.marginLeft = '2px';
+    assert_equals(first.cssRules[0].cssRules[0].style.marginLeft, '2px');
+
+    const second = sheetWithText(text);
+    assert_equals(second.cssRules[0].cssRules.length, 1);
+    assert_equals(second.cssRules[0].cssRules[0].style.marginLeft, '1px');
+  }, 'Setting a declaration of a keyframe obtained before appendRule() does not change another style sheet with the same text');
+</script>

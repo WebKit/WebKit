@@ -1,0 +1,4 @@
+
+PASS Setting the key of a keyframe does not change another style sheet with the same text
+PASS Setting a declaration of a keyframe obtained before appendRule() does not change another style sheet with the same text
+

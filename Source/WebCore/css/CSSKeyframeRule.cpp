@@ -72,6 +72,13 @@ StyleRuleKeyframe::StyleRuleKeyframe(Vector<Key>&& keys, Ref<StyleProperties>&& 
 {
 }
 
+StyleRuleKeyframe::StyleRuleKeyframe(const StyleRuleKeyframe& other)
+    : StyleRuleBase(other)
+    , m_properties(protect(other.m_properties)->mutableCopy())
+    , m_keys(other.m_keys)
+{
+}
+
 Ref<StyleRuleKeyframe> StyleRuleKeyframe::create(Ref<StyleProperties>&& properties)
 {
     return adoptRef(*new StyleRuleKeyframe(WTF::move(properties)));
@@ -140,14 +147,16 @@ CSSKeyframeRule::~CSSKeyframeRule()
 CSSStyleProperties& CSSKeyframeRule::style()
 {
     if (!m_propertiesCSSOMWrapper)
-        lazyInitialize(m_propertiesCSSOMWrapper, StyleRuleCSSStyleProperties::create(protect(m_keyframe->mutableProperties()), *this));
+        lazyInitialize(m_propertiesCSSOMWrapper, StyleRuleCSSStyleProperties::create(protect(protect(m_keyframe)->mutableProperties()), *this));
     return *m_propertiesCSSOMWrapper;
 }
 
-void CSSKeyframeRule::reattach(StyleRuleBase&)
+void CSSKeyframeRule::reattach(StyleRuleBase& rule)
 {
-    // No need to reattach, the underlying data is shareable on mutation.
-    ASSERT_NOT_REACHED();
+    m_keyframe = downcast<StyleRuleKeyframe>(rule);
+
+    if (m_propertiesCSSOMWrapper)
+        m_propertiesCSSOMWrapper->reattach(protect(protect(m_keyframe)->mutableProperties()));
 }
 
 void CSSKeyframeRule::setKeyText(const String& text)

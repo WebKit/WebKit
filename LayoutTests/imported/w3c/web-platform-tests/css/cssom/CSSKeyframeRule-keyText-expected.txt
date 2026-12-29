@@ -1,5 +1,5 @@
 
-FAIL getter normalizes 'from' to '0%' assert_equals: expected "0%" but got "50%"
+PASS getter normalizes 'from' to '0%'
 PASS getter normalizes 'to' to '100%'
 PASS getter preserves percentage values
 FAIL getter normalizes comma-separated selectors assert_equals: expected "25%, 75%" but got "25%,75%"
