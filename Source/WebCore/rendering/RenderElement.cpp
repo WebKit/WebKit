@@ -924,12 +924,9 @@ static void addLayers(const RenderElement& insertedRenderer, RenderElement& curr
 
 void RenderElement::removeLayers()
 {
-    CheckedPtr parentLayer = layerParent();
-    if (!parentLayer)
-        return;
-
     if (hasLayer()) {
-        parentLayer->removeChild(*protect(downcast<RenderLayerModelObject>(*this).layer()));
+        if (CheckedPtr parentLayer = layerParent())
+            parentLayer->removeChild(*protect(downcast<RenderLayerModelObject>(*this).layer()));
         return;
     }
 
