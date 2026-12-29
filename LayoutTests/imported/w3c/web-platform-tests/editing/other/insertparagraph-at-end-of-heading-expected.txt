@@ -1,0 +1,8 @@
+
+PASS insertParagraph at the end of <h1> should create a default paragraph separator
+PASS insertParagraph at the end of <h2> should create a default paragraph separator
+PASS insertParagraph at the end of <h3> should create a default paragraph separator
+PASS insertParagraph at the end of <h4> should create a default paragraph separator
+PASS insertParagraph at the end of <h5> should create a default paragraph separator
+PASS insertParagraph at the end of <h6> should create a default paragraph separator
+
