@@ -1092,14 +1092,17 @@ void Document::invalidateNodeListAndCollectionCaches(InvalidationFunction invali
         invalidate(*collection);
 }
 
-void Node::invalidateNodeListAndCollectionCachesInAncestors()
+void Node::invalidateNodeListAndCollectionCachesInAncestors(IsElementRemoval isElementRemoval)
 {
     if (hasRareData()) {
         if (auto* lists = rareData()->nodeLists())
             lists->clearChildNodeListCache();
     }
 
-    SUPPRESS_UNCOUNTED_ARG document().invalidateQuerySelectorResults(*this);
+    if (isElementRemoval == IsElementRemoval::Yes)
+        SUPPRESS_UNCOUNTED_ARG document().invalidateQuerySelectorResultsForElementRemoval(*this);
+    else
+        SUPPRESS_UNCOUNTED_ARG document().invalidateQuerySelectorResults(*this);
 
     if (!document().shouldInvalidateNodeListAndCollectionCaches())
         return;

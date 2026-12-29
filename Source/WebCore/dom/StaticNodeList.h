@@ -84,8 +84,11 @@ public:
     unsigned length() const override;
     Element* item(unsigned index) const override;
     size_t memoryCost() const override { return m_elements.capacity() * sizeof(Ref<Element>); }
+    std::span<const Ref<Element>> elements() const LIFETIME_BOUND { return m_elements.span(); }
 
 private:
+    bool isStaticElementList() const final { return true; }
+
     StaticElementList(Vector<Ref<Element>>&& elements)
         : m_elements(WTF::move(elements))
     { }
@@ -94,3 +97,7 @@ private:
 };
 
 } // namespace WebCore
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::StaticElementList)
+    static bool isType(const WebCore::NodeList& nodeList) { return nodeList.isStaticElementList(); }
+SPECIALIZE_TYPE_TRAITS_END()

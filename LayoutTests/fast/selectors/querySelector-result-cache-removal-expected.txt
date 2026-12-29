@@ -1,0 +1,16 @@
+
+PASS removeChild of a match
+PASS Removals from long lists
+PASS removeChild of a non-match
+PASS removeChild of an ancestor of matches
+PASS Several removals in a row
+PASS Previously returned NodeLists do not change
+PASS A removed match inserted again elsewhere or in the same list
+PASS insertBefore, appendChild and replaceChild of connected matches
+PASS moveBefore of connected matches
+PASS replaceChildren, innerHTML and textContent
+PASS Removal from a disconnected container
+PASS Context node removed from the document after a child removal
+PASS Class changes after a removal
+PASS Removal inside a shadow tree
+
