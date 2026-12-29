@@ -44,6 +44,7 @@
 #import <WebCore/DocumentURLMutationData.h>
 #import <WebCore/LinkDecorationFilteringData.h>
 #import <WebCore/OrganizationStorageAccessPromptQuirk.h>
+#import <WebCore/QuirkTable.h>
 #endif
 
 OBJC_CLASS NSError;
@@ -176,6 +177,13 @@ private:
 };
 
 class WEBKIT_SHARED_EXPORT ScriptTrackingPrivacyController : public ListDataController<ScriptTrackingPrivacyController, ScriptTrackingPrivacyRules> {
+private:
+    void updateList(CompletionHandler<void()>&&) final;
+    void didUpdateCachedListData() final;
+    unsigned resourceTypeValue() const final;
+};
+
+class QuirkTableController : public ListDataController<QuirkTableController, WebCore::QuirkTable> {
 private:
     void updateList(CompletionHandler<void()>&&) final;
     void didUpdateCachedListData() final;

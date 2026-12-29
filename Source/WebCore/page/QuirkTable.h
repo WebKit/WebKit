@@ -52,6 +52,8 @@ struct Quirk {
 
 struct QuirkTable {
     Vector<Quirk> quirks;
+
+    bool isEmpty() const { return quirks.isEmpty(); }
 };
 
 enum class QuirkTableParseErrorKind : uint8_t {
@@ -98,6 +100,8 @@ struct QuirkTableParseResult {
 };
 
 WEBCORE_EXPORT QuirkTableParseResult parseQuirkTable(StringView json);
+
+WEBCORE_EXPORT std::optional<QuirkTable> downloadedQuirkTableToInstall(QuirkTableParseResult&&);
 
 WEBCORE_EXPORT String loadQuirkTableJSON();
 

@@ -645,6 +645,13 @@ QuirkTableParseResult parseQuirkTable(StringView json)
     return QuirkTableParser { }.parse(json);
 }
 
+std::optional<QuirkTable> downloadedQuirkTableToInstall(QuirkTableParseResult&& result)
+{
+    if (result.table.isEmpty())
+        return std::nullopt;
+    return WTF::move(result.table);
+}
+
 static String message(const QuirkTableParseError& error)
 {
     using enum QuirkTableParseErrorKind;
