@@ -637,61 +637,36 @@ We need to be particularly careful in WebCore with regards to garbage collected 
 because they often keep other ref counted C++ objects alive without having any `Ref` or `RefPtr` in C++ code.
 It’s almost always incorrect to strongly keep JS value alive in WebCore code because of this.
 
-### ProtectedThis Pattern
+### Keeping Objects Alive Across Calls
 
-Because many objects in WebCore are managed by tree data structures,
-a function that operates on a node of such a tree data structure can end up deleting itself (`this` object).
-This is highly undesirable as such code often ends up having a use-after-free bug.
+Because many objects in WebCore are managed by tree data structures or can trigger arbitrary JavaScript,
+calling a function on an object can end up destroying that object or its arguments, causing a use-after-free bug.
 
-To prevent these kinds of bugs, we often employ a strategy of adding `protectedThis` local variable of `Ref` or `RefPtr` type, and store `this` object as [follows](https://github.com/WebKit/WebKit/blob/ea1a56ee11a26f292f3d2baed2a3aea95fea40f1/Source/WebCore/dom/ContainerNode.cpp#L632):
+Under the [Safer C++ Guidelines](https://github.com/WebKit/WebKit/wiki/Safer-CPP-Guidelines), **callers** are responsible
+for keeping the receiver and any reference-counted arguments alive for the duration of a non-trivial call.
+Hold a `Ref` or `RefPtr` on the stack (or `CheckedRef` / `CheckedPtr` for non-ref-counted types), or chain through `protect()`:
 
 ```cpp
-ExceptionOr<void> ContainerNode::removeChild(Node& oldChild)
+void Parent::updateChild()
 {
-    // Check that this node is not "floating".
-    // If it is, it can be deleted as a side effect of sending mutation events.
-    ASSERT(refCount() || parentOrShadowHostNode());
+    Ref child = *m_child;
+    child->doWork();
+    child->finish();
+}
 
-    Ref<ContainerNode> protectedThis(*this);
-
-    // NotFoundError: Raised if oldChild is not a child of this node.
-    if (oldChild.parentNode() != this)
-        return Exception { NotFoundError };
-
-    if (!removeNodeWithScriptAssertion(oldChild, ChildChange::Source::API))
-        return Exception { NotFoundError };
-
-    rebuildSVGExtensionsElementsIfNecessary();
-    dispatchSubtreeModifiedEvent();
-
-    return { };
+void Parent::notifyChild()
+{
+    protect(m_child)->notify();
 }
 ```
 
-In this code, the act of removing `oldChild` can execute arbitrary JavaScript and delete `this` object.
-As a result, `rebuildSVGExtensionsElementsIfNecessary` or `dispatchSubtreeModifiedEvent` might be called
-after `this` object had already been free’ed if we didn’t have `protectedThis`,
-which guarantees that this object’s reference count is at least 1
-(because [Ref’s constructor](https://github.com/WebKit/WebKit/blob/ea1a56ee11a26f292f3d2baed2a3aea95fea40f1/Source/WTF/wtf/Ref.h#L64) increments the reference count by 1).
-
-This pattern can be used for other objects that need to be *protected* from destruction inside a code block.
-In the [following code](https://github.com/WebKit/WebKit/blob/ea1a56ee11a26f292f3d2baed2a3aea95fea40f1/Source/WebCore/dom/ContainerNode.cpp#L162),
-`childToRemove` was passed in using C++ reference.
-Because this function is going to remove this child node from `this` container node,
-it can get destructed while the function is still running.
-To prevent from having any chance of use-after-free bugs,
-this function stores it in Ref (`protectedChildToRemove`) which guarantees the object to be alive until the function returns control back to the caller:
+Because callers keep `this` alive across member function calls, new member functions do not add a `Ref protectedThis { *this }` local variable
+(older code still has this pattern). Use `protectedThis` when capturing `this` in an asynchronous lambda that may outlive the caller:
 
 ```cpp
-ALWAYS_INLINE bool ContainerNode::removeNodeWithScriptAssertion(Node& childToRemove, ChildChangeSource source)
-{
-    Ref<Node> protectedChildToRemove(childToRemove);
-    ASSERT_WITH_SECURITY_IMPLICATION(childToRemove.parentNode() == this);
-    {
-        ScriptDisallowedScope::InMainThread scriptDisallowedScope;
-        ChildListMutationScope(*this).willRemoveChild(childToRemove);
-    }
-    ..
+RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }] {
+    protectedThis->handleUpdate();
+});
 ```
 
 Also see [Darin’s RefPtr Basics](https://webkit.org/blog/5381/refptr-basics/) for further reading.
