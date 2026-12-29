@@ -1,0 +1,28 @@
+
+PASS Attr node value setters
+PASS setAttributeNode, removeAttributeNode, setNamedItem and removeNamedItem
+PASS Namespaced attributes with the same local name
+PASS Attribute changes that do not change the value, toggleAttribute and removeAttribute case
+PASS Reflecting property: id on <div>
+PASS Reflecting property: title on <div>
+PASS Reflecting property: lang on <div>
+PASS Reflecting property: slot on <div>
+PASS Reflecting property: name on <input>
+PASS Reflecting property: value on <input>
+PASS Reflecting property: for on <label>
+PASS Reflecting property: href on <a>
+PASS Reflecting property: data-id on <div>
+PASS Reflecting property: class on <div>
+PASS Reflecting property: class on <div> via classList
+PASS Reflecting property: part on <div>
+PASS Reflecting property: aria-label on <div>
+PASS Reflecting property: role on <div>
+PASS Form control properties that do and do not change the attribute
+PASS SVG attributes that are synchronized lazily
+PASS The style attribute is synchronized lazily
+PASS A custom element's attributeChangedCallback changes the attribute again
+PASS Upgrading custom elements changes attributes of connected elements
+PASS Elements with the attribute that enter the tree through other APIs
+PASS The parser merges attributes into an existing html or body element
+PASS Attribute changes observed by a MutationObserver
+

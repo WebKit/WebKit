@@ -2478,6 +2478,9 @@ void Element::setAttributeWithoutSynchronization(const QualifiedName& name, cons
 void Element::setSynchronizedLazyAttribute(const QualifiedName& name, const AtomString& value)
 {
     unsigned index = elementData() ? elementData()->findAttributeIndexByName(name) : ElementData::attributeNotFound;
+    if (isConnected() && document().hasAttributeValueIndex()) [[unlikely]]
+        protect(document())->attributeValueChangedForAttributeValueIndex(*this, name);
+
     setAttributeInternal(index, name, value, InSynchronizationOfLazyAttribute::Yes);
 }
 
@@ -3574,6 +3577,9 @@ void Element::removingSteps(RemovalType removalType, ContainerNode& oldParentOfR
 void Element::movingSteps(MovingType movingType, ContainerNode& oldParent, Node& subtreeRoot)
 {
     ContainerNode::movingSteps(movingType, oldParent, subtreeRoot);
+
+    if (isConnected())
+        protect(document())->resetCachedFirstElementWithAttribute();
 
     RefPtr htmlDocument = dynamicDowncast<HTMLDocument>(document());
     if (movingType.didRemoveFromOldTreeScope) {
