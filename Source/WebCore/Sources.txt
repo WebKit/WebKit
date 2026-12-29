@@ -2227,6 +2227,7 @@ loader/NavigationRequester.cpp
 loader/NavigationScheduler.cpp
 loader/NetscapePlugInStreamLoader.cpp
 loader/NetworkClientSettings.cpp
+loader/NoVarySearch.cpp
 loader/OriginAgentClusterPolicy.cpp
 loader/PingLoader.cpp
 loader/PolicyChecker.cpp
