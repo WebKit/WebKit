@@ -86,6 +86,8 @@ public:
     GradientColorStops buildStops();
     void collectCommonGradientAttributes(GradientAttributes&);
 
+    bool hasParsableAttribute(const QualifiedName&);
+
     using PropertyRegistry = SVGPropertyOwnerRegistry<SVGGradientElement, SVGElement, SVGURIReference>;
 
     SVGSpreadMethodType spreadMethod() const { return m_spreadMethod->currentValue<SVGSpreadMethodType>(); }

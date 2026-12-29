@@ -2,6 +2,7 @@
 <title>SVGLength: a script setting an out-of-range value does not throw</title>
 <link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#InvalidValues">
 <link rel="help" href="https://github.com/w3c/svgwg/issues/1210">
+<link rel="help" href="https://github.com/w3c/svgwg/issues/1228">
 <script src="/resources/testharness.js"></script>
 <script src="/resources/testharnessreport.js"></script>
 <body>
@@ -18,9 +19,11 @@ const cases = [
   { element: 'circle', attribute: 'r' },
 ];
 
-function create(element) {
+function create(element, attributes) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const target = document.createElementNS('http://www.w3.org/2000/svg', element);
+  for (const [name, value] of Object.entries(attributes || {}))
+    target.setAttribute(name, value);
   svg.appendChild(target);
   document.body.appendChild(svg);
   return target;
@@ -52,4 +55,54 @@ for (const { element, attribute } of cases) {
     });
   }, `${name}: valueAsString = "rubbish" still throws a SyntaxError`);
 }
+
+// radialGradient r and fr (svgwg#1228). The attribute starts as the plain
+// number "20", so no setter has to resolve a percentage against a viewport.
+const writes = [
+  ['value = -20', baseVal => { baseVal.value = -20; }],
+  ['valueAsString = "-20"', baseVal => { baseVal.valueAsString = '-20'; }],
+  ['newValueSpecifiedUnits(PX, -20)', baseVal => { baseVal.newValueSpecifiedUnits(SVGLength.SVG_LENGTHTYPE_PX, -20); }],
+  ['valueInSpecifiedUnits = -20', baseVal => { baseVal.valueInSpecifiedUnits = -20; }],
+];
+
+for (const attribute of ['r', 'fr']) {
+  for (const [label, write] of writes) {
+    test(t => {
+      const target = create('radialGradient', { [attribute]: '20' });
+      t.add_cleanup(() => target.parentNode.remove());
+      write(target[attribute].baseVal);
+    }, `radialGradient ${attribute}: ${label} does not throw`);
+  }
+
+  test(t => {
+    const target = create('radialGradient');
+    t.add_cleanup(() => target.parentNode.remove());
+    assert_throws_dom('SyntaxError', () => {
+      target[attribute].baseVal.valueAsString = 'rubbish';
+    });
+  }, `radialGradient ${attribute}: valueAsString = "rubbish" still throws a SyntaxError`);
+}
+
+// text textLength (svgwg#1210), with characters so that it has a length.
+function createText(attributes) {
+  const text = create('text', attributes);
+  text.textContent = 'textLength';
+  return text;
+}
+
+for (const [label, write] of writes) {
+  test(t => {
+    const target = createText({ textLength: '20' });
+    t.add_cleanup(() => target.parentNode.remove());
+    write(target.textLength.baseVal);
+  }, `text textLength: ${label} does not throw`);
+}
+
+test(t => {
+  const target = createText();
+  t.add_cleanup(() => target.parentNode.remove());
+  assert_throws_dom('SyntaxError', () => {
+    target.textLength.baseVal.valueAsString = 'rubbish';
+  });
+}, 'text textLength: valueAsString = "rubbish" still throws a SyntaxError');
 </script>

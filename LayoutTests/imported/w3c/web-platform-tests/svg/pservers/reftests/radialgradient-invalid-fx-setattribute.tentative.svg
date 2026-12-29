@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:html="http://www.w3.org/1999/xhtml" width="200" height="200">
+  <title>radialGradient: setting fx to a value that does not parse with script puts the focal point at cx</title>
+  <html:link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/pservers.html#RadialGradientElementFXAttribute"/>
+  <html:link rel="help" href="https://github.com/w3c/svgwg/issues/1054"/>
+  <html:link rel="match" href="radialgradient-focal-cx-ref.svg"/>
+  <rect width="200" height="200" fill="red"/>
+  <radialGradient id="g" cx="0.3" fx="0.7">
+    <stop offset="0" stop-color="gold"/>
+    <stop offset="1" stop-color="navy"/>
+  </radialGradient>
+  <rect width="200" height="200" fill="url(#g)"/>
+  <script><![CDATA[
+    document.getElementById("g").setAttribute("fx", "foo");
+  ]]></script>
+</svg>
