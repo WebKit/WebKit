@@ -6084,6 +6084,7 @@
 		CD722A132D693CFF00F2E1E7 /* SpatialAudioExperienceHelper.h in Headers */ = {isa = PBXBuildFile; fileRef = CD722A0D2D6917B400F2E1E7 /* SpatialAudioExperienceHelper.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CD7D33441C7A123F00041293 /* PixelBufferConformerCV.h in Headers */ = {isa = PBXBuildFile; fileRef = CD7D33421C7A123F00041293 /* PixelBufferConformerCV.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CD7D33481C7A16BF00041293 /* CoreVideoSoftLink.h in Headers */ = {isa = PBXBuildFile; fileRef = CD7D33461C7A16BF00041293 /* CoreVideoSoftLink.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		CD7E05221651A84100C1201F /* WebCoreAVFResourceLoader.h in Headers */ = {isa = PBXBuildFile; fileRef = CD7E05201651A84100C1201F /* WebCoreAVFResourceLoader.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CD814C2B2996B903005A780A /* ElementIteratorInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = CD814C2A2996B903005A780A /* ElementIteratorInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CD814C2D2996BAD2005A780A /* ElementAncestorIteratorInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = CD814C2C2996BAD2005A780A /* ElementAncestorIteratorInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CD814C2F2996BC62005A780A /* ElementChildIteratorInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = CD814C2E2996BC62005A780A /* ElementChildIteratorInlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -51062,6 +51063,7 @@
 				A5B81CB51FAA44620037D1E6 /* WebConsoleAgent.h in Headers */,
 				9BBA2CAB1F679E0C00FD1C1E /* WebContentReader.h in Headers */,
 				07E047C7305A9DB000DFCC4B /* WebCore-Swift.h in Headers */,
+				CD7E05221651A84100C1201F /* WebCoreAVFResourceLoader.h in Headers */,
 				419BE7591BC7F42B00E1C85B /* WebCoreBuiltinNames.h in Headers */,
 				2D3EF44A1917915C00034184 /* WebCoreCALayerExtras.h in Headers */,
 				CD5D27781E8318E000D80A3D /* WebCoreDecompressionSession.h in Headers */,

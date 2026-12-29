@@ -29,7 +29,6 @@
 #if USE(AUDIO_SESSION) && PLATFORM(COCOA)
 
 #import "AudioUtilities.h"
-#import "DeprecatedGlobalSettings.h"
 #import "Logging.h"
 #import "MediaPlayer.h"
 #import "MediaStrategy.h"
@@ -102,6 +101,13 @@ MediaSessionManagerCocoa::MediaSessionManagerCocoa(std::optional<PageIdentifier>
 {
 }
 
+static bool lowPowerVideoAudioBufferSizeEnabled;
+
+void MediaSessionManagerCocoa::setLowPowerVideoAudioBufferSizeEnabled(bool enabled)
+{
+    lowPowerVideoAudioBufferSizeEnabled = enabled;
+}
+
 void MediaSessionManagerCocoa::updateSessionState()
 {
     constexpr auto delayBeforeSettingCategoryNone = 2_s;
@@ -171,12 +177,12 @@ void MediaSessionManagerCocoa::updateSessionState()
         // In case of audio capture or audio MediaStreamTrack playing, we want to grab 20 ms chunks to limit the latency so that it is not noticeable by users
         // while having a large enough buffer so that the audio rendering remains stable, hence a computation based on sample rate.
         bufferSize = roundUpToPowerOfTwo<size_t>(sharedSession->sampleRate() / 50);
-    } else if (m_supportedAudioHardwareBufferSizes && DeprecatedGlobalSettings::lowPowerVideoAudioBufferSizeEnabled())
+    } else if (m_supportedAudioHardwareBufferSizes && lowPowerVideoAudioBufferSizeEnabled)
         bufferSize = m_supportedAudioHardwareBufferSizes.nearest(kLowPowerVideoBufferSize);
 
     sharedSession->setPreferredBufferSize(bufferSize);
 
-    if (!DeprecatedGlobalSettings::shouldManageAudioSessionCategory())
+    if (!AudioSession::shouldManageAudioSessionCategory())
         return;
 
     auto category = AudioSession::CategoryType::None;

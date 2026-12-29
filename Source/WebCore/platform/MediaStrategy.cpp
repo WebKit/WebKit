@@ -34,7 +34,6 @@
 #include <wtf/TZoneMallocInlines.h>
 
 #if ENABLE(MEDIA_SOURCE)
-#include "DeprecatedGlobalSettings.h"
 #include "MockMediaPlayerMediaSource.h"
 #endif
 
@@ -85,10 +84,10 @@ bool MediaStrategy::hasThreadSafeMediaSourceSupport() const
 void MediaStrategy::enableMockMediaSource()
 {
 #if USE(AVFOUNDATION)
-    WebCore::DeprecatedGlobalSettings::setAVFoundationEnabled(false);
+    MediaPlayer::setAVFoundationEnabled(false);
 #endif
 #if USE(GSTREAMER)
-    WebCore::DeprecatedGlobalSettings::setGStreamerEnabled(false);
+    MediaPlayer::setGStreamerEnabled(false);
 #endif
     addMockMediaSourceEngine();
 }

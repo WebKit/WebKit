@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <wtf/Platform.h>
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
 
 #include <wtf/CancellableTask.h>
@@ -56,6 +57,8 @@ class WebCoreAVFResourceLoader : public ThreadSafeRefCountedAndCanMakeThreadSafe
 public:
     NODELETE static Ref<WebCoreAVFResourceLoader> create(MediaPlayerPrivateAVFoundationObjC* parent, AVAssetResourceLoadingRequest*, Ref<PlatformMediaResourceLoader>&&, GuaranteedSerialFunctionDispatcher&);
     virtual ~WebCoreAVFResourceLoader();
+
+    NODELETE WEBCORE_EXPORT static void setResourceLoadTimeoutForTesting(unsigned milliseconds);
 
     void startLoading();
     void stopLoading();

@@ -44,9 +44,6 @@
 #include <WebCore/MediaSessionManagerCocoa.h>
 #endif
 
-#if ENABLE(MEDIA_SOURCE)
-#include <WebCore/DeprecatedGlobalSettings.h>
-#endif
 #if ENABLE(VIDEO) && ENABLE(GPU_PROCESS)
 #include "AudioVideoRendererRemote.h"
 #endif
@@ -233,10 +230,10 @@ void WebMediaStrategy::enableMockMediaSource()
 {
     ASSERT(isMainRunLoop());
 #if USE(AVFOUNDATION)
-    WebCore::DeprecatedGlobalSettings::setAVFoundationEnabled(false);
+    WebCore::MediaPlayer::setAVFoundationEnabled(false);
 #endif
 #if USE(GSTREAMER)
-    WebCore::DeprecatedGlobalSettings::setGStreamerEnabled(false);
+    WebCore::MediaPlayer::setGStreamerEnabled(false);
 #endif
     m_mockMediaSourceEnabled = true;
 

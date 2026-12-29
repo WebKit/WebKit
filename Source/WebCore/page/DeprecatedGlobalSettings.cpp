@@ -28,13 +28,12 @@
 
 #include "AudioSession.h"
 #include "MediaPlayer.h"
-#include "MediaStrategy.h"
-#include "PlatformMediaSessionManager.h"
-#include "PlatformStrategies.h"
 #include <wtf/NeverDestroyed.h>
 
 #if PLATFORM(COCOA)
+#include "AudioSampleDataConverter.h"
 #include "MediaSessionManagerCocoa.h"
+#include "WebCoreAVFResourceLoader.h"
 #endif
 
 namespace WebCore {
@@ -48,27 +47,42 @@ DeprecatedGlobalSettings& DeprecatedGlobalSettings::singleton()
 #if USE(AVFOUNDATION)
 void DeprecatedGlobalSettings::setAVFoundationEnabled(bool enabled)
 {
-    if (singleton().m_AVFoundationEnabled == enabled)
-        return;
-
-    singleton().m_AVFoundationEnabled = enabled;
-    platformStrategies()->mediaStrategy()->resetMediaEngines();
+#if ENABLE(VIDEO)
+    MediaPlayer::setAVFoundationEnabled(enabled);
+#else
+    UNUSED_PARAM(enabled);
+#endif
 }
 #endif
 
 #if USE(GSTREAMER)
 void DeprecatedGlobalSettings::setGStreamerEnabled(bool enabled)
 {
-    if (singleton().m_GStreamerEnabled == enabled)
-        return;
-
-    singleton().m_GStreamerEnabled = enabled;
-
 #if ENABLE(VIDEO)
-    platformStrategies()->mediaStrategy()->resetMediaEngines();
+    MediaPlayer::setGStreamerEnabled(enabled);
+#else
+    UNUSED_PARAM(enabled);
 #endif
 }
 #endif
+
+void DeprecatedGlobalSettings::setLowPowerVideoAudioBufferSizeEnabled(bool enabled)
+{
+#if PLATFORM(COCOA)
+    MediaSessionManagerCocoa::setLowPowerVideoAudioBufferSizeEnabled(enabled);
+#else
+    UNUSED_PARAM(enabled);
+#endif
+}
+
+void DeprecatedGlobalSettings::setWebRTCAudioLatencyAdaptationEnabled(bool enabled)
+{
+#if PLATFORM(COCOA)
+    AudioSampleDataConverter::setLatencyAdaptationEnabled(enabled);
+#else
+    UNUSED_PARAM(enabled);
+#endif
+}
 
 // It's very important that this setting doesn't change in the middle of a document's lifetime.
 // The Mac port uses this flag when registering and deregistering platform-dependent scrollbar
@@ -94,7 +108,11 @@ void DeprecatedGlobalSettings::setTrackingPreventionEnabled(bool flag)
 #if PLATFORM(COCOA)
 void DeprecatedGlobalSettings::setMediaResourceLoadTimeoutForTesting(unsigned milliseconds)
 {
-    singleton().m_mediaResourceLoadTimeoutForTesting.store(milliseconds, std::memory_order_relaxed);
+#if ENABLE(VIDEO)
+    WebCoreAVFResourceLoader::setResourceLoadTimeoutForTesting(milliseconds);
+#else
+    UNUSED_PARAM(milliseconds);
+#endif
 }
 #endif
 
@@ -112,18 +130,6 @@ unsigned DeprecatedGlobalSettings::audioSessionCategoryOverride()
 void DeprecatedGlobalSettings::setNetworkInterfaceName(const String& networkInterfaceName)
 {
     singleton().m_networkInterfaceName = networkInterfaceName;
-}
-#endif
-
-#if USE(AUDIO_SESSION)
-void DeprecatedGlobalSettings::setShouldManageAudioSessionCategory(bool flag)
-{
-    AudioSession::setShouldManageAudioSessionCategory(flag);
-}
-
-bool DeprecatedGlobalSettings::shouldManageAudioSessionCategory()
-{
-    return AudioSession::shouldManageAudioSessionCategory();
 }
 #endif
 

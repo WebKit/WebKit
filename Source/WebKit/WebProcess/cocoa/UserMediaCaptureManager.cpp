@@ -36,7 +36,7 @@
 #include "UserMediaCaptureManagerMessages.h"
 #include "WebProcess.h"
 #include <WebCore/AudioMediaStreamTrackRendererUnit.h>
-#include <WebCore/DeprecatedGlobalSettings.h>
+#include <WebCore/AudioSession.h>
 #include <WebCore/MockRealtimeMediaSourceCenter.h>
 #include <WebCore/RealtimeMediaSourceCenter.h>
 #include <wtf/Assertions.h>
@@ -213,7 +213,7 @@ CaptureSourceOrError UserMediaCaptureManager::AudioFactory::createAudioCaptureSo
 #if PLATFORM(IOS_FAMILY) || ENABLE(ROUTING_ARBITRATION)
     // FIXME: Remove disabling of the audio session category management once we move all media playing to GPUProcess.
     if (m_shouldCaptureInGPUProcess)
-        DeprecatedGlobalSettings::setShouldManageAudioSessionCategory(true);
+        AudioSession::setShouldManageAudioSessionCategory(true);
 #endif
 
     return RemoteRealtimeAudioSource::create(device, constraints, WTF::move(hashSalts), m_manager, m_shouldCaptureInGPUProcess, pageIdentifier);

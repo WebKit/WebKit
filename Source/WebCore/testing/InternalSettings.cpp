@@ -27,6 +27,7 @@
 #include "config.h"
 #include "InternalSettings.h"
 
+#include "AudioSession.h"
 #include "CaptionUserPreferences.h"
 #include "ColorAppearance.h"
 #include "DeprecatedGlobalSettings.h"
@@ -64,7 +65,7 @@ InternalSettings::Backup::Backup(Settings& settings)
     , m_customPasteboardDataEnabled(DeprecatedGlobalSettings::customPasteboardDataEnabled())
     , m_originalMockScrollbarsEnabled(DeprecatedGlobalSettings::mockScrollbarsEnabled())
 #if USE(AUDIO_SESSION)
-    , m_shouldManageAudioSessionCategory(DeprecatedGlobalSettings::shouldManageAudioSessionCategory())
+    , m_shouldManageAudioSessionCategory(AudioSession::shouldManageAudioSessionCategory())
 #endif
 {
 #if ENABLE(VIDEO) || ENABLE(WEB_AUDIO)
@@ -119,7 +120,7 @@ void InternalSettings::Backup::restoreTo(Settings& settings)
     DeprecatedGlobalSettings::setCustomPasteboardDataEnabled(m_customPasteboardDataEnabled);
 
 #if USE(AUDIO_SESSION)
-    DeprecatedGlobalSettings::setShouldManageAudioSessionCategory(m_shouldManageAudioSessionCategory);
+    AudioSession::setShouldManageAudioSessionCategory(m_shouldManageAudioSessionCategory);
 #endif
 
 #if ENABLE(VIDEO) || ENABLE(WEB_AUDIO)
@@ -433,7 +434,7 @@ ExceptionOr<void> InternalSettings::setCustomPasteboardDataEnabled(bool enabled)
 ExceptionOr<void> InternalSettings::setShouldManageAudioSessionCategory(bool should)
 {
 #if USE(AUDIO_SESSION)
-    DeprecatedGlobalSettings::setShouldManageAudioSessionCategory(should);
+    AudioSession::setShouldManageAudioSessionCategory(should);
     return { };
 #else
     UNUSED_PARAM(should);

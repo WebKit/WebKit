@@ -30,7 +30,6 @@
 
 #if ENABLE(VIDEO)
 
-#include "DeprecatedGlobalSettings.h"
 #include "FourCC.h"
 #include "GraphicsContext.h"
 #include "ImmersiveVideoMetadata.h"
@@ -290,6 +289,14 @@ static void addMediaEngine(std::unique_ptr<MediaPlayerFactory>&&);
 
 static Lock mediaEngineVectorLock;
 
+#if USE(AVFOUNDATION)
+static bool isAVFoundationEnabled WTF_GUARDED_BY_LOCK(mediaEngineVectorLock) { true };
+#endif
+
+#if USE(GSTREAMER)
+static bool isGStreamerEnabled WTF_GUARDED_BY_LOCK(mediaEngineVectorLock) { true };
+#endif
+
 NODELETE static bool& haveMediaEnginesVector() WTF_REQUIRES_LOCK(mediaEngineVectorLock)
 {
     static bool haveVector;
@@ -327,7 +334,7 @@ static void buildMediaEnginesVector() WTF_REQUIRES_LOCK(mediaEngineVectorLock)
     RELEASE_ASSERT(mediaEngineVectorLock.isLocked());
 
 #if USE(AVFOUNDATION)
-    if (DeprecatedGlobalSettings::isAVFoundationEnabled()) {
+    if (isAVFoundationEnabled) {
         MediaPlayerPrivateAVFoundationObjC::registerMediaEngine(addMediaEngine);
 #if ENABLE(MEDIA_SOURCE)
         MediaPlayerPrivateMediaSourceAVFObjC::registerMediaEngine(addMediaEngine);
@@ -342,7 +349,7 @@ static void buildMediaEnginesVector() WTF_REQUIRES_LOCK(mediaEngineVectorLock)
 #endif // USE(AVFOUNDATION)
 
 #if USE(GSTREAMER)
-    if (DeprecatedGlobalSettings::isGStreamerEnabled()) {
+    if (isGStreamerEnabled) {
         MediaPlayerPrivateGStreamer::registerMediaEngine(addMediaEngine);
 #if ENABLE(MEDIA_SOURCE)
         MediaPlayerPrivateGStreamerMSE::registerMediaEngine(addMediaEngine);
@@ -1294,8 +1301,11 @@ void MediaPlayer::getSupportedTypes(HashSet<String>& types)
 bool MediaPlayer::isAvailable()
 {
 #if PLATFORM(IOS_FAMILY)
-    if (DeprecatedGlobalSettings::isAVFoundationEnabled())
-        return true;
+    {
+        Locker locker { mediaEngineVectorLock };
+        if (isAVFoundationEnabled)
+            return true;
+    }
 #endif
     return !installedMediaEngines().isEmpty();
 }
@@ -1812,6 +1822,32 @@ void MediaPlayer::resetMediaEngines()
     mutableInstalledMediaEnginesVector().clear();
     haveMediaEnginesVector() = false;
 }
+
+#if USE(AVFOUNDATION)
+void MediaPlayer::setAVFoundationEnabled(bool enabled)
+{
+    {
+        Locker locker { mediaEngineVectorLock };
+        if (std::exchange(isAVFoundationEnabled, enabled) == enabled)
+            return;
+    }
+
+    platformStrategies()->mediaStrategy()->resetMediaEngines();
+}
+#endif
+
+#if USE(GSTREAMER)
+void MediaPlayer::setGStreamerEnabled(bool enabled)
+{
+    {
+        Locker locker { mediaEngineVectorLock };
+        if (std::exchange(isGStreamerEnabled, enabled) == enabled)
+            return;
+    }
+
+    platformStrategies()->mediaStrategy()->resetMediaEngines();
+}
+#endif
 
 void MediaPlayer::reset()
 {

@@ -26,7 +26,6 @@
 
 #pragma once
 
-#include <atomic>
 #include <wtf/Forward.h>
 #include <wtf/Platform.h>
 #include <wtf/text/WTFString.h>
@@ -37,12 +36,10 @@ class DeprecatedGlobalSettings {
 public:
 #if USE(AVFOUNDATION)
     WEBCORE_EXPORT static void setAVFoundationEnabled(bool);
-    static bool isAVFoundationEnabled() { return singleton().m_AVFoundationEnabled; }
 #endif
 
 #if USE(GSTREAMER)
     WEBCORE_EXPORT static void setGStreamerEnabled(bool);
-    static bool isGStreamerEnabled() { return singleton().m_GStreamerEnabled; }
 #endif
 
     NODELETE WEBCORE_EXPORT static void setMockScrollbarsEnabled(bool);
@@ -51,12 +48,10 @@ public:
     NODELETE WEBCORE_EXPORT static void setUsesOverlayScrollbars(bool);
     static bool usesOverlayScrollbars() { return singleton().m_usesOverlayScrollbars; }
 
-    static bool lowPowerVideoAudioBufferSizeEnabled() { return singleton().m_lowPowerVideoAudioBufferSizeEnabled; }
-    static void setLowPowerVideoAudioBufferSizeEnabled(bool flag) { singleton().m_lowPowerVideoAudioBufferSizeEnabled = flag; }
+    NODELETE WEBCORE_EXPORT static void setLowPowerVideoAudioBufferSizeEnabled(bool);
 
 #if PLATFORM(COCOA)
     NODELETE WEBCORE_EXPORT static void setMediaResourceLoadTimeoutForTesting(unsigned);
-    static unsigned mediaResourceLoadTimeoutForTesting() { return singleton().m_mediaResourceLoadTimeoutForTesting.load(std::memory_order_relaxed); }
 #endif
 
     static bool trackingPreventionEnabled() { return singleton().m_trackingPreventionEnabled; }
@@ -76,11 +71,6 @@ public:
     static bool shouldOptOutOfNetworkStateObservation() { return singleton().m_shouldOptOutOfNetworkStateObservation; }
 #endif
 
-#if USE(AUDIO_SESSION)
-    NODELETE WEBCORE_EXPORT static void setShouldManageAudioSessionCategory(bool);
-    NODELETE WEBCORE_EXPORT static bool shouldManageAudioSessionCategory();
-#endif
-
     NODELETE WEBCORE_EXPORT static void setAllowsAnySSLCertificate(bool);
     NODELETE WEBCORE_EXPORT static bool allowsAnySSLCertificate();
 
@@ -98,8 +88,7 @@ public:
     static bool attachmentElementEnabled() { return singleton().m_isAttachmentElementEnabled; }
 #endif
 
-    static bool webRTCAudioLatencyAdaptationEnabled() { return singleton().m_isWebRTCAudioLatencyAdaptationEnabled; }
-    static void setWebRTCAudioLatencyAdaptationEnabled(bool isEnabled) { singleton().m_isWebRTCAudioLatencyAdaptationEnabled = isEnabled; }
+    NODELETE WEBCORE_EXPORT static void setWebRTCAudioLatencyAdaptationEnabled(bool);
 
     static void setReadableByteStreamAPIEnabled(bool isEnabled) { singleton().m_isReadableByteStreamAPIEnabled = isEnabled; }
     static bool readableByteStreamAPIEnabled() { return singleton().m_isReadableByteStreamAPIEnabled; }
@@ -138,14 +127,6 @@ private:
     DeprecatedGlobalSettings() = default;
     ~DeprecatedGlobalSettings() = default;
 
-#if USE(AVFOUNDATION)
-    bool m_AVFoundationEnabled { true };
-#endif
-
-#if USE(GSTREAMER)
-    bool m_GStreamerEnabled { true };
-#endif
-
     bool m_mockScrollbarsEnabled { false };
     bool m_usesOverlayScrollbars { false };
 
@@ -155,7 +136,6 @@ private:
     bool m_disableScreenSizeOverride { false };
 #endif
 
-    bool m_lowPowerVideoAudioBufferSizeEnabled { false };
     bool m_trackingPreventionEnabled { false };
     bool m_allowsAnySSLCertificate { false };
 
@@ -166,8 +146,6 @@ private:
 #if ENABLE(ATTACHMENT_ELEMENT)
     bool m_isAttachmentElementEnabled { false };
 #endif
-
-    bool m_isWebRTCAudioLatencyAdaptationEnabled { true };
 
     bool m_isReadableByteStreamAPIEnabled { false };
 
@@ -190,10 +168,6 @@ private:
 
 #if HAVE(WEBCONTENTRESTRICTIONS_TRANSITIVE_TRUST)
     bool m_webContentRestrictionsTransitiveTrustEnabled { true };
-#endif
-
-#if PLATFORM(COCOA)
-    std::atomic<unsigned> m_mediaResourceLoadTimeoutForTesting { 0 };
 #endif
 
     friend class NeverDestroyed<DeprecatedGlobalSettings>;

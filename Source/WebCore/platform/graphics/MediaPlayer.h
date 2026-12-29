@@ -678,6 +678,12 @@ public:
 #endif
 
     static void resetMediaEngines();
+#if USE(AVFOUNDATION)
+    static void setAVFoundationEnabled(bool);
+#endif
+#if USE(GSTREAMER)
+    static void setGStreamerEnabled(bool);
+#endif
     void reset();
 
 #if USE(GSTREAMER)

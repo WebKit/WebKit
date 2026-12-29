@@ -36,6 +36,7 @@
 #import <WebKit/WKString.h>
 #import <WebKit/WKURLSchemeTask.h>
 #import <WebKit/WKWebpagePreferencesPrivate.h>
+#import <wtf/MonotonicTime.h>
 #import <wtf/cocoa/VectorCocoa.h>
 #import <wtf/text/MakeString.h>
 
@@ -258,6 +259,7 @@ TEST(MediaLoading, UnansweredCustomSchemeRequestTimesOut)
 
     __block RetainPtr<id<WKURLSchemeTask>> unansweredTask;
     __block bool receivedMediaRequest = false;
+    __block MonotonicTime mediaRequestTime;
 
     [handler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
         if ([task.request.URL.path isEqualToString:@"/main.html"]) {
@@ -274,6 +276,7 @@ TEST(MediaLoading, UnansweredCustomSchemeRequestTimesOut)
         // Deliberately never respond to the media request.
         unansweredTask = task;
         receivedMediaRequest = true;
+        mediaRequestTime = MonotonicTime::now();
     }];
 
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get() addToWindow:YES]);
@@ -286,6 +289,8 @@ TEST(MediaLoading, UnansweredCustomSchemeRequestTimesOut)
     [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"unanswered:///main.html"]]];
 
     Util::run(&receivedErrorEvent);
+    // The default 10 second timeout ends in the same error.
+    EXPECT_LT((MonotonicTime::now() - mediaRequestTime).seconds(), 5);
     EXPECT_TRUE(receivedMediaRequest);
     EXPECT_TRUE(!!unansweredTask);
 

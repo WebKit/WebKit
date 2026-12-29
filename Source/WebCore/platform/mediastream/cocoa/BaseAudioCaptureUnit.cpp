@@ -31,7 +31,6 @@
 #include "AudioSession.h"
 #include "CaptureDeviceManager.h"
 #include "CoreAudioCaptureSource.h"
-#include "DeprecatedGlobalSettings.h"
 #include "Logging.h"
 #include "PlatformMediaSessionManager.h"
 #include <algorithm>
@@ -167,7 +166,7 @@ OSStatus BaseAudioCaptureUnit::startUnit()
     forEachClient([](auto& client) {
         client.audioUnitWillStart();
     });
-    ASSERT(!DeprecatedGlobalSettings::shouldManageAudioSessionCategory() || AudioSession::singleton().category() == AudioSession::CategoryType::PlayAndRecord);
+    ASSERT(!AudioSession::shouldManageAudioSessionCategory() || AudioSession::singleton().category() == AudioSession::CategoryType::PlayAndRecord);
 
 #if PLATFORM(IOS_FAMILY)
     if (AudioSession::singleton().category() != AudioSession::CategoryType::PlayAndRecord) {

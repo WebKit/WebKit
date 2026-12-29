@@ -49,7 +49,7 @@
 #include "SandboxExtension.h"
 #include "WebPageProxyMessages.h"
 #include "WebProcessPoolMessages.h"
-#include <WebCore/DeprecatedGlobalSettings.h>
+#include <WebCore/AudioSession.h>
 #include <WebCore/FloatSize.h>
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/LogInitialization.h>
@@ -92,6 +92,7 @@
 #include <WebCore/IOSurface.h>
 #include <WebCore/UTIUtilities.h>
 #include <WebCore/VP9UtilitiesCocoa.h>
+#include <WebCore/WebCoreAVFResourceLoader.h>
 #endif
 
 #if HAVE(SCREEN_CAPTURE_KIT)
@@ -305,7 +306,7 @@ void GPUProcess::initializeGPUProcess(GPUProcessCreationParameters&& parameters,
     memoryPressureHandler.install();
 
 #if PLATFORM(IOS_FAMILY) || ENABLE(ROUTING_ARBITRATION)
-    DeprecatedGlobalSettings::setShouldManageAudioSessionCategory(true);
+    AudioSession::setShouldManageAudioSessionCategory(true);
 #endif
 
 #if ENABLE(MEDIA_STREAM)
@@ -364,9 +365,9 @@ CoreAudioCaptureUnit::defaultSingleton().setStatusBarWasTappedCallback([weakProc
 
 void GPUProcess::updateGPUProcessPreferences(GPUProcessPreferences&& preferences)
 {
-#if PLATFORM(COCOA)
+#if PLATFORM(COCOA) && ENABLE(VIDEO)
     if (preferences.mediaResourceLoadTimeoutForTesting != std::exchange(m_preferences.mediaResourceLoadTimeoutForTesting, preferences.mediaResourceLoadTimeoutForTesting))
-        WebCore::DeprecatedGlobalSettings::setMediaResourceLoadTimeoutForTesting(m_preferences.mediaResourceLoadTimeoutForTesting.value_or(0));
+        WebCore::WebCoreAVFResourceLoader::setResourceLoadTimeoutForTesting(m_preferences.mediaResourceLoadTimeoutForTesting.value_or(0));
 #endif
 
 #if ENABLE(VP9)

@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <CoreAudio/CoreAudioTypes.h>
 #include <wtf/TZoneMalloc.h>
 
 typedef struct AudioBufferList AudioBufferList;
@@ -42,6 +43,8 @@ class AudioSampleDataConverter {
 public:
     NODELETE AudioSampleDataConverter();
     ~AudioSampleDataConverter();
+
+    NODELETE static void setLatencyAdaptationEnabled(bool);
 
     OSStatus setFormats(const CAAudioStreamDescription& inputDescription, const CAAudioStreamDescription& outputDescription);
     bool updateBufferedAmount(size_t currentBufferedAmount, size_t pushedSampleSize);

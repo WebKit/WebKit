@@ -29,7 +29,6 @@
 #if ENABLE(VIDEO) && USE(AVFOUNDATION)
 
 #import "DataURLDecoder.h"
-#import "DeprecatedGlobalSettings.h"
 #import "Logging.h"
 #import "MediaPlayerPrivateAVFoundationObjC.h"
 #import "PlatformMediaResourceLoader.h"
@@ -40,6 +39,7 @@
 #import "UTIUtilities.h"
 #import <AVFoundation/AVAssetResourceLoader.h>
 #import <WebCore/HTTPStatusCodes.h>
+#import <atomic>
 #import <objc/runtime.h>
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/LoggerHelper.h>
@@ -58,9 +58,16 @@ namespace WebCore {
 
 static constexpr Seconds defaultResourceLoadTimeout = 10_s;
 
+static std::atomic<unsigned> resourceLoadTimeoutForTesting;
+
+void WebCoreAVFResourceLoader::setResourceLoadTimeoutForTesting(unsigned milliseconds)
+{
+    resourceLoadTimeoutForTesting.store(milliseconds, std::memory_order_relaxed);
+}
+
 NODELETE static Seconds resourceLoadTimeout()
 {
-    if (auto milliseconds = DeprecatedGlobalSettings::mediaResourceLoadTimeoutForTesting())
+    if (auto milliseconds = resourceLoadTimeoutForTesting.load(std::memory_order_relaxed))
         return Seconds::fromMilliseconds(milliseconds);
     return defaultResourceLoadTimeout;
 }

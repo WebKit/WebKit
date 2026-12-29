@@ -27,9 +27,9 @@
 #import "AudioSampleDataConverter.h"
 
 #import "AudioSampleBufferList.h"
-#import "DeprecatedGlobalSettings.h"
 #import "Logging.h"
 #import <AudioToolbox/AudioConverter.h>
+#import <atomic>
 #import <wtf/TZoneMallocInlines.h>
 
 #import <pal/cf/AudioToolboxSoftLink.h>
@@ -38,8 +38,15 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(AudioSampleDataConverter);
 
+static std::atomic<bool> isLatencyAdaptationEnabled { true };
+
+void AudioSampleDataConverter::setLatencyAdaptationEnabled(bool enabled)
+{
+    isLatencyAdaptationEnabled.store(enabled, std::memory_order_relaxed);
+}
+
 AudioSampleDataConverter::AudioSampleDataConverter()
-    : m_latencyAdaptationEnabled(DeprecatedGlobalSettings::webRTCAudioLatencyAdaptationEnabled())
+    : m_latencyAdaptationEnabled(isLatencyAdaptationEnabled.load(std::memory_order_relaxed))
 {
 }
 

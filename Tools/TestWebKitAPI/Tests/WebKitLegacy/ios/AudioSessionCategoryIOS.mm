@@ -30,7 +30,7 @@
 #import "Helpers/PlatformUtilities.h"
 #import <AVFoundation/AVAudioSession.h>
 #import <UIKit/UIKit.h>
-#import <WebCore/DeprecatedGlobalSettings.h>
+#import <WebCore/AudioSession.h>
 #import <WebKit/WebKitLegacy.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/SoftLinking.h>
@@ -87,7 +87,7 @@ TEST(WebKitLegacy, DISABLED_AudioSessionCategoryIOS)
 TEST(WebKitLegacy, AudioSessionCategoryIOS)
 #endif
 {
-    WebCore::DeprecatedGlobalSettings::setShouldManageAudioSessionCategory(true);
+    WebCore::AudioSession::setShouldManageAudioSessionCategory(true);
     RetainPtr<UIWindow> uiWindow = adoptNS([[UIWindow alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
     RetainPtr<UIWebView> uiWebView = adoptNS([[UIWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
     [uiWindow addSubview:uiWebView.get()];

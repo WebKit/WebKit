@@ -136,6 +136,7 @@
 #import <JavaScriptCore/JSValueRef.h>
 #import <JavaScriptCore/TopExceptionScope.h>
 #import <WebCore/AlternativeTextUIController.h>
+#import <WebCore/AudioSession.h>
 #import <WebCore/BackForwardCache.h>
 #import <WebCore/BackForwardController.h>
 #import <WebCore/BroadcastChannelRegistry.h>
@@ -1519,7 +1520,7 @@ static void WebKitInitializeGamepadProviderIfNecessary()
 
 #if PLATFORM(IOS_FAMILY)
         if (WTF::IOSApplication::isMobileSafari())
-            WebCore::DeprecatedGlobalSettings::setShouldManageAudioSessionCategory(true);
+            WebCore::AudioSession::setShouldManageAudioSessionCategory(true);
 #endif
 #if USE(AUDIO_SESSION)
         WebCore::AudioSession::enableMediaPlayback();
