@@ -238,6 +238,8 @@ void HTMLOptionElement::removingSteps(RemovalType removalType, ContainerNode& ol
 
     if (RefPtr select = std::exchange(m_ownerSelect, nullptr).get()) {
         select->setRecalcListItems();
+        if (selectedWithoutUpdate())
+            select->selectedOptionRemoved(*this);
         select->invalidateButtonText();
         select->queueSelectedContentUpdate(*this);
         invalidateShadowTree();
@@ -267,6 +269,8 @@ void HTMLOptionElement::movingSteps(MovingType movingType, ContainerNode& oldPar
 
     if (oldSelect) {
         oldSelect->setRecalcListItems();
+        if (selectedWithoutUpdate())
+            oldSelect->selectedOptionRemoved(*this);
         oldSelect->invalidateButtonText();
         oldSelect->queueSelectedContentUpdate(*this);
     }
@@ -438,23 +442,16 @@ RefPtr<HTMLFormElement> HTMLOptionElement::formForBindings() const
 
 int HTMLOptionElement::index() const
 {
-    // It would be faster to cache the index, but harder to get it right in all cases.
-
     RefPtr selectElement = ownerSelectElement();
     if (!selectElement)
         return 0;
 
-    int optionIndex = 0;
+    auto& items = selectElement->listItems();
+    int listIndex = selectElement->optionToListIndex(m_cachedIndex);
+    if (listIndex < 0 || items[listIndex] != this)
+        return 0;
 
-    for (auto& item : selectElement->listItems()) {
-        if (!is<HTMLOptionElement>(*item))
-            continue;
-        if (item == this)
-            return optionIndex;
-        ++optionIndex;
-    }
-
-    return 0;
+    return m_cachedIndex;
 }
 
 void HTMLOptionElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
@@ -527,10 +524,15 @@ bool HTMLOptionElement::selected(AllowStyleInvalidation allowStyleInvalidation) 
 
 void HTMLOptionElement::setSelected(bool selected)
 {
-    if (m_isSelected == selected)
+    if (this->selected() == selected)
         return;
 
     setSelectedState(selected);
+
+    if (RefPtr source = m_selectedContentSource) {
+        if (RefPtr select = source->ownerSelectElement())
+            select->invalidateClonedOptionSelectedState(*source);
+    }
 
     if (RefPtr select = ownerSelectElement())
         select->optionSelectionStateChanged(*this, selected);
@@ -555,7 +557,7 @@ bool HTMLOptionElement::selectedForBindings() const
 
 void HTMLOptionElement::setSelectedForBindings(bool selected)
 {
-    bool wasSelected = m_isSelected;
+    bool wasSelected = this->selected();
     setSelected(selected);
 
     // https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-dirtiness
@@ -580,6 +582,9 @@ void HTMLOptionElement::setSelectedState(bool selected, AllowStyleInvalidation a
         emplace(checkedInvalidation, *this, { { CSSSelector::PseudoClass::Checked, selected } });
 
     m_isSelected = selected;
+
+    if (RefPtr select = ownerSelectElement())
+        select->invalidateClonedOptionSelectedState(*this);
 
     // Without style invalidation the select's list items are being recalculated, which invalidates the select.
     if (allowStyleInvalidation == AllowStyleInvalidation::Yes) {

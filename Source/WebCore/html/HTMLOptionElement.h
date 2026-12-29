@@ -51,6 +51,7 @@ public:
     RefPtr<HTMLFormElement> formForBindings() const;
 
     WEBCORE_EXPORT int index() const;
+    void setCachedIndex(unsigned index) { m_cachedIndex = index; }
 
     WEBCORE_EXPORT String value() const;
 
@@ -116,6 +117,7 @@ private:
     bool m_isDefault { false };
     bool m_isDirty { false };
     bool m_shadowTreeNeedsUpdate { false };
+    unsigned m_cachedIndex { 0 };
     WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_ownerSelect;
     WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_selectedContentSource;
     WeakPtr<HTMLSpanElement, WeakPtrImplWithEventTargetData> m_labelContainer;

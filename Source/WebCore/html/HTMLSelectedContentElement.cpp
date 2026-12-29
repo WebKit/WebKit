@@ -102,6 +102,14 @@ void HTMLSelectedContentElement::movingSteps(MovingType movingType, ContainerNod
     select->queueSelectedContentUpdate();
 }
 
+void HTMLSelectedContentElement::childrenChanged(const ChildChange& change)
+{
+    HTMLElement::childrenChanged(change);
+
+    if (RefPtr select = m_owningSelect; select && !m_isDisabled)
+        select->invalidateClonedOptionSelectedStates();
+}
+
 void HTMLSelectedContentElement::updateFromOption(HTMLOptionElement* option)
 {
     if (option)

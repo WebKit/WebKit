@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<title>Changing the selection should update the selectedness of the options cloned into enabled selectedcontent elements, and only of those</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<div id=log></div>
+
+<script>
+const options = "<option>a</option><option>b</option><option>c</option><option>d</option>";
+
+function createSelect(t, { multiple = false, selectedcontents = 1, inForm = false } = {}) {
+  const select = document.createElement("select");
+  select.multiple = multiple;
+  select.innerHTML = `<button>${"<selectedcontent></selectedcontent>".repeat(selectedcontents)}</button>${options}`;
+  const container = inForm ? document.createElement("form") : select;
+  if (inForm)
+    container.append(select);
+  document.body.append(container);
+  t.add_cleanup(() => container.remove());
+  return select;
+}
+
+function states(element) {
+  return [...element.children].map(clone => clone.textContent + (clone.selected ? "*" : "")).join(" ");
+}
+
+function allStates(select) {
+  return [...select.querySelectorAll("selectedcontent")].map(states).join(" | ");
+}
+
+const cases = [
+  ["Selecting each option of a select with the multiple attribute should select every clone", { multiple: true }, select => {
+    for (const option of select.options)
+      option.selected = true;
+    return allStates(select);
+  }, "a* b* c* d*", "a* b* c* d*"],
+  ["Selecting each option of a select without the multiple attribute should leave the last clone selected", { }, select => {
+    for (let i = 0; i < 4; i++)
+      select.selectedIndex = i;
+    return allStates(select);
+  }, "a b c d*", "a b c d*"],
+  ["Changing the selection should update the clones in every selectedcontent element", { multiple: true, selectedcontents: 2 }, select => {
+    select.options[1].selected = true;
+    select.options[3].selected = true;
+    select.options[1].selected = false;
+    return allStates(select);
+  }, "a b c d* | a b c d*", "a b c d* | a b c d*"],
+  ["Changing the selection should reset a clone that was deselected directly", { multiple: true }, select => {
+    select.options[1].selected = true;
+    select.querySelector("selectedcontent").children[1].selected = false;
+    select.options[2].selected = true;
+    return allStates(select);
+  }, "a b* c* d", "a b* c* d"],
+  ["Setting the selectedness of an option to its current value should reset a clone that was deselected directly", { multiple: true }, select => {
+    select.options[1].selected = true;
+    select.querySelector("selectedcontent").children[1].selected = false;
+    select.options[1].selected = true;
+    return allStates(select);
+  }, "a b* c d", "a b* c d"],
+  ["A clone moved out of its selectedcontent element should not be updated", { multiple: true }, (select, t) => {
+    const clone = select.querySelector("selectedcontent").children[2];
+    document.body.append(clone);
+    t.add_cleanup(() => clone.remove());
+    select.options[2].selected = true;
+    return allStates(select) + " / " + clone.selected;
+  }, "a b d / false", "a b d"],
+  ["A clone moved into the selectedcontent element of another select should be updated by that select", { multiple: true }, (select, t) => {
+    const other = createSelect(t, { multiple: true });
+    const clone = select.querySelector("selectedcontent").children[0];
+    select.options[0].selected = true;
+    other.querySelector("selectedcontent").append(clone);
+    select.options[0].selected = false;
+    other.options[1].selected = true;
+    return allStates(select) + " / " + allStates(other);
+  }, "b c d / a b* c d a", "b c d"],
+  ["The clones in a selectedcontent element moved into an option should not be updated", { multiple: true }, select => {
+    const selectedcontent = select.querySelector("selectedcontent");
+    select.options[3].append(selectedcontent);
+    select.options[0].selected = true;
+    return states(selectedcontent);
+  }, "a b c d", "a b c d"],
+  ["The clones in a selectedcontent element moved to another select should not be updated by the first select", { multiple: true }, (select, t) => {
+    const other = createSelect(t, { multiple: true, selectedcontents: 0 });
+    const selectedcontent = select.querySelector("selectedcontent");
+    other.querySelector("button").append(selectedcontent);
+    select.options[1].selected = true;
+    return states(selectedcontent);
+  }, "a b c d", ""],
+  ["Resetting the form should update the clones", { multiple: true, inForm: true }, select => {
+    select.options[1].selected = true;
+    select.options[2].selected = true;
+    select.form.reset();
+    return allStates(select);
+  }, "a b c d", "a b c d"],
+  ["Removing the multiple attribute should update the clones", { multiple: true }, select => {
+    select.options[1].selected = true;
+    select.options[2].selected = true;
+    select.multiple = false;
+    return allStates(select);
+  }, "a b* c d", "a b* c d"],
+  ["An option inserted into a selectedcontent element by the author should keep its selectedness", { multiple: true }, select => {
+    select.querySelector("selectedcontent").append(new Option("z", "", true, true));
+    select.options[1].selected = true;
+    return allStates(select);
+  }, "a b* c d z*", "a b* c d z*"],
+  ["Changing the selection after inserting an option should update the existing clones", { }, select => {
+    select.selectedIndex = 2;
+    select.add(new Option("e"));
+    select.selectedIndex = 3;
+    return allStates(select);
+  }, "a b c d*", "a b c d* e"],
+];
+
+for (const [name, init, run, expected, expectedAfterMicrotask] of cases) {
+  promise_test(async t => {
+    const select = createSelect(t, init);
+    await Promise.resolve();
+    assert_equals(run(select, t), expected, "Right away");
+    await Promise.resolve();
+    assert_equals(allStates(select), expectedAfterMicrotask, "After the options are cloned again");
+  }, name);
+}
+</script>

@@ -32,6 +32,8 @@
 #include <WebCore/TypeAhead.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/OptionSet.h>
+#include <wtf/WeakHashMap.h>
+#include <wtf/WeakHashSet.h>
 
 #if PLATFORM(COCOA)
 #define POPUP_MENU_PULLS_DOWN 0
@@ -190,6 +192,9 @@ public:
     void scrollToSelection();
     void selectDefaultOptionIfNeeded(HTMLOptionElement&);
     void selectedOptionAdded(HTMLOptionElement&);
+    void selectedOptionRemoved(HTMLOptionElement&);
+    void invalidateClonedOptionSelectedState(HTMLOptionElement&);
+    void invalidateClonedOptionSelectedStates() { m_clonedOptionSelectedStatesAreInvalid = true; }
 
     bool canSelectAll() const { return m_multiple; }
     void selectAll();
@@ -324,7 +329,6 @@ private:
         DeselectOtherOptions = 1 << 0,
         DispatchChangeEvent = 1 << 1,
         UserDriven = 1 << 2,
-        SkipSelectedContentUpdate = 1 << 3,
         MakeOptionDirty = 1 << 4,
     };
     void selectOption(int optionIndex, OptionSet<SelectOptionFlag> = { });
@@ -337,6 +341,7 @@ private:
     void baseAppearanceListBoxDefaultEventHandler(Event&);
     Vector<Ref<HTMLSelectedContentElement>> selectedContentElements() const;
     void cloneOptionsIntoSelectedContent();
+    void updateClonedOptionSelectedStates();
     RefPtr<HTMLOptionElement> firstSelectedOption() const;
     String selectedOptionsText(ForAccessibility, HTMLOptionElement* selectedOption, int optionIndex) const;
     void setSizeAndMultiple(unsigned size, bool multiple);
@@ -361,7 +366,6 @@ private:
 
     void childrenChanged(const ChildChange&) final;
     void descendantsChanged() final;
-    void selectAddedOption();
     NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) final;
     void removingSteps(RemovalType, ContainerNode&) final;
     void updateUserAgentShadowTree() final;
@@ -384,6 +388,7 @@ private:
 
     // m_listItems contains HTMLOptionElement, HTMLOptGroupElement, and HTMLHRElement objects.
     mutable Vector<WeakPtr<HTMLElement, WeakPtrImplWithEventTargetData>> m_listItems;
+    mutable Vector<unsigned> m_optionListIndices;
     Vector<bool> m_lastOnChangeSelection;
     Vector<bool> m_cachedStateForActiveSelection;
     TypeAhead m_typeAhead;
@@ -401,13 +406,17 @@ private:
     unsigned m_selectedContentDescendantCount { 0 };
     bool m_hasQueuedSelectedContentUpdate { false };
     bool m_selectedContentShowsOption { false };
+    bool m_clonedOptionSelectedStatesAreInvalid { false };
+    mutable bool m_addedSelectedOptionWasRemoved { false };
 
     std::optional<int> m_lastActiveIndex;
 
     WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_buttonSlot;
     WeakPtr<HTMLSlotElement, WeakPtrImplWithEventTargetData> m_listBoxSlot;
     WeakPtr<SelectFallbackButtonElement, WeakPtrImplWithEventTargetData> m_fallbackButton;
-    WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_addedSelectedOption;
+    mutable WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_addedSelectedOption;
+    WeakHashMap<HTMLOptionElement, Vector<WeakPtr<HTMLOptionElement, WeakPtrImplWithEventTargetData>>, WeakPtrImplWithEventTargetData> m_selectedContentClones;
+    WeakHashSet<HTMLOptionElement, WeakPtrImplWithEventTargetData> m_optionsWithInvalidClonedSelectedState;
     WeakPtr<SelectPopoverElement, WeakPtrImplWithEventTargetData> m_popover;
 
 #if !PLATFORM(IOS_FAMILY)

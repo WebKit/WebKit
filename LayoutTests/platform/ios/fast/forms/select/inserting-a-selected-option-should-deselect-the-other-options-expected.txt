@@ -1,0 +1,29 @@
+
+PASS The other options should stay deselected when the inserted option is removed
+PASS The other options should stay deselected when the last of two inserted options is removed
+PASS The last inserted option should stay selected when the first is removed
+PASS Deselecting the inserted option should select the first option of a dropdown box
+FAIL Deselecting the inserted option should leave a list box without a selected option assert_equals: expected -1 but got 0
+PASS The last selected option of an inserted fragment should be selected
+PASS A selected option inserted before the selected option should be selected
+PASS Adding the selected attribute to another option should select it
+PASS Removing the selected attribute from the previously selected option should keep the inserted option selected
+PASS Resetting the form should select the last option with the selected attribute
+PASS Removing the inserted option after reading the selection should select the first option
+PASS Removing the inserted option after inserting an option before it should select the first option
+PASS :checked should only match the inserted option
+PASS The previously selected option should not be selected
+PASS selectedOptions should only contain the inserted option
+PASS Appending the inserted option to another select should select the first option of the first select
+PASS Moving the inserted option within the select should keep it selected
+PASS Inserting an option after removing all options should select it
+PASS A selected option inserted into an optgroup should be selected
+PASS A disabled selected option should be selected when inserted
+PASS Adding the multiple attribute should keep only the inserted option selected
+PASS A selected option inserted into a disconnected select should be selected
+PASS Option indices should follow the insertion of a selected option
+PASS Deselecting the previously selected option should not make it dirty
+PASS Appending the previously selected option to another select should not select it there
+PASS Removing and appending the previously selected option again should keep the inserted option selected
+PASS The previously selected option should not be selected after it is removed
+
