@@ -43,7 +43,6 @@
 #include "Filter.h"
 #include "FloatSize.h"
 #include "FontCascade.h"
-#include "FontSelectorClient.h"
 #include "GraphicsContext.h"
 #include "GraphicsTypes.h"
 #include "ImageBuffer.h"
@@ -281,15 +280,14 @@ public:
     Direction direction() const { return state().direction; }
     void setDirection(Direction);
 
-    class FontProxy final : public RefCounted<FontProxy>, public FontSelectorClient {
+    class FontProxy final : public RefCounted<FontProxy> {
     public:
         static Ref<FontProxy> create();
         Ref<FontProxy> clone() const;
 
-        virtual ~FontProxy();
-
         bool realized() const { return m_font.hasFontSelector(); }
         void initialize(FontSelector&, const FontCascade&);
+        bool updateIfNeeded();
         const FontMetrics& metricsOfPrimaryFont() const LIFETIME_BOUND;
         NODELETE const FontCascadeDescription& fontDescription() const LIFETIME_BOUND;
         float width(const TextRun&, GlyphOverflow* = 0) const;
@@ -313,13 +311,14 @@ public:
         FontProxy() = default;
 
         // Use clone() to create a ref-counted copy.
-        FontProxy(const FontProxy&);
-        FontProxy& operator=(const FontProxy&);
-
-        void update(FontSelector&);
-        void fontsNeedUpdate(FontSelector&) final;
+        FontProxy(const FontProxy& other)
+            : m_font(other.m_font)
+            , m_fontSelectorVersion(other.m_fontSelectorVersion)
+        {
+        }
 
         FontCascade m_font;
+        unsigned m_fontSelectorVersion { 0 }; // The version when m_font was last updated.
     };
 
     struct State final {

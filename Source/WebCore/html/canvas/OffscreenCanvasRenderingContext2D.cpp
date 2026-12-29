@@ -275,6 +275,7 @@ TextDirection OffscreenCanvasRenderingContext2D::toTextDirection(Direction direc
 auto OffscreenCanvasRenderingContext2D::fontProxy() -> const FontProxy* {
     if (!protect(state().font)->realized())
         setFont(state().unparsedFont);
+    protect(state().font)->updateIfNeeded();
     return state().font.ptr();
 }
 

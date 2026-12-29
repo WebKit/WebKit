@@ -28,6 +28,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.disconnected-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.disconnected-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.disconnected.html
+/LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.font.face-rule-added-after-set.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.condensed-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/html/canvas/element/manual/text/canvas.2d.fontStretch.condensed.html

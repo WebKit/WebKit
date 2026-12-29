@@ -745,61 +745,24 @@ Ref<CanvasRenderingContext2DBase::FontProxy> CanvasRenderingContext2DBase::FontP
     return adoptRef(*new CanvasRenderingContext2DBase::FontProxy(*this));
 }
 
-CanvasRenderingContext2DBase::FontProxy::~FontProxy()
-{
-    if (realized())
-        protect(m_font.fontSelector())->unregisterForInvalidationCallbacks(*this);
-}
-
-CanvasRenderingContext2DBase::FontProxy::FontProxy(const FontProxy& other)
-    : m_font(other.m_font)
-{
-    if (realized())
-        protect(m_font.fontSelector())->registerForInvalidationCallbacks(*this);
-}
-
-auto CanvasRenderingContext2DBase::FontProxy::operator=(const FontProxy& other) -> FontProxy&
-{
-    if (realized())
-        protect(m_font.fontSelector())->unregisterForInvalidationCallbacks(*this);
-
-    m_font = other.m_font;
-
-    if (realized())
-        protect(m_font.fontSelector())->registerForInvalidationCallbacks(*this);
-
-    return *this;
-}
-
-inline void CanvasRenderingContext2DBase::FontProxy::update(FontSelector& selector)
-{
-    ASSERT(&selector == m_font.fontSelector()); // This is an invariant. We should only ever be registered for callbacks on m_font.m_fonts.m_fontSelector.
-    if (realized())
-        protect(m_font.fontSelector())->unregisterForInvalidationCallbacks(*this);
-    m_font.update(&selector);
-    if (realized())
-        protect(m_font.fontSelector())->registerForInvalidationCallbacks(*this);
-    ASSERT(&selector == m_font.fontSelector());
-}
-
-void CanvasRenderingContext2DBase::FontProxy::fontsNeedUpdate(FontSelector& selector)
-{
-    ASSERT_ARG(selector, &selector == m_font.fontSelector());
-    ASSERT(realized());
-
-    update(selector);
-}
-
 void CanvasRenderingContext2DBase::FontProxy::initialize(FontSelector& fontSelector, const FontCascade& fontCascade)
 {
     // Beware! m_font.fontSelector() might not point to document.fontSelector()!
     ASSERT(fontCascade.fontSelector() == &fontSelector);
-    if (realized())
-        protect(m_font.fontSelector())->unregisterForInvalidationCallbacks(*this);
     m_font = fontCascade;
     m_font.update(&fontSelector);
+    m_fontSelectorVersion = fontSelector.version();
     ASSERT(&fontSelector == m_font.fontSelector());
-    protect(m_font.fontSelector())->registerForInvalidationCallbacks(*this);
+}
+
+bool CanvasRenderingContext2DBase::FontProxy::updateIfNeeded()
+{
+    RefPtr fontSelector = m_font.fontSelector();
+    if (!fontSelector || fontSelector->version() == m_fontSelectorVersion)
+        return false;
+    m_font.update(fontSelector.get());
+    m_fontSelectorVersion = fontSelector->version();
+    return true;
 }
 
 void CanvasRenderingContext2DBase::FontProxy::update(NOESCAPE const ScopedLambda<void(FontCascadeDescription&)>& function)
@@ -3624,16 +3587,22 @@ void CanvasRenderingContext2DBase::drawTextUnchecked(const TextRun& textRun, dou
     RefPtr fontProxy = this->fontProxy();
     auto& fontCascade = fontProxy->fontCascade();
 
-    auto* cachedShapedText = [&] -> ShapedTextAndDisplayList* {
-        if (!canUseCachedShapedText(textRun))
-            return nullptr;
+    ShapedTextAndDisplayList* cachedShapedText;
+    float fontWidth;
+    do {
+        cachedShapedText = [&] -> ShapedTextAndDisplayList* {
+            if (!canUseCachedShapedText(textRun))
+                return nullptr;
 
-        RefPtr fonts = fontCascade.fonts();
-        ASSERT(fonts);
-        return fonts->getOrCreateCachedShapedTextAndDisplayList(textRun, fontCascade);
-    }();
+            RefPtr fonts = fontCascade.fonts();
+            ASSERT(fonts);
+            return fonts->getOrCreateCachedShapedTextAndDisplayList(textRun, fontCascade);
+        }();
 
-    float fontWidth = cachedShapedText ? cachedShapedText->shapedText.width : fontCascade.width(textRun);
+        fontWidth = cachedShapedText ? cachedShapedText->shapedText.width : fontCascade.width(textRun);
+
+        // Workers load data: URL fonts synchronously, so measuring the text can load the font it needs.
+    } while (protect(state().font)->updateIfNeeded());
 
     bool useMaxWidth = maxWidth && maxWidth.value() < fontWidth;
     float width = useMaxWidth ? maxWidth.value() : fontWidth;
@@ -3830,8 +3799,14 @@ Ref<TextMetrics> CanvasRenderingContext2DBase::measureTextInternal(const TextRun
         return metrics;
 
     GlyphOverflow glyphOverflow;
-    glyphOverflow.computeBounds = true;
-    float fontWidth = fontProxy->width(textRun, &glyphOverflow);
+    float fontWidth;
+    do {
+        glyphOverflow = { };
+        glyphOverflow.computeBounds = true;
+        fontWidth = fontProxy->width(textRun, &glyphOverflow);
+
+        // Workers load data: URL fonts synchronously, so measuring the text can load the font it needs.
+    } while (protect(state().font)->updateIfNeeded());
     metrics->setWidth(fontWidth);
 
     FloatPoint offset = textOffset(fontWidth, textRun.direction());
@@ -3870,7 +3845,8 @@ void CanvasRenderingContext2DBase::updateStateTransform(const AffineTransform& t
 
 FloatPoint CanvasRenderingContext2DBase::textOffset(float width, TextDirection direction)
 {
-    auto [emHeightAscent, emHeightDescent] = emHeightAscentAndDescent(protect(fontProxy())->fontCascade());
+    // fontProxy() can replace the fonts, which would destroy the shaped text that the caller is drawing.
+    auto [emHeightAscent, emHeightDescent] = emHeightAscentAndDescent(protect(state().font)->fontCascade());
 
     FloatPoint offset;
 

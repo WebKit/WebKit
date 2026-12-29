@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<title>A canvas uses a font from an @font-face rule that is added after ctx.font is set</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style id="style"></style>
+<canvas id="canvas"></canvas>
+<script>
+promise_test(async () => {
+    const ctx = canvas.getContext("2d");
+    ctx.font = "50px LateFont, serif";
+    assert_not_equals(ctx.measureText("AA").width, 100, "width before adding the rule");
+
+    style.sheet.insertRule("@font-face { font-family: LateFont; src: url(/fonts/CanvasTest.ttf); }");
+    await document.fonts.load("50px LateFont");
+
+    assert_equals(ctx.measureText("AA").width, 100, "width after adding the rule");
+}, "Adding an @font-face rule updates the font of a canvas");
+</script>

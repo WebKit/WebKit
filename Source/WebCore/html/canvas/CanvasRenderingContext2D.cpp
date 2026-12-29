@@ -372,6 +372,7 @@ auto CanvasRenderingContext2D::fontProxy() -> const FontProxy*
         });
     }
 
+    protect(state().font)->updateIfNeeded();
     return state().font.ptr();
 }
 

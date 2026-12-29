@@ -506,6 +506,7 @@ fast/canvas/offscreen-canvas-placeholder-16-bit-image-bitmap.html [ Skip ]
 fast/canvas/offscreen-canvas-placeholder-over-accelerated-image-buffer-limit.html [ Skip ]
 http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Skip ] # Timeout
 fast/canvas/offscreen-canvas-worker-calc-font-race-crash.html [ Skip ]
+fast/canvas/offscreen-canvas-worker-data-url-font.html [ Skip ]
 fast/canvas/offscreen-canvas2d-measuretext-font-metrics-uaf.html [ Skip ]
 fast/canvas/offscreen-canvas2d-measuretext-null-deref.html [ Skip ]
 fast/canvas/offscreen-canvas2d-measuretext-uaf.html [ Skip ]
