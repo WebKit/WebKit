@@ -30,6 +30,7 @@
 
 #include "JITMathIC.h"
 #include "JumpTable.h"
+#include "LLIntEntrypoint.h"
 #include "PCToCodeOriginMap.h"
 #include "PropertyInlineCache.h"
 
@@ -79,6 +80,7 @@ BaselineJITData::BaselineJITData(unsigned propertyCacheSize, unsigned poolSize, 
     : Base(propertyCacheSize, poolSize)
     , m_globalObject(codeBlock->globalObject())
     , m_stackOffset(codeBlock->stackPointerOffset() * sizeof(Register))
+    , m_defaultCall(LLInt::defaultCall().code())
 {
 }
 
