@@ -276,4 +276,42 @@ TEST(WKWebViewFindString, MatchIndexResetsWhenSearchStringChanges)
     EXPECT_EQ(0, [findDelegate matchIndex]);
 }
 
+TEST(WKWebViewFindString, MatchIndexIsCorrectWhenMatchesAreInUnselectableText)
+{
+    RetainPtr findDelegate = adoptNS([[WKWebViewFindStringFindDelegate alloc] init]);
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 200) configuration:configuration.get() addToWindow:YES]);
+    [webView synchronouslyLoadHTMLString:@"<style>.none { user-select: none; -webkit-user-select: none; }</style>"
+        "<table><tr><td>hello<td class=none>hello<tr><td>hello<td class=none>hello</table>"];
+    [webView _setFindDelegate:findDelegate.get()];
+
+    static constexpr auto options = static_cast<_WKFindOptions>(_WKFindOptionsDetermineMatchIndex | _WKFindOptionsWrapAround);
+    for (NSInteger expectedIndex : { 0, 1, 2, 3, 0, 1 }) {
+        [webView _findString:@"hello" options:options maxCount:maxCount];
+        [findDelegate waitForFindResult];
+        EXPECT_FALSE([findDelegate didFail]);
+        EXPECT_EQ(4u, [findDelegate matchesCount]);
+        EXPECT_EQ(expectedIndex, [findDelegate matchIndex]);
+    }
+}
+
+TEST(WKWebViewFindString, MatchIndexIsCorrectNavigatingBackwardsThroughUnselectableText)
+{
+    RetainPtr findDelegate = adoptNS([[WKWebViewFindStringFindDelegate alloc] init]);
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 400, 200) configuration:configuration.get() addToWindow:YES]);
+    [webView synchronouslyLoadHTMLString:@"<style>.none { user-select: none; -webkit-user-select: none; }</style>"
+        "<table><tr><td>hello<td class=none>hello<tr><td>hello<td class=none>hello</table>"];
+    [webView _setFindDelegate:findDelegate.get()];
+
+    static constexpr auto forwards = static_cast<_WKFindOptions>(_WKFindOptionsDetermineMatchIndex | _WKFindOptionsWrapAround);
+    static constexpr auto backwards = static_cast<_WKFindOptions>(_WKFindOptionsDetermineMatchIndex | _WKFindOptionsWrapAround | _WKFindOptionsBackwards);
+    for (auto [options, expectedIndex] : { std::pair { forwards, 0 }, { forwards, 1 }, { backwards, 0 }, { backwards, 3 }, { backwards, 2 } }) {
+        [webView _findString:@"hello" options:options maxCount:maxCount];
+        [findDelegate waitForFindResult];
+        EXPECT_FALSE([findDelegate didFail]);
+        EXPECT_EQ(expectedIndex, [findDelegate matchIndex]);
+    }
+}
+
 } // namespace TestWebKitAPI
