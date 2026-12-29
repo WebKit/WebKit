@@ -291,7 +291,7 @@ void RemoteScrollingCoordinatorProxy::handleWheelEvent(Ref<WebWheelEvent>&& whee
     m_scrollingTree->willProcessWheelEvent();
 
     auto filteredEvent = filteredWheelEvent(platformWheelEvent);
-    auto result = m_scrollingTree->handleWheelEvent(filteredEvent, processingSteps);
+    auto result = m_scrollingTree->handleWheelEvent(platformWheelEvent, filteredEvent, processingSteps);
     didReceiveWheelEvent(result.wasHandled);
 
     continueWheelEventHandling(WTF::move(wheelEvent), result);
