@@ -1,5 +1,6 @@
 //@ skip if not $jitTests
 //@ $skipModes << :no_cjit_validate_phases
+//@ $skipModes << :enhanced_security
 // A call that has only ever thrown has no profiled result. Optimized code that exits before every such
 // call never runs and never fills the profile, so it keeps exiting after each recompile.
 

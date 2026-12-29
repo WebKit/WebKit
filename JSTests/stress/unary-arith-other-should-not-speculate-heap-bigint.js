@@ -1,5 +1,6 @@
 //@ skip if not $jitTests
 //@ $skipModes << :lockdown
+//@ $skipModes << :enhanced_security
 
 function shouldBe(actual, expected) {
     if (!Object.is(actual, expected))

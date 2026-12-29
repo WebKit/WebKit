@@ -1,5 +1,6 @@
 //@ skip if not $jitTests
 //@ $skipModes << :lockdown
+//@ $skipModes << :enhanced_security
 
 function assert(a, e) {
     if (a !== e)

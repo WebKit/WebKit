@@ -1,3 +1,4 @@
+//@ $skipModes << "wasm-enhanced-security".to_sym
 //@ runDefaultWasm("--thresholdForBBQOptimizeAfterWarmUp=150", "--thresholdForBBQOptimizeSoon=50", "--thresholdForOMGOptimizeAfterWarmUp=50000")
 //
 // The thresholds are pinned to their shipping defaults because the warm-up counts below are

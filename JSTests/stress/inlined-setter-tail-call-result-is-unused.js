@@ -1,5 +1,6 @@
 //@ skip if not $jitTests
 //@ $skipModes << :lockdown
+//@ $skipModes << :enhanced_security
 //@ defaultNoEagerRun("--useConcurrentJIT=0")
 
 class Box {

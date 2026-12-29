@@ -1,5 +1,6 @@
 //@ skip if not $jitTests
 //@ $skipModes << :lockdown
+//@ $skipModes << :enhanced_security
 //@ requireOptions("--useConcurrentJIT=false")
 
 function shouldBe(actual, expected) {

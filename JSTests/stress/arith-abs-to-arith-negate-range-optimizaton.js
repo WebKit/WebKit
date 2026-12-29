@@ -1,5 +1,6 @@
 //@ skip if not $jitTests
 //@ $skipModes << :lockdown
+//@ $skipModes << :enhanced_security
 //@ $skipModes << :no_cjit_validate_phases
 //@ requireOptions("--forceUnlinkedDFG=0")
 //@ defaultNoEagerRun
