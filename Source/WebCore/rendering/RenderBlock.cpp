@@ -877,14 +877,18 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
     
     outOfFlowBox.markForPaginationRelayoutIfNeeded();
     
-    // We don't have to do a full layout.  We just have to update our position. Try that first. If we have shrink-to-fit width
-    // and we hit the available width constraint, the layoutIfNeeded() will catch it and do a full layout.
-    if (outOfFlowBox.needsOutOfFlowMovementLayoutOnly() && outOfFlowBox.tryLayoutDoingOutOfFlowMovementOnly()) {
+    auto didMoveWithoutLayout = [&] {
         if (Style::AnchorPositionEvaluator::isAnchorPositioned(outOfFlowBoxStyle))
             Style::AnchorPositionEvaluator::captureScrollSnapshots(outOfFlowBox);
         // The motion path transform depends on the box's position within its containing block.
         if (MotionPath::needsUpdateAfterContainingBlockLayout(outOfFlowBoxStyle->offsetPath()))
             outOfFlowBox.updateLayerTransform();
+    };
+
+    // We don't have to do a full layout. We just have to update our position. Try that first. If we have shrink-to-fit width
+    // and we hit the available width constraint, the layoutIfNeeded() will catch it and do a full layout.
+    if (outOfFlowBox.needsOutOfFlowMovementLayoutOnly() && outOfFlowBox.tryLayoutDoingOutOfFlowMovementOnly()) {
+        didMoveWithoutLayout();
         outOfFlowBox.clearNeedsLayout();
     }
 
@@ -912,11 +916,13 @@ static void layoutOutOfFlowBox(RenderBox& outOfFlowBox, RenderBoxModelObject& co
     
     bool layoutChanged = false;
     if (flexibleBox && flexibleBox->setStaticPositionForPositionedLayout(outOfFlowBox)) {
-        // The static position of an abspos child of a flexbox depends on its size
-        // (for example, they can be centered). So we may have to reposition the
-        // item after layout.
-        // FIXME: We could probably avoid a layout here and just reposition?
-        layoutChanged = true;
+        // The static position of an abspos child of a flexbox depends on its size (for example, they can be centered), so it
+        // is only known after layout. Move the box there, and lay it out again only if that changes its size or its pagination.
+        auto borderBoxSize = outOfFlowBox.borderBoxSize();
+        if ((layoutState && layoutState->isPaginated()) || !outOfFlowBox.tryLayoutDoingOutOfFlowMovementOnly() || outOfFlowBox.borderBoxSize() != borderBoxSize)
+            layoutChanged = true;
+        else
+            didMoveWithoutLayout();
     }
 
     // Lay out again if our estimate was wrong.
