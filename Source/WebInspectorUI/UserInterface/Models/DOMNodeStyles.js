@@ -100,6 +100,20 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
         return sourceCode.createSourceCodeLocation(line || 0, column || 0);
     }
 
+    // The rules of these group rules apply to the elements that the style rule containing them matches, unlike the ones of a @scope rule.
+    static isGroupingOfStyleRuleBlock(grouping)
+    {
+        switch (grouping.type) {
+        case WI.CSSGrouping.Type.MediaRule:
+        case WI.CSSGrouping.Type.SupportsRule:
+        case WI.CSSGrouping.Type.LayerRule:
+        case WI.CSSGrouping.Type.ContainerRule:
+        case WI.CSSGrouping.Type.StartingStyleRule:
+            return true;
+        }
+        return false;
+    }
+
     static uniqueOrderedStyles(orderedStyles)
     {
         let uniqueOrderedStyles = [];
@@ -245,10 +259,12 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             this._groupingsMap = new Map;
 
             this._matchedRules = parseRuleMatchArrayPayload(matchedRulesPayload, this._node);
+            this._associateNestedDeclarationsRules(this._matchedRules);
 
             this._pseudoElements.clear();
             for (let {pseudoId, matches, keyframes} of pseudoElementRulesPayload) {
                 let pseudoElementRules = parseRuleMatchArrayPayload(matches, this._node, false, pseudoId);
+                this._associateNestedDeclarationsRules(pseudoElementRules);
                 let pseudoElementOrderedStyles = this._collectStylesInCascadeOrder(pseudoElementRules, null, null);
                 this._pseudoElements.set(pseudoId, {
                     uniqueOrderedStyles: WI.DOMNodeStyles.uniqueOrderedStyles(pseudoElementOrderedStyles),
@@ -272,6 +288,7 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
                 var inheritedRuleInfo = {node: currentNode};
                 inheritedRuleInfo.inlineStyle = inheritedRulePayload.inlineStyle ? this._parseStyleDeclarationPayload(inheritedRulePayload.inlineStyle, currentNode, true, null, WI.CSSStyleDeclaration.Type.Inline) : null;
                 inheritedRuleInfo.matchedRules = inheritedRulePayload.matchedCSSRules ? parseRuleMatchArrayPayload(inheritedRulePayload.matchedCSSRules, currentNode, true) : [];
+                this._associateNestedDeclarationsRules(inheritedRuleInfo.matchedRules);
 
                 if (inheritedRuleInfo.inlineStyle || inheritedRuleInfo.matchedRules.length)
                     this._inheritedRules.push(inheritedRuleInfo);
@@ -852,20 +869,57 @@ WI.DOMNodeStyles = class DOMNodeStyles extends WI.Object
             return cssGrouping;
         });
 
-        if (rule) {
+        // The nested declarations rules of the group rules of a style rule that don't match are shown with the style rule.
+        // COMPATIBILITY (macOS 27.3, iOS 27.3): CSS.CSSRule.nonMatchingNestedDeclarationsRules did not exist yet.
+        let nonMatchingNestedDeclarationsRules = (payload.nonMatchingNestedDeclarationsRules || []).map((rulePayload) => this._parseRulePayload(rulePayload, node, [], inherited, pseudoId)).filter((rule) => rule);
+
+        if (rule)
             rule.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings);
-            return rule;
+        else {
+            if (styleSheet)
+                this._trackedStyleSheets.add(styleSheet);
+
+            rule = new WI.CSSRule(this, styleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, payload.isImplicitlyNested);
+
+            if (mapKey)
+                this._rulesMap.set(mapKey, rule);
         }
 
-        if (styleSheet)
-            this._trackedStyleSheets.add(styleSheet);
-
-        rule = new WI.CSSRule(this, styleSheet, id, type, sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, payload.isImplicitlyNested);
-
-        if (mapKey)
-            this._rulesMap.set(mapKey, rule);
+        // The style rule of a matching nested declarations rule is found once the rules matching the node are parsed.
+        rule.nestingStyleRule = null;
+        for (let nestedDeclarationsRule of nonMatchingNestedDeclarationsRules)
+            nestedDeclarationsRule.nestingStyleRule = rule;
+        rule.nestedDeclarationsRules = nonMatchingNestedDeclarationsRules;
 
         return rule;
+    }
+
+    // The matching nested declarations rules of the block of a style rule, and of the group rules nested in it, are shown with
+    // the style rule too.
+    _associateNestedDeclarationsRules(rules)
+    {
+        let styleRuleForId = new Map;
+        for (let rule of rules) {
+            if (!rule.isImplicitlyNested && rule.id)
+                styleRuleForId.set(rule.stringId, rule);
+        }
+
+        for (let rule of rules) {
+            if (!rule.isImplicitlyNested)
+                continue;
+
+            // The groupings are innermost first, and the ones before the style rule are the group rules containing the rule in it.
+            let index = rule.groupings.findIndex((grouping) => grouping.type === WI.CSSGrouping.Type.StyleRule);
+            let styleRule = index !== -1 && rule.groupings[index].id ? styleRuleForId.get(WI.CSSStyleDeclaration.stringIdForStyleId(rule.groupings[index].id)) : null;
+            if (!styleRule || !rule.groupings.slice(0, index).every((grouping) => WI.DOMNodeStyles.isGroupingOfStyleRuleBlock(grouping)))
+                continue;
+
+            rule.nestingStyleRule = styleRule;
+            styleRule.nestedDeclarationsRules.push(rule);
+        }
+
+        for (let rule of rules)
+            rule.nestedDeclarationsRules.sort((a, b) => a.id.ordinal - b.id.ordinal);
     }
 
     _markAsNeedsRefresh()

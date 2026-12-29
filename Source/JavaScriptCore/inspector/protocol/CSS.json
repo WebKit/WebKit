@@ -179,7 +179,8 @@
                 { "name": "origin", "$ref": "StyleSheetOrigin", "description": "Parent stylesheet's origin."},
                 { "name": "style", "$ref": "CSSStyle", "description": "Associated style declaration." },
                 { "name": "groupings", "type": "array", "items": { "$ref": "Grouping" }, "optional": true, "description": "Grouping list array (for rules involving @media/@supports). The array enumerates CSS groupings starting with the innermost one, going outwards." },
-                { "name": "isImplicitlyNested", "type": "boolean", "optional": true, "description": "<code>true</code> if this is a nested declarations rule holding declarations interleaved with other rules inside a style rule or nested grouping rule. Such a rule has no selector of its own, it matches whatever its nesting parent style rule matches." }
+                { "name": "isImplicitlyNested", "type": "boolean", "optional": true, "description": "<code>true</code> if this is a nested declarations rule holding declarations interleaved with other rules inside a style rule or nested grouping rule. Such a rule has no selector of its own, it matches whatever its nesting parent style rule matches." },
+                { "name": "nonMatchingNestedDeclarationsRules", "type": "array", "items": { "$ref": "CSSRule" }, "optional": true, "description": "For a style rule from getMatchedStylesForNode, the nested declarations rules of its nested @media, @supports, @layer, @container and @starting-style rules that don't match the element, like when their conditions aren't true, in the order of the style sheet." }
             ]
         },
         {

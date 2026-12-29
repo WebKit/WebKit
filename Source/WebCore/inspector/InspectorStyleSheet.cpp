@@ -1592,6 +1592,58 @@ static CSSStyleDeclaration* styleForRule(CSSRule* rule)
     return nullptr;
 }
 
+// The group rules whose rules apply to the elements that the style rule containing them matches, unlike the ones of a @scope rule.
+static bool isGroupRuleOfStyleRuleBlock(const CSSRule& rule)
+{
+    switch (rule.styleRuleType()) {
+    case StyleRuleType::Media:
+    case StyleRuleType::Supports:
+    case StyleRuleType::LayerBlock:
+    case StyleRuleType::Container:
+    case StyleRuleType::StartingStyle:
+        return true;
+    default:
+        return false;
+    }
+}
+
+static void collectNonMatchingNestedDeclarationsRules(CSSRule& parentRule, const HashSet<Ref<const StyleRule>>& matchedStyleRules, Vector<Ref<CSSNestedDeclarations>>& rules)
+{
+    RefPtr childRules = asCSSRuleList(&parentRule);
+    if (!childRules)
+        return;
+
+    for (unsigned i = 0; i < childRules->length(); ++i) {
+        RefPtr childRule = childRules->item(i);
+        if (!childRule || !isGroupRuleOfStyleRuleBlock(*childRule))
+            continue;
+
+        RefPtr groupRules = asCSSRuleList(childRule.get());
+        for (unsigned j = 0; groupRules && j < groupRules->length(); ++j) {
+            if (RefPtr nestedDeclarations = dynamicDowncast<CSSNestedDeclarations>(groupRules->item(j)); nestedDeclarations && !matchedStyleRules.contains(protect(nestedDeclarations->nestedDeclarationsRule()).ptr()))
+                rules.append(nestedDeclarations.releaseNonNull());
+        }
+        collectNonMatchingNestedDeclarationsRules(*childRule, matchedStyleRules, rules);
+    }
+}
+
+// Web Inspector shows a style rule with all the declarations of its block, so with the ones of its nested group rules that
+// don't match, like when their conditions aren't true.
+RefPtr<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> InspectorStyleSheet::buildArrayForNonMatchingNestedDeclarationsRules(CSSStyleRule& rule, const HashSet<Ref<const StyleRule>>& matchedStyleRules)
+{
+    Vector<Ref<CSSNestedDeclarations>> nestedDeclarationsRules;
+    collectNonMatchingNestedDeclarationsRules(rule, matchedStyleRules, nestedDeclarationsRules);
+    if (nestedDeclarationsRules.isEmpty())
+        return nullptr;
+
+    auto rulesPayload = JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>::create();
+    for (auto& nestedDeclarationsRule : nestedDeclarationsRules) {
+        if (auto rulePayload = buildObjectForRule(nestedDeclarationsRule.ptr()))
+            rulesPayload->addItem(rulePayload.releaseNonNull());
+    }
+    return rulesPayload;
+}
+
 RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRule(CSSRule* rule)
 {
     if (!rule)

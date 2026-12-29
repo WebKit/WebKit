@@ -40,6 +40,12 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         this._selectorElements = [];
         this._groupingsContainerElement = null;
         this._groupingElements = [];
+        this._nestedDeclarationsElement = null;
+        this._nestedDeclarationsEditors = [];
+        this._blockHeaderElements = [];
+        this._editorFilterMatches = new Map;
+        this._propertyVisibilityMode = null;
+        this._mouseDownEditor = null;
         this._filterText = null;
         this._shouldFocusSelectorElement = false;
         this._wasEditing = false;
@@ -60,9 +66,17 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         return this._style.editable;
     }
 
+    // The declarations of the nested declarations rules of the rule can be edited too.
+    get hasLockedStyle()
+    {
+        return this._style.locked || this._nestedDeclarationsEditors.some((editor) => editor.style.locked);
+    }
+
     set propertyVisibilityMode(propertyVisibilityMode)
     {
-        this._propertiesEditor.propertyVisibilityMode = propertyVisibilityMode;
+        this._propertyVisibilityMode = propertyVisibilityMode;
+        for (let editor of this._editors)
+            editor.propertyVisibilityMode = propertyVisibilityMode;
     }
 
     initialLayout()
@@ -140,6 +154,11 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
         this.addSubview(this._propertiesEditor);
         this._propertiesEditor.needsLayout();
+
+        // Like in the style sheet, the nested group rules of a style rule are in it, with their declarations.
+        this._nestedDeclarationsElement = this._element.appendChild(document.createElement("div"));
+        this._nestedDeclarationsElement.className = "nested-declarations";
+
         this._element.append(this._closeBrace);
 
         if (!this._style.editable)
@@ -166,6 +185,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         this._styleOriginView.update(this._style);
         this._renderSelector();
         this._renderGroupings();
+        this._renderNestedDeclarations();
 
         if (this._shouldFocusSelectorElement)
             this.startEditingRuleSelector();
@@ -198,6 +218,11 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             this._propertiesEditor.startEditingFirstProperty();
     }
 
+    startEditingLastField()
+    {
+        this._startEditingField(this._editableFields.at(-1), -1);
+    }
+
     highlightProperty(property)
     {
         // When navigating from the Computed panel to the Styles panel, the latter
@@ -205,17 +230,24 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         if (!this.didInitialLayout)
             this.updateLayout();
 
-        if (this._propertiesEditor.highlightProperty(property)) {
-            this._element.scrollIntoView();
-            return true;
+        for (let editor of this._editors) {
+            if (editor.style !== property.ownerStyle)
+                continue;
+
+            editor.updateLayout();
+            if (editor.highlightProperty(property)) {
+                this._element.scrollIntoView();
+                return true;
+            }
         }
 
         return false;
     }
-    
-    deselectProperties() 
+
+    deselectProperties()
     {
-        this._propertiesEditor.deselectProperties();
+        for (let editor of this._editors)
+            editor.deselectProperties();
     }
 
     // SpreadsheetRuleHeaderField delegate
@@ -227,7 +259,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             return;
         }
 
-        if (this._groupingElements.includes(textField.element)) {
+        if (this._groupingElements.includes(textField.element) || this._blockHeaderElements.includes(textField.element)) {
             this._handleSpreadsheetGroupingFieldDidCommit(textField, changed);
             return;
         }
@@ -249,6 +281,11 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             return;
         }
 
+        if (this._blockHeaderElements.includes(textField.element)) {
+            this._startEditingAdjacentField(textField, direction === "forward" ? 1 : -1);
+            return;
+        }
+
         console.assert(false, textField, direction);
     }
 
@@ -259,7 +296,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             return;
         }
 
-        if (this._groupingElements.includes(textField.element)) {
+        if (this._groupingElements.includes(textField.element) || this._blockHeaderElements.includes(textField.element)) {
             this._handleSpreadsheetGroupingFieldDidDiscard(textField);
             return;
         }
@@ -271,30 +308,34 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     spreadsheetCSSStyleDeclarationEditorStartEditingRuleSelector()
     {
+        // The nested declarations rules have no selector of their own, so this goes to the field before them.
+        let editor = this._nestedDeclarationsEditors.find((editor) => editor.element.contains(document.activeElement));
+        if (editor) {
+            this._startEditingAdjacentField(editor, -1);
+            return;
+        }
+
         this.startEditingRuleSelector();
     }
 
-    spreadsheetCSSStyleDeclarationEditorStartEditingAdjacentRule(propertiesEditor, delta)
+    spreadsheetCSSStyleDeclarationEditorStartEditingAdjacentRule(editor, delta)
     {
-        if (!this._delegate)
-            return;
-
-        if (this._delegate.spreadsheetCSSStyleDeclarationSectionStartEditingAdjacentRule)
-            this._delegate.spreadsheetCSSStyleDeclarationSectionStartEditingAdjacentRule(this, delta);
+        this._startEditingAdjacentField(editor, delta);
     }
 
     spreadsheetCSSStyleDeclarationEditorPropertyBlur(event, property)
     {
         if (!this._isMousePressed)
-            this._propertiesEditor.deselectProperties();
+            this._editorForElement(property.element)?.deselectProperties();
     }
 
     spreadsheetCSSStyleDeclarationEditorPropertyMouseEnter(event, property)
     {
-        if (this._isMousePressed) {
-            let index = parseInt(property.element.dataset.propertyIndex);
-            this._propertiesEditor.selectProperties(this._mouseDownIndex, index);
-        }
+        if (!this._isMousePressed || !this._mouseDownEditor?.element.contains(property.element))
+            return;
+
+        let index = parseInt(property.element.dataset.propertyIndex);
+        this._mouseDownEditor.selectProperties(this._mouseDownIndex, index);
     }
 
     spreadsheetCSSStyleDeclarationEditorSelectProperty(property)
@@ -310,6 +351,10 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     spreadsheetCSSStyleDeclarationEditorStyleLockedChanged(editor, locked)
     {
+        // The nested declarations aren't rendered again while one of them is edited.
+        if (!locked)
+            this.needsLayout();
+
         this._delegate?.spreadsheetCSSStyleDeclarationSectionStyleLockedChanged(this, locked);
     }
 
@@ -322,6 +367,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
         this._element.classList.remove(WI.GeneralStyleDetailsSidebarPanel.NoFilterMatchInSectionClassName);
 
+        // The editor of the declarations of the rule is the last one, since it tells whether the section matches.
+        for (let editor of this._nestedDeclarationsEditors)
+            editor.applyFilter(this._filterText);
         this._propertiesEditor.applyFilter(this._filterText);
     }
 
@@ -331,6 +379,155 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
     {
         // Re-render selector for syntax highlighting.
         this._renderSelector();
+    }
+
+    // The editor of the declarations of the rule, then the ones of its nested declarations rules, in their order.
+    get _editors()
+    {
+        return [this._propertiesEditor, ...this._nestedDeclarationsEditors];
+    }
+
+    _editorForElement(element)
+    {
+        return this._editors.find((editor) => editor.element.contains(element)) || null;
+    }
+
+    // The fields where editing can start, in their order: the declarations of the rule, then the headers of its nested group
+    // rules and their declarations.
+    get _editableFields()
+    {
+        let fields = [this._propertiesEditor];
+        for (let element of this._nestedDeclarationsElement.querySelectorAll(".block-header > .spreadsheet-rule-header-field, .spreadsheet-style-declaration-editor")) {
+            if (element.associatedTextField) {
+                fields.push(element.associatedTextField);
+                continue;
+            }
+
+            let editor = this._nestedDeclarationsEditors.find((editor) => editor.element === element);
+            if (editor?.style.editable)
+                fields.push(editor);
+        }
+        return fields;
+    }
+
+    _startEditingAdjacentField(field, delta)
+    {
+        let fields = this._editableFields;
+        let adjacentField = fields[fields.indexOf(field) + delta];
+        if (!adjacentField) {
+            this._delegate?.spreadsheetCSSStyleDeclarationSectionStartEditingAdjacentRule?.(this, delta);
+            return;
+        }
+
+        this._startEditingField(adjacentField, delta);
+    }
+
+    _startEditingField(field, delta)
+    {
+        if (field instanceof WI.SpreadsheetRuleHeaderField)
+            field.startEditing();
+        else if (delta > 0)
+            field.startEditingFirstProperty();
+        else
+            field.startEditingLastProperty();
+    }
+
+    _renderNestedDeclarations()
+    {
+        // The editors update their declarations themselves, so they are only created again when the rules change, and not while
+        // one of their declarations is edited.
+        let rules = this._style.ownerRule?.nestedDeclarationsRules || [];
+        if (Array.shallowEqual(this._nestedDeclarationsEditors.map((editor) => editor.style), rules.map((rule) => rule.style)))
+            return;
+        if (this.hasLockedStyle)
+            return;
+
+        for (let editor of this._nestedDeclarationsEditors) {
+            this.removeSubview(editor);
+            editor.style = null;
+        }
+        this._nestedDeclarationsElement.removeChildren();
+        this._blockHeaderElements = [];
+        this._editorFilterMatches.clear();
+
+        // The rules are in the order of the style sheet, so the ones in the same group rule are next to each other.
+        let blocks = [];
+        let openBlocks = [];
+        let isSameGrouping = (a, b) => a === b || (a.id && b.id && Object.shallowEqual(a.id, b.id));
+        this._nestedDeclarationsEditors = rules.map((rule) => {
+            // The groupings are innermost first, and the ones before the style rule are the group rules containing the rule.
+            let groupings = rule.groupings.slice(0, rule.groupings.findIndex((grouping) => grouping.type === WI.CSSGrouping.Type.StyleRule)).toReversed();
+            let depth = 0;
+            while (depth < openBlocks.length && depth < groupings.length && isSameGrouping(openBlocks[depth].grouping, groupings[depth]))
+                ++depth;
+            openBlocks.length = depth;
+            for (let grouping of groupings.slice(depth)) {
+                let block = this._createNestedBlock(openBlocks.at(-1)?.contentsElement || this._nestedDeclarationsElement, grouping);
+                blocks.push(block);
+                openBlocks.push(block);
+            }
+
+            // The declarations of a group rule whose condition isn't true don't apply.
+            if (rule.matches) {
+                for (let block of openBlocks)
+                    block.matches = true;
+            }
+
+            let editor = new WI.SpreadsheetCSSStyleDeclarationEditor(this, rule.style);
+            editor.element.classList.toggle("not-matching", !rule.matches);
+            if (this._propertyVisibilityMode)
+                editor.propertyVisibilityMode = this._propertyVisibilityMode;
+            editor.addEventListener(WI.SpreadsheetCSSStyleDeclarationEditor.Event.FilterApplied, (event) => {
+                this._editorFilterMatches.set(editor, event.data.matches);
+            });
+            (openBlocks.at(-1)?.contentsElement || this._nestedDeclarationsElement).append(editor.element);
+            this.addSubview(editor);
+            return editor;
+        });
+
+        for (let block of blocks)
+            block.element.classList.toggle("not-matching", !block.matches);
+
+        if (this._filterText)
+            this.applyFilter(this._filterText);
+    }
+
+    _createNestedBlock(parentElement, grouping)
+    {
+        let blockElement = parentElement.appendChild(document.createElement("div"));
+        blockElement.className = "block";
+
+        let headerElement = blockElement.appendChild(document.createElement("div"));
+        headerElement.className = "block-header";
+        if (grouping.prefix)
+            headerElement.append(grouping.prefix + (grouping.text ? " " : ""));
+
+        if (grouping.text) {
+            let groupingTextElement = headerElement.appendChild(document.createElement("span"));
+            groupingTextElement.textContent = grouping.text;
+            groupingTextElement.representedGrouping = grouping;
+            if (grouping.editable) {
+                // Used by _editableFields to allow tabbing to the headers of the blocks.
+                groupingTextElement.associatedTextField = new WI.SpreadsheetRuleHeaderField(this, groupingTextElement);
+                grouping.addEventListener(WI.CSSGrouping.Event.TextChanged, (event) => {
+                    groupingTextElement.textContent = grouping.text;
+                }, this);
+            }
+            this._blockHeaderElements.push(groupingTextElement);
+        }
+
+        let openBraceElement = headerElement.appendChild(document.createElement("span"));
+        openBraceElement.className = "open-brace";
+        openBraceElement.textContent = " {";
+
+        let contentsElement = blockElement.appendChild(document.createElement("div"));
+        contentsElement.className = "block-contents";
+
+        let footerElement = blockElement.appendChild(document.createElement("div"));
+        footerElement.className = "block-footer";
+        footerElement.textContent = "}";
+
+        return {grouping, element: blockElement, contentsElement, matches: false};
     }
 
     _renderGroupings()
@@ -555,12 +752,15 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         if (event.button !== 0)
             return;
 
-        this._wasEditing = this._propertiesEditor.editing || document.activeElement === this._selectorElement;
+        this._wasEditing = this._editors.some((editor) => editor.editing) || document.activeElement === this._selectorElement;
 
+        // The declarations of the nested declarations rules have their own editors.
         let propertyElement = event.target.closest(".property");
-        if (!propertyElement)
+        let editor = propertyElement && this._editorForElement(propertyElement);
+        if (!editor)
             return;
 
+        this._mouseDownEditor = editor;
         this._isMousePressed = true;
 
         // Disable text selection on mousemove.
@@ -574,10 +774,11 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         window.addEventListener("click", this._handleWindowClick.bind(this), {capture: true, once: true});
 
         let propertyIndex = parseInt(propertyElement.dataset.propertyIndex);
-        if (event.shiftKey && this._propertiesEditor.hasSelectedProperties())
-            this._propertiesEditor.extendSelectedProperties(propertyIndex);
+        if (event.shiftKey && editor.hasSelectedProperties())
+            editor.extendSelectedProperties(propertyIndex);
         else {
-            this._propertiesEditor.deselectProperties();
+            for (let otherEditor of this._editors)
+                otherEditor.deselectProperties();
             this._mouseDownPoint = WI.Point.fromEvent(event);
             if (!this._boundHandleWindowMouseMove)
                 this._boundHandleWindowMouseMove = this._handleWindowMouseMove.bind(this);
@@ -689,7 +890,7 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     _handleWindowClick(event)
     {
-        if (this._propertiesEditor.hasSelectedProperties()) {
+        if (this._mouseDownEditor?.hasSelectedProperties()) {
             // Don't start editing name/value if there's selection.
             event.stop();
         }
@@ -703,9 +904,9 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
         if (this._mouseDownPoint.distance(WI.Point.fromEvent(event)) < 8)
             return;
 
-        if (!this._propertiesEditor.hasSelectedProperties()) {
+        if (this._mouseDownEditor && !this._mouseDownEditor.hasSelectedProperties()) {
             console.assert(!isNaN(this._mouseDownIndex));
-            this._propertiesEditor.selectProperties(this._mouseDownIndex, this._mouseDownIndex);
+            this._mouseDownEditor.selectProperties(this._mouseDownIndex, this._mouseDownIndex);
         }
 
         window.removeEventListener("mousemove", this._boundHandleWindowMouseMove);
@@ -714,13 +915,37 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
     _handleClick(event)
     {
+        let mouseDownEditor = this._mouseDownEditor;
         this._stopSelection();
 
-        if (this._wasEditing || this._propertiesEditor.hasSelectedProperties())
+        if (this._wasEditing || this._editors.some((editor) => editor.hasSelectedProperties()))
             return;
 
         if (window.getSelection().type === "Range")
             return;
+
+        // Like for the declarations of the rule, clicking a nested declaration adds one after it, and clicking the header or the
+        // footer of a block adds one at its start or its end.
+        if (this._nestedDeclarationsElement.contains(event.target)) {
+            if (mouseDownEditor && event.target.classList.contains(WI.SpreadsheetStyleProperty.StyleClassName)) {
+                event.stop();
+                mouseDownEditor.addBlankProperty(parseInt(event.target.dataset.propertyIndex) + 1);
+                return;
+            }
+
+            let blockElement = event.target.closest(".block-header, .block-footer")?.parentElement;
+            let blockEditors = this._nestedDeclarationsEditors.filter((editor) => editor.element.parentElement === blockElement?.querySelector(":scope > .block-contents") && editor.style.editable);
+            if (blockEditors.length && !event.target.closest(".spreadsheet-rule-header-field")) {
+                event.stop();
+                if (event.target.closest(".block-header"))
+                    blockEditors[0].addBlankProperty(0);
+                else {
+                    const appendAfterLast = -1;
+                    blockEditors.at(-1).addBlankProperty(appendAfterLast);
+                }
+            }
+            return;
+        }
 
         event.stop();
 
@@ -749,7 +974,8 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
 
         // "copy" and "cut" events won't fire on SpreadsheetCSSStyleDeclarationEditor unless it has text selected.
         // Placing a text caret inside of a property has no visible effects but it allows the events to fire.
-        this._propertiesEditor.placeTextCaretInFocusedProperty();
+        (this._mouseDownEditor || this._propertiesEditor).placeTextCaretInFocusedProperty();
+        this._mouseDownEditor = null;
 
         window.removeEventListener("mousemove", this._boundHandleWindowMouseMove);
         this._mouseDownPoint = null;
@@ -799,7 +1025,14 @@ WI.SpreadsheetCSSStyleDeclarationSection = class SpreadsheetCSSStyleDeclarationS
             }
         }
 
-        let matches = event.data.matches || matchesGrouping || matchesSelector;
+        let matchesNestedDeclarations = Array.from(this._editorFilterMatches.values()).some((matches) => matches);
+        for (let headerElement of this._blockHeaderElements) {
+            let headerMatches = headerElement.parentElement.textContent.toLowerCase().includes(lowerCaseFilterText);
+            headerElement.parentElement.classList.toggle(WI.GeneralStyleDetailsSidebarPanel.FilterMatchSectionClassName, headerMatches);
+            matchesNestedDeclarations ||= headerMatches;
+        }
+
+        let matches = event.data.matches || matchesGrouping || matchesSelector || matchesNestedDeclarations;
         if (!matches)
             this._element.classList.add(WI.GeneralStyleDetailsSidebarPanel.NoFilterMatchInSectionClassName);
 

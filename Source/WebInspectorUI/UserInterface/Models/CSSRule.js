@@ -37,6 +37,8 @@ WI.CSSRule = class CSSRule extends WI.Object
         this._type = type || null;
         this._initialState = null;
         this._isImplicitlyNested = isImplicitlyNested || false;
+        this._nestingStyleRule = null;
+        this._nestedDeclarationsRules = [];
 
         this.update(sourceCodeLocation, selectorText, selectors, matchedSelectorIndices, style, groupings, true);
     }
@@ -53,6 +55,18 @@ WI.CSSRule = class CSSRule extends WI.Object
     get style() { return this._style; }
     get groupings() { return this._groupings; }
     get isImplicitlyNested() { return this._isImplicitlyNested; }
+
+    // For a nested declarations rule of the block of a style rule, or of a group rule nested in it, like @media, the style rule.
+    get nestingStyleRule() { return this._nestingStyleRule; }
+
+    // For a style rule, the nested declarations rules of its block and of the group rules nested in it, in the order of the
+    // style sheet, including the ones that don't match, like when the condition of their group rule isn't true.
+    get nestedDeclarationsRules() { return this._nestedDeclarationsRules; }
+
+    get matches()
+    {
+        return !!this._matchedSelectorIndices.length;
+    }
 
     get editable()
     {
@@ -114,6 +128,18 @@ WI.CSSRule = class CSSRule extends WI.Object
     get nodeStyles()
     {
         return this._nodeStyles;
+    }
+
+    set nestingStyleRule(nestingStyleRule)
+    {
+        console.assert(!nestingStyleRule || nestingStyleRule instanceof WI.CSSRule, nestingStyleRule);
+        this._nestingStyleRule = nestingStyleRule || null;
+    }
+
+    set nestedDeclarationsRules(nestedDeclarationsRules)
+    {
+        console.assert(Array.isArray(nestedDeclarationsRules), nestedDeclarationsRules);
+        this._nestedDeclarationsRules = nestedDeclarationsRules;
     }
 
     // Private
