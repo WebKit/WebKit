@@ -1159,6 +1159,7 @@ namespace JSC {
         template<typename LookUpVarKindFunctor>
         bool instantiateLexicalVariables(const VariableEnvironment&, ScopeType, SymbolTable*, ScopeRegisterType, LookUpVarKindFunctor);
         void emitPrefillStackTDZVariables(const VariableEnvironment&, SymbolTable*);
+        void emitReplaceLoopLexicalEnvironment(RegisterID* loopScope, RegisterID* loopSymbolTable);
         RegisterID* emitGetParentScope(RegisterID* dst, RegisterID* scope);
         void emitPushFunctionNameScope(UniquedStringImpl* property, RegisterID* value, bool isCaptured);
         void emitNewFunctionExpressionCommon(RegisterID*, FunctionMetadataNode*);
@@ -1185,6 +1186,7 @@ namespace JSC {
         void pushClassLexicalScope(VariableEnvironmentNode*);
         void popLexicalScope(VariableEnvironmentNode*);
         void prepareLexicalScopeForNextForLoopIteration(VariableEnvironmentNode*, RegisterID* loopSymbolTable);
+        void prepareLexicalScopeForNextForInOrForOfIteration(EnumerationNode*, RegisterID* loopSymbolTable);
         NODELETE int labelScopeDepth() const;
 
     private:
