@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>document.open() during an iframe's load event mutes the load events of the written document</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/iframe-embed-object.html#iframe-load-event-steps">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/dynamic-markup-insertion.html#document-open-steps">
+<link rel="help" href="https://github.com/whatwg/html/issues/4292">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<body>
+<script>
+// The written document records the events it observes by calling recordEvent(). Unless `delayed`
+// is false, it contains a slow parser-blocking script, so it completes loading after
+// document.close() returns. Its load and pageshow events, if any, fire in the same task as the
+// readystatechange event for "complete".
+const recordedEvents = {};
+const completionResolvers = {};
+
+function recordEvent(id, type) {
+  (recordedEvents[id] ??= []).push(type);
+  if (type === "complete")
+    completionResolvers[id]?.();
+}
+
+function writtenMarkup(id, { delayed = true } = {}) {
+  return `<!DOCTYPE html><body>`
+    + (delayed ? `<script src="/common/utils.js?pipe=trickle(d0.2)&id=${id}"><\/script>` : "")
+    + `<script>`
+    + `addEventListener("load", () => parent.recordEvent("${id}", "load"));`
+    + `addEventListener("pageshow", () => parent.recordEvent("${id}", "pageshow"));`
+    + `document.addEventListener("readystatechange", () => {`
+    + `  if (document.readyState === "complete") parent.recordEvent("${id}", "complete");`
+    + `});<\/script>`;
+}
+
+function writeDocument(doc, id, { method = "open", delayed = true } = {}) {
+  const markup = writtenMarkup(id, { delayed });
+  switch (method) {
+  case "open":
+    doc.open();
+    doc.write(markup);
+    break;
+  case "write":
+    doc.write(markup);
+    break;
+  case "writeln":
+    doc.writeln(markup);
+    break;
+  }
+  doc.close();
+}
+
+// Resolves once the written document with the given id has completed loading and the task that
+// completed it has finished.
+function writtenDocumentCompleted(t, id) {
+  return new Promise((resolve, reject) => {
+    const done = () => t.step_timeout(resolve, 0);
+    if (recordedEvents[id]?.includes("complete"))
+      done();
+    else
+      completionResolvers[id] = done;
+    t.step_timeout(() => reject(new Error(`The written document "${id}" did not complete loading.`)), 3000);
+  });
+}
+
+function ownerLoaded(t, owner) {
+  return new Promise((resolve, reject) => {
+    owner.addEventListener("load", resolve, { once: true });
+    t.step_timeout(() => reject(new Error("The owner element load event did not fire.")), 3000);
+  });
+}
+
+// Appends an element whose load event handler re-opens its content document, the first time only
+// unless `state.shouldReopen` stays true. Re-opens are bounded so that a failing implementation
+// does not loop forever.
+async function appendOwnerThatOpensItsDocumentFromLoadHandler(t, id, { tagName = "iframe", src, method, delayed, writeTwice = false } = {}) {
+  const owner = document.createElement(tagName);
+  t.add_cleanup(() => owner.remove());
+  if (src)
+    owner[tagName === "object" ? "data" : "src"] = src;
+  const state = { owner, loadCount: 0, shouldReopen: true };
+  owner.addEventListener("load", () => {
+    if (++state.loadCount > 5 || !state.shouldReopen)
+      return;
+    const doc = owner.contentDocument;
+    if (writeTwice)
+      writeDocument(doc, `${id}-first`, { method, delayed: false });
+    writeDocument(doc, id, { method, delayed });
+  });
+  const completed = writtenDocumentCompleted(t, id);
+  document.body.append(owner);
+  await completed;
+  return state;
+}
+
+function assertMuted(state, id) {
+  assert_equals(state.loadCount, 1, "the owner element load event should not fire again for the written document");
+  assert_array_equals(recordedEvents[id], ["complete"], "the written document should not get load or pageshow events");
+}
+
+promise_test(async t => {
+  const id = "initial-about-blank";
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, id);
+  assertMuted(state, id);
+}, "document.open() from the iframe load event handler of the initial about:blank document mutes the load events of the written document");
+
+promise_test(async t => {
+  const id = "navigated";
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, id, { src: "/common/blank.html" });
+  assertMuted(state, id);
+}, "document.open() from the iframe load event handler of a navigated document mutes the load events of the written document");
+
+promise_test(async t => {
+  const id = "synchronous";
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, id, { delayed: false });
+  // The written document is complete before the original document's pageshow event is fired, so
+  // its listeners observe that event. Only check that its own load events are muted.
+  assert_equals(state.loadCount, 1, "the owner element load event should not fire again for the written document");
+  assert_false(recordedEvents[id].includes("load"), "the written document should not get a load event");
+}, "document.open() from the iframe load event handler mutes the load events of a written document that completes in document.close()");
+
+promise_test(async t => {
+  const id = "implicit-open-write";
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, id, { src: "/common/blank.html", method: "write" });
+  assertMuted(state, id);
+}, "document.write() from the iframe load event handler mutes the load events of the written document");
+
+promise_test(async t => {
+  const id = "implicit-open-writeln";
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, id, { src: "/common/blank.html", method: "writeln" });
+  assertMuted(state, id);
+}, "document.writeln() from the iframe load event handler mutes the load events of the written document");
+
+promise_test(async t => {
+  const id = "opened-twice";
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, id, { writeTwice: true });
+  assertMuted(state, id);
+}, "document.open() called twice from the iframe load event handler mutes the load events of the last written document");
+
+promise_test(async t => {
+  const id = "object";
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, id, { tagName: "object", src: "/common/blank.html" });
+  assertMuted(state, id);
+}, "document.open() from the object load event handler mutes the load events of the written document");
+
+promise_test(async t => {
+  const id = "child-window-load";
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  let loadCount = 0;
+  iframe.addEventListener("load", () => ++loadCount);
+  iframe.srcdoc = `<script>addEventListener("load", () => parent.writeDocument(document, "${id}"));<\/script>`;
+  const completed = writtenDocumentCompleted(t, id);
+  document.body.append(iframe);
+  await completed;
+  assertMuted({ loadCount }, id);
+}, "document.open() from the child window load event handler mutes the load events of the written document");
+
+// The spec's "iframe load in progress" flag is only set while the iframe load event is fired, which
+// happens after the pageshow event.
+promise_test(async t => {
+  const id = "child-window-pageshow";
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  let loadCount = 0;
+  iframe.addEventListener("load", () => ++loadCount);
+  iframe.srcdoc = `<script>addEventListener("pageshow", () => parent.writeDocument(document, "${id}"));<\/script>`;
+  const completed = writtenDocumentCompleted(t, id);
+  document.body.append(iframe);
+  await completed;
+  assert_equals(loadCount, 2, "the owner element load event should fire for the written document");
+  assert_true(recordedEvents[id].includes("load"), "the written document should get a load event");
+}, "document.open() from the child window pageshow event handler does not mute the load events of the written document");
+
+promise_test(async t => {
+  const id = "not-muted";
+  const iframe = document.createElement("iframe");
+  t.add_cleanup(() => iframe.remove());
+  await new Promise(resolve => {
+    iframe.addEventListener("load", resolve, { once: true });
+    document.body.append(iframe);
+  });
+  const loaded = ownerLoaded(t, iframe);
+  const completed = writtenDocumentCompleted(t, id);
+  writeDocument(iframe.contentDocument, id);
+  await Promise.all([loaded, completed]);
+  assert_true(recordedEvents[id].includes("load"), "the written document should get a load event");
+}, "document.open() outside of the iframe load event does not mute the load events");
+
+// The spec never unsets the "mute iframe load" flag, but browsers only mute the load events of the
+// document written during the load event: https://github.com/whatwg/html/issues/4292
+promise_test(async t => {
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, "muted-then-reopened");
+  assert_equals(state.loadCount, 1);
+  state.shouldReopen = false;
+  const id = "reopened";
+  const loaded = ownerLoaded(t, state.owner);
+  const completed = writtenDocumentCompleted(t, id);
+  writeDocument(state.owner.contentDocument, id);
+  await Promise.all([loaded, completed]);
+  assert_equals(state.loadCount, 2);
+  assert_true(recordedEvents[id].includes("load"), "the written document should get a load event");
+}, "document.open() outside of the iframe load event, after a muted one, does not mute the load events");
+
+promise_test(async t => {
+  const state = await appendOwnerThatOpensItsDocumentFromLoadHandler(t, "muted-then-navigated");
+  assert_equals(state.loadCount, 1);
+  state.shouldReopen = false;
+  const loaded = ownerLoaded(t, state.owner);
+  state.owner.src = "/common/blank.html";
+  await loaded;
+  assert_equals(state.loadCount, 2);
+  assert_equals(state.owner.contentDocument.URL, new URL("/common/blank.html", location.href).href);
+}, "A navigation after the load events were muted creates a new document whose load event is not muted");
+</script>
+</body>
+</html>
