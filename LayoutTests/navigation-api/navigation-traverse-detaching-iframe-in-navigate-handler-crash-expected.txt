@@ -1,0 +1,6 @@
+This test passes if it does not crash.
+
+navigate handler ran: true
+iframe1 detached: true
+iframe2 traversed after detached iframe1: true
+
