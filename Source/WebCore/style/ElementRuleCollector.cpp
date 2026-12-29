@@ -49,6 +49,7 @@
 #include "SelectorCompiler.h"
 #include "SelectorMatchingState.h"
 #include "ShadowRoot.h"
+#include "StyleDocumentScope.h"
 #include "StyleProperties.h"
 #include "StyleResolver.h"
 #include "StyleRuleImport.h"
@@ -543,9 +544,15 @@ void ElementRuleCollector::matchUserRules()
     sortAndTransferMatchedRules(DeclarationOrigin::User);
 }
 
+static bool documentHasQuirkStyle(Document& document)
+{
+    return !!protect(document.styleScope())->resolver().ruleSets().quirkStyle();
+}
+
 void ElementRuleCollector::matchQuirkRules()
 {
-    if (!m_quirkStyle)
+    // User agent shadow trees have no quirk rules of their own, but their parts match the quirk rules of the host's scope.
+    if (!m_quirkStyle && !(element().isInUserAgentShadowTree() && documentHasQuirkStyle(element().document())))
         return;
 
     clearMatchedRules();

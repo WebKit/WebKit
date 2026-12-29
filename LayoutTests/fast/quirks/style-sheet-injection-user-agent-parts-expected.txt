@@ -1,0 +1,17 @@
+Tests that quirk style sheets style user agent parts, and only through rules written for those parts.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS getComputedStyle(pageElement).color is "rgb(0, 0, 255)"
+PASS getComputedStyle(sliderThumb).color is "rgb(0, 128, 0)"
+PASS getComputedStyle(textField, '::placeholder').color is "rgb(0, 128, 0)"
+PASS getComputedStyle(textFieldInShadowTree, '::placeholder').color is "rgb(0, 128, 0)"
+PASS getComputedStyle(sliderTrack).color is getComputedStyle(slider).color
+PASS getComputedStyle(renamedTextField, '::placeholder').color is "rgb(0, 128, 0)"
+PASS getComputedStyle(sliderThumb).color is "rgb(255, 0, 0)"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+
