@@ -153,6 +153,9 @@ public:
     void sizeDidChange(WebCore::LayoutSize) final;
     void configureGraphicsLayer(WebCore::GraphicsLayer&, WebCore::ModelPlayerGraphicsLayerConfiguration&&) final;
     void setEntityTransform(WebCore::NodeIdentifier, WebCore::TransformationMatrix) final;
+#if ENABLE(SPATIAL_PORTAL)
+    void setModelHidden(WebCore::NodeIdentifier, bool hidden);
+#endif
     void enterFullscreen() final;
     bool supportsMouseInteraction() final;
     bool supportsDragging() final;
@@ -245,6 +248,9 @@ private:
         // before the entity exists, and has to be recomposed whenever the container's scale changes.
         simd_float4x4 childTransform { matrix_identity_float4x4 };
 
+        // Kept for the same reason. A hidden model's entity is disabled, so it is not drawn and takes no hit events.
+        bool isHidden { false };
+
         std::optional<WebCore::NodeIdentifier> anchorNode;
         String anchorPlacement;
         RetainPtr<WKRKEntity> anchorPlacementEntity;
@@ -326,6 +332,9 @@ private:
     simd_float3 reportingModelScale() const;
     void clearReportingModelIfNeeded(WebCore::NodeIdentifier);
     TrackedModel& ensureTrackedModel(WebCore::NodeIdentifier) LIFETIME_BOUND;
+#if ENABLE(SPATIAL_PORTAL)
+    void applyModelHidden(TrackedModel&);
+#endif
     TrackedModel* trackedModel(WebCore::NodeIdentifier);
     const TrackedModel* trackedModel(WebCore::NodeIdentifier) const;
     TrackedModelMap::iterator findTrackedModelForLoader(const WebCore::REModelLoader&);

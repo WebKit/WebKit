@@ -134,6 +134,9 @@ private:
     std::optional<WebCore::FloatPoint3D> boundingBoxExtents(WebCore::NodeIdentifier) const final;
     std::optional<WebCore::TransformationMatrix> entityTransform(WebCore::NodeIdentifier) const final;
     void setEntityTransform(WebCore::NodeIdentifier, WebCore::TransformationMatrix) final;
+#if ENABLE(SPATIAL_PORTAL)
+    void setModelHidden(WebCore::NodeIdentifier, bool hidden) final;
+#endif
     bool supportsTransform(WebCore::TransformationMatrix) final;
     void enterFullscreen() final;
     void getCamera(CompletionHandler<void(std::optional<WebCore::HTMLModelElementCamera>&&)>&&) final;
