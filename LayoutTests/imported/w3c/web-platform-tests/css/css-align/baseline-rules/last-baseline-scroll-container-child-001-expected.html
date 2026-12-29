@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<title>Reference for last baseline of a block container whose last child is a scroll container</title>
+<style>
+body { margin: 0; font: 16px/20px sans-serif; }
+.case { block-size: 80px; }
+.line { inline-size: 400px; line-height: 20px; }
+.vertical { writing-mode: vertical-lr; inline-size: 300px; }
+.container { display: inline-block; vertical-align: top; }
+.scroller { overflow: hidden; block-size: 40px; inline-size: 100px; background: lightgray; }
+.scroller.auto { overflow: auto; }
+.content { block-size: 200px; }
+.marker { display: inline-block; vertical-align: top; margin-block-start: 50px; inline-size: 10px; block-size: 10px; background: green; }
+.vertical .container, .vertical .marker { vertical-align: bottom; }
+.vertical .marker { margin-block-start: 55px; }
+</style>
+
+<div class="case"><div class="line"><div class="container"><div>A</div><div class="scroller"><div class="content"></div></div></div><span class="marker"></span></div></div>
+<div class="case"><div class="line"><div class="container"><div>A</div><div class="scroller" id="scrolledScroller"><div class="content"></div></div></div><span class="marker"></span></div></div>
+<div class="case"><div class="line"><div class="container"><div>A</div><div class="scroller auto"><div class="content"></div></div></div><span class="marker"></span></div></div>
+<div class="case"><div class="line vertical"><div class="container"><div>A</div><div class="scroller" id="verticalScroller"><div class="content"></div></div></div><span class="marker"></span></div></div>
+
+<script>
+scrolledScroller.scrollTop = 50;
+verticalScroller.scrollLeft = 50;
+</script>

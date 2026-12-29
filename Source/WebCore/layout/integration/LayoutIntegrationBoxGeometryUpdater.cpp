@@ -253,20 +253,8 @@ static bool shouldUseMarginBoxAsBaseline(const RenderBox& renderBox)
         // CSS2.1 states that the baseline of an inline block is the baseline of the last line box in
         // the normal flow. We make an exception for marquees, since their baselines are meaningless
         // (the content inside them moves). This matches WinIE as well, which just bottom-aligns them.
-        // We also give up on finding a baseline if we have a vertical scrollbar, or if we are scrolled
-        // vertically (e.g., an overflow:hidden block that has had scrollTop moved).
-        CheckedPtr scrollableArea = blockFlow->layer() ? blockFlow->layer()->scrollableArea() : nullptr;
-        if (scrollableArea) {
-            if (scrollableArea->marquee())
-                return true;
-
-            if (!usesLegacyScrollContainerBaseline(*blockFlow))
-                return false;
-
-            if (blockFlow->containingBlock()->writingMode().isHorizontal())
-                return scrollableArea->verticalScrollbar() || scrollableArea->scrollOffset().y();
-            return scrollableArea->horizontalScrollbar() || scrollableArea->scrollOffset().x();
-        }
+        if (CheckedPtr scrollableArea = blockFlow->layer() ? blockFlow->layer()->scrollableArea() : nullptr; scrollableArea && scrollableArea->marquee())
+            return true;
     }
     return false;
 }
@@ -289,13 +277,11 @@ static std::optional<LayoutUnit> lastInflowBoxBaseline(const RenderBlock& blockC
             if (is<RenderMultiColumnSet>(inflowChildBox))
                 return true;
 
-            if (CheckedPtr scrollableArea = inflowChildBox.layer() ? inflowChildBox.layer()->scrollableArea() : nullptr) {
-                if (scrollableArea->marquee())
-                    return false;
-
-                auto isScrollable = blockContainer.writingMode().isHorizontal() ? (scrollableArea->verticalScrollbar() || scrollableArea->scrollOffset().y()) : (scrollableArea->horizontalScrollbar() || scrollableArea->scrollOffset().x());
-                return !isScrollable;
-            }
+            // "For the purposes of finding the baselines of a box, it and all its in-flow descendants that are
+            // block-axis scroll containers must be considered as if scrolled to their initial scroll position."
+            // https://drafts.csswg.org/css-align-3/#baseline-export
+            if (CheckedPtr scrollableArea = inflowChildBox.layer() ? inflowChildBox.layer()->scrollableArea() : nullptr)
+                return !scrollableArea->marquee();
             if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(inflowChildBox)) {
                 auto hasValidBaseline = !blockFlow->childrenInline() || blockFlow->hasContentfulInlineOrBlockLine() || blockFlow->hasLineIfEmpty();
                 return hasValidBaseline;
