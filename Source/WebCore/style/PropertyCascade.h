@@ -52,6 +52,7 @@ public:
         AfterAnimation = 1 << 3,
         StartingStyle = 1 << 4,
         NonCacheable = 1 << 5,
+        Substitution = 1 << 6,
     };
 
     enum class Origin : uint8_t {

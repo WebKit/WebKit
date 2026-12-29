@@ -608,7 +608,7 @@ void Builder::applyCustomProperty(const AtomString& name, CustomPropertyOrKeywor
             }
 
             if (valueType == ApplyValueType::Inherit && !isInheritedCustomProperty(registeredCustomProperty))
-                m_state->setHasExplicitlyInheritedProperties();
+                m_state->setHasExplicitlyInheritedCustomProperties();
 
             switch (valueType) {
             case ApplyValueType::Initial:

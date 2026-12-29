@@ -302,6 +302,26 @@ static bool explicitlyInheritsFromParent(const CSSValue& value)
     );
 }
 
+// A substitution may read a custom property that is itself re-applied because it explicitly inherits
+// from the parent.
+static bool containsSubstitution(const CSSValue& value)
+{
+    return switchOnType(value,
+        [](const CSSShorthandSubstitutionValue&) {
+            return true;
+        },
+        [](const CSSSubstitutionValue&) {
+            return true;
+        },
+        [](const CSSCustomPropertyValue& customPropertyValue) {
+            return customPropertyValue.isVariableReference();
+        },
+        [](const CSSValue&) {
+            return false;
+        }
+    );
+}
+
 bool PropertyCascade::addMatch(const MatchedProperties& matchedProperties, Origin origin, IsImportant important)
 {
     auto includePropertiesForRollback = [&] {
@@ -377,6 +397,10 @@ bool PropertyCascade::addMatch(const MatchedProperties& matchedProperties, Origi
             if (m_includedProperties.types.contains(PropertyType::ExplicitlyInherited)) {
                 RefPtr value = current.value();
                 if (explicitlyInheritsFromParent(*value))
+                    return true;
+            }
+            if (m_includedProperties.types.contains(PropertyType::Substitution)) {
+                if (containsSubstitution(*protect(current.value())))
                     return true;
             }
             if (m_includedProperties.types.contains(PropertyType::NonInherited) && !currentIsInherited)

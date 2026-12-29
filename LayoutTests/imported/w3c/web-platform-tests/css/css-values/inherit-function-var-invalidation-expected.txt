@@ -1,0 +1,5 @@
+
+PASS var() of an unregistered custom property defined with inherit() tracks the parent
+PASS var() of a non-inherited registered custom property defined with inherit() tracks the parent
+PASS var() of a custom property whose inherit() falls back to var() tracks the parent
+

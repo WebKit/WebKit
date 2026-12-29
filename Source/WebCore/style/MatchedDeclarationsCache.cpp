@@ -130,6 +130,10 @@ bool MatchedDeclarationsCache::Entry::isUsableAfterHighPriorityProperties(const 
     if (style.usedZoom() != renderStyle->usedZoom())
         return false;
 
+    // Logical properties copied from the entry were mapped using its writing mode.
+    if (style.writingMode() != renderStyle->writingMode())
+        return false;
+
 #if ENABLE(DARK_MODE_CSS)
     if (style.colorScheme() != renderStyle->colorScheme())
         return false;

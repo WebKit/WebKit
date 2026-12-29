@@ -203,6 +203,7 @@ public:
 
     void setHasExplicitlyInheritedProperties() { m_elementResolutionFlags.add(ElementResolutionFlag::HasExplicitlyInheritedProperties); }
     bool hasExplicitlyInheritedProperties() const { return m_elementResolutionFlags.contains(ElementResolutionFlag::HasExplicitlyInheritedProperties); }
+    void setHasExplicitlyInheritedCustomProperties() { m_elementResolutionFlags.add({ ElementResolutionFlag::HasExplicitlyInheritedProperties, ElementResolutionFlag::HasExplicitlyInheritedCustomProperties }); }
 
     void setDisallowsFastPathInheritance() { m_elementResolutionFlags.add(ElementResolutionFlag::DisallowsFastPathInheritance); }
     OptionSet<ElementResolutionFlag> elementResolutionFlags() const { return m_elementResolutionFlags; }

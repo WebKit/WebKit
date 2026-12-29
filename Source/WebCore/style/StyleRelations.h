@@ -73,6 +73,7 @@ enum class ElementResolutionFlag : uint8_t {
     UsesViewportUnits = 1 << 0,
     HasExplicitlyInheritedProperties = 1 << 1,
     DisallowsFastPathInheritance = 1 << 2,
+    HasExplicitlyInheritedCustomProperties = 1 << 3,
 };
 
 void commitRelations(std::unique_ptr<Relations>);

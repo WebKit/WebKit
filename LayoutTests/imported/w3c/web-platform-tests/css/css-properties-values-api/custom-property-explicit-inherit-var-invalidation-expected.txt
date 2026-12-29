@@ -1,0 +1,13 @@
+
+PASS var() in a longhand tracks an explicitly inherited non-inherited custom property
+PASS var() in a shorthand tracks an explicitly inherited non-inherited custom property
+PASS var() in an unregistered custom property tracks an explicitly inherited non-inherited custom property
+PASS var() in a non-inherited registered custom property tracks an explicitly inherited non-inherited custom property
+PASS var() in an inherited property tracks an explicitly inherited non-inherited custom property
+PASS var() in an inherited property, read from a child tracks an explicitly inherited non-inherited custom property
+PASS var() in a declaration whose custom property reverts to inherit tracks an explicitly inherited non-inherited custom property
+PASS var() in a rule shared by nested elements, read from the middle one tracks an explicitly inherited non-inherited custom property
+PASS var() in a rule shared by nested elements, read from the innermost one tracks an explicitly inherited non-inherited custom property
+PASS var() in a pseudo-element tracks an explicitly inherited non-inherited custom property
+PASS Logical properties follow a writing-mode substituted from an explicitly inherited custom property
+

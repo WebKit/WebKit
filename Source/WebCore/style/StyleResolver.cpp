@@ -821,8 +821,11 @@ void Resolver::applyMatchedProperties(State& state, const MatchResult& matchResu
 
         if (!inheritedEqual)
             includedProperties.types.add(PropertyCascade::PropertyType::Inherited);
-        if (!explicitlyInheritedEqual)
+        if (!explicitlyInheritedEqual) {
             includedProperties.types.add(PropertyCascade::PropertyType::ExplicitlyInherited);
+            if (cacheEntry.elementResolutionFlags.contains(ElementResolutionFlag::HasExplicitlyInheritedCustomProperties))
+                includedProperties.types.add(PropertyCascade::PropertyType::Substitution);
+        }
         if (!matchResult.nonCacheablePropertyIds.isEmpty())
             includedProperties.types.add(PropertyCascade::PropertyType::NonCacheable);
 
