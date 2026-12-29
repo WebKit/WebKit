@@ -224,6 +224,8 @@ public:
 
 #if ENABLE(SPATIAL_PORTAL)
     bool isInsidePortal() const;
+    bool isHiddenInsidePortal() const;
+    static bool styleHidesModelInsidePortal(const Style::ComputedStyle&);
     void displayInsidePortalMayHaveChanged();
     void updateEntityTransformFromCSS();
     void updateAnchorFromCSS();

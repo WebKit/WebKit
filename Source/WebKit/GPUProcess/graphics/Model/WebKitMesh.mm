@@ -1197,6 +1197,16 @@ void WebMesh::setTransform(WebCore::NodeIdentifier nodeIdentifier, const simd_fl
 #endif
 }
 
+void WebMesh::setHidden(WebCore::NodeIdentifier nodeIdentifier, bool hidden)
+{
+#if ENABLE(GPU_PROCESS_MODEL)
+    [m_receiver setHidden:hidden forNode:nodeIdentifier.toUInt64()];
+#else
+    UNUSED_PARAM(nodeIdentifier);
+    UNUSED_PARAM(hidden);
+#endif
+}
+
 void WebMesh::setFOV(float fovY)
 {
 #if ENABLE(GPU_PROCESS_MODEL)

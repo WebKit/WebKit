@@ -1,0 +1,15 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<body>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script src="resources/hidden-model-reftest.js"></script>
+<script>
+buildPortal(modelMarkup("model"));
+snapshotOnceModelsRender(async () => {
+    document.getElementById("model").hidden = true;
+    await settle();
+});
+</script>
+</body>
+</html>

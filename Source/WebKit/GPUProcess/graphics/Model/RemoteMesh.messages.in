@@ -40,6 +40,7 @@ messages -> RemoteMesh Stream {
     void UpdateTransform(struct WebModel::Float4x4 transform)
 #if ENABLE(SPATIAL_PORTAL)
     void UpdatePortalChildTransform(WebCore::NodeIdentifier nodeIdentifier, struct WebModel::Float4x4 transform)
+    void SetModelHidden(WebCore::NodeIdentifier nodeIdentifier, bool hidden)
     void SetPortalContentSources(struct Vector<WebModel::PortalContentSource> sources) -> (bool success)
     void SetSelectedPortalContentTextures(struct Vector<WebModel::TypedResourceId> textureIdentifiers) -> (bool success)
     void UpdateSelectionOcclusionMaskBuffers(unsigned width, unsigned height) -> (Vector<MachSendRight> maskBuffers) NotStreamEncodableReply

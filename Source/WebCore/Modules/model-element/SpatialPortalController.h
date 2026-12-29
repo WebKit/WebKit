@@ -111,6 +111,9 @@ public:
     Element* portalElement() const { return m_portalElement.get(); }
     unsigned numberOfHostedModels() const { return m_hostedModels.size(); }
     bool childIsLoaded(NodeIdentifier) const;
+    WEBCORE_EXPORT bool childIsHidden(NodeIdentifier) const;
+    WEBCORE_EXPORT unsigned childLoadCount(NodeIdentifier) const;
+    WEBCORE_EXPORT std::optional<TransformationMatrix> fittedPortalTransformForTesting() const;
     ModelPlayer* playerForChild(NodeIdentifier) const;
     WEBCORE_EXPORT HTMLModelElement* anchorModelForChild(NodeIdentifier) const;
     WEBCORE_EXPORT HTMLModelElement* anchorModelForPromotedChild(NodeIdentifier) const;
@@ -180,6 +183,8 @@ private:
         std::optional<NodeIdentifier> anchorNode { };
         String anchorPlacement { };
         bool anchorWarningIssued { false };
+        bool isHidden { false };
+        unsigned loadCount { 0 };
     };
 
     struct AnchorResolution {
@@ -217,6 +222,8 @@ private:
     void loadChildModelIfReady(HTMLModelElement&);
     void deleteModelPlayer();
     void unloadChildModel(NodeIdentifier);
+    void pushChildHidden(NodeIdentifier, HostedModel&, bool hidden, bool force);
+    bool hasLoadedChildModel() const;
     void unloadAllChildModels();
     void saveChildState(NodeIdentifier, HostedModel&, bool onSuspend);
     HTMLModelElement* hostedModelElement(NodeIdentifier) const;

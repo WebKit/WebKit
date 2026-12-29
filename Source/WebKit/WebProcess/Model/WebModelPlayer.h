@@ -121,6 +121,7 @@ private:
         std::optional<WebCore::ModelPlayerAnimationState> animationStateToRestore;
 #if ENABLE(SPATIAL_PORTAL)
         std::optional<WebCore::TransformationMatrix> childTransform;
+        bool hidden { false };
         std::optional<WebCore::NodeIdentifier> anchorNode;
         String anchorPlacementName;
 #endif
@@ -175,6 +176,10 @@ private:
     std::optional<WebCore::TransformationMatrix> entityTransform(WebCore::NodeIdentifier) const final;
 #endif
     void setEntityTransform(WebCore::NodeIdentifier, WebCore::TransformationMatrix) final;
+#if ENABLE(SPATIAL_PORTAL)
+    void setModelHidden(WebCore::NodeIdentifier, bool hidden) final;
+    std::optional<WebCore::TransformationMatrix> fittedPortalTransformForTesting() const final;
+#endif
     bool supportsTransform(WebCore::TransformationMatrix) final;
     bool supportsMouseInteraction() final;
     void visibilityStateDidChange() final;
@@ -266,6 +271,7 @@ private:
     bool isAnchoredTo(const HostedModel&, WebCore::NodeIdentifier ancestorNode) const;
     WebCore::TransformationMatrix hostedModelStageTransform(WebCore::NodeIdentifier) const;
     void pushPortalChildTransform(WebCore::NodeIdentifier);
+    void pushModelHidden(WebCore::NodeIdentifier);
     void pushAnchoredPortalChildTransforms(WebCore::NodeIdentifier anchorNode);
     std::optional<WebCore::TransformationMatrix> promotedChildAnchorStageTransform(WebCore::NodeIdentifier anchorNode, const String& placement) const;
 #else

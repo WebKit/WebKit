@@ -1,0 +1,19 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true ] -->
+<html>
+<body>
+<script src="../../resources/ui-helper.js"></script>
+<script src="../resources/spatial-portal-utils.js"></script>
+<script src="resources/hidden-model-reftest.js"></script>
+<script>
+// Guards the restore: hiding a model and showing it again must leave both models drawn where they were.
+// It cannot detect a missing hiding on its own, since the models are always drawn without it; the mismatch and single-model tests do that.
+buildPortal(modelMarkup("visible", leftOffset) + modelMarkup("hidden", rightOffset));
+snapshotOnceModelsRender(async () => {
+    setStyle("hidden", "visibility", "hidden");
+    await settle();
+    setStyle("hidden", "visibility", "");
+    await settle();
+});
+</script>
+</body>
+</html>

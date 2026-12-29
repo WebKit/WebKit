@@ -1,0 +1,6 @@
+
+PASS visibility: hidden keeps the animation of a nested model running, and showing it does not restart it
+PASS Unlike visibility: hidden, display: none restarts the animation of a nested model
+PASS visibility: hidden keeps the bounds of a nested model in the portal's fit
+PASS Unlike visibility: hidden, display: none removes the bounds of a nested model from the portal's fit
+

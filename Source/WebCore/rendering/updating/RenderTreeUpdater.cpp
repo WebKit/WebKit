@@ -494,6 +494,15 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
 
     auto elementUpdateStyle = cloneIncludingPseudoElements(protect(*elementUpdate.style));
 
+#if ENABLE(SPATIAL_PORTAL)
+    // The stored style of a model inside a portal is cleared below, so whether it hid the model is read first.
+    bool modelWasHiddenInPortal = false;
+    if (RefPtr model = dynamicDowncast<HTMLModelElement>(element); model && model->isInsidePortal()) {
+        CheckedPtr previousStyle = element.renderOrDisplayContentsStyle();
+        modelWasHiddenInPortal = previousStyle && HTMLModelElement::styleHidesModelInsidePortal(*previousStyle);
+    }
+#endif
+
     bool shouldTearDownRenderers = [&]() {
         if (element.isInTopLayer() && elementUpdate.changes.contains(Style::Change::Inherited) && elementUpdate.style->isSkippedRootOrSkippedContent())
             return true;
@@ -544,6 +553,8 @@ void RenderTreeUpdater::updateElementRenderer(Element& element, const Style::Ele
 
     if (!hasDisplayContentsOrNone && modelInPortal && !element.renderer() && modelInPortal->isInsidePortal()) {
         element.storeDisplayContentsOrNoneStyle(Style::ComputedStyle::clonePtr(elementUpdateStyle));
+        if (modelWasHiddenInPortal != HTMLModelElement::styleHidesModelInsidePortal(elementUpdateStyle))
+            modelInPortal->displayInsidePortalMayHaveChanged();
 
         // Pushed from here rather than during style resolution, which clears the cached computed style before it runs.
         if (!elementUpdate.changes.isEmpty()) {
