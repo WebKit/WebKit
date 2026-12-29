@@ -350,11 +350,53 @@ void WebExtensionContext::actionSetEnabled(std::optional<WebExtensionWindowIdent
     completionHandler({ });
 }
 
+#if PLATFORM(MAC)
+static std::optional<WebExtensionClickButton> clickButton(NSEvent *event)
+{
+    // NSEvent only reports buttonNumber for other mouse buttons.
+    switch (event.type) {
+    case NSEventTypeLeftMouseDown:
+    case NSEventTypeLeftMouseUp:
+        return WebExtensionClickButton::Primary;
+    case NSEventTypeRightMouseDown:
+    case NSEventTypeRightMouseUp:
+        return WebExtensionClickButton::Secondary;
+    case NSEventTypeOtherMouseDown:
+    case NSEventTypeOtherMouseUp:
+        return event.buttonNumber == 2 ? std::optional(WebExtensionClickButton::Middle) : std::nullopt;
+    default:
+        return std::nullopt;
+    }
+}
+#endif
+
 void WebExtensionContext::fireActionClickedEventIfNeeded(WebExtensionTab* tab)
 {
+    // Only a mouse click reports modifiers and a button. Other triggers, such as a command, report none.
+    OptionSet<WebExtensionClickModifier> modifiers;
+    auto button = WebExtensionClickButton::Primary;
+
+#if PLATFORM(MAC)
+    if (NSEvent *event = NSApp.currentEvent; event) {
+        if (auto clickedButton = clickButton(event)) {
+            button = *clickedButton;
+
+            auto flags = OptionSet<WebExtension::ModifierFlags>::fromRaw(event.modifierFlags) & WebExtension::allModifierFlags();
+            if (flags.contains(WebExtension::ModifierFlags::Shift))
+                modifiers.add(WebExtensionClickModifier::Shift);
+            if (flags.contains(WebExtension::ModifierFlags::Option))
+                modifiers.add(WebExtensionClickModifier::Option);
+            if (flags.contains(WebExtension::ModifierFlags::Command))
+                modifiers.add(WebExtensionClickModifier::Command);
+            if (flags.contains(WebExtension::ModifierFlags::Control))
+                modifiers.add(WebExtensionClickModifier::Control);
+        }
+    }
+#endif
+
     constexpr auto type = WebExtensionEventListenerType::ActionOnClicked;
     wakeUpBackgroundContentIfNecessaryToFireEvents({ type }, [=, this, protectedThis = Ref { *this }, tab = RefPtr { tab }] {
-        sendToProcessesForEvent(type, Messages::WebExtensionContextProxy::DispatchActionClickedEvent(tab ? std::optional(tab->parameters()) : std::nullopt));
+        sendToProcessesForEvent(type, Messages::WebExtensionContextProxy::DispatchActionClickedEvent(tab ? std::optional(tab->parameters()) : std::nullopt, modifiers, button));
     });
 }
 

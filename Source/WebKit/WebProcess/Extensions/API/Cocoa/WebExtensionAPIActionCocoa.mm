@@ -717,16 +717,54 @@ WebExtensionAPIEvent& WebExtensionAPIAction::onClicked() LIFETIME_BOUND
     return *m_onClicked;
 }
 
-void WebExtensionContextProxy::dispatchActionClickedEvent(const std::optional<WebExtensionTabParameters>& tabParameters)
+// Matches the modifier names Firefox reports for a click. Control reports both Ctrl and MacCtrl.
+static NSArray *toWebAPI(OptionSet<WebExtensionClickModifier> modifiers)
+{
+    auto *result = [NSMutableArray array];
+
+    if (modifiers.contains(WebExtensionClickModifier::Shift))
+        [result addObject:@"Shift"];
+
+    if (modifiers.contains(WebExtensionClickModifier::Option))
+        [result addObject:@"Alt"];
+
+    if (modifiers.contains(WebExtensionClickModifier::Command))
+        [result addObject:@"Command"];
+
+    if (modifiers.contains(WebExtensionClickModifier::Control))
+        [result addObjectsFromArray:@[ @"Ctrl", @"MacCtrl" ]];
+
+    return result;
+}
+
+static NSInteger toWebAPI(WebExtensionClickButton button)
+{
+    switch (button) {
+    case WebExtensionClickButton::Primary:
+        return 0;
+
+    case WebExtensionClickButton::Middle:
+        return 1;
+
+    case WebExtensionClickButton::Secondary:
+        return 2;
+    }
+
+    ASSERT_NOT_REACHED();
+    return 0;
+}
+
+void WebExtensionContextProxy::dispatchActionClickedEvent(const std::optional<WebExtensionTabParameters>& tabParameters, OptionSet<WebExtensionClickModifier> modifiers, WebExtensionClickButton button)
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/action/onClicked
 
     auto *tab = tabParameters ? toWebAPI(tabParameters.value()) : nil;
+    auto *clickData = @{ @"modifiers": toWebAPI(modifiers), @"button": @(toWebAPI(button)) };
 
     enumerateFramesAndNamespaceObjects([&](auto& frame, auto& namespaceObject) {
         RefPtr coreFrame = frame.coreLocalFrame();
         WebCore::UserGestureIndicator gestureIndicator(WebCore::IsProcessingUserGesture::Yes, protect(coreFrame ? coreFrame->document() : nullptr));
-        protect(protect(namespaceObject.action())->onClicked())->invokeListenersWithArgument(tab);
+        protect(protect(namespaceObject.action())->onClicked())->invokeListenersWithArgument(tab, clickData);
     });
 }
 

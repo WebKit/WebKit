@@ -27,7 +27,7 @@
 
 namespace WebKit {
 
-void WebExtensionContextProxy::dispatchActionClickedEvent(const std::optional<WebExtensionTabParameters>&)
+void WebExtensionContextProxy::dispatchActionClickedEvent(const std::optional<WebExtensionTabParameters>&, OptionSet<WebExtensionClickModifier>, WebExtensionClickButton)
 {
     notImplemented();
 }

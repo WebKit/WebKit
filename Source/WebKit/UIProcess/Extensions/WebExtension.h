@@ -56,6 +56,19 @@ OBJC_CLASS WKWebExtension;
 
 namespace WebKit {
 
+enum class WebExtensionClickModifier : uint8_t {
+    Shift   = 1 << 0,
+    Option  = 1 << 1,
+    Command = 1 << 2,
+    Control = 1 << 3
+};
+
+enum class WebExtensionClickButton : uint8_t {
+    Primary,
+    Secondary,
+    Middle
+};
+
 class WebExtension : public API::ObjectImpl<API::Object::Type::WebExtension>, public CanMakeWeakPtr<WebExtension> {
     WTF_MAKE_NONCOPYABLE(WebExtension);
 
