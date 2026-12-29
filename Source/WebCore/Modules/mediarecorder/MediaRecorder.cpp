@@ -44,7 +44,9 @@
 #include <wtf/TZoneMallocInlines.h>
 
 #if PLATFORM(COCOA) && USE(AVFOUNDATION)
+#include "DocumentQuirks.h"
 #include "MediaRecorderPrivateAVFImpl.h"
+#include "Settings.h"
 #endif
 
 #if USE(GSTREAMER)
@@ -57,6 +59,27 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaRecorder);
 
 MediaRecorder::CreatorFunction MediaRecorder::m_customCreator = nullptr;
 
+#if PLATFORM(COCOA)
+static MediaRecorderPrivateAVFImpl::EnabledFormats enabledFormats(Document& document)
+{
+    MediaRecorderPrivateAVFImpl::EnabledFormats formats;
+    Ref settings = document.settings();
+#if ENABLE(AV1) && ENABLE(WEB_RTC)
+    formats.av1 = settings->webCodecsAV1Enabled();
+#endif
+#if ENABLE(WEB_RTC)
+    formats.h265 = settings->webRTCH265CodecEnabled();
+#endif
+#if ENABLE(MEDIA_RECORDER_WEBM)
+    formats.webM = settings->mediaRecorderEnabledWebM();
+    formats.vp9Profile0 = settings->webRTCVP9Profile0CodecEnabled();
+    formats.vp9Profile2 = settings->webRTCVP9Profile2CodecEnabled();
+    formats.limitedMatroska = settings->limitedMatroskaSupportEnabled() || document.quirks().needsLimitedMatroskaSupport();
+#endif
+    return formats;
+}
+#endif
+
 bool MediaRecorder::isTypeSupported(Document& document, const String& value)
 {
 #if PLATFORM(COCOA) || USE(GSTREAMER)
@@ -67,7 +90,7 @@ bool MediaRecorder::isTypeSupported(Document& document, const String& value)
     if (!mimeType)
         return false;
 #if PLATFORM(COCOA)
-    return MediaRecorderPrivateAVFImpl::isTypeSupported(document, *mimeType);
+    return MediaRecorderPrivateAVFImpl::isTypeSupported(*mimeType, enabledFormats(document));
 #elif USE(GSTREAMER)
     UNUSED_PARAM(document);
     return MediaRecorderPrivateGStreamer::isTypeSupported(*mimeType);

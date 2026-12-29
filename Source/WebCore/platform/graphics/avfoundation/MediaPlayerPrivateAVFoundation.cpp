@@ -38,7 +38,6 @@
 #include "PlatformLayer.h"
 #include "PlatformTimeRanges.h"
 #include "ScriptDisallowedScope.h"
-#include "Settings.h"
 #include <CoreMedia/CoreMedia.h>
 #include <JavaScriptCore/DataView.h>
 #include <JavaScriptCore/HeapInlines.h>

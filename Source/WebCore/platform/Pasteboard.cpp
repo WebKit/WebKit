@@ -29,7 +29,6 @@
 #include "CommonAtomStrings.h"
 #include "PasteboardStrategy.h"
 #include "PlatformStrategies.h"
-#include "Settings.h"
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/StringHash.h>
 

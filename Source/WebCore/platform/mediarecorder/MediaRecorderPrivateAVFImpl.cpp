@@ -31,13 +31,11 @@
 #include "AudioStreamDescription.h"
 #include "CAAudioStreamDescription.h"
 #include "CVUtilities.h"
-#include "DocumentQuirks.h"
 #include "Logging.h"
 #include "MIMEType.h"
 #include "MediaRecorderPrivateEncoder.h"
 #include "MediaStreamPrivate.h"
 #include "RealtimeIncomingVideoSourceCocoa.h"
-#include "Settings.h"
 #include "SharedBuffer.h"
 #include "VideoFrameCV.h"
 #include "WebAudioBufferList.h"
@@ -50,7 +48,7 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(MediaRecorderPrivateAVFImpl);
 
-bool MediaRecorderPrivateAVFImpl::isTypeSupported(Document& document, const MIMEType& mimeType)
+bool MediaRecorderPrivateAVFImpl::isTypeSupported(const MIMEType& mimeType, const EnabledFormats& enabledFormats)
 {
     auto& containerType = mimeType.essence();
     if (containerType == "audio/mp4"_s || containerType == "video/mp4"_s) {
@@ -58,10 +56,10 @@ bool MediaRecorderPrivateAVFImpl::isTypeSupported(Document& document, const MIME
             // FIXME: We should further validate parameters.
             if (!startsWithLettersIgnoringASCIICase(codec, "avc1"_s)
 #if ENABLE(AV1) && ENABLE(WEB_RTC)
-                && !(codec.startsWith("av01."_s) && document.settings().webCodecsAV1Enabled())
+                && !(codec.startsWith("av01."_s) && enabledFormats.av1)
 #endif
 #if ENABLE(WEB_RTC)
-                && !((codec.startsWith("hev1."_s) || codec.startsWith("hvc1."_s)) && document.settings().webRTCH265CodecEnabled())
+                && !((codec.startsWith("hev1."_s) || codec.startsWith("hvc1."_s)) && enabledFormats.h265)
 #endif
 #if HAVE(AVASSETWRITER_WITH_OPUS_SUPPORTED)
                 && codec != "opus"_s
@@ -73,7 +71,7 @@ bool MediaRecorderPrivateAVFImpl::isTypeSupported(Document& document, const MIME
         return true;
     }
 #if ENABLE(MEDIA_RECORDER_WEBM)
-    if (!document.settings().mediaRecorderEnabledWebM())
+    if (!enabledFormats.webM)
         return false;
     if (containerType != "audio/webm"_s && containerType != "video/webm"_s)
         return false;
@@ -86,12 +84,12 @@ bool MediaRecorderPrivateAVFImpl::isTypeSupported(Document& document, const MIME
         bool isH264 = codec.startsWith("avc1"_s);
         bool isOpus = codec == "opus"_s;
         bool isPCM = codec == "pcm"_s;
-        if (!(isVP90 && document.settings().webRTCVP9Profile0CodecEnabled()) && !(isVP92 && document.settings().webRTCVP9Profile2CodecEnabled()) && !isVP8 && !isOpus && !((isH264 || isPCM) && (document.settings().limitedMatroskaSupportEnabled() || document.quirks().needsLimitedMatroskaSupport())))
+        if (!(isVP90 && enabledFormats.vp9Profile0) && !(isVP92 && enabledFormats.vp9Profile2) && !isVP8 && !isOpus && !((isH264 || isPCM) && enabledFormats.limitedMatroska))
             return false;
     }
     return true;
 #else
-    UNUSED_PARAM(document);
+    UNUSED_PARAM(enabledFormats);
     return false;
 #endif
 }

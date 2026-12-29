@@ -37,7 +37,6 @@ typedef const struct opaqueCMFormatDescription* CMFormatDescriptionRef;
 
 namespace WebCore {
 
-class Document;
 class MIMEType;
 class MediaStreamPrivate;
 class WebAudioBufferList;
@@ -50,7 +49,15 @@ public:
     static std::unique_ptr<MediaRecorderPrivateAVFImpl> create(MediaStreamPrivate&, const MediaRecorderPrivateOptions&);
     ~MediaRecorderPrivateAVFImpl();
 
-    static bool isTypeSupported(Document&, const MIMEType&);
+    struct EnabledFormats {
+        bool av1 { false };
+        bool h265 { false };
+        bool webM { false };
+        bool vp9Profile0 { false };
+        bool vp9Profile2 { false };
+        bool limitedMatroska { false };
+    };
+    static bool isTypeSupported(const MIMEType&, const EnabledFormats&);
 
 private:
     explicit MediaRecorderPrivateAVFImpl(Ref<MediaRecorderPrivateEncoder>&&);

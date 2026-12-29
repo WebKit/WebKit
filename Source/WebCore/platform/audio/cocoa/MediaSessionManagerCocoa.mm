@@ -38,7 +38,6 @@
 #import "Page.h"
 #import "PlatformMediaSession.h"
 #import "PlatformStrategies.h"
-#import "Settings.h"
 #import "SharedBuffer.h"
 #import "VP9UtilitiesCocoa.h"
 #import <pal/SessionID.h>
