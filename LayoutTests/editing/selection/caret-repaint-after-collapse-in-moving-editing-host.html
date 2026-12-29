@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+body {
+    margin: 0;
+    font: 15px/20px sans-serif;
+}
+#outer {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 20px;
+    box-sizing: border-box;
+}
+#editor {
+    border: 1px solid #ccc;
+    padding: 8px;
+    width: 380px;
+    outline: none;
+}
+#editor p {
+    margin: 0;
+}
+</style>
+</head>
+<body>
+<div id="outer"><div id="editor" contenteditable><p><br></p></div></div>
+<script>
+const editor = document.getElementById("editor");
+const paragraph = editor.querySelector("p");
+
+function nextRenderingUpdate()
+{
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+// Insert a line break before the trailing <br> and put the caret after it with
+// Selection.collapse(), the way ProseMirror handles Enter.
+function insertLineBreak()
+{
+    let trailing = paragraph.querySelector("br.trailing");
+    if (!trailing) {
+        trailing = document.createElement("br");
+        trailing.className = "trailing";
+        paragraph.append(trailing);
+    }
+    paragraph.insertBefore(document.createElement("br"), trailing);
+    getSelection().collapse(paragraph, paragraph.childNodes.length - 1);
+}
+
+function parseRepaintRects(text)
+{
+    return [...text.matchAll(/\(rect (-?[\d.]+) (-?[\d.]+) (-?[\d.]+) (-?[\d.]+)\)/g)].map(match => {
+        const [x, y, width, height] = match.slice(1).map(Number);
+        return { x, y, width, height };
+    });
+}
+
+promise_test(async () => {
+    assert_own_property(window, "internals", "This test requires window.internals");
+
+    editor.focus();
+    paragraph.replaceChildren(document.createTextNode("word"));
+    getSelection().collapse(paragraph.firstChild, 4);
+    await nextRenderingUpdate();
+
+    insertLineBreak();
+    await nextRenderingUpdate();
+    const caretBeforeMove = internals.absoluteCaretBounds();
+    const editorTopBeforeMove = editor.getBoundingClientRect().top;
+
+    internals.startTrackingRepaints();
+    insertLineBreak();
+    await nextRenderingUpdate();
+    // The new caret position is canonically the same as the old one (before the trailing <br>), so the
+    // selection change does not update the caret. Recompute it now, as the caret blink timer would.
+    const caretAfterMove = internals.absoluteCaretBounds();
+    const repaintRects = parseRepaintRects(internals.repaintRectsAsText());
+    internals.stopTrackingRepaints();
+
+    const editorShift = editor.getBoundingClientRect().top - editorTopBeforeMove;
+    assert_less_than(editorShift, 0, "The editing host moves up when it grows");
+    assert_equals(caretAfterMove.y, caretBeforeMove.y, "The caret stays at the same absolute position");
+
+    // The previous caret was painted on the second line. After the editing host moved,
+    // that line sits where the previous caret rect lands in the new layout, so a caret-sized
+    // repaint must cover it. Line-sized and box-sized layout repaints are not enough on their own.
+    const oldCaretCenterX = caretBeforeMove.x + caretBeforeMove.width / 2;
+    const oldCaretCenterY = caretBeforeMove.y + editorShift + caretBeforeMove.height / 2;
+    const caretRepaint = repaintRects.find(rect => rect.width < 20
+        && rect.x <= oldCaretCenterX && oldCaretCenterX <= rect.x + rect.width
+        && rect.y <= oldCaretCenterY && oldCaretCenterY <= rect.y + rect.height);
+    assert_true(!!caretRepaint, "The previous caret rect is repainted; repaint rects: " + JSON.stringify(repaintRects));
+}, "Selection.collapse() repaints the previous caret when the editing host moves but the caret's absolute position does not");
+</script>
+</body>
+</html>

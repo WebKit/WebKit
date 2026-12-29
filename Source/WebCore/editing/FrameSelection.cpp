@@ -1955,7 +1955,7 @@ bool FrameSelection::recomputeCaretRect()
 
     m_absCaretBoundsDirty = false;
 
-    if (caretNode == m_previousCaretNode && oldAbsCaretBounds == m_absCaretBounds)
+    if (caretNode == m_previousCaretNode && oldRect == newRect && oldAbsCaretBounds == m_absCaretBounds)
         return false;
 
 #if ENABLE(TEXT_CARET)
