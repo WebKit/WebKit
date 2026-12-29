@@ -111,12 +111,14 @@ bool WebCookieJar::isEligibleForCache(WebFrame& frame, const URL& firstPartyForC
     if (!m_cache->isSupported())
         return false;
 
-    // For now, we only cache cookies for first-party content. Third-party cookie caching is a bit more complicated due to partitioning and storage access.
+    // Only cache cookies for first-party content. Third-party cookie caching is more complicated due to partitioning
+    // and storage access. Being a main frame is not sufficient: an about:blank popup opened by a cross-site iframe
+    // inherits the iframe's cookie URL but the opener's first party, so its cookie access is third-party.
     RegistrableDomain resourceDomain { resourceURL };
     if (resourceDomain.isEmpty())
         return false;
 
-    return frame.isMainFrame() || RegistrableDomain { firstPartyForCookies } == resourceDomain;
+    return RegistrableDomain { firstPartyForCookies } == resourceDomain;
 }
 
 static WebCore::ShouldRelaxThirdPartyCookieBlocking shouldRelaxThirdPartyCookieBlocking(const WebFrame* frame)
