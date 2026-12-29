@@ -51,13 +51,13 @@ void UserContentController::forEachUserScript(NOESCAPE const Function<void(DOMWr
 {
     const auto userScripts = WTF::map(m_userScripts, [](const auto& worldAndUserScriptVector) {
         return std::pair { Ref { worldAndUserScriptVector.key }, WTF::map(*worldAndUserScriptVector.value, [](const auto& userScript) {
-            return *userScript;
+            return makeUniqueRef<UserScript>(*userScript);
         }) };
     });
 
     for (const auto& [world, userScriptVector] : userScripts) {
-        for (const auto& userScript : borrow(userScriptVector).get())
-            functor(world, userScript);
+        for (auto& userScript : borrow(userScriptVector).get())
+            functor(world, userScript.get());
     }
 }
 

@@ -132,13 +132,13 @@ void WebUserContentControllerProxy::resetTransferStringCache()
 
 WebCoreUserScriptData WebUserContentControllerProxy::dataFromUserScript(const API::UserScript& userScript, WebProcessProxy& process) const
 {
-    auto& script = userScript.userScript();
+    CheckedRef script = userScript.userScript();
 
     std::optional<WebCore::PageIdentifier> pageID;
     if (RefPtr page = userScript.page())
         pageID = page->webPageIDInProcess(process);
 
-    return { cachedTransferString(script.source()), script.url(), script.allowlist(), script.blocklist(), script.injectionTime(), script.injectedFrames(), script.matchParentFrame(), pageID };
+    return { cachedTransferString(script->source()), script->url(), script->allowlist(), script->blocklist(), script->injectionTime(), script->injectedFrames(), script->matchParentFrame(), pageID };
 }
 
 WebCoreUserStyleSheetData WebUserContentControllerProxy::dataFromUserStyleSheet(const API::UserStyleSheet& userStyleSheet, WebProcessProxy& process) const

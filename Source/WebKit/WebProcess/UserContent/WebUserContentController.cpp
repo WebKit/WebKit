@@ -82,11 +82,11 @@ static WorldMap& worldMap()
     return map;
 }
 
-static WebCore::UserScript userScriptFromData(WebCoreUserScriptData&& data)
+static UniqueRef<WebCore::UserScript> userScriptFromData(WebCoreUserScriptData&& data)
 {
     auto maybeSource = WTF::move(data.source).release();
     RELEASE_ASSERT(maybeSource);
-    return { WTF::move(*maybeSource), WTF::move(data.url), WTF::move(data.allowlist), WTF::move(data.blocklist), data.injectionTime, data.injectedFrames, data.matchParentFrame, data.pageID };
+    return makeUniqueRef<WebCore::UserScript>(WTF::move(*maybeSource), WTF::move(data.url), WTF::move(data.allowlist), WTF::move(data.blocklist), data.injectionTime, data.injectedFrames, data.matchParentFrame, data.pageID);
 }
 
 static WebCore::UserStyleSheet userStyleSheetFromData(WebCoreUserStyleSheetData&& data)
@@ -223,8 +223,7 @@ void WebUserContentController::addUserScripts(Vector<WebUserScriptData>&& userSc
             continue;
         }
 
-        UserScript script = userScriptFromData(WTF::move(userScriptData.userScript));
-        addUserScriptInternal(*world, userScriptData.identifier, WTF::move(script), immediately);
+        addUserScriptInternal(*world, userScriptData.identifier, userScriptFromData(WTF::move(userScriptData.userScript)), immediately);
     }
 }
 
@@ -529,13 +528,13 @@ void WebUserContentController::removeAllContentRuleLists()
 }
 #endif
 
-void WebUserContentController::addUserScriptInternal(InjectedBundleScriptWorld& world, const std::optional<UserScriptIdentifier>& userScriptIdentifier, UserScript&& userScript, InjectUserScriptImmediately immediately)
+void WebUserContentController::addUserScriptInternal(InjectedBundleScriptWorld& world, const std::optional<UserScriptIdentifier>& userScriptIdentifier, UniqueRef<UserScript>&& userScript, InjectUserScriptImmediately immediately)
 {
     if (immediately == InjectUserScriptImmediately::Yes) {
         Page::forEachPage([&] (auto& page) {
-            if (userScript.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly) {
+            if (userScript->injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly) {
                 if (RefPtr localMainFrame = page.localMainFrame(); localMainFrame && localMainFrame->hasUserContentProvider(*this))
-                    localMainFrame->injectUserScriptImmediately(protect(world.coreWorld()), userScript);
+                    localMainFrame->injectUserScriptImmediately(protect(world.coreWorld()), userScript.get());
                 return;
             }
             Ref mainFrame { page.mainFrame() };
@@ -546,13 +545,13 @@ void WebUserContentController::addUserScriptInternal(InjectedBundleScriptWorld& 
                 if (!localFrame->hasUserContentProvider(*this))
                     continue;
                 Ref coreWorld = world.coreWorld();
-                localFrame->injectUserScriptImmediately(coreWorld, userScript);
+                localFrame->injectUserScriptImmediately(coreWorld, userScript.get());
             }
         });
     }
 
     auto& scriptsInWorld = m_userScripts.ensure(world, [] {
-        return Vector<std::pair<std::optional<UserScriptIdentifier>, WebCore::UserScript>> { };
+        return Vector<std::pair<std::optional<UserScriptIdentifier>, UniqueRef<WebCore::UserScript>>> { };
     }).iterator->value;
     if (userScriptIdentifier && scriptsInWorld.findIf([&](auto& pair) { return pair.first == userScriptIdentifier; }) != notFound)
         return;
@@ -560,7 +559,7 @@ void WebUserContentController::addUserScriptInternal(InjectedBundleScriptWorld& 
     scriptsInWorld.append(std::make_pair(userScriptIdentifier, WTF::move(userScript)));
 }
 
-void WebUserContentController::addUserScript(InjectedBundleScriptWorld& world, UserScript&& userScript)
+void WebUserContentController::addUserScript(InjectedBundleScriptWorld& world, UniqueRef<UserScript>&& userScript)
 {
     addUserScriptInternal(world, std::nullopt, WTF::move(userScript), InjectUserScriptImmediately::No);
 }
@@ -573,7 +572,7 @@ void WebUserContentController::removeUserScriptWithURL(InjectedBundleScriptWorld
 
     auto& scripts = it->value;
     scripts.removeAllMatching([&](auto& pair) {
-        return pair.second.url() == url;
+        return pair.second->url() == url;
     });
 
     if (scripts.isEmpty())
@@ -695,11 +694,15 @@ void WebUserContentController::removeAllUserContent()
 
 void WebUserContentController::forEachUserScript(NOESCAPE const Function<void(WebCore::DOMWrapperWorld&, const WebCore::UserScript&)>& functor) const
 {
-    for (const auto& worldAndUserScriptVector : copyToVector(m_userScripts)) {
-        Ref key = worldAndUserScriptVector.key;
-        Ref world = key->coreWorld();
-        for (const auto& identifierUserScriptPair : borrow(worldAndUserScriptVector.value))
-            functor(world, identifierUserScriptPair.second);
+    const auto userScripts = WTF::map(m_userScripts, [](const auto& worldAndUserScriptVector) {
+        return std::pair { Ref { worldAndUserScriptVector.key->coreWorld() }, WTF::map(worldAndUserScriptVector.value, [](const auto& identifierUserScriptPair) {
+            return makeUniqueRef<WebCore::UserScript>(identifierUserScriptPair.second.get());
+        }) };
+    });
+
+    for (const auto& [world, userScriptVector] : userScripts) {
+        for (auto& userScript : borrow(userScriptVector).get())
+            functor(world, userScript.get());
     }
 }
 

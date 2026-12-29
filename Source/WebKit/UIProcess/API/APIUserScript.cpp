@@ -30,8 +30,8 @@
 
 namespace API {
 
-UserScript::UserScript(WebCore::UserScript userScript, API::ContentWorld& world, WebKit::WebPageProxy* page)
-    : m_userScript(userScript)
+UserScript::UserScript(UniqueRef<WebCore::UserScript>&& userScript, API::ContentWorld& world, WebKit::WebPageProxy* page)
+    : m_userScript(WTF::move(userScript))
     , m_world(world)
     , m_page(page)
     , m_isPageScoped(!!page)

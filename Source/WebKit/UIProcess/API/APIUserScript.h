@@ -30,6 +30,7 @@
 #include "UserScriptIdentifier.h"
 #include <WebCore/UserScript.h>
 #include <wtf/Identified.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebKit {
@@ -40,15 +41,15 @@ namespace API {
 
 class UserScript final : public ObjectImpl<Object::Type::UserScript>, public Identified<WebKit::UserScriptIdentifier> {
 public:
-    static Ref<UserScript> create(WebCore::UserScript&& userScript, API::ContentWorld& world, WebKit::WebPageProxy* page = nullptr)
+    static Ref<UserScript> create(UniqueRef<WebCore::UserScript>&& userScript, API::ContentWorld& world, WebKit::WebPageProxy* page = nullptr)
     {
         return adoptRef(*new UserScript(WTF::move(userScript), world, page));
     }
 
-    UserScript(WebCore::UserScript, API::ContentWorld&, WebKit::WebPageProxy* = nullptr);
+    UserScript(UniqueRef<WebCore::UserScript>&&, API::ContentWorld&, WebKit::WebPageProxy* = nullptr);
 
-    WebCore::UserScript& userScript() LIFETIME_BOUND { return m_userScript; }
-    const WebCore::UserScript& userScript() const LIFETIME_BOUND { return m_userScript; }
+    WebCore::UserScript& userScript() LIFETIME_BOUND { return m_userScript.get(); }
+    const WebCore::UserScript& userScript() const LIFETIME_BOUND { return m_userScript.get(); }
 
     ContentWorld& contentWorld() LIFETIME_BOUND { return m_world; }
     const ContentWorld& contentWorld() const LIFETIME_BOUND { return m_world; }
@@ -62,7 +63,7 @@ public:
     bool isOrphaned() const { return m_isPageScoped && !page(); }
 
 private:
-    WebCore::UserScript m_userScript;
+    const UniqueRef<WebCore::UserScript> m_userScript;
     const Ref<ContentWorld> m_world;
     WeakPtr<WebKit::WebPageProxy> m_page;
     bool m_isPageScoped { false };

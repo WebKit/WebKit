@@ -765,8 +765,8 @@ Quirks::StorageAccessResult Quirks::triggerOptionalStorageAccessQuirk(Element& e
             RefPtr abstractFrame = proxy->frame();
             if (RefPtr frame = dynamicDowncast<LocalFrame>(abstractFrame)) {
                 auto world = ScriptController::createWorld("kinjaComQuirkWorld"_s, ScriptController::WorldType::User);
-                UserScript kinjaLoginUserScript { String { behavior.script }, URL(aboutBlankURL()), Vector<String>(), Vector<String>(), UserScriptInjectionTime::DocumentEnd, UserContentInjectedFrames::InjectInTopFrameOnly };
-                frame->injectUserScriptImmediately(world.get(), kinjaLoginUserScript);
+                UniqueRef kinjaLoginUserScript = makeUniqueRef<UserScript>(String { behavior.script }, URL(aboutBlankURL()), Vector<String>(), Vector<String>(), UserScriptInjectionTime::DocumentEnd, UserContentInjectedFrames::InjectInTopFrameOnly);
+                frame->injectUserScriptImmediately(world.get(), kinjaLoginUserScript.get());
                 return Quirks::StorageAccessResult::ShouldCancelEvent;
             }
         }

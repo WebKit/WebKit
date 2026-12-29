@@ -35,6 +35,7 @@
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/UserContentProvider.h>
 #include <wtf/HashMap.h>
+#include <wtf/UniqueRef.h>
 
 #if ENABLE(CONTENT_EXTENSIONS)
 #include <WebCore/ContentExtensionsBackend.h>
@@ -60,7 +61,7 @@ public:
 
     UserContentControllerIdentifier identifier() { return m_identifier; }
 
-    void addUserScript(InjectedBundleScriptWorld&, WebCore::UserScript&&);
+    void addUserScript(InjectedBundleScriptWorld&, UniqueRef<WebCore::UserScript>&&);
     void removeUserScriptWithURL(InjectedBundleScriptWorld&, const URL&);
     void removeUserScripts(InjectedBundleScriptWorld&);
     void addUserStyleSheet(InjectedBundleScriptWorld&, WebCore::UserStyleSheet&&);
@@ -118,7 +119,7 @@ private:
     void removeAllContentRuleLists();
 #endif
 
-    void addUserScriptInternal(InjectedBundleScriptWorld&, const std::optional<UserScriptIdentifier>&, WebCore::UserScript&&, InjectUserScriptImmediately);
+    void addUserScriptInternal(InjectedBundleScriptWorld&, const std::optional<UserScriptIdentifier>&, UniqueRef<WebCore::UserScript>&&, InjectUserScriptImmediately);
     void removeUserScriptInternal(InjectedBundleScriptWorld&, UserScriptIdentifier);
     void addUserStyleSheetInternal(InjectedBundleScriptWorld&, const std::optional<UserStyleSheetIdentifier>&, WebCore::UserStyleSheet&&);
     void removeUserStyleSheetInternal(InjectedBundleScriptWorld&, UserStyleSheetIdentifier);
@@ -129,7 +130,7 @@ private:
 
     const UserContentControllerIdentifier m_identifier;
 
-    using WorldToUserScriptMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<std::optional<UserScriptIdentifier>, WebCore::UserScript>>>;
+    using WorldToUserScriptMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<std::optional<UserScriptIdentifier>, UniqueRef<WebCore::UserScript>>>>;
     WorldToUserScriptMap m_userScripts;
 
     using WorldToUserStyleSheetMap = HashMap<Ref<InjectedBundleScriptWorld>, Vector<std::pair<std::optional<UserStyleSheetIdentifier>, WebCore::UserStyleSheet>>>;

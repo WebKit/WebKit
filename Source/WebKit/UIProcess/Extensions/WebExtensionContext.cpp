@@ -1515,7 +1515,7 @@ void WebExtensionContext::addInjectedContent(const InjectedContentVector& inject
 
             auto scriptString = scriptStringResult.value();
 
-            Ref userScript = API::UserScript::create(WebCore::UserScript { WTF::move(scriptString), URL { m_baseURL, scriptPath.impl() }, Vector { includeMatchPatterns }, Vector { excludeMatchPatterns }, injectionTime, injectedFrames, matchParentFrame }, executionWorld, page.get());
+            Ref userScript = API::UserScript::create(makeUniqueRef<WebCore::UserScript>(WTF::move(scriptString), URL { m_baseURL, scriptPath.impl() }, Vector { includeMatchPatterns }, Vector { excludeMatchPatterns }, injectionTime, injectedFrames, matchParentFrame), executionWorld, page.get());
             originInjectedScripts.append(userScript);
 
             // Content for an activeTab grant is tagged with the page ID, so WebCore injects it only into that page even if the controller is shared.

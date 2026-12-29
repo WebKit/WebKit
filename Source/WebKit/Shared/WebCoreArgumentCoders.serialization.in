@@ -6083,17 +6083,6 @@ enum class WebCore::UserContentMatchParentFrame : uint8_t {
     ForOpaqueOrigins
 }
 
-[DebugDecodingFailure] class WebCore::UserScript {
-    String source();
-    URL url();
-    Vector<String> allowlist();
-    Vector<String> blocklist();
-    WebCore::UserScriptInjectionTime injectionTime();
-    WebCore::UserContentInjectedFrames injectedFrames();
-    WebCore::UserContentMatchParentFrame matchParentFrame();
-    std::optional<WebCore::PageIdentifier> pageID();
-}
-
 enum class WebCore::WindRule : bool
 
 enum class WebCore::ContentSecurityPolicyHeaderType : bool;
