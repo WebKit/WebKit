@@ -897,7 +897,7 @@ static RetainPtr<NSString> destination;
 - (void)_download:(_WKDownload *)download decideDestinationWithSuggestedFilename:(NSString *)filename completionHandler:(void (^)(BOOL allowOverwrite, NSString *destination))completionHandler
 {
     EXPECT_TRUE([filename isEqualToString:@"filename.dat"]);
-    destination = [NSTemporaryDirectory() stringByAppendingPathComponent:filename];
+    destination = [FileSystem::createTemporaryDirectory(@"DownloadTest") stringByAppendingPathComponent:filename];
     completionHandler(YES, destination.get());
 }
 
@@ -1318,29 +1318,17 @@ static void checkFileContents(NSURL *file, const String& expectedContents)
 
 static NSURL *tempFileThatDoesNotExist()
 {
-    NSURL *tempDir = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"DownloadTëst"] isDirectory:YES];
-    [[NSFileManager defaultManager] createDirectoryAtURL:tempDir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSURL *file = [tempDir URLByAppendingPathComponent:@"example.txt"];
-    [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
-    return file;
+    return [[NSURL fileURLWithPath:FileSystem::createTemporaryDirectory(@"DownloadTëst") isDirectory:YES] URLByAppendingPathComponent:@"example.txt"];
 }
 
 static NSURL *tempPDFThatDoesNotExist()
 {
-    NSURL *tempDir = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"DownloadTest"] isDirectory:YES];
-    [[NSFileManager defaultManager] createDirectoryAtURL:tempDir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSURL *file = [tempDir URLByAppendingPathComponent:@"example.pdf"];
-    [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
-    return file;
+    return [[NSURL fileURLWithPath:FileSystem::createTemporaryDirectory(@"DownloadTest") isDirectory:YES] URLByAppendingPathComponent:@"example.pdf"];
 }
 
 static NSURL *tempUSDZThatDoesNotExist()
 {
-    NSURL *tempDir = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"DownloadTest"] isDirectory:YES];
-    [[NSFileManager defaultManager] createDirectoryAtURL:tempDir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSURL *file = [tempDir URLByAppendingPathComponent:@"example.usdz"];
-    [[NSFileManager defaultManager] removeItemAtURL:file error:nil];
-    return file;
+    return [[NSURL fileURLWithPath:FileSystem::createTemporaryDirectory(@"DownloadTest") isDirectory:YES] URLByAppendingPathComponent:@"example.usdz"];
 }
 
 TEST(WKDownload, Resume)
@@ -2650,11 +2638,7 @@ TEST(WKDownload, PlaceholderPolicyDisable)
     RetainPtr webView = adoptNS([WKWebView new]);
     [webView setNavigationDelegate:delegate.get()];
 
-    // manually create a placeholder file
-    NSURL *tempDir = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"DownloadTëst"] isDirectory:YES];
-    [[NSFileManager defaultManager] createDirectoryAtURL:tempDir withIntermediateDirectories:YES attributes:nil error:nil];
-    NSURL *placeholderFile = [tempDir URLByAppendingPathComponent:@"placeholder.txt"];
-    [[NSFileManager defaultManager] removeItemAtURL:placeholderFile error:nil];
+    NSURL *placeholderFile = [[expectedDownloadFile URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"placeholder.txt"];
 
     __block bool didFinish = false;
     [webView startDownloadUsingRequest:server.request() completionHandler:^(WKDownload *download) {
@@ -2694,8 +2678,7 @@ TEST(WKDownload, PlaceholderPolicyDisableWithNonExistentPlaceholderURL)
 
     // Pass a non-existent file URL as the placeholder. This should not cause
     // an assertion failure when creating bookmark data for the URL.
-    NSURL *nonExistentPlaceholder = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"NonExistentPlaceholder.txt"]];
-    [[NSFileManager defaultManager] removeItemAtURL:nonExistentPlaceholder error:nil];
+    NSURL *nonExistentPlaceholder = [[expectedDownloadFile URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"NonExistentPlaceholder.txt"];
 
     __block bool didFinish = false;
     [webView startDownloadUsingRequest:server.request() completionHandler:^(WKDownload *download) {
@@ -2811,8 +2794,7 @@ TEST(WKDownload, RequestHTTPBody)
 
 TEST(WKDownload, PathMustExist)
 {
-    NSURL *tempDir = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"DownloadTest"] isDirectory:YES];
-    [[NSFileManager defaultManager] removeItemAtURL:tempDir error:nil];
+    NSURL *tempDir = [[NSURL fileURLWithPath:FileSystem::createTemporaryDirectory(@"DownloadTest") isDirectory:YES] URLByAppendingPathComponent:@"DoesNotExist" isDirectory:YES];
     NSURL *expectedDownloadFile = [tempDir URLByAppendingPathComponent:@"example.txt"];
 
     auto server = downloadTestServer();
