@@ -36,7 +36,7 @@ class CIController(HasCommitContext):
         self.ci_context = ci_context
         self.upload_context = upload_context
 
-    def _suites_for_query_arguments(self, suite=None, configurations=None, is_recent=True):
+    def _suites_for_query_arguments(self, suite=None, configurations=None, branch=None, is_recent=True):
         # The user may have specified a set of suites to search by, or we need to determine the
         # suites based on the current configuration.
         if suite:
@@ -46,7 +46,7 @@ class CIController(HasCommitContext):
             suites = set()
             # Returns a dictionary where the keys are configuration objects and the values are strings
             # representing suites associated with that configuration.
-            for candidate_suites in self.upload_context.find_suites(configurations=configurations, recent=is_recent).values():
+            for candidate_suites in self.upload_context.find_suites(configurations=configurations, branch=branch, recent=is_recent).values():
                 for candidate in candidate_suites:
                     suites.add(candidate)
 
@@ -63,7 +63,7 @@ class CIController(HasCommitContext):
             is_recent = boolean_query(*recent)[0]
 
         with self.ci_context, self.upload_context:
-            suites = self._suites_for_query_arguments(suite=suite, configurations=configurations, is_recent=is_recent)
+            suites = self._suites_for_query_arguments(suite=suite, configurations=configurations, branch=branch[0] if branch else None, is_recent=is_recent)
             if not branch:
                 branch = [None]
 
@@ -98,7 +98,7 @@ class CIController(HasCommitContext):
             is_recent = boolean_query(*recent)[0]
 
         with self.ci_context, self.upload_context:
-            suites = self._suites_for_query_arguments(suite=suite, configurations=configurations, is_recent=is_recent)
+            suites = self._suites_for_query_arguments(suite=suite, configurations=configurations, branch=branch[0] if branch else None, is_recent=is_recent)
             if not branch:
                 branch = [None]
 

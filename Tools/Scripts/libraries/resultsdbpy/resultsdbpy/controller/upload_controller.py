@@ -51,7 +51,7 @@ class UploadController(HasCommitContext):
         with self.upload_context:
             if not suite:
                 suites = set()
-                for config_suites in self.upload_context.find_suites(configurations=configurations, recent=recent).values():
+                for config_suites in self.upload_context.find_suites(configurations=configurations, branch=branch[0] if branch else None, recent=recent).values():
                     [suites.add(suite) for suite in config_suites]
             else:
                 suites = set(suite)
