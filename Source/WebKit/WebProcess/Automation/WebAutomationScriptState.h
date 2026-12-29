@@ -26,6 +26,7 @@
 #pragma once
 
 #include <JavaScriptCore/JSCJSValue.h>
+#include <JavaScriptCore/JSMap.h>
 #include <WebCore/FrameIdentifier.h>
 #include <wtf/Forward.h>
 #include <wtf/Ref.h>
@@ -36,7 +37,6 @@ enum class ErrorMessage;
 
 namespace JSC {
 class JSGlobalObject;
-class JSMap;
 class JSObject;
 }
 
@@ -82,18 +82,20 @@ public:
     JSC::JSValue valueForBidiHandle(const String&) const;
     void releaseBidiHandles(const Vector<String>&);
     // Doesn't run script, so it's safe where WebCore disallows script.
-    static void discardBidiHandleTable(JSC::JSObject& stateObject);
+    static void discardBidiHandleTable(JSC::JSObject* stateObject);
 
 private:
     WebAutomationScriptState(WebAutomationSessionProxy&, WebCore::FrameIdentifier, JSC::JSGlobalObject&, JSC::JSObject&);
 
-    JSC::JSMap& map(ASCIILiteral name) const;
     JSC::JSMap* bidiHandleTable() const;
 
     const Ref<WebAutomationSessionProxy> m_proxy;
     WebCore::FrameIdentifier m_frameID;
     JSC::JSGlobalObject& m_globalObject;
     JSC::JSObject& m_object;
+    JSC::JSMap& m_nodeToNodeHandle;
+    JSC::JSMap& m_nodeHandleToNode;
+    JSC::JSMap& m_staleNodeHandles;
 };
 
 } // namespace WebKit

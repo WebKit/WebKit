@@ -73,11 +73,22 @@ static bool clearExceptionIfNeeded(JSC::TopExceptionScope& scope)
     return true;
 }
 
+static JSC::JSMap& stateMap(JSC::JSObject& object, ASCIILiteral name)
+{
+    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = object.vm();
+    auto value = object.getDirect(vm, JSC::Identifier::fromString(vm, name));
+    ASSERT(value);
+    return uncheckedDowncast<JSC::JSMap>(*value.getObject());
+}
+
 WebAutomationScriptState::WebAutomationScriptState(WebAutomationSessionProxy& proxy, WebCore::FrameIdentifier frameID, JSC::JSGlobalObject& globalObject, JSC::JSObject& object)
     : m_proxy(proxy)
     , m_frameID(frameID)
     , m_globalObject(globalObject)
     , m_object(object)
+    , m_nodeToNodeHandle(stateMap(object, nodeToNodeHandleMapName))
+    , m_nodeHandleToNode(stateMap(object, nodeHandleToNodeMapName))
+    , m_staleNodeHandles(stateMap(object, staleNodeHandlesMapName))
 {
 }
 
@@ -122,14 +133,6 @@ WebCore::Document* WebAutomationScriptState::document() const
     return domGlobalObject ? dynamicDowncast<WebCore::Document>(domGlobalObject->scriptExecutionContext()) : nullptr;
 }
 
-JSC::JSMap& WebAutomationScriptState::map(ASCIILiteral name) const
-{
-    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = m_globalObject.vm();
-    auto value = m_object.getDirect(vm, JSC::Identifier::fromString(vm, name));
-    ASSERT(value);
-    return uncheckedDowncast<JSC::JSMap>(*value.getObject());
-}
-
 bool WebAutomationScriptState::isValidNodeHandle(const String& nodeHandle)
 {
     // node-XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX, with uppercase hexadecimal digits.
@@ -169,8 +172,7 @@ String WebAutomationScriptState::nodeHandleForNode(WebCore::JSNode& node)
     ASSERT(vm.currentThreadIsHoldingAPILock());
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
-    auto& nodeToNodeHandle = map(nodeToNodeHandleMapName);
-    auto existingNodeHandle = nodeToNodeHandle.get(&m_globalObject, &node);
+    auto existingNodeHandle = m_nodeToNodeHandle.get(&m_globalObject, &node);
     if (clearExceptionIfNeeded(scope))
         return { };
     if (existingNodeHandle.isString())
@@ -179,13 +181,13 @@ String WebAutomationScriptState::nodeHandleForNode(WebCore::JSNode& node)
     auto nodeHandle = createHandle("node-"_s);
     ASSERT(isValidNodeHandle(nodeHandle));
     auto* nodeHandleValue = JSC::jsString(vm, nodeHandle.impl());
-    nodeToNodeHandle.set(&m_globalObject, &node, nodeHandleValue);
+    m_nodeToNodeHandle.set(&m_globalObject, &node, nodeHandleValue);
     if (clearExceptionIfNeeded(scope))
         return { };
-    map(nodeHandleToNodeMapName).set(&m_globalObject, nodeHandleValue, &node);
+    m_nodeHandleToNode.set(&m_globalObject, nodeHandleValue, &node);
     if (clearExceptionIfNeeded(scope)) {
         // Each map has an entry for the node, or neither has.
-        nodeToNodeHandle.remove(&m_globalObject, &node);
+        m_nodeToNodeHandle.remove(&m_globalObject, &node);
         clearExceptionIfNeeded(scope);
         return { };
     }
@@ -199,7 +201,7 @@ WebCore::JSNode* WebAutomationScriptState::existingNodeForNodeHandle(const Strin
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = m_globalObject.vm();
     ASSERT(vm.currentThreadIsHoldingAPILock());
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-    auto node = map(nodeHandleToNodeMapName).get(&m_globalObject, JSC::jsString(vm, nodeHandle.impl()));
+    auto node = m_nodeHandleToNode.get(&m_globalObject, JSC::jsString(vm, nodeHandle.impl()));
     if (clearExceptionIfNeeded(scope))
         return nullptr;
     return dynamicDowncast<WebCore::JSNode>(node);
@@ -220,7 +222,7 @@ std::expected<WebCore::JSNode*, ErrorMessage> WebAutomationScriptState::nodeForN
         SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = m_globalObject.vm();
         ASSERT(vm.currentThreadIsHoldingAPILock());
         auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-        wasEvicted = map(staleNodeHandlesMapName).has(&m_globalObject, JSC::jsString(vm, nodeHandle.impl()));
+        wasEvicted = m_staleNodeHandles.has(&m_globalObject, JSC::jsString(vm, nodeHandle.impl()));
         if (clearExceptionIfNeeded(scope))
             wasEvicted = false;
     }
@@ -241,21 +243,20 @@ void WebAutomationScriptState::clearStaleNodes()
     ASSERT(vm.currentThreadIsHoldingAPILock());
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
-    auto& nodeToNodeHandle = map(nodeToNodeHandleMapName);
-    if (!nodeToNodeHandle.size())
+    if (!m_nodeToNodeHandle.size())
         return;
 
     // At most every node is stale, so the buffers don't grow in the loop.
     JSC::MarkedArgumentBuffer staleNodes;
     JSC::MarkedArgumentBuffer staleNodeHandles;
-    staleNodes.ensureCapacity(nodeToNodeHandle.size());
-    staleNodeHandles.ensureCapacity(nodeToNodeHandle.size());
+    staleNodes.ensureCapacity(m_nodeToNodeHandle.size());
+    staleNodeHandles.ensureCapacity(m_nodeToNodeHandle.size());
     bool staleNodesOverflowed = staleNodes.hasOverflowed();
     bool staleNodeHandlesOverflowed = staleNodeHandles.hasOverflowed();
     if (staleNodesOverflowed || staleNodeHandlesOverflowed) [[unlikely]]
         return;
 
-    auto* iterator = JSC::JSMapIterator::create(vm, m_globalObject.mapIteratorStructure(), &nodeToNodeHandle, JSC::IterationKind::Entries);
+    auto* iterator = JSC::JSMapIterator::create(vm, m_globalObject.mapIteratorStructure(), &m_nodeToNodeHandle, JSC::IterationKind::Entries);
     JSC::JSValue node;
     JSC::JSValue nodeHandle;
     while (true) {
@@ -270,16 +271,14 @@ void WebAutomationScriptState::clearStaleNodes()
         }
     }
 
-    auto& nodeHandleToNode = map(nodeHandleToNodeMapName);
-    auto& stale = map(staleNodeHandlesMapName);
     for (unsigned i = 0; i < staleNodes.size(); ++i) {
-        nodeToNodeHandle.remove(&m_globalObject, staleNodes.at(i));
+        m_nodeToNodeHandle.remove(&m_globalObject, staleNodes.at(i));
         if (clearExceptionIfNeeded(scope))
             return;
-        nodeHandleToNode.remove(&m_globalObject, staleNodeHandles.at(i));
+        m_nodeHandleToNode.remove(&m_globalObject, staleNodeHandles.at(i));
         if (clearExceptionIfNeeded(scope))
             return;
-        stale.set(&m_globalObject, staleNodeHandles.at(i), JSC::jsBoolean(true));
+        m_staleNodeHandles.set(&m_globalObject, staleNodeHandles.at(i), JSC::jsBoolean(true));
         if (clearExceptionIfNeeded(scope))
             return;
     }
@@ -364,11 +363,14 @@ void WebAutomationScriptState::releaseBidiHandles(const Vector<String>& handles)
     }
 }
 
-void WebAutomationScriptState::discardBidiHandleTable(JSC::JSObject& stateObject)
+void WebAutomationScriptState::discardBidiHandleTable(JSC::JSObject* stateObject)
 {
-    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = stateObject.vm();
+    if (!stateObject)
+        return;
+
+    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = stateObject->vm();
     JSC::JSLockHolder locker(vm);
-    stateObject.putDirect(vm, JSC::Identifier::fromString(vm, bidiHandleTableName), JSC::jsUndefined());
+    stateObject->putDirect(vm, JSC::Identifier::fromString(vm, bidiHandleTableName), JSC::jsUndefined());
 }
 
 } // namespace WebKit

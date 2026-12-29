@@ -116,12 +116,9 @@
 
 #if ENABLE(WEBDRIVER_BIDI)
 #include "InjectedBundle.h"
-#include <JavaScriptCore/CallData.h>
 #include <JavaScriptCore/CallFrameInlines.h>
 #include <JavaScriptCore/Error.h>
 #include <JavaScriptCore/JSLock.h>
-#include <JavaScriptCore/JSNativeStdFunction.h>
-#include <JavaScriptCore/JSPromise.h>
 #include <JavaScriptCore/MarkedVector.h>
 #include <JavaScriptCore/ScriptArguments.h>
 #include <JavaScriptCore/ScriptCallStack.h>
@@ -224,21 +221,19 @@ static std::expected<ScriptTarget, ErrorMessage> scriptTarget(WebCore::PageIdent
 }
 
 // A script command whose result can come later: from a promise that the script returned, from the callback of Execute
-// Async Script, or from its timeout, whichever comes first. WebAutomationSessionProxy keeps it, along with the evaluate
-// message's completion handler, until it reports a result.
+// Async Script, or from its timeout, whichever comes first. WebAutomationSessionProxy keeps it until it reports a result
+// through the evaluate message's completion handler, which must be called exactly once.
 class WebAutomationScriptEvaluation : public RefCounted<WebAutomationScriptEvaluation>, public CanMakeWeakPtr<WebAutomationScriptEvaluation> {
     WTF_MAKE_TZONE_ALLOCATED(WebAutomationScriptEvaluation);
 public:
-    using Kind = WebAutomationScriptEvaluationKind;
+    using CompletionHandler = WTF::CompletionHandler<void(String&&, String&&)>;
 
-    static Ref<WebAutomationScriptEvaluation> create(Kind kind, WebCore::FrameIdentifier frameID, WebAutomationSessionProxy::JSCallbackIdentifier callbackID)
+    static Ref<WebAutomationScriptEvaluation> create(WebCore::FrameIdentifier frameID, CompletionHandler&& completionHandler)
     {
-        return adoptRef(*new WebAutomationScriptEvaluation(kind, frameID, callbackID));
+        return adoptRef(*new WebAutomationScriptEvaluation(frameID, WTF::move(completionHandler)));
     }
 
-    Kind kind() const { return m_kind; }
     WebCore::FrameIdentifier frameID() const { return m_frameID; }
-    WebAutomationSessionProxy::JSCallbackIdentifier callbackID() const { return m_callbackID; }
     bool isFinished() const { return m_isFinished; }
 
 #if ENABLE(WEBDRIVER_BIDI)
@@ -250,24 +245,20 @@ public:
     void startTimeout(WebCore::Document&, std::optional<double> milliseconds);
     void finish(const String& result) { complete(result, { }); }
     void fail(const WebAutomationScriptError& error) { complete(error.message, getEnumConstantValue(error.type)); }
-    // For an evaluation whose completion handler was called elsewhere, for example because its frame went away.
-    void cancel();
+    void complete(const String& result, const String& errorType);
 
 private:
-    WebAutomationScriptEvaluation(Kind kind, WebCore::FrameIdentifier frameID, WebAutomationSessionProxy::JSCallbackIdentifier callbackID)
-        : m_kind(kind)
-        , m_frameID(frameID)
-        , m_callbackID(callbackID)
+    WebAutomationScriptEvaluation(WebCore::FrameIdentifier frameID, CompletionHandler&& completionHandler)
+        : m_frameID(frameID)
+        , m_completionHandler(WTF::move(completionHandler))
         , m_timeoutTimer(RunLoop::mainSingleton(), "WebAutomationScriptEvaluation::timeoutTimer"_s, this, &WebAutomationScriptEvaluation::timeoutTimerFired)
     {
     }
 
     void timeoutTimerFired();
-    void complete(const String& result, const String& errorType);
 
-    Kind m_kind;
     WebCore::FrameIdentifier m_frameID;
-    WebAutomationSessionProxy::JSCallbackIdentifier m_callbackID;
+    CompletionHandler m_completionHandler;
     RunLoop::Timer m_timeoutTimer;
     double m_timeout { 0 };
     WeakPtr<WebCore::Document, WebCore::WeakPtrImplWithEventTargetData> m_document;
@@ -306,12 +297,6 @@ void WebAutomationScriptEvaluation::timeoutTimerFired()
     });
 }
 
-void WebAutomationScriptEvaluation::cancel()
-{
-    m_isFinished = true;
-    m_timeoutTimer.stop();
-}
-
 void WebAutomationScriptEvaluation::complete(const String& result, const String& errorType)
 {
     // Page script that runs while the result is prepared can end the evaluation, for example by navigating.
@@ -319,9 +304,11 @@ void WebAutomationScriptEvaluation::complete(const String& result, const String&
         return;
 
     Ref protectedThis { *this };
-    cancel();
+    m_isFinished = true;
+    m_timeoutTimer.stop();
     if (RefPtr proxy = WebProcess::singleton().automationSessionProxy())
-        proxy->didEvaluateJavaScriptFunction(m_frameID, m_callbackID, result, errorType);
+        proxy->didFinishScriptEvaluation(*this);
+    m_completionHandler(String(result), String(errorType));
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(WebAutomationSessionProxy);
@@ -376,20 +363,24 @@ void WebAutomationSessionProxy::addKnownReference(WebCore::FrameIdentifier frame
     protect(WebProcess::singleton().parentProcessConnection())->send(Messages::WebAutomationSession::AddKnownNodeReference(frameID, nodeHandle), 0);
 }
 
+// An element whose renderer was just created has no accessibility object until a layout and a cache update.
+static WebCore::AccessibilityObject* accessibilityObjectForElement(WebCore::Element& element, bool updateCache)
+{
+    WebCore::AXObjectCache::enableAccessibility();
+    CheckedPtr axObjectCache = protect(element.document())->axObjectCache();
+    if (!axObjectCache)
+        return nullptr;
+    if (updateCache)
+        axObjectCache->performDeferredCacheUpdate(ForceLayout::Yes);
+    return axObjectCache->exportedGetOrCreate(element);
+}
+
 #if ENABLE(WEBDRIVER_BIDI)
 // The role and the accessible name of an element, with null strings for the ones that weren't asked for. The caller asks for
 // a cache update once per command, since it lays out the page.
 static std::optional<std::pair<String, String>> accessibilityPropertiesForElement(WebCore::Element& element, bool includeRole, bool includeName, bool updateCache)
 {
-    WebCore::AXObjectCache::enableAccessibility();
-    CheckedPtr axObjectCache = protect(element.document())->axObjectCache();
-    if (!axObjectCache)
-        return std::nullopt;
-
-    // Without a layout and cache update, an element whose renderer was just created has no accessibility object.
-    if (updateCache)
-        axObjectCache->performDeferredCacheUpdate(ForceLayout::Yes);
-    RefPtr axObject = axObjectCache->exportedGetOrCreate(element);
+    RefPtr axObject = accessibilityObjectForElement(element, updateCache);
     if (!axObject)
         return std::nullopt;
 
@@ -445,8 +436,8 @@ String WebAutomationSessionProxy::nodeHandleForNode(WebFrame& frame, WebCore::No
 
     JSC::JSLockHolder locker(WebCore::commonVM());
     auto state = ensureScriptState(frame);
-    auto* globalObject = dynamicDowncast<WebCore::JSDOMGlobalObject>(toJS(frame.jsContext()));
-    if (!state || !globalObject)
+    auto* globalObject = state ? dynamicDowncast<WebCore::JSDOMGlobalObject>(&state->globalObject()) : nullptr;
+    if (!globalObject)
         return { };
 
     auto* nodeWrapper = dynamicDowncast<WebCore::JSNode>(WebCore::toJS(globalObject, globalObject, node));
@@ -479,16 +470,8 @@ WebCore::AccessibilityObject* WebAutomationSessionProxy::getAccessibilityObjectF
     }
     Ref coreElement = WTF::move(*coreElementOrError);
 
-    WebCore::AXObjectCache::enableAccessibility();
-
-    if (CheckedPtr axObjectCache = protect(coreElement->document())->axObjectCache()) {
-        // Force a layout and cache update. If we don't, and this request has come in before the render tree was built,
-        // the accessibility object for this element will not be created (because it doesn't yet have its renderer).
-        axObjectCache->performDeferredCacheUpdate(ForceLayout::Yes);
-
-        if (auto* axObject = axObjectCache->exportedGetOrCreate(coreElement.get()))
-            return axObject;
-    }
+    if (auto* axObject = accessibilityObjectForElement(coreElement, true))
+        return axObject;
 
     errorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::InternalError);
     return nullptr;
@@ -521,37 +504,25 @@ void WebAutomationSessionProxy::didClearWindowObjectForFrame(WebFrame& frame)
     willDestroyGlobalObjectForFrame(frame.frameID());
 }
 
-#if ENABLE(WEBDRIVER_BIDI)
-static void discardBidiHandleState(JSC::JSObject* stateObject)
-{
-    if (stateObject)
-        WebAutomationScriptState::discardBidiHandleTable(*stateObject);
-}
-#endif
-
 void WebAutomationSessionProxy::willDestroyGlobalObjectForFrame(WebCore::FrameIdentifier frameID)
 {
 #if ENABLE(WEBDRIVER_BIDI)
-    discardBidiHandleState(m_bidiHandleOwners.take(frameID).get());
+    WebAutomationScriptState::discardBidiHandleTable(m_bidiHandleOwners.take(frameID).get());
 #endif
 
     // The observer is no longer needed, let it become GC'd and unregister itself from LocalDOMWindow.
     if (m_frameObservers.contains(frameID))
         m_frameObservers.remove(frameID);
 
-    String errorMessage = "Callback was not called before the unload event."_s;
-    String errorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound);
-
-    m_scriptEvaluations.removeIf([&](auto& entry) {
-        if (entry.value->frameID() != frameID)
+    Vector<Ref<WebAutomationScriptEvaluation>> evaluations;
+    m_scriptEvaluations.removeIf([&](auto& evaluation) {
+        if (evaluation->frameID() != frameID)
             return false;
-        protect(entry.value)->cancel();
+        evaluations.append(evaluation);
         return true;
     });
-
-    auto map = m_webFramePendingEvaluateJavaScriptCallbacksMap.take(frameID);
-    for (auto& callback : borrow(map).values())
-        callback(String(errorMessage), String(errorType));
+    for (auto& evaluation : borrow(evaluations))
+        evaluation->complete("Callback was not called before the unload event."_s, getEnumConstantValue(ErrorMessage::WindowNotFound));
 }
 
 void WebAutomationSessionProxy::endAutomationSession()
@@ -564,23 +535,12 @@ void WebAutomationSessionProxy::endAutomationSession()
     // Invalidate outstanding evaluations before completing them.
     auto bidiHandleOwners = std::exchange(m_bidiHandleOwners, { });
     for (auto& scriptObject : borrow(bidiHandleOwners).values())
-        discardBidiHandleState(scriptObject.get());
+        WebAutomationScriptState::discardBidiHandleTable(scriptObject.get());
 #endif
 
-    // A script can still be pending at session teardown (e.g. one blocked on an open user prompt). Each
-    // completion handler is the evaluate message's async reply and must be called exactly once, so invoke
-    // any remaining ones with an error before they are destroyed.
-    String errorMessage = "Callback was not called before the automation session was destroyed."_s;
-    String errorType = Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::InternalError);
-
-    for (auto& evaluation : std::exchange(m_scriptEvaluations, { }).values())
-        evaluation->cancel();
-
-    auto pendingCallbacksMap = std::exchange(m_webFramePendingEvaluateJavaScriptCallbacksMap, { });
-    for (auto& frameCallbacks : borrow(pendingCallbacksMap).values()) {
-        for (auto& callback : borrow(frameCallbacks).values())
-            callback(String(errorMessage), String(errorType));
-    }
+    // A script can still be pending at session teardown, for example one blocked on an open user prompt.
+    for (auto& evaluation : copyToVector(std::exchange(m_scriptEvaluations, { })))
+        evaluation->complete("Callback was not called before the automation session was destroyed."_s, getEnumConstantValue(ErrorMessage::InternalError));
 
     m_frameObservers.clear();
 }
@@ -909,20 +869,17 @@ void WebAutomationSessionProxy::evaluateJavaScriptFunction(WebCore::PageIdentifi
     if (!state)
         return completionHandler({ }, getEnumConstantValue(ErrorMessage::InternalError));
 
-    Ref evaluation = startScriptEvaluation(WebAutomationScriptEvaluationKind::Classic, target->frame->frameID(), target->document, callbackTimeout, WTF::move(completionHandler));
+    Ref evaluation = startScriptEvaluation(target->frame->frameID(), target->document, callbackTimeout, WTF::move(completionHandler));
 
     auto isProcessingUserGesture = forceUserGesture ? std::optional { WebCore::IsProcessingUserGesture::Yes } : std::nullopt;
     WebCore::UserGestureIndicator gestureIndicator { isProcessingUserGesture, target->document.ptr() };
     runClassicScript(*state, evaluation, function, arguments, expectsImplicitCallbackArgument);
 }
 
-Ref<WebAutomationScriptEvaluation> WebAutomationSessionProxy::startScriptEvaluation(WebAutomationScriptEvaluationKind kind, WebCore::FrameIdentifier frameID, WebCore::Document& document, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&& completionHandler)
+Ref<WebAutomationScriptEvaluation> WebAutomationSessionProxy::startScriptEvaluation(WebCore::FrameIdentifier frameID, WebCore::Document& document, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&& completionHandler)
 {
-    auto callbackID = JSCallbackIdentifier::generate();
-    m_webFramePendingEvaluateJavaScriptCallbacksMap.add(frameID, HashMap<JSCallbackIdentifier, CompletionHandler<void(String&&, String&&)>>()).iterator->value.set(callbackID, WTF::move(completionHandler));
-
-    Ref evaluation = WebAutomationScriptEvaluation::create(kind, frameID, callbackID);
-    m_scriptEvaluations.set(callbackID, evaluation);
+    Ref evaluation = WebAutomationScriptEvaluation::create(frameID, WTF::move(completionHandler));
+    m_scriptEvaluations.add(evaluation);
     evaluation->startTimeout(document, timeout);
     return evaluation;
 }
@@ -1029,27 +986,15 @@ void WebAutomationSessionProxy::didSettleClassicScript(JSC::JSGlobalObject& glob
     evaluation.finish(*result);
 }
 
-void WebAutomationSessionProxy::didEvaluateJavaScriptFunction(WebCore::FrameIdentifier frameID, JSCallbackIdentifier callbackID, const String& result, const String& errorType)
+void WebAutomationSessionProxy::didFinishScriptEvaluation(WebAutomationScriptEvaluation& evaluation)
 {
-    m_scriptEvaluations.remove(callbackID);
-
-    CompletionHandler<void(String&&, String&&)> callback;
-
-    auto findResult = m_webFramePendingEvaluateJavaScriptCallbacksMap.find(frameID);
-    if (findResult != m_webFramePendingEvaluateJavaScriptCallbacksMap.end()) {
-        callback = findResult->value.take(callbackID);
-        if (findResult->value.isEmpty())
-            m_webFramePendingEvaluateJavaScriptCallbacksMap.remove(findResult);
-    }
-
-    if (callback)
-        callback(String(result), String(errorType));
+    m_scriptEvaluations.remove(&evaluation);
 }
 
 #if ENABLE(WEBDRIVER_BIDI)
-Ref<WebAutomationScriptEvaluation> WebAutomationSessionProxy::startBidiScriptEvaluation(WebAutomationScriptEvaluationKind kind, WebCore::FrameIdentifier frameID, WebCore::Document& document, RealmIdentifier realm, BidiSerializationOptions&& serializationOptions, std::optional<double> timeout, BidiScriptCompletionHandler&& completionHandler)
+Ref<WebAutomationScriptEvaluation> WebAutomationSessionProxy::startBidiScriptEvaluation(WebCore::FrameIdentifier frameID, WebCore::Document& document, RealmIdentifier realm, BidiSerializationOptions&& serializationOptions, std::optional<double> timeout, BidiScriptCompletionHandler&& completionHandler)
 {
-    Ref evaluation = startScriptEvaluation(kind, frameID, document, timeout, [completionHandler = WTF::move(completionHandler), realm](String&& result, String&& errorType) mutable {
+    Ref evaluation = startScriptEvaluation(frameID, document, timeout, [completionHandler = WTF::move(completionHandler), realm](String&& result, String&& errorType) mutable {
         completionHandler(WTF::move(result), realm, WTF::move(errorType));
     });
     evaluation->serializationOptions = WTF::move(serializationOptions);
@@ -1079,7 +1024,7 @@ void WebAutomationSessionProxy::evaluateBidiScript(WebCore::PageIdentifier pageI
         return completionHandler({ }, std::nullopt, getEnumConstantValue(ErrorMessage::FrameNotFound));
 
     auto frameID = target->frame->frameID();
-    Ref evaluation = startBidiScriptEvaluation(WebAutomationScriptEvaluationKind::BidiEvaluate, frameID, target->document, *realm, { maxObjectDepth, maxDomDepth, parseIncludeShadowTree(includeShadowTree) }, callbackTimeout, WTF::move(completionHandler));
+    Ref evaluation = startBidiScriptEvaluation(frameID, target->document, *realm, { maxObjectDepth, maxDomDepth, parseIncludeShadowTree(includeShadowTree) }, callbackTimeout, WTF::move(completionHandler));
     if (resultOwnership == BidiScriptResultOwnership::Root) {
         evaluation->resultOwnershipRoot = true;
         evaluation->bidiHandleTableGeneration = state->ensureBidiHandleTable();
@@ -1169,7 +1114,6 @@ void WebAutomationSessionProxy::didSettleBidiScript(JSC::JSGlobalObject& globalO
         return evaluation.fail(result.error());
 
     if (evaluation.resultOwnershipRoot) {
-        ASSERT(evaluation.kind() == WebAutomationScriptEvaluationKind::BidiEvaluate);
         // Serialization can run page script that discards the handle table, for example by navigating.
         if (evaluation.bidiHandleTableGeneration != state->bidiHandleTableGeneration())
             return evaluation.fail({ ErrorMessage::FrameNotFound, "The script realm is no longer available."_s });
@@ -1219,7 +1163,7 @@ void WebAutomationSessionProxy::evaluateBidiCallFunction(WebCore::PageIdentifier
         return completionHandler({ }, std::nullopt, getEnumConstantValue(ErrorMessage::FrameNotFound));
 
     auto frameID = target->frame->frameID();
-    Ref evaluation = startBidiScriptEvaluation(WebAutomationScriptEvaluationKind::BidiCallFunction, frameID, target->document, *realm, { maxObjectDepth, maxDomDepth, parseIncludeShadowTree(includeShadowTree) }, callbackTimeout, WTF::move(completionHandler));
+    Ref evaluation = startBidiScriptEvaluation(frameID, target->document, *realm, { maxObjectDepth, maxDomDepth, parseIncludeShadowTree(includeShadowTree) }, callbackTimeout, WTF::move(completionHandler));
 
     auto& globalObject = state->globalObject();
     state->clearStaleNodes();
@@ -2350,7 +2294,7 @@ void WebAutomationSessionProxy::scriptRealmDestroyed(WebCore::FrameIdentifier fr
 
 void WebAutomationSessionProxy::removeRealm(WebCore::FrameIdentifier frameID)
 {
-    discardBidiHandleState(m_bidiHandleOwners.take(frameID).get());
+    WebAutomationScriptState::discardBidiHandleTable(m_bidiHandleOwners.take(frameID).get());
 
     auto realmIdentifier = m_frameRealms.take(frameID).realmIdentifier;
 

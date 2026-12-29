@@ -93,8 +93,9 @@ static String toStringIgnoringExceptions(JSC::JSGlobalObject& globalObject, JSC:
     return string;
 }
 
-// Get() and ToString(), as page script would, which can run its getters and toString() methods.
-static String propertyAsStringIgnoringExceptions(JSC::JSGlobalObject& globalObject, JSC::JSValue value, JSC::PropertyName name)
+// Get(), as page script would, which can run its getters. The empty value if the value is undefined or null, or if getting
+// the property throws.
+static JSC::JSValue propertyIgnoringExceptions(JSC::JSGlobalObject& globalObject, JSC::JSValue value, JSC::PropertyName name)
 {
     if (value.isUndefinedOrNull())
         return { };
@@ -106,22 +107,20 @@ static String propertyAsStringIgnoringExceptions(JSC::JSGlobalObject& globalObje
         scope.clearExceptionExceptTermination();
         return { };
     }
-    return toStringIgnoringExceptions(globalObject, property);
+    return property;
+}
+
+// Get() and ToString(), which can also run toString() methods.
+static String propertyAsStringIgnoringExceptions(JSC::JSGlobalObject& globalObject, JSC::JSValue value, JSC::PropertyName name)
+{
+    auto property = propertyIgnoringExceptions(globalObject, value, name);
+    return property ? toStringIgnoringExceptions(globalObject, property) : String();
 }
 
 String stringPropertyIgnoringExceptions(JSC::JSGlobalObject& globalObject, JSC::JSValue value, JSC::PropertyName name)
 {
-    if (value.isUndefinedOrNull())
-        return { };
-
-    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = globalObject.vm();
-    auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-    auto property = value.get(&globalObject, name);
-    if (scope.exception()) [[unlikely]] {
-        scope.clearExceptionExceptTermination();
-        return { };
-    }
-    return property.isString() ? toStringIgnoringExceptions(globalObject, property) : String();
+    auto property = propertyIgnoringExceptions(globalObject, value, name);
+    return property && property.isString() ? toStringIgnoringExceptions(globalObject, property) : String();
 }
 
 // String(value), which unlike ToString() converts a symbol to its descriptive string.
