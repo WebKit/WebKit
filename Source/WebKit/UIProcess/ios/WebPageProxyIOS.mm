@@ -1199,7 +1199,7 @@ std::optional<IPC::Connection::AsyncReplyID> WebPageProxy::drawToPDFiOS(FrameIde
     }
 
     RefPtr frame = WebFrameProxy::webFrame(frameID);
-    if (!shouldUseRemoteSnapshotting(frame.get())) {
+    if (!shouldUseRemoteSnapshottingForPDFData(frame.get())) {
         Ref drawing = PendingSnapshotDrawing::create();
         auto replyID = sendWithAsyncReplyToProcessContainingFrame(frameID, Messages::WebPage::DrawToPDFiOS(frameID, printInfo, pageCount), drawing->completionHandler(WTF::move(completionHandler)));
         if (replyID)
