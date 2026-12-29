@@ -3803,7 +3803,7 @@ bool Editor::getCompositionSelection(unsigned& selectionStart, unsigned& selecti
         return false;
 
     selectionStart = start.deprecatedEditingOffset() - m_compositionStart;
-    selectionEnd = start.deprecatedEditingOffset() - m_compositionEnd;
+    selectionEnd = end.deprecatedEditingOffset() - m_compositionStart;
     return true;
 }
 
