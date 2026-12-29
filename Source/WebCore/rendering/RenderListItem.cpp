@@ -35,7 +35,6 @@
 #include "HTMLUListElement.h"
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorInlineBox.h"
-#include "LayoutInlineTextBox.h"
 #include "LocalFrameView.h"
 #include "LocalFrameViewLayoutContext.h"
 #include "PseudoElement.h"
@@ -475,13 +474,7 @@ void RenderListItem::updateMarkerContent()
         return;
     }
 
-    // The glyph stands alone and the room after it is a margin rather than the suffix space, so that word-spacing and
-    // letter-spacing leave it be. TextBoxPainter draws it at a size the font metrics give it rather than at the counter
-    // style character's, so the room after it is measured from that same size (see Layout::TextUtil::width).
     textRenderer->setText(textContent.textWithoutSuffix().toString());
-    CheckedRef fontMetrics = markerStyle->metricsOfPrimaryFont();
-    auto glyphWidth = LayoutUnit { std::floor(Layout::InlineTextBox::listBulletSize(fontMetrics->intAscent())) + 2 };
-    setListMarkerInlineMargins(protect(marker->mutableStyle()), writingMode(), -1_lu, fontMetrics->intAscent() - glyphWidth + 1);
 }
 
 void RenderListItem::updateValueAndMarkerContent()
