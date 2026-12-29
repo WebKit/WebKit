@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>CSS Grid Lanes Test: percentage heights inside items stretched in the stacking axis</title>
+<link rel="author" title="Joanne Pan" href="mailto:jopan@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-3/#stacking-self-alignment">
+<link rel="match" href="column-align-self-stretch-percentage-child-001-ref.html">
+<meta name="assert" content="A last item stretched in the stacking axis resolves the percentage heights of its children against its stretched height, also when the gap after it has no size.">
+<style>
+.grid-lanes {
+  display: grid-lanes;
+  grid-template-columns: repeat(3, 50px);
+  gap: 10px;
+  width: 170px;
+  background: gray;
+}
+.stretch {
+  align-self: stretch;
+  background: lightgreen;
+}
+.half {
+  height: 50%;
+  background: blue;
+}
+</style>
+</head>
+<body>
+<p>Test passes if there are two blue squares at the top of the light green columns.</p>
+<div class="grid-lanes">
+  <div style="grid-column: 1; height: 100px; background: green;"></div>
+  <div class="stretch" style="grid-column: 2;"><div class="half"></div></div>
+  <div class="stretch" style="grid-column: 3; min-height: 100px;"><div class="half"></div></div>
+</div>
+</body>
+</html>
