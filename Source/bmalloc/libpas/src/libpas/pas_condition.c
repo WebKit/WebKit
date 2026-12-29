@@ -27,6 +27,8 @@
 
 #include "pas_condition.h"
 
+#include "pas_futex.h"
+
 /* A deadline of UINT64_MAX waits without a timeout. */
 static bool pas_condition_wait_until_deadline(pas_condition* condition, pas_lock* lock, uint64_t absolute_deadline_in_nanoseconds)
 {
@@ -66,22 +68,10 @@ bool pas_condition_timed_wait_for(pas_condition* condition,
     if (!relative_timeout_in_nanoseconds)
         return false;
 
-    now = pas_condition_get_time_in_nanoseconds();
+    now = pas_futex_get_time_in_nanoseconds();
     if (__builtin_add_overflow(now, relative_timeout_in_nanoseconds, &absolute_deadline_in_nanoseconds))
         absolute_deadline_in_nanoseconds = UINT64_MAX;
     return pas_condition_wait_until_deadline(condition, lock, absolute_deadline_in_nanoseconds);
-}
-
-bool pas_condition_timed_wait_until(pas_condition* condition,
-                                    pas_lock* lock,
-                                    uint64_t absolute_timeout_in_nanoseconds)
-{
-    pas_lock_testing_assert_held(lock);
-
-    if (absolute_timeout_in_nanoseconds <= pas_condition_get_time_in_nanoseconds())
-        return false;
-
-    return pas_condition_wait_until_deadline(condition, lock, absolute_timeout_in_nanoseconds);
 }
 
 void pas_condition_signal_slow(pas_condition* condition)

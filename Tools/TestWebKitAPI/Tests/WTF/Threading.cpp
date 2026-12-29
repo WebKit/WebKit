@@ -25,9 +25,12 @@
  */
 
 #include "config.h"
-
 #include <wtf/Threading.h>
+
+#include <wtf/MonotonicTime.h>
+#include <wtf/ThreadingPrimitives.h>
 #include <wtf/Vector.h>
+#include <wtf/WallTime.h>
 #include <wtf/threads/BinarySemaphore.h>
 
 #if OS(LINUX)
@@ -290,5 +293,79 @@ TEST(WTF_Thread, HighPriorityThreadsRestoresClampWhenReenabled)
     EXPECT_EQ(1024u, restored->minUtil);
 }
 #endif // OS(LINUX)
+
+TEST(WTF_Mutex, LockAndTryLock)
+{
+    Mutex mutex;
+    bool didLock = mutex.tryLock();
+    EXPECT_TRUE(didLock);
+    if (didLock)
+        mutex.unlock();
+
+    mutex.lock();
+    BinarySemaphore checked;
+    Ref other = Thread::create("MutexTryLockProbe"_s, [&] {
+        bool didLockFromOtherThread = mutex.tryLock();
+        EXPECT_FALSE(didLockFromOtherThread);
+        if (didLockFromOtherThread)
+            mutex.unlock();
+        checked.signal();
+    });
+    checked.wait();
+    mutex.unlock();
+    other->waitForCompletion();
+}
+
+TEST(WTF_ThreadCondition, TimedWaitAndBroadcast)
+{
+    Mutex mutex;
+    ThreadCondition condition;
+
+    {
+        Locker locker { mutex };
+        EXPECT_FALSE(condition.timedWait(mutex, -WallTime::infinity()));
+        EXPECT_FALSE(condition.timedWait(mutex, WallTime::nan()));
+        EXPECT_FALSE(condition.timedWait(mutex, WallTime::now() - 1_s));
+        EXPECT_FALSE(condition.timedWait(mutex, MonotonicTime::now() - 1_s));
+
+        WallTime deadline = WallTime::now() + 10_ms;
+        while (condition.timedWait(mutex, deadline)) { }
+        EXPECT_GE(WallTime::now(), deadline - 1_ms);
+
+        MonotonicTime monotonicDeadline = MonotonicTime::now() + 10_ms;
+        while (condition.timedWait(mutex, monotonicDeadline)) { }
+        EXPECT_GE(MonotonicTime::now(), monotonicDeadline);
+    }
+
+    static constexpr unsigned waiterCount = 4;
+    ThreadCondition readyCondition;
+    unsigned readyCount = 0;
+    unsigned finishedCount = 0;
+    bool go = false;
+
+    Vector<Ref<Thread>> waiters;
+    for (unsigned i = 0; i < waiterCount; ++i) {
+        waiters.append(Thread::create("ConditionWaiter"_s, [&] {
+            Locker locker { mutex };
+            ++readyCount;
+            readyCondition.signal();
+            while (!go)
+                EXPECT_TRUE(condition.timedWait(mutex, WallTime::infinity()));
+            ++finishedCount;
+        }));
+    }
+
+    {
+        Locker locker { mutex };
+        while (readyCount < waiterCount)
+            readyCondition.wait(mutex);
+        go = true;
+        condition.broadcast();
+    }
+
+    for (auto& waiter : waiters)
+        waiter->waitForCompletion();
+    EXPECT_EQ(waiterCount, finishedCount);
+}
 
 } // namespace TestWebKitAPI

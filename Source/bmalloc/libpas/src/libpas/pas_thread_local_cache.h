@@ -71,7 +71,7 @@ struct pas_thread_local_cache {
     unsigned* should_stop_bitvector;
     unsigned* pages_committed; /* This is a bitvector, protected by the scavenger lock. */
     
-    pthread_t thread;
+    pas_thread_t thread;
     
     bool should_stop_some;
     

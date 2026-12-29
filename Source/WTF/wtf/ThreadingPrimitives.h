@@ -30,11 +30,15 @@
 
 #pragma once
 
+#include <bmalloc/pas_condition.h>
+#include <bmalloc/pas_lock.h>
 #include <limits.h>
 #include <wtf/FastMalloc.h>
 #include <wtf/Locker.h>
 #include <wtf/Noncopyable.h>
-#include <wtf/WallTime.h>
+#include <wtf/ThreadSafetyAnalysis.h>
+#include <wtf/ThreadSanitizerSupport.h>
+#include <wtf/TimeWithDynamicClockType.h>
 
 #if OS(WINDOWS)
 #include <windows.h>
@@ -54,8 +58,6 @@ using ThreadFunction = void (*)(void* argument);
 
 #if USE(PTHREADS)
 using PlatformThreadHandle = pthread_t;
-using PlatformMutex = pthread_mutex_t;
-using PlatformCondition = pthread_cond_t;
 using ThreadSpecificKey = pthread_key_t;
 #if OS(LINUX)
 using ThreadIdentifier = pid_t;
@@ -63,55 +65,90 @@ using ThreadIdentifier = pid_t;
 #elif OS(WINDOWS)
 using ThreadIdentifier = uint32_t;
 using PlatformThreadHandle = HANDLE;
-using PlatformMutex = SRWLOCK;
-using PlatformCondition = CONDITION_VARIABLE;
 using ThreadSpecificKey = DWORD;
 #else
 #error "Not supported platform"
 #endif
 
-class Mutex final {
+class WTF_CAPABILITY_LOCK Mutex final {
     WTF_MAKE_NONCOPYABLE(Mutex);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(Mutex);
 public:
     constexpr Mutex() = default;
-    WTF_EXPORT_PRIVATE ~Mutex();
 
-    WTF_EXPORT_PRIVATE void lock();
-    WTF_EXPORT_PRIVATE bool tryLock();
-    WTF_EXPORT_PRIVATE void unlock();
+    NODELETE SUPPRESS_NODELETE void lock() WTF_ACQUIRES_LOCK()
+    {
+        pas_lock_lock(&m_lock);
+        TSAN_ANNOTATE_HAPPENS_AFTER(this);
+    }
 
-    PlatformMutex& impl() LIFETIME_BOUND { return m_mutex; }
+    NODELETE SUPPRESS_NODELETE bool tryLock() WTF_ACQUIRES_LOCK_IF(true)
+    {
+        bool success = pas_lock_try_lock(&m_lock);
+        if (success)
+            TSAN_ANNOTATE_HAPPENS_AFTER(this);
+        return success;
+    }
+
+    NODELETE SUPPRESS_NODELETE void unlock() WTF_RELEASES_LOCK()
+    {
+        TSAN_ANNOTATE_HAPPENS_BEFORE(this);
+        pas_lock_unlock(&m_lock);
+    }
+
+    NODELETE SUPPRESS_NODELETE void assertIsOwner() const
+    {
+        pas_lock_assert_held(&m_lock);
+    }
 
 private:
-#if USE(PTHREADS)
-    PlatformMutex m_mutex = PTHREAD_MUTEX_INITIALIZER;
-#elif OS(WINDOWS)
-    PlatformMutex m_mutex = SRWLOCK_INIT;
-#endif
+    friend class ThreadCondition;
+
+    pas_lock m_lock { };
 };
 
-typedef Locker<Mutex> MutexLocker;
+inline void assertIsHeld(const Mutex& lock) WTF_ASSERTS_ACQUIRED_LOCK(lock) { lock.assertIsOwner(); }
 
 class ThreadCondition final {
     WTF_MAKE_NONCOPYABLE(ThreadCondition);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ThreadCondition);
 public:
     constexpr ThreadCondition() = default;
-    WTF_EXPORT_PRIVATE ~ThreadCondition();
-    
-    WTF_EXPORT_PRIVATE void wait(Mutex& mutex);
+
+    void wait(Mutex& mutex) WTF_REQUIRES_LOCK(mutex)
+    {
+        pas_condition_wait(&m_condition, &mutex.m_lock);
+    }
+
     // Returns true if the condition was signaled before absoluteTime, false if the absoluteTime was reached or is in the past.
-    WTF_EXPORT_PRIVATE bool timedWait(Mutex&, WallTime absoluteTime);
-    WTF_EXPORT_PRIVATE void signal();
-    WTF_EXPORT_PRIVATE void broadcast();
-    
+    bool timedWait(Mutex& mutex, const TimeWithDynamicClockType& absoluteTime) WTF_REQUIRES_LOCK(mutex)
+    {
+        if (absoluteTime.isInfinity()) {
+            if (absoluteTime.secondsSinceEpoch() < 0_s)
+                return false;
+            wait(mutex);
+            return true;
+        }
+
+        Seconds timeout = absoluteTime - absoluteTime.nowWithSameClock();
+        if (!(timeout > 0_s))
+            return false;
+
+        return pas_condition_timed_wait_for(&m_condition, &mutex.m_lock, timeout.nanosecondsAs<uint64_t>());
+    }
+
+    void signal()
+    {
+        pas_condition_signal(&m_condition);
+    }
+
+    void broadcast()
+    {
+        pas_condition_broadcast(&m_condition);
+    }
+
 private:
-#if USE(PTHREADS)
-    PlatformCondition m_condition = PTHREAD_COND_INITIALIZER;
-#elif OS(WINDOWS)
-    PlatformCondition m_condition = CONDITION_VARIABLE_INIT;
-#endif
+    pas_condition m_condition { };
 };
 
 #if USE(PTHREADS)
@@ -147,5 +184,4 @@ NODELETE SUPPRESS_NODELETE inline void* threadSpecificGet(ThreadSpecificKey key)
 } // namespace WTF
 
 using WTF::Mutex;
-using WTF::MutexLocker;
 using WTF::ThreadCondition;

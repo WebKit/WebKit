@@ -586,9 +586,9 @@ NEVER_INLINE ParkingLot::ParkResult ParkingLot::parkConditionallyImpl(
     
     bool didGetDequeued;
     {
-        MutexLocker locker(me->parkingLock);
+        Locker locker { me->parkingLock };
         while (me->address && timeout.nowWithSameClock() < timeout) {
-            me->parkingCondition.timedWait(me->parkingLock, timeout.approximateWallTime());
+            me->parkingCondition.timedWait(me->parkingLock, timeout);
 
             // It's possible for the OS to decide not to wait. If it does that then it will also
             // decide not to release the lock. If there's a bug in the time math, then this could
@@ -630,7 +630,7 @@ NEVER_INLINE ParkingLot::ParkResult ParkingLot::parkConditionallyImpl(
 
     // Make sure that no matter what, me->address is null after this point.
     {
-        MutexLocker locker(me->parkingLock);
+        Locker locker { me->parkingLock };
         if (!didDequeue) {
             // If we did not dequeue ourselves, then someone else did. They will set our address to
             // null. We don't want to proceed until they do this, because otherwise, they may set
@@ -728,7 +728,7 @@ NEVER_INLINE void ParkingLot::unparkCountImpl(
             dataLogForCurrentThread(": unparking ", RawPointer(threadData), " with address ", RawPointer(threadData->address), "\n");
         ASSERT(threadData->address);
         {
-            MutexLocker locker(threadData->parkingLock);
+            Locker locker { threadData->parkingLock };
             threadData->address = nullptr;
         }
         threadData->parkingCondition.signal();

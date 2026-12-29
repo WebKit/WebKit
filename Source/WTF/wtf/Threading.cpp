@@ -229,7 +229,7 @@ void Thread::entryPoint(NewThreadContext* newThreadContext)
         // Ref is already incremented by Thread::tryCreate.
         Ref context = adoptRef(*newThreadContext);
         // Block until our creating thread has completed any extra setup work, including establishing ThreadIdentifier.
-        MutexLocker locker(context->mutex);
+        Locker locker { context->mutex };
 
 #if !HAVE(STACK_BOUNDS_FOR_NEW_THREAD)
         RELEASE_ASSERT(context->stage == NewThreadContext::Stage::EstablishedHandle);
@@ -270,7 +270,7 @@ RefPtr<Thread> Thread::tryCreate(ASCIILiteral name, Function<void()>&& entryPoin
 
     Ref context = adoptRef(*new NewThreadContext { name, WTF::move(entryPoint), thread.get() });
     {
-        MutexLocker locker(context->mutex);
+        Locker locker { context->mutex };
         context->ref(); // Adopted by Thread::entryPoint
         if (stackSpec.kind() == StackAllocationSpecification::Kind::Default) {
             auto maybeSize = stackSize(threadType);

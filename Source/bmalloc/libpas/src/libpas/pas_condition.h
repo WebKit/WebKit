@@ -26,7 +26,6 @@
 #ifndef PAS_CONDITION_H
 #define PAS_CONDITION_H
 
-#include "pas_futex.h"
 #include "pas_lock.h"
 
 PAS_BEGIN_EXTERN_C;
@@ -61,20 +60,13 @@ static inline void pas_condition_broadcast(pas_condition* condition)
         pas_condition_broadcast_slow(condition);
 }
 
-/* The clock pas_condition_timed_wait_until deadlines are measured against. A timed wait returns
-   false when this clock reaches the deadline or the wait fails. */
-static inline uint64_t pas_condition_get_time_in_nanoseconds(void)
-{
-    return pas_futex_get_time_in_nanoseconds();
-}
-
 PAS_BEXPORT void pas_condition_wait(pas_condition* condition, pas_lock* lock);
+
+/* Returns false once the timeout has elapsed or the wait failed. Like pas_condition_wait, it may also
+   return early, so a caller that waits again must recompute the remaining timeout from its own clock. */
 PAS_BEXPORT bool pas_condition_timed_wait_for(pas_condition* condition,
                                               pas_lock* lock,
                                               uint64_t relative_timeout_in_nanoseconds);
-PAS_BEXPORT bool pas_condition_timed_wait_until(pas_condition* condition,
-                                                pas_lock* lock,
-                                                uint64_t absolute_timeout_in_nanoseconds);
 
 PAS_END_EXTERN_C;
 

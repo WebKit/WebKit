@@ -94,7 +94,6 @@ namespace WTF {
 // those factors are harder to frame neatly I'm leaving them to this
 // appendix.
 
-// Keep this up to date with bmalloc/SpinBackoff.h.
 class SpinBackoff {
 public:
     // Takes one step, in which case it returns true
