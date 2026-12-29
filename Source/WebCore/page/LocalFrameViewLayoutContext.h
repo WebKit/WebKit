@@ -126,6 +126,7 @@ public:
     void clearSubtreeLayoutRoot() { m_subtreeLayoutRoot.clear(); }
     void convertSubtreeLayoutToFullLayout();
 
+    void willDestroyRenderTree();
     void reset();
     void resetFirstLayoutFlag() { m_firstLayout = true; }
     bool didFirstLayout() const { return !m_firstLayout; }

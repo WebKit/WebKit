@@ -561,7 +561,7 @@ void LocalFrameView::didRestoreFromBackForwardCache()
 void LocalFrameView::willDestroyRenderTree()
 {
     detachCustomScrollbars();
-    protect(layoutContext())->clearSubtreeLayoutRoot();
+    protect(layoutContext())->willDestroyRenderTree();
 }
 
 void LocalFrameView::didDestroyRenderTree()

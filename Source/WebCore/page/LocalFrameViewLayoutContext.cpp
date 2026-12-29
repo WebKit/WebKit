@@ -666,6 +666,12 @@ bool LocalFrameViewLayoutContext::updateCompositingLayersAfterLayoutIfNeeded()
     return false;
 }
 
+void LocalFrameViewLayoutContext::willDestroyRenderTree()
+{
+    clearSubtreeLayoutRoot();
+    m_pendingUpdateLayerPositions = { };
+}
+
 void LocalFrameViewLayoutContext::reset()
 {
     m_layoutPhase = LayoutPhase::OutsideLayout;
