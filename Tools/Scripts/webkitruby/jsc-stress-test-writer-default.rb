@@ -317,8 +317,9 @@ class TestRunnerMake < TestRunner
     def output_target(outp, plan, prereqs)
         index = plan.index
         target = "test_done_#{index}"
+        shell = ($hostOS == "darwin" && !$tarball) ? "/bin/bash --posix" : "sh"
         outp.puts "#{target}: #{prereqs.join(" ")}"
-        outp.puts "\tsh test_script_#{index}"
+        outp.puts "\t#{shell} test_script_#{index}"
         target
     end
     def prepareRunnerForRemote(runlist, serialPlans, exclusivePlans, completedPlans, remoteHosts, remoteIndex)
