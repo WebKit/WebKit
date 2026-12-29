@@ -37,7 +37,6 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import <QuartzCore/QuartzCore.h>
 #import <pal/spi/mac/DataDetectorsSPI.h>
-#import <wtf/Function.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/Vector.h>
 
@@ -82,7 +81,8 @@ public:
     static String nestedFrameHTML(const String& url, int width, int height);
     static HTTPResponse html(const String& body);
 
-    void setUpWebView(std::initializer_list<std::pair<String, HTTPResponse>> routes, NOESCAPE const Function<void(WKWebViewConfiguration *)>& configure = [](WKWebViewConfiguration *) { });
+    virtual void adjustConfiguration(WKWebViewConfiguration *) { }
+    void setUpWebView(std::initializer_list<std::pair<String, HTTPResponse>> routes);
     void load(NSString *path);
     RetainPtr<WKFrameInfo> nestedFrame();
     static CGRect rectInWebView(NSArray *rectInFrame, CGPoint frameContentOrigin);
@@ -91,12 +91,16 @@ public:
     CGRect rootVisibleRect(CGRect contentBoxIfRoot);
     void moveMouse(CGPoint pointInWebView);
     bool scrollTo(WKFrameInfo *, int scrollY);
+    RetainPtr<WKFrameInfo> removeSubframeKeepingItsProcessInPopup();
 
     static std::string testNameGenerator(testing::TestParamInfo<SiteIsolationParams>);
 
     std::unique_ptr<HTTPServer> server;
     RetainPtr<TestNavigationDelegate> navigationDelegate;
     RetainPtr<TestWKWebView> webView;
+    RetainPtr<TestUIDelegate> openerUIDelegate;
+    RetainPtr<TestNavigationDelegate> popupNavigationDelegate;
+    RetainPtr<TestWKWebView> popup;
 };
 
 } // namespace TestWebKitAPI
