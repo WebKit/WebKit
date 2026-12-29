@@ -160,6 +160,7 @@ NonInheritedRareData::NonInheritedRareData()
     , anchorFunctionScrollCompensatedAxes(0)
     , isPopoverInvoker(false)
     , scrollAxisLock(static_cast<unsigned>(ComputedStyle::initialScrollAxisLock()))
+    , pageOrientation(static_cast<unsigned>(ComputedStyle::initialPageOrientation()))
 {
 }
 
@@ -289,6 +290,7 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
     , anchorFunctionScrollCompensatedAxes(o.anchorFunctionScrollCompensatedAxes)
     , isPopoverInvoker(o.isPopoverInvoker)
     , scrollAxisLock(o.scrollAxisLock)
+    , pageOrientation(o.pageOrientation)
 {
 }
 
@@ -424,7 +426,8 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
         && usesAnchorFunctions == o.usesAnchorFunctions
         && anchorFunctionScrollCompensatedAxes == o.anchorFunctionScrollCompensatedAxes
         && isPopoverInvoker == o.isPopoverInvoker
-        && scrollAxisLock == o.scrollAxisLock;
+        && scrollAxisLock == o.scrollAxisLock
+        && pageOrientation == o.pageOrientation;
 }
 
 Contain NonInheritedRareData::usedContain() const
@@ -606,6 +609,7 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
     LOG_IF_DIFFERENT_WITH_CAST(bool, isPopoverInvoker);
 
     LOG_IF_DIFFERENT_WITH_CAST(ScrollAxisLock, scrollAxisLock);
+    LOG_IF_DIFFERENT_WITH_CAST(PageOrientation, pageOrientation);
 }
 #endif // !LOG_DISABLED
 

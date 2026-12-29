@@ -29,6 +29,7 @@
 #include "ElementTraversal.h"
 #include "FrameDestructionObserverInlines.h"
 #include "GraphicsContext.h"
+#include "ImageOrientation.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
@@ -523,19 +524,45 @@ IntSize PrintContext::PrintBox::pageSize() const
 // Page boxes are stacked vertically with a 1px line between them, like spoolAllPagesWithBoundaries().
 static constexpr int pageBoxSeparatorHeight = 1;
 
-IntSize PrintContext::PrintBox::totalSize() const
+static ImageOrientation imageOrientation(PageOrientation pageOrientation)
+{
+    switch (pageOrientation) {
+    case PageOrientation::Upright:
+        return ImageOrientation::Orientation::None;
+    case PageOrientation::RotateLeft:
+        return ImageOrientation::Orientation::OriginLeftBottom;
+    case PageOrientation::RotateRight:
+        return ImageOrientation::Orientation::OriginRightTop;
+    }
+    ASSERT_NOT_REACHED();
+    return ImageOrientation::Orientation::None;
+}
+
+IntSize PrintContext::PrintBox::orientedPageSize(unsigned position) const
 {
     auto pageSize = this->pageSize();
+    return imageOrientation(pageOrientations[position]).usesWidthAsHeight() ? pageSize.transposedSize() : pageSize;
+}
+
+IntSize PrintContext::PrintBox::totalSize() const
+{
     // An empty snapshot would produce no image so draw one separator line. A match then fails and a mismatch passes as in wptrunner.
     if (pageIndexes.isEmpty())
-        return { pageSize.width(), pageBoxSeparatorHeight };
-    return { pageSize.width(), static_cast<int>(pageIndexes.size()) * (pageSize.height() + pageBoxSeparatorHeight) - pageBoxSeparatorHeight };
+        return { pageSize().width(), pageBoxSeparatorHeight };
+    IntSize totalSize { 0, -pageBoxSeparatorHeight };
+    for (unsigned position = 0; position < pageIndexes.size(); ++position) {
+        auto pageSize = orientedPageSize(position);
+        totalSize = { std::max(totalSize.width(), pageSize.width()), totalSize.height() + pageSize.height() + pageBoxSeparatorHeight };
+    }
+    return totalSize;
 }
 
 IntRect PrintContext::PrintBox::pageRect(unsigned position) const
 {
-    auto pageSize = this->pageSize();
-    return { { 0, static_cast<int>(position) * (pageSize.height() + pageBoxSeparatorHeight) }, pageSize };
+    int y = 0;
+    for (unsigned previous = 0; previous < position; ++previous)
+        y += orientedPageSize(previous).height() + pageBoxSeparatorHeight;
+    return { { 0, y }, orientedPageSize(position) };
 }
 
 auto PrintContext::beginWithPrintBox(const PrintBox& defaultPrintBox) -> std::optional<PrintBox>
@@ -591,6 +618,11 @@ IntSize PrintContext::beginCSSPageBoxes(const IntSize& defaultPageBoxSize, const
             m_cssPrintBox->pageIndexes.append(pageIndex);
     }
 
+    RefPtr document = frame()->document();
+    m_cssPrintBox->pageOrientations = m_cssPrintBox->pageIndexes.map([&document](unsigned pageIndex) {
+        return document->pageOrientation(pageIndex);
+    });
+
     return m_cssPrintBox->totalSize();
 }
 
@@ -607,7 +639,9 @@ void PrintContext::spoolCSSPageBoxes(GraphicsContext& graphicsContext)
         graphicsContext.fillRect(pageBoxRect, Color::white);
 
         GraphicsContextStateSaver stateSaver(graphicsContext);
-        graphicsContext.translate(pageBoxRect.x() + m_cssPrintBox->margin.left(), pageBoxRect.y() + m_cssPrintBox->margin.top());
+        graphicsContext.translate(pageBoxRect.x(), pageBoxRect.y());
+        graphicsContext.concatCTM(imageOrientation(m_cssPrintBox->pageOrientations[position]).transformFromDefault(pageBoxRect.size()));
+        graphicsContext.translate(m_cssPrintBox->margin.left(), m_cssPrintBox->margin.top());
         spoolPage(graphicsContext, pageIndex, pageRect(pageIndex).width());
     }
 }
