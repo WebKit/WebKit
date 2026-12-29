@@ -49,7 +49,9 @@ IGNORE_CLANG_WARNINGS_BEGIN("unsafe-buffer-usage-in-libc-call")
 
 static const size_t notSet = static_cast<size_t>(-1);
 
-static const Seconds s_minPollingInterval { 1_s };
+// When close to our memory limit, a large allocation can easily cause us to
+// OOM, so check the limit more often.
+static const Seconds s_minPollingInterval { 250_ms };
 static const Seconds s_maxPollingInterval { 5_s };
 static const double s_minUsedMemoryPercentageForPolling = 50;
 static const double s_maxUsedMemoryPercentageForPolling = 85;
