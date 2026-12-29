@@ -5903,12 +5903,8 @@ void Element::setCanvasTransform(const std::optional<TransformationMatrix>& tran
 
     ensureElementRareData().setCanvasTransform(canvasTransform);
 
-    // FIXME: invalidate() and setNeedsLayout() are needed only when this is reached from the
-    // explicit HTMLCanvasElement::updateElementGeometry() via updateElementCanvasTransform().
-    invalidateStyleAndLayerComposition();
-
-    if (CheckedPtr renderer = this->renderer())
-        renderer->setNeedsLayout();
+    if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(renderer()))
+        renderBox->canvasTransformDidChange();
 }
 
 bool Element::isSpellCheckingEnabled() const

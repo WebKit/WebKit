@@ -357,6 +357,17 @@ void RenderBox::updateFromStyle()
     setHasReflection(!styleToUse->boxReflect().isNone());
 }
 
+void RenderBox::canvasTransformDidChange()
+{
+    setHasTransformRelatedProperty(computeHasTransformRelatedProperty(*this, style()));
+    if (CheckedPtr layer = this->layer())
+        layer->updateTransform();
+
+    // Elements anchored to this box are updated after the next layout.
+    if (view().anchors().contains(*this))
+        view().setNeedsLayout();
+}
+
 bool RenderBox::computeHasTransformRelatedProperty(const RenderBox& box, const Style::ComputedStyle& styleToUse)
 {
     if (styleToUse.hasTransformRelatedProperty())

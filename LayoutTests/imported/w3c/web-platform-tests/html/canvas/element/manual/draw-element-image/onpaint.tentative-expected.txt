@@ -7,8 +7,8 @@ PASS onpaint should not fire if the canvas itself changes
 PASS onpaint should not fire if a canvas sibling changes
 PASS onpaint should not fire if a canvas ancestor changes
 PASS onpaint should fire once if a canvas child CSS transform changes
-FAIL onpaint should not fire if a canvas child transform changes assert_equals: onpaint should not fire with no changes. expected 1 but got 2
-FAIL onpaint should not fire after canvas drawing operations assert_equals: drawing operations should not cause onpaint to fire. expected 1 but got 2
+PASS onpaint should not fire if a canvas child transform changes
+PASS onpaint should not fire after canvas drawing operations
 PASS onpaint should respect content=drawable attribute mutation
 PASS onpaint should work with addEventListener
 
