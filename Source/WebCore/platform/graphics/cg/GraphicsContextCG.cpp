@@ -35,6 +35,7 @@
 #include "DisplayListRecorder.h"
 #include "FloatConversion.h"
 #include "Gradient.h"
+#include "GradientCacheCG.h"
 #include "ImageBuffer.h"
 #include "ImageOrientation.h"
 #include "Logging.h"
@@ -262,7 +263,7 @@ void GraphicsContextCG::paintGradientInCGLayer(const Gradient& gradient, const A
     CGContextTranslateCTM(layerContext.get(), -layerBounds.x(), -layerBounds.y());
     clip(layerContext.get());
     CGContextConcatCTM(layerContext.get(), gradientSpaceTransform);
-    gradient.paint(layerContext.get());
+    gradient.paint(layerContext.get(), gradient.cgGradient(layerContext.get(), GradientCacheCG::colorSpaceForDestination(colorSpace())).get());
     CGContextDrawLayerInRect(context.get(), layerBounds, layer.get());
 }
 #endif
@@ -296,7 +297,7 @@ void GraphicsContextCG::paintGradientInClip(const Gradient& gradient, const Affi
         CGContextStateSaver stateSaver(context.get());
         clip(context.get());
         CGContextConcatCTM(context.get(), gradientSpaceTransform);
-        gradient.paint(*this);
+        gradient.paint(context.get(), gradient.cgGradient(context.get(), GradientCacheCG::colorSpaceForDestination(colorSpace())).get());
     }
     if (hasDropShadow) {
         CGContextEndTransparencyLayer(context.get());
