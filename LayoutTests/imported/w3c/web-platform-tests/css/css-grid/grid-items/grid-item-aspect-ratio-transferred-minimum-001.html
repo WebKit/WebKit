@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Minimum width transferred from the minimum height of a grid item with an aspect ratio</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-size-transfers">
+<link rel="match" href="grid-item-aspect-ratio-transferred-minimum-001-ref.html">
+<meta name="assert" content="Checks that a grid item with automatic sizes and a preferred aspect ratio converts its definite min-height through the ratio into a minimum width.">
+<style>
+.red {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background-color: red;
+  z-index: -1;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 50px;
+}
+.item {
+  min-height: 100px;
+  aspect-ratio: 1 / 1;
+  background-color: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="red"></div>
+
+<div class="grid">
+  <div class="item"></div>
+</div>

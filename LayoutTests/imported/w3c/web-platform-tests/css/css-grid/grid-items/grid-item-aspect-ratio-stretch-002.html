@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Automatic minimum size of an empty grid item with an aspect ratio stretched to its row</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#min-size-auto">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-3/#intrinsic-sizes">
+<link rel="match" href="grid-item-aspect-ratio-stretch-002-ref.html">
+<meta name="assert" content="Checks that the content size suggestion of an empty grid item with align-self: stretch and a preferred aspect ratio is its min-content size of zero, not the inline size it transfers from the stretch fit of its row.">
+<style>
+.red {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background-color: red;
+  z-index: -1;
+}
+.grid {
+  display: grid;
+  width: 100px;
+  grid-template-columns: auto 100px;
+}
+.item {
+  align-self: stretch;
+  aspect-ratio: 1 / 1;
+}
+.probe {
+  height: 100px;
+  background-color: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="red"></div>
+
+<div class="grid">
+  <div class="item"></div>
+  <div class="probe"></div>
+</div>

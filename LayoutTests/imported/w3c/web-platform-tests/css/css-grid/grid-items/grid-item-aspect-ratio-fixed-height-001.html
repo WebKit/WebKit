@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Width of a grid item with an aspect ratio and a fixed height</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#aspect-ratio-automatic">
+<link rel="match" href="grid-item-aspect-ratio-fixed-height-001-ref.html">
+<meta name="assert" content="Checks that a grid item with an automatic width, a fixed height and a preferred aspect ratio takes its width from its height through the ratio.">
+<style>
+.red {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  background-color: red;
+  z-index: -1;
+}
+.grid {
+  display: grid;
+  grid-template-columns: 200px;
+}
+.item {
+  height: 50px;
+  aspect-ratio: 2 / 1;
+  background-color: green;
+}
+.filler {
+  width: 100px;
+  height: 50px;
+  background-color: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="red"></div>
+
+<div class="grid">
+  <div class="item"></div>
+  <div class="filler"></div>
+</div>

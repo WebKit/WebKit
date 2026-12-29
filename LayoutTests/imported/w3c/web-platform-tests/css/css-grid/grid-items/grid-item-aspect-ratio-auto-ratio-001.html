@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<title>CSS Grid Layout Test: Height of a default-aligned grid item with aspect-ratio: auto &lt;ratio&gt;</title>
+<link rel="author" title="Yulun Wu" href="mailto:yulun_wu@apple.com">
+<link rel="help" href="https://drafts.csswg.org/css-sizing-4/#valdef-aspect-ratio-auto--ratio">
+<link rel="help" href="https://drafts.csswg.org/css-grid-1/#grid-item-sizing">
+<link rel="match" href="grid-item-aspect-ratio-auto-ratio-001-ref.html">
+<meta name="assert" content="Checks that a non-replaced grid item with aspect-ratio: auto 1 / 1 has the specified ratio as its preferred aspect ratio, so align-self: normal does not stretch it to its row.">
+<style>
+.grid {
+  display: grid;
+  grid-template-columns: 100px;
+  grid-template-rows: 200px;
+}
+.item {
+  grid-area: 1 / 1;
+  aspect-ratio: auto 1 / 1;
+  background-color: red;
+}
+.cover {
+  grid-area: 1 / 1;
+  width: 100px;
+  height: 100px;
+  background-color: green;
+}
+</style>
+
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+
+<div class="grid">
+  <div class="item"></div>
+  <div class="cover"></div>
+</div>
