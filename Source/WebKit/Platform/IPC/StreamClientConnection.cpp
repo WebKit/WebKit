@@ -157,6 +157,11 @@ Error StreamClientConnection::waitForAnyAsyncReplyAndDispatchImmediately(Timeout
     return m_connection->waitForAnyAsyncReplyAndDispatchImmediately(timeout);
 }
 
+void StreamClientConnection::close()
+{
+    m_connection->close();
+}
+
 void StreamClientConnection::invalidate()
 {
     m_connection->invalidate();
