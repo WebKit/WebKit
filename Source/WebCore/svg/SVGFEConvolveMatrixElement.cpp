@@ -96,7 +96,7 @@ void SVGFEConvolveMatrixElement::attributeChanged(const QualifiedName& name, con
             protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing edgeMode=\""_s, newValue, "\". Using the initial value duplicate."_s));
         break;
     case AttributeNames::kernelMatrixAttr:
-        if (!protect(protect(m_kernelMatrix)->baseVal())->parse(newValue))
+        if (!protect(m_kernelMatrix)->parseBaseVal(newValue))
             protect(protect(document())->svgExtensions())->reportWarning(makeString("feConvolveMatrix: problem parsing kernelMatrix=\""_s, newValue, "\". The filter primitive acts as a pass through filter."_s));
         break;
     case AttributeNames::divisorAttr: {

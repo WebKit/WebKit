@@ -1,0 +1,156 @@
+<!DOCTYPE HTML>
+<title>animVal of every list attribute reflects the base value after the attribute changes</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#DOMInterfacesForReflectingSVGAttributes">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#InterfaceSVGAnimatedNumberList">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/types.html#InterfaceSVGAnimatedLengthList">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#InterfaceSVGAnimatedTransformList">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/shapes.html#InterfaceSVGAnimatedPoints">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg id="stage" width="200" height="100" viewBox="0 0 200 100"></svg>
+<script>
+// "The baseVal and animVal IDL attributes represent the current non-animated
+// value of the reflected attribute. On getting baseVal or animVal, an
+// SVGNumberList object is returned that reflects the base value of the
+// reflected attribute."
+//
+// SVGList-animVal-reflects-base-value.html checks this on one attribute per
+// list interface. This file covers the other reflecting attributes, and other
+// ways of changing the attribute. Nothing animates, so SVG 1.1 and SVG 2 agree.
+//
+// In every subtest animVal is read BEFORE the attribute changes. That first
+// read is what catches an animVal list that is copied once and never refreshed.
+
+const SVGNS = "http://www.w3.org/2000/svg";
+const stage = document.getElementById("stage");
+const T_OLD = "translate(1,2) scale(3) rotate(4)";
+const T_NEW = "translate(5,6) scale(7)";
+const T_NEW_ITEMS = [[2, 1, 0, 0, 1, 5, 6], [3, 7, 0, 0, 7, 0, 0]];
+
+function build(markup) {
+  const g = document.createElementNS(SVGNS, "g");
+  g.innerHTML = markup;
+  stage.appendChild(g);
+  return g.querySelector(".t");
+}
+
+function items(list, kind) {
+  const out = [];
+  for (let i = 0; i < list.numberOfItems; i++) {
+    const it = list.getItem(i);
+    if (kind === "point")
+      out.push([it.x, it.y]);
+    else if (kind === "transform") {
+      const m = it.matrix;
+      out.push([it.type, m.a, m.b, m.c, m.d, m.e, m.f]);
+    } else
+      out.push(it.value);
+  }
+  return out;
+}
+
+function assert_items(actual, expected, description) {
+  assert_equals(actual.length, expected.length, description + ": number of items");
+  for (let i = 0; i < expected.length; i++) {
+    if (Array.isArray(expected[i]))
+      assert_array_equals(actual[i], expected[i], description + ": item " + i);
+    else
+      assert_equals(actual[i], expected[i], description + ": item " + i);
+  }
+}
+
+const CASES = [
+  { name: "SVGNumberList (rotate on text), same number of items",
+    markup: '<text class="t" rotate="10 20 30" x="5" y="20">abc</text>',
+    change: e => e.setAttribute("rotate", "70 80 90"),
+    anim: e => e.rotate.animVal, base: e => e.rotate.baseVal,
+    kind: "number", expected: [70, 80, 90] },
+  { name: "SVGNumberList (tableValues on feFuncR)",
+    markup: '<defs><filter><feComponentTransfer><feFuncR class="t" type="table" tableValues="0 0.5 1"/></feComponentTransfer></filter></defs>',
+    change: e => e.setAttribute("tableValues", "1 0"),
+    anim: e => e.tableValues.animVal, base: e => e.tableValues.baseVal,
+    kind: "number", expected: [1, 0] },
+  { name: "SVGNumberList (kernelMatrix on feConvolveMatrix)",
+    markup: '<defs><filter><feConvolveMatrix class="t" order="3" kernelMatrix="1 0 0 0 1 0 0 0 1"/></filter></defs>',
+    change: e => e.setAttribute("kernelMatrix", "1 2 3 4"),
+    anim: e => e.kernelMatrix.animVal, base: e => e.kernelMatrix.baseVal,
+    kind: "number", expected: [1, 2, 3, 4] },
+  { name: "SVGNumberList (values on feColorMatrix)",
+    markup: '<defs><filter><feColorMatrix class="t" type="matrix" values="1 2 3"/></filter></defs>',
+    change: e => e.setAttribute("values", "4 5"),
+    anim: e => e.values.animVal, base: e => e.values.baseVal,
+    kind: "number", expected: [4, 5] },
+  { name: "SVGLengthList (y on text)",
+    markup: '<text class="t" x="5" y="20 30 40">abc</text>',
+    change: e => e.setAttribute("y", "22 32"),
+    anim: e => e.y.animVal, base: e => e.y.baseVal,
+    kind: "length", expected: [22, 32] },
+  { name: "SVGLengthList (dx on text)",
+    markup: '<text class="t" x="5" y="20" dx="1 2 3">abc</text>',
+    change: e => e.setAttribute("dx", "4 5"),
+    anim: e => e.dx.animVal, base: e => e.dx.baseVal,
+    kind: "length", expected: [4, 5] },
+  { name: "SVGLengthList (dy on text)",
+    markup: '<text class="t" x="5" y="20" dy="1 2 3">abc</text>',
+    change: e => e.setAttribute("dy", "4 5"),
+    anim: e => e.dy.animVal, base: e => e.dy.baseVal,
+    kind: "length", expected: [4, 5] },
+  { name: "SVGPointList (points on polygon, animatedPoints)",
+    markup: '<polygon class="t" points="0,0 10,10 20,0"/>',
+    change: e => e.setAttribute("points", "5,5 15,15"),
+    anim: e => e.animatedPoints, base: e => e.points,
+    kind: "point", expected: [[5, 5], [15, 15]] },
+  { name: "SVGTransformList (transform on g)",
+    markup: '<g class="t" transform="' + T_OLD + '"/>',
+    change: e => e.setAttribute("transform", T_NEW),
+    anim: e => e.transform.animVal, base: e => e.transform.baseVal,
+    kind: "transform", expected: T_NEW_ITEMS },
+  { name: "SVGTransformList (gradientTransform on radialGradient)",
+    markup: '<defs><radialGradient class="t" gradientTransform="' + T_OLD + '"/></defs>',
+    change: e => e.setAttribute("gradientTransform", T_NEW),
+    anim: e => e.gradientTransform.animVal, base: e => e.gradientTransform.baseVal,
+    kind: "transform", expected: T_NEW_ITEMS },
+  { name: "SVGTransformList (patternTransform on pattern)",
+    markup: '<defs><pattern class="t" patternTransform="' + T_OLD + '"/></defs>',
+    change: e => e.setAttribute("patternTransform", T_NEW),
+    anim: e => e.patternTransform.animVal, base: e => e.patternTransform.baseVal,
+    kind: "transform", expected: T_NEW_ITEMS },
+  { name: "SVGNumberList (rotate on text), attribute removed",
+    markup: '<text class="t" rotate="10 20 30" x="5" y="20">abc</text>',
+    change: e => e.removeAttribute("rotate"),
+    anim: e => e.rotate.animVal, base: e => e.rotate.baseVal,
+    kind: "number", expected: [] },
+  { name: "SVGTransformList (transform on g), attribute removed",
+    markup: '<g class="t" transform="' + T_OLD + '"/>',
+    change: e => e.removeAttribute("transform"),
+    anim: e => e.transform.animVal, base: e => e.transform.baseVal,
+    kind: "transform", expected: [] },
+  { name: "SVGNumberList (rotate on text), two changes with a read between",
+    markup: '<text class="t" rotate="10 20 30" x="5" y="20">abc</text>',
+    change: e => { e.setAttribute("rotate", "40 50"); e.rotate.animVal.numberOfItems; e.setAttribute("rotate", "60"); },
+    anim: e => e.rotate.animVal, base: e => e.rotate.baseVal,
+    kind: "number", expected: [60] },
+];
+
+for (const c of CASES) {
+  test(() => {
+    const el = build(c.markup);
+    const anim = c.anim(el);
+    anim.numberOfItems;
+    c.change(el);
+    assert_items(items(anim, c.kind), c.expected, "animVal");
+    assert_items(items(c.base(el), c.kind), c.expected, "baseVal");
+  }, c.name + ": animVal read before the change holds the new items");
+}
+
+// How an invalid list value is handled is covered by
+// SVGList-parse-invalid-clears-items.html. Here only the relation between the
+// two lists is checked: whatever baseVal holds, animVal holds the same.
+test(() => {
+  const el = build('<text class="t" rotate="10 20 30" x="5" y="20">abc</text>');
+  const anim = el.rotate.animVal;
+  anim.numberOfItems;
+  el.setAttribute("rotate", "10 foo");
+  assert_items(items(anim, "number"), items(el.rotate.baseVal, "number"), "animVal against baseVal");
+}, "SVGNumberList (rotate on text), invalid value: animVal read before the change holds what baseVal holds");
+</script>

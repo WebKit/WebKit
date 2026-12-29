@@ -46,6 +46,17 @@ public:
             protect(m_animVal)->detach();
     }
 
+    // Used by SVGElement::attributeChanged(). Parsing writes straight into m_baseVal without going
+    // through commitPropertyChange(), so refresh an animVal the bindings already hold, the way
+    // SVGAnimatedValueProperty::setBaseValInternal() does for single values.
+    bool parseBaseVal(StringView value)
+    {
+        bool result = m_baseVal->parse(value);
+        if (RefPtr animVal = m_animVal)
+            *animVal = m_baseVal;
+        return result;
+    }
+
     // Used by the DOM.
     const Ref<ListType>& baseVal() const LIFETIME_BOUND { return m_baseVal; }
 

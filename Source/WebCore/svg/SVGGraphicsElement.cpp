@@ -231,7 +231,7 @@ AffineTransform* SVGGraphicsElement::ensureSupplementalTransform()
 void SVGGraphicsElement::attributeChanged(const QualifiedName& name, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason attributeModificationReason)
 {
     if (name == SVGNames::transformAttr)
-        protect(protect(m_transform)->baseVal())->parse(newValue);
+        protect(m_transform)->parseBaseVal(newValue);
 
     SVGTests::parseAttribute(name, newValue);
     SVGElement::attributeChanged(name, oldValue, newValue, attributeModificationReason);
