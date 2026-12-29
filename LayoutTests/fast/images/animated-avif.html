@@ -15,10 +15,12 @@
     <canvas id="canvas-2"></canvas>
     <script>
         (function() {
+            // These images' frames last 10 ms, which is played as 100 ms. Each frame is drawn once that
+            // time has passed, so that every draw advances the animation by one frame.
             var images = [
-                { src: "resources/avifs00.avifs", canvasIds: [ "canvas-0" ], frameCount: 10 },
-                { src: "resources/avifs01.avifs", canvasIds: [ "canvas-1" ], frameCount: 10 },
-                { src: "resources/avifs02.avifs", canvasIds: [ "canvas-2" ], frameCount: 13 }
+                { src: "resources/avifs00.avifs", canvasIds: [ "canvas-0" ], frameCount: 10, interval: 120 },
+                { src: "resources/avifs01.avifs", canvasIds: [ "canvas-1" ], frameCount: 10, interval: 120 },
+                { src: "resources/avifs02.avifs", canvasIds: [ "canvas-2" ], frameCount: 13, interval: 120 }
             ];
             runTest(images);
         })();

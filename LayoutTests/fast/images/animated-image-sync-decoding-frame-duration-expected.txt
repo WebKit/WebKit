@@ -1,0 +1,1 @@
+PASS: frame 3 stayed on screen for its duration.

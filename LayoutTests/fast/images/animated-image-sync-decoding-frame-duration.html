@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html>
+<body>
+<!--
+An animated image decoded synchronously must show each frame of its first loop for that frame's
+duration, not for a single rendering update: https://bugs.webkit.org/show_bug.cgi?id=305388
+animated-red-green-blue.gif is 100x100, small enough to be decoded synchronously. Its frames last
+20 ms each, except frame 3, which lasts 2 seconds.
+-->
+<img id="image" decoding="sync">
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const image = document.getElementById("image");
+
+function finish(message)
+{
+    document.body.textContent = message;
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+image.onload = () => {
+    if (!window.internals) {
+        finish("This test needs window.internals.");
+        return;
+    }
+
+    // Once the image reaches frame 3, every rendering update for the next second must still find it there.
+    const start = performance.now();
+    let reachedFrame3At = null;
+    function step()
+    {
+        const now = performance.now();
+        const frame = internals.imageFrameIndex(image);
+        if (reachedFrame3At === null) {
+            if (frame == 3)
+                reachedFrame3At = now;
+            else if (now - start > 5000) {
+                finish("FAIL: the image never reached frame 3.");
+                return;
+            }
+        } else if (frame != 3) {
+            finish("FAIL: frame 3 was replaced by frame " + frame + " after " + Math.round(now - reachedFrame3At) + " ms; it lasts 2000 ms.");
+            return;
+        } else if (now - reachedFrame3At >= 1000) {
+            finish("PASS: frame 3 stayed on screen for its duration.");
+            return;
+        }
+        requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+};
+image.src = "resources/animated-red-green-blue.gif";
+</script>
+</body>
+</html>
