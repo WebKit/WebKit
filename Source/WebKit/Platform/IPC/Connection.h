@@ -479,7 +479,8 @@ public:
     bool open(Client&, SerialFunctionDispatcher& = RunLoop::currentSingleton());
     // Ensures that messages sent prior to the call are not affected by invalidate() or crash done after the call returns.
     Error flushSentMessages(Timeout);
-    // Marks connection invalid, no client references after returns.
+    // Marks connection invalid, no client references after returns. Pending async reply handlers are
+    // cancelled in a later task on the dispatcher, not inside this call.
     void invalidate();
     // Closes the connection as if the peer had closed it. Marks it invalid,
     // delivers Client::didClose(). No client references after Client::didClose() returns.
@@ -919,6 +920,7 @@ private:
     AsyncReplyHandlerMap m_asyncReplyHandlers WTF_GUARDED_BY_LOCK(m_incomingMessagesLock);
     using AsyncReplyHandlerWithDispatcherMap = HashMap<AsyncReplyID, CompletionHandler<void(Connection*, std::unique_ptr<Decoder>&&)>>;
     AsyncReplyHandlerWithDispatcherMap m_asyncReplyHandlerWithDispatchers WTF_GUARDED_BY_LOCK(m_incomingMessagesLock);
+    static void cancelAsyncReplyHandlers(AsyncReplyHandlerMap&&, AsyncReplyHandlerWithDispatcherMap&&);
 
 #if ENABLE(IPC_TESTING_API)
     Vector<WeakPtr<MessageObserver>> m_messageObservers;

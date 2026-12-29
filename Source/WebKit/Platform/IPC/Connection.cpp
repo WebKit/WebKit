@@ -581,12 +581,28 @@ void Connection::invalidate()
         Locker locker { m_sendLock };
         m_outgoingMessageQueueIsGrowingLargeCallback = nullptr;
     }
+    RefPtr<SerialFunctionDispatcher> dispatcher;
+    AsyncReplyHandlerMap asyncReplyHandlers;
+    AsyncReplyHandlerWithDispatcherMap asyncReplyHandlersWithDispatchers;
     {
         Locker locker { m_incomingMessagesLock };
+        if (m_syncState)
+            dispatcher = this->dispatcher();
         m_syncState = nullptr;
+        asyncReplyHandlers = std::exchange(m_asyncReplyHandlers, { });
+        asyncReplyHandlersWithDispatchers = std::exchange(m_asyncReplyHandlerWithDispatchers, { });
     }
 
-    cancelAsyncReplyHandlers();
+    // The handlers with a dispatcher of their own only post to it, so cancel them here, in order with
+    // later cancellations. Cancel the other pending replies in a task of their own, so that their
+    // handlers do not run inside the caller of invalidate().
+    cancelAsyncReplyHandlers({ }, WTF::move(asyncReplyHandlersWithDispatchers));
+    if (dispatcher) {
+        dispatcher->dispatch([asyncReplyHandlers = WTF::move(asyncReplyHandlers)] mutable {
+            cancelAsyncReplyHandlers(WTF::move(asyncReplyHandlers), { });
+        });
+    } else
+        cancelAsyncReplyHandlers(WTF::move(asyncReplyHandlers), { });
 
     m_connectionQueue->dispatch([protectedThis = Ref { *this }]() mutable {
         protectedThis->platformInvalidate();
@@ -1964,7 +1980,11 @@ void Connection::cancelAsyncReplyHandlers()
         map.swap(m_asyncReplyHandlers);
         mapDispatcher.swap(m_asyncReplyHandlerWithDispatchers);
     }
+    cancelAsyncReplyHandlers(WTF::move(map), WTF::move(mapDispatcher));
+}
 
+void Connection::cancelAsyncReplyHandlers(AsyncReplyHandlerMap&& map, AsyncReplyHandlerWithDispatcherMap&& mapDispatcher)
+{
     for (auto& handler : borrow(map).values()) {
         if (handler.completionHandler)
             handler.completionHandler(nullptr, nullptr);

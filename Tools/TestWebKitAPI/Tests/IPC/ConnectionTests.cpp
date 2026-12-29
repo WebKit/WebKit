@@ -311,6 +311,26 @@ TEST_P(ConnectionTestABBA, AInvalidateDeliversBDidClose)
     EXPECT_FALSE(aClient().gotDidClose());
 }
 
+// invalidate() cancels the pending async replies in a later task on the dispatcher, not inside the call.
+TEST_P(ConnectionTestABBA, InvalidateCancelsAsyncReplyLater)
+{
+    ASSERT_TRUE(openBoth());
+    std::optional<uint64_t> reply;
+    b()->sendWithAsyncReply(MockTestMessageWithAsyncReply1 { }, [&](uint64_t value) {
+        reply = value;
+    }, 77);
+    EXPECT_EQ(b()->flushSentMessages(kDefaultWaitForTimeout), IPC::Error::NoError);
+    b()->invalidate();
+    EXPECT_FALSE(reply);
+    while (!reply)
+        RunLoop::currentSingleton().cycle();
+    EXPECT_EQ(*reply, 0u); // Cancelled.
+    auto message = aClient().waitForMessage(kDefaultWaitForTimeout);
+    EXPECT_EQ(message.messageName, MockTestMessageWithAsyncReply1::name());
+    EXPECT_EQ(message.destinationID, 77u);
+    a()->invalidate();
+}
+
 TEST_P(ConnectionTestABBA, AAndBInvalidateDoesNotDeliverDidClose)
 {
     ASSERT_TRUE(openBoth());
@@ -1899,6 +1919,9 @@ TEST_P(ConnectionRunLoopTest, SendAsyncAndInvalidate)
     EXPECT_EQ(flushResult, IPC::Error::NoError);
     a()->invalidate();
     semaphore.wait();
+    // The replies that were cancelled by invalidate() are delivered later from the run loop.
+    while (replies.size() < messageCount - 1)
+        RunLoop::currentSingleton().cycle();
     for (uint64_t i = 1u; i < messageCount; ++i) {
         EXPECT_TRUE(replies.contains(i)) << i;
         EXPECT_TRUE(messages.contains(i)) << i;
