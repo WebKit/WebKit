@@ -12,5 +12,14 @@ Properties requiring vendor prefixes:
 None
 ------------------------------------------------------------------------
 List of files:
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/module-data.json
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/module-dep.js
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/module-entry.js
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/module-json-entry.js
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/page-with-import-map-module.html
 /LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/page-with-integrity-script.html
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/report-helper.js
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/report-only-frame.html
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/report-only-frame.html.headers
+/LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/respond-with-no-cors-fetch-sw.js
 /LayoutTests/imported/w3c/web-platform-tests/subresource-integrity/integrity-policy/resources/style.css
