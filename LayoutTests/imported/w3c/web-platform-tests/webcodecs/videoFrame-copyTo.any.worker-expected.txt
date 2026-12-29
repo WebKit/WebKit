@@ -2,9 +2,39 @@
 PASS Test closed frame.
 PASS Test copying I420 frame to a non-shared ArrayBuffer
 PASS Test copying I420 frame to a non-shared ArrayBufferView
+PASS Test copying I420 frame to a view with a non-zero byteOffset
 PASS Test RGBA frame.
+PASS Test RGBA left crop.
 PASS Test NV12 frame.
 PASS Test undersized buffer.
+PASS copyTo rejects undersized ArrayBuffer with format undefined
+PASS copyTo rejects empty ArrayBuffer with format undefined
+PASS copyTo rejects detached ArrayBuffer with format undefined
+PASS copyTo rejects undersized Uint8Array with format undefined
+PASS copyTo rejects empty Uint8Array with format undefined
+PASS copyTo rejects detached Uint8Array with format undefined
+PASS copyTo rejects undersized Uint16Array with format undefined
+PASS copyTo rejects empty Uint16Array with format undefined
+PASS copyTo rejects detached Uint16Array with format undefined
+PASS copyTo rejects undersized DataView with format undefined
+PASS copyTo rejects empty DataView with format undefined
+PASS copyTo rejects detached DataView with format undefined
+PASS copyTo rejects undersized ArrayBuffer with format RGBA
+PASS copyTo rejects empty ArrayBuffer with format RGBA
+PASS copyTo rejects detached ArrayBuffer with format RGBA
+PASS copyTo rejects undersized Uint8Array with format RGBA
+PASS copyTo rejects empty Uint8Array with format RGBA
+PASS copyTo rejects detached Uint8Array with format RGBA
+PASS copyTo rejects undersized Uint16Array with format RGBA
+PASS copyTo rejects empty Uint16Array with format RGBA
+PASS copyTo rejects detached Uint16Array with format RGBA
+PASS copyTo rejects undersized DataView with format RGBA
+PASS copyTo rejects empty DataView with format RGBA
+PASS copyTo rejects detached DataView with format RGBA
+PASS copyTo converts I420 to RGBA into an exactly sized ArrayBuffer
+PASS copyTo converts I420 to RGBA into an exactly sized Uint8Array
+PASS copyTo converts I420 to RGBA into an exactly sized Uint16Array
+PASS copyTo converts I420 to RGBA into an exactly sized DataView
 PASS Test incorrect plane count.
 PASS Test I420 stride and offset work.
 PASS Test I420 stride and offset with padding.
@@ -16,7 +46,9 @@ PASS Test codedRect.
 PASS Test empty rect.
 PASS Test left crop.
 PASS Test invalid rect.
-FAIL copyTo from byte data with non-default visibleRect assert_array_equals: Copied frame data incorrect. expected property 0 to be 76 but got 0 (expected array object "76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76" got object "0,0,76,76,0,0,76,76,0,0,76,76,0,0,76,76,0,0,76,76")
+PASS Test odd width rect.
+PASS Test rect with unaligned x.
+FAIL copyTo from byte data with non-default visibleRect assert_array_equals: Copied frame data incorrect. expected property 0 to be 76 but got 0 (expected array object "76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76,76" got object "0,0,0,0,0,0,0,0,0,0,76,76,0,0,76,76,0,0,76,76")
 PASS Test I420 copyTo does not modify destination stride/offset padding bytes.
 PASS Test texture-backed RGBA copyTo does not modify destination stride/offset padding bytes.
 PASS copyTo from byte data with codedHeight larger than visibleRect height

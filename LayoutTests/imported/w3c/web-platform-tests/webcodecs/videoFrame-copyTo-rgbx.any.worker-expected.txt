@@ -9,4 +9,8 @@ PASS copyTo() of a BGRX VideoFrame to BGRA gives opaque pixels
 PASS copyTo() of a RGBX VideoFrame to RGBA gives opaque pixels
 PASS copyTo() of a BGRX VideoFrame to RGBA gives opaque pixels
 PASS copyTo() of a RGBX VideoFrame to BGRA gives opaque pixels
+PASS copyTo() of a translucent RGBA VideoFrame to RGBX drops alpha
+PASS copyTo() of a translucent BGRA VideoFrame to BGRX drops alpha
+PASS copyTo() of a translucent RGBA VideoFrame to BGRX drops alpha
+PASS copyTo() of a translucent BGRA VideoFrame to RGBX drops alpha
 

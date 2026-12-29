@@ -1,0 +1,17 @@
+
+PASS VideoFrame from cropped ImageBitmap (OffscreenCanvas)
+PASS VideoFrame from cropped ImageBitmap (OffscreenCanvas, premultiplyAlpha "premultiply")
+PASS VideoFrame from cropped ImageBitmap (OffscreenCanvas, premultiplyAlpha "none")
+PASS VideoFrame from cropped ImageBitmap (OffscreenCanvas, colorSpaceConversion "none")
+PASS VideoFrame from cropped ImageBitmap (OffscreenCanvas, resizeWidth and resizeHeight)
+PASS VideoFrame from cropped ImageBitmap (opaque OffscreenCanvas, premultiplyAlpha "none")
+FAIL VideoFrame from cropped ImageBitmap (OffscreenCanvas, crop rect partly outside the source) assert_equals: bitmap.width expected 16 but got 8
+FAIL VideoFrame from cropped ImageBitmap (OffscreenCanvas, crop rect entirely outside the source) assert_equals: bitmap.width expected 8 but got 1
+FAIL VideoFrame from cropped ImageBitmap (OffscreenCanvas, premultiplyAlpha "none", crop rect entirely outside the source) assert_equals: bitmap.width expected 8 but got 1
+FAIL VideoFrame from cropped ImageBitmap (ImageBitmap, crop rect entirely outside the source) assert_equals: bitmap.width expected 8 but got 1
+PASS VideoFrame from cropped ImageBitmap (ImageData)
+PASS VideoFrame from cropped ImageBitmap (ImageBitmap)
+FAIL VideoFrame from cropped ImageBitmap (VideoFrame) assert_array_equals: drawImage(bitmap) at (0, 0) expected property 1 to be 255 but got 0 (expected array [255, 255, 0, 255] got [255, 0, 0, 255])
+PASS VideoFrame from cropped ImageBitmap (OffscreenCanvas, after structuredClone)
+PASS VideoFrame from cropped ImageBitmap (HTMLCanvasElement)
+

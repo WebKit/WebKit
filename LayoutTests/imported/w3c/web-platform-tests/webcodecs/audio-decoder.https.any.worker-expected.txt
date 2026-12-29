@@ -33,4 +33,5 @@ NOTRUN Test that AudioDecoder.configure() doesn't support config: vorbis require
 NOTRUN Test that AudioDecoder.configure() doesn't support config: flac requires a description flac unsupported
 PASS Test AudioDecoder construction
 PASS Verify unconfigured AudioDecoder operations
+PASS reset() aborts in-flight failing configure() and allows reconfiguration
 

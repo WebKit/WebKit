@@ -1,4 +1,18 @@
 
 PASS Test I420 VideoFrame construction with odd coded size
 PASS Test I420 copyTo with odd coded size.
+PASS Test I420 copyTo with odd coded size 1x1.
+PASS Test I420 copyTo with odd coded size 3x2.
+PASS Test I420 copyTo with odd coded size 2x3.
+PASS Test I420A copyTo with odd coded size 3x3.
+PASS Test NV12 copyTo with odd coded size 3x3.
+PASS Test NV12 copyTo with odd coded size 3x2.
+PASS Test NV12 copyTo with odd coded size 2x3.
+PASS Test I420 VideoFrame construction with odd coded size checks the layout.
+PASS Test I420 copyTo with a rect ending at an odd coded edge.
+FAIL Test I420 copyTo with a visibleRect ending at an odd coded edge. assert_equals: buffer contents at index 0 expected 13 but got 1
+FAIL Test I420 copyTo with odd-sized visibleRect. assert_equals: buffer contents at index 0 expected 3 but got 1
+PASS Test I420 copyTo with odd-sized rect.
+FAIL Test NV12 copyTo with odd-sized visibleRect. assert_equals: buffer contents at index 0 expected 3 but got 1
+PASS Test NV12 copyTo with odd-sized rect.
 

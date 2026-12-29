@@ -32,7 +32,10 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/audio-encoder.https.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/audio-serialization.crossAgentCluster.helper.html
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/audio-serialization.crossAgentCluster.https.html
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/audioDecoder-codec-specific-setup.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/audioDecoder-codec-specific.https.any.js
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/audioDecoder-pcm-output.https.any.js
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/audioDecoder-reconfigure.https.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/av1.mp4
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/chunk-serialization.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/encoded-audio-chunk.any.js
@@ -129,12 +132,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoDecoder-codec-specific.https.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoDecoder-h264-sei.https.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoDecoder-interlaced-h264.https.any.js
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoDecoder-reconfigure.https.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoDecoder-resolution-change.https.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-alpha-discard-utils.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-alpha-discard.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-alpha-discard.window.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-alpha.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-canvasImageSource.html
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-construction-layout.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-construction.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-construction.crossOriginIsolated.https.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-construction.crossOriginIsolated.https.any.js.headers
@@ -153,6 +158,11 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage-hbd.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage-rgbx.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-drawImage.any.js
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-encode-preserves-input-utils.js
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-encode-preserves-input.crossOrigin.helper.html
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-encode-preserves-input.crossOrigin.https.html
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-encode-preserves-input.https.any.js
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-imageBitmap-crop.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-metadata-rtpTimestamp.https.html
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-odd-size.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-orientation-drawImage.any.js
@@ -168,6 +178,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-serialization.crossAgentCluster.helper.html
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-serialization.crossAgentCluster.https.html
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-serialization.https.html
+/LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-svg-view-fragment.html
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-texImage.any.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/videoFrame-utils.js
 /LayoutTests/imported/w3c/web-platform-tests/webcodecs/vp8.webm

@@ -1,0 +1,9 @@
+
+
+PASS A NV12 VideoFrame encoded with vp8 in a same-site cross-origin child must not mutate the parent's retained frame
+PASS A NV12 VideoFrame encoded with avc1.42001E in a same-site cross-origin child must not mutate the parent's retained frame
+PASS A I420 VideoFrame encoded with vp8 in a same-site cross-origin child must not mutate the parent's retained frame
+PASS A I420 VideoFrame encoded with avc1.42001E in a same-site cross-origin child must not mutate the parent's retained frame
+PASS A RGBA VideoFrame encoded with vp8 in a same-site cross-origin child must not mutate the parent's retained frame
+PASS A RGBA VideoFrame encoded with avc1.42001E in a same-site cross-origin child must not mutate the parent's retained frame
+

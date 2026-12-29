@@ -23,4 +23,8 @@ PASS Test encoding Opus with additional parameters: Opus with complexity
 PASS Test encoding Opus with additional parameters: Opus with useinbandfec
 PASS Test encoding Opus with additional parameters: Opus with usedtx
 PASS Test encoding Opus with additional parameters: Opus mixed parameters
+FAIL Reconfiguring AudioEncoder flushes buffered data and applies new Opus options assert_unreached: Unexpected error Reached unreachable code
+FAIL Reconfiguring AudioEncoder with new sampleRate flushes buffered data from previous configuration assert_unreached: Unexpected error Reached unreachable code
+FAIL reset() cancels queued configure() error and allows subsequent configuration assert_unreached: Unexpected error after reset() Reached unreachable code
+PASS no outputs from before reset() after reconfiguring in the output callback
 

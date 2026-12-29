@@ -1,0 +1,8 @@
+
+PASS Encoding a NV12 VideoFrame with vp8 preserves its input pixels
+PASS Encoding a NV12 VideoFrame with avc1.42001E preserves its input pixels
+PASS Encoding a I420 VideoFrame with vp8 preserves its input pixels
+PASS Encoding a I420 VideoFrame with avc1.42001E preserves its input pixels
+PASS Encoding a RGBA VideoFrame with vp8 preserves its input pixels
+PASS Encoding a RGBA VideoFrame with avc1.42001E preserves its input pixels
+

@@ -32,4 +32,8 @@ PASS Test that VideoDecoder.configure() doesn't support config: codec with space
 PASS Test VideoDecoder construction
 FAIL Test that VideoDecoder.isConfigSupported() accepts config:variant 1 of h264 codec string assert_unreached: unexpected error Reached unreachable code
 PASS Test that VideoDecoder.isConfigSupported() accepts config:variant 2 of h264 codec string
+FAIL reset() cancels queued unsupported configure() error and allows reconfiguration assert_unreached: unexpected error Reached unreachable code
+FAIL reset() suppresses errors from aborted decode() and flush() and allows reconfiguration assert_unreached: unexpected error after reset() Reached unreachable code
+PASS reset() and close() do not fire dequeue when decodeQueueSize is 0
+PASS reset() and close() fire dequeue when decodeQueueSize drops to 0
 
