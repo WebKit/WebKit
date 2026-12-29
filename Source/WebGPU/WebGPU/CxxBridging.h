@@ -29,10 +29,17 @@
 #error This header requires ARC. Include it only from files compiled with -fobjc-arc.
 #endif
 
+#include "Adapter.h"
+#include "Buffer.h"
 #include "CommandBuffer.h"
 #include "ComputePassEncoder.h"
+#include "Instance.h"
 #include "IsValidToUseWith.h"
+#include "QuerySet.h"
+#include "Queue.h"
 #include "RenderPassEncoder.h"
+#include "Texture.h"
+#include "TextureView.h"
 #include <span>
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/MathExtras.h>

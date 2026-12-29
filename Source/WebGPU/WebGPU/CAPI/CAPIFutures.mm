@@ -26,6 +26,13 @@
 #import "config.h"
 #import "CAPIFutures.h"
 
+#import "../HardwareCapabilities.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "../CxxBridging.h"
+#import "../CxxBridgingPublic.h"
+#import "WebGPUSwift-Generated.h"
+#import <WebGPU/WebGPU.h>
+#endif
 #import <atomic>
 #import <wtf/CompletionHandler.h>
 #import <wtf/IndexedRange.h>
@@ -251,6 +258,10 @@ auto EventManager::waitAny(std::span<const uint64_t> futures, Seconds timeout, N
 
 bool EventManager::isCompleted(uint64_t future) const
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (WebGPU::Metal::isWebGPUSwiftEnabled())
+        return WebGPU::capiIsFutureCompleted(future, m_futureTag, m_nextFuture, m_pendingFutures.contains(future));
+#endif
     if ((future & ~futureIndexMask) != m_futureTag)
         return false;
     uint64_t index = future & futureIndexMask;
