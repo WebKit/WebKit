@@ -138,12 +138,13 @@ void SimpleTextBuilder::applyInitialAdvance(GlyphBufferAdvance initialAdvance)
         m_glyphBuffer.expandInitialAdvance(initialAdvance);
 }
 
-static RefPtr<Font> applyTextSpacingTrimIfNeeded(GlyphData& glyphData, char32_t character, TextSpacingTrim textSpacingTrim)
+static RefPtr<Font> applyTextSpacingTrimIfNeeded(GlyphData& glyphData, char32_t character, Style::TextSpacingTrim textSpacingTrim)
 {
     if (textSpacingTrim.isSpaceAll() || !glyphData.font)
         return nullptr;
-    TextSpacing::CharactersData charactersData = { .currentCharacter = character, .currentCharacterClass = TextSpacing::characterClass(character) };
-    if (RefPtr halfWidthFont = TextSpacing::getHalfWidthFontIfNeeded(*protect(glyphData.font), textSpacingTrim, charactersData)) {
+    if (!textSpacingTrim.shouldTrimSpacing(TextSpacing::characterClass(character)))
+        return nullptr;
+    if (RefPtr halfWidthFont = protect(glyphData.font)->halfWidthFont()) {
         glyphData.font = halfWidthFont.get();
         return halfWidthFont;
     }
@@ -347,7 +348,7 @@ TextSpacing::CharacterClass SimpleTextBuilder::applyTextAutospace(unsigned chara
     auto& fontDescription = m_fontCascade.fontDescription();
     auto characterClass = TextSpacing::characterClass(m_run.text().codePointAt(characterIndex));
     if (fontDescription.textAutospace().shouldApplySpacing(characterClass, previousCharacterClass)) {
-        auto spacing = TextAutospace::textAutospaceSize(m_glyphBuffer.fontAt(glyphRange.first));
+        auto spacing = Style::TextAutospace::textAutospaceSize(m_glyphBuffer.fontAt(glyphRange.first));
         m_glyphBuffer.expandAdvanceToLogicalRight(glyphRange.first, spacing);
         m_result.width += spacing;
     }

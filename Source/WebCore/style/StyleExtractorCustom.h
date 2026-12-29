@@ -64,8 +64,8 @@
 #include "StyleCalcSizeValue+Serialization.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
-#include "StyleFontPaletteInlines.h"
 #include "StyleExtractorState.h"
+#include "StyleFontPaletteMix.h"
 #include "StyleFontSizeFunctions.h"
 #include "StyleInterpolation.h"
 #include "StyleKeyword+CSSValueConversion.h"
@@ -3305,10 +3305,10 @@ inline RefPtr<CSSValue> ExtractorCustom::extractFontShorthand(ExtractorState& st
             && fontWidth
             && fontStyle
             && description.fontSizeAdjust().isNone()
-            && description.kerning() == Kerning::Auto
-            && description.featureSettings().isEmpty()
+            && description.kerning() == FontKerning::Auto
+            && description.featureSettings().isNormal()
             && description.opticalSizing() == FontOpticalSizing::Auto
-            && description.variationSettings().isEmpty();
+            && description.variationSettings().isNormal();
     };
 
     auto computedFont = CSSFontValue::create();

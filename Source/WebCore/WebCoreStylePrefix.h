@@ -54,7 +54,6 @@
 #include "ContainerQueryEvaluator.h"
 #include "DocumentView.h"
 #include "FontFeatureValues.h"
-#include "FontPaletteValues.h"
 #include "FrameView.h"
 #include "GenericMediaQueryEvaluator.h"
 #include "HasSelectorFilter.h"

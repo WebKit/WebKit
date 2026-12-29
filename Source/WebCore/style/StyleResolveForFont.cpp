@@ -328,17 +328,9 @@ NODELETE static FontVariantCaps fontVariantCapsFromUnresolvedFontVariantCaps(con
 
 // MARK: - 'font-family'
 
-struct ResolvedFontFamily {
-    Vector<WebCore::FontFamily> families;
-    bool hasAuthorSpecifiedNonGenericPrimaryFont;
-};
-
-static ResolvedFontFamily fontFamilyFromUnresolvedFontFamily(const CSSPropertyParserHelpers::UnresolvedFontFamily& unresolvedFamily, Ref<ScriptExecutionContext> context)
+static std::optional<FontFamilies> fontFamilyFromUnresolvedFontFamily(const CSSPropertyParserHelpers::UnresolvedFontFamily& unresolvedFamily, Ref<ScriptExecutionContext> context)
 {
-    bool isFirstFont = true;
-    bool hasAuthorSpecifiedNonGenericPrimaryFont = false;
-
-    auto families = WTF::compactMap(unresolvedFamily, [&](auto& item) -> std::optional<WebCore::FontFamily> {
+    auto families = WTF::compactMap(unresolvedFamily, [&](auto& item) -> std::optional<FontFamily> {
         auto [familyName, isGenericFamily] = switchOn(item,
             [&](CSSValueID ident) -> std::pair<AtomString, bool> {
                 if (ident != CSSValueID::WebkitBody) {
@@ -357,17 +349,13 @@ static ResolvedFontFamily fontFamilyFromUnresolvedFontFamily(const CSSPropertyPa
         if (familyName.isEmpty())
             return std::nullopt;
 
-        if (isFirstFont) {
-            hasAuthorSpecifiedNonGenericPrimaryFont = !isGenericFamily;
-            isFirstFont = false;
-        }
-        return WebCore::FontFamily { WTF::move(familyName), isGenericFamily ? FontFamilyKind::Generic : FontFamilyKind::Specified };
+        return FontFamily { WTF::move(familyName), isGenericFamily ? FontFamilyKind::Generic : FontFamilyKind::Specified };
     });
 
-    return {
-        .families = WTF::move(families),
-        .hasAuthorSpecifiedNonGenericPrimaryFont = hasAuthorSpecifiedNonGenericPrimaryFont
-    };
+    if (families.isEmpty())
+        return std::nullopt;
+
+    return FontFamilies::Container::createFromVector(WTF::move(families));
 }
 
 // MARK: - Root Font Units
@@ -409,11 +397,10 @@ std::optional<FontCascade> resolveForUnresolvedFont(const CSSPropertyParserHelpe
     // Before mapping in a new font-family property, we should reset the generic family.
     bool oldFamilyUsedFixedDefaultSize = useFixedDefaultSize(fontDescription);
 
-    auto resolvedFamily = fontFamilyFromUnresolvedFontFamily(unresolvedFont.family, protectedContext);
-    if (resolvedFamily.families.isEmpty())
+    auto resolvedFamilies = fontFamilyFromUnresolvedFontFamily(unresolvedFont.family, protectedContext);
+    if (!resolvedFamilies)
         return std::nullopt;
-    fontDescription.setFamilies(resolvedFamily.families);
-    fontDescription.setHasAuthorSpecifiedNonGenericPrimaryFont(resolvedFamily.hasAuthorSpecifiedNonGenericPrimaryFont);
+    fontDescription.setFamilies(WTF::move(*resolvedFamilies));
 
     if (useFixedDefaultSize(fontDescription) != oldFamilyUsedFixedDefaultSize) {
         if (auto sizeIdentifier = fontDescription.keywordSizeAsIdentifier(); sizeIdentifier != CSSValueID::Invalid) {

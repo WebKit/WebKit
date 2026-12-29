@@ -114,14 +114,14 @@ inline void ComputedStyleProperties::setCursor(Cursor cursor)
 inline void ComputedStyleProperties::setTextSpacingTrim(TextSpacingTrim value)
 {
     auto description = fontDescription();
-    description.setTextSpacingTrim(value.platform());
+    description.setTextSpacingTrim(value);
     setFontDescription(WTF::move(description));
 }
 
 inline void ComputedStyleProperties::setTextAutospace(TextAutospace value)
 {
     auto description = fontDescription();
-    description.setTextAutospace(toPlatform(value));
+    description.setTextAutospace(value);
     setFontDescription(WTF::move(description));
 }
 
@@ -146,7 +146,7 @@ inline void ComputedStyleProperties::setFontSize(float size)
 inline void ComputedStyleProperties::setFontSizeAdjust(FontSizeAdjust sizeAdjust)
 {
     auto description = fontDescription();
-    description.setFontSizeAdjust(sizeAdjust.platform());
+    description.setFontSizeAdjust(sizeAdjust);
     setFontDescription(WTF::move(description));
 }
 
@@ -164,14 +164,14 @@ inline void ComputedStyleProperties::setFontOpticalSizing(FontOpticalSizing opti
 inline void ComputedStyleProperties::setFontFamily(FontFamilies families)
 {
     auto description = fontDescription();
-    description.setFamilies(families.takePlatform());
+    description.setFamilies(WTF::move(families));
     setFontDescription(WTF::move(description));
 }
 
 inline void ComputedStyleProperties::setFontFeatureSettings(FontFeatureSettings settings)
 {
     auto description = fontDescription();
-    description.setFeatureSettings(settings.takePlatform());
+    description.setFeatureSettings(WTF::move(settings));
     setFontDescription(WTF::move(description));
 }
 
@@ -180,7 +180,7 @@ inline void ComputedStyleProperties::setFontFeatureSettings(FontFeatureSettings 
 inline void ComputedStyleProperties::setFontVariationSettings(FontVariationSettings settings)
 {
     auto description = fontDescription();
-    description.setVariationSettings(settings.takePlatform());
+    description.setVariationSettings(WTF::move(settings));
     setFontDescription(WTF::move(description));
 }
 
@@ -211,11 +211,11 @@ inline void ComputedStyleProperties::setFontStyle(FontStyle style)
 inline void ComputedStyleProperties::setFontPalette(FontPalette value)
 {
     auto description = fontDescription();
-    description.setFontPalette(value.platform());
+    description.setFontPalette(WTF::move(value));
     setFontDescription(WTF::move(description));
 }
 
-inline void ComputedStyleProperties::setFontKerning(Kerning value)
+inline void ComputedStyleProperties::setFontKerning(FontKerning value)
 {
     auto description = fontDescription();
     description.setKerning(value);
@@ -229,21 +229,21 @@ inline void ComputedStyleProperties::setFontSmoothing(FontSmoothingMode value)
     setFontDescription(WTF::move(description));
 }
 
-inline void ComputedStyleProperties::setFontSynthesisSmallCaps(FontSynthesisLonghandValue value)
+inline void ComputedStyleProperties::setFontSynthesisSmallCaps(FontSynthesisSmallCaps value)
 {
     auto description = fontDescription();
     description.setFontSynthesisSmallCaps(value);
     setFontDescription(WTF::move(description));
 }
 
-inline void ComputedStyleProperties::setFontSynthesisStyle(FontSynthesisStyleLonghandValue value)
+inline void ComputedStyleProperties::setFontSynthesisStyle(FontSynthesisStyle value)
 {
     auto description = fontDescription();
     description.setFontSynthesisStyle(value);
     setFontDescription(WTF::move(description));
 }
 
-inline void ComputedStyleProperties::setFontSynthesisWeight(FontSynthesisLonghandValue value)
+inline void ComputedStyleProperties::setFontSynthesisWeight(FontSynthesisWeight value)
 {
     auto description = fontDescription();
     description.setFontSynthesisWeight(value);
@@ -302,11 +302,11 @@ inline void ComputedStyleProperties::setFontVariantPosition(FontVariantPosition 
 inline void ComputedStyleProperties::setLocale(WebkitLocale value)
 {
     auto description = fontDescription();
-    description.setComputedLocale(value.takePlatform());
+    description.setComputedLocale(WTF::move(value));
     setFontDescription(WTF::move(description));
 }
 
-inline void ComputedStyleProperties::setTextRendering(TextRenderingMode value)
+inline void ComputedStyleProperties::setTextRendering(TextRendering value)
 {
     auto description = fontDescription();
     description.setTextRenderingMode(value);

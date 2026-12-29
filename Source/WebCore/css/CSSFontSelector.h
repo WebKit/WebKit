@@ -52,7 +52,10 @@ class CachedFont;
 class FontCascadeDescription;
 class FontDescription;
 class ScriptExecutionContext;
+
+namespace Style {
 struct FontFamily;
+}
 
 class CSSFontSelector final : public RefCountedAndCanMakeWeakPtr<CSSFontSelector>, public CSSFontFaceClient, public ActiveDOMObject {
 public:
@@ -68,7 +71,7 @@ public:
     NODELETE unsigned version() const { return m_version; }
     unsigned uniqueId() const { return m_uniqueId; }
 
-    UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontDescription&, const FontFamily&);
+    UniqueRef<FontRanges> fontRangesForFamily(const FontCascadeDescription&, const FontDescription&, const Style::FontFamily&);
     size_t fallbackFontCount();
     RefPtr<Font> fallbackFontAt(const FontDescription&, size_t);
 
@@ -106,7 +109,7 @@ private:
 
     std::optional<AtomString> resolveGenericFamily(const FontCascadeDescription&, const AtomString& family);
 
-    FontPaletteValues lookupFontPaletteValues(const AtomString& familyName, const FontDescription&) const;
+    FontPalette lookupFontPalette(const AtomString& familyName, const Style::FontPalette&) const;
     FontFeatureSettings lookupAlternatesFeatures(const AtomString& familyName, const Style::FontVariantAlternates&) const;
 
     // CSSFontFaceClient
@@ -136,7 +139,7 @@ private:
             return ASCIICaseInsensitiveHash::equal(a.first, b.first) && DefaultHash<AtomString>::equal(a.second, b.second);
         }
     };
-    HashMap<std::pair<AtomString, AtomString>, FontPaletteValues::CustomPalette, PaletteMapHash> m_paletteMap;
+    HashMap<std::pair<AtomString, AtomString>, CustomFontPalette, PaletteMapHash> m_paletteMap;
     HashMap<String, Ref<FontFeatureValues>> m_featureValues;
 
     HashSet<Ref<CSSFontFace>> m_cssConnectionsPossiblyToRemove;

@@ -30,11 +30,7 @@
 #include "StyleFontPalette.h"
 #include "StylePrimitiveNumericTypes.h"
 
-namespace WebCore {
-
-struct FontPaletteMixFunction;
-
-namespace Style {
+namespace WebCore::Style {
 
 // <palette-mix()> = palette-mix( <color-interpolation-method>? , [ <'font-palette'> && <percentage [0,100]>? ]# )
 // https://drafts.csswg.org/css-fonts-4/#funcdef-palette-mix
@@ -87,14 +83,11 @@ DEFINE_TYPE_MAPPING(CSS::FontPaletteMixParameters::Component, FontPaletteMixPara
 DEFINE_TYPE_MAPPING(CSS::FontPaletteMixParameters, FontPaletteMixParameters);
 DEFINE_TYPE_MAPPING(CSS::FontPaletteMixFunction, FontPaletteMixFunction);
 
-FontPaletteMixFunction fromPlatform(const WebCore::FontPaletteMixFunction&);
-
 // MARK: Serialization
 
 template<> struct Serialize<FontPaletteMixParameters> { void operator()(StringBuilder&, const CSS::SerializationContext&, const ComputedStyle&, const FontPaletteMixParameters&); };
 
-} // namespace Style
-} // namespace WebCore
+} // namespace WebCore::Style
 
 DEFINE_SPACE_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::Style::FontPaletteMixParameters::Component, 2)
 DEFINE_COMMA_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::Style::FontPaletteMixParameters, 2)

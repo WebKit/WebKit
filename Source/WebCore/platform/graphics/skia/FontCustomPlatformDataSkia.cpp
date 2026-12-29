@@ -30,7 +30,6 @@
 #include "FontCreationContext.h"
 #include "FontDescription.h"
 #include "FontPaletteMix.h"
-#include "FontPaletteValues.h"
 #include "FontVariationsSkia.h"
 #include "NotImplemented.h"
 #include "OpenTypeCPAL.h"
@@ -48,7 +47,7 @@ FontCustomPlatformData::FontCustomPlatformData(sk_sp<SkTypeface>&& typeface, Fon
 
 FontCustomPlatformData::~FontCustomPlatformData() = default;
 
-static Vector<SkFontArguments::Palette::Override> computePaletteOverrides(const SkTypeface& typeface, const FontPalette& palette, const FontPaletteValues* fontPaletteValues)
+static Vector<SkFontArguments::Palette::Override> computePaletteOverrides(const SkTypeface& typeface, const FontPalette& palette)
 {
     if (palette.isNormal())
         return { };
@@ -62,7 +61,7 @@ static Vector<SkFontArguments::Palette::Override> computePaletteOverrides(const 
     if (!colorPalettes)
         return { };
 
-    auto colors = colorsForPalette(*colorPalettes, palette, fontPaletteValues);
+    auto colors = colorsForPalette(*colorPalettes, palette);
     if (colors == colorPalettes->defaultColors())
         return { };
 
@@ -109,7 +108,7 @@ FontPlatformData FontCustomPlatformData::fontPlatformData(const FontDescription&
             applyVariation(variation.tag(), variation.value());
     }
 
-    auto paletteOverrides = computePaletteOverrides(*typeface, description.fontPalette(), fontCreationContext.fontPaletteValues());
+    auto paletteOverrides = computePaletteOverrides(*typeface, description.fontPalette());
     if (!variationsToBeApplied.isEmpty() || !paletteOverrides.isEmpty())
         typeface = retrieveOrAddCachedTypeface(variationsToBeApplied, paletteOverrides);
 

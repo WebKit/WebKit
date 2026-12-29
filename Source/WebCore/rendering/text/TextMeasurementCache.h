@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/FontCascadeEnums.h>
 #include <WebCore/TextRun.h>
 #include <WebCore/TextSpacing.h>
 #include <wtf/Forward.h>

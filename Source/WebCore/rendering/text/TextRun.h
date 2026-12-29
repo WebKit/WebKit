@@ -23,8 +23,8 @@
 
 #pragma once
 
+#include <WebCore/ExpansionBehavior.h>
 #include <WebCore/TabSize.h>
-#include <WebCore/TextFlags.h>
 #include <WebCore/TextSpacing.h>
 #include <WebCore/WritingMode.h>
 #include <optional>

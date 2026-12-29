@@ -46,6 +46,14 @@
 #include "StyleContain.h"
 #include "StyleContainerType.h"
 #include "StyleDisplay.h"
+#include "StyleFontKerning.h"
+#include "StyleFontOpticalSizing.h"
+#include "StyleFontSynthesisSmallCaps.h"
+#include "StyleFontSynthesisStyle.h"
+#include "StyleFontSynthesisWeight.h"
+#include "StyleFontVariantCaps.h"
+#include "StyleFontVariantEmoji.h"
+#include "StyleFontVariantPosition.h"
 #include "StyleHangingPunctuation.h"
 #include "StyleImageOrientation.h"
 #include "StyleMarginTrim.h"
@@ -60,6 +68,8 @@
 #include "StyleTextAlignLast.h"
 #include "StyleTextDecorationLine.h"
 #include "StyleTextEmphasisPosition.h"
+#include "StyleTextRendering.h"
+#include "StyleTextSpacingTrim.h"
 #include "StyleTextTransform.h"
 #include "StyleTextUnderlinePosition.h"
 #include "StyleTouchAction.h"
@@ -69,7 +79,6 @@
 #include "StyleWebKitTouchCallout.h"
 #include "StyleWhiteSpaceTrim.h"
 #include "TextFlags.h"
-#include "TextSpacing.h"
 #include "ThemeTypes.h"
 #include "UnicodeBidi.h"
 #include "WritingMode.h"
@@ -1550,34 +1559,34 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-constexpr CSSValueID toCSSValueID(Kerning kerning)
+constexpr CSSValueID toCSSValueID(Style::FontKerning kerning)
 {
     switch (kerning) {
-    case Kerning::Auto:
+    case Style::FontKerning::Auto:
         return CSSValueID::Auto;
-    case Kerning::Normal:
+    case Style::FontKerning::Normal:
         return CSSValueID::Normal;
-    case Kerning::NoShift:
+    case Style::FontKerning::NoShift:
         return CSSValueID::None;
     }
     ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
     return CSSValueID::Invalid;
 }
 
-template<> constexpr Kerning fromCSSValueID(CSSValueID valueID)
+template<> constexpr Style::FontKerning fromCSSValueID(CSSValueID valueID)
 {
     switch (valueID) {
     case CSSValueID::Auto:
-        return Kerning::Auto;
+        return Style::FontKerning::Auto;
     case CSSValueID::Normal:
-        return Kerning::Normal;
+        return Style::FontKerning::Normal;
     case CSSValueID::None:
-        return Kerning::NoShift;
+        return Style::FontKerning::NoShift;
     default:
         break;
     }
     ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
-    return Kerning::Auto;
+    return Style::FontKerning::Auto;
 }
 
 #define TYPE ObjectFit
@@ -1630,7 +1639,7 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE TextRenderingMode
+#define TYPE Style::TextRendering
 #define FOR_EACH(CASE) CASE(Auto) CASE(OptimizeSpeed) CASE(OptimizeLegibility) CASE(GeometricPrecision)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
@@ -2181,88 +2190,88 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 
 #endif
 
-constexpr CSSValueID toCSSValueID(FontVariantPosition position)
+constexpr CSSValueID toCSSValueID(Style::FontVariantPosition position)
 {
     switch (position) {
-    case FontVariantPosition::Normal:
+    case Style::FontVariantPosition::Normal:
         return CSSValueID::Normal;
-    case FontVariantPosition::Subscript:
+    case Style::FontVariantPosition::Subscript:
         return CSSValueID::Sub;
-    case FontVariantPosition::Superscript:
+    case Style::FontVariantPosition::Superscript:
         return CSSValueID::Super;
     }
     ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
     return CSSValueID::Invalid;
 }
 
-template<> constexpr FontVariantPosition fromCSSValueID(CSSValueID valueID)
+template<> constexpr Style::FontVariantPosition fromCSSValueID(CSSValueID valueID)
 {
     switch (valueID) {
     case CSSValueID::Normal:
-        return FontVariantPosition::Normal;
+        return Style::FontVariantPosition::Normal;
     case CSSValueID::Sub:
-        return FontVariantPosition::Subscript;
+        return Style::FontVariantPosition::Subscript;
     case CSSValueID::Super:
-        return FontVariantPosition::Superscript;
+        return Style::FontVariantPosition::Superscript;
     default:
         ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
-        return FontVariantPosition::Normal;
+        return Style::FontVariantPosition::Normal;
     }
 }
 
-constexpr CSSValueID toCSSValueID(FontVariantCaps caps)
+constexpr CSSValueID toCSSValueID(Style::FontVariantCaps caps)
 {
     switch (caps) {
-    case FontVariantCaps::Normal:
+    case Style::FontVariantCaps::Normal:
         return CSSValueID::Normal;
-    case FontVariantCaps::Small:
+    case Style::FontVariantCaps::Small:
         return CSSValueID::SmallCaps;
-    case FontVariantCaps::AllSmall:
+    case Style::FontVariantCaps::AllSmall:
         return CSSValueID::AllSmallCaps;
-    case FontVariantCaps::Petite:
+    case Style::FontVariantCaps::Petite:
         return CSSValueID::PetiteCaps;
-    case FontVariantCaps::AllPetite:
+    case Style::FontVariantCaps::AllPetite:
         return CSSValueID::AllPetiteCaps;
-    case FontVariantCaps::Unicase:
+    case Style::FontVariantCaps::Unicase:
         return CSSValueID::Unicase;
-    case FontVariantCaps::Titling:
+    case Style::FontVariantCaps::Titling:
         return CSSValueID::TitlingCaps;
     }
     ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
     return CSSValueID::Invalid;
 }
 
-template<> constexpr FontVariantCaps fromCSSValueID(CSSValueID valueID)
+template<> constexpr Style::FontVariantCaps fromCSSValueID(CSSValueID valueID)
 {
     switch (valueID) {
     case CSSValueID::Normal:
-        return FontVariantCaps::Normal;
+        return Style::FontVariantCaps::Normal;
     case CSSValueID::SmallCaps:
-        return FontVariantCaps::Small;
+        return Style::FontVariantCaps::Small;
     case CSSValueID::AllSmallCaps:
-        return FontVariantCaps::AllSmall;
+        return Style::FontVariantCaps::AllSmall;
     case CSSValueID::PetiteCaps:
-        return FontVariantCaps::Petite;
+        return Style::FontVariantCaps::Petite;
     case CSSValueID::AllPetiteCaps:
-        return FontVariantCaps::AllPetite;
+        return Style::FontVariantCaps::AllPetite;
     case CSSValueID::Unicase:
-        return FontVariantCaps::Unicase;
+        return Style::FontVariantCaps::Unicase;
     case CSSValueID::TitlingCaps:
-        return FontVariantCaps::Titling;
+        return Style::FontVariantCaps::Titling;
     default:
         break;
     }
     ASSERT_NOT_REACHED_UNDER_CONSTEXPR_CONTEXT();
-    return FontVariantCaps::Normal;
+    return Style::FontVariantCaps::Normal;
 }
 
-#define TYPE FontVariantEmoji
+#define TYPE Style::FontVariantEmoji
 #define FOR_EACH(CASE) CASE(Normal) CASE(Text) CASE(Emoji) CASE(Unicode)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE FontOpticalSizing
+#define TYPE Style::FontOpticalSizing
 #define FOR_EACH(CASE) CASE(Auto) CASE(None)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
@@ -2299,13 +2308,19 @@ template<> constexpr FontTechnology fromCSSValueID(CSSValueID valueID)
     return FontTechnology::Invalid;
 }
 
-#define TYPE FontSynthesisLonghandValue
+#define TYPE Style::FontSynthesisWeight
 #define FOR_EACH(CASE) CASE(Auto) CASE(None)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE FontSynthesisStyleLonghandValue
+#define TYPE Style::FontSynthesisSmallCaps
+#define FOR_EACH(CASE) CASE(Auto) CASE(None)
+DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
+#undef TYPE
+#undef FOR_EACH
+
+#define TYPE Style::FontSynthesisStyle
 #define FOR_EACH(CASE) CASE(Auto) CASE(None) CASE(ObliqueOnly)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
@@ -2437,7 +2452,7 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE TextSpacingTrim::TrimType
+#define TYPE Style::TextSpacingTrim::Type
 #define FOR_EACH(CASE) CASE(SpaceAll) CASE(TrimAll) CASE(Auto)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE

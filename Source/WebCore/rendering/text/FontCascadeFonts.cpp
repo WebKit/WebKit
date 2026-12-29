@@ -204,7 +204,7 @@ static unsigned effectiveFamilyCount(const FontCascadeDescription& description, 
     return result;
 }
 
-static Variant<FontFamily, FontFamilyPlatformSpecification> effectiveFamilyAt(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned index)
+static Variant<Style::FontFamily, FontFamilyPlatformSpecification> effectiveFamilyAt(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned index)
 {
     for (auto& family : description.families()) {
         if (const auto systemFontFamilies = fontDescription.platformSystemFontFamilies(family.name)) {
@@ -217,7 +217,7 @@ static Variant<FontFamily, FontFamilyPlatformSpecification> effectiveFamilyAt(co
             --index;
     }
     ASSERT_NOT_REACHED();
-    return FontFamily { nullAtom(), FontFamilyKind::Specified };
+    return Style::FontFamily { nullAtom(), Style::FontFamilyKind::Specified };
 }
 
 static UniqueRef<FontRanges> realizeNextFallback(const FontCascadeDescription& description, const FontDescription& fontDescription, unsigned& index, CSSFontSelector* fontSelector)
@@ -226,7 +226,7 @@ static UniqueRef<FontRanges> realizeNextFallback(const FontCascadeDescription& d
 
     CheckedRef fontCache = FontCache::forCurrentThread();
     while (index < effectiveFamilyCount(description, fontDescription)) {
-        auto visitor = WTF::makeVisitor([&, fontSelector = RefPtr { fontSelector }](const FontFamily& fontFamily) -> UniqueRef<FontRanges> {
+        auto visitor = WTF::makeVisitor([&, fontSelector = RefPtr { fontSelector }](const Style::FontFamily& fontFamily) -> UniqueRef<FontRanges> {
             if (fontFamily.name.isNull())
                 return makeUniqueRef<FontRanges>();
             if (fontSelector) {
@@ -275,7 +275,7 @@ const FontRanges& FontCascadeFonts::realizeFallbackRangesAt(const FontCascadeDes
     if (!index) {
         UniqueRef fontRanges = realizeNextFallback(description, m_fontDescription, m_lastRealizedFallbackIndex, fontSelector);
         if (fontRanges->isNull() && fontSelector)
-            fontRanges = fontSelector->fontRangesForFamily(description, m_fontDescription, FontFamily { standardFamily.get(), FontFamilyKind::Generic });
+            fontRanges = fontSelector->fontRangesForFamily(description, m_fontDescription, Style::FontFamily { standardFamily.get(), Style::FontFamilyKind::Generic });
         if (fontRanges->isNull())
             fontRanges = makeUniqueRef<FontRanges>(protect(FontCache::forCurrentThread())->lastResortFallbackFont(m_fontDescription));
         return appendRealizedFallbackRanges(WTF::move(fontRanges));
@@ -653,7 +653,7 @@ GlyphData FontCascadeFonts::glyphDataForCharacter(char32_t c, bool mirror, const
 
 std::optional<char32_t> FontCascadeFonts::capitalForSynthesizedSmallCaps(char32_t character, const FontCascadeDescription& description, CSSFontSelector* fontSelector)
 {
-    if (description.variantCaps() != FontVariantCaps::Small)
+    if (description.variantCaps() != Style::FontVariantCaps::Small)
         return std::nullopt;
 
     char32_t capital = u_toupper(character);
@@ -698,10 +698,10 @@ const Font* FontCascadeFonts::fontForEmphasisMark(const AtomString& mark, const 
     return markGlyphData->font.get();
 }
 
-ResolvedEmojiPolicy FontCascadeFonts::resolveEmojiPolicy(FontVariantEmoji fontVariantEmoji, char32_t character)
+ResolvedEmojiPolicy FontCascadeFonts::resolveEmojiPolicy(Style::FontVariantEmoji fontVariantEmoji, char32_t character)
 {
     switch (fontVariantEmoji) {
-    case FontVariantEmoji::Normal:
+    case Style::FontVariantEmoji::Normal:
         // https://www.unicode.org/reports/tr51/#Presentation_Style
         // There had been no clear line for implementers between three categories of Unicode characters:
         // 1. emoji-default: those expected to have an emoji presentation by default, but can also have a text presentation
@@ -718,7 +718,7 @@ ResolvedEmojiPolicy FontCascadeFonts::resolveEmojiPolicy(FontVariantEmoji fontVa
             return ResolvedEmojiPolicy::RequireEmoji;
 #endif
         return ResolvedEmojiPolicy::NoPreference;
-    case FontVariantEmoji::Unicode:
+    case Style::FontVariantEmoji::Unicode:
         if (isEmojiWithPresentationByDefault(character))
             return ResolvedEmojiPolicy::RequireEmoji;
 #if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
@@ -726,9 +726,9 @@ ResolvedEmojiPolicy FontCascadeFonts::resolveEmojiPolicy(FontVariantEmoji fontVa
             return ResolvedEmojiPolicy::RequireText;
 #endif
         return ResolvedEmojiPolicy::NoPreference;
-    case FontVariantEmoji::Text:
+    case Style::FontVariantEmoji::Text:
         return ResolvedEmojiPolicy::RequireText;
-    case FontVariantEmoji::Emoji:
+    case Style::FontVariantEmoji::Emoji:
 #if ENABLE(EMOJI_POLICY_CHECKS_EMOJI_PROPERTIES)
         if (!u_hasBinaryProperty(character, UCHAR_EMOJI))
             return ResolvedEmojiPolicy::NoPreference;
@@ -785,7 +785,7 @@ RefPtr<const Font> FontCascadeFonts::fontForCombiningCharacterSequence(StringVie
         }
 
         auto emojiPolicy = resolveEmojiPolicy(description.variantEmoji(), baseCharacter);
-        return { emojiPolicy, emojiPolicy == ResolvedEmojiPolicy::RequireEmoji && description.variantEmoji() == FontVariantEmoji::Emoji };
+        return { emojiPolicy, emojiPolicy == ResolvedEmojiPolicy::RequireEmoji && description.variantEmoji() == Style::FontVariantEmoji::Emoji };
 #else
         return { resolveEmojiPolicy(description.variantEmoji(), baseCharacter), false };
 #endif

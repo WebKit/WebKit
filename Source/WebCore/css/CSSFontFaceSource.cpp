@@ -249,7 +249,7 @@ RefPtr<Font> CSSFontFaceSource::font(const FontDescription& fontDescription, con
     if (!m_inDocumentCustomPlatformData)
         return nullptr;
 
-    auto isSmallCapsFace = protect(*m_svgFontFaceElement)->supportsVariantCaps(FontVariantCaps::Small) ? Font::IsSmallCapsFace::Yes : Font::IsSmallCapsFace::No;
+    auto isSmallCapsFace = protect(*m_svgFontFaceElement)->supportsVariantCaps(Style::FontVariantCaps::Small) ? Font::IsSmallCapsFace::Yes : Font::IsSmallCapsFace::No;
     return Font::create(protect(*m_inDocumentCustomPlatformData)->fontPlatformData(fontDescription, fontCreationContext), Font::Origin::Remote, Font::IsInterstitial::No, Font::Visibility::Visible, Font::IsOrientationFallback::No, isSmallCapsFace);
 }
 

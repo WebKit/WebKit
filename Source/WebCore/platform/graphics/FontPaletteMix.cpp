@@ -26,14 +26,9 @@
 #include "config.h"
 #include "FontPaletteMix.h"
 
-#include "CSSNormalizedMixPercentages.h"
 #include "ColorInterpolation.h"
-#include "FontPaletteValues.h"
-#include <ranges>
 #include <wtf/Borrow.h>
 #include <wtf/Hasher.h>
-#include <wtf/ZippedRange.h>
-#include <wtf/text/TextStream.h>
 
 namespace WebCore {
 
@@ -54,7 +49,7 @@ static Vector<Color> colorsForBasePalette(const OpenTypeCPAL& colorPalettes, std
     return colorPalettes.defaultColors();
 }
 
-Vector<Color> colorsForPalette(const OpenTypeCPAL& colorPalettes, const FontPalette& palette, const FontPaletteValues* fontPaletteValues)
+Vector<Color> colorsForPalette(const OpenTypeCPAL& colorPalettes, const FontPalette& palette)
 {
     return palette.switchOn(
         [&](const FontPalette::Keyword& keyword) {
@@ -68,53 +63,39 @@ Vector<Color> colorsForPalette(const OpenTypeCPAL& colorPalettes, const FontPale
             }
             return colorsForBasePalette(colorPalettes, std::nullopt);
         },
-        [&](const AtomString& ident) {
-            auto* customPalette = fontPaletteValues ? fontPaletteValues->customPalette(ident) : nullptr;
-            auto colors = colorsForBasePalette(colorPalettes, customPalette ? customPalette->basePalette : std::nullopt);
-            if (customPalette) {
-                for (auto& [index, color] : borrow(customPalette->overrideColors)) {
-                    if (index < colors.size())
-                        borrow(colors)[index] = color;
-                }
+        [&](const CustomFontPalette& customPalette) {
+            auto colors = colorsForBasePalette(colorPalettes, customPalette.basePalette);
+            for (auto& [index, color] : borrow(customPalette.overrideColors)) {
+                if (index < colors.size())
+                    borrow(colors)[index] = color;
             }
             return colors;
         },
-        [&](const FontPaletteMixFunction& mix) {
-            return mixedPaletteColors(mix, colorPalettes, fontPaletteValues);
+        [&](const FontPaletteMix& mix) {
+            return mixedPaletteColors(mix, colorPalettes);
         }
     );
 }
 
-Vector<Color> mixedPaletteColors(const FontPaletteMixFunction& mix, const OpenTypeCPAL& colorPalettes, const FontPaletteValues* fontPaletteValues)
+Vector<Color> mixedPaletteColors(const FontPaletteMix& mix, const OpenTypeCPAL& colorPalettes)
 {
     if (mix.components.isEmpty())
         return { };
 
-    // FIXME: Using CSS::normalizedMixPercentages is a layering violation. To solve this, we either need to make WebCore::FontPalette a virtual base class for a concrete type in the Style layer, or move Font/FontCascade from platform to Style.
-
     // https://drafts.csswg.org/css-color-5/#color-mix-result
-    // The same percentage normalization and pairwise interpolation as color-mix() is used.
+    // The same pairwise interpolation as color-mix() is used.
 
-    struct InputMixPercentage {
-        struct Percentage {
-            double value;
-        };
-        std::optional<Percentage> percentage;
-    };
-    auto [percentages, leftover] = CSS::normalizedMixPercentages<CSS::ForceNormalization::Yes>(borrow(mix.components).get() | std::views::transform([](const auto& component) {
-        return InputMixPercentage { .percentage = component.percentage ? std::optional { InputMixPercentage::Percentage { *component.percentage } } : std::nullopt };
-    }));
+    Borrow components { mix.components };
+    auto result = colorsForPalette(colorPalettes, components[0].palette);
+    auto accumulatedPercentage = components[0].percentage;
 
-    auto result = colorsForPalette(colorPalettes, borrow(mix.components)[0].palette, fontPaletteValues);
-    auto accumulatedPercentage = percentages[0];
-
-    for (auto [component, percentage] : zippedRange(mix.components.subspan(1), percentages.subspan(1))) {
-        auto colors = colorsForPalette(colorPalettes, component.palette, fontPaletteValues);
+    for (auto& component : components->subspan(1)) {
+        auto colors = colorsForPalette(colorPalettes, component.palette);
 
         result.shrink(std::min(result.size(), colors.size()));
 
-        auto combinedPercentage = accumulatedPercentage + percentage;
-        auto progressPercentage = combinedPercentage > 0 ? percentage / combinedPercentage : 0.5;
+        auto combinedPercentage = accumulatedPercentage + component.percentage;
+        auto progressPercentage = combinedPercentage > 0 ? component.percentage / combinedPercentage : 0.5;
 
         Borrow borrowedResult { result };
         Borrow borrowedColors { colors };
@@ -124,32 +105,22 @@ Vector<Color> mixedPaletteColors(const FontPaletteMixFunction& mix, const OpenTy
         accumulatedPercentage = combinedPercentage;
     }
 
-    if (leftover != 0) {
+    if (mix.alphaMultiplier != 1) {
         for (auto& color : borrow(result))
-            color = color.colorWithUnresolvedAlphaMultipliedBy(1.0 - (leftover / 100.0));
+            color = color.colorWithUnresolvedAlphaMultipliedBy(mix.alphaMultiplier);
     }
 
     return result;
 }
 
-void add(Hasher& hasher, const FontPaletteMixFunction::Component& component)
+void add(Hasher& hasher, const FontPaletteMix::Component& component)
 {
     add(hasher, component.palette, component.percentage);
 }
 
-void add(Hasher& hasher, const FontPaletteMixFunction& mix)
+void add(Hasher& hasher, const FontPaletteMix& mix)
 {
-    add(hasher, mix.colorInterpolationMethod, mix.components);
-}
-
-TextStream& operator<<(TextStream& ts, const FontPaletteMixFunction::Component& component)
-{
-    return ts << component.palette << " "_s << component.percentage;
-}
-
-TextStream& operator<<(TextStream& ts, const FontPaletteMixFunction& mix)
-{
-    return ts << "palette-mix("_s << mix.colorInterpolationMethod << ", "_s << mix.components << ")"_s;
+    add(hasher, mix.colorInterpolationMethod, mix.components, mix.alphaMultiplier);
 }
 
 } // namespace WebCore

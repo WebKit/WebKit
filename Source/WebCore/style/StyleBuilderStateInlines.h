@@ -110,45 +110,42 @@ inline void BuilderState::setFontDescriptionFontSize(float fontSize)
 
 inline void BuilderState::setFontDescriptionFamilies(FontFamilies&& families)
 {
-    bool hasAuthorSpecifiedNonGenericPrimaryFont = families.hasAuthorSpecifiedNonGenericPrimaryFont();
-    if (m_style->fontDescription().families() == families.toPlatform()
-        && m_style->fontDescription().hasAuthorSpecifiedNonGenericPrimaryFont() == hasAuthorSpecifiedNonGenericPrimaryFont)
+    if (m_style->fontDescription().families() == families)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setFamilies(families.takePlatform());
-    fontCascade.mutableFontDescription().setHasAuthorSpecifiedNonGenericPrimaryFont(hasAuthorSpecifiedNonGenericPrimaryFont);
+    fontCascade.mutableFontDescription().setFamilies(WTF::move(families));
     fontCascade.updateUseBackslashAsYenSymbol();
 }
 
 inline void BuilderState::setFontDescriptionFeatureSettings(FontFeatureSettings&& featureSettings)
 {
-    if (m_style->fontDescription().featureSettings() == featureSettings.platform())
+    if (m_style->fontDescription().featureSettings() == featureSettings)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setFeatureSettings(featureSettings.takePlatform());
+    fontCascade.mutableFontDescription().setFeatureSettings(WTF::move(featureSettings));
     fontCascade.updateRequiresShaping();
 }
 
 inline void BuilderState::setFontDescriptionFontPalette(FontPalette&& fontPalette)
 {
-    if (m_style->fontDescription().fontPalette() == fontPalette.platform())
+    if (m_style->fontDescription().fontPalette() == fontPalette)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setFontPalette(fontPalette.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setFontPalette(WTF::move(fontPalette));
 }
 
 inline void BuilderState::setFontDescriptionFontSizeAdjust(FontSizeAdjust fontSizeAdjust)
 {
-    if (m_style->fontDescription().fontSizeAdjust() == fontSizeAdjust.platform())
+    if (m_style->fontDescription().fontSizeAdjust() == fontSizeAdjust)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setFontSizeAdjust(fontSizeAdjust.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setFontSizeAdjust(fontSizeAdjust);
 }
 
 inline void BuilderState::setFontDescriptionFontSmoothing(FontSmoothingMode fontSmoothing)
@@ -172,7 +169,7 @@ inline void BuilderState::setFontDescriptionFontStyle(FontStyle fontStyle)
     mutableDescription.setFontStyleAxis(fontStyle.platformAxis());
 }
 
-inline void BuilderState::setFontDescriptionFontSynthesisSmallCaps(FontSynthesisLonghandValue fontSynthesisSmallCaps)
+inline void BuilderState::setFontDescriptionFontSynthesisSmallCaps(FontSynthesisSmallCaps fontSynthesisSmallCaps)
 {
     if (m_style->fontDescription().fontSynthesisSmallCaps() == fontSynthesisSmallCaps)
         return;
@@ -181,7 +178,7 @@ inline void BuilderState::setFontDescriptionFontSynthesisSmallCaps(FontSynthesis
     m_style->mutableFontDescriptionWithoutUpdate().setFontSynthesisSmallCaps(WTF::move(fontSynthesisSmallCaps));
 }
 
-inline void BuilderState::setFontDescriptionFontSynthesisStyle(FontSynthesisStyleLonghandValue fontSynthesisStyle)
+inline void BuilderState::setFontDescriptionFontSynthesisStyle(FontSynthesisStyle fontSynthesisStyle)
 {
     if (m_style->fontDescription().fontSynthesisStyle() == fontSynthesisStyle)
         return;
@@ -190,7 +187,7 @@ inline void BuilderState::setFontDescriptionFontSynthesisStyle(FontSynthesisStyl
     m_style->mutableFontDescriptionWithoutUpdate().setFontSynthesisStyle(fontSynthesisStyle);
 }
 
-inline void BuilderState::setFontDescriptionFontSynthesisWeight(FontSynthesisLonghandValue fontSynthesisWeight)
+inline void BuilderState::setFontDescriptionFontSynthesisWeight(FontSynthesisWeight fontSynthesisWeight)
 {
     if (m_style->fontDescription().fontSynthesisWeight() == fontSynthesisWeight)
         return;
@@ -199,7 +196,7 @@ inline void BuilderState::setFontDescriptionFontSynthesisWeight(FontSynthesisLon
     m_style->mutableFontDescriptionWithoutUpdate().setFontSynthesisWeight(fontSynthesisWeight);
 }
 
-inline void BuilderState::setFontDescriptionKerning(Kerning kerning)
+inline void BuilderState::setFontDescriptionKerning(FontKerning kerning)
 {
     if (m_style->fontDescription().kerning() == kerning)
         return;
@@ -221,23 +218,23 @@ inline void BuilderState::setFontDescriptionOpticalSizing(FontOpticalSizing opti
 
 inline void BuilderState::setFontDescriptionLocale(WebkitLocale&& locale)
 {
-    if (m_style->fontDescription().computedLocale() == locale.platform())
+    if (m_style->fontDescription().computedLocale() == locale)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setComputedLocale(locale.takePlatform());
+    m_style->mutableFontDescriptionWithoutUpdate().setComputedLocale(WTF::move(locale));
 }
 
 inline void BuilderState::setFontDescriptionTextAutospace(TextAutospace textAutospace)
 {
-    if (m_style->fontDescription().textAutospace() == toPlatform(textAutospace))
+    if (m_style->fontDescription().textAutospace() == textAutospace)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setTextAutospace(toPlatform(textAutospace));
+    m_style->mutableFontDescriptionWithoutUpdate().setTextAutospace(textAutospace);
 }
 
-inline void BuilderState::setFontDescriptionTextRenderingMode(TextRenderingMode textRenderingMode)
+inline void BuilderState::setFontDescriptionTextRenderingMode(TextRendering textRenderingMode)
 {
     if (m_style->fontDescription().textRenderingMode() == textRenderingMode)
         return;
@@ -251,11 +248,11 @@ inline void BuilderState::setFontDescriptionTextRenderingMode(TextRenderingMode 
 
 inline void BuilderState::setFontDescriptionTextSpacingTrim(TextSpacingTrim textSpacingTrim)
 {
-    if (m_style->fontDescription().textSpacingTrim() == textSpacingTrim.platform())
+    if (m_style->fontDescription().textSpacingTrim() == textSpacingTrim)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setTextSpacingTrim(textSpacingTrim.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setTextSpacingTrim(textSpacingTrim);
 }
 
 inline void BuilderState::setFontDescriptionVariantCaps(FontVariantCaps variantCaps)
@@ -293,11 +290,11 @@ inline void BuilderState::setFontDescriptionVariantPosition(FontVariantPosition 
 
 inline void BuilderState::setFontDescriptionVariationSettings(FontVariationSettings&& variationSettings)
 {
-    if (m_style->fontDescription().variationSettings() == variationSettings.platform())
+    if (m_style->fontDescription().variationSettings() == variationSettings)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setVariationSettings(variationSettings.takePlatform());
+    m_style->mutableFontDescriptionWithoutUpdate().setVariationSettings(WTF::move(variationSettings));
 }
 
 inline void BuilderState::setFontDescriptionWeight(FontWeight weight)

@@ -138,7 +138,7 @@ float ComputedStyleProperties::fontSize() const
 
 inline FontFamilies ComputedStyleProperties::fontFamily() const
 {
-    return { fontDescription().families(), fontDescription().hasAuthorSpecifiedNonGenericPrimaryFont() };
+    return fontDescription().families();
 }
 
 inline FontPalette ComputedStyleProperties::fontPalette() const
@@ -189,7 +189,7 @@ inline FontWidth ComputedStyleProperties::fontWidth() const
     return fontDescription().width();
 }
 
-inline Kerning ComputedStyleProperties::fontKerning() const
+inline FontKerning ComputedStyleProperties::fontKerning() const
 {
     return fontDescription().kerning();
 }
@@ -199,17 +199,17 @@ inline FontSmoothingMode ComputedStyleProperties::fontSmoothing() const
     return fontDescription().fontSmoothing();
 }
 
-inline FontSynthesisLonghandValue ComputedStyleProperties::fontSynthesisSmallCaps() const
+inline FontSynthesisSmallCaps ComputedStyleProperties::fontSynthesisSmallCaps() const
 {
     return fontDescription().fontSynthesisSmallCaps();
 }
 
-inline FontSynthesisStyleLonghandValue ComputedStyleProperties::fontSynthesisStyle() const
+inline FontSynthesisStyle ComputedStyleProperties::fontSynthesisStyle() const
 {
     return fontDescription().fontSynthesisStyle();
 }
 
-inline FontSynthesisLonghandValue ComputedStyleProperties::fontSynthesisWeight() const
+inline FontSynthesisWeight ComputedStyleProperties::fontSynthesisWeight() const
 {
     return fontDescription().fontSynthesisWeight();
 }
@@ -249,7 +249,7 @@ inline FontVariantPosition ComputedStyleProperties::fontVariantPosition() const
     return fontDescription().variantPosition();
 }
 
-inline TextRenderingMode ComputedStyleProperties::textRendering() const
+inline TextRendering ComputedStyleProperties::textRendering() const
 {
     return fontDescription().textRenderingMode();
 }

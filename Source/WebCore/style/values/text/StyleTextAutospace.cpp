@@ -26,9 +26,36 @@
 #include "StyleTextAutospace.h"
 
 #include "CSSKeywordValue.h"
+#include "Font.h"
 #include "StyleBuilderChecking.h"
 
 namespace WebCore::Style {
+
+bool TextAutospace::shouldApplySpacing(TextSpacing::CharacterClass firstCharacterClass, TextSpacing::CharacterClass secondCharacterClass) const
+{
+    using enum TextSpacing::CharacterClass;
+    constexpr uint8_t ideographAlphaMask = std::to_underlying(Ideograph) | std::to_underlying(NonIdeographLetter);
+    constexpr uint8_t ideographNumericMask = std::to_underlying(Ideograph) | std::to_underlying(NonIdeographNumeral);
+
+    uint8_t characterClassesMask = std::to_underlying(firstCharacterClass) | std::to_underlying(secondCharacterClass);
+    if (hasIdeographAlpha() && characterClassesMask == ideographAlphaMask)
+        return true;
+    if (hasIdeographNumeric() && characterClassesMask == ideographNumericMask)
+        return true;
+    return false;
+}
+
+bool TextAutospace::shouldApplySpacing(char32_t firstCharacter, char32_t secondCharacter) const
+{
+    return shouldApplySpacing(TextSpacing::characterClass(firstCharacter), TextSpacing::characterClass(secondCharacter));
+}
+
+float TextAutospace::textAutospaceSize(const Font& font)
+{
+    // https://www.w3.org/TR/css-text-4/#text-autospace-property
+    // The amount of space introduced by these keywords is 1/8 of the CJK advance measure, i.e 0.125ic.
+    return 0.125 * font.fontMetrics().ideogramWidth().value_or(font.platformData().size());
+}
 
 // MARK: - Conversion
 
@@ -52,17 +79,17 @@ auto CSSValueConversion<TextAutospace>::operator()(BuilderState& state, const CS
     if (!list)
         return CSS::Keyword::NoAutospace { };
 
-    WebCore::TextAutospace::Options options;
+    TextAutospace::Options options;
     for (auto& item : *list) {
         switch (item.valueID()) {
         case CSSValueID::IdeographAlpha:
-            options.add(WebCore::TextAutospace::Type::IdeographAlpha);
+            options.add(TextAutospace::Type::IdeographAlpha);
             break;
         case CSSValueID::IdeographNumeric:
-            options.add(WebCore::TextAutospace::Type::IdeographNumeric);
+            options.add(TextAutospace::Type::IdeographNumeric);
             break;
         case CSSValueID::Insert:
-            options.add(WebCore::TextAutospace::Type::Insert);
+            options.add(TextAutospace::Type::Insert);
             break;
         default:
             state.setCurrentPropertyInvalidAtComputedValueTime();
@@ -70,7 +97,7 @@ auto CSSValueConversion<TextAutospace>::operator()(BuilderState& state, const CS
         }
     }
 
-    return WebCore::TextAutospace { options };
+    return TextAutospace { options };
 }
 
 } // namespace WebCore::Style

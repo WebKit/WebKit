@@ -205,7 +205,7 @@ UniqueRef<Style::ComputedStyle> RenderListItem::computeMarkerStyle() const
     // font the marker has: it is what the glyph is measured with too, the way it is for every other marker.
     if (listMarkerIsDisclosure(markerStyle, protect(document()))) {
         auto fontDescription = FontCascadeDescription { markerStyle->fontDescription() };
-        fontDescription.setFamilies({ { "system-ui"_s, FontFamilyKind::Generic } });
+        fontDescription.setFamilies({ "system-ui"_s, Style::FontFamilyKind::Generic });
         markerStyle->setFontDescription(WTF::move(fontDescription));
         markerStyle->fontCascade().update(protect(protect(document())->fontSelector()).ptr());
     }

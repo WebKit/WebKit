@@ -25,11 +25,16 @@
 
 #pragma once
 
-#include <WebCore/FontPalette.h>
 #include <WebCore/StyleCustomIdent.h>
 #include <WebCore/StyleValueTypes.h>
+#include <wtf/ScopedLambda.h>
+#include <wtf/UniqueRef.h>
+#include <wtf/Variant.h>
 
 namespace WebCore {
+
+struct CustomFontPalette;
+struct FontPalette;
 
 namespace CSS {
 struct FontPalette;
@@ -37,54 +42,65 @@ struct FontPalette;
 
 namespace Style {
 
+struct FontPaletteMixFunction;
+
 // <'font-palette'> = normal | light | dark | <palette-identifier> | <palette-mix()>
 // https://drafts.csswg.org/css-fonts/#propdef-font-palette
 struct FontPalette {
-    FontPalette(CSS::Keyword::Normal)
-        : m_platform { WebCore::FontPalette::Keyword::Normal }
-    {
-    }
+    WEBCORE_EXPORT FontPalette(CSS::Keyword::Normal);
+    FontPalette(CSS::Keyword::Light);
+    FontPalette(CSS::Keyword::Dark);
+    FontPalette(CustomIdent&&);
+    FontPalette(FontPaletteMixFunction&&);
 
-    FontPalette(CSS::Keyword::Light)
-        : m_platform { WebCore::FontPalette::Keyword::Light }
-    {
-    }
+    FontPalette(FontPalette&&);
+    FontPalette& operator=(FontPalette&&);
+    WEBCORE_EXPORT FontPalette(const FontPalette&);
+    WEBCORE_EXPORT FontPalette& operator=(const FontPalette&);
 
-    FontPalette(CSS::Keyword::Dark)
-        : m_platform { WebCore::FontPalette::Keyword::Dark }
-    {
-    }
-
-    FontPalette(CustomIdent&& identifier)
-        : m_platform { WTF::move(identifier.value) }
-    {
-    }
-
-    FontPalette(WebCore::FontPalette&& platform)
-        : m_platform { WTF::move(platform) }
-    {
-    }
-
-    FontPalette(const WebCore::FontPalette& platform)
-        : m_platform { platform }
-    {
-    }
+    WEBCORE_EXPORT ~FontPalette();
 
     template<typename... F> decltype(auto) switchOn(NOESCAPE F&&...) const;
 
-    const WebCore::FontPalette& platform() const LIFETIME_BOUND { return m_platform; }
-    WebCore::FontPalette takePlatform() { return WTF::move(m_platform); }
-
-    bool operator==(const FontPalette&) const = default;
+    bool operator==(const FontPalette&) const;
 
 private:
-    WebCore::FontPalette m_platform;
+    using Kind = Variant<
+        CSS::Keyword::Normal,
+        CSS::Keyword::Light,
+        CSS::Keyword::Dark,
+        CustomIdent,
+        UniqueRef<FontPaletteMixFunction>
+    >;
+    static Kind copy(const Kind&);
+
+    Kind m_value;
 };
+
+template<typename... F> decltype(auto) FontPalette::switchOn(NOESCAPE F&&... f) const
+{
+    auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
+    using ResultType = decltype(visitor(std::declval<CSS::Keyword::Normal>()));
+
+    return WTF::switchOn(m_value,
+        [&](const auto& value) -> ResultType {
+            return visitor(value);
+        },
+        [&](const UniqueRef<FontPaletteMixFunction>& mix) -> ResultType {
+            return visitor(mix.get());
+        }
+    );
+}
+
+void add(Hasher&, const FontPalette&);
 
 // MARK: - Conversion
 
 template<> struct ToCSS<FontPalette> { auto operator()(const FontPalette&, const ComputedStyle&) -> CSS::FontPalette; };
 template<> struct ToStyle<CSS::FontPalette> { auto operator()(const CSS::FontPalette&, const BuilderState&) -> FontPalette; };
+
+// Names that `lookup` returns null for resolve to normal.
+template<> struct ToPlatform<FontPalette> { WebCore::FontPalette operator()(const FontPalette&, NOESCAPE const ScopedLambda<const CustomFontPalette*(const AtomString&)>& lookup); };
 
 template<> struct CSSValueConversion<FontPalette> { auto operator()(BuilderState&, const CSSValue&) -> FontPalette; };
 template<> struct CSSValueCreation<FontPalette> { Ref<CSSValue> operator()(CSSValuePool&, const ComputedStyle&, const FontPalette&); };

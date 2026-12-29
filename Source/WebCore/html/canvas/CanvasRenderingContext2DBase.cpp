@@ -495,7 +495,7 @@ String CanvasRenderingContext2DBase::State::fontString() const
     const auto& font = fontProxy->fontDescription();
 
     auto italic = font.fontStyleSlope() ? "italic "_s : ""_s;
-    auto smallCaps = font.variantCaps() == FontVariantCaps::Small ? "small-caps "_s : ""_s;
+    auto smallCaps = font.variantCaps() == Style::FontVariantCaps::Small ? "small-caps "_s : ""_s;
     serializedFont.append(italic, smallCaps);
     auto weight = static_cast<int>(font.weight());
     if (weight == boldWeightValue())
@@ -589,104 +589,104 @@ static CanvasFontStretch toCanvasFontStretch(FontSelectionValue width)
     return CanvasFontStretch::Normal;
 }
 
-static FontVariantCaps toFontVariantCaps(CanvasFontVariantCaps fontVariantCaps)
+static Style::FontVariantCaps toFontVariantCaps(CanvasFontVariantCaps fontVariantCaps)
 {
     switch (fontVariantCaps) {
     case CanvasFontVariantCaps::Normal:
-        return FontVariantCaps::Normal;
+        return Style::FontVariantCaps::Normal;
     case CanvasFontVariantCaps::SmallCaps:
-        return FontVariantCaps::Small;
+        return Style::FontVariantCaps::Small;
     case CanvasFontVariantCaps::AllSmallCaps:
-        return FontVariantCaps::AllSmall;
+        return Style::FontVariantCaps::AllSmall;
     case CanvasFontVariantCaps::PetiteCaps:
-        return FontVariantCaps::Petite;
+        return Style::FontVariantCaps::Petite;
     case CanvasFontVariantCaps::AllPetiteCaps:
-        return FontVariantCaps::AllPetite;
+        return Style::FontVariantCaps::AllPetite;
     case CanvasFontVariantCaps::Unicase:
-        return FontVariantCaps::Unicase;
+        return Style::FontVariantCaps::Unicase;
     case CanvasFontVariantCaps::TitlingCaps:
-        return FontVariantCaps::Titling;
+        return Style::FontVariantCaps::Titling;
     }
     ASSERT_NOT_REACHED();
-    return FontVariantCaps::Normal;
+    return Style::FontVariantCaps::Normal;
 }
 
-static CanvasFontVariantCaps toCanvasFontVariantCaps(FontVariantCaps fontVariantCaps)
+static CanvasFontVariantCaps toCanvasFontVariantCaps(Style::FontVariantCaps fontVariantCaps)
 {
     switch (fontVariantCaps) {
-    case FontVariantCaps::Normal:
+    case Style::FontVariantCaps::Normal:
         return CanvasFontVariantCaps::Normal;
-    case FontVariantCaps::Small:
+    case Style::FontVariantCaps::Small:
         return CanvasFontVariantCaps::SmallCaps;
-    case FontVariantCaps::AllSmall:
+    case Style::FontVariantCaps::AllSmall:
         return CanvasFontVariantCaps::AllSmallCaps;
-    case FontVariantCaps::Petite:
+    case Style::FontVariantCaps::Petite:
         return CanvasFontVariantCaps::PetiteCaps;
-    case FontVariantCaps::AllPetite:
+    case Style::FontVariantCaps::AllPetite:
         return CanvasFontVariantCaps::AllPetiteCaps;
-    case FontVariantCaps::Unicase:
+    case Style::FontVariantCaps::Unicase:
         return CanvasFontVariantCaps::Unicase;
-    case FontVariantCaps::Titling:
+    case Style::FontVariantCaps::Titling:
         return CanvasFontVariantCaps::TitlingCaps;
     }
     ASSERT_NOT_REACHED();
     return CanvasFontVariantCaps::Normal;
 }
 
-static Kerning toKerning(CanvasFontKerning fontKerning)
+static Style::FontKerning toKerning(CanvasFontKerning fontKerning)
 {
     switch (fontKerning) {
     case CanvasFontKerning::Auto:
-        return Kerning::Auto;
+        return Style::FontKerning::Auto;
     case CanvasFontKerning::Normal:
-        return Kerning::Normal;
+        return Style::FontKerning::Normal;
     case CanvasFontKerning::None:
-        return Kerning::NoShift;
+        return Style::FontKerning::NoShift;
     }
     ASSERT_NOT_REACHED();
-    return Kerning::Auto;
+    return Style::FontKerning::Auto;
 }
 
-static CanvasFontKerning toCanvasFontKerning(Kerning kerning)
+static CanvasFontKerning toCanvasFontKerning(Style::FontKerning kerning)
 {
     switch (kerning) {
-    case Kerning::Auto:
+    case Style::FontKerning::Auto:
         return CanvasFontKerning::Auto;
-    case Kerning::Normal:
+    case Style::FontKerning::Normal:
         return CanvasFontKerning::Normal;
-    case Kerning::NoShift:
+    case Style::FontKerning::NoShift:
         return CanvasFontKerning::None;
     }
     ASSERT_NOT_REACHED();
     return CanvasFontKerning::Auto;
 }
 
-static TextRenderingMode toTextRenderingMode(CanvasTextRendering textRendering)
+static Style::TextRendering toTextRenderingMode(CanvasTextRendering textRendering)
 {
     switch (textRendering) {
     case CanvasTextRendering::Auto:
-        return TextRenderingMode::Auto;
+        return Style::TextRendering::Auto;
     case CanvasTextRendering::OptimizeSpeed:
-        return TextRenderingMode::OptimizeSpeed;
+        return Style::TextRendering::OptimizeSpeed;
     case CanvasTextRendering::OptimizeLegibility:
-        return TextRenderingMode::OptimizeLegibility;
+        return Style::TextRendering::OptimizeLegibility;
     case CanvasTextRendering::GeometricPrecision:
-        return TextRenderingMode::GeometricPrecision;
+        return Style::TextRendering::GeometricPrecision;
     }
     ASSERT_NOT_REACHED();
-    return TextRenderingMode::Auto;
+    return Style::TextRendering::Auto;
 }
 
-static CanvasTextRendering toCanvasTextRendering(TextRenderingMode textRenderingMode)
+static CanvasTextRendering toCanvasTextRendering(Style::TextRendering textRenderingMode)
 {
     switch (textRenderingMode) {
-    case TextRenderingMode::Auto:
+    case Style::TextRendering::Auto:
         return CanvasTextRendering::Auto;
-    case TextRenderingMode::OptimizeSpeed:
+    case Style::TextRendering::OptimizeSpeed:
         return CanvasTextRendering::OptimizeSpeed;
-    case TextRenderingMode::OptimizeLegibility:
+    case Style::TextRendering::OptimizeLegibility:
         return CanvasTextRendering::OptimizeLegibility;
-    case TextRenderingMode::GeometricPrecision:
+    case Style::TextRendering::GeometricPrecision:
         return CanvasTextRendering::GeometricPrecision;
     }
     ASSERT_NOT_REACHED();

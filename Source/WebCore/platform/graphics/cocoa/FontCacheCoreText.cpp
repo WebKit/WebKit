@@ -35,7 +35,6 @@
 #include "FontFamilySpecificationCoreText.h"
 #include "FontInterrogation.h"
 #include "FontMetricsNormalization.h"
-#include "FontPaletteValues.h"
 #include "Logging.h"
 #include "SystemFontDatabaseCoreText.h"
 #include "UnrealizedCoreTextFont.h"

@@ -189,7 +189,7 @@ ShapedText ComplexTextBuilder::buildFromGlyphRuns(const FontCascade& fontCascade
         bool hasOrigins = glyphRun.origins.size() == glyphCount;
         auto initialAdvance = glyphRun.initialAdvance;
         float spaceWidth = font->spaceWidth();
-        float textAutospaceSize = textAutospace.isNoAutospace() ? 0 : TextAutospace::textAutospaceSize(font);
+        float textAutospaceSize = textAutospace.isNoAutospace() ? 0 : Style::TextAutospace::textAutospaceSize(font);
 
         // The shaper positions marks relative to their base's advance. When that advance changes, this moves them back.
         // Only left-to-right marks need this, because glyphs are in visual order and the others come before their base.
