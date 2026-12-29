@@ -185,6 +185,7 @@ enum FullScreenState : NSInteger {
     InFullScreen,
     WaitingToExitFullScreen,
     ExitingFullScreen,
+    FinishingExitFullScreen,
 };
 
 @interface WKFullScreenWindowController (Private) <NSAnimationDelegate>
@@ -281,6 +282,8 @@ static void makeResponderFirstResponderIfDescendantOfView(NSWindow *window, NSRe
         _beganExitFullScreenCompletionHandler();
     if (_exitFullScreenCompletionHandler)
         _exitFullScreenCompletionHandler();
+    if (_enterFullScreenAfterExitCompletionHandler)
+        _enterFullScreenAfterExitCompletionHandler(false);
 
     [super dealloc];
 }
@@ -367,8 +370,22 @@ static RetainPtr<CGImageRef> createImageWithCopiedData(CGImageRef sourceImage)
 
 - (void)_continueEnteringFullscreenAfterPostingNotification:(CompletionHandler<void(bool)>&&)completionHandler
 {
+    if (!_webView.get() || !_page.get()) {
+        OBJC_ERROR_LOG(OBJC_LOGIDENTIFIER, "web view or page is gone! Bailing");
+        return completionHandler(false);
+    }
+
     if ([self isFullScreen])
         return completionHandler(false);
+
+    // Entering now would reuse the placeholder and window that the pending exit is about to tear down.
+    if (_fullScreenState == FinishingExitFullScreen) {
+        OBJC_ALWAYS_LOG(OBJC_LOGIDENTIFIER, " - waiting for exit to finish");
+        if (_enterFullScreenAfterExitCompletionHandler)
+            _enterFullScreenAfterExitCompletionHandler(false);
+        _enterFullScreenAfterExitCompletionHandler = WTF::move(completionHandler);
+        return;
+    }
     _fullScreenState = WaitingToEnterFullScreen;
 
     RetainPtr screen = [NSScreen mainScreen];
@@ -577,10 +594,11 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (void)exitFullScreen:(CompletionHandler<void()>&&)completionHandler
 {
     if (_fullScreenState == EnteringFullScreen
-        || _fullScreenState == WaitingToEnterFullScreen) {
-        // Do not try to exit fullscreen during the enter animation; remember
-        // that exit was requested and perform the exit upon enter fullscreen
-        // animation complete.
+        || _fullScreenState == WaitingToEnterFullScreen
+        || _enterFullScreenAfterExitCompletionHandler) {
+        // Do not try to exit fullscreen while entering it, or while an enter waits
+        // for the previous exit to finish; remember that exit was requested and
+        // perform the exit once the enter completes.
         _exitFullScreenCompletionHandler = WTF::move(completionHandler);
         return;
     }
@@ -615,7 +633,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (void)exitFullScreenImmediately
 {
-    if (_fullScreenState == NotInFullScreen)
+    if (_fullScreenState == NotInFullScreen || _fullScreenState == FinishingExitFullScreen)
         return;
 
     if (RefPtr manager = [self _manager])
@@ -709,7 +727,7 @@ static RetainPtr<CGImageRef> takeWindowSnapshot(CGSWindowID windowID, bool captu
         manager->setAnimatingFullScreen(false);
     } else if (_fullScreenState != ExitingFullScreen)
         return;
-    _fullScreenState = NotInFullScreen;
+    _fullScreenState = FinishingExitFullScreen;
 
     // Hide the titlebar at the end of the animation so that it can slide away without turning blank.
     self.window.titlebarAlphaValue = 0;
@@ -821,6 +839,17 @@ static RetainPtr<CGImageRef> takeWindowSnapshot(CGSWindowID windowID, bool captu
 
     [CATransaction commit];
     [CATransaction flush];
+
+    if (_fullScreenState == FinishingExitFullScreen)
+        _fullScreenState = NotInFullScreen;
+
+    if (auto completionHandler = std::exchange(_enterFullScreenAfterExitCompletionHandler, nullptr)) {
+        [self enterFullScreen:[protectedSelf = RetainPtr { self }, completionHandler = WTF::move(completionHandler)](bool success) mutable {
+            completionHandler(success);
+            if (!success && protectedSelf->_exitFullScreenCompletionHandler)
+                [protectedSelf exitFullScreen:std::exchange(protectedSelf->_exitFullScreenCompletionHandler, nullptr)];
+        }];
+    }
 }
 
 - (void)performClose:(id)sender
@@ -831,6 +860,9 @@ static RetainPtr<CGImageRef> takeWindowSnapshot(CGSWindowID windowID, bool captu
 
 - (void)close
 {
+    if (auto completionHandler = std::exchange(_enterFullScreenAfterExitCompletionHandler, nullptr))
+        completionHandler(false);
+
     // We are being asked to close rapidly, most likely because the page 
     // has closed or the web process has crashed.  Just walk through our
     // normal exit full screen sequence, but don't wait to be called back

@@ -64,6 +64,7 @@ typedef enum FullScreenState : NSInteger FullScreenState;
     CompletionHandler<void(bool)> _enterFullScreenCompletionHandler;
     CompletionHandler<void()> _beganExitFullScreenCompletionHandler;
     CompletionHandler<void()> _exitFullScreenCompletionHandler;
+    CompletionHandler<void(bool)> _enterFullScreenAfterExitCompletionHandler;
 
     double _savedScale;
     WebCore::FloatBoxExtent _savedObscuredContentInsets;
