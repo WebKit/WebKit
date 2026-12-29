@@ -38,12 +38,12 @@ public:
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(SignedPtr);
 public:
     constexpr SignedPtr()
-        : m_value(nullptr)
+        : m_value(0)
     {
     }
 
     constexpr SignedPtr(std::nullptr_t)
-        : m_value(nullptr)
+        : m_value(0)
     {
     }
 
@@ -54,24 +54,23 @@ public:
 
     T* get() const
     {
+        T* value = std::bit_cast<T*>(m_value);
 #if CPU(ARM64E)
-        if (!m_value)
+        if (!value)
             return nullptr;
-        return ptrauth_auth_data(m_value, ptrauth_key_process_dependent_data, Tag);
+        return ptrauth_auth_data(value, ptrauth_key_process_dependent_data, Tag);
 #else
-        return m_value;
+        return value;
 #endif
     }
 
     void set(T* passedValue)
     {
 #if CPU(ARM64E)
-        if (!passedValue)
-            return;
-        m_value = ptrauth_sign_unauthenticated(passedValue, ptrauth_key_process_dependent_data, Tag);
-#else
-        m_value = passedValue;
+        if (passedValue)
+            passedValue = ptrauth_sign_unauthenticated(passedValue, ptrauth_key_process_dependent_data, Tag);
 #endif
+        m_value = std::bit_cast<uintptr_t>(passedValue);
     }
 
     void clear()
@@ -86,11 +85,9 @@ public:
     U& operator*() const { return *get(); }
 
     bool operator!() const { return !m_value; }
-    
-    // This conversion operator allows implicit conversion to bool but not to other integer types.
-    typedef T* (SignedPtr::*UnspecifiedBoolType);
-    operator UnspecifiedBoolType() const { return get() ? &SignedPtr::m_value : nullptr; }
     explicit operator bool() const { return get(); }
+
+    friend bool operator==(const SignedPtr&, const SignedPtr&) = default;
 
     SignedPtr& operator=(T* value)
     {
@@ -117,7 +114,7 @@ public:
     }
 
 private:
-    T* m_value;
+    uintptr_t m_value;
 };
 
 template <typename T, uintptr_t Tag>

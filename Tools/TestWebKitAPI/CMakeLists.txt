@@ -156,6 +156,7 @@ set(TestWTF_SOURCES
     Tests/WTF/SequenceLockedTest.cpp
     Tests/WTF/SetForScope.cpp
     Tests/WTF/Signals.cpp
+    Tests/WTF/SignedPtr.cpp
     Tests/WTF/SmallSet.cpp
     Tests/WTF/SortedArrayMap.cpp
     Tests/WTF/SparseBitVector.cpp

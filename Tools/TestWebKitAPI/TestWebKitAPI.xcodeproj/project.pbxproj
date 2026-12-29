@@ -1534,6 +1534,7 @@
 				WTF/SetForScope.cpp,
 				WTF/SHA1.cpp,
 				WTF/Signals.cpp,
+				WTF/SignedPtr.cpp,
 				WTF/SIMDHelpers.cpp,
 				WTF/SmallSet.cpp,
 				WTF/SortedArrayMap.cpp,
