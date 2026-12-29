@@ -62,6 +62,8 @@
 #import <WebKit/_WKUserInitiatedAction.h>
 #import <objc/runtime.h>
 
+NSString * const WK2BrowserWindowControllerNeedsWebProcessesRefreshNotification = @"WK2BrowserWindowControllerNeedsWebProcessesRefreshNotification";
+
 static void* keyValueObservingContext = &keyValueObservingContext;
 static void* tabSelectionObservingContext = &tabSelectionObservingContext;
 static const int testHeaderBannerHeight = 42;
@@ -903,6 +905,11 @@ static BOOL areEssentiallyEqual(double a, double b)
     self.window.subtitle = subtitle;
 }
 
+- (void)_scheduleParticipatingWebProcessesRefresh
+{
+    [[NSNotificationCenter defaultCenter] postNotificationName:WK2BrowserWindowControllerNeedsWebProcessesRefreshNotification object:self];
+}
+
 - (void)hideWebViewWhenTabIsInBackground
 {
     // AppKit hides a tab that isn't selected only from the window server, so its window still counts as visible, and so
@@ -1314,6 +1321,7 @@ static BOOL responseIsAttachment(NSURLResponse *response)
 {
     LOG(@"didCommitNavigation: %@", navigation);
     [self updateTitle:nil];
+    [self _scheduleParticipatingWebProcessesRefresh];
 }
 
 - (void)webView:(WKWebView *)webView didFinishNavigation:(WKNavigation *)navigation
@@ -1322,6 +1330,27 @@ static BOOL responseIsAttachment(NSURLResponse *response)
 #if __MAC_OS_X_VERSION_MIN_REQUIRED >= 270000
     [_refreshController endRefreshing];
 #endif
+    [self _scheduleParticipatingWebProcessesRefresh];
+}
+
+- (void)_webView:(WKWebView *)webView didCommitLoadWithRequest:(NSURLRequest *)request inFrame:(WKFrameInfo *)frame
+{
+    [self _scheduleParticipatingWebProcessesRefresh];
+}
+
+- (void)_webView:(WKWebView *)webView didFinishLoadWithRequest:(NSURLRequest *)request inFrame:(WKFrameInfo *)frame
+{
+    [self _scheduleParticipatingWebProcessesRefresh];
+}
+
+- (void)_webView:(WKWebView *)webView didFailLoadWithRequest:(NSURLRequest *)request inFrame:(WKFrameInfo *)frame withError:(NSError *)error
+{
+    [self _scheduleParticipatingWebProcessesRefresh];
+}
+
+- (void)_webView:(WKWebView *)webView didFailProvisionalLoadWithRequest:(NSURLRequest *)request inFrame:(WKFrameInfo *)frame withError:(NSError *)error
+{
+    [self _scheduleParticipatingWebProcessesRefresh];
 }
 
 - (void)webView:(WKWebView *)webView didReceiveAuthenticationChallenge:(NSURLAuthenticationChallenge *)challenge completionHandler:(void (^)(NSURLSessionAuthChallengeDisposition disposition, NSURLCredential *__nullable credential))completionHandler
@@ -1386,6 +1415,7 @@ static BOOL responseIsAttachment(NSURLResponse *response)
 - (void)webViewWebContentProcessDidTerminate:(WKWebView *)webView
 {
     NSLog(@"WebContent process crashed; reloading");
+    [self _scheduleParticipatingWebProcessesRefresh];
     [self reload:nil];
 }
 
