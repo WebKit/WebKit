@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-multicol/">
+<link rel="help" href="https://drafts.csswg.org/css-transforms/">
+<meta name="assert" content="A transformed element inside a clipping descendant of a multicol container is hit-testable in every column it spans.">
+<style>
+  body {
+    margin: 0;
+  }
+</style>
+<div style="columns:2; column-gap:0; column-fill:auto; margin:100px 0 0 100px; width:200px; height:100px;">
+  <div id="clip" style="position:relative; overflow:clip; width:100px; height:200px;">
+    <div id="target" style="transform:translateX(0); width:100px; height:200px;"></div>
+  </div>
+</div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  test(() => {
+    assert_equals(document.elementFromPoint(100, 100), target);
+    assert_equals(document.elementFromPoint(150, 150), target);
+    assert_equals(document.elementFromPoint(199, 199), target);
+  }, "first column");
+
+  test(() => {
+    assert_equals(document.elementFromPoint(200, 100), target);
+    assert_equals(document.elementFromPoint(250, 150), target);
+    assert_equals(document.elementFromPoint(299, 199), target);
+  }, "second column");
+</script>

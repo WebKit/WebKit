@@ -4585,19 +4585,25 @@ void RenderLayer::paintTransformedLayerIntoFragments(GraphicsContext& context, c
     CheckedPtr rootLayer = paintingInfo.rootLayer;
     paginatedLayer->collectFragments(enclosingPaginationFragments, rootLayer, paintingInfo.paintDirtyRect, ExcludeCompositedPaginatedLayers, PaintingClipRects, clipRectOptions, offsetOfPaginationLayerFromRoot, &transformedExtent);
 
+    std::optional<LayoutRect> parentClipRect;
+    if (parent() != paginatedLayer) {
+        offsetOfPaginationLayerFromRoot = toLayoutSize(paginatedLayer->convertToLayerCoords(rootLayer, toLayoutPoint(offsetOfPaginationLayerFromRoot)));
+
+        auto clipRectsContext = ClipRectsContext(paginatedLayer, PaintingClipRects, clipRectOptions);
+        parentClipRect = backgroundClipRect(clipRectsContext).rect();
+        parentClipRect->move(offsetOfPaginationLayerFromRoot);
+    }
+
     for (const auto& fragment : enclosingPaginationFragments) {
         // Apply the page/column clip for this fragment, as well as any clips established by layers in between us and
         // the enclosing pagination layer.
         LayoutRect clipRect = fragment.dirtyBackgroundRect().rect();
         
         // Now compute the clips within a given fragment
-        if (parent() != paginatedLayer) {
-            offsetOfPaginationLayerFromRoot = toLayoutSize(paginatedLayer->convertToLayerCoords(rootLayer, toLayoutPoint(offsetOfPaginationLayerFromRoot)));
-
-            auto clipRectsContext = ClipRectsContext(paginatedLayer, PaintingClipRects, clipRectOptions);
-            LayoutRect parentClipRect = backgroundClipRect(clipRectsContext).rect();
-            parentClipRect.move(fragment.paginationOffset + offsetOfPaginationLayerFromRoot);
-            clipRect.intersect(parentClipRect);
+        if (parentClipRect) {
+            auto fragmentParentClipRect = *parentClipRect;
+            fragmentParentClipRect.move(fragment.paginationOffset);
+            clipRect.intersect(fragmentParentClipRect);
         }
 
         OptionSet<PaintBehavior> paintBehavior = PaintBehavior::Normal;
@@ -5456,6 +5462,15 @@ RenderLayer::HitLayer RenderLayer::hitTestTransformedLayerInFragments(RenderLaye
     paginatedLayer->collectFragments(enclosingPaginationFragments, rootLayer, hitTestRect, IncludeCompositedPaginatedLayers,
         RootRelativeClipRects, { ClipRectsOption::RespectOverflowClip }, offsetOfPaginationLayerFromRoot, &transformedExtent);
 
+    std::optional<LayoutRect> parentClipRect;
+    if (parent() != paginatedLayer) {
+        offsetOfPaginationLayerFromRoot = toLayoutSize(paginatedLayer->convertToLayerCoords(rootLayer, toLayoutPoint(offsetOfPaginationLayerFromRoot)));
+
+        ClipRectsContext clipRectsContext(paginatedLayer, RootRelativeClipRects, { ClipRectsOption::RespectOverflowClip });
+        parentClipRect = backgroundClipRect(clipRectsContext).rect();
+        parentClipRect->move(offsetOfPaginationLayerFromRoot);
+    }
+
     for (auto& fragment : std::views::reverse(enclosingPaginationFragments)) {
         
         // Apply the page/column clip for this fragment, as well as any clips established by layers in between us and
@@ -5463,13 +5478,10 @@ RenderLayer::HitLayer RenderLayer::hitTestTransformedLayerInFragments(RenderLaye
         LayoutRect clipRect = fragment.dirtyBackgroundRect().rect();
 
         // Now compute the clips within a given fragment
-        if (parent() != paginatedLayer) {
-            offsetOfPaginationLayerFromRoot = toLayoutSize(paginatedLayer->convertToLayerCoords(rootLayer, toLayoutPoint(offsetOfPaginationLayerFromRoot)));
-    
-            ClipRectsContext clipRectsContext(paginatedLayer, RootRelativeClipRects, { ClipRectsOption::RespectOverflowClip });
-            LayoutRect parentClipRect = backgroundClipRect(clipRectsContext).rect();
-            parentClipRect.move(fragment.paginationOffset + offsetOfPaginationLayerFromRoot);
-            clipRect.intersect(parentClipRect);
+        if (parentClipRect) {
+            auto fragmentParentClipRect = *parentClipRect;
+            fragmentParentClipRect.move(fragment.paginationOffset);
+            clipRect.intersect(fragmentParentClipRect);
         }
         
         if (!hitTestLocation.intersects(clipRect))
