@@ -415,6 +415,7 @@ void WebModelPlayer::setLoaderCallbacks(WebCore::NodeIdentifier nodeID, WKBridge
                 if (auto animationStateToRestore = std::exchange(hosted.animationStateToRestore, std::nullopt)) {
                     player.play(nodeID, hosted, !animationStateToRestore->paused());
                     [hosted.loader setCurrentTime:std::clamp(animationStateToRestore->currentTime().seconds(), 0.0, [hosted.loader duration])];
+                    hosted.needsLoaderUpdate = true;
 #if ENABLE(SPATIAL_PORTAL)
                     player.pushAnchoredPortalChildTransforms(nodeID);
 #endif
@@ -488,6 +489,7 @@ void WebModelPlayer::loadHostedModel(WebCore::NodeIdentifier nodeID, WebCore::Mo
     CheckedRef hosted = ensureHostedModel(nodeID);
     removeHostedModelResources(nodeID, hosted);
     hosted->didFinishLoading = false;
+    hosted->needsLoaderUpdate = true;
     hosted->pendingClientFinishLoadingNotification = false;
     hosted->pauseState = HostedModel::PauseState::None;
 
@@ -1020,6 +1022,9 @@ void WebModelPlayer::update()
             continue;
 
         bool wasPlaying = hosted->isPlaying();
+        if (!wasPlaying && hosted->didFinishLoading && !hosted->needsLoaderUpdate)
+            continue;
+        hosted->needsLoaderUpdate = false;
         RetainPtr loader = hosted->loader;
         float timeDelta = wasPlaying ? static_cast<float>(hosted->playbackRate) * elapsedTime : 0.f;
         hosted = nullptr;
@@ -1258,8 +1263,10 @@ void WebModelPlayer::play(WebCore::NodeIdentifier nodeID, HostedModel& hosted, b
     if (!m_currentModel)
         return;
 
-    if (playing && !hosted.isLooping && currentTime(nodeID) >= Seconds(duration(nodeID)))
+    if (playing && !hosted.isLooping && currentTime(nodeID) >= Seconds(duration(nodeID))) {
         [hosted.loader setCurrentTime:0];
+        hosted.needsLoaderUpdate = true;
+    }
 
     hosted.pauseState = playing ? HostedModel::PauseState::Playing : HostedModel::PauseState::Paused;
     updateMeshPlayState();
@@ -1347,6 +1354,7 @@ void WebModelPlayer::setCurrentTime(WebCore::NodeIdentifier nodeID, Seconds curr
             hosted->animationStateToRestore->setCurrentTime(Seconds(clamped), MonotonicTime::now());
         else {
             [hosted->loader setCurrentTime:clamped];
+            hosted->needsLoaderUpdate = true;
 #if ENABLE(SPATIAL_PORTAL)
             pushAnchoredPortalChildTransforms(nodeID);
 #endif
@@ -2068,6 +2076,7 @@ void WebModelPlayer::releaseModelResources()
         hosted->loader = nil;
         hosted->retainedData = nil;
         hosted->didFinishLoading = false;
+        hosted->needsLoaderUpdate = true;
         hosted->pendingClientFinishLoadingNotification = false;
         hosted->meshIDs.clear();
         hosted->materialIDs.clear();
