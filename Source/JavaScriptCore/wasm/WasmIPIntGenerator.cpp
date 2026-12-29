@@ -503,8 +503,8 @@ public:
     [[nodiscard]] PartialResult addBlock(BlockSignature&&, std::span<TypedExpression>, ControlType&);
     [[nodiscard]] PartialResult addLoop(BlockSignature&&, std::span<TypedExpression>, ControlType&, uint32_t);
     [[nodiscard]] PartialResult addIf(ExpressionType, BlockSignature&&, std::span<TypedExpression>, ControlType&);
-    [[nodiscard]] PartialResult addElse(ControlType&, std::span<const TypedExpression>);
-    [[nodiscard]] PartialResult addElseToUnreachable(ControlType&);
+    [[nodiscard]] PartialResult addElse(ControlType&, std::span<const TypedExpression>, ElseKind);
+    [[nodiscard]] PartialResult addElseToUnreachable(ControlType&, ElseKind);
 
     [[nodiscard]] PartialResult addTry(BlockSignature&&, std::span<TypedExpression>, ControlType&);
     [[nodiscard]] PartialResult addTryTable(BlockSignature&&, std::span<TypedExpression> args, const Vector<CatchHandler>& targets, ControlType& result);
@@ -2338,12 +2338,12 @@ void IPIntGenerator::resolveExitTarget(unsigned index, IPIntLocation loc)
     return { };
 }
 
-[[nodiscard]] PartialResult IPIntGenerator::addElse(ControlType& block, std::span<const TypedExpression>)
+[[nodiscard]] PartialResult IPIntGenerator::addElse(ControlType& block, std::span<const TypedExpression>, ElseKind elseKind)
 {
-    return addElseToUnreachable(block);
+    return addElseToUnreachable(block, elseKind);
 }
 
-[[nodiscard]] PartialResult IPIntGenerator::addElseToUnreachable(ControlType& block)
+[[nodiscard]] PartialResult IPIntGenerator::addElseToUnreachable(ControlType& block, ElseKind elseKind)
 {
     auto blockSignature = block.signature();
     m_stackSize = block.stackSize();
@@ -2357,7 +2357,7 @@ void IPIntGenerator::resolveExitTarget(unsigned index, IPIntLocation loc)
     RECORD_NEXT_INSTRUCTION(block.m_pc, block.m_pc + mdIf->elseDeltaPC);
 
     // delta MC
-    if (m_parser->currentOpcode() == OpType::End) {
+    if (elseKind == ElseKind::Synthesized) {
         // Edge case: if ... end with no else
         mdIf->elseDeltaMC = curMC() - block.m_mc;
         block = ControlType(WTF::move(blockSignature), block.stackSize(), BlockType::Else);

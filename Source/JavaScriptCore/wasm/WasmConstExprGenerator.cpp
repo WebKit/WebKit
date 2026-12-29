@@ -812,8 +812,8 @@ public:
     [[nodiscard]] PartialResult addBlock(BlockSignature, std::span<TypedExpression>, ControlType&) CONST_EXPR_STUB
     [[nodiscard]] PartialResult addLoop(BlockSignature, std::span<TypedExpression>, ControlType&, uint32_t) CONST_EXPR_STUB
     [[nodiscard]] PartialResult addIf(ExpressionType, BlockSignature, std::span<TypedExpression>, ControlData&) CONST_EXPR_STUB
-    [[nodiscard]] PartialResult addElse(ControlData&, std::span<const TypedExpression>) CONST_EXPR_STUB
-    [[nodiscard]] PartialResult addElseToUnreachable(ControlData&) CONST_EXPR_STUB
+    [[nodiscard]] PartialResult addElse(ControlData&, std::span<const TypedExpression>, ElseKind) CONST_EXPR_STUB
+    [[nodiscard]] PartialResult addElseToUnreachable(ControlData&, ElseKind) CONST_EXPR_STUB
     [[nodiscard]] PartialResult addTry(BlockSignature, std::span<TypedExpression>, ControlType&) CONST_EXPR_STUB
     [[nodiscard]] PartialResult addTryTable(BlockSignature, std::span<TypedExpression>, const Vector<CatchHandler>&, ControlType&) CONST_EXPR_STUB
     [[nodiscard]] PartialResult addCatch(unsigned, const RTT&, std::span<const TypedExpression>, ControlType&, ResultList&) CONST_EXPR_STUB
