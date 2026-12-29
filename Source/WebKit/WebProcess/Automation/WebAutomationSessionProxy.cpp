@@ -157,6 +157,19 @@ static JSC::JSValue callFunction(JSC::JSGlobalObject& globalObject, JSC::JSValue
     return JSC::profiledCall(&globalObject, JSC::ProfilingReason::API, function, callData, thisValue, arguments, exception);
 }
 
+// Script results are reported from promise reactions, which wait in WebCore's microtask queue. HTML performs a microtask
+// checkpoint once the outermost script ends, but calling JavaScriptCore directly doesn't, so without this the reactions
+// would run only after the next task, and a task or navigation that removes the script's document first would discard
+// them.
+static void performMicrotaskCheckpointAfterScript(WebCore::Document& document)
+{
+    SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = WebCore::commonVM();
+    if (vm.entryScope)
+        return;
+
+    protect(document.eventLoop())->performMicrotaskCheckpoint(vm);
+}
+
 #if ENABLE(WEBDRIVER_BIDI)
 static JSC::JSValue runWithUserActivation(WebCore::Document& document, bool userActivation, NOESCAPE const Function<JSC::JSValue()>& steps)
 {
@@ -914,6 +927,7 @@ void WebAutomationSessionProxy::evaluateJavaScriptFunction(WebCore::PageIdentifi
     auto isProcessingUserGesture = forceUserGesture ? std::optional { WebCore::IsProcessingUserGesture::Yes } : std::nullopt;
     WebCore::UserGestureIndicator gestureIndicator { isProcessingUserGesture, target->document.ptr() };
     runClassicScript(*state, evaluation, function, arguments, expectsImplicitCallbackArgument);
+    performMicrotaskCheckpointAfterScript(target->document);
 }
 
 Ref<WebAutomationScriptEvaluation> WebAutomationSessionProxy::startScriptEvaluation(WebAutomationScriptEvaluationKind kind, WebCore::FrameIdentifier frameID, WebCore::Document& document, std::optional<double> timeout, CompletionHandler<void(String&&, String&&)>&& completionHandler)
@@ -1094,8 +1108,10 @@ void WebAutomationSessionProxy::evaluateBidiScript(WebCore::PageIdentifier pageI
         return evaluateScript(globalObject, expression, exception);
     });
     if (exception)
-        return didSettleBidiScript(globalObject, evaluation, exception->value(), true);
-    awaitBidiScriptResultIfNeeded(globalObject, evaluation, result, awaitPromise);
+        didSettleBidiScript(globalObject, evaluation, exception->value(), true);
+    else
+        awaitBidiScriptResultIfNeeded(globalObject, evaluation, result, awaitPromise);
+    performMicrotaskCheckpointAfterScript(target->document);
 }
 
 // Await(), if the value is a promise. Only the promise's reactions run, not a then() that page script installed.
@@ -1267,8 +1283,10 @@ void WebAutomationSessionProxy::evaluateBidiCallFunction(WebCore::PageIdentifier
         return callFunction(globalObject, functionValue, thisObject, argumentValues, exception);
     });
     if (exception)
-        return didSettleBidiScript(globalObject, evaluation, exception->value(), true);
-    awaitBidiScriptResultIfNeeded(globalObject, evaluation, result, awaitPromise);
+        didSettleBidiScript(globalObject, evaluation, exception->value(), true);
+    else
+        awaitBidiScriptResultIfNeeded(globalObject, evaluation, result, awaitPromise);
+    performMicrotaskCheckpointAfterScript(target->document);
 }
 #endif
 
