@@ -40,9 +40,7 @@ void JITDivGenerator::loadOperand(CCallHelpers& jit, SnippetOperand& opr, GPRReg
         // FIXME: this does not looks right.
         //     -On x86_64, CVTSI2SD has partial register stall on its FPR.
         //      A move or load might be a tiny bit larger but safer.
-        //     -On ARM64 we also have FMOV that can load small immediates.
-        jit.move(CCallHelpers::Imm32(opr.asConstInt32()), m_scratchGPR);
-        jit.convertInt32ToDouble(m_scratchGPR, destFPR);
+        jit.convertInt32ToDouble(CCallHelpers::Imm32(opr.asConstInt32()), destFPR);
     } else if (opr.isConstDouble()) {
         jit.move(CCallHelpers::Imm64(opr.asRawBits()), m_scratchGPR);
         jit.move64ToDouble(m_scratchGPR, destFPR);

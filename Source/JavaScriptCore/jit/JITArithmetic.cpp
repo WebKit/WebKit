@@ -403,8 +403,7 @@ void JIT::emit_compareSlowImpl(VirtualRegister op1, VirtualRegister op2, size_t 
         Jump fail1 = branchIfNotNumber(gpr2);
         unboxDouble(gpr2, fpReg2);
 
-        move(Imm32(getConstantOperand(op).asInt32()), gpr1);
-        convertInt32ToDouble(gpr1, fpReg1);
+        convertInt32ToDouble(Imm32(getConstantOperand(op).asInt32()), fpReg1);
 
         emitDoubleCompare(fpRegT0, fpRegT1);
 
@@ -669,8 +668,7 @@ void JIT::emit_op_pow(const JSInstruction* currentInstruction)
     unboxDouble(leftGPR, scratchGPR, fpRegT0);
     lhsReady.link(this);
 
-    move(TrustedImm32(1), scratchGPR);
-    convertInt32ToDouble(scratchGPR, fpRegT1);
+    convertInt32ToDouble(TrustedImm32(1), fpRegT1);
 
     Label loop = label();
     Jump exponentIsEven = branchTest32(Zero, rightGPR, TrustedImm32(1));
