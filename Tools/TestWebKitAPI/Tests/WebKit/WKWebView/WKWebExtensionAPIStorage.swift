@@ -736,6 +736,99 @@ struct WKWebExtensionAPIStorageTests {
     }
 
     @Test
+    func getBytesInUseCountsUTF8Bytes() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const area of [ browser?.storage?.local, browser?.storage?.sync, browser?.storage?.session ]) {
+                    // Each value is stored as JSON, so its quotes are counted too. The key is one character and three bytes.
+                    for (const [character, size] of [ [ 'a', 1 ], [ '\\u00e9', 2 ], [ '\\u4e2d', 3 ], [ '\\u{1f600}', 4 ] ]) {
+                        await area.set({ '\\u4e2d': character.repeat(10) })
+
+                        browser.test.assertEq(await area.getBytesInUse('\\u4e2d'), 5 + size * 10, 'One key should be counted in UTF-8 bytes')
+                        browser.test.assertEq(await area.getBytesInUse(), 5 + size * 10, 'Every key should be counted in UTF-8 bytes')
+                    }
+
+                    await area.clear()
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func setReplacesNonASCIIValueWithShorterValue() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                for (const area of [ browser?.storage?.local, browser?.storage?.sync, browser?.storage?.session ]) {
+                    for (const character of [ 'a', '\\u00e9', '\\u2013', '\\u4e2d', '\\u{1f600}' ]) {
+                        for (const replacement of [ character, 'a', '' ]) {
+                            await area.set({ 'key': character.repeat(100) })
+                            await browser.test.assertSafeResolve(() => area.set({ 'key': replacement }))
+
+                            const result = await area.get('key')
+                            browser.test.assertEq(result?.key, replacement, 'The shorter value should be stored')
+                        }
+                    }
+
+                    await area.clear()
+                }
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
+    func setAllowsShrinkingDataOverQuota() async throws {
+        let backgroundScript = """
+            // Three bytes per character goes over the quota with less text. Each call stays under the 1 MB per-call limit used in testing mode.
+            const filler = '\\u4e2d'.repeat(340 * 1024)
+
+            browser.test.onMessage.addListener(async (message, argument) => {
+                if (message === 'Fill') {
+                    await browser.storage.local.set({ 'key': '12345', [`filler${argument}`]: filler })
+                    browser.test.sendMessage('Filled')
+                    return
+                }
+
+                const quota = 10 * 1024 * 1024
+                browser.test.assertTrue(await browser.storage.local.getBytesInUse() > quota, 'The data should start over the quota')
+
+                await browser.test.assertRejects(browser.storage.local.set({ 'new': 'value' }), /exceeded storage quota/i)
+                await browser.test.assertRejects(browser.storage.local.set({ 'key': '123456' }), /exceeded storage quota/i)
+
+                await browser.test.assertSafeResolve(() => browser.storage.local.set({ 'key': '54321' }))
+                await browser.test.assertSafeResolve(() => browser.storage.local.set({ 'key': '4321' }))
+                browser.test.assertTrue(await browser.storage.local.getBytesInUse() > quota, 'The data should still be over the quota')
+
+                const result = await browser.storage.local.get('key')
+                browser.test.assertEq(result?.key, '4321', 'The shorter value should be stored')
+
+                browser.test.notifyPass()
+            })
+            """
+
+        var manifest = storageManifest
+        manifest["permissions"] = ["storage", "unlimitedStorage"]
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+        let context = try #require(manager.context)
+
+        // Each message keeps the background page from unloading, which it otherwise could do before a slow build is done.
+        for index in 0..<11 {
+            manager.sendTestMessage("Fill", withArgument: index)
+            try await manager.waitForTestMessage("Filled")
+        }
+
+        // Without this permission, the usual 10 MB quota applies to the data that is already stored.
+        context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.Permission.unlimitedStorage)
+
+        manager.sendTestMessage("Quota Lowered")
+        try await manager.run()
+    }
+
+    @Test
     func getBytesInUseWithEmptyArrayIsZero() async throws {
         try await loadAndRun(
             backgroundScript: """

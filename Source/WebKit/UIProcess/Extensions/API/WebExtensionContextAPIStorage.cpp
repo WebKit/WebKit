@@ -179,13 +179,14 @@ void WebExtensionContext::storageSet(WebPageProxyIdentifier webPageProxyIdentifi
         }
 
         Ref storage = storageForType(dataType);
-        storage->getStorageSizeForAllKeys(data, [this, protectedThis = Ref { *this }, callingAPIName, dataType, data = WTF::move(data), completionHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished))](size_t size, int numberOfKeys, HashMap<String, String> existingKeysAndValues, const String& errorMessage) mutable {
+        storage->getStorageSizeForAllKeys(data, [this, protectedThis = Ref { *this }, callingAPIName, dataType, data = WTF::move(data), completionHandler = finishingStorageOperation(WTF::move(completionHandler), WTF::move(operationFinished))](size_t size, size_t previousSize, int numberOfKeys, HashMap<String, String> existingKeysAndValues, const String& errorMessage) mutable {
             if (!errorMessage.isEmpty()) {
                 completionHandler(toWebExtensionError(callingAPIName, nullString(), errorMessage));
                 return;
             }
 
-            if (size > quotaForStorageType(dataType)) {
+            // Data that is already over the quota can still be replaced with something no larger.
+            if (size > quotaForStorageType(dataType) && size > previousSize) {
                 completionHandler(toWebExtensionError(callingAPIName, nullString(), "exceeded storage quota"_s));
                 return;
             }

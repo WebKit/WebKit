@@ -29,6 +29,7 @@
 #include "Logging.h"
 #include "WebExtensionDataType.h"
 #include "WebExtensionSQLiteHelpers.h"
+#include "WebExtensionUtilities.h"
 #include <wtf/Borrow.h>
 #include <wtf/CrossThreadCopier.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -109,10 +110,10 @@ static size_t storageSizeOf(HashMap<String, String> map)
     size_t totalStorage = 0;
 
     for (const auto& key : map.keys())
-        totalStorage += key.sizeInBytes();
+        totalStorage += storageSizeOf(key);
 
     for (const auto& value : map.values())
-        totalStorage += value.sizeInBytes();
+        totalStorage += storageSizeOf(value);
 
     return totalStorage;
 }
@@ -130,7 +131,7 @@ void WebExtensionStorageSQLiteStore::getStorageSizeForKeys(const Vector<String>&
             return;
         }
 
-        // Return storage size for all keys if no keys are specified.
+        // Return storage size for all keys if no keys are specified. This has to count UTF-8 bytes, like storageSizeOf().
         if (!protectedThis->openDatabaseIfNecessary(errorMessage, false)) {
             WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler(0, errorMessage);
@@ -140,7 +141,7 @@ void WebExtensionStorageSQLiteStore::getStorageSizeForKeys(const Vector<String>&
 
         int64_t result = 0;
         RefPtr<API::Error> error;
-        SQLiteDatabaseEnumerate(*(protectedThis->database()), error, "SELECT SUM(LENGTH(key) + LENGTH(value)) FROM extension_storage"_s, std::tie(result));
+        SQLiteDatabaseEnumerate(*(protectedThis->database()), error, "SELECT SUM(LENGTH(CAST(key AS BLOB)) + LENGTH(CAST(value AS BLOB))) FROM extension_storage"_s, std::tie(result));
 
         WorkQueue::mainSingleton().dispatch([result, error, completionHandler = WTF::move(completionHandler)]() mutable {
             if (!error)
@@ -167,11 +168,11 @@ static Vector<String> toVector(HashMap<String, String> map, bool mapKeys)
     return result;
 }
 
-void WebExtensionStorageSQLiteStore::getStorageSizeForAllKeys(HashMap<String, String> additionalKeyedData, CompletionHandler<void(size_t storageSize, int numberOfKeysIncludingAdditionalKeyedData, HashMap<String, String> existingKeysAndValues, const String& errorMessage)>&& completionHandler)
+void WebExtensionStorageSQLiteStore::getStorageSizeForAllKeys(HashMap<String, String> additionalKeyedData, CompletionHandler<void(size_t storageSize, size_t previousStorageSize, int numberOfKeysIncludingAdditionalKeyedData, HashMap<String, String> existingKeysAndValues, const String& errorMessage)>&& completionHandler)
 {
     getStorageSizeForKeys({ }, [this, protectedThis = Ref { *this }, additionalKeyedData, completionHandler = WTF::move(completionHandler)](size_t storageSize, const String& errorMessage) mutable {
         if (!errorMessage.isEmpty()) {
-            completionHandler(0.0, 0, { }, errorMessage);
+            completionHandler(0, 0, 0, { }, errorMessage);
             return;
         }
 
@@ -180,7 +181,7 @@ void WebExtensionStorageSQLiteStore::getStorageSizeForAllKeys(HashMap<String, St
             if (!protectedThis) {
                 RELEASE_LOG_ERROR(Extensions, "Failed to calculate storage size for extension %s.", uniqueIdentifier);
                 WorkQueue::mainSingleton().dispatch([completionHandler = WTF::move(completionHandler)]() mutable {
-                    completionHandler(0.0, 0, { }, makeString("Failed to calculate storage size"_s));
+                    completionHandler(0, 0, 0, { }, makeString("Failed to calculate storage size"_s));
                 });
                 return;
             }
@@ -194,8 +195,8 @@ void WebExtensionStorageSQLiteStore::getStorageSizeForAllKeys(HashMap<String, St
             auto existingAndAdditionalKeys = protectedThis->getAllKeysWithErrorMessage(errorMessage);
             existingAndAdditionalKeys.appendVector(toVector(additionalKeyedData, true));
 
-            WorkQueue::mainSingleton().dispatch([updatedStorageSize, existingAndAdditionalKeys, oldValuesForAdditionalKeys, errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
-                completionHandler(updatedStorageSize, existingAndAdditionalKeys.size(), oldValuesForAdditionalKeys, errorMessage);
+            WorkQueue::mainSingleton().dispatch([updatedStorageSize, storageSize, existingAndAdditionalKeys, oldValuesForAdditionalKeys, errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
+                completionHandler(updatedStorageSize, storageSize, existingAndAdditionalKeys.size(), oldValuesForAdditionalKeys, errorMessage);
             });
         });
     });
