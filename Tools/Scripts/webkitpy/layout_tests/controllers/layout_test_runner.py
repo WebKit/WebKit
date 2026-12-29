@@ -97,6 +97,10 @@ class TestRunInterruptedException(Exception):
         return self.__class__, (self.reason,)
 
 
+class TestRunStoppedException(Exception):
+    pass
+
+
 class LayoutTestRunner(object):
     instance = None
 
@@ -116,6 +120,7 @@ class LayoutTestRunner(object):
         self._expectations = None
         self._test_inputs = []
         self._retrying = False
+        self._tests_to_stop_after = set()
         self._current_run_results = None
         self._did_start_http_server = False
         self._did_start_websocket_server = False
@@ -136,6 +141,7 @@ class LayoutTestRunner(object):
         self._test_inputs = list(test_inputs)
 
         self._retrying = retrying
+        self._tests_to_stop_after = set() if retrying else set(self._options.stop_after_tests) & {test_input.test_name for test_input in self._test_inputs}
 
         # FIXME: rename all variables to test_run_results or some such ...
         run_results = TestRunResults(self._expectations, len(test_inputs))
@@ -205,6 +211,8 @@ class LayoutTestRunner(object):
         except TestRunInterruptedException as e:
             _log.warning(e.reason)
             run_results.interrupted = True
+        except TestRunStoppedException:
+            _log.info('Stopped after the requested tests ran; {} did not run.'.format(pluralize(run_results.remaining, 'test')))
         except KeyboardInterrupt:
             self.printer.flush()
             self.printer.writeln('Interrupted, exiting ...')
@@ -267,6 +275,11 @@ class LayoutTestRunner(object):
         self.printer.print_finished_test(result, expected, exp_str, got_str)
 
         self._interrupt_if_at_failure_limits(self._current_run_results)
+
+        if result.test_name in self._tests_to_stop_after:
+            self._tests_to_stop_after.remove(result.test_name)
+            if not self._tests_to_stop_after:
+                raise TestRunStoppedException()
 
     def _annotate_results_with_additional_failures(self, results):
         for new_result in results:

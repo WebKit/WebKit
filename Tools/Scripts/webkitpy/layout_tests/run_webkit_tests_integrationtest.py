@@ -1153,6 +1153,16 @@ class RunTest(unittest.TestCase, StreamTestingMixin):
         tests_run = get_tests_run(['failures/expected/text.html', 'passes/text.html', '--exit-after-n-failures', '1'])
         self.assertEqual(['failures/expected/text.html', 'passes/text.html'], tests_run)
 
+    def test_stop_after_test(self):
+        details, _, _ = logging_run(['--stop-after-test', 'failures/unexpected/text-image-checksum.html', 'failures/unexpected/text-image-checksum.html', 'passes/text.html'], tests_included=True)
+        self.assertFalse(details.initial_results.interrupted)
+        self.assertEqual(['failures/unexpected/text-image-checksum.html'], [result.test_name for result in details.initial_results.all_results])
+        self.assertEqual(['failures/unexpected/text-image-checksum.html'], [result.test_name for result in details.retry_results.all_results])
+
+    def test_stop_after_test_skips_later_drivers(self):
+        tests_run = get_tests_run(['-2', '-1', '--stop-after-test', 'failures/expected/text.html', 'failures/expected/text.html', 'passes/text.html'])
+        self.assertEqual(['failures/expected/text.html'], tests_run)
+
     def test_exit_after_n_crashes(self):
         # Unexpected crashes should result in tests stopping.
         tests_run = get_tests_run(['failures/unexpected/crash.html', 'passes/text.html', '--exit-after-n-crashes-or-timeouts', '1'])

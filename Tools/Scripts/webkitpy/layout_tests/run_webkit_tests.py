@@ -334,6 +334,7 @@ def parse_args(args):
         optparse.make_option("--exit-after-n-crashes-or-timeouts", type="int",
             default=None, help="Exit after the first N crashes instead of "
             "running all tests"),
+        optparse.make_option("--stop-after-test", action="append", default=[], dest="stop_after_tests", help="Stop the run once this test has run (can be repeated)"),
         optparse.make_option("--iterations", type="int", default=1, help="Number of times to run the set of tests (e.g. ABCABCABC)"),
         optparse.make_option("--repeat-each", type="int", default=1, help="Number of times to run each test (e.g. AAABBBCCC)"),
         optparse.make_option("--retry-failures", action="store_true",
