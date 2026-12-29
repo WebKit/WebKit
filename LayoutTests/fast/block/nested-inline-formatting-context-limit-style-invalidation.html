@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Elements beyond the nested inline formatting context limit don't keep invalid style.</title>
+<style>
+.float { float: left; width: 1px; height: 1px; }
+</style>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<div id="floatNesting"></div>
+<script>
+description("Style resolution must not leave elements needing a style recalc behind when they are skipped for being too deep to render or inside a non-rendered subtree. Otherwise later invalidations of those elements are lost.");
+
+const maximumNestedInlineFormattingContextCount = 3;
+const nestingDepth = 6;
+
+internals.settings.setMaximumNestedInlineFormattingContextCount(maximumNestedInlineFormattingContextCount);
+
+const floats = [];
+let container = document.getElementById("floatNesting");
+for (let i = 0; i < nestingDepth; ++i) {
+    const float = document.createElement("div");
+    float.className = "float";
+    container.appendChild(float);
+    container = float;
+    floats.push(float);
+}
+
+function updateStyle()
+{
+    document.body.offsetHeight;
+}
+
+updateStyle();
+
+// The first element beyond the limit and its rendered parent.
+const tooDeep = floats[maximumNestedInlineFormattingContextCount];
+const lastRendered = floats[maximumNestedInlineFormattingContextCount - 1];
+
+shouldBe("tooDeep.getClientRects().length", "0");
+shouldBe("lastRendered.getClientRects().length", "1");
+
+debug("Invalidate an element that is too deep to render.");
+tooDeep.style.color = "green";
+updateStyle();
+shouldBeFalse("internals.nodeNeedsStyleRecalc(tooDeep)");
+
+debug("Hide its parent, so the subtree stops being rendered.");
+lastRendered.style.display = "none";
+updateStyle();
+shouldBeFalse("internals.nodeNeedsStyleRecalc(tooDeep)");
+
+debug("Invalidate an element inside the hidden subtree.");
+floats[nestingDepth - 1].style.color = "green";
+updateStyle();
+shouldBeFalse("internals.nodeNeedsStyleRecalc(floats[nestingDepth - 1])");
+
+debug("Show the subtree again and raise the limit; a new invalidation must reach the formerly too deep element.");
+lastRendered.style.display = "";
+updateStyle();
+internals.settings.setMaximumNestedInlineFormattingContextCount(nestingDepth + 1);
+tooDeep.style.color = "blue";
+updateStyle();
+shouldBeFalse("internals.nodeNeedsStyleRecalc(tooDeep)");
+shouldBe("tooDeep.getClientRects().length", "1");
+</script>
+</body>
+</html>
