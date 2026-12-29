@@ -43,6 +43,33 @@ struct ContentAutoSizingTests {
         #expect(webView._sizeToContentAutoSizeMaximumSize == maximumSize)
         #expect(webView._minimumLayoutWidth == 150)
     }
+
+    @Test
+    func queryContainerLayoutBeforeFirstLayoutMilestoneStillReportsIntrinsicSize() async throws {
+        let webView = WKWebView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        let window = NSWindow(contentRect: webView.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.contentView = webView
+        window.orderFront(nil)
+        webView._sizeToContentAutoSizeMaximumSize = CGSize(width: 800, height: 600)
+
+        try await webView.load(
+            html: """
+                <style>
+                    body { margin: 12px; width: 300px; font: 13px system-ui; }
+                    .container { container-type: inline-size; }
+                </style>
+                <div class="container"></div>
+                <input placeholder="Search">
+                """
+        )
+
+        for _ in 0..<50 where webView.intrinsicContentSize.width != 324 {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+
+        #expect(webView.intrinsicContentSize.width == 324)
+        #expect(webView.intrinsicContentSize.height > 0)
+    }
 }
 
 #endif // WTF_PLATFORM_MAC
