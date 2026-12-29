@@ -72,6 +72,8 @@ public:
     void removeStorageAccess();
     void removeStorageAccessOnCommit(WebCore::DocumentLoader&);
 
+    void setShouldSyncFrameRectAndZoom(bool);
+
 private:
     bool hasHTMLView() const final;
     bool hasWebView() const final;
@@ -89,6 +91,9 @@ private:
 
     bool shouldSuppressLayoutMilestones() const final;
     void fireLayoutRelatedMilestonesIfNeeded();
+
+    enum class ForceSync : bool { No, Yes };
+    void updateFrameRectAndZoomIfNeeded(ForceSync = ForceSync::No);
     
     void assignIdentifierToInitialRequest(WebCore::ResourceLoaderIdentifier, WebCore::DocumentLoader*, const WebCore::ResourceRequest&) final;
     
@@ -218,6 +223,8 @@ private:
     void didRestoreFrameHierarchyForCachedFrame() final;
 #endif
     void transitionToCommittedForNewPage(InitializingIframe) final;
+    void didChangeFrameSize() final;
+    void didChangeFrameOwnerZoom() final;
 
     void didRestoreFromBackForwardCache() final;
 
@@ -319,6 +326,7 @@ private:
     bool m_didCompletePageTransition { false };
     bool m_frameHasCustomContentProvider { false };
     bool m_frameCameFromBackForwardCache { false };
+    unsigned m_syncFrameRectAndZoomCount { 0 };
     std::optional<FrameSpecificStorageAccessIdentifier> m_frameSpecificStorageAccessIdentifier;
     WeakRef<WebCore::LocalFrame> m_localFrame;
 

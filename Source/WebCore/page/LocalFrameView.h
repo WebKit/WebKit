@@ -109,7 +109,6 @@ public:
     virtual ~LocalFrameView();
 
     WEBCORE_EXPORT void setFrameRect(const IntRect&) final;
-    NODELETE WEBCORE_EXPORT void primeResizeEventBaseline(IntSize);
     Type viewType() const final { return Type::Local; }
 
     NODELETE WEBCORE_EXPORT LocalFrame& frame() const LIFETIME_BOUND final;

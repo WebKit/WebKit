@@ -311,6 +311,8 @@ public:
     virtual bool shouldLoadMediaElementURL(const URL&) const { return true; }
 
     virtual void didChangeScrollOffset() { }
+    virtual void didChangeFrameSize();
+    virtual void didChangeFrameOwnerZoom();
 
     virtual bool allowScript(bool enabledPerSettings) { return enabledPerSettings; }
 

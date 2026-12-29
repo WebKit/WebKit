@@ -49,17 +49,30 @@ ProvisionalFrameProxy::ProvisionalFrameProxy(WebFrameProxy& frame, Ref<FrameProc
     Ref process = this->process();
     auto parameters = frame.provisionalFrameCreationParameters(std::nullopt, frame.layerHostingContextIdentifier(), commitTiming);
     process->send(Messages::WebFrame::CreateProvisionalFrame(parameters), frame.frameID());
+
+    // While a child still lives in its parent's process, the parent holds a LocalFrame (not a
+    // RemoteFrame) for it, so ask the parent process to sync FrameRectAndZoom during the load.
+    if (!frame.isMainFrame()) {
+        if (RefPtr parent = frame.parentFrame(); parent && &parent->process() == &frame.process()) {
+            Ref parentProcess = parent->process();
+            m_rectSyncProcess = parentProcess.get();
+            parentProcess->send(Messages::WebFrame::SetShouldSyncFrameRectAndZoom(true), frame.frameID());
+        }
+    }
 }
 
 ProvisionalFrameProxy::~ProvisionalFrameProxy()
 {
+    if (RefPtr rectSyncProcess = std::exchange(m_rectSyncProcess, nullptr))
+        rectSyncProcess->send(Messages::WebFrame::SetShouldSyncFrameRectAndZoom(false), m_frame->frameID());
+
     if (!m_frameProcess)
         return;
 
     if (RefPtr page = m_frame->page())
         page->inspectorController().willDestroyProvisionalFrame(*this);
 
-    Ref frame = m_frame.get();
+    Ref frame = m_frame;
     Ref process = this->process();
     process->send(Messages::WebFrame::DestroyProvisionalFrame(), frame->frameID());
 }

@@ -1,0 +1,49 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script src="/site-isolation/resources/held-response.js"></script>
+<body>
+<iframe id="other" frameborder="0" style="width: 100px; height: 50px" src="http://localhost:8000/site-isolation/resources/report-initial-and-current-size.py"></iframe>
+<iframe id="frame" frameborder="0" style="width: 300px; height: 150px"></iframe>
+<script>
+async function navigate(frame, url)
+{
+    const load = UIHelper.waitForEvent(frame, "load");
+    frame.src = url;
+    await load;
+}
+
+promise_test(async () => {
+    if (document.readyState !== "complete")
+        await new Promise(resolve => window.addEventListener("load", resolve, { once: true }));
+    const frame = document.getElementById("frame");
+
+    // The visible iframe starts a cross-site load whose response is held. Its 300x150 rect is sent to every other
+    // process, including the one hosting #other. Hide it before that load commits; hiding doesn't resize the view, so
+    // nothing new is sent.
+    const token = makeHoldToken("hidden");
+    const crossSiteLoad = UIHelper.waitForEvent(frame, "load");
+    frame.src = `https://localhost:8443${reportPath}?hold=${token}`;
+    await waitForHeldRequest(token);
+    frame.style.display = "none";
+    document.body.offsetHeight;
+    await UIHelper.ensurePresentationUpdate();
+    await releaseHeldRequest(token);
+    await crossSiteLoad;
+
+    // Bring the hidden iframe back into the parent's process, then send it to the process hosting #other, which still
+    // has the old 300x150 cached for it. Both the 0x0 initial rect from the UI process and the parent's forced sync
+    // replace that cached size; this checks the outcome, not which of them gets there first.
+    await navigate(frame, reportPath);
+    await navigate(frame, `http://localhost:8000${reportPath}`);
+
+    const size = await reportSize(frame);
+    assert_equals(size.initialInnerWidth, 0, "hidden iframe inline script sees 0 initialInnerWidth");
+    assert_equals(size.initialInnerHeight, 0, "hidden iframe inline script sees 0 initialInnerHeight");
+    assert_equals(size.innerWidth, 0, "hidden iframe stays at 0 width");
+    assert_equals(size.innerHeight, 0, "hidden iframe stays at 0 height");
+}, "A hidden iframe navigated to a reused process does not pick up that process's stale cached size");
+</script>
+</body>

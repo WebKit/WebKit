@@ -961,6 +961,8 @@ public:
     // Updates visible rect state (e.g. windowClipRect and exposedContentRect) in this process using
     // clipping rects from a parent frame process.
     void updateChildFrameVisibleRectsFromParentRemoteFrame(WebCore::RemoteFrame&);
+    // Applies parent layout info to a non-provisional remote subframe view at commit.
+    bool applyParentLayoutInfoToNewRemoteSubframeView(WebCore::LocalFrame&);
 
     void updateRemoteIntersectionObservers();
 

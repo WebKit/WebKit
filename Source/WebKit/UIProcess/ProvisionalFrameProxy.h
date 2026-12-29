@@ -56,6 +56,7 @@ public:
 private:
     WeakRef<WebFrameProxy> m_frame;
     RefPtr<FrameProcess> m_frameProcess;
+    WeakPtr<WebProcessProxy> m_rectSyncProcess;
     const Ref<VisitedLinkStore> m_visitedLinkStore;
     const WebCore::NavigationIdentifier m_navigationID;
 };

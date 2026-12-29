@@ -1188,6 +1188,7 @@ void LocalFrame::frameOwnerZoomDidChange()
     if (frameOwnerZoomFactor == m_frameOwnerZoomFactor)
         return;
     m_frameOwnerZoomFactor = frameOwnerZoomFactor;
+    protect(loader().client())->didChangeFrameOwnerZoom();
     if (RefPtr document = this->document())
         document->scheduleFullStyleRebuild();
 }

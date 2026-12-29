@@ -531,6 +531,17 @@ void WebFrame::createProvisionalFrame(ProvisionalFrameCreationParameters&& param
     }
 
     RefPtr parent = remoteFrame->tree().parent();
+
+    // A subframe whose parent lives in another process initializes its rect from UIProcess so stale
+    // cached rects in a reused process are cleared. If the parent process is syncing, its forced sync
+    // corrects any remaining difference.
+    if (parent && is<RemoteFrame>(*parent)) {
+        auto initialRect = parameters.initialRect.value_or(IntRect { });
+        Ref { remoteFrame->frameTreeSyncData() }->frameRectAndZoom.rect = initialRect;
+        if (RefPtr remoteFrameView = remoteFrame->view(); remoteFrameView && remoteFrameView->frameRect() != initialRect)
+            remoteFrameView->setFrameRectWithoutSync(initialRect);
+    }
+
     auto clientCreator = [this, protectedThis = Ref { *this }] (auto& localFrame, auto& frameLoader) mutable {
         return makeUniqueRefWithoutRefCountedCheck<WebLocalFrameLoaderClient>(localFrame, frameLoader, WTF::move(protectedThis), makeInvalidator());
     };
@@ -573,6 +584,12 @@ void WebFrame::destroyProvisionalFrame()
         frame->setView(nullptr);
         m_frameIDBeforeProvisionalNavigation = std::nullopt;
     }
+}
+
+void WebFrame::setShouldSyncFrameRectAndZoom(bool shouldSync)
+{
+    if (RefPtr client = localFrameLoaderClient())
+        client->setShouldSyncFrameRectAndZoom(shouldSync);
 }
 
 // The navigation's response moved to another process. Unlike loadDidCommitInAnotherProcess(), this runs before it commits
@@ -1539,11 +1556,22 @@ void WebFrame::updateFrameRectFromRemote(WebCore::IntRect newRect)
 
         if (remoteFrameView->frameRect() != newRect)
             remoteFrameView->setFrameRectWithoutSync(newRect);
+
+        if (RefPtr provisionalFrame = m_provisionalFrame; provisionalFrame && provisionalFrame->isRootFrame()) {
+            if (RefPtr provisionalView = provisionalFrame->view())
+                provisionalView->setFrameRect(newRect);
+            if (!newRect.isZero())
+                consumeIsInitialFrameRect();
+        }
     }
 }
 
 void WebFrame::updateLocalFrameRect(WebCore::LocalFrame& localFrame, WebCore::IntRect newRect, IsInitialFrameRect isInitialFrameRect)
 {
+#if !PLATFORM(IOS_FAMILY)
+    UNUSED_PARAM(isInitialFrameRect);
+#endif
+
     RefPtr frameView = localFrame.view();
     if (!frameView)
         return;
@@ -1552,12 +1580,6 @@ void WebFrame::updateLocalFrameRect(WebCore::LocalFrame& localFrame, WebCore::In
     auto rectChanged = oldRect != newRect;
 
     if (rectChanged) {
-        if (isInitialFrameRect == IsInitialFrameRect::Yes) {
-            RefPtr document = localFrame.document();
-            bool loadedWhileHidden = document && document->loadEventFinished() && !frameView->ownerHasRendererInParentFrameProcess();
-            if (!loadedWhileHidden)
-                frameView->primeResizeEventBaseline(loadedWhileHidden ? IntSize { } : newRect.size());
-        }
 #if PLATFORM(IOS_FAMILY)
         if (isInitialFrameRect == IsInitialFrameRect::No && oldRect.width() && oldRect.width() != newRect.width())
             scheduleTextAutosizingResetAfterLayout(localFrame);

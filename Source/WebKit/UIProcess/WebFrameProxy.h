@@ -360,7 +360,7 @@ public:
     void disownOpener() { m_opener = nullptr; }
     WebFrameProxy* disownedOpener() const { return m_disownedOpener; }
 
-    std::optional<WebCore::IntRect> remoteFrameRect() const { return m_remoteFrameRectAndZoom ? std::optional { m_remoteFrameRectAndZoom->rect } : std::nullopt; }
+    std::optional<WebCore::IntRect> remoteFrameRect() const { return m_remoteFrameRectAndZoom && !m_remoteFrameRectAndZoom->rect.isZero() ? std::optional { m_remoteFrameRectAndZoom->rect } : std::nullopt; }
     float frameOwnerZoom() const { return m_remoteFrameRectAndZoom ? m_remoteFrameRectAndZoom->ownerZoom : 1; }
     void setRemoteFrameRectAndZoom(const WebCore::FrameRectAndZoom& frameRectAndZoom) { m_remoteFrameRectAndZoom = frameRectAndZoom; }
     void setSubresourceCachePolicy(WebCore::CachePolicy policy) { m_subresourceCachePolicy = policy; }

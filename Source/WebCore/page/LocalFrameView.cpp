@@ -464,6 +464,8 @@ void LocalFrameView::setFrameRect(const IntRect& newRect)
     updateScrollableAreaSet();
 
     if (oldRect.size() != newRect.size()) {
+        protect(m_frame->loader().client())->didChangeFrameSize();
+
         if (CheckedPtr renderView = this->renderView(); renderView && renderView->usesCompositing())
             protect(renderView->compositor())->frameViewDidChangeSize();
 
@@ -5240,13 +5242,6 @@ IntSize LocalFrameView::sizeForResizeEvent() const
     return expandedIntSize(size);
 }
 
-void LocalFrameView::primeResizeEventBaseline(IntSize size)
-{
-    m_lastViewportSize = size;
-    if (CheckedPtr renderView = this->renderView())
-        m_lastUsedZoomFactor = renderView->style().usedZoom();
-}
-
 void LocalFrameView::scheduleResizeEventIfNeeded()
 {
     if (layoutContext().isInRenderTreeLayout() || needsLayout())
@@ -5266,6 +5261,9 @@ void LocalFrameView::scheduleResizeEventIfNeeded()
     if (currentSize == m_lastViewportSize && currentZoomFactor == m_lastUsedZoomFactor)
         return;
 
+#if PLATFORM(IOS_FAMILY)
+    IntSize previousSize = m_lastViewportSize;
+#endif
     m_lastViewportSize = currentSize;
     m_lastUsedZoomFactor = currentZoomFactor;
 
@@ -5276,9 +5274,13 @@ void LocalFrameView::scheduleResizeEventIfNeeded()
     // Don't send the resize event if the document is loading. Some pages automatically reload
     // when the window is resized; Safari on iOS often resizes the window while setting up its
     // viewport. This obviously can cause problems.
-    if (RefPtr documentLoader = m_frame->loader().documentLoader()) {
-        if (documentLoader->isLoadingInAPISense())
-            return;
+    // Exempt remote subframes growing from 0x0 so scripts that saw innerWidth == 0 receive resize.
+    bool isRemoteSubframeTransitioningFromZeroSize = m_frame->isRootFrame() && !m_frame->isMainFrame() && previousSize.isZero() && !currentSize.isZero();
+    if (!isRemoteSubframeTransitioningFromZeroSize) {
+        if (RefPtr documentLoader = m_frame->loader().documentLoader()) {
+            if (documentLoader->isLoadingInAPISense())
+                return;
+        }
     }
 #endif
 

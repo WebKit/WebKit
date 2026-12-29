@@ -1515,7 +1515,12 @@ void WebPage::allFrameTreeSyncDataChangedInAnotherProcess(FrameIdentifier frameI
 
     RefPtr coreFrame = frame->coreFrame();
     if (coreFrame) {
-        coreFrame->updateFrameTreeSyncData(WTF::move(data));
+        // Snapshots from UIProcess carry a 0x0 rect; keep the existing rect instead of clobbering it.
+        if (data->frameRectAndZoom.rect.isZero())
+            data->frameRectAndZoom.rect = coreFrame->frameTreeSyncData().frameRectAndZoom.rect;
+        coreFrame->updateFrameTreeSyncData(data.copyRef());
+        if (RefPtr provisionalFrame = frame->provisionalFrame())
+            provisionalFrame->updateFrameTreeSyncData(WTF::move(data));
         if (RefPtr remoteFrame = dynamicDowncast<RemoteFrame>(*coreFrame))
             updateChildFrameVisibleRectsFromParentRemoteFrame(*remoteFrame);
     }
@@ -1648,6 +1653,96 @@ Vector<std::pair<FrameIdentifier, FixedContainerEdges>> WebPage::sampleFixedCont
     return results;
 }
 
+enum class NotifyViewportContentsChanged : bool { No, Yes };
+
+static bool updateChildFrameVisibleRect(WebCore::LocalFrame& localChild, const WebCore::RemoteFrameLayoutInfo& layoutInfo, NotifyViewportContentsChanged notifyViewportContentsChanged)
+{
+    RefPtr childView = localChild.view();
+    if (!childView)
+        return false;
+
+    bool needsRenderingUpdate = false;
+    bool needsViewportContentsChanged = false;
+
+    auto ownerHasRenderer = layoutInfo.ownerHasRenderer();
+    if (childView->ownerHasRendererInParentFrameProcess() != ownerHasRenderer) {
+        childView->setOwnerHasRendererInParentFrameProcess(ownerHasRenderer);
+
+        // We need to re-run viewportContentsChanged() when display:none state changes, as the
+        // frame throttling logic in updateScriptedAnimationsAndTimersThrottlingState depends
+        // on it.
+        needsViewportContentsChanged = true;
+    }
+
+    childView->setOwnerIsFullyClippedInParentFrameProcess(layoutInfo.ownerIsFullyClipped());
+
+    auto visibleRectFromParentFrameProcess = layoutInfo.onScreenRectInChildView();
+    visibleRectFromParentFrameProcess.intersect(IntRect { { }, childView->size() });
+
+    if (childView->visibleRectFromParentFrameProcess() != visibleRectFromParentFrameProcess) {
+        childView->setVisibleRectFromParentFrameProcess(visibleRectFromParentFrameProcess);
+        needsViewportContentsChanged = true;
+
+        // FIXME: if this frame has a remote descendant, then we have to propagate this frame's
+        // windowClipRect to it via broadcastFrameGeometryUpdatesIfNeeded(), and that currently only
+        // happens in updateRendering and before a reply to ScrollRectToVisibleContinuingFromFrameAndNotifyWhenScrolled.
+        // We should see if we can figure out a more efficient way of doing this.
+        if (localChild.tree().hasRemoteFrameDescendant())
+            needsRenderingUpdate = true;
+    }
+
+    if (needsViewportContentsChanged && notifyViewportContentsChanged == NotifyViewportContentsChanged::Yes)
+        childView->viewportContentsChanged();
+
+#if PLATFORM(IOS_FAMILY)
+    // FIXME (320601): this only affects tile coverage on iOS by setting exposedContentRect on
+    // this child frame based on the exposedContentRect from the parent frame process. We need
+    // to do something similar on macOS (see visibleRectForLayerFlushing).
+    auto fullChildViewRect = inViewSpace(FloatRect { { }, childView->size() });
+    auto exposedContentRectInChildView = layoutInfo.exposedContentRectInChildView();
+    auto projected = inViewSpace(exposedContentRectInChildView);
+    projected.intersect(fullChildViewRect);
+
+    if (childView->exposedViewRect() != projected) {
+        childView->setExposedViewRect(projected);
+        needsRenderingUpdate = true;
+    }
+
+    childView->setUnobscuredContentSize(childView->size());
+    // Keep the full-view fallback for zero-area views; an empty exposed rect for a sized view is
+    // authoritative (e.g. outside the parent's tile coverage).
+    if (!childView->size().isEmpty() && !childView->hasEverSetExposedContentRectFromEmbedder()) {
+        childView->setHasSetExposedContentRectFromEmbedder();
+        needsRenderingUpdate = true;
+    }
+#endif
+
+    return needsRenderingUpdate;
+}
+
+bool WebPage::applyParentLayoutInfoToNewRemoteSubframeView(WebCore::LocalFrame& localChild)
+{
+    if (!m_page || !m_page->settings().siteIsolationEnabled())
+        return false;
+
+    // Skip provisional (cross-process) frames: cached parent layout info in this process can be stale,
+    // and the parent resends geometry after commit.
+    if (localChild.loader().client().isProvisionalFrame())
+        return false;
+
+    RefPtr parentRemoteFrame = dynamicDowncast<RemoteFrame>(localChild.tree().parent());
+    if (!parentRemoteFrame)
+        return false;
+
+    RefPtr layoutInfo = parentRemoteFrame->frameTreeSyncData().frameGeometry.childrenFrameLayoutInfo.get(localChild.frameID());
+    if (!layoutInfo || !localChild.view())
+        return false;
+
+    // Skip viewportContentsChanged() while no document is installed; first layout runs it.
+    updateChildFrameVisibleRect(localChild, *layoutInfo, NotifyViewportContentsChanged::No);
+    return true;
+}
+
 void WebPage::updateChildFrameVisibleRectsFromParentRemoteFrame(WebCore::RemoteFrame& parentRemoteFrame)
 {
     if (!m_page || !m_page->settings().siteIsolationEnabled())
@@ -1663,66 +1758,12 @@ void WebPage::updateChildFrameVisibleRectsFromParentRemoteFrame(WebCore::RemoteF
         if (!localChild)
             continue;
 
-        RefPtr childView = localChild->view();
-        if (!childView)
-            continue;
-
         RefPtr layoutInfo = childrenInfo.get(localChild->frameID());
         if (!layoutInfo)
             continue;
 
-        bool needsViewportContentsChanged = false;
-
-        auto ownerHasRenderer = layoutInfo->ownerHasRenderer();
-        if (childView->ownerHasRendererInParentFrameProcess() != ownerHasRenderer) {
-            childView->setOwnerHasRendererInParentFrameProcess(ownerHasRenderer);
-
-            // We need to re-run viewportContentsChanged() when display:none state changes, as the
-            // frame throttling logic in updateScriptedAnimationsAndTimersThrottlingState depends
-            // on it.
-            needsViewportContentsChanged = true;
-        }
-
-        childView->setOwnerIsFullyClippedInParentFrameProcess(layoutInfo->ownerIsFullyClipped());
-
-        auto visibleRectFromParentFrameProcess = layoutInfo->onScreenRectInChildView();
-        visibleRectFromParentFrameProcess.intersect(IntRect { { }, childView->size() });
-
-        if (childView->visibleRectFromParentFrameProcess() != visibleRectFromParentFrameProcess) {
-            childView->setVisibleRectFromParentFrameProcess(visibleRectFromParentFrameProcess);
-            needsViewportContentsChanged = true;
-
-            // FIXME: if this frame has a remote descendant, then we have to propagate this frame's
-            // windowClipRect to it via broadcastFrameGeometryUpdatesIfNeeded(), and that currently only
-            // happens in updateRendering and before a reply to ScrollRectToVisibleContinuingFromFrameAndNotifyWhenScrolled.
-            // We should see if we can figure out a more efficient way of doing this.
-            if (!needsRenderingUpdate && localChild->tree().hasRemoteFrameDescendant())
-                needsRenderingUpdate = true;
-        }
-
-        if (needsViewportContentsChanged)
-            childView->viewportContentsChanged();
-
-#if PLATFORM(IOS_FAMILY)
-        // FIXME (320601): this only affects tile coverage on iOS by setting exposedContentRect on
-        // this child frame based on the exposedContentRect from the parent frame process. We need
-        // to do something similar on macOS (see visibleRectForLayerFlushing).
-        auto fullChildViewRect = inViewSpace(FloatRect { { }, childView->size() });
-        auto exposedContentRectInChildView = layoutInfo->exposedContentRectInChildView();
-        auto projected = inViewSpace(exposedContentRectInChildView);
-        projected.intersect(fullChildViewRect);
-
-        if (childView->exposedViewRect() != projected) {
-            childView->setExposedViewRect(projected);
+        if (updateChildFrameVisibleRect(*localChild, *layoutInfo, NotifyViewportContentsChanged::Yes))
             needsRenderingUpdate = true;
-        }
-
-        childView->setUnobscuredContentSize(childView->size());
-        if (!childView->hasEverSetExposedContentRectFromEmbedder()) {
-            childView->setHasSetExposedContentRectFromEmbedder();
-            needsRenderingUpdate = true;
-        }
-#endif
     }
 
     if (needsRenderingUpdate) {
