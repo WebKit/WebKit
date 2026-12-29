@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+body { color: blue; }
+@media (prefers-color-scheme: dark) {
+    body { color: green; }
+}
+</style>
+<p>Cross-origin frame for the back/forward cache override test.</p>
+<script>
+// Nothing reads navigator.userAgent before the document is restored, so the first read below is of the restored state.
+window.addEventListener("pageshow", async (event) => {
+    if (!event.persisted)
+        return;
+
+    let state = {
+        prefersDark: matchMedia("(prefers-color-scheme: dark)").matches,
+        navigatorUserAgent: navigator.userAgent,
+    };
+    let response = await fetch(`user-agent-header.py?${Date.now()}`, {cache: "no-store"});
+    state.requestUserAgent = await response.text();
+    top.postMessage(state, "*");
+});
+</script>

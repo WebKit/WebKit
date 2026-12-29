@@ -1,0 +1,154 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+let iframe;
+
+function addCrossOriginIFrame() {
+    let crossOriginHost = location.hostname === "localhost" ? "127.0.0.1" : "localhost";
+    iframe = document.createElement("iframe");
+    iframe.onload = () => { TestPage.dispatchEventToFrontend("IFrameLoaded"); };
+    iframe.src = `http://${crossOriginHost}:8000/site-isolation/inspector/page/resources/user-preference-frame.html`;
+    document.body.appendChild(iframe);
+}
+
+function removeCrossOriginIFrame() {
+    iframe?.remove();
+    iframe = null;
+}
+
+function test() {
+    const queries = {
+        PrefersColorScheme: {dark: "(prefers-color-scheme: dark)", light: "(prefers-color-scheme: light)"},
+        PrefersReducedMotion: {reduce: "(prefers-reduced-motion: reduce)", noPreference: "(prefers-reduced-motion: no-preference)"},
+        PrefersContrast: {more: "(prefers-contrast: more)", noPreference: "(prefers-contrast: no-preference)"},
+    };
+
+    async function addIFrameAndGetTarget() {
+        // The first Frame target added is the iframe's initial about:blank in the parent's process. Use the target the
+        // cross-origin document commits into instead, once that document has loaded.
+        let committedPromise = WI.targetManager.awaitEvent(WI.TargetManager.Event.DidCommitProvisionalTarget);
+        let loadedPromise = InspectorTest.awaitEvent("IFrameLoaded");
+        InspectorTest.evaluateInPage("addCrossOriginIFrame()");
+        let [committedEvent] = await Promise.all([committedPromise, loadedPromise]);
+        return committedEvent.data.target;
+    }
+
+    async function evaluateInTarget(target, expression) {
+        let response = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        InspectorTest.assert(!response.wasThrown, `Should be able to evaluate '${expression}' in cross-origin target.`);
+        return response.result.value;
+    }
+
+    // The WebPage target's message to the iframe's process is not ordered against the iframe target's own channel, so
+    // wait in the iframe until the media query has the expected result, or give up after a while.
+    async function waitForMediaQueryInTarget(target, query, expected) {
+        let expression = `new Promise((resolve) => {
+            let deadline = Date.now() + 3000;
+            (function check() {
+                let matches = matchMedia(${JSON.stringify(query)}).matches;
+                if (matches === ${expected} || Date.now() > deadline)
+                    resolve(matches);
+                else
+                    setTimeout(check, 10);
+            })();
+        })`;
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        let response = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: result.objectId, returnByValue: true});
+        return response.result.value === expected;
+    }
+
+    async function matches(target, query) {
+        return waitForMediaQueryInTarget(target, query, true);
+    }
+
+    // Like WI.CSSManager, send the override to the WebPage target too, which forwards it to cross-origin frames' processes.
+    async function overrideUserPreference(name, value) {
+        let commandArguments = {name};
+        if (value !== undefined)
+            commandArguments.value = value;
+
+        InspectorTest.log(`Overriding ${name} to ${value ?? "(none)"}...`);
+        await Promise.all([
+            PageAgent.overrideUserPreference.invoke(commandArguments),
+            WI.backendTarget.PageAgent.overrideUserPreference.invoke(commandArguments),
+        ]);
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverrideUserPreferenceStylesCrossOriginIFrame");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserPreference.WebPageTargetHasCommand",
+        description: "The WebPage target should support Page.overrideUserPreference.",
+        async test() {
+            InspectorTest.expectThat(WI.backendTarget.hasCommand("Page.overrideUserPreference"), "WebPage target should have Page.overrideUserPreference.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserPreference.Defaults",
+        description: "Without an override, the cross-origin iframe should use the default preferences.",
+        async test() {
+            let target = await addIFrameAndGetTarget();
+            InspectorTest.expectEqual(target.type, WI.TargetType.Frame, "Added target should have Frame type.");
+            InspectorTest.expectThat(await matches(target, queries.PrefersColorScheme.light), "Cross-origin iframe should match (prefers-color-scheme: light).");
+            InspectorTest.expectThat(await matches(target, queries.PrefersReducedMotion.noPreference), "Cross-origin iframe should match (prefers-reduced-motion: no-preference).");
+            InspectorTest.expectThat(await matches(target, queries.PrefersContrast.noPreference), "Cross-origin iframe should match (prefers-contrast: no-preference).");
+            InspectorTest.expectEqual(await evaluateInTarget(target, "getComputedStyle(document.body).color"), "rgb(0, 0, 255)", "Cross-origin iframe should have light styles (blue).");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserPreference.OverrideExistingFrame",
+        description: "Overriding user preferences should apply to a cross-origin iframe that already exists, without reloading, and removing the overrides should restore the defaults.",
+        async test() {
+            await InspectorTest.evaluateInPage("removeCrossOriginIFrame()");
+            let target = await addIFrameAndGetTarget();
+
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme, InspectorBackend.Enum.Page.UserPreferenceValue.Dark);
+            InspectorTest.expectThat(await matches(target, queries.PrefersColorScheme.dark), "Cross-origin iframe should match (prefers-color-scheme: dark).");
+            InspectorTest.expectEqual(await evaluateInTarget(target, "getComputedStyle(document.body).color"), "rgb(0, 128, 0)", "Cross-origin iframe should have dark styles (green).");
+            InspectorTest.expectThat(await InspectorTest.evaluateInPage(`matchMedia("${queries.PrefersColorScheme.dark}").matches`), "Main page should match (prefers-color-scheme: dark).");
+
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersReducedMotion, InspectorBackend.Enum.Page.UserPreferenceValue.Reduce);
+            InspectorTest.expectThat(await matches(target, queries.PrefersReducedMotion.reduce), "Cross-origin iframe should match (prefers-reduced-motion: reduce).");
+
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersContrast, InspectorBackend.Enum.Page.UserPreferenceValue.More);
+            InspectorTest.expectThat(await matches(target, queries.PrefersContrast.more), "Cross-origin iframe should match (prefers-contrast: more).");
+
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme, undefined);
+            InspectorTest.expectThat(await matches(target, queries.PrefersColorScheme.light), "Cross-origin iframe should match (prefers-color-scheme: light) again.");
+            InspectorTest.expectEqual(await evaluateInTarget(target, "getComputedStyle(document.body).color"), "rgb(0, 0, 255)", "Cross-origin iframe should have light styles (blue) again.");
+
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersReducedMotion, undefined);
+            InspectorTest.expectThat(await matches(target, queries.PrefersReducedMotion.noPreference), "Cross-origin iframe should match (prefers-reduced-motion: no-preference) again.");
+
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersContrast, undefined);
+            InspectorTest.expectThat(await matches(target, queries.PrefersContrast.noPreference), "Cross-origin iframe should match (prefers-contrast: no-preference) again.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserPreference.LateFrame",
+        description: "A cross-origin iframe added after the override was set should inherit it.",
+        async test() {
+            await InspectorTest.evaluateInPage("removeCrossOriginIFrame()");
+
+            InspectorTest.log("Before adding the cross-origin iframe:");
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme, InspectorBackend.Enum.Page.UserPreferenceValue.Dark);
+
+            let target = await addIFrameAndGetTarget();
+            InspectorTest.expectThat(await matches(target, queries.PrefersColorScheme.dark), "Late cross-origin iframe should match (prefers-color-scheme: dark).");
+            InspectorTest.expectEqual(await evaluateInTarget(target, "getComputedStyle(document.body).color"), "rgb(0, 128, 0)", "Late cross-origin iframe should have dark styles (green).");
+
+            await overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme, undefined);
+            InspectorTest.expectThat(await matches(target, queries.PrefersColorScheme.light), "Late cross-origin iframe should match (prefers-color-scheme: light) after removing the override.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that Page.overrideUserPreference propagates to cross-origin iframes under site isolation.</p>
+</body>

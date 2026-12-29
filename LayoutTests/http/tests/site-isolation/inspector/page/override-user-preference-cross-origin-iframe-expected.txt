@@ -1,0 +1,26 @@
+Test that Web Inspector user preference overrides are set on the web-page target and reach cross-origin iframes under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserPreferenceCrossOriginIFrame
+-- Running test case: SiteIsolation.Page.OverrideUserPreferenceCrossOriginIFrame.SetBeforeIFrame
+Overriding prefers-color-scheme to dark...
+PASS: User preference override should be set on the web-page target only.
+Overriding prefers-reduced-motion to reduce...
+PASS: Main page should match prefers-color-scheme: dark.
+PASS: Main page should match prefers-reduced-motion: reduce.
+PASS: Cross-origin iframe should match prefers-color-scheme: dark.
+PASS: Cross-origin iframe should match prefers-reduced-motion: reduce.
+
+-- Running test case: SiteIsolation.Page.OverrideUserPreferenceCrossOriginIFrame.RemoveOverrides
+Removing the prefers-color-scheme and prefers-reduced-motion overrides...
+PASS: User preference override removal should be set on the web-page target only.
+PASS: Main page should not match prefers-color-scheme: dark.
+PASS: Cross-origin iframe should not match prefers-color-scheme: dark.
+PASS: Cross-origin iframe should not match prefers-reduced-motion: reduce.
+
+-- Running test case: SiteIsolation.Page.OverrideUserPreferenceCrossOriginIFrame.SetWithIFrame
+Overriding prefers-color-scheme to dark...
+PASS: Cross-origin iframe should match prefers-color-scheme: dark.
+Overriding prefers-color-scheme to light...
+PASS: Cross-origin iframe should not match prefers-color-scheme: dark.
+

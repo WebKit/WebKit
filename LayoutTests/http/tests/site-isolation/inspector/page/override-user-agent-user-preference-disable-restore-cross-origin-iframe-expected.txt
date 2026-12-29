@@ -1,0 +1,24 @@
+Test that disabling the Page domain on the web-page target clears the user agent and user preference overrides in cross-origin iframes under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserAgentUserPreferenceDisableRestore
+-- Running test case: SiteIsolation.Page.OverrideUserAgentUserPreferenceDisableRestore.DisableClearsOverrides
+Overriding the user agent and prefers-color-scheme...
+PASS: Cross-origin iframe request should send the overridden User-Agent header.
+PASS: Cross-origin iframe should have the overridden navigator.userAgent.
+PASS: Cross-origin iframe should match prefers-color-scheme: dark.
+PASS: Main page should match prefers-color-scheme: dark.
+Disabling the Page domain on the web-page target...
+PASS: Cross-origin iframe should see prefers-color-scheme change.
+PASS: Main page should see prefers-color-scheme change.
+PASS: Cross-origin iframe should not match prefers-color-scheme: dark after the Page domain is disabled.
+PASS: Main page should not match prefers-color-scheme: dark after the Page domain is disabled.
+PASS: Cross-origin iframe request in the existing process should send the default User-Agent header after the Page domain is disabled.
+PASS: Cross-origin iframe in the existing process should have the default navigator.userAgent after the Page domain is disabled.
+PASS: Cross-site iframe request in a new process should send the default User-Agent header after the Page domain is disabled.
+PASS: Cross-site iframe in a new process should have the default navigator.userAgent after the Page domain is disabled.
+PASS: Cross-site iframe in a new process should not match prefers-color-scheme: dark after the Page domain is disabled.
+Re-enabling the Page domain on the web-page target...
+PASS: Cross-origin iframe request should send the default User-Agent header after the Page domain is enabled again.
+PASS: Main page should not match prefers-color-scheme: dark after the Page domain is enabled again.
+

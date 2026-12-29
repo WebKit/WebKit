@@ -1,0 +1,95 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+function test() {
+    const testUserAgent = "TEST USER AGENT FOR SITE ISOLATION DEVICE SETTINGS PROCESS SWAP";
+    const crossSiteURL = "http://localhost:8000/site-isolation/inspector/page/resources/user-agent-preference-main-frame.py";
+
+    // The test harness keeps WI.deviceSettingsManager out of WI.managers, so new targets never reach its
+    // initializeTarget. Register it the way Main.js does, so the page target created by the process swap does.
+    let addedDeviceSettingsManager = !WI.managers.includes(WI.deviceSettingsManager);
+    if (addedDeviceSettingsManager)
+        WI.managers.push(WI.deviceSettingsManager);
+
+    async function evaluateValue(target, expression) {
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        return result.value;
+    }
+
+    // Resolves with the main frame target once the expression is true in its loaded document.
+    async function waitForMainFrame(expression) {
+        for (let attempt = 0; attempt < 200; ++attempt) {
+            try {
+                let target = await InspectorTest.awaitMainFrameTarget();
+                if (await evaluateValue(target, `document.readyState === "complete" && !!(${expression})`))
+                    return target;
+            } catch (e) {
+                if (e instanceof TypeError || e instanceof SyntaxError || e instanceof ReferenceError)
+                    throw e;
+                // The target can be replaced while a navigation commits; look it up again.
+            }
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return null;
+    }
+
+    // Overrides the user agent through WI.DeviceSettingsManager, without the reload it makes afterwards.
+    async function overrideUserAgentFromDeviceSettings(value) {
+        let mainAgent = WI.assumingMainTarget().PageAgent;
+        let reload = mainAgent.reload;
+        mainAgent.reload = () => Promise.resolve();
+        let changed = WI.deviceSettingsManager.awaitEvent(WI.DeviceSettingsManager.Event.SettingChanged);
+        WI.deviceSettingsManager.overrideUserAgent(value, true);
+        await changed;
+        mainAgent.reload = reload;
+    }
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverrideUserAgentDeviceSettingsMainFrameProcessSwap");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserAgentDeviceSettingsMainFrameProcessSwap.RemoveAfterSwap",
+        description: "Removing the Web Inspector user agent override after the main frame swapped into a new process should restore the default user agent in that process.",
+        async test() {
+            let defaultUserAgent = await InspectorTest.evaluateInPage(`navigator.userAgent`);
+
+            InspectorTest.log("Overriding the user agent...");
+            await overrideUserAgentFromDeviceSettings(testUserAgent);
+
+            InspectorTest.log("Navigating the main frame cross-site...");
+            InspectorTest.deferOutputUntilTestPageIsReloaded();
+            let originalTarget = await InspectorTest.awaitMainFrameTarget();
+            await originalTarget.RuntimeAgent.evaluate.invoke({expression: `location.href = ${JSON.stringify(crossSiteURL)}`, objectGroup: "test"});
+
+            let target = await waitForMainFrame(`location.href.includes("user-agent-preference-main-frame.py")`);
+            InspectorTest.assert(target, "The main frame should reach the cross-site document.");
+            let state = target ? await evaluateValue(target, "window.firstState") : null;
+            InspectorTest.expectEqual(state?.requestUserAgent, testUserAgent, "The new main frame process should send the overridden User-Agent header.");
+
+            InspectorTest.log("Removing the user agent override...");
+            await overrideUserAgentFromDeviceSettings(null);
+
+            InspectorTest.log("Reloading the main frame...");
+            if (target)
+                await target.RuntimeAgent.evaluate.invoke({expression: "window.beforeReload = true; location.reload()", objectGroup: "test"});
+            target = await waitForMainFrame(`location.href.includes("user-agent-preference-main-frame.py") && !window.beforeReload`);
+            InspectorTest.assert(target, "The main frame should finish reloading.");
+
+            state = target ? await evaluateValue(target, "window.firstState") : null;
+            InspectorTest.expectEqual(state?.requestUserAgent, defaultUserAgent, "The main frame process should send the default User-Agent header after the override is removed.");
+            InspectorTest.expectEqual(state?.navigatorUserAgent, defaultUserAgent, "The main frame document should have the default navigator.userAgent after the override is removed.");
+
+            if (target)
+                await target.RuntimeAgent.evaluate.invoke({expression: "history.back()", objectGroup: "test"});
+
+            if (addedDeviceSettingsManager)
+                WI.managers.remove(WI.deviceSettingsManager);
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that removing the Web Inspector user agent override reaches a main frame that swapped into a new process under site isolation.</p>
+</body>

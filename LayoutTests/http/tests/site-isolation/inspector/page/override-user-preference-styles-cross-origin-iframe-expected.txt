@@ -1,0 +1,39 @@
+Test that Page.overrideUserPreference propagates to cross-origin iframes under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserPreferenceStylesCrossOriginIFrame
+-- Running test case: SiteIsolation.Page.OverrideUserPreference.WebPageTargetHasCommand
+PASS: WebPage target should have Page.overrideUserPreference.
+
+-- Running test case: SiteIsolation.Page.OverrideUserPreference.Defaults
+PASS: Added target should have Frame type.
+PASS: Cross-origin iframe should match (prefers-color-scheme: light).
+PASS: Cross-origin iframe should match (prefers-reduced-motion: no-preference).
+PASS: Cross-origin iframe should match (prefers-contrast: no-preference).
+PASS: Cross-origin iframe should have light styles (blue).
+
+-- Running test case: SiteIsolation.Page.OverrideUserPreference.OverrideExistingFrame
+Overriding PrefersColorScheme to Dark...
+PASS: Cross-origin iframe should match (prefers-color-scheme: dark).
+PASS: Cross-origin iframe should have dark styles (green).
+PASS: Main page should match (prefers-color-scheme: dark).
+Overriding PrefersReducedMotion to Reduce...
+PASS: Cross-origin iframe should match (prefers-reduced-motion: reduce).
+Overriding PrefersContrast to More...
+PASS: Cross-origin iframe should match (prefers-contrast: more).
+Overriding PrefersColorScheme to (none)...
+PASS: Cross-origin iframe should match (prefers-color-scheme: light) again.
+PASS: Cross-origin iframe should have light styles (blue) again.
+Overriding PrefersReducedMotion to (none)...
+PASS: Cross-origin iframe should match (prefers-reduced-motion: no-preference) again.
+Overriding PrefersContrast to (none)...
+PASS: Cross-origin iframe should match (prefers-contrast: no-preference) again.
+
+-- Running test case: SiteIsolation.Page.OverrideUserPreference.LateFrame
+Before adding the cross-origin iframe:
+Overriding PrefersColorScheme to Dark...
+PASS: Late cross-origin iframe should match (prefers-color-scheme: dark).
+PASS: Late cross-origin iframe should have dark styles (green).
+Overriding PrefersColorScheme to (none)...
+PASS: Late cross-origin iframe should match (prefers-color-scheme: light) after removing the override.
+

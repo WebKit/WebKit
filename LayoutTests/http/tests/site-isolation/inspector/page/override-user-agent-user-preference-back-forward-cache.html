@@ -1,0 +1,162 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true UsesBackForwardCache=true MultiProcessBackForwardCacheEnabled=true ] -->
+<style>
+body { color: blue; }
+@media (prefers-color-scheme: dark) {
+    body { color: green; }
+}
+</style>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script>
+window.restoreMarker = "original document";
+
+function addCrossOriginIFrame() {
+    let iframe = document.createElement("iframe");
+    iframe.onload = () => { TestPage.dispatchEventToFrontend("IFrameLoaded"); };
+    iframe.src = "http://localhost:8000/site-isolation/inspector/page/resources/back-forward-cache-override-frame.html";
+    document.body.appendChild(iframe);
+}
+
+// Records what the main frame and its cross-origin iframe see first when this document is restored from the back/forward cache.
+function prepareForRestore() {
+    let frameStatePromise = new Promise((resolve) => {
+        window.addEventListener("message", (event) => { resolve(event.data); }, {once: true});
+    });
+
+    window.restoredStatePromise = new Promise((resolve) => {
+        window.addEventListener("pageshow", async (event) => {
+            let main = {
+                persisted: event.persisted,
+                prefersDark: matchMedia("(prefers-color-scheme: dark)").matches,
+                color: getComputedStyle(document.body).color,
+            };
+            let timeout = new Promise((resolve) => { setTimeout(() => { resolve(null); }, 3000); });
+            let response = await fetch(`resources/user-agent-header.py?${Date.now()}`, {cache: "no-store"});
+            main.requestUserAgent = await response.text();
+            resolve({main, frame: await Promise.race([frameStatePromise, timeout])});
+        }, {once: true});
+    });
+}
+
+function test() {
+    const testUserAgent = "TEST USER AGENT FOR SITE ISOLATION BACK FORWARD CACHE";
+    const awayURL = "https://localhost:8443/site-isolation/inspector/page/resources/user-agent-frame.html?away";
+
+    async function evaluateValue(target, expression) {
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test", returnByValue: true});
+        return result.value;
+    }
+
+    async function evaluatePromiseValue(target, expression) {
+        let {result} = await target.RuntimeAgent.evaluate.invoke({expression, objectGroup: "test"});
+        let response = await target.RuntimeAgent.awaitPromise.invoke({promiseObjectId: result.objectId, returnByValue: true});
+        return response.result.value;
+    }
+
+    // Resolves with the main frame target once it shows a loaded document whose URL contains the substring.
+    async function waitForMainFrameLocation(substring) {
+        for (let attempt = 0; attempt < 200; ++attempt) {
+            try {
+                let target = await InspectorTest.awaitMainFrameTarget();
+                let href = await evaluateValue(target, `document.readyState === "complete" ? location.href : ""`);
+                if (typeof href === "string" && href.includes(substring))
+                    return target;
+            } catch (e) {
+                if (e instanceof TypeError || e instanceof SyntaxError || e instanceof ReferenceError)
+                    throw e;
+                // The target can be replaced while the navigation commits; look it up again.
+            }
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return null;
+    }
+
+    // Results the harness writes while another document is loaded would go to that document, so nothing is logged until
+    // the original one is back.
+    async function navigateAwayChangeOverridesAndGoBack(changeOverrides) {
+        let target = await InspectorTest.awaitMainFrameTarget();
+        await target.RuntimeAgent.evaluate.invoke({expression: "prepareForRestore()", objectGroup: "test"});
+        await target.RuntimeAgent.evaluate.invoke({expression: `location.href = ${JSON.stringify(awayURL)}`, objectGroup: "test"});
+
+        let awayTarget = await waitForMainFrameLocation("?away");
+        if (!awayTarget)
+            return {reachedAway: false};
+
+        await changeOverrides();
+        await awayTarget.RuntimeAgent.evaluate.invoke({expression: "history.back()", objectGroup: "test"});
+
+        let restoredTarget = await waitForMainFrameLocation("override-user-agent-user-preference-back-forward-cache.html");
+        if (!restoredTarget)
+            return {reachedAway: true, restored: false};
+
+        let marker = await evaluateValue(restoredTarget, "window.restoreMarker");
+        let state = await evaluatePromiseValue(restoredTarget, "window.restoredStatePromise");
+        return {reachedAway: true, restored: true, marker, state};
+    }
+
+    function expectRestored({reachedAway, restored, marker, state}) {
+        InspectorTest.expectThat(reachedAway, "The main frame should reach the cross-site document.");
+        InspectorTest.expectThat(restored, "The main frame should come back to the original document.");
+        InspectorTest.expectEqual(marker, "original document", "The original document should be restored with its script state.");
+        InspectorTest.expectEqual(state?.main.persisted, true, "pageshow should report a persisted page.");
+        InspectorTest.expectNotNull(state?.frame, "The cross-origin iframe should report its restored state.");
+    }
+
+    let defaultUserAgent;
+
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Page.OverrideUserAgentUserPreferenceBackForwardCache");
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserAgentUserPreferenceBackForwardCache.SetWhileCached",
+        description: "Overrides set while the page is in the back/forward cache should be in place when its main frame and cross-origin iframe are restored.",
+        async test() {
+            defaultUserAgent = await InspectorTest.evaluateInPage("navigator.userAgent");
+
+            let loaded = InspectorTest.awaitEvent("IFrameLoaded");
+            await InspectorTest.evaluateInPage("addCrossOriginIFrame()");
+            await loaded;
+
+            let result = await navigateAwayChangeOverridesAndGoBack(async () => {
+                await WI.backendTarget.PageAgent.overrideUserAgent(testUserAgent);
+                await WI.backendTarget.PageAgent.overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme, InspectorBackend.Enum.Page.UserPreferenceValue.Dark);
+            });
+
+            InspectorTest.log("Set the user agent and prefers-color-scheme overrides while the page was in the back/forward cache.");
+            expectRestored(result);
+            let {main, frame} = result.state ?? {};
+            InspectorTest.expectThat(main?.prefersDark, "Restored main frame should match prefers-color-scheme: dark.");
+            InspectorTest.expectEqual(main?.color, "rgb(0, 128, 0)", "Restored main frame should have dark styles (green).");
+            InspectorTest.expectEqual(main?.requestUserAgent, testUserAgent, "Restored main frame request should send the overridden User-Agent header.");
+            InspectorTest.expectThat(frame?.prefersDark, "Restored cross-origin iframe should match prefers-color-scheme: dark.");
+            InspectorTest.expectEqual(frame?.navigatorUserAgent, testUserAgent, "Restored cross-origin iframe should have the overridden navigator.userAgent.");
+            InspectorTest.expectEqual(frame?.requestUserAgent, testUserAgent, "Restored cross-origin iframe request should send the overridden User-Agent header.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Page.OverrideUserAgentUserPreferenceBackForwardCache.RemovedWhileCached",
+        description: "Overrides removed while the page is in the back/forward cache should be gone when its main frame and cross-origin iframe are restored.",
+        async test() {
+            let result = await navigateAwayChangeOverridesAndGoBack(async () => {
+                await WI.backendTarget.PageAgent.overrideUserAgent();
+                await WI.backendTarget.PageAgent.overrideUserPreference(InspectorBackend.Enum.Page.UserPreferenceName.PrefersColorScheme);
+            });
+
+            // navigator.userAgent is cached per document, so the iframe keeps the value it read on the first restore.
+            InspectorTest.log("Removed the user agent and prefers-color-scheme overrides while the page was in the back/forward cache.");
+            expectRestored(result);
+            let {main, frame} = result.state ?? {};
+            InspectorTest.expectFalse(main?.prefersDark, "Restored main frame should not match prefers-color-scheme: dark.");
+            InspectorTest.expectEqual(main?.color, "rgb(0, 0, 255)", "Restored main frame should have light styles (blue).");
+            InspectorTest.expectEqual(main?.requestUserAgent, defaultUserAgent, "Restored main frame request should send the default User-Agent header.");
+            InspectorTest.expectFalse(frame?.prefersDark, "Restored cross-origin iframe should not match prefers-color-scheme: dark.");
+            InspectorTest.expectEqual(frame?.requestUserAgent, defaultUserAgent, "Restored cross-origin iframe request should send the default User-Agent header.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onpageshow="if (!window.testStarted) { window.testStarted = true; runTest(); }">
+<p>Test that user agent and user preference overrides changed while a page is in the back/forward cache are in place when its main frame and cross-origin iframe are restored under site isolation.</p>
+</body>

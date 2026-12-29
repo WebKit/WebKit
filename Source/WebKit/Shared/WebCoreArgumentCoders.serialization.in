@@ -298,6 +298,10 @@ struct WebCore::CharacterRange {
 header: <WebCore/EmulationOverrides.h>
 [CustomHeader] struct Inspector::EmulationOverrides {
     std::optional<String> emulatedMedia;
+    std::optional<String> userAgent;
+    std::optional<bool> prefersReducedMotion;
+    std::optional<bool> prefersContrast;
+    std::optional<bool> prefersDarkColorScheme;
 }
 
 webkit_platform_headers: <WebCore/AffineTransform.h>

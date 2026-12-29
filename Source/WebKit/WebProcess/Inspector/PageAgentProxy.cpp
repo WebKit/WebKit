@@ -223,8 +223,21 @@ void PageAgentProxy::defaultAppearanceDidChange()
 }
 #endif
 
-void PageAgentProxy::applyUserAgentOverride(String&)
+void PageAgentProxy::applyUserAgentOverride(String& userAgent)
 {
+    // Surface the user agent forwarded from the UIProcess so this frame's requests and navigator.userAgent
+    // match the non-Site-Isolation InspectorPageAgent. Read it from the WebProcess-side EmulationManager the
+    // backend owns, like applyEmulatedMedia below.
+    RefPtr page = m_page.get();
+    if (!page)
+        return;
+
+    RefPtr backend = page->inspector(WebPage::LazyCreationPolicy::UseExistingOnly);
+    if (!backend)
+        return;
+
+    if (const auto& userAgentOverride = backend->emulationManager().overrides().userAgent)
+        userAgent = *userAgentOverride;
 }
 
 void PageAgentProxy::applyEmulatedMedia(AtomString& media)

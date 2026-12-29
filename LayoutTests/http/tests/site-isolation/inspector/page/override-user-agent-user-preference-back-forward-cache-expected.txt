@@ -1,0 +1,31 @@
+Test that user agent and user preference overrides changed while a page is in the back/forward cache are in place when its main frame and cross-origin iframe are restored under site isolation.
+
+
+== Running test suite: SiteIsolation.Page.OverrideUserAgentUserPreferenceBackForwardCache
+-- Running test case: SiteIsolation.Page.OverrideUserAgentUserPreferenceBackForwardCache.SetWhileCached
+Set the user agent and prefers-color-scheme overrides while the page was in the back/forward cache.
+PASS: The main frame should reach the cross-site document.
+PASS: The main frame should come back to the original document.
+PASS: The original document should be restored with its script state.
+PASS: pageshow should report a persisted page.
+PASS: The cross-origin iframe should report its restored state.
+PASS: Restored main frame should match prefers-color-scheme: dark.
+PASS: Restored main frame should have dark styles (green).
+PASS: Restored main frame request should send the overridden User-Agent header.
+PASS: Restored cross-origin iframe should match prefers-color-scheme: dark.
+PASS: Restored cross-origin iframe should have the overridden navigator.userAgent.
+PASS: Restored cross-origin iframe request should send the overridden User-Agent header.
+
+-- Running test case: SiteIsolation.Page.OverrideUserAgentUserPreferenceBackForwardCache.RemovedWhileCached
+Removed the user agent and prefers-color-scheme overrides while the page was in the back/forward cache.
+PASS: The main frame should reach the cross-site document.
+PASS: The main frame should come back to the original document.
+PASS: The original document should be restored with its script state.
+PASS: pageshow should report a persisted page.
+PASS: The cross-origin iframe should report its restored state.
+PASS: Restored main frame should not match prefers-color-scheme: dark.
+PASS: Restored main frame should have light styles (blue).
+PASS: Restored main frame request should send the default User-Agent header.
+PASS: Restored cross-origin iframe should not match prefers-color-scheme: dark.
+PASS: Restored cross-origin iframe request should send the default User-Agent header.
+
