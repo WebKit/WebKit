@@ -269,10 +269,61 @@ void BoxDecorationPainter::paintTableCellDecorations(const RenderTableCell& cell
     borderPainter.paintBorder(paintRect, cell.usedStyle());
 }
 
+// The table's decorations paint on the table grid box, which doesn't include the captions.
+static void excludeTableCaptions(const DisplayIterator::UnfragmentedBox& table, LayoutRect& rect)
+{
+    auto writingMode = table.renderer().writingMode();
+    for (auto child = DisplayIterator::firstChildFor(table); child; child.traverseNextSibling()) {
+        CheckedRef caption = child->renderer();
+        if (!caption->isRenderTableCaption())
+            continue;
+        auto captionExtent = (writingMode.isOrthogonal(caption->writingMode()) ? caption->logicalWidth() : caption->logicalHeight()) + caption->marginBefore(writingMode) + caption->marginAfter(writingMode);
+        bool captionIsBefore = (caption->style().captionSide() != CaptionSide::Bottom) ^ writingMode.isBlockFlipped();
+        if (writingMode.isHorizontal()) {
+            rect.setHeight(rect.height() - captionExtent);
+            if (captionIsBefore)
+                rect.move(0_lu, captionExtent);
+        } else {
+            rect.setWidth(rect.width() - captionExtent);
+            if (captionIsBefore)
+                rect.move(captionExtent, 0_lu);
+        }
+    }
+}
+
+// A fieldset's border is centered on a legend that is taller than the border.
+static void excludeFieldsetLegend(const RenderBlock& fieldset, LayoutRect& rect)
+{
+    auto intrinsicBorder = fieldset.intrinsicBorderForFieldset();
+    if (!intrinsicBorder)
+        return;
+    CheckedPtr legend = fieldset.findFieldsetLegend();
+    if (!legend)
+        return;
+
+    auto writingMode = fieldset.writingMode();
+    auto styleBorderBefore = fieldset.borderBefore() - intrinsicBorder;
+    if (writingMode.isHorizontal()) {
+        auto offset = std::max(0_lu, (legend->borderBoxHeight() - styleBorderBefore) / 2);
+        rect.setHeight(rect.height() - offset);
+        if (writingMode.isBlockTopToBottom())
+            rect.setY(rect.y() + offset);
+    } else {
+        auto offset = std::max(0_lu, (legend->borderBoxWidth() - styleBorderBefore) / 2);
+        rect.setWidth(rect.width() - offset);
+        if (writingMode.isBlockLeftToRight())
+            rect.setX(rect.x() + offset);
+    }
+}
+
 LayoutRect borderBoxRectForPainting(const DisplayIterator::UnfragmentedBox& box, const LayoutPoint& origin)
 {
     auto rect = LayoutRect { origin, box.borderBoxSize() };
-    protect(box.renderer())->adjustBorderBoxRectForPainting(rect);
+    CheckedRef renderer = box.renderer();
+    if (renderer->isRenderTable())
+        excludeTableCaptions(box, rect);
+    if (renderer->isFieldset())
+        excludeFieldsetLegend(downcast<RenderBlock>(renderer), rect);
     return rect;
 }
 

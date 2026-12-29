@@ -2678,28 +2678,6 @@ RenderBox* RenderBlock::findFieldsetLegend(FieldsetFindLegendOption option) cons
     return { };
 }
 
-void RenderBlock::adjustBorderBoxRectForPainting(LayoutRect& paintRect) const
-{
-    if (!isFieldset() || !intrinsicBorderForFieldset())
-        return;
-    
-    CheckedPtr legend = findFieldsetLegend();
-    if (!legend)
-        return;
-
-    if (writingMode().isHorizontal()) {
-        LayoutUnit yOff = std::max(0_lu, (legend->borderBoxHeight() - RenderBox::borderBefore()) / 2);
-        paintRect.setHeight(paintRect.height() - yOff);
-        if (writingMode().isBlockTopToBottom())
-            paintRect.setY(paintRect.y() + yOff);
-    } else {
-        LayoutUnit xOff = std::max(0_lu, (legend->borderBoxWidth() - RenderBox::borderBefore()) / 2);
-        paintRect.setWidth(paintRect.width() - xOff);
-        if (writingMode().isBlockLeftToRight())
-            paintRect.setX(paintRect.x() + xOff);
-    }
-}
-
 LayoutUnit RenderBlock::intrinsicBorderForFieldset() const
 {
     auto* rareData = blockRareData();

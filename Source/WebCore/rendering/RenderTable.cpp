@@ -807,25 +807,6 @@ void RenderTable::addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions
         addOverflowFromContainedBox(*section);
 }
 
-void RenderTable::adjustBorderBoxRectForPainting(LayoutRect& rect) const
-{
-    for (auto& caption : m_captions) {
-        auto captionLogicalHeightInTableWritingMode = captionLogicalHeight(*protect(caption.get()), writingMode());
-        bool captionIsBefore = (caption->style().captionSide() != CaptionSide::Bottom) ^ writingMode().isBlockFlipped();
-        if (writingMode().isHorizontal()) {
-            rect.setHeight(rect.height() - captionLogicalHeightInTableWritingMode);
-            if (captionIsBefore)
-                rect.move(0_lu, captionLogicalHeightInTableWritingMode);
-        } else {
-            rect.setWidth(rect.width() - captionLogicalHeightInTableWritingMode);
-            if (captionIsBefore)
-                rect.move(captionLogicalHeightInTableWritingMode, 0_lu);
-        }
-    }
-    
-    RenderBlock::adjustBorderBoxRectForPainting(rect);
-}
-
 std::pair<LayoutUnit, LayoutUnit> RenderTable::computeIntrinsicLogicalWidths(TableIntrinsics intrinsics) const
 {
     recalcSectionsIfNeeded();

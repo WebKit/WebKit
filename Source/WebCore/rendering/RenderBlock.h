@@ -224,8 +224,6 @@ public:
     virtual void layoutExcludedChildren(RelayoutChildren);
     virtual std::pair<LayoutUnit, LayoutUnit> computeIntrinsicLogicalWidthsForFieldsetLegend() const;
 
-    void adjustBorderBoxRectForPainting(LayoutRect&) const override;
-
     Node* nodeForHitTest() const override;
 
     void layoutOutOfFlowBoxes(RelayoutChildren, FixedPositionObjectsOnly = FixedPositionObjectsOnly::No);

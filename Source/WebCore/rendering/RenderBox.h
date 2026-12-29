@@ -484,8 +484,6 @@ public:
 
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override;
 
-    virtual void adjustBorderBoxRectForPainting(LayoutRect&) const { };
-
     // Returns true if the background is painted opaque in the given rect.
     // The query rect is given in local coordinate system.
     virtual bool backgroundIsKnownToBeOpaqueInRect(const LayoutRect&) const;

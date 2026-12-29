@@ -254,8 +254,6 @@ protected:
 
     void addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions> = { }) final;
 
-    void adjustBorderBoxRectForPainting(LayoutRect&) const override;
-
     void recalcCollapsedBordersForPainting() const;
     void recalcSections() const;
     enum class BottomCaptionLayoutPhase : bool { No, Yes };
