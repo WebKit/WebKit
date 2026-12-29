@@ -11,9 +11,10 @@ if (window.testRunner) {
 
 const properties = [
     { name: "FrameCanCreatePaymentSession", variantIndex: 0, variant: true, expectRejected: true },
-    { name: "FrameDocumentSecurityPolicy", variantIndex: 2, variant: { }, expectRejected: true },
-    { name: "FrameInsecureNavigationRequestsToUpgrade", variantIndex: 3, variant: [], expectRejected: true },
-    { name: "FrameURLProtocol", variantIndex: 4, variant: "https", expectRejected: true },
+    { name: "FrameDocumentIdentifier", variantIndex: 1, variant: { }, expectRejected: true },
+    { name: "FrameDocumentSecurityPolicy", variantIndex: 3, variant: { }, expectRejected: true },
+    { name: "FrameInsecureNavigationRequestsToUpgrade", variantIndex: 4, variant: [], expectRejected: true },
+    { name: "FrameURLProtocol", variantIndex: 5, variant: "https", expectRejected: true },
 ];
 
 function log(s) { document.getElementById("log").textContent += s + "\n"; }

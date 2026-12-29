@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2010-2025 Apple Inc. All rights reserved.
+ * Copyright (C) 2010-2027 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -405,9 +405,10 @@ void WebFrameProxy::didFailProvisionalLoad()
         m_navigateCallback({ }, { });
 }
 
-void WebFrameProxy::didCommitLoad(const String& contentType, bool containsPluginDocument, DocumentSecurityPolicy&& documentSecurityPolicy, HashSet<WebCore::SecurityOriginData>&& cspOriginsThatUpgradeInsecureNavigations, std::optional<WebCore::SecurityOriginData>&& webArchiveMainFrameOrigin, std::optional<WebCore::ProcessQualified<WebCore::OpaqueOriginIdentifier>>&& reportedOpaqueOriginIdentifier, WebCore::SandboxFlags responseSandboxFlags)
+void WebFrameProxy::didCommitLoad(const String& contentType, bool containsPluginDocument, DocumentSecurityPolicy&& documentSecurityPolicy, HashSet<WebCore::SecurityOriginData>&& cspOriginsThatUpgradeInsecureNavigations, std::optional<WebCore::SecurityOriginData>&& webArchiveMainFrameOrigin, std::optional<WebCore::ProcessQualified<WebCore::OpaqueOriginIdentifier>>&& reportedOpaqueOriginIdentifier, WebCore::SandboxFlags responseSandboxFlags, Markable<WebCore::ScriptExecutionContextIdentifier> documentIdentifier)
 {
     m_frameLoadState.didCommitLoad();
+    m_documentIdentifier = documentIdentifier;
 
     if (m_isShowingInitialAboutBlank && !url().isAboutBlank())
         m_isShowingInitialAboutBlank = false;
@@ -981,7 +982,14 @@ Ref<FrameTreeSyncData> WebFrameProxy::calculateFrameTreeSyncData() const
     bool isSecureForPaymentSession = false;
 #endif
 
-    return FrameTreeSyncData::create(isSecureForPaymentSession, securityOrigin(), m_documentSecurityPolicy, m_cspOriginsThatUpgradeInsecureNavigations, url().protocol().toString(), FrameRectAndZoom { { }, frameOwnerZoom() }, m_subresourceCachePolicy, FrameGeometrySyncData { m_frameGeometry }, FrameViewportInfo { m_frameViewportInfo });
+    return FrameTreeSyncData::create(isSecureForPaymentSession, documentIdentifierForOtherProcesses(), securityOrigin(), m_documentSecurityPolicy, m_cspOriginsThatUpgradeInsecureNavigations, url().protocol().toString(), FrameRectAndZoom { { }, frameOwnerZoom() }, m_subresourceCachePolicy, FrameGeometrySyncData { m_frameGeometry }, FrameViewportInfo { m_frameViewportInfo });
+}
+
+std::optional<WTF::UUID> WebFrameProxy::documentIdentifierForOtherProcesses() const
+{
+    if (!m_documentIdentifier)
+        return std::nullopt;
+    return m_documentIdentifier->object();
 }
 
 Ref<SecurityOrigin> WebFrameProxy::securityOrigin() const

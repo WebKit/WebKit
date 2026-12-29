@@ -31,11 +31,16 @@
 #include "WebFrame.h"
 #include <WebCore/Document.h>
 #include <WebCore/LocalFrameInlines.h>
+#include <WebCore/RemoteFrame.h>
 
 namespace WebKit {
 
 Markable<WTF::UUID> toDocumentIdentifier(WebFrame& frame)
 {
+    // A frame in another process has no Document here, so the UI process syncs its identifier.
+    if (auto* remoteFrame = frame.coreRemoteFrame())
+        return remoteFrame->frameTreeSyncData().frameDocumentIdentifier;
+
     auto* coreFrame = frame.coreLocalFrame();
     auto* document = coreFrame ? coreFrame->document() : nullptr;
     if (!document)
