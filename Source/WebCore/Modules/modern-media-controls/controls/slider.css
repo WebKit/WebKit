@@ -90,6 +90,15 @@
     background-color: rgb(102, 102, 102);
 }
 
+.slider.default > .appearance > .fill > .track > .secondary {
+    height: 100%;
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+.slider.default.allows-relative-scrubbing > .appearance > .fill > .track > .secondary {
+    background-color: rgb(128, 128, 128);
+}
+
 .slider.default > .appearance > .fill > .knob {
     align-self: center;
     background-color: white;
@@ -115,6 +124,7 @@
 
 /* When disabled, we only want to show the track and turn off interaction. */
 
-.slider.default.disabled > .appearance > .fill > .primary {
+.slider.default.disabled > .appearance > .fill > .primary,
+.slider.default.disabled > .appearance > .fill > .track > .secondary {
     display: none;
 }
