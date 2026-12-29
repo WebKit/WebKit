@@ -3,7 +3,7 @@ if (NOT USE_SYSTEM_MALLOC)
     if (APPLE OR HAVE_MALLOC_TRIM)
         add_subdirectory(MallocBench)
     else ()
-        message(WARNING "MallocBench is not available on this platform")
+        message(STATUS "MallocBench is not available on this platform")
     endif ()
 endif ()
 
