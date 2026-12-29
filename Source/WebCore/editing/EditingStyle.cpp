@@ -569,7 +569,7 @@ NODELETE static CSSValueID textAlignResolvingStartAndEnd(CSSValueID textAlign, C
     case CSSValueID::Start:
         return direction != CSSValueID::Rtl ? CSSValueID::Left : CSSValueID::Right;
     case CSSValueID::End:
-        return direction == CSSValueID::Rtl ? CSSValueID::Right : CSSValueID::Left;
+        return direction == CSSValueID::Rtl ? CSSValueID::Left : CSSValueID::Right;
     default:
         return CSSValueID::Invalid;
     }
