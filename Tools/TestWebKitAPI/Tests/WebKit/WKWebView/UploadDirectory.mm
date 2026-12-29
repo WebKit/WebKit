@@ -69,14 +69,14 @@
 
 @end
 
-#if PLATFORM(MAC)
-
 static bool waitForChosenFile(TestWKWebView *webView)
 {
     return TestWebKitAPI::Util::waitFor([&] {
         return [[webView stringByEvaluatingJavaScript:@"document.querySelector('input').files.length"] isEqualToString:@"1"];
     });
 }
+
+#if PLATFORM(MAC)
 
 TEST(WebKit, UploadDirectory)
 {
@@ -198,9 +198,10 @@ TEST(WebKit, AllowTempUploadDirectory)
     NSData *testData = [@"testdata" dataUsingEncoding:NSUTF8StringEncoding];
     EXPECT_TRUE([fileManager createFileAtPath:[directory.path stringByAppendingPathComponent:@"testfile"] contents:testData attributes:nil]);
 
+    bool uploadReceived = false;
     {
         using namespace TestWebKitAPI;
-        HTTPServer server([] (Connection connection) {
+        HTTPServer server([uploadReceived = &uploadReceived](Connection connection) {
             connection.receiveHTTPRequest([=](Vector<char>&&) {
                 constexpr auto response =
                 "HTTP/1.1 200 OK\r\n"
@@ -209,10 +210,9 @@ TEST(WebKit, AllowTempUploadDirectory)
                 "<form id='form' action='/upload.php' method='post' enctype='multipart/form-data'><input id='file' type='file' name='testname'></form>"_s;
                 connection.send(response, [=] {
                     connection.receiveHTTPRequest([=](Vector<char>&& request) {
-                        EXPECT_TRUE(contains(request.span(), "Content-Length: 192\r\n"_span));
-                        size_t headerEnd = find(request.span(), "\r\n\r\n"_span);
-                        EXPECT_TRUE(headerEnd != notFound);
-                        EXPECT_EQ(request.size() - (headerEnd + strlen("\r\n\r\n")), 192u);
+                        *uploadReceived = true;
+                        EXPECT_TRUE(contains(request.span(), "filename=\"AllowTempUploadDirectory.zip\"\r\nContent-Type: application/zip\r\n"_span));
+                        EXPECT_TRUE(contains(request.span(), "AllowTempUploadDirectory/testfile"_span));
                         constexpr auto secondResponse =
                         "HTTP/1.1 200 OK\r\n"
                         "Content-Length: 0\r\n\r\n"_s;
@@ -231,9 +231,11 @@ TEST(WebKit, AllowTempUploadDirectory)
         [webView clickOnElementID:@"file"];
         while (![delegate sentDirectory])
             TestWebKitAPI::Util::spinRunLoop();
+        EXPECT_TRUE(waitForChosenFile(webView.get()));
         [webView evaluateJavaScript:@"document.getElementById('form').submit()" completionHandler:nil];
         [webView _test_waitForDidFinishNavigation];
     }
+    EXPECT_TRUE(uploadReceived);
 
     EXPECT_TRUE([fileManager removeItemAtPath:directory.path error:&error]);
     EXPECT_FALSE(error);
