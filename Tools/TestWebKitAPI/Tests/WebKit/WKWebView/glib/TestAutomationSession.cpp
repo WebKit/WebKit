@@ -1363,6 +1363,94 @@ static void testAutomationSessionRequestSession(AutomationTest* test, gconstpoin
     webkit_web_context_set_automation_allowed(test->m_webContext.get(), FALSE);
 }
 
+static void testAutomationSessionInspectBrowsingContext(AutomationTest* test, gconstpointer)
+{
+#if PLATFORM(WPE) && !ENABLE(WPE_PLATFORM)
+    g_test_skip("No local Web Inspector frontend in this configuration");
+    return;
+#endif
+
+    struct ReplyWait {
+        GMainLoop* mainLoop;
+        bool timedOut { false };
+    };
+
+    // Waits for the next command reply, ignoring events, and fails the test if none arrives in time.
+    auto waitForReply = [test] {
+        ReplyWait wait { test->m_mainLoop.get() };
+        test->m_message = { };
+        auto timeoutID = g_timeout_add(10000, [](gpointer userData) -> gboolean {
+            auto* wait = static_cast<ReplyWait*>(userData);
+            wait->timedOut = true;
+            g_main_loop_quit(wait->mainLoop);
+            return G_SOURCE_REMOVE;
+        }, &wait);
+        while (!wait.timedOut && (test->m_message.isNull() || !contains(test->m_message.span(), u8"\"id\":"_span)))
+            g_main_loop_run(test->m_mainLoop.get());
+        g_assert_false(wait.timedOut);
+        g_source_remove(timeoutID);
+        return String::fromUTF8(test->m_message.span());
+    };
+
+    auto pageHandles = [](const String& reply) {
+        Vector<String> handles;
+        constexpr auto handleMarker = "\"handle\":\""_s;
+        size_t index = reply.find(handleMarker);
+        while (index != notFound) {
+            size_t start = index + handleMarker.length();
+            size_t end = reply.find('"', start);
+            if (end == notFound)
+                break;
+            auto handle = reply.substring(start, end - start);
+            if (handle.startsWith("page-"_s))
+                handles.append(WTF::move(handle));
+            index = reply.find(handleMarker, end);
+        }
+        return handles;
+    };
+
+    webkit_web_context_set_automation_allowed(test->m_webContext.get(), TRUE);
+    auto sessionID = makeUTF8CString(createVersion4UUIDString());
+    auto* session = test->requestSession(sessionID);
+    g_assert_nonnull(session);
+
+    auto webView = test->createWebView("is-controlled-by-automation", TRUE, nullptr);
+    webkit_settings_set_enable_developer_extras(webkit_web_view_get_settings(webView.get()), TRUE);
+    g_assert_true(test->createTopLevelBrowsingContext(webView.get()));
+
+    test->sendCommandToBackend("getBrowsingContexts"_s, "{}"_s);
+    auto handles = pageHandles(waitForReply());
+    g_assert_cmpuint(handles.size(), ==, 1);
+
+    test->sendCommandToBackend("inspectBrowsingContext"_s, makeString("{\"handle\":\""_s, handles[0], "\",\"enableSelfTesting\":true}"_s));
+    auto inspectReply = waitForReply();
+    // No GLib client enables inspector testing yet, so a self-testing request is refused.
+    g_assert_true(inspectReply.contains("NotImplemented"_s));
+
+    // No inspector page was made, so only the target page enumerates.
+    test->sendCommandToBackend("getBrowsingContexts"_s, "{}"_s);
+    g_assert_cmpuint(pageHandles(waitForReply()).size(), ==, 1);
+
+    // A classic inspector needs no opt-in.
+    test->sendCommandToBackend("inspectBrowsingContext"_s, makeString("{\"handle\":\""_s, handles[0], "\"}"_s));
+    auto classicInspectReply = waitForReply();
+#if ENABLE(WPE_PLATFORM)
+    if (Test::s_useWPELegacyAPI) {
+        // A web view made with the legacy WPE API has no WPEView, so there is no local Web Inspector frontend.
+        g_assert_true(classicInspectReply.contains("NotImplemented"_s));
+        webkit_web_context_set_automation_allowed(test->m_webContext.get(), FALSE);
+        return;
+    }
+#endif
+    g_assert_false(classicInspectReply.contains("\"error\""_s));
+
+    // Automation does not list a classic inspector page.
+    test->sendCommandToBackend("getBrowsingContexts"_s, "{}"_s);
+    g_assert_cmpuint(pageHandles(waitForReply()).size(), ==, 1);
+
+    webkit_web_context_set_automation_allowed(test->m_webContext.get(), FALSE);
+}
+
 static void testAutomationSessionApplicationInfo(Test* test, gconstpointer)
 {
     WebKitApplicationInfo* info = webkit_application_info_new();
@@ -1472,6 +1560,7 @@ void beforeAll()
 #endif
 
     AutomationTest::add("WebKitAutomationSession", "request-session", testAutomationSessionRequestSession);
+    AutomationTest::add("WebKitAutomationSession", "inspect-browsing-context", testAutomationSessionInspectBrowsingContext);
     Test::add("WebKitAutomationSession", "application-info", testAutomationSessionApplicationInfo);
 }
 

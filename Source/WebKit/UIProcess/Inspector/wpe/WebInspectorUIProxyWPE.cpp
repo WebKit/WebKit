@@ -131,10 +131,17 @@ RefPtr<WebPageProxy> WebInspectorUIProxy::platformCreateFrontendPage()
 
     auto pageGroup = WebPageGroup::create(WebKit::defaultInspectorPageGroupIdentifierForPage(protect(inspectedPage()).get()));
     auto websiteDataStore = inspectorWebsiteDataStore();
-    auto& processPool = WebKit::defaultInspectorProcessPool(inspectionLevel());
+    Ref<WebProcessPool> processPool = WebKit::defaultInspectorProcessPool(inspectionLevel());
 
     auto pageConfiguration = API::PageConfiguration::create();
-    pageConfiguration->setProcessPool(&processPool);
+    if (frontendMode() == InspectorFrontendMode::SelfTesting) {
+        // A self-testing frontend is driven through automation, so its page must be enumerable by the automation session.
+        pageConfiguration->setControlledByAutomation(true);
+        pageConfiguration->setDelaysWebProcessLaunchUntilFirstLoad(false);
+        if (inspectionLevel() == 1)
+            processPool = protect(inspectedPage())->configuration().processPool();
+    }
+    pageConfiguration->setProcessPool(processPool.ptr());
     pageConfiguration->setPreferences(preferences.ptr());
     pageConfiguration->setPageGroup(pageGroup.ptr());
     pageConfiguration->setWebsiteDataStore(websiteDataStore.ptr());
