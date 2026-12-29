@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG white-space presentation attribute: values and parsing</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<meta name="assert" content="The white-space presentation attribute applies to any element in the SVG namespace and its value is parsed as a value of the white-space property.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><rect id="rect-pre" width="20" height="20" white-space="pre"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="text-pre" x="4" y="24" font-family="monospace" font-size="20" white-space="pre">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="text-pre-wrap" x="4" y="24" font-family="monospace" font-size="20" white-space="pre-wrap">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="text-pre-line" x="4" y="24" font-family="monospace" font-size="20" white-space="pre-line">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="text-nowrap" x="4" y="24" font-family="monospace" font-size="20" white-space="nowrap">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="text-normal" x="4" y="24" font-family="monospace" font-size="20" white-space="normal">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><linearGradient id="lineargradient-pre" white-space="pre"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><rect id="rect-invalid" width="20" height="20" white-space="bogus"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="text-uppercase" x="4" y="24" font-family="monospace" font-size="20" white-space="PRE">a b</text></svg>
+<script>
+function checkComputed(id, property, expected, description) {
+  test(() => {
+    assert_equals(getComputedStyle(document.getElementById(id))[property], expected);
+  }, description);
+}
+
+checkComputed("rect-pre", "whiteSpace", "pre", 'white-space="pre" on rect computes to pre');
+checkComputed("text-pre", "whiteSpace", "pre", 'white-space="pre" on text computes to pre');
+checkComputed("text-pre-wrap", "whiteSpace", "pre-wrap", 'white-space="pre-wrap" on text computes to pre-wrap');
+checkComputed("text-pre-line", "whiteSpace", "pre-line", 'white-space="pre-line" on text computes to pre-line');
+checkComputed("text-nowrap", "whiteSpace", "nowrap", 'white-space="nowrap" on text computes to nowrap');
+checkComputed("text-normal", "whiteSpace", "normal", 'white-space="normal" on text computes to normal');
+checkComputed("lineargradient-pre", "whiteSpace", "pre", 'white-space="pre" on linearGradient computes to pre');
+checkComputed("rect-invalid", "whiteSpace", "normal", 'invalid white-space value on rect is ignored');
+checkComputed("text-uppercase", "whiteSpace", "pre", 'white-space="PRE" on text computes to pre');
+checkComputed("rect-pre", "whiteSpaceCollapse", "preserve", 'white-space="pre" on rect sets white-space-collapse to preserve');
+checkComputed("rect-pre", "textWrapMode", "nowrap", 'white-space="pre" on rect sets text-wrap-mode to nowrap');
+</script>

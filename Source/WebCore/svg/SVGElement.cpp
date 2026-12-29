@@ -1055,6 +1055,8 @@ CSSPropertyID SVGElement::cssPropertyIdForSVGAttributeName(const QualifiedName& 
         return CSSPropertyID::VectorEffect;
     case AttributeNames::visibilityAttr:
         return CSSPropertyID::Visibility;
+    case AttributeNames::white_spaceAttr:
+        return CSSPropertyID::WhiteSpace;
     case AttributeNames::widthAttr:
         return supportsWidthHeight() ? CSSPropertyID::Width : CSSPropertyID::Invalid;
     case AttributeNames::word_spacingAttr:

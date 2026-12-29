@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG white-space presentation attribute: interaction with xml:space</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#UAStyleSheet">
+<meta name="assert" content="A valid white-space presentation attribute overrides xml:space in either attribute order. An invalid or removed white-space attribute leaves xml:space in effect.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="invalid" x="4" y="24" font-family="monospace" font-size="20" xml:space="preserve" white-space="bogus">a b</text><text id="invalid-reference" x="4" y="24" font-family="monospace" font-size="20" xml:space="preserve">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="removed" x="4" y="24" font-family="monospace" font-size="20" xml:space="preserve" white-space="normal">a b</text><text id="removed-reference" x="4" y="24" font-family="monospace" font-size="20" xml:space="preserve">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="xml-space-default-first" x="4" y="24" font-family="monospace" font-size="20" xml:space="default" white-space="pre-wrap">a b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="white-space-first" x="4" y="24" font-family="monospace" font-size="20" white-space="pre-wrap" xml:space="default">a b</text></svg>
+<script>
+const whiteSpace = id => getComputedStyle(document.getElementById(id)).whiteSpace;
+
+test(() => {
+  assert_equals(whiteSpace("invalid"), whiteSpace("invalid-reference"));
+}, 'invalid white-space attribute leaves xml:space="preserve" in effect');
+
+test(() => {
+  const el = document.getElementById("removed");
+  getComputedStyle(el).whiteSpace;
+  el.removeAttribute("white-space");
+  assert_equals(whiteSpace("removed"), whiteSpace("removed-reference"));
+}, 'xml:space="preserve" applies again once the white-space attribute is removed');
+
+test(() => {
+  assert_equals(whiteSpace("xml-space-default-first"), "pre-wrap");
+}, 'white-space presentation attribute overrides xml:space="default" written before it');
+
+test(() => {
+  assert_equals(whiteSpace("white-space-first"), "pre-wrap");
+}, 'white-space presentation attribute overrides xml:space="default" written after it');
+</script>

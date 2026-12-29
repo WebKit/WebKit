@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG white-space presentation attribute: preserved spaces in text layout</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#WhiteSpace">
+<meta name="assert" content='white-space="pre" on a text element keeps a run of spaces in layout, the same as white-space: pre set in CSS.'>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="attribute" x="4" y="24" font-family="monospace" font-size="20" white-space="pre">a     b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="pre-reference" x="4" y="24" font-family="monospace" font-size="20" style="white-space: pre">a     b</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="36"><text id="collapsed-reference" x="4" y="24" font-family="monospace" font-size="20">a     b</text></svg>
+<script>
+test(() => {
+  const width = id => document.getElementById(id).getComputedTextLength();
+  assert_greater_than(width("pre-reference"), width("collapsed-reference") + 0.5, "precondition: white-space: pre keeps the spaces");
+  assert_approx_equals(width("attribute"), width("pre-reference"), 0.5);
+}, 'white-space="pre" keeps the spaces in a text element');
+</script>

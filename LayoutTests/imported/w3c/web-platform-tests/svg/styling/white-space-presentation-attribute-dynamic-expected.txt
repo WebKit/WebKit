@@ -1,0 +1,6 @@
+a b
+
+
+PASS white-space attribute added by script applies
+PASS white-space attribute removed by script stops applying
+

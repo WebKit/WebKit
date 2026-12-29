@@ -40,6 +40,7 @@
 #include "SVGPropertyOwnerRegistry.h"
 #include "SVGRect.h"
 #include "SVGTextQuery.h"
+#include "StylePropertiesInlines.h"
 #include "XMLNames.h"
 #include <wtf/MathExtras.h>
 #include <wtf/NeverDestroyed.h>
@@ -170,6 +171,10 @@ bool SVGTextContentElement::hasPresentationalHintsForAttribute(const QualifiedNa
 void SVGTextContentElement::collectPresentationalHintsForAttribute(const QualifiedName& name, const AtomString& value, MutableStyleProperties& style)
 {
     if (name.matches(XMLNames::spaceAttr)) {
+        // SVG 2 puts xml:space in the UA style sheet, below the white-space presentation attribute.
+        // Keep a white-space attribute collected earlier; one collected later overwrites these values.
+        if (style.hasProperty(CSSPropertyID::WhiteSpaceCollapse))
+            return;
         if (value == "preserve"_s)
             addPropertyToPresentationalHintStyle(style, CSSPropertyID::WhiteSpaceCollapse, CSSValueID::Preserve);
         else

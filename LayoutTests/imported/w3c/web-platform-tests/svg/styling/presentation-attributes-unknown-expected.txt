@@ -55,7 +55,7 @@ PASS transform-origin presentation attribute supported on an unknown SVG element
 PASS unicode-bidi presentation attribute supported on an unknown SVG element
 PASS vector-effect presentation attribute supported on an unknown SVG element
 PASS visibility presentation attribute supported on an unknown SVG element
-FAIL white-space presentation attribute supported on an unknown SVG element assert_true: Presentation attribute white-space="pre" should be supported on unknown element expected true got false
+PASS white-space presentation attribute supported on an unknown SVG element
 PASS word-spacing presentation attribute supported on an unknown SVG element
 PASS writing-mode presentation attribute supported on an unknown SVG element
 

@@ -1,0 +1,14 @@
+a b
+a b
+
+a b
+a b
+
+a b
+ a b
+
+PASS invalid white-space attribute leaves xml:space="preserve" in effect
+PASS xml:space="preserve" applies again once the white-space attribute is removed
+PASS white-space presentation attribute overrides xml:space="default" written before it
+PASS white-space presentation attribute overrides xml:space="default" written after it
+
