@@ -369,7 +369,7 @@ FontPaletteValues CSSFontSelector::lookupFontPaletteValues(const AtomString& fam
     return FontPaletteValues { WTF::move(customPalettes) };
 }
 
-FontFeatureSettings CSSFontSelector::lookupAlternatesFeatures(const AtomString& familyName, const FontVariantAlternates& alternates) const
+FontFeatureSettings CSSFontSelector::lookupAlternatesFeatures(const AtomString& familyName, const Style::FontVariantAlternates& alternates) const
 {
     if (alternates.isNormal())
         return { };

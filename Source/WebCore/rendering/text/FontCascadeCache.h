@@ -63,7 +63,7 @@ struct FontCascadeCacheKey {
     FontSynthesisLonghandValue fontSynthesisSmallCaps { FontSynthesisLonghandValue::Auto };
     FontVariantEmoji variantEmoji { FontVariantEmoji::Normal };
     FontVariantCaps variantCaps { FontVariantCaps::Normal };
-    FontVariantAlternates variantAlternates { FontVariantAlternates::Normal() };
+    Style::FontVariantAlternates variantAlternates { CSS::Keyword::Normal { } };
     bool hasFontVariantOrFeatureSettings { false };
 
     friend bool operator==(const FontCascadeCacheKey&, const FontCascadeCacheKey&) = default;

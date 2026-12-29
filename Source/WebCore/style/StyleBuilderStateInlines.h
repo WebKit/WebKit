@@ -320,12 +320,12 @@ inline void BuilderState::setFontDescriptionWidth(FontWidth width)
 
 inline void BuilderState::setFontDescriptionVariantAlternates(FontVariantAlternates&& variantAlternates)
 {
-    if (m_style->fontDescription().variantAlternates() == variantAlternates.platform())
+    if (m_style->fontDescription().variantAlternates() == variantAlternates)
         return;
 
     m_fontDirty = true;
     auto& fontCascade = m_style->mutableFontCascadeWithoutUpdate();
-    fontCascade.mutableFontDescription().setVariantAlternates(variantAlternates.takePlatform());
+    fontCascade.mutableFontDescription().setVariantAlternates(WTF::move(variantAlternates));
     fontCascade.updateRequiresShaping();
 }
 

@@ -32,7 +32,9 @@
 
 namespace WebCore {
 
-class FontVariantAlternates;
+namespace Style {
+struct FontVariantAlternates;
+}
 
 using FontFeatureValuesTag = std::pair<String, Vector<unsigned>>;
 
@@ -117,7 +119,7 @@ public:
     void updateOrInsert(const FontFeatureValues&);
     void updateOrInsertForType(FontFeatureValuesType, const Vector<FontFeatureValuesTag>&);
 
-    FontFeatureSettings featuresForAlternates(const FontVariantAlternates&) const;
+    FontFeatureSettings featuresForAlternates(const Style::FontVariantAlternates&) const;
 
 private:
     FontFeatureValues() = default;

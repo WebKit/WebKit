@@ -26,6 +26,7 @@
 
 #include <WebCore/CSSValueKeywords.h>
 #include <WebCore/FontDescription.h>
+#include <WebCore/StyleFontVariantAlternates.h>
 #include <WebCore/StyleFontVariantEastAsian.h>
 #include <WebCore/StyleFontVariantLigatures.h>
 #include <WebCore/StyleFontVariantNumeric.h>
@@ -97,7 +98,7 @@ public:
     AllowUserInstalledFonts shouldAllowUserInstalledFonts() const { return static_cast<AllowUserInstalledFonts>(m_shouldAllowUserInstalledFonts); }
     FontVariantPosition variantPosition() const { return static_cast<FontVariantPosition>(m_variantPosition); }
     FontVariantCaps variantCaps() const { return static_cast<FontVariantCaps>(m_variantCaps); }
-    const FontVariantAlternates& variantAlternates() const LIFETIME_BOUND { return m_variantAlternates; }
+    const Style::FontVariantAlternates& variantAlternates() const LIFETIME_BOUND { return m_variantAlternates; }
     FontVariantEmoji variantEmoji() const { return static_cast<FontVariantEmoji>(m_variantEmoji); }
     Style::FontVariantLigatures variantLigatures() const { return m_variantLigatures; }
     Style::FontVariantNumeric variantNumeric() const { return m_variantNumeric; }
@@ -158,8 +159,8 @@ public:
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts policy) { m_shouldAllowUserInstalledFonts = std::to_underlying(policy); }
     void setVariantPosition(FontVariantPosition variant) { m_variantPosition = std::to_underlying(variant); }
     void setVariantCaps(FontVariantCaps variant) { m_variantCaps = std::to_underlying(variant); }
-    void setVariantAlternates(const FontVariantAlternates& variant) { m_variantAlternates = variant; }
-    void setVariantAlternates(FontVariantAlternates&& variant) { m_variantAlternates = WTF::move(variant); }
+    void setVariantAlternates(const Style::FontVariantAlternates& variant) { m_variantAlternates = variant; }
+    void setVariantAlternates(Style::FontVariantAlternates&& variant) { m_variantAlternates = WTF::move(variant); }
     void setVariantEmoji(FontVariantEmoji variant) { m_variantEmoji = std::to_underlying(variant); }
     void setVariantLigatures(Style::FontVariantLigatures variant) { m_variantLigatures = variant; }
     void setVariantNumeric(Style::FontVariantNumeric variant) { m_variantNumeric = variant; }
@@ -213,7 +214,7 @@ private:
     AtomString m_usedLocale;
     FontFeatureSettings m_featureSettings;
     FontVariationSettings m_variationSettings;
-    FontVariantAlternates m_variantAlternates;
+    Style::FontVariantAlternates m_variantAlternates;
     FontPalette m_fontPalette;
     FontSizeAdjust m_sizeAdjust;
     FontSelectionRequest m_fontSelectionRequest;

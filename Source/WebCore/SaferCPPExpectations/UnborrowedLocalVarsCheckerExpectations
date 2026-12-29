@@ -356,7 +356,6 @@ style/StyleSubstitutionResolver.cpp
 style/StyleTreeResolver.cpp
 style/calc/StyleCalculationTree+Traversal.h
 style/values/color/StyleDynamicRangeLimitMix.cpp
-style/values/fonts/StyleFontVariantAlternates.cpp
 style/values/grid/StyleGridTemplateList.cpp
 style/values/images/StyleMeshGradient.cpp
 style/values/images/kinds/StyleGeneratedImageCache.h

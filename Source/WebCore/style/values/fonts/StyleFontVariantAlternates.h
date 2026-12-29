@@ -25,54 +25,88 @@
 
 #pragma once
 
+#include <WebCore/StyleCustomIdent.h>
 #include <WebCore/StyleValueTypes.h>
-#include <WebCore/TextFlags.h>
+#include <wtf/Markable.h>
+
+namespace WebCore::Style {
+
+struct FontVariantAlternatesValues {
+    Markable<FunctionNotation<CSSValueID::Stylistic, CustomIdent>> stylistic { };
+    std::optional<CSS::Keyword::HistoricalForms> historicalForms { };
+    Markable<FunctionNotation<CSSValueID::Styleset, CommaSeparatedFixedVector<CustomIdent>>> styleset { };
+    Markable<FunctionNotation<CSSValueID::CharacterVariant, CommaSeparatedFixedVector<CustomIdent>>> characterVariant { };
+    Markable<FunctionNotation<CSSValueID::Swash, CustomIdent>> swash { };
+    Markable<FunctionNotation<CSSValueID::Ornaments, CustomIdent>> ornaments { };
+    Markable<FunctionNotation<CSSValueID::Annotation, CustomIdent>> annotation { };
+
+    bool isEmpty() const
+    {
+        return !stylistic
+            && !historicalForms
+            && !styleset
+            && !characterVariant
+            && !swash
+            && !ornaments
+            && !annotation;
+    }
+
+    bool operator==(const FontVariantAlternatesValues&) const = default;
+};
+
+template<size_t I> const auto& get(const FontVariantAlternatesValues& values LIFETIME_BOUND)
+{
+    if constexpr (!I)
+        return values.stylistic;
+    else if constexpr (I == 1)
+        return values.historicalForms;
+    else if constexpr (I == 2)
+        return values.styleset;
+    else if constexpr (I == 3)
+        return values.characterVariant;
+    else if constexpr (I == 4)
+        return values.swash;
+    else if constexpr (I == 5)
+        return values.ornaments;
+    else if constexpr (I == 6)
+        return values.annotation;
+}
+
+} // namespace WebCore::Style
+
+namespace WTF {
+
+template<>
+struct MarkableTraits<WebCore::Style::FontVariantAlternatesValues> {
+    static bool isEmptyValue(const WebCore::Style::FontVariantAlternatesValues& value) { return value.isEmpty(); }
+    static WebCore::Style::FontVariantAlternatesValues emptyValue() { return { }; }
+};
+
+} // namespace WTF
 
 namespace WebCore::Style {
 
 // <'font-variant-alternates'> = normal | [ stylistic(<feature-value-name>) || historical-forms || styleset(<feature-value-name>#) || character-variant(<feature-value-name>#) || swash(<feature-value-name>) || ornaments(<feature-value-name>) || annotation(<feature-value-name>) ]
 // https://drafts.csswg.org/css-fonts-4/#propdef-font-variant-alternates
-struct FontVariantAlternates {
-    using Platform = WebCore::FontVariantAlternates;
+struct FontVariantAlternates : ValueOrKeyword<FontVariantAlternatesValues, CSS::Keyword::Normal> {
+    using Base::Base;
 
-    FontVariantAlternates(CSS::Keyword::Normal)
-        : m_platform { Platform::Normal() }
+    FontVariantAlternates(CSS::Keyword::HistoricalForms keyword)
+        : Base { FontVariantAlternatesValues { .historicalForms = keyword } }
     {
     }
 
-    FontVariantAlternates(CSS::Keyword::HistoricalForms)
-        : m_platform { Platform::Normal() }
-    {
-        m_platform.valuesRef().historicalForms = true;
-    }
-
-    FontVariantAlternates(Platform value)
-        : m_platform { value }
-    {
-    }
-
-    const Platform& platform() const LIFETIME_BOUND { return m_platform; }
-    Platform takePlatform() { return WTF::move(m_platform); }
-
-    bool isNormal() const { return m_platform.isNormal(); }
-
-    bool operator==(const FontVariantAlternates&) const = default;
-
-private:
-    Platform m_platform;
+    bool isNormal() const { return isKeyword(); }
+    const FontVariantAlternatesValues& values() const LIFETIME_BOUND { return *m_value; }
 };
+
+void add(Hasher&, const FontVariantAlternates&);
 
 // MARK: - Conversion
 
 template<> struct CSSValueConversion<FontVariantAlternates> { auto operator()(BuilderState&, const CSSValue&) -> FontVariantAlternates; };
-template<> struct CSSValueCreation<FontVariantAlternates> { Ref<CSSValue> operator()(CSSValuePool&, const Style::ComputedStyle&, const FontVariantAlternates&); };
-
-// MARK: - Serialization
-
-template<> struct Serialize<FontVariantAlternates> { void operator()(StringBuilder&, const CSS::SerializationContext&, const Style::ComputedStyle&, const FontVariantAlternates&); };
-
-// MARK: - Logging
-
-TextStream& operator<<(TextStream&, const FontVariantAlternates&);
 
 } // namespace WebCore::Style
+
+DEFINE_SPACE_SEPARATED_TUPLE_LIKE_CONFORMANCE(WebCore::Style::FontVariantAlternatesValues, 7)
+DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::FontVariantAlternates)

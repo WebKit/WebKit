@@ -27,7 +27,6 @@
 #include "TextFlags.h"
 
 #include "TextSpacing.h"
-#include <wtf/Borrow.h>
 #include <wtf/text/TextStream.h>
 
 namespace WebCore {
@@ -89,50 +88,6 @@ WTF::TextStream& operator<<(TextStream& ts, FontOpticalSizing opticalSizing)
     case FontOpticalSizing::None: ts << "none"_s; break;
     }
     return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, const FontVariantAlternates& alternates)
-{
-    if (alternates.isNormal())
-        ts << "normal"_s;
-    else {
-        auto values = alternates.values();
-        StringBuilder builder;
-        auto append = [&builder]<typename ...Ts>(Ts&& ...args) {
-            // Separate elements with a space.
-            builder.append(builder.isEmpty() ? ""_s: " "_s, std::forward<Ts>(args)...);
-        };
-        // FIXME: These strings needs to be escaped.
-        if (!values.stylistic.isNull())
-            append("stylistic("_s, values.stylistic, ')');
-        if (values.historicalForms)
-            append("historical-forms"_s);
-        if (!values.styleset.isEmpty())
-            append("styleset("_s, interleave(borrow(values.styleset), ", "_s), ')');
-        if (!values.characterVariant.isEmpty())
-            append("character-variant("_s, interleave(borrow(values.characterVariant), ", "_s), ')');
-        if (!values.swash.isNull())
-            append("swash("_s, values.swash, ')');
-        if (!values.ornaments.isNull())
-            append("ornaments("_s, values.ornaments, ')');
-        if (!values.annotation.isNull())
-            append("annotation("_s, values.annotation, ')');
-        
-        ts << builder.toString();
-    }
-    return ts;
-}
-
-void add(Hasher& hasher, const FontVariantAlternatesValues& key)
-{
-    add(hasher, key.historicalForms, key.stylistic, key.styleset, key.characterVariant, key.swash, key.ornaments, key.annotation);
-}
-
-void add(Hasher& hasher, const FontVariantAlternates& key)
-{
-    add(hasher, !!key.m_values);
-    if (!key.isNormal())
-        add(hasher, key.values());
 }
 
 WTF::TextStream& operator<<(WTF::TextStream& ts, FontSynthesisLonghandValue value)

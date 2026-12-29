@@ -26,7 +26,7 @@
 #include "config.h"
 #include "FontFeatureValues.h"
 
-#include "TextFlags.h"
+#include "StyleFontVariantAlternates.h"
 #include <wtf/Borrow.h>
 #include <wtf/text/TextStream.h>
 
@@ -78,25 +78,25 @@ void FontFeatureValues::updateOrInsertForType(FontFeatureValuesType type, const 
 
 }
 
-FontFeatureSettings FontFeatureValues::featuresForAlternates(const FontVariantAlternates& alternates) const
+FontFeatureSettings FontFeatureValues::featuresForAlternates(const Style::FontVariantAlternates& alternates) const
 {
     FontFeatureSettings features;
     if (alternates.isNormal())
         return features;
 
-    auto lookupTags = [](const auto& name, const auto& tags) -> std::span<const unsigned> {
-        if (name.isNull())
-            return { };
-
-        auto found = tags.find(name);
+    auto lookupTags = [](const Style::CustomIdent& name, const auto& tags) -> std::span<const unsigned> {
+        auto found = tags.find(name.value);
         if (found == tags.end())
             return { };
 
         return found->value.span();
     };
 
-    auto addFeatureTagWithValue = [&](const auto& name, const auto& tags, const FontTag& codename) {
-        for (unsigned value : lookupTags(name, tags)) {
+    auto addFeatureTagWithValue = [&](const auto& function, const auto& tags, const FontTag& codename) {
+        if (!function)
+            return;
+
+        for (unsigned value : lookupTags(function->parameters, tags)) {
             if (value < 1 || value > 99)
                 continue;
 
@@ -112,8 +112,11 @@ FontFeatureSettings FontFeatureValues::featuresForAlternates(const FontVariantAl
     };
 
     // For styleset and character-variant, the tag name itself is the actual conveyor of information.
-    auto addFeatureTags = [&](const auto& names, const auto& tags, std::array<char, 2> codename) {
-        for (const auto& name : borrow(names)) {
+    auto addFeatureTags = [&](const auto& function, const auto& tags, std::array<char, 2> codename) {
+        if (!function)
+            return;
+
+        for (const auto& name : function->parameters) {
             for (unsigned value : lookupTags(name, tags)) {
                 if (value < 1 || value > 99)
                     continue;

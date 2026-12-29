@@ -46,7 +46,7 @@ struct SameSizeAsFontCascadeDescription {
     AtomString string2;
     Vector<void*> vector;
     Vector<void*> vector2;
-    FontVariantAlternates alternates;
+    Style::FontVariantAlternates alternates;
     FontPalette palette;
     FontSizeAdjust sizeAdjust;
     FontSelectionRequest fontSelectionRequest;
@@ -63,7 +63,7 @@ static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDesc
 
 FontCascadeDescription::FontCascadeDescription()
     : m_families(RefCountedFixedVector<FontFamily>::create(1))
-    , m_variantAlternates(FontVariantAlternates::Normal())
+    , m_variantAlternates(CSS::Keyword::Normal { })
     , m_fontPalette(FontPalette::Keyword::Normal)
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
     , m_variantPosition(std::to_underlying(FontVariantPosition::Normal))

@@ -34,6 +34,7 @@
 #include <utility>
 #include <wtf/EnumSet.h>
 #include <wtf/FixedVector.h>
+#include <wtf/Hasher.h>
 #include <wtf/Markable.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/RefCountedFixedVector.h>
@@ -205,6 +206,11 @@ template<typename... Ts> inline constexpr auto TreatAsVariantLike<Variant<Ts...>
 template<CSSValueID C> TextStream& operator<<(TextStream& ts, const Constant<C>&)
 {
     return ts << nameLiteral(C);
+}
+
+template<CSSValueID C> void add(Hasher& hasher, const Constant<C>&)
+{
+    add(hasher, C);
 }
 
 // MARK: - Standard Aggregates
@@ -2328,6 +2334,25 @@ public:
 } // namespace std
 
 namespace WTF {
+
+template<WebCore::CSSValueID C, typename T>
+    requires MarkableTraitsFor<MarkableTraits<T>, T>
+struct MarkableTraits<WebCore::FunctionNotation<C, T>> {
+    static bool isEmptyValue(const WebCore::FunctionNotation<C, T>& value) { return MarkableTraits<T>::isEmptyValue(value.parameters); }
+    static WebCore::FunctionNotation<C, T> emptyValue() { return { MarkableTraits<T>::emptyValue() }; }
+};
+
+template<typename T>
+struct MarkableTraits<WebCore::SpaceSeparatedFixedVector<T>> {
+    static bool isEmptyValue(const WebCore::SpaceSeparatedFixedVector<T>& value) { return value.isEmpty(); }
+    static WebCore::SpaceSeparatedFixedVector<T> emptyValue() { return { }; }
+};
+
+template<typename T>
+struct MarkableTraits<WebCore::CommaSeparatedFixedVector<T>> {
+    static bool isEmptyValue(const WebCore::CommaSeparatedFixedVector<T>& value) { return value.isEmpty(); }
+    static WebCore::CommaSeparatedFixedVector<T> emptyValue() { return { }; }
+};
 
 template<typename T>
 struct supports_text_stream_insertion<WebCore::SpaceSeparatedEnumSet<T>> : supports_text_stream_insertion<T> { };

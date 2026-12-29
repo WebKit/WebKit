@@ -32,7 +32,6 @@
 #include "CSSValueList.h"
 #include "StyleBuilderChecking.h"
 #include "StyleValueTypes+CSSValueConversion.h"
-#include <wtf/Borrow.h>
 
 namespace WebCore::Style {
 
@@ -40,7 +39,7 @@ namespace WebCore::Style {
 
 auto CSSValueConversion<FontVariantAlternates>::operator()(BuilderState& state, const CSSValue& value) -> FontVariantAlternates
 {
-    auto processSingleItemFunction = [&](const CSSFunctionValue& function, WTF::String& parameterToSet) -> bool {
+    auto processSingleItemFunction = [&]<CSSValueID C>(const CSSFunctionValue& function, Markable<FunctionNotation<C, CustomIdent>>& functionToSet) -> bool {
         if (function.size() != 1) {
             state.setCurrentPropertyInvalidAtComputedValueTime();
             return false;
@@ -48,21 +47,23 @@ auto CSSValueConversion<FontVariantAlternates>::operator()(BuilderState& state, 
         auto customIdent = toStyleFromCSSValue<CustomIdent>(state, protect(function[0]));
         if (customIdent.value.isNull())
             return false;
-        parameterToSet = customIdent.value;
+        functionToSet = FunctionNotation<C, CustomIdent> { WTF::move(customIdent) };
         return true;
     };
 
-    auto processListFunction = [&](const CSSFunctionValue& function, Vector<WTF::String>& parameterToSet) -> bool {
+    auto processListFunction = [&]<CSSValueID C>(const CSSFunctionValue& function, Markable<FunctionNotation<C, CommaSeparatedFixedVector<CustomIdent>>>& functionToSet) -> bool {
         if (!function.size()) {
             state.setCurrentPropertyInvalidAtComputedValueTime();
             return false;
         }
-        for (Ref argument : function) {
-            auto customIdent = toStyleFromCSSValue<CustomIdent>(state, argument);
-            if (customIdent.value.isNull())
-                return false;
-            parameterToSet.append(customIdent.value);
-        }
+        auto customIdents = function.size() == 1
+            ? toStyleFromCSSValue<CommaSeparatedFixedVector<CustomIdent>>(state, protect(function[0]))
+            : CommaSeparatedFixedVector<CustomIdent>::map(function, [&](const CSSValue& argument) {
+                return toStyleFromCSSValue<CustomIdent>(state, argument);
+            });
+        if (customIdents.containsIf([](const auto& customIdent) { return customIdent.value.isNull(); }))
+            return false;
+        functionToSet = FunctionNotation<C, CommaSeparatedFixedVector<CustomIdent>> { WTF::move(customIdents) };
         return true;
     };
 
@@ -82,13 +83,13 @@ auto CSSValueConversion<FontVariantAlternates>::operator()(BuilderState& state, 
     if (!list)
         return CSS::Keyword::Normal { };
 
-    auto result = FontVariantAlternates::Platform::Normal();
+    FontVariantAlternatesValues result;
 
     for (Ref item : *list) {
         if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(item)) {
             switch (keywordValue->valueID()) {
             case CSSValueID::HistoricalForms:
-                result.valuesRef().historicalForms = true;
+                result.historicalForms = CSS::Keyword::HistoricalForms { };
                 break;
             default:
                 state.setCurrentPropertyInvalidAtComputedValueTime();
@@ -97,27 +98,27 @@ auto CSSValueConversion<FontVariantAlternates>::operator()(BuilderState& state, 
         } else if (RefPtr function = dynamicDowncast<CSSFunctionValue>(item)) {
             switch (function->name()) {
             case CSSValueID::Swash:
-                if (!processSingleItemFunction(*function, result.valuesRef().swash))
+                if (!processSingleItemFunction(*function, result.swash))
                     return CSS::Keyword::Normal { };
                 break;
             case CSSValueID::Stylistic:
-                if (!processSingleItemFunction(*function, result.valuesRef().stylistic))
+                if (!processSingleItemFunction(*function, result.stylistic))
                     return CSS::Keyword::Normal { };
                 break;
             case CSSValueID::Styleset:
-                if (!processListFunction(*function, result.valuesRef().styleset))
+                if (!processListFunction(*function, result.styleset))
                     return CSS::Keyword::Normal { };
                 break;
             case CSSValueID::CharacterVariant:
-                if (!processListFunction(*function, result.valuesRef().characterVariant))
+                if (!processListFunction(*function, result.characterVariant))
                     return CSS::Keyword::Normal { };
                 break;
             case CSSValueID::Ornaments:
-                if (!processSingleItemFunction(*function, result.valuesRef().ornaments))
+                if (!processSingleItemFunction(*function, result.ornaments))
                     return CSS::Keyword::Normal { };
                 break;
             case CSSValueID::Annotation:
-                if (!processSingleItemFunction(*function, result.valuesRef().annotation))
+                if (!processSingleItemFunction(*function, result.annotation))
                     return CSS::Keyword::Normal { };
                 break;
             default:
@@ -130,106 +131,16 @@ auto CSSValueConversion<FontVariantAlternates>::operator()(BuilderState& state, 
         }
     }
 
-    return result;
+    return FontVariantAlternates { WTF::move(result) };
 }
 
-Ref<CSSValue> CSSValueCreation<FontVariantAlternates>::operator()(CSSValuePool& pool, const Style::ComputedStyle& style, const FontVariantAlternates& alternates)
+// MARK: - Hashing
+
+void add(Hasher& hasher, const FontVariantAlternates& alternates)
 {
-    if (alternates.isNormal())
-        return createCSSValue(pool, style, CSS::Keyword::Normal { });
-
-    CSSValueListBuilder valueList;
-
-    auto appendKeyword = [&](auto name, const auto& value) {
-        if (value)
-            valueList.append(createCSSValue(pool, style, name));
-    };
-    auto appendSingleItemFunction = [&](auto name, const auto& value) {
-        if (!value.isNull())
-            valueList.append(CSSFunctionValue::create(name.value, createCSSValue(pool, style, CustomIdent { AtomString { value } })));
-    };
-    auto appendListFunction = [&](auto name, const auto& value) {
-        if (!value.isEmpty()) {
-            CSSValueListBuilder functionArguments;
-            for (auto& argument : value)
-                functionArguments.append(createCSSValue(pool, style, CustomIdent { AtomString { argument } }));
-            valueList.append(CSSFunctionValue::create(name.value, WTF::move(functionArguments)));
-        }
-    };
-
-    appendSingleItemFunction(CSS::Keyword::Stylistic { }, alternates.platform().values().stylistic);
-    appendKeyword(CSS::Keyword::HistoricalForms { }, alternates.platform().values().historicalForms);
-    appendListFunction(CSS::Keyword::Styleset { }, alternates.platform().values().styleset);
-    appendListFunction(CSS::Keyword::CharacterVariant { }, alternates.platform().values().characterVariant);
-    appendSingleItemFunction(CSS::Keyword::Swash { }, alternates.platform().values().swash);
-    appendSingleItemFunction(CSS::Keyword::Ornaments { }, alternates.platform().values().ornaments);
-    appendSingleItemFunction(CSS::Keyword::Annotation { }, alternates.platform().values().annotation);
-
-    if (valueList.size() == 1)
-        return WTF::move(valueList[0]);
-    return CSSValueList::createSpaceSeparated(WTF::move(valueList));
-}
-
-void Serialize<FontVariantAlternates>::operator()(StringBuilder& builder, const CSS::SerializationContext& context, const Style::ComputedStyle& style, const FontVariantAlternates& alternates)
-{
-    if (alternates.isNormal()) {
-        serializationForCSS(builder, context, style, CSS::Keyword::Normal { });
-        return;
-    }
-
-    bool needsSpace = false;
-
-    auto appendKeyword = [&](auto name, const auto& value) {
-        if (value) {
-            if (needsSpace)
-                builder.append(' ');
-            serializationForCSS(builder, context, style, name);
-            needsSpace = true;
-        }
-    };
-    auto appendSingleItemFunction = [&](auto name, const auto& value) {
-        if (!value.isNull()) {
-            if (needsSpace)
-                builder.append(' ');
-
-            serializationForCSS(builder, context, style, name);
-            builder.append('(');
-            serializationForCSS(builder, context, style, CustomIdent { AtomString { value } });
-            builder.append(')');
-
-            needsSpace = true;
-        }
-    };
-    auto appendListFunction = [&](auto name, const auto& value) {
-        if (!value.isEmpty()) {
-            if (needsSpace)
-                builder.append(' ');
-
-            serializationForCSS(builder, context, style, name);
-            builder.append('(');
-            builder.append(interleave(borrow(value), [&](auto& builder, const auto& argument) {
-                serializationForCSS(builder, context, style, CustomIdent { AtomString { argument } });
-            }, ", "_s));
-            builder.append(')');
-
-            needsSpace = true;
-        }
-    };
-
-    appendSingleItemFunction(CSS::Keyword::Stylistic { }, alternates.platform().values().stylistic);
-    appendKeyword(CSS::Keyword::HistoricalForms { }, alternates.platform().values().historicalForms);
-    appendListFunction(CSS::Keyword::Styleset { }, alternates.platform().values().styleset);
-    appendListFunction(CSS::Keyword::CharacterVariant { }, alternates.platform().values().characterVariant);
-    appendSingleItemFunction(CSS::Keyword::Swash { }, alternates.platform().values().swash);
-    appendSingleItemFunction(CSS::Keyword::Ornaments { }, alternates.platform().values().ornaments);
-    appendSingleItemFunction(CSS::Keyword::Annotation { }, alternates.platform().values().annotation);
-}
-
-// MARK: - Logging
-
-TextStream& operator<<(TextStream& ts, const FontVariantAlternates& alternates)
-{
-    return ts << alternates.platform();
+    add(hasher, !alternates.isNormal());
+    if (!alternates.isNormal())
+        add(hasher, alternates.values());
 }
 
 } // namespace WebCore::Style

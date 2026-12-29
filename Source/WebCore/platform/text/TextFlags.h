@@ -26,7 +26,6 @@
 #pragma once
 
 #include <WebCore/FontTaggedSettings.h>
-#include <wtf/Markable.h>
 #include <wtf/text/WTFString.h>
 
 namespace WTF {
@@ -149,96 +148,6 @@ enum class FontVariantCaps : uint8_t {
 };
 
 WTF::TextStream& operator<<(WTF::TextStream&, FontVariantCaps);
-
-struct FontVariantAlternatesValues {
-    String stylistic;
-    Vector<String> styleset;
-    Vector<String> characterVariant;
-    String swash;
-    String ornaments;
-    String annotation;
-    bool historicalForms = false;
-
-    friend void add(Hasher&, const FontVariantAlternatesValues&);
-
-    bool operator==(const FontVariantAlternatesValues&) const = default;
-
-private:
-    friend struct MarkableTraits<FontVariantAlternatesValues>;
-
-    bool m_isEmpty { false };
-};
-
-NODELETE void add(Hasher&, const FontVariantAlternatesValues&);
-
-} // namespace WebCore
-
-namespace WTF {
-
-template<>
-struct MarkableTraits<WebCore::FontVariantAlternatesValues> {
-    static bool isEmptyValue(const WebCore::FontVariantAlternatesValues& value)
-    {
-        return value.m_isEmpty;
-    }
-
-    static WebCore::FontVariantAlternatesValues emptyValue()
-    {
-        WebCore::FontVariantAlternatesValues emptyValue;
-        emptyValue.m_isEmpty = true;
-        return emptyValue;
-    }
-};
-
-} // namespace WTF
-
-namespace WebCore {
-
-class FontVariantAlternates {
-    using Values = FontVariantAlternatesValues;
-
-public:
-    friend bool operator==(const FontVariantAlternates&, const FontVariantAlternates&) = default;
-
-    bool isNormal() const
-    {
-        return !m_values;
-    }
-
-    const Values& values() const LIFETIME_BOUND
-    {
-        ASSERT(!isNormal());
-        return *m_values;
-    }
-
-    Values& valuesRef() LIFETIME_BOUND
-    {
-        if (isNormal())
-            setValues();
-
-        return *m_values;
-    }
-
-    void setValues()
-    {
-        m_values = Values { };
-    }
-
-    static FontVariantAlternates Normal()
-    {
-        return { };
-    }
-
-    friend void add(Hasher&, const FontVariantAlternates&);
-
-private:
-    Markable<Values> m_values;
-    FontVariantAlternates() = default;
-};
-
-NODELETE void add(Hasher&, const FontVariantAlternates&);
-
-WTF::TextStream& operator<<(WTF::TextStream&, const FontVariantAlternates&);
 
 enum class FontVariantEmoji : uint8_t {
     Normal,

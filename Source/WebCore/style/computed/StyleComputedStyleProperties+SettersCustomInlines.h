@@ -253,7 +253,7 @@ inline void ComputedStyleProperties::setFontSynthesisWeight(FontSynthesisLonghan
 inline void ComputedStyleProperties::setFontVariantAlternates(FontVariantAlternates value)
 {
     auto description = fontDescription();
-    description.setVariantAlternates(value.takePlatform());
+    description.setVariantAlternates(WTF::move(value));
     setFontDescription(WTF::move(description));
 }
 

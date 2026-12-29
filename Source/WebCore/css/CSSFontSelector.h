@@ -107,7 +107,7 @@ private:
     std::optional<AtomString> resolveGenericFamily(const FontCascadeDescription&, const AtomString& family);
 
     FontPaletteValues lookupFontPaletteValues(const AtomString& familyName, const FontDescription&) const;
-    FontFeatureSettings lookupAlternatesFeatures(const AtomString& familyName, const FontVariantAlternates&) const;
+    FontFeatureSettings lookupAlternatesFeatures(const AtomString& familyName, const Style::FontVariantAlternates&) const;
 
     // CSSFontFaceClient
     void fontLoaded(CSSFontFace&) final;
