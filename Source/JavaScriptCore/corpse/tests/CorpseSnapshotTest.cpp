@@ -91,6 +91,7 @@ void testSnapshot()
         TEST_ASSERT(later.id() > firstId + 1, "identifiers are not reused after a snapshot is destroyed");
     }
     {
+        ExpectedErrors expectedErrors(2);
         RefPtr<Process> unattached = Process::create(getpid());
         Snapshot snapshot(unattached);
         TEST_ASSERT(!snapshot.isValid(), "a snapshot of an unattached process is invalid");
@@ -98,9 +99,11 @@ void testSnapshot()
         TEST_ASSERT(!snapshot.symbol("g_config"), "an invalid snapshot resolves no symbol");
     }
     {
+        ExpectedErrors expectedErrors(1);
         RefPtr<Process> none;
         Snapshot snapshot(none);
         TEST_ASSERT(!snapshot.isValid(), "a snapshot with no process is invalid");
+        TEST_ASSERT(!snapshot.symbol("g_config"), "a snapshot with no process resolves no symbol");
     }
     {
         Snapshot snapshot(process);

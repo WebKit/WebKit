@@ -44,6 +44,7 @@
 #include <unistd.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/RefPtr.h>
+#include <wtf/Scope.h>
 #include <wtf/WTFConfig.h>
 
 // Exists in this binary but is not exported, so an exports trie cannot see it.
@@ -75,42 +76,43 @@ static std::string helperPath()
 // in it will not find g_config. We want to wait for it to reach its main() before commencing
 // with taking a snapshot for the test. A snapshot taken too early could miss images dyld
 // has yet to load, and hence, may pass the test with a false negative on the symbol load.
-static pid_t spawnChildWithoutJavaScriptCore()
+static std::optional<pid_t> spawnChildWithoutJavaScriptCore()
 {
     std::string helper = helperPath();
     if (helper.empty())
-        return 0;
-
-    int readyPipe[2];
-    if (pipe(readyPipe))
-        return 0;
-
-    posix_spawn_file_actions_t actions;
-    posix_spawn_file_actions_init(&actions);
-    posix_spawn_file_actions_adddup2(&actions, readyPipe[1], STDOUT_FILENO);
-    posix_spawn_file_actions_addclose(&actions, readyPipe[0]);
-    posix_spawn_file_actions_addclose(&actions, readyPipe[1]);
+        return std::nullopt;
 
     char* const arguments[] = { const_cast<char*>(helper.c_str()), nullptr };
-    pid_t child = 0;
-    int spawnError = posix_spawn(&child, helper.c_str(), &actions, nullptr, arguments, nullptr);
-    posix_spawn_file_actions_destroy(&actions);
-    // Closed here so a child that dies before notifying reads as EOF rather than blocking.
-    close(readyPipe[1]);
-    if (spawnError) {
-        close(readyPipe[0]);
-        return 0;
-    }
-
     char ready = 0;
-    ssize_t bytesRead;
-    while ((bytesRead = read(readyPipe[0], &ready, 1)) < 0 && errno == EINTR) { }
-    close(readyPipe[0]);
-    if (bytesRead != 1) {
-        killChild(child);
-        return 0;
-    }
-    return child;
+    return spawnAndRead(arguments, asMutableByteSpan(ready));
+}
+
+// Process w/o JavaScriptCore should not have a g_config.
+static void testProcessWithoutJavaScriptCore()
+{
+    std::optional<pid_t> child = spawnChildWithoutJavaScriptCore();
+    TEST_ASSERT(child, "a child without JavaScriptCore could be spawned");
+    if (!child)
+        return;
+    auto killChildAtExit = makeScopeExit([&] {
+        killChild(*child);
+    });
+
+    RefPtr<Process> process = Process::create(*child);
+    bool attached = process->attach();
+    TEST_ASSERT(attached, "attaching to a process without JavaScriptCore succeeds");
+    if (!attached)
+        return;
+
+    Snapshot childSnapshot(process);
+    TEST_ASSERT(childSnapshot.isValid(), "a snapshot of that process is valid");
+    if (!childSnapshot.isValid())
+        return;
+    // Every process loads libSystem. So "tolower" should be in the findable set of symbols.
+    TEST_ASSERT(childSnapshot.symbol("tolower"),
+        "a shared cache symbol is found in a process without JavaScriptCore");
+    TEST_ASSERT(!childSnapshot.symbol("g_config"),
+        "a process without JavaScriptCore exports no g_config");
 }
 
 // A symbol resolved out of a corpse of this very process must land on the same
@@ -137,25 +139,7 @@ void testSymbol()
         TEST_ASSERT_HEX_EQ(found.primitive(), expected,
             "g_config resolves to the address this process uses for it");
     }
-    {
-        // Process w/o JavaScriptCore should not have a g_config.
-        pid_t child = spawnChildWithoutJavaScriptCore();
-        TEST_ASSERT(child, "a child without JavaScriptCore could be spawned");
-        if (child) {
-            RefPtr<Process> process = Process::create(child);
-            TEST_ASSERT(process->attach(), "attaching to a process without JavaScriptCore succeeds");
-            if (process->isAttached()) {
-                Snapshot childSnapshot(process);
-                TEST_ASSERT(childSnapshot.isValid(), "a snapshot of that process is valid");
-                // Every process loads libSystem. So "tolower" should be in the findable set of symbols.
-                TEST_ASSERT(childSnapshot.symbol("tolower"),
-                    "a shared cache symbol is found in a process without JavaScriptCore");
-                TEST_ASSERT(!childSnapshot.symbol("g_config"),
-                    "a process without JavaScriptCore exports no g_config");
-            }
-            killChild(child);
-        }
-    }
+    testProcessWithoutJavaScriptCore();
     {
         // A function in the shared cache, where __LINKEDIT is shared between images
         // and the trie is reached by a different route.

@@ -343,76 +343,76 @@ void Symbol::reportFailure(const Snapshot& snapshot) const
 {
     const Diagnostics& d = m_diagnostics;
 
-    Error::report("No symbol '_%s' in pid %d", m_name.c_str(),
+    CORPSE_REPORT("No symbol '_%s' in pid %d", m_name.c_str(),
         static_cast<int>(snapshot.process()->pid()));
 
     if (!d.readDyldInfo) {
-        Error::report("  could not read dyld information (task_info TASK_DYLD_INFO failed)");
+        CORPSE_REPORT("  could not read dyld information (task_info TASK_DYLD_INFO failed)");
         return;
     }
     if (!d.allImageInfosAddress) {
-        Error::report("  dyld reports no image list (all_image_info_addr is 0)");
+        CORPSE_REPORT("  dyld reports no image list (all_image_info_addr is 0)");
         return;
     }
     if (!d.readAllImageInfos) {
-        Error::report("  could not read dyld_all_image_infos at 0x%llx",
+        CORPSE_REPORT("  could not read dyld_all_image_infos at 0x%llx",
             d.allImageInfosAddress.primitive());
         return;
     }
 
     // A sane version says the struct read probably landed on real data, which is what
     // makes the image count and array address below worth printing.
-    Error::report("  dyld_all_image_infos v%u at 0x%llx lists %u images at 0x%llx",
+    CORPSE_REPORT("  dyld_all_image_infos v%u at 0x%llx lists %u images at 0x%llx",
         d.version, d.allImageInfosAddress.primitive(),
         d.images, d.imageArrayAddress.primitive());
     if (d.rawImageArrayAddress != d.imageArrayAddress) {
-        Error::report("  that address was ptrauth-signed as 0x%llx; the signature was stripped",
+        CORPSE_REPORT("  that address was ptrauth-signed as 0x%llx; the signature was stripped",
             d.rawImageArrayAddress.primitive());
     }
     if (!d.imageArrayAddress || !d.images) {
-        Error::report("  that list is empty, so there was nothing to search");
+        CORPSE_REPORT("  that list is empty, so there was nothing to search");
         return;
     }
     if (d.implausibleImageCount) {
-        Error::report("  that count is too large to be a real image list, so the struct read"
+        CORPSE_REPORT("  that count is too large to be a real image list, so the struct read"
             " was not dyld_all_image_infos and was not searched");
         return;
     }
 
-    Error::report("  read %u of %u image headers (%u in the shared cache), walked %u exports tries",
+    CORPSE_REPORT("  read %u of %u image headers (%u in the shared cache), walked %u exports tries",
         d.examined, d.images, d.inSharedCache, d.searched);
     if (d.unreadableInfo)
-        Error::report("  %u image list entries were unreadable", d.unreadableInfo);
+        CORPSE_REPORT("  %u image list entries were unreadable", d.unreadableInfo);
     if (d.unreadableHeader)
-        Error::report("  %u image headers were unreadable or not 64-bit Mach-O", d.unreadableHeader);
+        CORPSE_REPORT("  %u image headers were unreadable or not 64-bit Mach-O", d.unreadableHeader);
     if (d.implausibleCommandsSize)
-        Error::report("  %u images had implausible load command sizes", d.implausibleCommandsSize);
+        CORPSE_REPORT("  %u images had implausible load command sizes", d.implausibleCommandsSize);
     if (d.unreadableCommands)
-        Error::report("  %u images had unreadable load commands", d.unreadableCommands);
+        CORPSE_REPORT("  %u images had unreadable load commands", d.unreadableCommands);
     if (d.withoutTrie)
-        Error::report("  %u images had no exports trie", d.withoutTrie);
+        CORPSE_REPORT("  %u images had no exports trie", d.withoutTrie);
     if (d.implausibleTrieSize)
-        Error::report("  %u images had implausible exports trie sizes", d.implausibleTrieSize);
+        CORPSE_REPORT("  %u images had implausible exports trie sizes", d.implausibleTrieSize);
     if (d.trieOutsideLinkedit)
-        Error::report("  %u images placed their exports trie outside __LINKEDIT", d.trieOutsideLinkedit);
+        CORPSE_REPORT("  %u images placed their exports trie outside __LINKEDIT", d.trieOutsideLinkedit);
     if (d.unreadableTrie)
-        Error::report("  %u exports tries were not readable", d.unreadableTrie);
+        CORPSE_REPORT("  %u exports tries were not readable", d.unreadableTrie);
     if (d.readBudgetExhausted) {
-        Error::report("  gave up after reading %u MB from the corpse; %u images were skipped",
+        CORPSE_REPORT("  gave up after reading %u MB from the corpse; %u images were skipped",
             static_cast<unsigned>(maxTotalBytesRead / MB), d.readBudgetExhausted);
     }
     if (d.reExports)
-        Error::report("  %u images re-export the name from elsewhere, which is not followed", d.reExports);
+        CORPSE_REPORT("  %u images re-export the name from elsewhere, which is not followed", d.reExports);
     if (d.unsupportedKind)
-        Error::report("  %u images export the name in a form that has no single address, such as a thread-local", d.unsupportedKind);
+        CORPSE_REPORT("  %u images export the name in a form that has no single address, such as a thread-local", d.unsupportedKind);
 
     if (d.searched) {
-        Error::report(
+        CORPSE_REPORT(
             "  only exported symbols appear in an exports trie: a symbol hidden"
             " by the linker is invisible here even though lldb can still find"
             " it in the symbol table");
     } else {
-        Error::report(
+        CORPSE_REPORT(
             "  no trie was searched, so this is a memory-access problem rather"
             " than the symbol being absent");
     }
