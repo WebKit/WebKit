@@ -170,7 +170,8 @@ FontCustomPlatformSerializedData FontCustomPlatformData::serializedData() const
 
 bool FontCustomPlatformData::supportsFormat(const String& format)
 {
-    return equalLettersIgnoringASCIICase(format, "truetype"_s)
+    return equalLettersIgnoringASCIICase(format, "collection"_s)
+        || equalLettersIgnoringASCIICase(format, "truetype"_s)
         || equalLettersIgnoringASCIICase(format, "opentype"_s)
         || equalLettersIgnoringASCIICase(format, "woff2"_s)
         || equalLettersIgnoringASCIICase(format, "woff2-variations"_s)
