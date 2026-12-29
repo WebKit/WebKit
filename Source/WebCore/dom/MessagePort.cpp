@@ -584,14 +584,9 @@ SUPPRESS_NODELETE void MessagePort::entangleLocally(MessagePort& port1, MessageP
     port2.m_localPartner = port1;
 }
 
-bool MessagePort::addEventListener(const AtomString& eventType, Ref<EventListener>&& listenerMoveIn, const AddEventListenerOptions& options)
+bool MessagePort::addEventListener(const AtomString& eventType, Ref<EventListener>&& listener, const AddEventListenerOptions& options)
 {
-    Ref listener = WTF::move(listenerMoveIn);
-    if (eventType == eventNames().messageEvent) {
-        if (listener->isAttribute())
-            start();
-        m_hasMessageOrMessageErrorEventListener = true;
-    } else if (eventType == eventNames().messageerrorEvent)
+    if (eventType == eventNames().messageEvent || eventType == eventNames().messageerrorEvent)
         m_hasMessageOrMessageErrorEventListener = true;
 
     return EventTarget::addEventListener(eventType, WTF::move(listener), options);
