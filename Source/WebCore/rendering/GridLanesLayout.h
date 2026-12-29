@@ -42,25 +42,27 @@ class RenderGrid;
 
 class GridLanesResult {
 public:
-    // "The alignment subject is the item’s margin box, and the alignment container is that box plus the adjacent “gap”."
-    struct StackingAxisAlignmentContainer {
-        LayoutUnit start;
-        LayoutUnit size;
+    // Where placement put an item's margin box in the stacking axis, and the size of its alignment container there.
+    struct StackingAxisPosition {
+        LayoutUnit marginBoxStart;
+        // "The alignment subject is the item’s margin box, and the alignment container is that box plus the adjacent “gap”."
+        // std::nullopt for an item that isn't adjacent to a gap, since self-alignment doesn't apply to it.
+        std::optional<LayoutUnit> alignmentContainerSize;
     };
 
     GridLanesResult() = default;
-    GridLanesResult(HashMap<SingleThreadWeakRef<const RenderBox>, StackingAxisAlignmentContainer>&& stackingAxisAlignmentContainers, LayoutUnit gridContentSize)
-        : m_stackingAxisAlignmentContainers(WTF::move(stackingAxisAlignmentContainers))
+    GridLanesResult(HashMap<SingleThreadWeakRef<const RenderBox>, StackingAxisPosition>&& stackingAxisPositions, LayoutUnit gridContentSize)
+        : m_stackingAxisPositions(WTF::move(stackingAxisPositions))
         , m_gridContentSize(gridContentSize)
     {
     }
 
-    NODELETE StackingAxisAlignmentContainer stackingAxisAlignmentContainerForGridItem(const RenderBox&) const;
+    NODELETE StackingAxisPosition stackingAxisPositionForGridItem(const RenderBox&) const;
 
     LayoutUnit gridContentSize() const { return m_gridContentSize; }
 
 private:
-    HashMap<SingleThreadWeakRef<const RenderBox>, StackingAxisAlignmentContainer> m_stackingAxisAlignmentContainers;
+    HashMap<SingleThreadWeakRef<const RenderBox>, StackingAxisPosition> m_stackingAxisPositions;
     LayoutUnit m_gridContentSize;
 };
 
@@ -98,12 +100,19 @@ private:
         StackingAxisPlacement placement;
     };
 
+    struct PlacedItem {
+        CheckedRef<RenderBox> gridItem;
+        GridArea area;
+        LayoutUnit marginBoxStart;
+    };
+
     enum class IsAutoPlacedInGridAxis : bool { No, Yes };
 
     // The skipped spaces of each grid axis track, from highest to lowest.
     using SkippedSpaces = Vector<Vector<SkippedSpace>>;
 
     GridLanesResult placeGridLanesItems(const GridTrackSizingAlgorithm&, ResolvedFitTolerance, Phase, Style::GridAutoFlow::Packing);
+    HashMap<SingleThreadWeakRef<const RenderBox>, GridLanesResult::StackingAxisPosition> stackingAxisPositions(const Vector<PlacedItem>&) const;
     void setItemContainingBlockToGridArea(const GridTrackSizingAlgorithm&, RenderBox&);
     void layoutGridItem(const GridTrackSizingAlgorithm&, RenderBox&, const GridArea&, Phase);
     LayoutUnit calculateGridLanesIntrinsicLogicalWidth(RenderBox&, Phase);
