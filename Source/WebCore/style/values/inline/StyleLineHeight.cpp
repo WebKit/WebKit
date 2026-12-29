@@ -70,11 +70,8 @@ auto CSSValueConversion<LineHeight>::operator()(BuilderState& state, const CSSVa
         auto textZoomFactor = ZoomFactor { state.zoomWithTextZoomFactor() };
         auto percentageBasis = state.style().fontDescription().unzoomedUsedSize();
 
-        // FIXME: percentage should not be restricted to an integer here.
-        auto percentageValue = static_cast<int>(percentage.value);
-
         return CSS::clampingToRangeOf<LineHeight::Length>(
-            (percentageValue * percentageBasis * textZoomFactor.value) / 100.0
+            (percentage.value * percentageBasis * textZoomFactor.value) / 100.0
         );
     };
 
