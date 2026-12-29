@@ -1,0 +1,116 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>KeyframeEffect.getKeyframes() returns computed values for CSS animations</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#dom-keyframeeffect-getkeyframes">
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#calculating-computed-keyframes">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/testcommon.js"></script>
+<style>
+@keyframes anim-length {
+  from { width: 10em; }
+  to   { width: 20em; }
+}
+@keyframes anim-length-easing {
+  from { width: 10em; animation-timing-function: ease-in; }
+  to   { width: 20em; }
+}
+
+@keyframes anim-color {
+  from { color: red; }
+  to   { color: blue; }
+}
+@keyframes anim-color-easing {
+  from { color: red; animation-timing-function: steps(2); }
+  to   { color: blue; }
+}
+
+@keyframes anim-calc {
+  from { margin-top: calc(10px + 1em); }
+  to   { margin-top: 0px; }
+}
+@keyframes anim-calc-easing {
+  from { margin-top: calc(10px + 1em); animation-timing-function: linear; }
+  to   { margin-top: 0px; }
+}
+
+@keyframes anim-shorthand {
+  from { border-width: 12pt; }
+  to   { border-width: 24pt; }
+}
+
+@keyframes anim-logical {
+  from { margin-inline-start: 10em; }
+  to   { margin-inline-start: 0px; }
+}
+
+@keyframes anim-variable {
+  from { width: var(--width); }
+  to   { width: 20em; }
+}
+
+.specified-width { width: 50px; }
+.solid-border { border-style: solid; }
+.rtl { direction: rtl; }
+.width-variable { --width: 10em; }
+</style>
+<body>
+<div id="log"></div>
+<script>
+"use strict";
+
+function firstKeyframe(t, animation, className = "") {
+  const div = addDiv(t, { class: className, style: `font-size: 16px; animation: ${animation} 100s` });
+  return div.getAnimations()[0].effect.getKeyframes()[0];
+}
+
+for (const [name, property, expected] of [
+  ["length", "width", "160px"],
+  ["color", "color", "rgb(255, 0, 0)"],
+  ["calc", "marginTop", "26px"],
+]) {
+  test(t => {
+    assert_equals(firstKeyframe(t, `anim-${name}`)[property], expected);
+  }, `KeyframeEffect.getKeyframes() returns the computed value of a ${name} keyframe value`);
+
+  test(t => {
+    const keyframe = firstKeyframe(t, `anim-${name}-easing`);
+    assert_not_equals(keyframe.easing, "ease", "keyframe easing is reflected");
+    assert_equals(keyframe[property], expected);
+  }, `KeyframeEffect.getKeyframes() returns the computed value of a ${name} keyframe value ` +
+     `when the keyframe specifies animation-timing-function`);
+}
+
+test(t => {
+  assert_equals(firstKeyframe(t, "anim-length", "specified-width").width, "160px");
+}, "KeyframeEffect.getKeyframes() returns the keyframe value, not the element's own value");
+
+test(t => {
+  assert_equals(firstKeyframe(t, "anim-length-easing", "specified-width").width, "160px");
+}, "KeyframeEffect.getKeyframes() returns the keyframe value, not the element's own value, " +
+   "when the keyframe specifies animation-timing-function");
+
+test(t => {
+  const keyframe = firstKeyframe(t, "anim-shorthand", "solid-border");
+  for (const longhand of ["borderTopWidth", "borderRightWidth", "borderBottomWidth", "borderLeftWidth"])
+    assert_equals(keyframe[longhand], "16px", longhand);
+  assert_false(keyframe.hasOwnProperty("borderWidth"), "shorthand is not present");
+}, "KeyframeEffect.getKeyframes() returns the computed values of the longhands of a shorthand");
+
+test(t => {
+  const keyframe = firstKeyframe(t, "anim-logical");
+  assert_equals(keyframe.marginLeft, "160px");
+  assert_false(keyframe.hasOwnProperty("marginInlineStart"), "logical property is not present");
+}, "KeyframeEffect.getKeyframes() returns the computed value of the physical property for a logical property");
+
+test(t => {
+  const keyframe = firstKeyframe(t, "anim-logical", "rtl");
+  assert_equals(keyframe.marginRight, "160px");
+  assert_false(keyframe.hasOwnProperty("marginInlineStart"), "logical property is not present");
+}, "KeyframeEffect.getKeyframes() maps a logical property using the direction of the target");
+
+test(t => {
+  assert_equals(firstKeyframe(t, "anim-variable", "width-variable").width, "160px");
+}, "KeyframeEffect.getKeyframes() returns the computed value of a keyframe value using var()");
+</script>
+</body>

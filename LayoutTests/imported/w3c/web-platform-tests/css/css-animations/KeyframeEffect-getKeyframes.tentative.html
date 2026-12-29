@@ -668,7 +668,7 @@ test(t => {
     { offset: 0, computedOffset: 0, easing: "ease", composite: "replace",
       filter: "none" },
     { offset: 1, computedOffset: 1, easing: "ease", composite: "auto",
-      filter: "blur(5px) sepia(60%) saturate(30%)" },
+      filter: "blur(5px) sepia(0.6) saturate(0.3)" },
   ];
   assert_frame_lists_equal(frames, expected);
 }, 'KeyframeEffect.getKeyframes() returns expected values for ' +
