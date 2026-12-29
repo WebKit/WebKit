@@ -1285,7 +1285,7 @@ bool AccessibilityNodeObject::isChecked() const
         return false;
 
     // First test for native checkedness semantics
-    if (auto* input = dynamicDowncast<HTMLInputElement>(*node))
+    if (auto* input = dynamicDowncast<HTMLInputElement>(*node); input && input->isCheckable())
         return input->matchesCheckedPseudoClass();
 
     // Else, if this is an ARIA checkbox or radio, respect the aria-checked attribute
