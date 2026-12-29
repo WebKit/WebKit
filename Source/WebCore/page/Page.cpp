@@ -2296,8 +2296,8 @@ void Page::setShouldSuppressScrollbarAnimations(bool suppressAnimations)
     if (suppressAnimations == m_suppressScrollbarAnimations)
         return;
 
-    lockAllOverlayScrollbarsToHidden(suppressAnimations);
     m_suppressScrollbarAnimations = suppressAnimations;
+    lockAllOverlayScrollbarsToHidden(suppressAnimations);
 }
 
 #if HAVE(NSREFRESHCONTROLLER)
@@ -2316,12 +2316,6 @@ void Page::setHasRefreshController(bool hasRefreshController)
 
 void Page::lockAllOverlayScrollbarsToHidden(bool lockOverlayScrollbars)
 {
-    RefPtr view = protect(mainFrame())->virtualView();
-    if (!view)
-        return;
-
-    view->lockOverlayScrollbarStateToHidden(lockOverlayScrollbars);
-    
     for (RefPtr frame = mainFrame(); frame; frame = frame->tree().traverseNext()) {
         RefPtr localFrame = dynamicDowncast<LocalFrame>(*frame);
         if (!localFrame)
@@ -2329,6 +2323,9 @@ void Page::lockAllOverlayScrollbarsToHidden(bool lockOverlayScrollbars)
         RefPtr frameView = localFrame->view();
         if (!frameView)
             continue;
+
+        if (localFrame->isRootFrame())
+            frameView->lockOverlayScrollbarStateToHidden(lockOverlayScrollbars);
 
         auto scrollableAreas = frameView->scrollableAreas();
         if (!scrollableAreas)

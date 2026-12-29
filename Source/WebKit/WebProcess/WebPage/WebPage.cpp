@@ -1135,6 +1135,7 @@ WebPage::WebPage(PageIdentifier pageID, WebPageCreationParameters&& parameters)
     if (parameters.areActiveDOMObjectsAndAnimationsSuspended)
         page->suspendActiveDOMObjectsAndAnimations();
     page->setShouldSuppressHDR(parameters.shouldSuppressHDR);
+    page->setShouldSuppressScrollbarAnimations(parameters.suppressScrollbarAnimations);
     page->setIsTakingSnapshotsForApplicationSuspension(parameters.isTakingSnapshotsForApplicationSuspension);
 
     if (parameters.openedByDOM)

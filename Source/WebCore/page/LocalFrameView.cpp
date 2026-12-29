@@ -6851,6 +6851,8 @@ bool LocalFrameView::addScrollableArea(ScrollableArea* scrollableArea)
         lazyInitialize(m_scrollableAreas, makeUnique<ScrollableAreaSet>());
     
     if (m_scrollableAreas->add(*scrollableArea).isNewEntry) {
+        if (RefPtr page = m_frame->page(); page && page->shouldSuppressScrollbarAnimations())
+            scrollableArea->lockOverlayScrollbarStateToHidden(true);
         scrollableAreaSetChanged();
         return true;
     }
