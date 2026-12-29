@@ -49,8 +49,7 @@ public:
         LayoutUnit marginStart;
         LayoutUnit marginEnd;
     };
-    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4). Auto margins resolve the way
-    // RenderBox::computeInlineDirectionMargins resolves them.
+    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4).
     static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, LayoutUnit borderAndPaddingInlineSize, LayoutUnit containingBlockInlineSize, const Style::ComputedStyle& containingBlockStyle);
     // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7).
     static LayoutUnit borderBoxBlockSize(const RenderBox&, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode);

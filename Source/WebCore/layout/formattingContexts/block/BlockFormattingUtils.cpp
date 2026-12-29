@@ -88,8 +88,7 @@ static std::optional<LayoutUnit> borderBoxBlockSizeFor(const SizeType& size, con
         });
 }
 
-// Like RenderBox::computeLogicalWidth, the inline-end margin of an over-constrained box keeps its value in a scroll container, where it adds
-// to the scrollable overflow.
+// The inline-end margin of an over-constrained box keeps its value in a scroll container, where it adds to the scrollable overflow.
 static bool ignoresInlineEndMarginWhenOverConstrained(const Style::ComputedStyle& containingBlockStyle)
 {
     auto isScrollContainer = [](Overflow overflow) {

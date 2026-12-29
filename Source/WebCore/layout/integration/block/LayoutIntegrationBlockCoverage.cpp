@@ -51,7 +51,6 @@ enum class BlockAvoidanceReason : uint8_t {
     RootIsFlexOrGridItem,
     RootHasInlineContent,
     RootHasUnsupportedWritingMode,
-    RootIsInQuirksModeDocument,
     RootIsPaginated,
     RootIsInLineClampContext,
     RootIsInTextBoxTrimContext,
@@ -63,6 +62,7 @@ enum class BlockAvoidanceReason : uint8_t {
     ContentHasLayer,
     ContentHasInlineContent,
     ContentHasUnsupportedSize,
+    ContentHasQuirksModePercentageBlockSize,
     ContentHasUnsupportedStyle
 };
 
@@ -89,8 +89,6 @@ static std::optional<BlockAvoidanceReason> rootAvoidanceReason(const RenderBlock
         return BlockAvoidanceReason::RootHasInlineContent;
     if (!root.writingMode().isHorizontal())
         return BlockAvoidanceReason::RootHasUnsupportedWritingMode;
-    if (root.documentState().inQuirksMode())
-        return BlockAvoidanceReason::RootIsInQuirksModeDocument;
     CheckedRef layoutContext = root.view().frameView().layoutContext();
     if (auto* layoutState = layoutContext->layoutState()) {
         if (layoutState->isPaginated())
@@ -144,6 +142,10 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderEl
         || (!style->logicalMaxHeight().isNone() && !isSupportedSize(style->logicalMaxHeight()))
         || style->aspectRatio().hasRatio() || blockContainer->shouldApplySizeContainment())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
+    // In quirks mode, a percentage block size looks past the containing blocks with an auto block size (RenderBox::skipContainingBlockForPercentHeightCalculation).
+    if (blockContainer->documentState().inQuirksMode()
+        && (style->logicalHeight().isPercentOrCalculated() || style->logicalMinHeight().isPercentOrCalculated() || style->logicalMaxHeight().isPercentOrCalculated()))
+        return BlockAvoidanceReason::ContentHasQuirksModePercentageBlockSize;
     // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
     if (style->clear() != Clear::None || !style->marginTrim().isNone() || alignsBlockLevelChildren(style.get()) || blockContainer->hasLineIfEmpty())
         return BlockAvoidanceReason::ContentHasUnsupportedStyle;

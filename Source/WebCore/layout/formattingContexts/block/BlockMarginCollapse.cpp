@@ -31,6 +31,7 @@
 #include "LayoutBoxGeometry.h"
 #include "RenderBox.h"
 #include "RenderElementStyleInlines.h"
+#include "RenderObjectDocument.h"
 #include "StyleComputedStyle+GettersInlines.h"
 
 namespace WebCore {
@@ -38,15 +39,36 @@ namespace Layout {
 
 bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, std::optional<LayoutUnit> parentContentBoxBlockSize, WritingMode writingMode)
 {
-    if (boxState.geometry.borderAndPaddingAfter())
+    auto& geometry = boxState.geometry;
+    if (geometry.borderAndPaddingAfter())
         return false;
-    CheckedRef style = boxState.box->style();
-    // Like RenderBlock::isSelfCollapsingBlock, a calc() min-height counts as not zero.
+    CheckedRef box = boxState.box;
+    // Quirks mode: a body that fills its parent to a positive block size separates its margins. Only its own block-end margin counts here, not its children's.
+    auto collapsedBlockStartMargin = boxState.collapsedMargins.collapsedBlockStartMargins().collapsedValue();
+    if (box->stretchesToViewport() && BlockQuirks::bodyFillingBorderBoxBlockSize(collapsedBlockStartMargin, geometry.marginAfter(), parentContentBoxBlockSize) > 0)
+        return false;
+    CheckedRef style = box->style();
+    // A calc() min-height counts as not zero, whatever it resolves to.
     auto& minimumBlockSize = style->logicalMinHeight(writingMode);
     if (minimumBlockSize.isKnownPositive() || minimumBlockSize.isCalculated())
         return false;
     auto& blockSize = style->logicalHeight(writingMode);
     return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, parentContentBoxBlockSize);
+}
+
+BlockMarginCollapse::BlockMarginCollapse(const RenderBox& root)
+{
+    if (root.documentState().inQuirksMode())
+        m_quirkContainerMargins.emplace(root);
+}
+
+LayoutUnit BlockMarginCollapse::collapsedMarginEndForCollapsedThroughBox() const
+{
+    if (!m_quirkContainerMargins)
+        return collapsedMarginEnd();
+    auto margins = m_adjoiningMargins;
+    margins.add(m_quirkContainerMargins->blockStartSidesMargins());
+    return m_adjoiningMarginsStart + margins.collapsedValue();
 }
 
 void BlockMarginCollapse::resetAdjoiningMargins(LayoutUnit adjoiningMarginsStart)
@@ -55,39 +77,77 @@ void BlockMarginCollapse::resetAdjoiningMargins(LayoutUnit adjoiningMarginsStart
     m_adjoiningMarginsStart = adjoiningMarginsStart;
 }
 
+LayoutUnit BlockMarginCollapse::separateMargins(const BoxState& boxState)
+{
+    if (m_quirkContainerMargins)
+        m_quirkContainerMargins->separateMargins(boxState.box, m_adjoiningMargins);
+    return collapsedMarginEnd();
+}
+
 void BlockMarginCollapse::startBlockContainer(BoxState& boxState, const BoxState& parentBoxState)
 {
     auto blockStartMargin = boxState.geometry.marginBefore();
-    m_adjoiningMargins.add(blockStartMargin);
     auto& collapsedMargins = boxState.collapsedMargins;
     collapsedMargins.m_collapsedBlockStartMargins.add(blockStartMargin);
     collapsedMargins.m_blockStartMarginCollapsesWithParent = !parentBoxState.borderBoxBlockStart;
+    if (m_quirkContainerMargins && m_quirkContainerMargins->addBlockStartMargin(boxState.box, collapsedMargins.m_quirks, parentBoxState.box, blockStartMargin))
+        return;
+    m_adjoiningMargins.add(blockStartMargin);
 }
 
 void BlockMarginCollapse::endBlockContainer(const BoxState& boxState, BoxState& parentBoxState)
 {
+    if (m_quirkContainerMargins)
+        m_quirkContainerMargins->endBlockContainer(boxState.box, m_adjoiningMargins);
+    if (!blockStartMarginsCollapseWithParent(boxState, parentBoxState))
+        return;
     auto& collapsedMargins = boxState.collapsedMargins;
-    if (collapsedMargins.m_blockStartMarginCollapsesWithParent)
-        parentBoxState.collapsedMargins.m_collapsedBlockStartMargins.add(collapsedMargins.m_collapsedBlockStartMargins);
+    parentBoxState.collapsedMargins.m_collapsedBlockStartMargins.add(collapsedMargins.m_collapsedBlockStartMargins);
+    if (m_quirkContainerMargins)
+        parentBoxState.collapsedMargins.m_quirks.addCollapsedBlockStartMargins(collapsedMargins.m_quirks);
 }
 
 void BlockMarginCollapse::addCollapsedThroughBlockEndMargin(const BoxState& boxState, BoxState& parentBoxState)
 {
     auto blockEndMargin = boxState.geometry.marginAfter();
-    m_adjoiningMargins.add(blockEndMargin);
-    if (boxState.collapsedMargins.m_blockStartMarginCollapsesWithParent)
+    auto& collapsedMargins = boxState.collapsedMargins;
+    if (blockStartMarginsCollapseWithParent(boxState, parentBoxState)) {
         parentBoxState.collapsedMargins.m_collapsedBlockStartMargins.add(blockEndMargin);
+        if (m_quirkContainerMargins)
+            parentBoxState.collapsedMargins.m_quirks.addCollapsedBlockStartMargin(blockEndMargin, collapsedMargins.m_quirks.collapsedBlockStartMarginsAreQuirky());
+    }
+    if (m_quirkContainerMargins && m_quirkContainerMargins->addCollapsedThroughBlockEndMargin(collapsedMargins.m_quirks, blockEndMargin))
+        return;
+    m_adjoiningMargins.add(blockEndMargin);
 }
 
-void BlockMarginCollapse::addBlockEndMargin(const BoxState& boxState, bool collapsesWithChildren)
+bool BlockMarginCollapse::addBlockEndMargin(const BoxState& boxState, bool collapsesWithChildren)
 {
     // "bottom margin of a last in-flow child and bottom margin of its parent if the parent has 'auto' computed height". Otherwise the box
     // separates the margins before it from the ones after it.
     if (!collapsesWithChildren)
         m_adjoiningMargins = { };
     auto& geometry = boxState.geometry;
-    m_adjoiningMargins.add(geometry.marginAfter());
+    auto margin = geometry.marginAfter();
+    m_adjoiningMargins.add(margin);
     m_adjoiningMarginsStart = *boxState.borderBoxBlockStart + geometry.borderBoxHeight();
+    return m_quirkContainerMargins && m_quirkContainerMargins->addBlockEndMargin(boxState.collapsedMargins.m_quirks, margin, collapsesWithChildren, m_adjoiningMargins);
+}
+
+LayoutUnit BlockMarginCollapse::rootContentBoxBlockEnd(const RenderBox& root)
+{
+    if (!m_quirkContainerMargins)
+        return collapsedMarginEnd();
+    m_quirkContainerMargins->endBlockContainer(root, m_adjoiningMargins);
+    return m_quirkContainerMargins->leavesOutLastChildBlockEndMargin(root) ? m_adjoiningMarginsStart : collapsedMarginEnd();
+}
+
+bool BlockMarginCollapse::blockStartMarginsCollapseWithParent(const BoxState& boxState, const BoxState& parentBoxState) const
+{
+    auto& collapsedMargins = boxState.collapsedMargins;
+    if (!collapsedMargins.m_blockStartMarginCollapsesWithParent)
+        return false;
+    return !m_quirkContainerMargins || !QuirkContainerMargins::dropsCollapsedBlockStartMargins(collapsedMargins.m_quirks, parentBoxState.box);
 }
 
 }

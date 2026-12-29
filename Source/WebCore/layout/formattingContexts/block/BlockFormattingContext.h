@@ -52,10 +52,11 @@ struct BlockLayoutResult {
         BoxGeometry geometry;
         // Of the content box (css-sizing-3 §2.1), which an auto block size resolves to (CSS 2.2 §10.6.3).
         LayoutUnit maxContentBlockSize;
-        // The margins that collapse with each block-axis edge of the box, its own included. The render tree's block layout reads them from a
-        // box it does not lay out again (RenderBlockFlow::maxPositiveMarginBefore() and friends).
+        // The margins that collapse with each block-axis edge of the box, its own included, which render tree layout reads from a box it does not lay out again.
         AdjoiningMargins collapsedBlockStartMargins;
         AdjoiningMargins collapsedBlockEndMargins;
+        bool collapsedBlockStartMarginsAreQuirky { false };
+        bool collapsedBlockEndMarginsAreQuirky { false };
     };
     // Post-order: descendants come before their ancestors.
     Vector<Box> boxes;
@@ -66,8 +67,7 @@ struct BlockLayoutResult {
 struct BoxState {
     CheckedRef<const RenderBlockFlow> box;
     BoxGeometry geometry;
-    // From the block-start edge of the root's border box. Unknown while its block-start margin can still collapse with the margins that
-    // follow it (CSS 2.2 §8.3.1).
+    // From the block-start edge of the root's border box. Unknown while its block-start margin can still collapse with the margins that follow it (CSS 2.2 §8.3.1).
     std::optional<LayoutUnit> borderBoxBlockStart;
     BlockMarginCollapse::CollapsedMargins collapsedMargins;
 

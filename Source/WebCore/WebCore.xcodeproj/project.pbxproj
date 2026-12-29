@@ -83,6 +83,7 @@
 		D9E5FC1472A06DBE8F314C5D /* BlockFormattingUtils.h in Headers */ = {isa = PBXBuildFile; fileRef = EAF60D2583B17ECF904A5D6E /* BlockFormattingUtils.h */; };
 		6377971123C53E49B9D1A77E /* AdjoiningMargins.h in Headers */ = {isa = PBXBuildFile; fileRef = 43A24E7CB7325B9D1455AD03 /* AdjoiningMargins.h */; };
 		1CDFEE2D76F9131BD4076556 /* BlockMarginCollapse.h in Headers */ = {isa = PBXBuildFile; fileRef = 6FBA3BF20DCB842CD34D3E28 /* BlockMarginCollapse.h */; };
+		48AB94316D67124802F00FBF /* BlockQuirks.h in Headers */ = {isa = PBXBuildFile; fileRef = 78C88CE527C4040627423761 /* BlockQuirks.h */; };
 		E6C3442408974A03886A869E /* ImmersiveElement.h in Headers */ = {isa = PBXBuildFile; fileRef = C5C1BDC22A5707719EFC9564 /* ImmersiveElement.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		F3D7B2EBBB8E3FDE13BA0023 /* ReplacedElementSizing.h in Headers */ = {isa = PBXBuildFile; fileRef = E48A470E5FA9F189AC831CF5 /* ReplacedElementSizing.h */; };
 		0D90A26CC06154520622388D /* StyleBackgroundImageSizing.h in Headers */ = {isa = PBXBuildFile; fileRef = EE25250FA9F1E8ED3329837C /* StyleBackgroundImageSizing.h */; };
@@ -7932,6 +7933,8 @@
 		43A24E7CB7325B9D1455AD03 /* AdjoiningMargins.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = AdjoiningMargins.h; sourceTree = "<group>"; };
 		AC94A669431CF604EA3320A1 /* BlockMarginCollapse.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlockMarginCollapse.cpp; sourceTree = "<group>"; };
 		6FBA3BF20DCB842CD34D3E28 /* BlockMarginCollapse.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlockMarginCollapse.h; sourceTree = "<group>"; };
+		C1DE9D6758C49220AE296303 /* BlockQuirks.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlockQuirks.cpp; sourceTree = "<group>"; };
+		78C88CE527C4040627423761 /* BlockQuirks.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BlockQuirks.h; sourceTree = "<group>"; };
 		DF51DB3A199F5F4143E13F7F /* BlockFormattingContext.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = BlockFormattingContext.cpp; sourceTree = "<group>"; };
 		E42AC0167264BE45C006713C /* LayoutIntegrationBlockLayout.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = LayoutIntegrationBlockLayout.cpp; sourceTree = "<group>"; };
 		E4B7A2C10F63D5948A1E2B70 /* ReplacedElementIntrinsicSizing.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ReplacedElementIntrinsicSizing.h; sourceTree = "<group>"; };
@@ -25547,6 +25550,8 @@
 				DD8A30B3291DFC8F00AD537C /* BlockLayoutState.h */,
 				AC94A669431CF604EA3320A1 /* BlockMarginCollapse.cpp */,
 				6FBA3BF20DCB842CD34D3E28 /* BlockMarginCollapse.h */,
+				C1DE9D6758C49220AE296303 /* BlockQuirks.cpp */,
+				78C88CE527C4040627423761 /* BlockQuirks.h */,
 			);
 			path = block;
 			sourceTree = "<group>";
@@ -45398,6 +45403,7 @@
 				0158723C49EC5611B38CE549 /* BlockItemsBuilder.h in Headers */,
 				DD8A30B4291DFC8F00AD537C /* BlockLayoutState.h in Headers */,
 				1CDFEE2D76F9131BD4076556 /* BlockMarginCollapse.h in Headers */,
+				48AB94316D67124802F00FBF /* BlockQuirks.h in Headers */,
 				37E7335109FD761165A999E6 /* BlockPainter.h in Headers */,
 				9234214D6BA65E79F2D23B59 /* BlockPaintOrderIterator.h in Headers */,
 				BC5EB5E10E81BE8700B25965 /* BorderData.h in Headers */,

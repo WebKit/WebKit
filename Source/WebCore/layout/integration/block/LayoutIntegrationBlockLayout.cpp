@@ -45,6 +45,17 @@ BlockLayout::BlockLayout(RenderBlockFlow& root)
 {
 }
 
+static std::optional<LayoutUnit> contentBoxBlockSize(const RenderBlockFlow& root)
+{
+    // "The html element fills the viewport quirk" (Quirks Mode Standard §3.6): like Blink, the root element is sized as if its content filled the viewport less its margins, and the body fills that.
+    if (root.isDocumentElementRenderer() && root.documentState().inQuirksMode() && !root.isFloatingOrOutOfFlowPositioned()) {
+        auto viewportFillingBlockSize = protect(root.view())->pageOrViewLogicalHeight() - root.marginBefore(root.writingMode()) - root.marginAfter(root.writingMode());
+        return root.contentBoxLogicalHeight(root.computeLogicalHeight(viewportFillingBlockSize, root.logicalTop()).extent);
+    }
+    // What RenderBox::computePercentageLogicalHeight resolves the percentage block sizes of the root's children against.
+    return root.availableLogicalHeightForPercentageComputation();
+}
+
 static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBlockFlow& root)
 {
     auto contentBoxInlineStart = root.borderAndPaddingStart();
@@ -52,9 +63,7 @@ static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBloc
     // (RenderBlockFlow::determineLogicalLeftPositionForChild).
     if (root.shouldPlaceVerticalScrollbarOnLeft() == root.writingMode().isLogicalLeftInlineStart())
         contentBoxInlineStart += std::min<LayoutUnit>(root.verticalScrollbarWidth(), std::max(0_lu, root.logicalWidth() - root.borderAndPaddingLogicalWidth()));
-    // What RenderBox::computePercentageLogicalHeight resolves the percentage block sizes of the root's children against.
-    auto contentBoxBlockSize = root.availableLogicalHeightForPercentageComputation();
-    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize };
+    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize(root) };
 }
 
 void BlockLayout::layout()
@@ -108,6 +117,8 @@ void BlockLayout::updateRenderers(const Layout::BlockLayoutResult& result)
         CheckedRef blockFlow = downcast<RenderBlockFlow>(renderer);
         blockFlow->setMaxMarginBeforeValues(box.collapsedBlockStartMargins.positive, box.collapsedBlockStartMargins.negative);
         blockFlow->setMaxMarginAfterValues(box.collapsedBlockEndMargins.positive, box.collapsedBlockEndMargins.negative);
+        blockFlow->setHasMarginBeforeQuirk(box.collapsedBlockStartMarginsAreQuirky);
+        blockFlow->setHasMarginAfterQuirk(box.collapsedBlockEndMarginsAreQuirky);
     }
 
     // The render tree measures the logical left from the left (top in vertical writing modes) edge of the containing block in
