@@ -818,6 +818,7 @@ public:
     // The style RenderTreeUpdater keeps, in the renderer or for display:{contents|none}. Unlike existingComputedStyle(),
     // never a style resolved on demand.
     NODELETE const Style::ComputedStyle* renderOrDisplayContentsOrNoneStyle() const LIFETIME_BOUND;
+    NODELETE Style::ComputedStyle* mutableDisplayContentsStyle() LIFETIME_BOUND;
 
     void clearBeforePseudoElement();
     void clearAfterPseudoElement();
