@@ -38,6 +38,7 @@
 #import <WebKit/WKPagePrivate.h>
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebView.h>
+#import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFeature.h>
 #import <wtf/RetainPtr.h>
@@ -272,6 +273,68 @@ TEST(SnapshotStore, ClearSiteDataHeaderCrossOrigin)
     EXPECT_TRUE(!!adoptCF([backForwardList.backItem _copySnapshotForTesting]));
     // Should have cleared the index1.html snapshot though since it was same-origin.
     EXPECT_FALSE(!!adoptCF([[backForwardList itemAtIndex:-2] _copySnapshotForTesting]));
+}
+
+static void pushStateWithoutUserGesture(WKWebView *webView, NSString *fragment)
+{
+    [webView _evaluateJavaScriptWithoutUserGesture:[NSString stringWithFormat:@"history.pushState(null, '', '#%@')", fragment] completionHandler:nil];
+    [webView _test_waitForDidSameDocumentNavigation];
+}
+
+TEST(SnapshotStore, NoSnapshotForItemsSkippedByBackForwardNavigation)
+{
+    RetainPtr webView = adoptNS([[SnapshotTestWKWebView alloc] init]);
+
+    [webView synchronouslyLoadTestPageAndForceRepaint:@"simple"];
+    RetainPtr<WKBackForwardListItem> loadedItem = [[webView backForwardList] currentItem];
+
+    pushStateWithoutUserGesture(webView.get(), @"slide1");
+    RetainPtr<WKBackForwardListItem> firstSlideItem = [[webView backForwardList] currentItem];
+
+    pushStateWithoutUserGesture(webView.get(), @"slide2");
+    RetainPtr<WKBackForwardListItem> secondSlideItem = [[webView backForwardList] currentItem];
+
+    pushStateWithoutUserGesture(webView.get(), @"slide3");
+    RetainPtr<WKBackForwardListItem> lastSlideItem = [[webView backForwardList] currentItem];
+
+    // Going back from the slides stops on the first item, so it keeps its snapshot. It never stops on the
+    // slides before the last one.
+    EXPECT_NOT_NULL(adoptCF([loadedItem _copySnapshotForTesting]).get());
+    EXPECT_NULL(adoptCF([firstSlideItem _copySnapshotForTesting]).get());
+    EXPECT_NULL(adoptCF([secondSlideItem _copySnapshotForTesting]).get());
+
+    [webView synchronouslyLoadTestPageAndForceRepaint:@"lots-of-text"];
+    EXPECT_NOT_NULL(adoptCF([lastSlideItem _copySnapshotForTesting]).get());
+
+    [webView goBack];
+    [webView _test_waitForDidFinishNavigation];
+    EXPECT_EQ([[webView backForwardList] currentItem], lastSlideItem.get());
+
+    [webView goBack];
+    [webView _test_waitForDidSameDocumentNavigation];
+    EXPECT_EQ([[webView backForwardList] currentItem], loadedItem.get());
+}
+
+TEST(SnapshotStore, NoSnapshotForLoadedItemFollowedByItemsCreatedWithoutUserInteraction)
+{
+    RetainPtr webView = adoptNS([[SnapshotTestWKWebView alloc] init]);
+
+    [webView synchronouslyLoadTestPageAndForceRepaint:@"simple"];
+    RetainPtr<WKBackForwardListItem> previousPageItem = [[webView backForwardList] currentItem];
+
+    [webView synchronouslyLoadTestPageAndForceRepaint:@"lots-of-text"];
+    RetainPtr<WKBackForwardListItem> loadedItem = [[webView backForwardList] currentItem];
+
+    pushStateWithoutUserGesture(webView.get(), @"slide1");
+    pushStateWithoutUserGesture(webView.get(), @"slide2");
+
+    // Going back from the slides skips the loaded item too and stops on the previous page.
+    EXPECT_NOT_NULL(adoptCF([previousPageItem _copySnapshotForTesting]).get());
+    EXPECT_NULL(adoptCF([loadedItem _copySnapshotForTesting]).get());
+
+    [webView goBack];
+    [webView _test_waitForDidFinishNavigation];
+    EXPECT_EQ([[webView backForwardList] currentItem], previousPageItem.get());
 }
 
 #endif // PLATFORM(MAC)
