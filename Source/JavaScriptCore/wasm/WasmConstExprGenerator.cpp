@@ -499,7 +499,7 @@ public:
     using CatchHandler = FunctionParser<ConstExprGenerator>::CatchHandler;
     using ArgumentList = FunctionParser<ConstExprGenerator>::ArgumentList;
 
-    static constexpr bool shouldFuseBranchCompare = false;
+    static constexpr bool shouldFuseBranch = false;
     static constexpr bool allowsInPlaceStackUpdate = false;
     NODELETE static constexpr bool tierSupportsSIMD() { return true; }
     static constexpr bool validateFunctionBodySize = false;
@@ -830,10 +830,10 @@ public:
     [[nodiscard]] PartialResult addBranchNull(ControlType&, ExpressionType, std::span<const TypedExpression>, bool, ExpressionType&) CONST_EXPR_STUB
     [[nodiscard]] PartialResult addBranchCast(ControlType&, ExpressionType, std::span<const TypedExpression>, bool, int32_t, bool) CONST_EXPR_STUB
     [[nodiscard]] PartialResult addSwitch(ExpressionType, const Vector<ControlData*>&, ControlData&, std::span<const TypedExpression>) CONST_EXPR_STUB
-    [[nodiscard]] PartialResult addFusedBranchCompare(OpType, ControlType&, ExpressionType, std::span<const TypedExpression>) CONST_EXPR_STUB
-    [[nodiscard]] PartialResult addFusedBranchCompare(OpType, ControlType&, ExpressionType, ExpressionType, std::span<const TypedExpression>) CONST_EXPR_STUB
-    [[nodiscard]] PartialResult addFusedIfCompare(OpType, ExpressionType, BlockSignature, std::span<TypedExpression>, ControlType&) CONST_EXPR_STUB
-    [[nodiscard]] PartialResult addFusedIfCompare(OpType, ExpressionType, ExpressionType, BlockSignature, std::span<TypedExpression>, ControlType&) CONST_EXPR_STUB
+    [[nodiscard]] PartialResult addFusedBranch(OpType, ControlType&, ExpressionType, std::span<const TypedExpression>) CONST_EXPR_STUB
+    [[nodiscard]] PartialResult addFusedBranch(OpType, ControlType&, ExpressionType, ExpressionType, std::span<const TypedExpression>) CONST_EXPR_STUB
+    [[nodiscard]] PartialResult addFusedIf(OpType, ExpressionType, BlockSignature, std::span<TypedExpression>, ControlType&) CONST_EXPR_STUB
+    [[nodiscard]] PartialResult addFusedIf(OpType, ExpressionType, ExpressionType, BlockSignature, std::span<TypedExpression>, ControlType&) CONST_EXPR_STUB
 
     [[nodiscard]] PartialResult endBlock(ControlEntry& entry, std::span<TypedExpression> enclosedStack)
     {
