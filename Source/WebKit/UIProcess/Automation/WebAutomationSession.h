@@ -447,13 +447,22 @@ public:
     // the window changes when the page's main frame moves to another web process or when frames are hosted by other
     // processes.
     // FIXME: A client window is the operating system window, which can hold several tabs. Tabs in one window
-    // should share one handle; settle this before browser.setClientWindowState (webkit.org/b/288109).
+    // should share one handle. Changing the state through any tab's handle already acts on the window the tab is in.
     enum class ClientWindowState : uint8_t { Normal, Minimized, Maximized, Fullscreen };
     String clientWindowHandleForPage(const WebPageProxy&);
     RefPtr<WebPageProxy> webPageProxyForClientWindowHandle(const String&);
     ClientWindowState clientWindowStateForPage(WebPageProxy&);
     // Whether the operating system window hosting the page can receive keyboard input.
     bool isClientWindowActiveForPage(WebPageProxy&);
+
+    // Only the normal state takes a position and size. Members left unset keep the window's current values.
+    struct ClientWindowRect {
+        std::optional<double> x;
+        std::optional<double> y;
+        std::optional<double> width;
+        std::optional<double> height;
+    };
+    void setClientWindowStateForPage(WebPageProxy&, ClientWindowState, const ClientWindowRect&, Inspector::CommandCallback<void>&&);
 
 #if ENABLE(WEBDRIVER_BIDI)
     // For the 'contexts' parameter of BiDi commands, which only take top-level browsing contexts.
@@ -508,6 +517,7 @@ private:
     void loadTimerFired();
 
     void completeSwitchToPage(WebPageProxy&, Inspector::CommandCallback<void>&&);
+    void enterFullscreenWindowForPage(WebPageProxy&, Inspector::CommandCallback<void>&&);
     void exitFullscreenWindowForPage(WebPageProxy&, WTF::CompletionHandler<void()>&&);
     void restoreWindowForPage(WebPageProxy&, WTF::CompletionHandler<void()>&&);
     void maximizeWindowForPage(WebPageProxy&, WTF::CompletionHandler<void()>&&);

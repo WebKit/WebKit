@@ -66,6 +66,7 @@ private:
     Inspector::CommandResult<void> close() override;
     Inspector::CommandResult<String> createUserContext() override;
     void getClientWindows(Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowser::ClientWindowInfo>>>&&) override;
+    void setClientWindowState(const String& clientWindow, Inspector::Protocol::BidiBrowser::ClientWindowState, std::optional<double>&& optionalX, std::optional<double>&& optionalY, std::optional<double>&& optionalWidth, std::optional<double>&& optionalHeight, Inspector::CommandCallbackOf<bool, String, int, Inspector::Protocol::BidiBrowser::ClientWindowState, int, int, int>&&) override;
     Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowser::UserContextInfo>>> getUserContexts() override;
     void removeUserContext(const String& userContext, Inspector::CommandCallback<void>&&) override;
 

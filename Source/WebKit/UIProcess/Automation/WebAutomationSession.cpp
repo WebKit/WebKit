@@ -1217,6 +1217,109 @@ void WebAutomationSession::hideWindowForPage(WebPageProxy& page, WTF::Completion
     m_client->requestHideWindowOfPage(*this, page, WTF::move(completionHandler));
 }
 
+#if ENABLE(FULLSCREEN_API)
+// Only a visible document can go fullscreen. A window restored from minimized is reported visible some time after it
+// is restored, and the web processes learn of it later still, so this waits for both, up to the deadline.
+static void waitForPageToBeVisible(WebPageProxyIdentifier pageID, MonotonicTime deadline, CompletionHandler<void()>&& completionHandler)
+{
+    RefPtr page = WebProcessProxy::webPage(pageID);
+    if (!page || !page->hasRunningProcess() || MonotonicTime::now() >= deadline) {
+        completionHandler();
+        return;
+    }
+
+    if (!page->isViewVisible()) {
+        RunLoop::mainSingleton().dispatchAfter(50_ms, [pageID, deadline, completionHandler = WTF::move(completionHandler)] mutable {
+            waitForPageToBeVisible(pageID, deadline, WTF::move(completionHandler));
+        });
+        return;
+    }
+
+    page->installActivityStateChangeCompletionHandler(WTF::move(completionHandler));
+    page->activityStateDidChange({ ActivityState::IsVisible });
+}
+#endif
+
+void WebAutomationSession::enterFullscreenWindowForPage(WebPageProxy& page, CommandCallback<void>&& callback)
+{
+#if ENABLE(FULLSCREEN_API)
+    // The page's document element goes fullscreen, as for the classic Fullscreen Window command. The function calls back
+    // once the document has changed to fullscreen, which only happens after the window has.
+    static constexpr auto enterFullscreenFunction = "function() {"
+        "let callback = arguments[0];"
+        "if (!document.fullscreenEnabled) { callback(false); return; }"
+        "if (document.fullscreenElement) { callback(true); return; }"
+        "let element = document.documentElement;"
+        "let onChange = () => { if (document.fullscreenElement !== element) return; done(true); };"
+        "let onError = () => done(!!document.fullscreenElement);"
+        "let done = (result) => { document.removeEventListener('fullscreenchange', onChange); element.removeEventListener('fullscreenerror', onError); callback(result); };"
+        "document.addEventListener('fullscreenchange', onChange);"
+        "element.addEventListener('fullscreenerror', onError);"
+        "element.requestFullscreen();"
+        "}"_s;
+
+    waitForPageToBeVisible(page.identifier(), MonotonicTime::now() + switchToBrowsingContextTimeout, [this, protectedThis = Ref { *this }, pageID = page.identifier(), callback = WTF::move(callback)] mutable {
+        RefPtr page = WebProcessProxy::webPage(pageID);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, NoSuchClientWindow);
+
+        evaluateJavaScriptFunction(handleForWebPageProxy(*page), emptyString(), enterFullscreenFunction, JSON::Array::create(), true, true, std::nullopt, [callback = WTF::move(callback)](CommandResult<String>&& result) mutable {
+            if (!result) {
+                callback(makeUnexpected(result.error()));
+                return;
+            }
+            ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(result.value() != "true"_s, NotImplemented, "The client window could not be made fullscreen."_s);
+            callback({ });
+        });
+    });
+#else
+    UNUSED_PARAM(page);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR(NotImplemented);
+#endif
+}
+
+void WebAutomationSession::setClientWindowStateForPage(WebPageProxy& page, ClientWindowState state, const ClientWindowRect& rect, CommandCallback<void>&& callback)
+{
+    // https://w3c.github.io/webdriver-bidi/#set-the-client-window-state
+    auto currentState = clientWindowStateForPage(page);
+    if (currentState != ClientWindowState::Normal && currentState == state) {
+        callback({ });
+        return;
+    }
+
+    // Leaving fullscreen, maximized or minimized goes through the normal state first. Both steps do nothing when the
+    // window is not in those states.
+    exitFullscreenWindowForPage(page, [this, protectedThis = Ref { *this }, page = Ref { page }, state, rect, callback = WTF::move(callback)] mutable {
+        restoreWindowForPage(page.get(), [this, protectedThis = WTF::move(protectedThis), page = page.copyRef(), state, rect, callback = WTF::move(callback)] mutable {
+            switch (state) {
+            case ClientWindowState::Normal:
+                page->getWindowFrameWithCallback([page = page.copyRef(), rect, callback = WTF::move(callback)](WebCore::FloatRect originalFrame) mutable {
+                    WebCore::FloatRect newFrame {
+                        WebCore::FloatPoint(rect.x.value_or(originalFrame.x()), rect.y.value_or(originalFrame.y())),
+                        WebCore::FloatSize(rect.width.value_or(originalFrame.width()), rect.height.value_or(originalFrame.height()))
+                    };
+                    if (newFrame != originalFrame)
+                        page->setWindowFrame(newFrame);
+                    callback({ });
+                });
+                return;
+            case ClientWindowState::Maximized:
+                maximizeWindowForPage(page.get(), [callback = WTF::move(callback)] mutable {
+                    callback({ });
+                });
+                return;
+            case ClientWindowState::Minimized:
+                hideWindowForPage(page.get(), [callback = WTF::move(callback)] mutable {
+                    callback({ });
+                });
+                return;
+            case ClientWindowState::Fullscreen:
+                enterFullscreenWindowForPage(page.get(), WTF::move(callback));
+                return;
+            }
+        });
+    });
+}
+
 #if ENABLE(WEBDRIVER_BIDI)
 NODELETE static Inspector::Protocol::BidiBrowsingContext::UserPromptType toProtocolUserPromptType(API::AutomationSessionClient::JavaScriptDialogType dialogType)
 {

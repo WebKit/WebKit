@@ -97,7 +97,8 @@
                 "NoSuchHandle",
                 "NoSuchStoragePartition",
                 "UnderspecifiedStoragePartition",
-                "UnableToSetCookie"
+                "UnableToSetCookie",
+                "NoSuchClientWindow"
             ]
         },
         {
