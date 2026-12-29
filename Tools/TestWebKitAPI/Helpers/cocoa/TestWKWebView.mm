@@ -86,9 +86,13 @@ SOFT_LINK_CLASS(UIKit, UIWindow)
 SOFT_LINK_CLASS(UIKit, UIKeyEvent)
 #endif
 
-static NSString *overrideBundleIdentifier(id, SEL)
+static IMP originalBundleIdentifier;
+
+static NSString *overrideBundleIdentifier(id bundle, SEL selector)
 {
-    return @"com.apple.TestWebKitAPI";
+    if (bundle == NSBundle.mainBundle)
+        return @"com.apple.TestWebKitAPI";
+    return reinterpret_cast<NSString *(*)(id, SEL)>(originalBundleIdentifier)(bundle, selector);
 }
 #endif // PLATFORM(IOS_FAMILY)
 
@@ -996,6 +1000,7 @@ static void setOverriddenApplicationKeyWindow(UIWindow *window)
         return;
 
     if (!UIApplication.sharedApplication) {
+        originalBundleIdentifier = method_getImplementation(class_getInstanceMethod(NSBundle.class, @selector(bundleIdentifier)));
         InstanceMethodSwizzler bundleIdentifierSwizzler(NSBundle.class, @selector(bundleIdentifier), reinterpret_cast<IMP>(overrideBundleIdentifier));
         TestWebKitAPI::Util::instantiateUIApplicationIfNeeded();
     }
