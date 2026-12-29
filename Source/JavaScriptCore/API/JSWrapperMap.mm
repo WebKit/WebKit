@@ -267,7 +267,7 @@ static void copyMethodsToObject(JSContext *context, Class objcClass, Protocol *p
                 return;
             accessorMethods[name.get()] = [JSValue valueWithJSValueRef:method inContext:context];
         } else {
-            name = renameMap.get()[name.get()];
+            name = checked_objc_cast<NSString>(renameMap.get()[name.get()]);
             if (!name)
                 name = selectorToPropertyName(nameCStr);
             JSC::JSGlobalObject* globalObject = toJS([context JSGlobalContextRef]);
@@ -371,7 +371,7 @@ static void copyPrototypeProperties(JSContext *context, Class objcClass, Protoco
 
         RetainPtr setter = undefined;
         if (property.setterName) {
-            setter = accessorMethods[property.setterName.get()];
+            setter = checked_objc_cast<JSValue>(accessorMethods[property.setterName.get()]);
             ASSERT(![setter isUndefined]);
         }
 
