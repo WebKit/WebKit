@@ -58,9 +58,14 @@ public:
     static void updateFromPathElement(SVGMarkerData& markerData, const PathElement& element)
     {
         // First update the outslope for the previous element.
-        if (element.type == PathElement::Type::CloseSubpath)
-            markerData.updateOutslope(markerData.m_subpathStart);
-        else if (element.type != PathElement::Type::MoveToPoint)
+        if (element.type == PathElement::Type::CloseSubpath) {
+            // A zero-length closepath takes the direction at the end of the preceding segment.
+            // https://w3c.github.io/svgwg/svg2-draft/paths.html#PathDirectionality
+            if (markerData.isZeroLengthClosePath())
+                markerData.m_outslopePoints = markerData.m_inslopePoints;
+            else
+                markerData.updateOutslope(markerData.m_subpathStart);
+        } else if (element.type != PathElement::Type::MoveToPoint)
             markerData.updateOutslope(element.points[0]);
 
         // Record the marker for the previous element.
@@ -115,6 +120,12 @@ private:
         return 0;
     }
 
+    // A closepath whose current point is already the subpath start, after at least one drawing segment.
+    bool isZeroLengthClosePath() const
+    {
+        return !m_previousWasMoveTo && m_origin == m_subpathStart;
+    }
+
     void updateOutslope(const FloatPoint& point)
     {
         m_outslopePoints[0] = m_origin;
@@ -149,7 +160,8 @@ private:
             m_origin = points[0];
             break;
         case PathElement::Type::CloseSubpath:
-            updateInslope(m_subpathStart);
+            if (!isZeroLengthClosePath())
+                updateInslope(m_subpathStart);
             m_origin = m_subpathStart;
             break;
         }
