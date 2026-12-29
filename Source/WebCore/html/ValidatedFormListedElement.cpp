@@ -218,9 +218,24 @@ void ValidatedFormListedElement::setDisabledInternal(bool disabled, bool disable
 
     std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
     if (changingDisabledState) {
-        emplace(styleInvalidation, protect(asHTMLElement()), {
+        Ref element = asHTMLElement();
+
+        bool oldDisabled = m_disabled;
+        bool oldDisabledByAncestorFieldset = m_disabledByAncestorFieldset;
+        m_disabled = disabled;
+        m_disabledByAncestorFieldset = disabledByAncestorFieldset;
+        m_willValidateInitialized = false;
+        bool newMatchesInRange = element->isInRange();
+        bool newMatchesOutOfRange = element->isOutOfRange();
+        m_disabled = oldDisabled;
+        m_disabledByAncestorFieldset = oldDisabledByAncestorFieldset;
+        m_willValidateInitialized = false;
+
+        emplace(styleInvalidation, element, {
             { CSSSelector::PseudoClass::Disabled, newDisabledState },
             { CSSSelector::PseudoClass::Enabled, !newDisabledState },
+            { CSSSelector::PseudoClass::InRange, newMatchesInRange },
+            { CSSSelector::PseudoClass::OutOfRange, newMatchesOutOfRange },
         });
     }
 
