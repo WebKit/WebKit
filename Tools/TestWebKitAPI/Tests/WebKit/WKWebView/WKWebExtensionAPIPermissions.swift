@@ -444,6 +444,105 @@ struct WKWebExtensionAPIPermissionsTests {
         #expect(!promptedForPermissions)
     }
 
+    private func requestAndGrant(
+        permissions: [String],
+        origins: [String],
+        permissionExpirationDate: Date,
+        matchPatternExpirationDate: Date
+    ) async throws -> WKWebExtensionContext {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "optional_permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "optional_host_permissions": ["*://*.apple.com/*"],
+        ]
+
+        let requestOptions = try #require(
+            String(data: JSONSerialization.data(withJSONObject: ["permissions": permissions, "origins": origins]), encoding: .utf8)
+        )
+
+        let backgroundScript = """
+            const granted = await browser.test.runWithUserGesture(() => browser.permissions.request(\(requestOptions)))
+            browser.test.assertTrue(granted)
+
+            browser.test.sendMessage('Requested')
+            """
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+
+        let requestDelegate = TestWebExtensionsDelegate()
+
+        requestDelegate.promptForPermissions = { _, requestedPermissions, callback in
+            callback(Set(requestedPermissions.map { WKWebExtension.Permission($0) }), permissionExpirationDate)
+        }
+
+        requestDelegate.promptForPermissionMatchPatterns = { _, requestedMatchPatterns, callback in
+            callback(requestedMatchPatterns, matchPatternExpirationDate)
+        }
+
+        manager.controllerDelegate = requestDelegate
+
+        try await manager.waitForTestMessage("Requested")
+
+        return try #require(manager.context)
+    }
+
+    @Test
+    func requestPermissionsOnlyKeepsExpirationDate() async throws {
+        let permissionExpirationDate = Date(timeIntervalSinceNow: 3600)
+
+        let context = try await requestAndGrant(
+            permissions: ["declarativeNetRequest"],
+            origins: [],
+            permissionExpirationDate: permissionExpirationDate,
+            matchPatternExpirationDate: Date(timeIntervalSinceNow: 86400)
+        )
+
+        let grantedDate = try #require(context.grantedPermissions[.declarativeNetRequest])
+        #expect(abs(grantedDate.timeIntervalSince(permissionExpirationDate)) < 1)
+    }
+
+    @Test
+    func requestMatchPatternsOnlyKeepsExpirationDate() async throws {
+        let matchPatternExpirationDate = Date(timeIntervalSinceNow: 86400)
+
+        let context = try await requestAndGrant(
+            permissions: [],
+            origins: ["*://*.apple.com/*"],
+            permissionExpirationDate: Date(timeIntervalSinceNow: 3600),
+            matchPatternExpirationDate: matchPatternExpirationDate
+        )
+
+        let matchPattern = try WKWebExtension.MatchPattern(string: "*://*.apple.com/*")
+        let grantedDate = try #require(context.grantedPermissionMatchPatterns[matchPattern])
+        #expect(abs(grantedDate.timeIntervalSince(matchPatternExpirationDate)) < 1)
+    }
+
+    @Test
+    func requestPermissionsAndMatchPatternsKeepEachExpirationDate() async throws {
+        let permissionExpirationDate = Date(timeIntervalSinceNow: 3600)
+        let matchPatternExpirationDate = Date(timeIntervalSinceNow: 86400)
+
+        let context = try await requestAndGrant(
+            permissions: ["declarativeNetRequest"],
+            origins: ["*://*.apple.com/*"],
+            permissionExpirationDate: permissionExpirationDate,
+            matchPatternExpirationDate: matchPatternExpirationDate
+        )
+
+        let matchPattern = try WKWebExtension.MatchPattern(string: "*://*.apple.com/*")
+
+        let grantedPermissionDate = try #require(context.grantedPermissions[.declarativeNetRequest])
+        #expect(abs(grantedPermissionDate.timeIntervalSince(permissionExpirationDate)) < 1)
+
+        let grantedMatchPatternDate = try #require(context.grantedPermissionMatchPatterns[matchPattern])
+        #expect(abs(grantedMatchPatternDate.timeIntervalSince(matchPatternExpirationDate)) < 1)
+    }
+
     @Test
     func implicitAllHostsAndURLsPermissions() async throws {
         let manifest: [String: Any] = [
