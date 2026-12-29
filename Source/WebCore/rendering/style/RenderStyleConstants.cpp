@@ -615,6 +615,9 @@ TextStream& operator<<(TextStream& ts, FillBox fill)
     case FillBox::Text: ts << "text"_s; break;
     case FillBox::BorderAreaText: ts << "border-area text"_s; break;
     case FillBox::NoClip: ts << "no-clip"_s; break;
+    case FillBox::FillBox: ts << "fill-box"_s; break;
+    case FillBox::StrokeBox: ts << "stroke-box"_s; break;
+    case FillBox::ViewBox: ts << "view-box"_s; break;
     }
     return ts;
 }

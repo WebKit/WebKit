@@ -333,13 +333,32 @@ enum class FillBox : uint8_t {
     BorderArea,
     Text,
     BorderAreaText,
-    NoClip
+    NoClip,
+    FillBox,
+    StrokeBox,
+    ViewBox
 };
 
-constexpr unsigned FillBoxBitWidth = 3;
+constexpr unsigned FillBoxBitWidth = 4;
+
+// https://drafts.csswg.org/css-masking-1/#the-mask-clip
+constexpr inline FillBox usedFillBoxForCSSBox(FillBox box)
+{
+    switch (box) {
+    case FillBox::FillBox:
+        return FillBox::ContentBox;
+    case FillBox::StrokeBox:
+    case FillBox::ViewBox:
+        return FillBox::BorderBox;
+    default:
+        return box;
+    }
+}
 
 constexpr inline FillBox clipMax(FillBox clipA, FillBox clipB)
 {
+    clipA = usedFillBoxForCSSBox(clipA);
+    clipB = usedFillBoxForCSSBox(clipB);
     if (clipA == FillBox::BorderBox || clipB == FillBox::BorderBox)
         return FillBox::BorderBox;
     if (clipA == FillBox::PaddingBox || clipB == FillBox::PaddingBox)
