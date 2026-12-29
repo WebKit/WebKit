@@ -519,17 +519,22 @@ def set_up_flavor_options(port, options, checkout_root=None):
         raise RuntimeError('--site-isolation-disabled-by-default cannot be combined with --site-isolation or --site-isolation-enabled-by-default')
     site_isolation_platform = 'mac' if port.port_name == 'mac' else 'ios' if port.port_name.startswith(('ios', 'iphone', 'ipad')) else None
     if site_isolation_platform:
-        for option, enabled, flavor in (
-            ('--site-isolation', options.site_isolation, 'site-isolation'),
-            ('--site-isolation-enabled-by-default', options.site_isolation_enabled_by_default, 'site-isolation'),
-            ('--site-isolation-disabled-by-default', options.site_isolation_disabled_by_default, 'no-site-isolation'),
+        # Site Isolation is the default on these ports, so a run with it enabled by default reports under the
+        # default flavor rather than splitting the same configuration's history across two flavors.
+        for option, enabled, directory, flavor in (
+            ('--site-isolation', options.site_isolation, 'site-isolation', 'site-isolation'),
+            ('--site-isolation-enabled-by-default', options.site_isolation_enabled_by_default, 'site-isolation', None),
+            ('--site-isolation-disabled-by-default', options.site_isolation_disabled_by_default, 'no-site-isolation', 'no-site-isolation'),
         ):
             if not enabled:
                 continue
-            if options.result_report_flavor:
-                raise RuntimeError('{} implicitly sets the result flavor, this should not be overridden'.format(option))
-            options.result_report_flavor = flavor
-            platform_directories.append('platform/{}-{}'.format(site_isolation_platform, flavor))
+            if flavor:
+                if options.result_report_flavor:
+                    raise RuntimeError('{} implicitly sets the result flavor, this should not be overridden'.format(option))
+                options.result_report_flavor = flavor
+            platform_directory = 'platform/{}-{}'.format(site_isolation_platform, directory)
+            if platform_directory not in platform_directories:
+                platform_directories.append(platform_directory)
 
     if not expectation_directories and not platform_directories:
         return

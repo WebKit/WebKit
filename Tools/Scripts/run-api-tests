@@ -70,15 +70,11 @@ def main(argv, stdout, stderr):
 
     if options.site_isolation_enabled_by_default and options.site_isolation_disabled_by_default:
         raise RuntimeError('--site-isolation-enabled-by-default and --site-isolation-disabled-by-default cannot be combined')
-    for option, enabled, flavor in (
-        ('--site-isolation-enabled-by-default', options.site_isolation_enabled_by_default, 'site-isolation'),
-        ('--site-isolation-disabled-by-default', options.site_isolation_disabled_by_default, 'no-site-isolation'),
-    ):
-        if not enabled:
-            continue
+    # Site Isolation is the default, so only a run with it disabled reports under its own flavor.
+    if options.site_isolation_disabled_by_default:
         if options.result_report_flavor:
-            raise RuntimeError('{} implicitly sets the result flavor, this should not be overridden'.format(option))
-        options.result_report_flavor = flavor
+            raise RuntimeError('--site-isolation-disabled-by-default implicitly sets the result flavor, this should not be overridden')
+        options.result_report_flavor = 'no-site-isolation'
 
     try:
         return run(port, options, args, stderr)
