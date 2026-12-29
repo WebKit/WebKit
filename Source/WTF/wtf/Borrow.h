@@ -135,7 +135,8 @@ public:
     }
 
 private:
-    T& m_ref;
+    // CanBorrow crashes if the object is destroyed while borrowed, so m_ref cannot dangle.
+    SUPPRESS_UNCOUNTED_MEMBER SUPPRESS_UNCHECKED_MEMBER T& m_ref;
     bool m_previous { false };
 };
 

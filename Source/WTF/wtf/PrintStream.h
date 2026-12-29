@@ -278,13 +278,14 @@ public:
     
     void dump(PrintStream& out) const
     {
+        // PointerDump is a short-lived view that only exists for the duration of a print() call.
         if (m_ptr)
-            printInternal(out, *m_ptr);
+            SUPPRESS_UNCOUNTED_ARG printInternal(out, *m_ptr);
         else
             out.print("(null)");
     }
 private:
-    const T* m_ptr;
+    SUPPRESS_UNCOUNTED_MEMBER const T* m_ptr;
 };
 
 template<typename T>

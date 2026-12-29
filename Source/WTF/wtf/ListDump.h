@@ -162,7 +162,8 @@ public:
     }
 
 private:
-    const T& m_list;
+    // Short-lived view whose lifetime is bound to the list by LIFETIME_BOUND.
+    SUPPRESS_UNCOUNTED_MEMBER const T& m_list;
     U* m_context;
     CommaPrinter m_comma;
 };

@@ -493,7 +493,7 @@ private:
 
 template<typename C, typename E, typename B> class WTF_VIEW_TYPE Interleave {
 public:
-    Interleave(const C& container, E each, const B& between)
+    Interleave(const C& container LIFETIME_BOUND, E each, const B& between LIFETIME_BOUND)
         : container { container }
         , each { WTF::move(each) }
         , between { between }
@@ -533,7 +533,8 @@ public:
     }
 
 private:
-    const C& container;
+    // Short-lived view whose lifetime is bound to the container by LIFETIME_BOUND.
+    SUPPRESS_UNCOUNTED_MEMBER const C& container;
     E each;
     const B& between;
 };
@@ -593,7 +594,7 @@ template<typename C> using EachTakingAccumulatorAndValueFunction = void(&)(Strin
 
 template<typename C, std::invocable<decltype(*std::begin(std::declval<C>()))> E, StringTypeAdaptable B>
     requires EachTakingValue<C, E>
-decltype(auto) interleave(const C& container, NOESCAPE E&& each, const B& between)
+decltype(auto) interleave(const C& container LIFETIME_BOUND, NOESCAPE E&& each, const B& between LIFETIME_BOUND)
 {
     return Interleave {
         container,
@@ -604,7 +605,7 @@ decltype(auto) interleave(const C& container, NOESCAPE E&& each, const B& betwee
 
 template<typename C, std::invocable<decltype(std::declval<StringBuilder&>()), decltype(*std::begin(std::declval<C>()))> E, StringTypeAdaptable B>
     requires EachTakingAccumulatorAndValue<C, E>
-decltype(auto) interleave(const C& container, NOESCAPE E&& each, const B& between)
+decltype(auto) interleave(const C& container LIFETIME_BOUND, NOESCAPE E&& each, const B& between LIFETIME_BOUND)
 {
     return Interleave {
         container,
@@ -613,7 +614,7 @@ decltype(auto) interleave(const C& container, NOESCAPE E&& each, const B& betwee
     };
 }
 
-template<typename C, StringTypeAdaptable B> decltype(auto) interleave(const C& container, EachTakingAccumulatorAndValueFunction<C> each, B&& between)
+template<typename C, StringTypeAdaptable B> decltype(auto) interleave(const C& container LIFETIME_BOUND, EachTakingAccumulatorAndValueFunction<C> each, B&& between LIFETIME_BOUND)
 {
     return Interleave {
         container,
@@ -622,7 +623,7 @@ template<typename C, StringTypeAdaptable B> decltype(auto) interleave(const C& c
     };
 }
 
-template<typename C, StringTypeAdaptable B> decltype(auto) interleave(const C& container, const B& between)
+template<typename C, StringTypeAdaptable B> decltype(auto) interleave(const C& container LIFETIME_BOUND, const B& between LIFETIME_BOUND)
 {
     return interleave(
         container,

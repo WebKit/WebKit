@@ -82,7 +82,8 @@ private:
 
     [[nodiscard]] T& leakWeak();
 
-    T* m_ptr;
+    // InlineWeakRef is itself the weak reference that keeps m_ptr's storage alive.
+    SUPPRESS_UNCOUNTED_MEMBER SUPPRESS_UNCHECKED_MEMBER T* m_ptr;
 } SWIFT_SELF_CONTAINED;
 
 template<typename T>
