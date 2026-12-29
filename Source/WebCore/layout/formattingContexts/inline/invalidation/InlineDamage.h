@@ -58,8 +58,13 @@ public:
     };
     std::optional<LayoutPosition> layoutStartPosition() const { return m_layoutStartPosition; }
 
-    using TrailingDisplayBoxList = Vector<InlineDisplay::Box>;
-    std::optional<InlineDisplay::Box> trailingContentForLine(size_t lineIndex) const;
+    // How a line ended in the previous layout. Partial layout stops at a line that ends the same way.
+    struct TrailingContent {
+        InlineDisplay::Box displayBox;
+        FloatRect lineBoxLogicalRect;
+    };
+    using TrailingContentList = Vector<TrailingContent>;
+    std::optional<TrailingContent> trailingContentForLine(size_t lineIndex) const;
 
     bool isInlineItemListDirty() const { return m_isInlineItemListDirty; }
     void setInlineItemListClean() { m_isInlineItemListDirty = false; }
@@ -69,7 +74,7 @@ public:
     bool hasTruncatedDisplayContent() const { return m_hasTruncatedDisplayContent; }
     FloatRect truncatedContentInkOverflow() const { return m_truncatedContentInkOverflow; }
 
-    bool hasTrailingDisplayBoxes() const { return !m_trailingDisplayBoxes.isEmpty(); }
+    bool hasTrailingContent() const { return !m_trailingContentList.isEmpty(); }
     // The number of display boxes on the lines before the layout start position, for partial layout to estimate the size of its result.
     void setPrecedingDisplayBoxCount(size_t precedingDisplayBoxCount) { m_precedingDisplayBoxCount = precedingDisplayBoxCount; }
     size_t precedingDisplayBoxCount() const { return m_precedingDisplayBoxCount; }
@@ -80,21 +85,21 @@ private:
     void setDamageReason(Reason reason) { m_damageReasons.add(reason); }
     void setLayoutStartPosition(LayoutPosition position) { m_layoutStartPosition = position; }
     void resetLayoutPosition();
-    void setTrailingDisplayBoxes(TrailingDisplayBoxList&& trailingDisplayBoxes) { m_trailingDisplayBoxes = WTF::move(trailingDisplayBoxes); }
+    void setTrailingContentList(TrailingContentList&& trailingContentList) { m_trailingContentList = WTF::move(trailingContentList); }
     void setInlineItemListDirty() { m_isInlineItemListDirty = true; }
 
     EnumSet<Reason> m_damageReasons;
     bool m_isInlineItemListDirty { false };
     bool m_hasTruncatedDisplayContent { false };
     std::optional<LayoutPosition> m_layoutStartPosition;
-    TrailingDisplayBoxList m_trailingDisplayBoxes;
+    TrailingContentList m_trailingContentList;
     size_t m_precedingDisplayBoxCount { 0 };
     FloatRect m_truncatedContentInkOverflow;
 };
 
-inline std::optional<InlineDisplay::Box> InlineDamage::trailingContentForLine(size_t lineIndex) const
+inline std::optional<InlineDamage::TrailingContent> InlineDamage::trailingContentForLine(size_t lineIndex) const
 {
-    if (m_trailingDisplayBoxes.isEmpty()) {
+    if (m_trailingContentList.isEmpty()) {
         // Couldn't compute trailing positions for damaged lines.
         return { };
     }
@@ -103,11 +108,11 @@ inline std::optional<InlineDisplay::Box> InlineDamage::trailingContentForLine(si
         return { };
     }
     auto relativeLineIndex = lineIndex - layoutStartPosition()->lineIndex;
-    if (relativeLineIndex >= m_trailingDisplayBoxes.size()) {
+    if (relativeLineIndex >= m_trailingContentList.size()) {
         // At the time of the damage, we didn't have this line yet -e.g content insert at a new line.
         return { };
     }
-    return { m_trailingDisplayBoxes[relativeLineIndex] };
+    return { m_trailingContentList[relativeLineIndex] };
 }
 
 inline void InlineDamage::setDisplayContentTruncated(const FloatRect& truncatedContentInkOverflow)
@@ -115,13 +120,13 @@ inline void InlineDamage::setDisplayContentTruncated(const FloatRect& truncatedC
     m_hasTruncatedDisplayContent = true;
     m_truncatedContentInkOverflow.unite(truncatedContentInkOverflow);
     // The lines these would be compared against are gone.
-    m_trailingDisplayBoxes.clear();
+    m_trailingContentList.clear();
 }
 
 inline void InlineDamage::resetLayoutPosition()
 {
     m_layoutStartPosition = { };
-    m_trailingDisplayBoxes.clear();
+    m_trailingContentList.clear();
     m_precedingDisplayBoxCount = 0;
     // Never reset m_hasTruncatedDisplayContent. The display content stays truncated until the next layout.
 }

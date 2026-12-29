@@ -468,9 +468,9 @@ NODELETE static bool startsAtRemovedBox(const InvalidatedLine& invalidatedLine, 
     return startPosition && &inlineItemList[startPosition.index].layoutBox() == &removedBox;
 }
 
-static InlineDamage::TrailingDisplayBoxList trailingDisplayBoxesAfterDamagedLine(size_t damagedLineIndex, const InlineDisplay::Content& displayContent)
+static InlineDamage::TrailingContentList trailingContentAfterDamagedLine(size_t damagedLineIndex, const InlineDisplay::Content& displayContent)
 {
-    auto trailingDisplayBoxes = InlineDamage::TrailingDisplayBoxList { };
+    auto trailingContentList = InlineDamage::TrailingContentList { };
     auto& lines = displayContent.lines;
     auto& boxes = displayContent.boxes;
     for (size_t lineIndex = damagedLineIndex + 1; lineIndex < lines.size(); ++lineIndex) {
@@ -479,9 +479,9 @@ static InlineDamage::TrailingDisplayBoxList trailingDisplayBoxesAfterDamagedLine
             ASSERT_NOT_REACHED();
             return { };
         }
-        trailingDisplayBoxes.append(boxes[lastDisplayBoxIndexForLine]);
+        trailingContentList.append({ boxes[lastDisplayBoxIndexForLine], lines[lineIndex].lineBoxLogicalRect() });
     }
-    return trailingDisplayBoxes;
+    return trailingContentList;
 }
 
 bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLine, InlineDamage::Reason reason, ShouldApplyRangeLayout shouldApplyRangeLayout, LayoutUnit pageTopAdjustment)
@@ -524,7 +524,7 @@ bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLi
     m_inlineDamage.setLayoutStartPosition(WTF::move(layoutStartPosition));
 
     if (shouldApplyRangeLayout == ShouldApplyRangeLayout::Yes)
-        m_inlineDamage.setTrailingDisplayBoxes(trailingDisplayBoxesAfterDamagedLine(invalidatedLine.index, m_displayContent));
+        m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.index, m_displayContent));
     return true;
 }
 
