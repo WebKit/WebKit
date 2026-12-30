@@ -348,6 +348,7 @@ classes = [
 selectors = [
     { name = "compositionSessionType", class = "WTSession" },
     { name = "initWithAttributedText:range:", class = "WTContext" },
+    { name = "isFromExternalResult", class = "WTSession" },
     { name = "originalRange", class = "WTTextSuggestion" },
     { name = "proofreadingSessionWithUUID:showDetailsForSuggestionWithUUID:relativeToRect:inView:", class = "?" },
     { name = "proofreadingSessionWithUUID:updateState:forSuggestionWithUUID:", class = "?" },

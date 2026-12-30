@@ -69,6 +69,11 @@ enum class IsForProofreadingReview : bool {
     Yes
 };
 
+enum class IsFromExternalResult : bool {
+    No,
+    Yes
+};
+
 using SessionID = WTF::UUID;
 
 struct Session {
@@ -81,6 +86,7 @@ struct Session {
     Type type { Type::Composition };
     CompositionType compositionType { CompositionType::None };
     IsForProofreadingReview isForProofreadingReview { IsForProofreadingReview::No };
+    IsFromExternalResult isFromExternalResult { IsFromExternalResult::No };
 };
 
 #pragma mark - Context
