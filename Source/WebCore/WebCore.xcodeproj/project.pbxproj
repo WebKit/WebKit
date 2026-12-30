@@ -14542,6 +14542,8 @@
 		721443452240C8BA00F12FF7 /* SVGAnimatedValueProperty.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SVGAnimatedValueProperty.h; sourceTree = "<group>"; };
 		721443462240CAD200F12FF7 /* SVGValueProperty.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SVGValueProperty.h; sourceTree = "<group>"; };
 		7214B9B7274458FA003BE6DF /* FilterEffectVector.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FilterEffectVector.h; sourceTree = "<group>"; };
+		7218F11230E48D3C00F5312E /* CanvasElementImageDefaultSize.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CanvasElementImageDefaultSize.idl; sourceTree = "<group>"; };
+		7218F11330E48D6300F5312E /* CanvasElementImageDefaultSize.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CanvasElementImageDefaultSize.h; sourceTree = "<group>"; };
 		721B02F52FBE7E7700688E0A /* ImageDecoderFactoryAVF.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ImageDecoderFactoryAVF.h; sourceTree = "<group>"; };
 		721B02F62FBE7E7700688E0A /* ImageDecoderFactoryAVF.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = ImageDecoderFactoryAVF.cpp; sourceTree = "<group>"; };
 		721B3E9329679E02004F5FF6 /* InnerSpinButtonMac.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InnerSpinButtonMac.h; sourceTree = "<group>"; };
@@ -28801,6 +28803,8 @@
 				7224293C301ABB3600856621 /* CanvasElementImage.cpp */,
 				7224293B301ABB3600856621 /* CanvasElementImage.h */,
 				72242937301AA86900856621 /* CanvasElementImage.idl */,
+				7218F11330E48D6300F5312E /* CanvasElementImageDefaultSize.h */,
+				7218F11230E48D3C00F5312E /* CanvasElementImageDefaultSize.idl */,
 				7C193BA11F5E0EAB0088F3E6 /* CanvasFillRule.h */,
 				7C193BA51F5E0EAE0088F3E6 /* CanvasFillRule.idl */,
 				7C193BA01F5E0EAA0088F3E6 /* CanvasFillStrokeStyles.idl */,

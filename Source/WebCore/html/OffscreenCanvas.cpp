@@ -29,6 +29,7 @@
 #if ENABLE(OFFSCREEN_CANVAS)
 
 #include "CSSValuePool.h"
+#include "CanvasElementImageDefaultSize.h"
 #include "CanvasRenderingContext.h"
 #include "ContextDestructionObserverInlines.h"
 #include "Chrome.h"
@@ -216,6 +217,11 @@ ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImag
 }
 
 ExceptionOr<void> OffscreenCanvas::clearElementGeometry(const CanvasElementImageSource&)
+{
+    return Exception { ExceptionCode::NotSupportedError };
+}
+
+ExceptionOr<CanvasElementImageDefaultSize> OffscreenCanvas::getElementImageDefaultSize(const CanvasElementImageSource&)
 {
     return Exception { ExceptionCode::NotSupportedError };
 }
