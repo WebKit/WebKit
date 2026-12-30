@@ -1575,13 +1575,6 @@ TEST(WTF_HashMap, InlineWeakPtr)
     EXPECT_LT(map.size(), 16u);
 }
 
-// Release builds crash without a message.
-#if ASSERT_ENABLED
-static constexpr auto borrowedCrashMessage = "isBorrowed";
-#else
-static constexpr auto borrowedCrashMessage = "";
-#endif
-
 TEST(WTF_HashMapBorrow, ReadWhileBorrowedThenMutateAfter)
 {
     HashMap<int, int> map { { 1, 10 }, { 2, 20 } };
@@ -1619,7 +1612,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddWhileBorrowedCrashes)
         auto borrowed = borrow(map);
         map.add(2, 20);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, AddToEmptyMapWhileBorrowedCrashes)
@@ -1629,7 +1622,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddToEmptyMapWhileBorrowedCrashes)
         auto borrowed = borrow(map);
         map.add(1, 10);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, RemoveWhileBorrowedCrashes)
@@ -1639,7 +1632,7 @@ TEST(WTF_HashMapBorrowDeathTest, RemoveWhileBorrowedCrashes)
         auto borrowed = borrow(map);
         map.remove(1);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, TakeWhileBorrowedCrashes)
@@ -1649,7 +1642,7 @@ TEST(WTF_HashMapBorrowDeathTest, TakeWhileBorrowedCrashes)
         auto borrowed = borrow(map);
         map.take(1);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, DestroyWhileBorrowedCrashes)
@@ -1659,7 +1652,7 @@ TEST(WTF_HashMapBorrowDeathTest, DestroyWhileBorrowedCrashes)
         auto borrowed = borrow(*map);
         delete map;
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 namespace {
@@ -1693,7 +1686,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringRemoveCrashes)
         }));
         map.remove(1);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, RemoveOtherEntryFromDestructorDuringRemoveCrashes)
@@ -1706,7 +1699,7 @@ TEST(WTF_HashMapBorrowDeathTest, RemoveOtherEntryFromDestructorDuringRemoveCrash
         map.add(2, ValueWithDestructorCallback());
         map.remove(1);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringWeakNullEntryCleanupCrashes)
@@ -1727,7 +1720,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringWeakNullEntryCleanupCras
             liveObjects.append(WTF::move(object));
         }
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringRemoveIfCrashes)
@@ -1741,7 +1734,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringRemoveIfCrashes)
             return true;
         });
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, AddFromPredicateDuringRemoveIfCrashes)
@@ -1753,7 +1746,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddFromPredicateDuringRemoveIfCrashes)
             return false;
         });
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, SetExistingKeyWhileBorrowedCrashes)
@@ -1763,7 +1756,7 @@ TEST(WTF_HashMapBorrowDeathTest, SetExistingKeyWhileBorrowedCrashes)
         auto borrowed = borrow(map);
         map.set(1, 20);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorAfterNestedBorrowDuringRemoveCrashes)
@@ -1778,7 +1771,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorAfterNestedBorrowDuringRemoveC
         }));
         map.remove(1);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringShrinkCrashes)
@@ -1802,7 +1795,7 @@ TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringShrinkCrashes)
         while (!liveObjects.isEmpty())
             map.remove(liveObjects.takeLast().ptr());
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashMapBorrow, DestructorSeesEntryRemovedDuringRemove)

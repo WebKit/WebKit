@@ -726,7 +726,12 @@ static_assert(std::is_trivial_v<StatusBytes>);
             return old;
         }
 
-        void crashIfBorrowed() const { RELEASE_ASSERT(!isBorrowed()); }
+        // Not RELEASE_ASSERT(), which emits a costly assertion failure call per instantiation in debug.
+        void crashIfBorrowed() const
+        {
+            if (isBorrowed()) [[unlikely]]
+                CRASH();
+        }
 
         static ValueType* allocateTable(unsigned size);
         static void deallocateTable(ValueType* table);
@@ -1244,7 +1249,6 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     void HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::removeWithoutShrinking(ValueType* pos)
     {
-        ASSERT(!isBorrowed());
         unsigned& deletedCountAndBorrowedBit = markBucketDeleted(pos);
         if constexpr (!std::is_trivially_destructible_v<ValueType>) {
             // The destructor may re-enter the table, and a rehash would free the bucket it runs in.
@@ -1362,7 +1366,6 @@ static_assert(std::is_trivial_v<StatusBytes>);
         if (!isAllocated())
             return;
 
-        ASSERT(!isBorrowed());
         ValueType* table = m_table;
         StatusBytes statusBytes = this->statusBytes();
 

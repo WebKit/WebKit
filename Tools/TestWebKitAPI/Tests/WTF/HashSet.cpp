@@ -1119,13 +1119,6 @@ TEST(WTF_HashSet, AddAssumingAbsentDoesNotCompareKeys)
 #endif
 }
 
-// Release builds crash without a message.
-#if ASSERT_ENABLED
-static constexpr auto borrowedCrashMessage = "isBorrowed";
-#else
-static constexpr auto borrowedCrashMessage = "";
-#endif
-
 namespace {
 
 class ObjectWithDestructorCallback : public RefCounted<ObjectWithDestructorCallback> {
@@ -1163,7 +1156,7 @@ TEST(WTF_HashSetBorrowDeathTest, AddFromDestructorDuringRemoveCrashes)
         }
         set.remove(rawObject);
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashSetBorrowDeathTest, AddFromPredicateDuringRemoveIfCrashes)
@@ -1175,7 +1168,7 @@ TEST(WTF_HashSetBorrowDeathTest, AddFromPredicateDuringRemoveIfCrashes)
             return false;
         });
     };
-    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), borrowedCrashMessage);
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
 TEST(WTF_HashSetBorrow, DestructorCanRemoveItsOwnValueDuringRemove)
