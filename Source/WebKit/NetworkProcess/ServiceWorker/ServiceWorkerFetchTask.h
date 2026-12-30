@@ -94,6 +94,7 @@ public:
 
     void cannotHandle();
     void contextClosed();
+    void cancelNavigationPreload();
 
     bool convertToDownload(DownloadManager&, DownloadID, const WebCore::ResourceRequest&, const WebCore::ResourceResponse&);
 

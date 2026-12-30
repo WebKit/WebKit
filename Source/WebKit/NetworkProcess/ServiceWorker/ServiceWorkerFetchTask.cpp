@@ -68,13 +68,22 @@ RefPtr<ServiceWorkerFetchTask> ServiceWorkerFetchTask::fromNavigationPreloader(W
     if (!loader.parameters().navigationPreloadIdentifier)
         return nullptr;
 
-    RefPtr task = session ? session->navigationPreloaderTaskFromFetchIdentifier(*loader.parameters().navigationPreloadIdentifier) : nullptr;
-    if (!task || !task->m_preloader || task->m_isLoadingFromPreloader) {
+    auto fetchIdentifier = *loader.parameters().navigationPreloadIdentifier;
+    RefPtr task = session ? session->navigationPreloaderTaskFromFetchIdentifier(fetchIdentifier) : nullptr;
+    RefPtr<ServiceWorkerNavigationPreloader> preloader;
+    if (task && !task->m_isLoadingFromPreloader)
+        preloader = std::exchange(task->m_preloader, { });
+    else if (!task) {
+        if (RefPtr contextConnection = protect(loader.connectionToWebProcess())->swContextConnection())
+            preloader = contextConnection->takeNavigationPreload(fetchIdentifier);
+    }
+
+    if (!preloader) {
         RELEASE_LOG_ERROR(ServiceWorker, "Unable to retrieve preloader, load will go to the network");
         return nullptr;
     }
 
-    return adoptRef(*new ServiceWorkerFetchTask(swServerConnection, loader, std::exchange(task->m_preloader, { })));
+    return adoptRef(*new ServiceWorkerFetchTask(swServerConnection, loader, WTF::move(preloader)));
 }
 
 Ref<ServiceWorkerFetchTask> ServiceWorkerFetchTask::fromCache(NetworkResourceLoader& loader, NetworkStorageManager& manager, WebCore::ResourceRequest&& request, String&& cacheName)
@@ -402,6 +411,15 @@ void ServiceWorkerFetchTask::didFinish(const NetworkLoadMetrics& networkLoadMetr
 
     sendToClient(Messages::WebResourceLoader::DidFinishResourceLoad { networkLoadMetrics });
 
+    // The fetch event may still read preloadResponse in waitUntil(), so the service worker context connection keeps the preload until the worker takes or cancels it.
+    RefPtr serviceWorkerConnection = m_serviceWorkerConnection;
+    if (m_preloader && m_preloader->isServiceWorkerNavigationPreloadEnabled() && m_preloader->error().isNull() && !m_isLoadingFromPreloader && serviceWorkerConnection) {
+        if (CheckedPtr session = this->session())
+            session->removeNavigationPreloaderTask(*this);
+        serviceWorkerConnection->addNavigationPreload(*m_serverConnectionIdentifier, *m_serviceWorkerIdentifier, m_fetchIdentifier, m_preloader.releaseNonNull());
+        return;
+    }
+
     cancelPreloadIfNecessary();
 }
 
@@ -455,6 +473,15 @@ void ServiceWorkerFetchTask::usePreload()
     if (m_timeoutTimer)
         m_timeoutTimer->stop();
     protect(m_loader)->serviceWorkerDidNotHandle(this);
+}
+
+void ServiceWorkerFetchTask::cancelNavigationPreload()
+{
+    // The fetch event completed, so the service worker will not take the preload anymore, also when didFinish() comes later.
+    SWFETCH_RELEASE_LOG("cancelNavigationPreload: (isLoadingFromPreloader=%d)", m_isLoadingFromPreloader);
+    if (m_isLoadingFromPreloader)
+        return;
+    cancelPreloadIfNecessary();
 }
 
 void ServiceWorkerFetchTask::cannotHandle()
