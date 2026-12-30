@@ -92,10 +92,7 @@ private:
         if (RefPtr mouseEvent = dynamicDowncast<MouseEvent>(this->underlyingEvent())) {
             setScreenLocation(mouseEvent->screenLocation());
             initCoordinates(mouseEvent->clientLocation());
-        } else if (source == SimulatedClickSource::UserAgent) {
-            // If there is no underlying event, we only populate the coordinates for events coming
-            // from the user agent (e.g. accessibility). For those coming from JavaScript (e.g.
-            // (element.click()), the coordinates will be 0, similarly to Firefox and Chrome.
+        } else if (source == SimulatedClickSource::UserAgent && device == SimulatedPointingDevice::Mouse) {
             // Note that the call to screenRect() causes a synchronous IPC with the UI process.
             setScreenLocation(target.screenRect().center());
             initCoordinates(target.boundingClientRect().center());
@@ -163,10 +160,7 @@ private:
         if (RefPtr pointerEvent = dynamicDowncast<PointerEvent>(this->underlyingEvent())) {
             setScreenLocation(pointerEvent->screenLocation());
             initCoordinates(pointerEvent->clientLocation());
-        } else if (source == SimulatedClickSource::UserAgent) {
-            // If there is no underlying event, we only populate the coordinates for events coming
-            // from the user agent (e.g. accessibility). For those coming from JavaScript (e.g.
-            // (element.click()), the coordinates will be 0, similarly to Firefox and Chrome.
+        } else if (source == SimulatedClickSource::UserAgent && device == SimulatedPointingDevice::Mouse) {
             // Note that the call to screenRect() causes a synchronous IPC with the UI process.
             setScreenLocation(target.screenRect().center());
             initCoordinates(target.boundingClientRect().center());

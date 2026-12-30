@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <script src="../../resources/js-test-pre.js"></script>
+    <script src="../../resources/js-test.js"></script>
     
     <style>
         body {
@@ -21,24 +21,23 @@
         {
             shouldBe('event.clientX', '120');
             shouldBe('event.clientY', '200');
+            finishJSTest();
         }
     </script>
 </head>
 <body>
 
-<button onclick="buttonClicked(event)">Click me</button>
+<button id="button" onclick="buttonClicked(event)">Click me</button>
 <script>
+    window.jsTestIsAsync = true;
+
     if (window.eventSender)
         eventSender.zoomPageIn();
 
     window.scrollTo(0, 250);
 
-    var button = document.getElementsByTagName('button')[0];
-    button.focus();
-    
-    if (window.eventSender)
-        eventSender.keyDown(" "); // Activate the button
+    if (window.accessibilityController)
+        accessibilityController.accessibleElementById("button").press();
 </script>
-<script src="../../resources/js-test-post.js"></script>
 </body>
 </html>

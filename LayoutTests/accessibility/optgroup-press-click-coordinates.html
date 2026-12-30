@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/js-test.js"></script>
+<script src="../resources/accessibility-helper.js"></script>
+<style>
+select { position: absolute; left: 100px; top: 100px; width: 200px; }
+#control { position: absolute; left: 400px; top: 100px; width: 100px; height: 40px; }
+</style>
+</head>
+<body>
+
+<select id="select" size="6">
+    <optgroup id="fruits" label="Fruits">
+        <option id="apple">Apple</option>
+        <option>Banana</option>
+    </optgroup>
+    <optgroup label="Vegetables">
+        <option>Carrot</option>
+    </optgroup>
+</select>
+<button id="control">Control</button>
+
+<script>
+description("Tests the click coordinates produced by an accessibility press on an optgroup in an unfocused list box, on an option, and on a button.");
+window.jsTestIsAsync = true;
+
+var clicks = [];
+var click;
+document.addEventListener("click", event => clicks.push(event), true);
+
+if (window.accessibilityController) {
+    (async () => {
+        debug("Pressing the optgroup forwards to the unfocused select with no mouse events, so the click has zero coordinates.");
+        accessibilityController.accessibleElementById("fruits").press();
+        await waitFor(() => clicks.length);
+        click = clicks[0];
+        shouldBeEqualToString("click.target.id", "select");
+        shouldBe("click.clientX", "0");
+        shouldBe("click.clientY", "0");
+        shouldBe("click.screenX", "0");
+        shouldBe("click.screenY", "0");
+
+        debug("<br>Pressing an option selects it without dispatching a click, and pressing the button dispatches a click at its center.");
+        clicks = [];
+        accessibilityController.accessibleElementById("apple").press();
+        accessibilityController.accessibleElementById("control").press();
+        await waitFor(() => clicks.length);
+        shouldBe("clicks.length", "1");
+        click = clicks[0];
+        shouldBeEqualToString("click.target.id", "control");
+        shouldBe("click.clientX", "450");
+        shouldBe("click.clientY", "120");
+
+        finishJSTest();
+    })();
+} else
+    finishJSTest();
+</script>
+</body>
+</html>
