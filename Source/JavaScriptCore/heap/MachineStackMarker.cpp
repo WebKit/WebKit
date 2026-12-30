@@ -155,14 +155,18 @@ bool MachineThreads::tryCopyOtherThreadStacks(const AbstractLocker& locker, void
     const OrderedHashSet<Ref<Thread>>& threads = m_threadGroup->threads(locker);
     BitVector isSuspended(threads.size());
 
+    // The loops below must not ref or deref a Thread, not even by copying a Ref. That takes the WordLock of the
+    // Thread's control block, and a thread suspended while it held that lock (e.g. in JSLock::lock(), which refs the
+    // current Thread) can't release it, so we would deadlock. This is safe without a ref because the ThreadGroup's
+    // lock is held, so its Refs can't be removed.
     {
         ThreadSuspendLocker threadSuspendLocker;
         {
             unsigned index = 0;
-            for (Ref thread : threads) {
+            for (const Ref<Thread>& thread : threads) {
                 if (thread.ptr() != &currentThread
                     && thread.ptr() != &conductorThread) {
-                    auto result = thread->suspend(threadSuspendLocker);
+                    SUPPRESS_UNCOUNTED_ARG auto result = thread->suspend(threadSuspendLocker);
                     if (result)
                         isSuspended.set(index);
                     else {
@@ -181,18 +185,18 @@ bool MachineThreads::tryCopyOtherThreadStacks(const AbstractLocker& locker, void
 
         {
             unsigned index = 0;
-            for (Ref thread : threads) {
+            for (const Ref<Thread>& thread : threads) {
                 if (isSuspended.get(index))
-                    tryCopyOtherThreadStack(threadSuspendLocker, thread.get(), buffer, capacity, size);
+                    SUPPRESS_UNCOUNTED_ARG tryCopyOtherThreadStack(threadSuspendLocker, thread.get(), buffer, capacity, size);
                 ++index;
             }
         }
 
         {
             unsigned index = 0;
-            for (Ref thread : threads) {
+            for (const Ref<Thread>& thread : threads) {
                 if (isSuspended.get(index))
-                    thread->resume(threadSuspendLocker);
+                    SUPPRESS_UNCOUNTED_ARG thread->resume(threadSuspendLocker);
                 ++index;
             }
         }
