@@ -41,11 +41,6 @@ class ImageBufferSkiaSurfaceBackend : public ImageBufferSkiaBackend {
 public:
     virtual ~ImageBufferSkiaSurfaceBackend();
 
-    static IntSize calculateSafeBackendSize(const ImageBufferParameters&);
-    static unsigned calculateBytesPerRow(const IntSize&);
-
-    size_t memoryCost() const override { return ImageBufferBackend::calculateMemoryCost(size(), calculateBytesPerRow(size())); }
-
     SkSurface* surface() const LIFETIME_BOUND final { return m_surface.get(); }
 
 protected:

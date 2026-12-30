@@ -34,6 +34,7 @@
 #include "GLFence.h"
 #include "GraphicsTypes.h"
 #include "NotImplemented.h"
+#include "PixelFormat.h"
 #include "PlatformDisplay.h"
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkBitmap.h>
@@ -104,6 +105,22 @@ static std::unique_ptr<GLFence> flushAndSubmitImageWithFence(GrDirectContext* gr
 {
     grContext->flush(image);
     return createFenceAfterFlush(grContext);
+}
+
+std::optional<SkColorType> toSkiaColorType(PixelFormat pixelFormat)
+{
+    switch (pixelFormat) {
+    case PixelFormat::RGBA8:
+        return kRGBA_8888_SkColorType;
+    case PixelFormat::BGRA8:
+        return kBGRA_8888_SkColorType;
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    case PixelFormat::RGBA16F:
+        return kRGBA_F16_SkColorType;
+#endif
+    default:
+        return std::nullopt;
+    }
 }
 
 SkBlendMode toSkiaBlendMode(BlendMode blendMode, std::optional<CompositeOperator> operation)

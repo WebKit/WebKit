@@ -47,24 +47,26 @@ CheckedUint32 ShareableBitmapConfiguration::calculateBitsPerComponent(PixelForma
     return (calculateBytesPerPixel(pixelFormat, colorSpace) / 4) * 8;
 }
 
-CheckedUint32 ShareableBitmapConfiguration::calculateBytesPerPixel(PixelFormat pixelFormat, const ColorSpace& colorSpace)
+SkImageInfo ShareableBitmapConfiguration::calculateImageInfo(const IntSize& size, PixelFormat pixelFormat, const ColorSpace& colorSpace)
 {
+    auto imageInfo = SkImageInfo::MakeN32Premul(size.width(), size.height(), colorSpace.platformColorSpace());
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
-    RELEASE_ASSERT(pixelFormat != PixelFormat::RGBA16F);
+    if (pixelFormat == PixelFormat::RGBA16F)
+        return imageInfo.makeColorType(kRGBA_F16_SkColorType);
 #else
     UNUSED_PARAM(pixelFormat);
 #endif
-    return SkImageInfo::MakeN32Premul(1, 1, colorSpace.platformColorSpace()).bytesPerPixel();
+    return imageInfo;
+}
+
+CheckedUint32 ShareableBitmapConfiguration::calculateBytesPerPixel(PixelFormat pixelFormat, const ColorSpace& colorSpace)
+{
+    return calculateImageInfo({ 1, 1 }, pixelFormat, colorSpace).bytesPerPixel();
 }
 
 CheckedUint32 ShareableBitmapConfiguration::calculateBytesPerRow(const IntSize& size, PixelFormat pixelFormat, const ColorSpace& colorSpace)
 {
-#if ENABLE(PIXEL_FORMAT_RGBA16F)
-    RELEASE_ASSERT(pixelFormat != PixelFormat::RGBA16F);
-#else
-    UNUSED_PARAM(pixelFormat);
-#endif
-    return SkImageInfo::MakeN32Premul(size.width(), size.height(), colorSpace.platformColorSpace()).minRowBytes();
+    return calculateImageInfo(size, pixelFormat, colorSpace).minRowBytes();
 }
 
 sk_sp<SkSurface> ShareableBitmap::createSurface()

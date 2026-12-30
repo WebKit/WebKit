@@ -1,0 +1,3 @@
+
+PASS createImageBitmap() keeps the float16 values of a bitmaprenderer canvas
+

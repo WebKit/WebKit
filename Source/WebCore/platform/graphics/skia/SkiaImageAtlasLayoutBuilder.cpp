@@ -50,6 +50,9 @@ void SkiaImageAtlasLayoutBuilder::collectRasterImage(const sk_sp<SkImage>& image
 
     ASSERT(!image->isTextureBacked());
 
+    if (image->imageInfo().bytesPerPixel() != SkColorTypeBytesPerPixel(kBGRA_8888_SkColorType))
+        return;
+
     // Check size constraints.
     int width = image->width();
     if (width < minImageSize || width > maxImageSize)

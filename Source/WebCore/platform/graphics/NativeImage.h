@@ -133,6 +133,7 @@ public:
 
 #if USE(SKIA)
     GrDirectContext* grContext() const { return m_grContext; }
+    bool isRGBAF16ColorType() const;
 #endif
 
     void addObserver(WeakRef<RenderingResourceObserver>&& observer) const

@@ -60,8 +60,9 @@ namespace WebCore {
 class SkiaSwitchableCanvas final : public SkNWayCanvas {
 WTF_MAKE_TZONE_ALLOCATED(SkiaSwitchableCanvas);
 public:
-    explicit SkiaSwitchableCanvas(const IntSize& size)
+    SkiaSwitchableCanvas(const IntSize& size, SkColorType colorType)
         : SkNWayCanvas(size.width(), size.height())
+        , m_colorType(colorType)
     {
     }
 
@@ -71,6 +72,11 @@ public:
         if (canvas)
             SkNWayCanvas::addCanvas(canvas);
     }
+
+private:
+    SkImageInfo onImageInfo() const final { return SkNWayCanvas::onImageInfo().makeColorType(m_colorType); }
+
+    const SkColorType m_colorType;
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(ImageBufferSkiaAcceleratedBackend);
@@ -119,6 +125,10 @@ std::unique_ptr<ImageBufferSkiaAcceleratedBackend> ImageBufferSkiaAcceleratedBac
     RELEASE_ASSERT(grContext);
 
     auto imageInfo = SkImageInfo::Make(backendSize.width(), backendSize.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, parameters.colorSpace.platformColorSpace());
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    if (parameters.bufferFormat.pixelFormat == PixelFormat::RGBA16F)
+        imageInfo = imageInfo.makeColorType(kRGBA_F16_SkColorType);
+#endif
     // Only canvas, and the buffers drawn into a canvas (e.g. for canvas filters), use MSAA. Layer tiles are
     // painted without it, so the other buffers, which hold the same kind of content (e.g. the source and
     // result images of CSS filters), don't need it either. A multisampled surface takes sample count + 1
@@ -188,7 +198,7 @@ void ImageBufferSkiaAcceleratedBackend::ensureCanvasRecordingContext()
     // Create a switchable canvas that will delegate to either recording or surface canvas.
     // GraphicsContextSkia holds a reference to this canvas, which never changes - only the
     // target canvas it delegates to changes.
-    lazyInitialize(m_switchableCanvas, makeUnique<SkiaSwitchableCanvas>(size()));
+    lazyInitialize(m_switchableCanvas, makeUnique<SkiaSwitchableCanvas>(size(), m_surface->imageInfo().colorType()));
 
     auto* recordingCanvas = beginPictureRecording();
     m_switchableCanvas->switchToCanvas(recordingCanvas);

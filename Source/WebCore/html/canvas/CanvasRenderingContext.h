@@ -29,6 +29,8 @@
 #include "CanvasBase.h"
 #include "GraphicsLayerContentsDisplayDelegate.h"
 #include "ImageBuffer.h"
+#include "PlatformDynamicRangeLimit.h"
+#include "RasterDrawingOptions.h"
 #include "ScriptWrappable.h"
 #include <wtf/CheckedRef.h>
 #include <wtf/CurrentThread.h>

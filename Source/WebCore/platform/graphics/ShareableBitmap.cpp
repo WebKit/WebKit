@@ -53,7 +53,7 @@ ShareableBitmapConfiguration::ShareableBitmapConfiguration(const IntSize& size, 
     , m_bitmapInfo(calculateBitmapInfo(m_pixelFormat, isOpaque))
 #endif
 #if USE(SKIA)
-    , m_imageInfo(SkImageInfo::MakeN32Premul(size.width(), size.height(), m_colorSpace.platformColorSpace()))
+    , m_imageInfo(calculateImageInfo(size, m_pixelFormat, m_colorSpace))
 #endif
 {
     ASSERT(!m_size.isEmpty());
@@ -79,7 +79,7 @@ ShareableBitmapConfiguration::ShareableBitmapConfiguration(const IntSize& size, 
     , m_shareableGainMap(WTF::move(shareableGainMap))
 #endif
 #if USE(SKIA)
-    , m_imageInfo(SkImageInfo::MakeN32Premul(size.width(), size.height(), m_colorSpace.platformColorSpace()))
+    , m_imageInfo(calculateImageInfo(size, m_pixelFormat, m_colorSpace))
 #endif
 {
     // This constructor is called when decoding ShareableBitmapConfiguration. So this constructor

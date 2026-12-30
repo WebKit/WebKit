@@ -3210,9 +3210,9 @@ ipc/send-message-with-many-attachments.html [ Skip ]
 # CertificateInfo serializes a GRefPtr<GTlsCertificate> that coreipc.js cannot construct.
 http/tests/ipc/createnewpage-file-body-sandbox-extension.html [ Skip ]
 
-# Sends WebCore::PixelFormat index 3; the glib ports enable none of RGB10, RGB10A8
-# and RGBA16F, so the enum stops at BGRA8.
+# These tests describe a CoreGraphics color space, which the glib ports cannot decode.
 ipc/convert-to-luminance-mask-float16.html [ Skip ]
+ipc/rgba16f-getpixelbuffer-colorspace-mismatch-heap-disclosure.html [ Skip ]
 
 # ATTACHMENT_ELEMENT is disabled in glib ports.
 ipc/restrictedendpoints/allow-access-attachmentElement.html [ Skip ]
@@ -5123,6 +5123,15 @@ imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-
 # The test wheel scrolls the parent much further than the requested 50px, so the scroller of the second case ends up out of view.
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-single-axis.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-overscroll-behavior/overscroll-behavior-without-overflow.html [ Skip ]
+
+# The image decoders store only 8 bits per component, so a 16-bit PNG loses precision.
+imported/w3c/web-platform-tests/html/canvas/element/wide-gamut-canvas/2d.color.space.toBlob.toDataURL.png.linear.float.html [ Failure ]
+imported/w3c/web-platform-tests/html/canvas/offscreen/wide-gamut-canvas/2d.color.space.toBlob.toDataURL.png.linear.float.html [ Failure ]
+
+# These do not need an HDR display.
+fast/canvas/hdr/CanvasRenderingContext2DSettings-pixelFormat-enabled.html [ Pass ]
+fast/canvas/hdr/float16-canvas-bitmaprenderer-createImageBitmap.html [ Pass ]
+fast/canvas/hdr/imagedata-storageformat-enabled.html [ Pass ]
 
 # GraphicsLayer::contentsLayerIDForCanvas() is only overridden by GraphicsLayerCA, so a canvas has
 # no separate contents layer to identify here.

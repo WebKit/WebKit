@@ -209,6 +209,29 @@ static PixelFormat imageBufferPixelFormat(const ColorSpace& colorSpace)
     return PixelFormat::BGRA8;
 }
 
+// Skia has no extended-range color spaces, so the color space does not tell that the source holds float values.
+NODELETE static std::optional<PixelFormat> bufferFormatForSourceFormat(PixelFormat sourceFormat)
+{
+#if ENABLE(PIXEL_FORMAT_RGBA16F) && USE(SKIA)
+    if (sourceFormat == PixelFormat::RGBA16F)
+        return PixelFormat::RGBA16F;
+#else
+    UNUSED_PARAM(sourceFormat);
+#endif
+    return std::nullopt;
+}
+
+static std::optional<PixelFormat> bufferFormatForSourceImage(const NativeImage& image)
+{
+#if ENABLE(PIXEL_FORMAT_RGBA16F) && USE(SKIA)
+    if (image.isRGBAF16ColorType())
+        return PixelFormat::RGBA16F;
+#else
+    UNUSED_PARAM(image);
+#endif
+    return std::nullopt;
+}
+
 NODELETE static AllowExtendedColorSpace allowExtendedColorSpace(const ImageData& imageData)
 {
 #if ENABLE(PIXEL_FORMAT_RGBA16F)
@@ -819,7 +842,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
     }
 
     auto outputSize = outputSizeForSourceRectangle(sourceRectangle.returnValue(), options);
-    auto bitmapData = createImageBuffer(scriptExecutionContext, outputSize, bufferRenderingMode(scriptExecutionContext), imageForRender->colorSpace());
+    auto bitmapData = createImageBuffer(scriptExecutionContext, outputSize, bufferRenderingMode(scriptExecutionContext), imageForRender->colorSpace(), 1, DrawsHDRContent::No, bufferFormatForSourceImage(*imageForRender));
 
     const bool originClean = canvas.originClean();
     if (!bitmapData) {
@@ -950,7 +973,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
     }
 
     auto outputSize = outputSizeForSourceRectangle(sourceRectangle.returnValue(), options);
-    auto bitmapData = createImageBuffer(scriptExecutionContext, outputSize, bufferRenderingMode(scriptExecutionContext), protect(existingImageBitmap->buffer())->colorSpace());
+    auto bitmapData = createImageBuffer(scriptExecutionContext, outputSize, bufferRenderingMode(scriptExecutionContext), protect(existingImageBitmap->buffer())->colorSpace(), 1, DrawsHDRContent::No, bufferFormatForSourceFormat(protect(existingImageBitmap->buffer())->pixelFormat()));
 
     if (!bitmapData) {
         completionHandler(createBlankImageBuffer(scriptExecutionContext, existingImageBitmap->originClean()));
@@ -1193,7 +1216,8 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
 
     auto outputSize = outputSizeForSourceRectangle(sourceRectangle.returnValue(), options);
     auto imageDataColorSpace = toColorSpace(imageData->colorSpace(), allowExtendedColorSpace(imageData.get()));
-    RefPtr bitmapData = createImageBuffer(scriptExecutionContext, outputSize, bufferRenderingMode(scriptExecutionContext), imageDataColorSpace);
+    auto bufferFormat = bufferFormatForSourceFormat(toPixelFormat(imageData->pixelFormat()));
+    RefPtr bitmapData = createImageBuffer(scriptExecutionContext, outputSize, bufferRenderingMode(scriptExecutionContext), imageDataColorSpace, 1, DrawsHDRContent::No, bufferFormat);
 
     const bool originClean = true;
     if (!bitmapData) {
@@ -1215,7 +1239,7 @@ void ImageBitmap::createCompletionHandler(ScriptExecutionContext& scriptExecutio
 
     // 6.3. Set imageBitmap's bitmap data to image's image data, cropped to the
     //      source rectangle with formatting.
-    RefPtr tempBitmapData = createImageBuffer(scriptExecutionContext, imageData->size(), bufferRenderingMode(scriptExecutionContext), imageDataColorSpace);
+    RefPtr tempBitmapData = createImageBuffer(scriptExecutionContext, imageData->size(), bufferRenderingMode(scriptExecutionContext), imageDataColorSpace, 1, DrawsHDRContent::No, bufferFormat);
     if (!tempBitmapData) {
         completionHandler(createBlankImageBuffer(scriptExecutionContext, true));
         return;

@@ -184,15 +184,18 @@ RefPtr<VideoFrame> VideoFrame::fromNativeImage(NativeImage& image)
     int strides[GST_VIDEO_MAX_PLANES] = { 0, };
 
     auto platformImage = image.platformImage();
-    const auto& imageInfo = platformImage->imageInfo();
+    auto imageInfo = platformImage->imageInfo();
+    const bool needsConversion = imageInfo.colorType() == kRGBA_F16_SkColorType;
+    if (needsConversion)
+        imageInfo = imageInfo.makeColorType(kRGBA_8888_SkColorType);
     strides[0] = imageInfo.minRowBytes();
     auto width = imageInfo.width();
     auto height = imageInfo.height();
     auto size = imageInfo.computeMinByteSize();
 
     GRefPtr<GstBuffer> buffer;
-    if (platformImage->isTextureBacked()) {
-        if (!PlatformDisplay::sharedDisplay().skiaGLContext()->makeContextCurrent())
+    if (platformImage->isTextureBacked() || needsConversion) {
+        if (platformImage->isTextureBacked() && !PlatformDisplay::sharedDisplay().skiaGLContext()->makeContextCurrent())
             return nullptr;
 
         auto data = SkData::MakeUninitialized(size);
@@ -563,6 +566,11 @@ RefPtr<VideoFrameGStreamer> VideoFrameGStreamer::createFromPixelBuffer(Ref<Pixel
     case PixelFormat::BGRA8:
         format = GST_VIDEO_FORMAT_BGRA;
         break;
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    case PixelFormat::RGBA16F:
+        ASSERT_NOT_REACHED();
+        return nullptr;
+#endif
     };
 
     auto sizeInBytes = pixelBuffer->bytes().size();

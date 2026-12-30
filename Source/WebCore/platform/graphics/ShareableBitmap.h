@@ -108,6 +108,9 @@ private:
 #if USE(CG)
     NODELETE static CGBitmapInfo calculateBitmapInfo(PixelFormat, bool isOpaque);
 #endif
+#if USE(SKIA)
+    static SkImageInfo calculateImageInfo(const IntSize&, PixelFormat, const ColorSpace&);
+#endif
 
     IntSize m_size;
     ColorSpace m_colorSpace { ColorSpace::SRGB() };

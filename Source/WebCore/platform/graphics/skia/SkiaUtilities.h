@@ -32,6 +32,7 @@
 
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkBlendMode.h>
+#include <skia/core/SkColorType.h>
 #include <skia/core/SkMatrix.h>
 #include <skia/core/SkRect.h>
 #include <skia/core/SkRefCnt.h>
@@ -54,6 +55,7 @@ class GLFence;
 class IntSize;
 enum class BlendMode : uint8_t;
 enum class CompositeOperator : uint8_t;
+enum class PixelFormat : uint8_t;
 
 namespace SkiaUtilities {
 
@@ -98,6 +100,8 @@ sk_sp<SkSurface> createSurface(GrDirectContext*, const BitmapTexture&, const SkS
 sk_sp<SkImage> rewrapImageForContext(GrDirectContext*, const SkImage&);
 
 SkBlendMode toSkiaBlendMode(BlendMode, std::optional<CompositeOperator> = std::nullopt);
+
+std::optional<SkColorType> toSkiaColorType(PixelFormat);
 
 sk_sp<SkImage> createPromiseImageIfNeeded(const sk_sp<SkImage>&, const sk_sp<GrContextThreadSafeProxy>&);
 

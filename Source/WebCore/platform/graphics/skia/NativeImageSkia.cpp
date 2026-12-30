@@ -149,6 +149,12 @@ bool NativeImage::hasAlpha() const
     return false;
 }
 
+bool NativeImage::isRGBAF16ColorType() const
+{
+    auto platformImage = this->platformImage();
+    return platformImage && platformImage->colorType() == kRGBA_F16_SkColorType;
+}
+
 ColorSpace NativeImage::colorSpace() const
 {
     Locker locker { m_lock };
@@ -192,6 +198,9 @@ std::optional<Color> NativeImage::singlePixelSolidColor() const
         return std::nullopt;
 
     auto platformImage = this->platformImage();
+    if (platformImage->imageInfo().bytesPerPixel() != sizeof(uint32_t))
+        return std::nullopt;
+
     if (platformImage->isTextureBacked()) {
         if (!PlatformDisplay::sharedDisplay().skiaGLContext()->makeContextCurrent())
             return std::nullopt;

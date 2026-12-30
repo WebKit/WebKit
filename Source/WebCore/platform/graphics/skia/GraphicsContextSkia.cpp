@@ -93,7 +93,7 @@ static sk_sp<SkColorSpace> skColorSpaceForColorSpace(ColorSpaceName colorSpace)
     return nullptr;
 }
 
-static std::pair<SkColor4f, sk_sp<SkColorSpace>> skColor4fAndColorSpaceForColor(const Color& color)
+std::pair<SkColor4f, sk_sp<SkColorSpace>> GraphicsContextSkia::skiaColorAndColorSpaceForColor(const Color& color) const
 {
     auto [colorSpace, components] = color.colorSpaceAndResolvedColorComponents();
     if (auto skColorSpace = skColorSpaceForColorSpace(colorSpace)) {
@@ -101,14 +101,20 @@ static std::pair<SkColor4f, sk_sp<SkColorSpace>> skColor4fAndColorSpaceForColor(
         return { SkColor4f { r, g, b, a }, skColorSpace };
     }
 
+    if (m_supportsExtendedRange) {
+        auto [r, g, b, a] = color.toResolvedColorComponentsInColorSpace(ColorSpaceName::ExtendedSRGB);
+        return { SkColor4f { r, g, b, a }, nullptr };
+    }
+
     // Fall back to a clamped sRGB for color spaces without a direct Skia-managed
     // representation yet.
-    return { SkColor4f::FromColor(SkColor(color)), nullptr };
+    SkColor4f skColor = color;
+    return { skColor, nullptr };
 }
 
-static void setPaintColor(SkPaint& paint, const Color& color)
+void GraphicsContextSkia::setPaintColor(SkPaint& paint, const Color& color) const
 {
-    auto [skColor, skColorSpace] = skColor4fAndColorSpaceForColor(color);
+    auto [skColor, skColorSpace] = skiaColorAndColorSpaceForColor(color);
     paint.setColor4f(skColor, skColorSpace.get());
 }
 
@@ -118,6 +124,7 @@ GraphicsContextSkia::GraphicsContextSkia(SkCanvas& canvas, RenderingMode renderi
     , m_renderingPurpose(renderingPurpose)
     , m_destroyNotify(WTF::move(destroyNotify))
     , m_colorSpace(canvas.imageInfo().colorSpace() ? ColorSpace(canvas.imageInfo().refColorSpace()) : ColorSpace::SRGB())
+    , m_supportsExtendedRange(canvas.imageInfo().colorType() == kRGBA_F16_SkColorType)
 {
 }
 
@@ -545,7 +552,7 @@ sk_sp<SkImageFilter> GraphicsContextSkia::createDropShadowFilterIfNeeded(ShadowS
 
     const auto& state = this->state();
     auto sigma = shadow->radius / 2.0;
-    auto [skShadowColor, skShadowColorSpace] = skColor4fAndColorSpaceForColor(shadowColor);
+    auto [skShadowColor, skShadowColorSpace] = skiaColorAndColorSpaceForColor(shadowColor);
 
     if (shadowStyle == ShadowStyle::Inset) {
         auto dropShadow = SkImageFilters::DropShadowOnly(offset.width(), offset.height(), sigma, sigma, SK_ColorBLACK, nullptr);

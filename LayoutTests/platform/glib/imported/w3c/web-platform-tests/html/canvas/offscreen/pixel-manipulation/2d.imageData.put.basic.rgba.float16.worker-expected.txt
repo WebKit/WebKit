@@ -1,3 +1,0 @@
-
-FAIL putImageData() puts 16-bit floating point image data from getImageData() onto the canvas Type error
-

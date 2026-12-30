@@ -193,6 +193,9 @@ private:
 
     void recordClipIfNeeded(ClipRecord&&);
 
+    std::pair<SkColor4f, sk_sp<SkColorSpace>> skiaColorAndColorSpaceForColor(const Color&) const;
+    void setPaintColor(SkPaint&, const Color&) const;
+
     SkCanvas& m_canvas;
     ContextMode m_contextMode { ContextMode::PaintingMode };
     RenderingMode m_renderingMode { RenderingMode::Accelerated };
@@ -204,6 +207,7 @@ private:
     bool m_enableStateReplayTracking : 1 { false };
     std::unique_ptr<SkiaImageAtlasLayoutBuilder> m_atlasLayoutBuilder;
     const ColorSpace m_colorSpace;
+    const bool m_supportsExtendedRange;
 };
 
 inline bool GraphicsContextSkia::isGraphicsContextSkia() const

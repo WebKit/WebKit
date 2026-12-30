@@ -46,6 +46,7 @@
 #include <arm_neon.h>
 #endif
 #elif USE(SKIA)
+#include "SkiaUtilities.h"
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkPixmap.h>
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_END
@@ -387,17 +388,6 @@ static bool platformConvertImagePixels(const ConstPixelBufferConversionView& sou
 
 static bool convertImagePixelsSkia(const ConstPixelBufferConversionView& source, const PixelBufferConversionView& destination, const IntSize& destinationSize)
 {
-    auto toSkiaColorType = [](const PixelFormat& pixelFormat) -> std::optional<SkColorType> {
-        switch (pixelFormat) {
-        case PixelFormat::RGBA8:
-            return SkColorType::kRGBA_8888_SkColorType;
-        case PixelFormat::BGRA8:
-            return SkColorType::kBGRA_8888_SkColorType;
-        default:
-            break;
-        }
-        return std::nullopt;
-    };
     auto toSkiaAlphaType = [](const AlphaPremultiplication& alphaFormat) {
         switch (alphaFormat) {
         case AlphaPremultiplication::Premultiplied:
@@ -408,7 +398,7 @@ static bool convertImagePixelsSkia(const ConstPixelBufferConversionView& source,
         ASSERT_NOT_REACHED();
         return SkAlphaType::kUnknown_SkAlphaType;
     };
-    auto sourceSkiaColorType = toSkiaColorType(source.format.pixelFormat);
+    auto sourceSkiaColorType = SkiaUtilities::toSkiaColorType(source.format.pixelFormat);
     if (!sourceSkiaColorType)
         return false;
     SkImageInfo sourceImageInfo = SkImageInfo::Make(
@@ -418,11 +408,9 @@ static bool convertImagePixelsSkia(const ConstPixelBufferConversionView& source,
         toSkiaAlphaType(source.format.alphaFormat),
         source.format.colorSpace.platformColorSpace()
     );
-    auto destinationSkiaColorType = toSkiaColorType(destination.format.pixelFormat);
+    auto destinationSkiaColorType = SkiaUtilities::toSkiaColorType(destination.format.pixelFormat);
     if (!destinationSkiaColorType)
         return false;
-    // Utilize SkPixmap which is a raw bytes wrapper capable of performing conversions.
-    SkPixmap sourcePixmap(sourceImageInfo, source.rows.data(), source.bytesPerRow);
     SkImageInfo destinationImageInfo = SkImageInfo::Make(
         destinationSize.width(),
         destinationSize.height(),
@@ -430,16 +418,60 @@ static bool convertImagePixelsSkia(const ConstPixelBufferConversionView& source,
         toSkiaAlphaType(destination.format.alphaFormat),
         destination.format.colorSpace.platformColorSpace()
     );
-    // Read pixels from source to destination and convert pixels if necessary.
-    sourcePixmap.readPixels(destinationImageInfo, destination.rows.data(), destination.bytesPerRow);
+
+    // Utilize SkPixmap which is a raw bytes wrapper capable of performing conversions.
+    auto convertPixels = [](SkPixmap source, const SkPixmap& destination) {
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+        // Clamp while unpremultiplied, because premultiplied values would be clamped to 1 and not to alpha.
+        if (source.colorType() == kRGBA_F16_SkColorType && destination.colorType() != kRGBA_F16_SkColorType && destination.alphaType() == kPremul_SkAlphaType) {
+            SkPixmap unpremultiplied(destination.info().makeAlphaType(kUnpremul_SkAlphaType), destination.addr(), destination.rowBytes());
+            source.readPixels(unpremultiplied);
+            source = unpremultiplied;
+        }
+#endif
+        source.readPixels(destination);
+    };
+
+    // Skia only converts rows that are padded to a whole number of pixels.
+    if (source.bytesPerRow % sourceImageInfo.bytesPerPixel() || destination.bytesPerRow % destinationImageInfo.bytesPerPixel()) {
+        auto sourceRowInfo = sourceImageInfo.makeWH(destinationSize.width(), 1);
+        auto destinationRowInfo = destinationImageInfo.makeWH(destinationSize.width(), 1);
+        for (int y = 0; y < destinationSize.height(); ++y)
+            convertPixels({ sourceRowInfo, source.rows.subspan(static_cast<size_t>(y) * source.bytesPerRow).data(), sourceRowInfo.minRowBytes() }, { destinationRowInfo, destination.rows.subspan(static_cast<size_t>(y) * destination.bytesPerRow).data(), destinationRowInfo.minRowBytes() });
+        return true;
+    }
+
+    convertPixels({ sourceImageInfo, source.rows.data(), source.bytesPerRow }, { destinationImageInfo, destination.rows.data(), destination.bytesPerRow });
     return true;
 }
+
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+
+// The direct Skia conversion does not handle RGBX8 and BGRX8.
+static bool convertImagePixelsThroughRGBA8(const ConstPixelBufferConversionView& source, const PixelBufferConversionView& destination, const IntSize& destinationSize)
+{
+    ASSERT((source.format.pixelFormat == PixelFormat::RGBA16F) != (destination.format.pixelFormat == PixelFormat::RGBA16F));
+
+    auto intermediateBufferSize = PixelBuffer::computeBufferSize(PixelFormat::RGBA8, destinationSize);
+    if (intermediateBufferSize.hasOverflowed())
+        return false;
+
+    unsigned intermediateBytesPerRow = destinationSize.width() * PixelBuffer::bytesPerPixel(PixelFormat::RGBA8);
+    const auto& eightBitColorSpace = source.format.pixelFormat == PixelFormat::RGBA16F ? destination.format.colorSpace : source.format.colorSpace;
+    PixelBufferFormat intermediateFormat { AlphaPremultiplication::Premultiplied, PixelFormat::RGBA8, eightBitColorSpace };
+    Vector<uint8_t> intermediate(intermediateBufferSize.value());
+    convertImagePixels(source, { intermediateFormat, intermediateBytesPerRow, intermediate.mutableSpan() }, destinationSize);
+    convertImagePixels({ intermediateFormat, intermediateBytesPerRow, intermediate.span() }, destination, destinationSize);
+    return true;
+}
+
+#endif
 
 #endif // USE(SKIA)
 
 #if !(USE(ACCELERATE) && USE(CG))
 
-#if ENABLE(PIXEL_FORMAT_RGBA16F)
+#if ENABLE(PIXEL_FORMAT_RGBA16F) && !USE(SKIA)
 #error "PixelFormat::RGBA16F unimplemented."
 #endif
 
@@ -591,6 +623,11 @@ static bool platformConvertImagePixels(const ConstPixelBufferConversionView& sou
 #if USE(SKIA)
     if (convertImagePixelsSkia(source, destination, destinationSize))
         return true;
+
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    if (source.format.pixelFormat == PixelFormat::RGBA16F || destination.format.pixelFormat == PixelFormat::RGBA16F)
+        return convertImagePixelsThroughRGBA8(source, destination, destinationSize);
+#endif
 #endif
 
     // FIXME: We don't currently support converting pixel data between different color spaces in the non-accelerated path.
@@ -598,8 +635,7 @@ static bool platformConvertImagePixels(const ConstPixelBufferConversionView& sou
     if (source.format.colorSpace != destination.format.colorSpace)
         return false;
 
-    // Without ACCELERATE and CG there are no 16-bits-per-component formats, so every supported format
-    // is 8 bits per component and 4 bytes per pixel, which is what the conversion loop assumes.
+    // The conversion loop assumes 4 bytes per pixel.
     ASSERT(PixelBuffer::bytesPerPixel(source.format.pixelFormat) == 4);
     ASSERT(PixelBuffer::bytesPerPixel(destination.format.pixelFormat) == 4);
 

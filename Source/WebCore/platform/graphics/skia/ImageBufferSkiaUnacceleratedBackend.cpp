@@ -43,6 +43,10 @@ std::unique_ptr<ImageBufferSkiaUnacceleratedBackend> ImageBufferSkiaUnaccelerate
         return nullptr;
 
     auto imageInfo = SkImageInfo::MakeN32Premul(backendSize.width(), backendSize.height(), parameters.colorSpace.platformColorSpace());
+#if ENABLE(PIXEL_FORMAT_RGBA16F)
+    if (parameters.bufferFormat.pixelFormat == PixelFormat::RGBA16F)
+        imageInfo = imageInfo.makeColorType(kRGBA_F16_SkColorType);
+#endif
     SkSurfaceProps properties = FontRenderOptions::singleton().createSurfaceProps();
     auto surface = SkSurfaces::Raster(imageInfo, &properties);
     if (!surface || !surface->getCanvas())

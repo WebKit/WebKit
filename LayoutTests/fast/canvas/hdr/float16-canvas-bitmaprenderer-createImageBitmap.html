@@ -1,0 +1,23 @@
+<!-- webkit-test-runner [ CanvasColorTypeEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+promise_test(async () => {
+    const offscreen = new OffscreenCanvas(4, 4);
+    const context = offscreen.getContext("2d", { colorType: "float16" });
+    const imageData = context.createImageData(4, 4, { pixelFormat: "rgba-float16" });
+    for (let i = 0; i < imageData.data.length; i += 4)
+        imageData.data.set([1.5, 0.5, 0.123, 1], i);
+    context.putImageData(imageData, 0, 0);
+
+    const canvas = document.createElement("canvas");
+    canvas.getContext("bitmaprenderer").transferFromImageBitmap(offscreen.transferToImageBitmap());
+    const bitmap = await createImageBitmap(canvas);
+
+    const reader = new OffscreenCanvas(4, 4).getContext("2d", { colorType: "float16" });
+    reader.drawImage(bitmap, 0, 0);
+    const pixel = reader.getImageData(2, 2, 1, 1, { pixelFormat: "rgba-float16" }).data;
+    assert_array_approx_equals(Array.from(pixel), [1.5, 0.5, 0.123, 1], 0.001);
+}, "createImageBitmap() keeps the float16 values of a bitmaprenderer canvas");
+</script>

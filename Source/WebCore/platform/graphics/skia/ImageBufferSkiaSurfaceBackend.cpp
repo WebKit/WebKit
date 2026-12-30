@@ -29,32 +29,11 @@
 #if USE(SKIA)
 #include "IntRect.h"
 #include "PixelBuffer.h"
+#include "PixelBufferConversion.h"
 #include "SkiaSpanExtras.h"
+#include "SkiaUtilities.h"
 
 namespace WebCore {
-
-IntSize ImageBufferSkiaSurfaceBackend::calculateSafeBackendSize(const ImageBufferParameters& parameters)
-{
-    IntSize backendSize = parameters.backendSize();
-    if (backendSize.isEmpty())
-        return backendSize;
-
-    auto bytesPerRow = 4 * CheckedUint32(backendSize.width());
-    if (bytesPerRow.hasOverflowed())
-        return { };
-
-    CheckedSize numBytes = CheckedUint32(backendSize.height()) * bytesPerRow;
-    if (numBytes.hasOverflowed())
-        return { };
-
-    return backendSize;
-}
-
-unsigned ImageBufferSkiaSurfaceBackend::calculateBytesPerRow(const IntSize& backendSize)
-{
-    ASSERT(!backendSize.isEmpty());
-    return CheckedUint32(backendSize.width()) * 4;
-}
 
 ImageBufferSkiaSurfaceBackend::ImageBufferSkiaSurfaceBackend(const ImageBufferParameters& parameters, sk_sp<SkSurface>&& surface, RenderingMode renderingMode)
     : ImageBufferSkiaBackend(parameters)
@@ -90,15 +69,12 @@ void ImageBufferSkiaSurfaceBackend::getPixelBuffer(const IntRect& srcRect, Pixel
     if (destination.size() != sourceRectClipped.size())
         destination.zeroFill();
 
-    const auto destinationColorType = (destination.format().pixelFormat == PixelFormat::RGBA8)
-        ? SkColorType::kRGBA_8888_SkColorType : SkColorType::kBGRA_8888_SkColorType;
-
     const auto destinationAlphaType = (destination.format().alphaFormat == AlphaPremultiplication::Premultiplied)
         ? SkAlphaType::kPremul_SkAlphaType : SkAlphaType::kUnpremul_SkAlphaType;
 
     auto destinationInfo = SkImageInfo::Make(destination.size().width(), destination.size().height(),
-        destinationColorType, destinationAlphaType, destination.format().colorSpace.platformColorSpace());
-    SkPixmap pixmap(destinationInfo, destination.bytes().data(), destination.size().width() * 4);
+        SkiaUtilities::toSkiaColorType(destination.format().pixelFormat).value_or(kBGRA_8888_SkColorType), destinationAlphaType, destination.format().colorSpace.platformColorSpace());
+    SkPixmap pixmap(destinationInfo, destination.bytes().data(), destinationInfo.minRowBytes());
 
     SkPixmap dstPixmap;
     if (!pixmap.extractSubset(&dstPixmap, destinationRect)) [[unlikely]]
@@ -110,11 +86,8 @@ void ImageBufferSkiaSurfaceBackend::getPixelBuffer(const IntRect& srcRect, Pixel
 void ImageBufferSkiaSurfaceBackend::putPixelBuffer(const PixelBufferSourceView& pixelBuffer, const IntRect& srcRect, const IntPoint& destPoint, AlphaPremultiplication destFormat)
 {
     ASSERT(IntRect({ 0, 0 }, pixelBuffer.size()).contains(srcRect));
-    ASSERT(pixelBuffer.format().pixelFormat == PixelFormat::RGBA8 || pixelBuffer.format().pixelFormat == PixelFormat::BGRA8);
+    ASSERT(SkiaUtilities::toSkiaColorType(pixelBuffer.format().pixelFormat));
     ASSERT(pixelBuffer.format().alphaFormat == AlphaPremultiplication::Premultiplied || pixelBuffer.format().alphaFormat == AlphaPremultiplication::Unpremultiplied);
-
-    const auto colorType = (pixelBuffer.format().pixelFormat == PixelFormat::RGBA8)
-        ? SkColorType::kRGBA_8888_SkColorType : SkColorType::kBGRA_8888_SkColorType;
 
     const auto alphaType = (pixelBuffer.format().alphaFormat == AlphaPremultiplication::Premultiplied)
         ? SkAlphaType::kPremul_SkAlphaType : SkAlphaType::kUnpremul_SkAlphaType;
@@ -133,8 +106,8 @@ void ImageBufferSkiaSurfaceBackend::putPixelBuffer(const PixelBufferSourceView& 
     sourceRectClipped.setSize(destinationRect.size());
 
     auto pixelBufferInfo = SkImageInfo::Make(pixelBuffer.size().width(), pixelBuffer.size().height(),
-        colorType, alphaType, pixelBuffer.format().colorSpace.platformColorSpace());
-    SkPixmap pixmap(pixelBufferInfo, pixelBuffer.bytes().data(), pixelBuffer.size().width() * 4);
+        SkiaUtilities::toSkiaColorType(pixelBuffer.format().pixelFormat).value_or(kBGRA_8888_SkColorType), alphaType, pixelBuffer.format().colorSpace.platformColorSpace());
+    SkPixmap pixmap(pixelBufferInfo, pixelBuffer.bytes().data(), pixelBufferInfo.minRowBytes());
 
     SkPixmap srcPixmap;
     if (!pixmap.extractSubset(&srcPixmap, sourceRectClipped)) [[unlikely]]
@@ -143,18 +116,24 @@ void ImageBufferSkiaSurfaceBackend::putPixelBuffer(const PixelBufferSourceView& 
     const auto destAlphaType = (destFormat == AlphaPremultiplication::Premultiplied)
         ? SkAlphaType::kPremul_SkAlphaType : SkAlphaType::kUnpremul_SkAlphaType;
 
+    const bool needsClamping = pixelBufferInfo.colorType() == kRGBA_F16_SkColorType && m_surface->imageInfo().colorType() != kRGBA_F16_SkColorType;
+
     // If all the pixels in the source rectangle are opaque, it does not matter which kind
     // of alpha is involved: the destination pixels will be replaced by the source ones.
-    if (m_surface->imageInfo().alphaType() == destAlphaType || srcPixmap.computeIsOpaque()) {
+    if ((m_surface->imageInfo().alphaType() == destAlphaType && !needsClamping) || srcPixmap.computeIsOpaque()) {
         m_surface->writePixels(srcPixmap, destinationRect.x(), destinationRect.y());
         return;
     }
 
     // Fall back to converting, but only the part covered by sourceRectClipped/srcPixmap.
-    auto data = SkData::MakeUninitialized(srcPixmap.computeByteSize());
-    ImageBufferBackend::putPixelBuffer(pixelBuffer, sourceRectClipped, IntPoint::zero(), destFormat, mutableSpan(*data));
-    auto convertedSrcInfo = SkImageInfo::Make(srcPixmap.dimensions(), SkColorType::kBGRA_8888_SkColorType,
+    auto convertedSrcInfo = SkImageInfo::Make(srcPixmap.dimensions(), SkiaUtilities::toSkiaColorType(pixelFormat()).value_or(kBGRA_8888_SkColorType),
         SkAlphaType::kPremul_SkAlphaType, colorSpace().platformColorSpace());
+    auto data = SkData::MakeUninitialized(convertedSrcInfo.computeMinByteSize());
+    const size_t sourceOffset = sourceRectClipped.y() * pixmap.rowBytes() + sourceRectClipped.x() * pixelBufferInfo.bytesPerPixel();
+    convertImagePixels(
+        { pixelBuffer.format(), static_cast<unsigned>(pixmap.rowBytes()), pixelBuffer.bytes().subspan(sourceOffset) },
+        { { destFormat, pixelFormat(), colorSpace() }, static_cast<unsigned>(convertedSrcInfo.minRowBytes()), mutableSpan(*data) },
+        { srcPixmap.width(), srcPixmap.height() });
     SkPixmap convertedSrcPixmap(convertedSrcInfo, data->writable_data(), convertedSrcInfo.minRowBytes64());
     m_surface->writePixels(convertedSrcPixmap, destinationRect.x(), destinationRect.y());
 }
