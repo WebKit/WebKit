@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <WebCore/Text.h>
+#include <wtf/WeakPtr.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebCore {
@@ -32,20 +34,27 @@ namespace WebCore {
 class WritingSuggestionData {
     WTF_MAKE_TZONE_ALLOCATED(WritingSuggestionData);
 public:
-    WritingSuggestionData(String&& content, String&& currentText, uint64_t&& offset, String&& originalPrefix, String&& originalSuffix, bool supportsSuffix)
-        : m_content(WTF::move(content))
-        , m_currentText(WTF::move(currentText))
+    WritingSuggestionData(Text& text, String&& content, uint64_t offset, String&& originalPrefix, String&& originalSuffix, bool supportsSuffix)
+        : m_text(text)
+        , m_content(WTF::move(content))
         , m_originalPrefix(WTF::move(originalPrefix))
         , m_originalSuffix(WTF::move(originalSuffix))
-        , m_offset(WTF::move(offset))
+        , m_offset(offset)
         , m_supportsSuffix(supportsSuffix)
     {
         ASSERT(!m_content.isEmpty());
     }
 
-    String content() const { return m_content; }
+    void didTypeThroughContent(unsigned typedLength, String&& remainingContent)
+    {
+        ASSERT(!remainingContent.isEmpty());
+        m_content = WTF::move(remainingContent);
+        m_offset += typedLength;
+    }
 
-    String currentText() const { return m_currentText; }
+    Text* text() const { return m_text.get(); }
+
+    String content() const { return m_content; }
 
     uint64_t offset() const { return m_offset; }
 
@@ -56,8 +65,8 @@ public:
     bool supportsSuffix() const { return m_supportsSuffix; }
 
 private:
+    WeakPtr<Text, WeakPtrImplWithEventTargetData> m_text;
     String m_content;
-    String m_currentText;
 
     String m_originalPrefix;
     String m_originalSuffix;

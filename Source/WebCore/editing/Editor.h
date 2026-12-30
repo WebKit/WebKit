@@ -668,7 +668,8 @@ public:
     WEBCORE_EXPORT Node* nodeBeforeWritingSuggestions() const;
     Element* writingSuggestionsContainerElement() const;
     WritingSuggestionData* writingSuggestionData() const LIFETIME_BOUND { return m_writingSuggestionData.get(); }
-    bool isInsertingTextForWritingSuggestion() const { return m_isInsertingTextForWritingSuggestion; }
+    void removeWritingSuggestion();
+    void removeWritingSuggestionBeforeEditing();
 
     NODELETE RenderBoxModelObject* writingSuggestionRenderer() const;
     NODELETE void setWritingSuggestionRenderer(RenderBoxModelObject&);
@@ -737,7 +738,8 @@ private:
 
     void postTextStateChangeNotificationForCut(const String&, const VisibleSelection&);
 
-    void removeWritingSuggestionIfNeeded();
+    void endWritingSuggestionSession();
+    bool isCaretAtWritingSuggestion() const;
 
     Vector<SimpleRange> findAllMatches(const String& searchText, const std::optional<SimpleRange>&, FindOptions searchOptions, std::optional<unsigned> limit);
 
@@ -768,9 +770,15 @@ private:
     MemoryCompactRobinHoodHashSet<String> m_removedAttachmentIdentifiers;
 #endif
 
+    // What the platform last offered. It can outlive m_writingSuggestionData, which is only set while the suggestion is shown.
+    struct WritingSuggestionSession {
+        String typedText;
+        String suggestedText;
+    };
+    std::optional<WritingSuggestionSession> m_writingSuggestionSession;
     std::unique_ptr<WritingSuggestionData> m_writingSuggestionData;
     SingleThreadWeakPtr<RenderBoxModelObject> m_writingSuggestionRenderer;
-    bool m_isInsertingTextForWritingSuggestion { false };
+    bool m_isTypingThroughWritingSuggestion { false };
 
     VisibleSelection m_mark;
     bool m_areMarkedTextMatchesHighlighted { false };

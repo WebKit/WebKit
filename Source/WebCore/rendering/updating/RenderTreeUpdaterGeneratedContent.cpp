@@ -875,7 +875,15 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
         return;
     }
 
-    auto textWithoutSuggestion = nodeBeforeWritingSuggestionsTextRenderer->text();
+    RefPtr prefixNode = nodeBeforeWritingSuggestionsTextRenderer->textNode();
+    if (!prefixNode) {
+        ASSERT_NOT_REACHED();
+        destroyWritingSuggestionsIfNeeded();
+        return;
+    }
+
+    // The renderer's text may already have been split by an earlier update.
+    auto textWithoutSuggestion = prefixNode->data();
 
     auto [prefix, suffix] = [&] -> std::pair<String, String> {
         if (!writingSuggestionData->supportsSuffix())
@@ -886,6 +894,12 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
     }();
 
     protect(nodeBeforeWritingSuggestionsTextRenderer.get())->setText(prefix);
+
+    auto attachSuffixRenderer = [&](RenderObject* beforeChild) {
+        auto suffixRenderer = WebCore::createRenderer<RenderText>(RenderObject::Type::Text, *prefixNode, suffix);
+        // attach() may destroy the parent, so it cannot be protected.
+        SUPPRESS_UNCHECKED_ARG m_updater.m_builder.attach(*parentForWritingSuggestions, WTF::move(suffixRenderer), beforeChild);
+    };
 
     auto newStyle = Style::ComputedStyle::clone(*style);
     newStyle->setDisplay(Style::DisplayType::InlineFlow);
@@ -901,20 +915,22 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
                 return false;
 
             writingSuggestionsText->setText(writingSuggestionData->content());
-
-            if (!suffix.isEmpty()) {
-                CheckedPtr suffixText = dynamicDowncast<RenderText>(writingSuggestionsRenderer->nextSibling());
-                if (!suffixText)
-                    return false;
-
-                suffixText->setText(suffix);
-            }
             return true;
         };
         if (!updateExistingWritingSuggestionsRenderers()) {
             ASSERT_NOT_REACHED();
             destroyWritingSuggestionsIfNeeded();
             return;
+        }
+
+        // The text after the caret can change while the suggestion is shown, so there may not be a suffix renderer yet.
+        WeakPtr rendererAfterWritingSuggestions = editor->writingSuggestionRenderer()->nextSibling();
+        CheckedPtr suffixText = dynamicDowncast<RenderText>(rendererAfterWritingSuggestions);
+        if (suffixText && suffixText->textNode() == prefixNode)
+            suffixText->setText(suffix);
+        else if (!suffix.isEmpty()) {
+            suffixText = nullptr;
+            attachSuffixRenderer(rendererAfterWritingSuggestions.get());
         }
     } else {
         auto newWritingSuggestionsRenderer = WebCore::createRenderer<RenderBoxModelObject>(RenderObject::Type::Inline, protect(m_updater.m_document).get(), WTF::move(newStyle));
@@ -934,18 +950,8 @@ void RenderTreeUpdater::GeneratedContent::updateWritingSuggestionsRenderer(Rende
             return;
         }
 
-        RefPtr prefixNode = nodeBeforeWritingSuggestionsTextRenderer->textNode();
-        if (!prefixNode) {
-            ASSERT_NOT_REACHED();
-            destroyWritingSuggestionsIfNeeded();
-            return;
-        }
-
-        if (!suffix.isEmpty()) {
-            auto suffixRenderer = WebCore::createRenderer<RenderText>(RenderObject::Type::Text, *prefixNode, suffix);
-            // attach() may destroy the parent, so it cannot be protected.
-            SUPPRESS_UNCHECKED_ARG m_updater.m_builder.attach(*parentForWritingSuggestions, WTF::move(suffixRenderer), rendererAfterWritingSuggestions.get());
-        }
+        if (!suffix.isEmpty())
+            attachSuffixRenderer(rendererAfterWritingSuggestions.get());
     }
 }
 

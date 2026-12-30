@@ -547,10 +547,13 @@ bool TypingCommand::willAddTypingToOpenCommand(Type commandType, TextGranularity
 
     m_smartListUndoData = std::nullopt;
 
-    if (!shouldDeferWillApplyCommandUntilAddingTypingCommand())
-        return true;
-
     Ref editor = protect(document())->editor();
+    if (!shouldDeferWillApplyCommandUntilAddingTypingCommand()) {
+        // An edit that the page makes while handling the first input event is added to the same command.
+        editor->removeWritingSuggestionBeforeEditing();
+        return true;
+    }
+
     if (!range || isEditingTextAreaOrTextInput())
         return editor->willApplyEditing(*this, CompositeEditCommand::targetRangesForBindings());
 

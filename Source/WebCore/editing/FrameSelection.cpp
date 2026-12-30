@@ -790,6 +790,12 @@ void FrameSelection::respondToNodeModification(Node& node, bool anchorRemoved, b
         }
     }
 
+#if PLATFORM(MAC)
+    // The suggestion is attached to the text node that contains the caret.
+    if (startRemoved || endRemoved)
+        protect(node.document().editor())->removeWritingSuggestion();
+#endif
+
     if (clearDOMTreeSelection)
         setSelection(VisibleSelection(), { SetSelectionOption::DoNotSetFocus, SetSelectionOption::MaintainLiveRange });
 }
