@@ -28,6 +28,8 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/PlatformWebView.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
+#import "Helpers/cocoa/TestWKWebView.h"
+#import "WKPrinting.h"
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <WebKit/_WKProcessPoolConfiguration.h>
@@ -82,5 +84,36 @@ TEST(WebKit, ResponsivenessTimerShouldNotFireAfterTearDown)
     // We should not report the second page sharing the same process as unresponsive.
     EXPECT_FALSE([delegate didBecomeUnresponsive]);
 }
+
+#if PLATFORM(MAC)
+
+// The responsiveness timer never reports a process as unresponsive in debug builds, so this only
+// exercises the behavior in release builds.
+TEST(WebKit, ResponsivenessTimerShouldNotFireWhilePrintingFromClickHandler)
+{
+    RetainPtr navigationDelegate = adoptNS([ResponsivenessTimerDelegate new]);
+    RetainPtr printDelegate = adoptNS([DeferredPrintUIDelegate new]);
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [webView setNavigationDelegate:navigationDelegate];
+    [webView setUIDelegate:printDelegate];
+    [webView loadHTMLString:@"<body style='margin: 0'><button style='width: 800px; height: 600px' onclick='print()'>Print</button></body>" baseURL:nil];
+    [navigationDelegate waitForDidFinishNavigation];
+    [webView waitForNextPresentationUpdate];
+
+    [webView sendClickAtPoint:NSMakePoint(400, 300)];
+    [printDelegate waitForPrintFrame];
+
+    // The web process is blocked in print() until the completion handler is called. It takes
+    // 3 seconds for a process to be recognized as unresponsive.
+    Util::runFor(4_s);
+    EXPECT_FALSE([navigationDelegate didBecomeUnresponsive]);
+
+    [printDelegate finishPrinting];
+    [webView waitForNextPresentationUpdate];
+    EXPECT_FALSE([navigationDelegate didBecomeUnresponsive]);
+}
+
+#endif // PLATFORM(MAC)
 
 } // namespace TestWebKitAPI

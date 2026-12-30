@@ -15643,6 +15643,9 @@ void WebPageProxy::printFrame(IPC::Connection& connection, FrameIdentifier frame
     ASSERT(!m_isPerformingDOMPrintOperation);
     m_isPerformingDOMPrintOperation = true;
 
+    // Since printFrame() can spin a nested run loop we need to turn off the responsiveness timer.
+    WebProcessProxy::fromConnection(connection)->stopResponsivenessTimer();
+
     RefPtr frame = WebFrameProxy::webFrame(frameID);
     if (!frame)
         return completionHandler();
