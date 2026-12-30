@@ -61,6 +61,8 @@ public:
     const Element* elementForContainerUnitResolution() const LIFETIME_BOUND { return m_elementForContainerUnitResolution.get(); }
     CSSPropertyID property() const { return m_property; }
     Style::BuilderState* styleBuilderState() const { return m_styleBuilderState.get(); }
+    bool appliesLineHeightTextSizeAdjustment() const { return m_appliesLineHeightTextSizeAdjustment; }
+    void setAppliesLineHeightTextSizeAdjustment() { m_appliesLineHeightTextSizeAdjustment = true; }
 
 private:
     friend class Style::BuilderState;
@@ -72,6 +74,7 @@ private:
     const RefPtr<const Element> m_elementForContainerUnitResolution;
     CSSPropertyID m_property { CSSPropertyID::Invalid };
     const CheckedPtr<Style::BuilderState> m_styleBuilderState;
+    bool m_appliesLineHeightTextSizeAdjustment { false };
 };
 
 } // namespace WebCore

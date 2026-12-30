@@ -395,8 +395,16 @@ struct CSSToLengthConversionDataAdaptor {
     {
         if (computingFontProperty())
             return 1.0f;
-        if (CheckedPtr rootStyle = conversionData.rootStyle())
-            return textSizeAdjustMultiplier(rootStyle->textSizeAdjust());
+        if (CheckedPtr rootStyle = conversionData.rootStyle()) {
+            auto rootMultiplier = textSizeAdjustMultiplier(rootStyle->textSizeAdjust());
+            // The adjusted line-height pass will apply the matching factor to the resolved length.
+            if (conversionData.appliesLineHeightTextSizeAdjustment() && rootMultiplier == textSizeAdjustMultiplier(conversionData.style().textSizeAdjust()))
+                return 1.0f;
+            return rootMultiplier;
+        }
+
+        if (conversionData.appliesLineHeightTextSizeAdjustment())
+            return 1.0f;
 
         // FIXME: This should fallback to the initial style, not the element style. To fix this, we will need to make the initial style (Document::initialStyle()) available to CSSToLengthConversionData.
         return textSizeAdjustMultiplierForFontUnits();

@@ -298,7 +298,12 @@ static inline float computeBaseComputedFontSize(const Document& document, const 
     return result;
 }
 
-static inline float computeLineHeightMultiplierDueToFontSize(const Document& document, const ComputedStyle& style, const CSSValue& value)
+struct LineHeightMultiplier {
+    float value { 1.0f };
+    bool appliesTextSizeAdjustment { false };
+};
+
+static inline LineHeightMultiplier computeLineHeightMultiplierDueToFontSize(const Document& document, const ComputedStyle& style, const CSSValue& value)
 {
     bool percentageAutosizingEnabled = document.textAutosizingEnabled() && style.textSizeAdjust().isPercentage();
 
@@ -319,15 +324,15 @@ static inline float computeLineHeightMultiplierDueToFontSize(const Document& doc
 
                 // This calculation matches the line-height computed size calculation in
                 // TextAutoSizing::Value::adjustTextNodeSizes().
-                auto scaleChange = minimumFontSize / computedFontSize;
-                return scaleChange;
+                auto scaleChange = static_cast<float>(minimumFontSize / computedFontSize);
+                return { scaleChange, false };
             }
         }
     }
 
     if (percentageAutosizingEnabled && !document.settings().textAutosizingUsesIdempotentMode())
-        return style.textSizeAdjust().multiplier();
-    return 1;
+        return { style.textSizeAdjust().multiplier(), true };
+    return { };
 }
 
 inline void BuilderCustom::applyValueLineHeight(BuilderState& builderState, CSSValue& value)
@@ -337,17 +342,17 @@ inline void BuilderCustom::applyValueLineHeight(BuilderState& builderState, CSSV
         return;
     }
 
-    auto lineHeight = toStyleFromCSSValue<LineHeight>(builderState, value, 1.0f);
+    auto lineHeight = toStyleFromCSSValue<LineHeight>(builderState, value);
 
     auto textAutosizingAdjustedLineHeight = [&] -> LineHeight {
         if (lineHeight.isNormal())
             return lineHeight;
 
         auto multiplier = computeLineHeightMultiplierDueToFontSize(builderState.document(), builderState.style(), value);
-        if (multiplier == 1)
+        if (multiplier.value == 1)
             return lineHeight;
 
-        return toStyleFromCSSValue<LineHeight>(builderState, value, multiplier);
+        return toStyleFromCSSValue<LineHeight>(builderState, value, multiplier.value, multiplier.appliesTextSizeAdjustment);
     }();
 
     builderState.style().setTextAutosizingAdjustedLineHeight(WTF::move(textAutosizingAdjustedLineHeight));

@@ -1,0 +1,22 @@
+An explicit percentage text adjustment scales rem line heights once and preserves fixed-length inheritance, pixel overrides, and rem geometry.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS hasLineHeight('stock', 36.4) is true
+PASS hasLineHeight('child', 36.4) is true
+PASS hasLineHeight('custom', 39) is true
+PASS hasLineHeight('matchingLength', 47.32) is true
+PASS hasLineHeight('mixed', 39) is true
+PASS hasLineHeight('localOptOut', 36.4) is true
+PASS hasLineHeight('localDifferent', 41.86) is true
+PASS element('box').getBoundingClientRect().width is 260
+PASS hasLineHeight('custom', 36.4) is true
+PASS hasLineHeight('custom', 39) is true
+PASS hasLineHeight('stock', 28) is true
+PASS hasLineHeight('child', 28) is true
+PASS hasLineHeight('custom', 30) is true
+PASS element('box').getBoundingClientRect().width is 200
+PASS successfullyParsed is true
+
+TEST COMPLETE
