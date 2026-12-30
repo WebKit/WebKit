@@ -421,9 +421,9 @@ private:
 
     GestureID m_currentGestureID;
 
-#if !PLATFORM(IOS_FAMILY)
     RefPtr<ViewSnapshot> m_currentSwipeSnapshot;
 
+#if !PLATFORM(IOS_FAMILY)
     PendingSwipeTracker m_pendingSwipeTracker;
 
     bool m_hasOutstandingRepaintRequest { false };

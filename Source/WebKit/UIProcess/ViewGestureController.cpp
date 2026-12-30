@@ -31,6 +31,7 @@
 #include "MessageSenderInlines.h"
 #include "PageLoadState.h"
 #include "ViewGestureControllerMessages.h"
+#include "ViewSnapshotStore.h"
 #include "WebBackForwardList.h"
 #include "WebFullScreenManagerProxy.h"
 #include "WebPageProxy.h"
@@ -110,6 +111,11 @@ ViewGestureController::ViewGestureController(WebPageProxy& webPageProxy)
 
 ViewGestureController::~ViewGestureController()
 {
+#if HAVE(IOSURFACE)
+    if (RefPtr currentSwipeSnapshot = std::exchange(m_currentSwipeSnapshot, nullptr))
+        currentSwipeSnapshot->endDisplaying();
+#endif
+
     platformTeardown();
 
     viewGestureControllersForAllPages().remove(m_webPageProxyIdentifier);

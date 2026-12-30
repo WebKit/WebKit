@@ -91,7 +91,7 @@ void ViewSnapshotStore::recordSnapshot(WebPageProxy& webPageProxy, WebBackForwar
     if (!snapshot)
         return;
 
-#if PLATFORM(MAC)
+#if HAVE(IOSURFACE)
     snapshot->setVolatile(true);
 #endif
 #if PLATFORM(IOS_FAMILY)

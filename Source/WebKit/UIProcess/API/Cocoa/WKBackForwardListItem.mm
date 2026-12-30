@@ -75,6 +75,24 @@ WK_OBJECT_DEALLOC_ON_MAIN_THREAD(WKBackForwardListItem);
     return nullptr;
 }
 
+- (BOOL)_isSnapshotVolatileForTesting
+{
+#if HAVE(IOSURFACE)
+    if (RefPtr snapshot = _item->snapshot())
+        return snapshot->isVolatileForTesting();
+#endif
+    return NO;
+}
+
+- (BOOL)_hasSnapshotSurfaceForTesting
+{
+#if HAVE(IOSURFACE)
+    if (RefPtr snapshot = _item->snapshot())
+        return !!snapshot->surface();
+#endif
+    return NO;
+}
+
 - (NSString *)_loggingStringForTesting
 {
     return protect(*_item)->loggingString().createNSString().autorelease();

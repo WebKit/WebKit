@@ -26,7 +26,7 @@
 #import "config.h"
 #import <WebKit/WKFoundation.h>
 
-#if PLATFORM(MAC)
+#if PLATFORM(MAC) || PLATFORM(IOS_FAMILY)
 
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
@@ -41,6 +41,8 @@
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/_WKFeature.h>
 #import <wtf/RetainPtr.h>
+
+#if PLATFORM(MAC)
 
 static bool didForceRepaint;
 
@@ -275,3 +277,122 @@ TEST(SnapshotStore, ClearSiteDataHeaderCrossOrigin)
 }
 
 #endif // PLATFORM(MAC)
+
+#if PLATFORM(IOS_FAMILY) && HAVE(CORE_ANIMATION_RENDER_SERVER)
+
+namespace TestWebKitAPI {
+
+// A snapshot's surface may be set asynchronously (YUV422 conversion). Once it is set, its volatility is final.
+static void waitForSnapshotSurface(WKBackForwardListItem *item)
+{
+    Util::waitForConditionWithLogging([item = RetainPtr { item }] -> bool {
+        return [item _hasSnapshotSurfaceForTesting];
+    }, 5, @"Timed out waiting for the snapshot surface");
+}
+
+// _completeBackSwipeForTesting starts the back navigation; wait for both the gesture and the navigation to finish.
+static void completeBackSwipe(WKWebView *webView, WKBackForwardListItem *targetItem)
+{
+    EXPECT_TRUE([webView _completeBackSwipeForTesting]);
+    Util::waitForConditionWithLogging([webView = RetainPtr { webView }] -> bool {
+        return [webView _didCallEndSwipeGestureForTesting];
+    }, 3, @"Timed out waiting for endSwipeGesture");
+    Util::waitForConditionWithLogging([webView = RetainPtr { webView }, targetItem = RetainPtr { targetItem }] -> bool {
+        return [webView backForwardList].currentItem == targetItem && ![webView isLoading];
+    }, 5, @"Timed out waiting for the back navigation to finish");
+}
+
+TEST(SnapshotStore, BackForwardSwipeWithVolatileSnapshots)
+{
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:nil];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 480)]);
+    [webView setAllowsBackForwardNavigationGestures:YES];
+
+    [webView synchronouslyLoadTestPageNamed:@"simple"];
+    [webView waitForNextPresentationUpdate];
+
+    RetainPtr firstItem = [[webView backForwardList] currentItem];
+    [webView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+    [webView waitForNextPresentationUpdate];
+
+    // Recording a navigation snapshot on iOS with no recent completed swipe must produce a volatile IOSurface.
+    waitForSnapshotSurface(firstItem.get());
+    EXPECT_TRUE([firstItem _isSnapshotVolatileForTesting]);
+
+    // While displayed during a back swipe, the snapshot must become non-volatile.
+    EXPECT_TRUE([webView _beginBackSwipeForTesting]);
+    EXPECT_TRUE([firstItem _hasSnapshotSurfaceForTesting]);
+    EXPECT_FALSE([firstItem _isSnapshotVolatileForTesting]);
+
+    // Completing a swipe records the swipe timestamp and keeps snapshots non-volatile for 7 days.
+    completeBackSwipe(webView.get(), firstItem.get());
+    [webView _resetNavigationGestureStateForTesting];
+    EXPECT_TRUE([firstItem _hasSnapshotSurfaceForTesting]);
+    EXPECT_FALSE([firstItem _isSnapshotVolatileForTesting]);
+
+    NSNumber *persistedTimestamp = [[NSUserDefaults standardUserDefaults] objectForKey:@"WebKitLastCompletedNavigationSwipeTime"];
+    EXPECT_NOT_NULL(persistedTimestamp);
+
+    // Snapshots recorded later within the 7-day window remain non-volatile. Use an item that has never had a
+    // snapshot, so the check cannot pass on an older snapshot.
+    [webView synchronouslyLoadTestPageNamed:@"simple2"];
+    [webView waitForNextPresentationUpdate];
+    RetainPtr itemInWindow = [[webView backForwardList] currentItem];
+    EXPECT_FALSE([itemInWindow _hasSnapshotSurfaceForTesting]);
+    [webView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+    [webView waitForNextPresentationUpdate];
+    waitForSnapshotSurface(itemInWindow.get());
+    EXPECT_FALSE([itemInWindow _isSnapshotVolatileForTesting]);
+
+    // Persisting to NSUserDefaults is debounced for 1 hour.
+    double tenMinutesAgo = [[NSDate dateWithTimeIntervalSinceNow:-600] timeIntervalSince1970];
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:[NSDate dateWithTimeIntervalSince1970:tenMinutesAgo]];
+    EXPECT_TRUE([webView _beginBackSwipeForTesting]);
+    completeBackSwipe(webView.get(), itemInWindow.get());
+    [webView _resetNavigationGestureStateForTesting];
+    EXPECT_DOUBLE_EQ([[NSUserDefaults standardUserDefaults] doubleForKey:@"WebKitLastCompletedNavigationSwipeTime"], tenMinutesAgo);
+
+    // Once the last completed swipe is older than 7 days, snapshots are marked volatile again. The item's previous
+    // snapshot is non-volatile, so it becomes volatile only when the new snapshot is recorded.
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:[NSDate dateWithTimeIntervalSinceNow:-(8 * 24 * 3600)]];
+    EXPECT_FALSE([itemInWindow _isSnapshotVolatileForTesting]);
+    [webView synchronouslyLoadTestPageNamed:@"simple"];
+    [webView waitForNextPresentationUpdate];
+    Util::waitForConditionWithLogging([itemInWindow] -> bool {
+        return [itemInWindow _isSnapshotVolatileForTesting];
+    }, 5, @"Timed out waiting for snapshot to become volatile after 7-day window elapsed");
+    EXPECT_TRUE([itemInWindow _isSnapshotVolatileForTesting]);
+
+    // Resetting the gesture controller mid-swipe must release the display reference and restore volatility.
+    // resetState() does not finish the interactive transition, so this is the last swipe on this web view.
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:nil];
+    EXPECT_TRUE([webView _beginBackSwipeForTesting]);
+    EXPECT_FALSE([itemInWindow _isSnapshotVolatileForTesting]);
+    [webView _resetNavigationGestureStateForTesting];
+    EXPECT_TRUE([itemInWindow _isSnapshotVolatileForTesting]);
+
+    // Ephemeral (Private Browsing) swipes must not persist a timestamp to NSUserDefaults.
+    RetainPtr ephemeralConfig = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [ephemeralConfig setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    RetainPtr ephemeralWebView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 480) configuration:ephemeralConfig.get()]);
+    [ephemeralWebView setAllowsBackForwardNavigationGestures:YES];
+    [ephemeralWebView synchronouslyLoadTestPageNamed:@"simple"];
+    [ephemeralWebView waitForNextPresentationUpdate];
+    RetainPtr ephemeralFirstItem = [[ephemeralWebView backForwardList] currentItem];
+    [ephemeralWebView synchronouslyLoadTestPageNamed:@"lots-of-text"];
+    [ephemeralWebView waitForNextPresentationUpdate];
+    EXPECT_TRUE([ephemeralWebView _beginBackSwipeForTesting]);
+    completeBackSwipe(ephemeralWebView.get(), ephemeralFirstItem.get());
+    EXPECT_NULL([[NSUserDefaults standardUserDefaults] objectForKey:@"WebKitLastCompletedNavigationSwipeTime"]);
+
+    [WKWebView _setLastCompletedNavigationSwipeTimeForTesting:nil];
+    ephemeralWebView = nil;
+    webView = nil;
+}
+
+} // namespace TestWebKitAPI
+
+#endif // PLATFORM(IOS_FAMILY) && HAVE(CORE_ANIMATION_RENDER_SERVER)
+
+#endif // PLATFORM(MAC) || PLATFORM(IOS_FAMILY)
