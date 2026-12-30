@@ -20,6 +20,7 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import glob
 import os
 import re
 import sys
@@ -28,6 +29,8 @@ import unittest
 module_directory = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.abspath(os.path.join(module_directory, os.path.pardir)))
 from webkit import swift_types  # noqa: E402
+
+tests_directory = os.path.join(module_directory, 'tests')
 
 
 class SwiftTypeAndCoderTest(unittest.TestCase):
@@ -211,6 +214,47 @@ class SwiftIPCImportLinesTest(unittest.TestCase):
             ['        var text: IPCTypes.WTF.String', '        var name: NotWTF.String', '        var view: WTF.StringView'],
         ]:
             self.assertEqual(swift_types.swift_ipc_import_lines(lines), [], lines)
+
+
+def swift_ipc_baseline_paths():
+    paths = sorted(glob.glob(os.path.join(tests_directory, 'TestWithSwiftIPC*.swift')))
+    return paths + [os.path.join(tests_directory, name) for name in ('SwiftIPCFeatures.swift', 'GeneratedIPCTypes.swift')]
+
+
+class SwiftIPCBaselineLineLengthTest(unittest.TestCase):
+    def test_lines_fit(self):
+        paths = swift_ipc_baseline_paths()
+        self.assertGreater(len(paths), 2)
+        for path in paths:
+            with open(path) as file:
+                for number, line in enumerate(file.read().splitlines(), 1):
+                    # swift-format does not report a comment line for its length.
+                    if not line.lstrip().startswith('//'):
+                        self.assertLessEqual(len(line), swift_types.SWIFT_LINE_LENGTH, '%s:%d' % (os.path.basename(path), number))
+
+
+class SwiftIPCBaselineImportTest(unittest.TestCase):
+    def test_wtf_is_imported_by_the_files_whose_code_names_its_string(self):
+        importing = []
+        for path in swift_ipc_baseline_paths():
+            name = os.path.basename(path)
+            with open(path) as file:
+                lines = file.read().splitlines()
+            code = [line.split('//')[0] for line in lines]
+            names_string = any(re.search(r'(?<![\w.])WTF\.String\b', line) for line in code)
+            self.assertEqual([line for line in code if line.startswith('import')], ['import wtf'] if names_string else [], name)
+            # With wtf imported, a bare String is WTF::String, so code that meant Swift's would have to write Swift.String.
+            self.assertEqual([line for line in code if re.search(r'(?<![\w.])String\b', line)], [], name)
+            if not names_string:
+                continue
+            importing.append(name)
+            # The import is inside every condition that the file puts its code under.
+            index = lines.index('import wtf')
+            conditions = [line for line in lines[:index] if line and not line.startswith('//')]
+            self.assertTrue(conditions and all(line.startswith('#if ') for line in conditions), name)
+            self.assertEqual(lines[index - 2:index + 2], [conditions[-1], '', 'import wtf', ''], name)
+            self.assertEqual(lines[-len(conditions) - 1:], [''] + ['#endif'] * len(conditions), name)
+        self.assertEqual(importing, ['TestWithSwiftIPCMessages.swift', 'TestWithSwiftIPCMessagesOnlyMessages.swift', 'TestWithSwiftIPCStreamMessages.swift', 'GeneratedIPCTypes.swift'])
 
 
 class SwiftConditionTest(unittest.TestCase):

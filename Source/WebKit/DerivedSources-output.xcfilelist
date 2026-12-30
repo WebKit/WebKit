@@ -374,6 +374,9 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SpeechRecognitionServerMessageRe
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SpeechRecognitionServerMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/StorageAreaMapMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/StorageAreaMapMessages.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCFeatures.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCFeatures.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCFeatures.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/TextCheckingControllerProxyMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/TextCheckingControllerProxyMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/UserMediaCaptureManagerMessageReceiver.cpp

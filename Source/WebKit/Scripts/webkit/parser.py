@@ -55,6 +55,8 @@ def parse(file):
     swift_receiver = False
     swift_receiver_build_enabled_by = None
     swift_types = False
+    swift_ipc_enabled_by = None
+    swift_ipc_messages = False
     destination = None
     messages = []
     conditions = []
@@ -84,6 +86,11 @@ def parse(file):
                 if match.group('name') == 'ReceiverName':
                     receiver_name = match.group('value')
                     continue
+                if match.group('name') == 'Swift':
+                    swift_ipc_enabled_by = match.group('value')
+                    if not re.fullmatch(r'[A-Z][A-Z0-9_]*', swift_ipc_enabled_by) or swift_ipc_enabled_by.startswith('ENABLE_'):
+                        raise Exception("ERROR: 'Swift=%s' must name an ENABLE flag without the ENABLE_ prefix" % swift_ipc_enabled_by)
+                    continue
                 raise Exception("ERROR: Unknown extended attribute  '%s'" % attribute)
             elif attribute == 'SharedPreferencesNeedsConnection':
                 shared_preferences_needs_connection = True
@@ -103,11 +110,25 @@ def parse(file):
             elif attribute == 'SwiftTypes':
                 swift_types = True
                 continue
+            elif attribute == 'SwiftMessages':
+                swift_ipc_messages = True
+                continue
             raise Exception("ERROR: Unknown extended attribute: '%s'" % attribute)
     if receiver_enabled_by and receiver_enabled_by_exception:
         raise Exception("ERROR: 'ExceptionForEnabledBy' cannot be used together with 'EnabledBy=%s'" % receiver_enabled_by)
     if swift_receiver and swift_receiver_build_enabled_by:
         raise Exception("ERROR: 'SwiftReceiver' cannot be used together with 'SwiftReceiverBuildEnabledBy=%s'" % swift_receiver_build_enabled_by)
+    swift_ipc_attribute = None
+    if swift_ipc_enabled_by:
+        swift_ipc_attribute = 'Swift=%s' % swift_ipc_enabled_by
+    elif swift_ipc_messages:
+        swift_ipc_attribute = 'SwiftMessages'
+    if swift_ipc_attribute and swift_receiver:
+        raise Exception("ERROR: '%s' cannot be used together with 'SwiftReceiver'" % swift_ipc_attribute)
+    if swift_ipc_attribute and swift_receiver_build_enabled_by:
+        raise Exception("ERROR: '%s' cannot be used together with 'SwiftReceiverBuildEnabledBy=%s'" % (swift_ipc_attribute, swift_receiver_build_enabled_by))
+    if swift_ipc_attribute and swift_types:
+        raise Exception("ERROR: '%s' cannot be used together with 'SwiftTypes'" % swift_ipc_attribute)
 
     for line in file_contents:
         line = line.strip()
@@ -123,6 +144,8 @@ def parse(file):
                 superclass = match.group('superclass')
                 if receiver_enabled_by:
                     raise Exception("ERROR: EnabledBy is not supported for a message receiver with a superclass")
+                if swift_ipc_enabled_by:
+                    raise Exception("ERROR: 'Swift=%s' is not supported for a message receiver with a superclass" % swift_ipc_enabled_by)
             if conditions:
                 master_condition = conditions
                 conditions = []
@@ -186,6 +209,10 @@ def parse(file):
                 raise Exception("ERROR: 'ExceptionForEnabledBy' cannot be used together with 'EnabledBy=%s'" % enabled_by)
 
             attributes = parse_attributes_string(attributes_string)
+            if swift_ipc_attribute:
+                for attribute in (model.SWIFT_TYPES_ATTRIBUTE, model.CXX_TYPES_ATTRIBUTE):
+                    if attribute in (attributes or []):
+                        raise Exception("ERROR: '%s' cannot be used together with '%s' in message '%s'" % (swift_ipc_attribute, attribute, name))
 
             if reply_parameters_string:
                 reply_parameters = parse_parameters_string(reply_parameters_string)
@@ -206,7 +233,7 @@ def parse(file):
     if receiver_dispatched_to and receiver_dispatched_to_exception:
         raise Exception("ERROR: 'ExceptionForDispatchedTo' cannot be used together with 'DispatchedTo=%s'" % receiver_dispatched_to)
 
-    receiver = model.MessageReceiver(destination, superclass, receiver_attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, combine_condition(master_condition), namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types)
+    receiver = model.MessageReceiver(destination, superclass, receiver_attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, combine_condition(master_condition), namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types, swift_ipc_enabled_by, swift_ipc_messages)
     receiver.enforce_swift_types_constraints()
     return receiver
 

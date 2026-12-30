@@ -25,7 +25,7 @@ import re
 
 from collections import Counter, defaultdict
 from .opaque_ipc_types import is_opaque_type, opaque_ipc_types
-from .swift_types import UnmappableSwiftType, strip_cpp_type_decorations, swift_type_and_coder
+from .swift_types import UnmappableSwiftType, strip_cpp_type_decorations, swift_ipc_type_and_coder, swift_type_and_coder
 from .untrusted_origins import conveys_untrusted_value, is_privileged_receiver, untrusted_types_for_receiver, unwrap_if_untrusted, unwrap_untrusted
 
 BUILTIN_ATTRIBUTE = "Builtin"
@@ -47,7 +47,7 @@ WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE = 'WantsAsyncDispatchMessage'
 _SWIFT_TYPES_RESERVED_PARAMETER_NAMES = frozenset(['connection', 'decoder', 'replyEncoder', 'reply', 'target'])
 
 class MessageReceiver(object):
-    def __init__(self, name, superclass, attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, condition, namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types=False):
+    def __init__(self, name, superclass, attributes, receiver_enabled_by, receiver_enabled_by_exception, receiver_enabled_by_conjunction, receiver_dispatched_from, receiver_dispatched_from_exception, receiver_dispatched_to, receiver_dispatched_to_exception, shared_preferences_needs_connection, messages, condition, namespace, swift_receiver, swift_receiver_build_enabled_by, receiver_name, swift_types=False, swift_ipc_enabled_by=None, swift_ipc_messages=False):
         self.name = name
         self.superclass = superclass
         self.attributes = frozenset(attributes or [])
@@ -66,6 +66,8 @@ class MessageReceiver(object):
         self.swift_receiver_build_enabled_by = swift_receiver_build_enabled_by
         self.receiver_name = receiver_name
         self.swift_types = swift_types
+        self.swift_ipc_enabled_by = swift_ipc_enabled_by
+        self.swift_ipc_messages = bool(swift_ipc_messages or swift_ipc_enabled_by)
 
     def iterparameters(self):
         return itertools.chain((parameter for message in self.messages for parameter in message.parameters),
@@ -76,6 +78,9 @@ class MessageReceiver(object):
 
     def is_swift_receiver(self):
         return bool(self.swift_receiver or self.swift_receiver_build_enabled_by)
+
+    def is_swift_ipc_receiver(self):
+        return self.swift_ipc_enabled_by is not None
 
     def takes_swift_types(self, message):
         """Whether the Swift receiver decodes this message's arguments, and encodes its reply, as Swift types."""
@@ -138,6 +143,41 @@ class MessageReceiver(object):
             # The reply to a message found to be invalid is built from default-constructed values.
             if re.match(r'(?:WTF::)?Ref<', strip_cpp_type_decorations(parameter.type)):
                 raise Exception("ERROR: Message %s takes Swift types, so its reply parameter '%s' cannot be a Ref<>, which has no default value for the reply to an invalid message: use RefPtr<> or std::optional<> instead" % (description, parameter.name))
+
+    def enforce_swift_ipc_argument_types(self):
+        if not self.swift_ipc_messages:
+            return
+        for message in self.messages:
+            parameters = [('parameter', parameter) for parameter in message.parameters] + [('reply parameter', parameter) for parameter in message.reply_parameters or []]
+            for kind, parameter in parameters:
+                try:
+                    swift_ipc_type_and_coder(parameter.type)
+                except UnmappableSwiftType as error:
+                    raise Exception("ERROR: %s::%s: %s '%s' of type '%s' has no Swift form: %s" % (self.name, message.name, kind, parameter.name, parameter.type, error))
+
+    def enforce_swift_ipc_dispatch_attributes(self):
+        """Rejects what the generated C++ dispatch does for this receiver that the generated Swift dispatch cannot."""
+        if not self.is_swift_ipc_receiver():
+            return
+
+        def unsupported(attribute, message=None):
+            return Exception("ERROR: %s: '%s' is not supported by a Swift receiver" % ('%s::%s' % (self.name, message.name) if message else self.name, attribute))
+
+        for attribute in (NOT_USING_IPC_CONNECTION_ATTRIBUTE, WANTS_DISPATCH_MESSAGE_ATTRIBUTE, WANTS_ASYNC_DISPATCH_MESSAGE_ATTRIBUTE):
+            if self.has_attribute(attribute):
+                raise unsupported(attribute)
+        if self.receiver_name:
+            raise unsupported('ReceiverName=%s' % self.receiver_name)
+        for message in self.messages:
+            if message.is_async_reply:
+                continue
+            if message.validator:
+                raise unsupported('Validator=%s' % message.validator, message)
+            if message.has_attribute(CALL_WITH_REPLY_ID_ATTRIBUTE):
+                raise unsupported(CALL_WITH_REPLY_ID_ATTRIBUTE, message)
+            # Where the C++ dispatch would be an #error instead.
+            if not (message.enabled_by or message.enabled_by_exception or self.receiver_enabled_by or self.receiver_enabled_by_exception or self.receiver_dispatched_to == 'WebContent'):
+                raise Exception("ERROR: %s::%s: the receiver or the message must be annotated with 'EnabledBy=[FeatureFlag]' or 'ExceptionForEnabledBy'" % (self.name, message.name))
 
     def enforce_attribute_constraints(self):
         if not self.receiver_dispatched_from and not self.receiver_dispatched_from_exception:

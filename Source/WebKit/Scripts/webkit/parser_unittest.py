@@ -470,6 +470,75 @@ class SwiftTypesTest(unittest.TestCase):
         self.assertFalse(receiver.takes_swift_types(receiver.messages[0]))
 
 
+def parse_swift_ipc_receiver(extended_attributes, name='TestWithSwiftIPC', superclass=None, messages=('Store(uint32_t value)',)):
+    return parser.parse(StringIO("""
+[%s]
+messages -> %s %s{
+    %s
+}
+""" % (', '.join(list(extended_attributes) + ['DispatchedFrom=WebContent', 'DispatchedTo=GPU']), name, ': %s ' % superclass if superclass else '', '\n    '.join(messages))))
+
+
+class SwiftIPCTest(unittest.TestCase):
+    def test_swift(self):
+        receiver = parse_swift_ipc_receiver(['Swift=TEST_FEATURE'])
+        self.assertEqual(receiver.swift_ipc_enabled_by, 'TEST_FEATURE')
+        self.assertIs(receiver.swift_ipc_messages, True)
+        self.assertIs(receiver.is_swift_ipc_receiver(), True)
+
+    def test_swift_messages(self):
+        receiver = parse_swift_ipc_receiver(['SwiftMessages'], name='TestWithSwiftIPCMessagesOnly')
+        self.assertIsNone(receiver.swift_ipc_enabled_by)
+        self.assertIs(receiver.swift_ipc_messages, True)
+        self.assertIs(receiver.is_swift_ipc_receiver(), False)
+
+    def test_swift_and_swift_messages(self):
+        receiver = parse_swift_ipc_receiver(['Swift=TEST_FEATURE', 'SwiftMessages'])
+        self.assertEqual(receiver.swift_ipc_enabled_by, 'TEST_FEATURE')
+        self.assertIs(receiver.swift_ipc_messages, True)
+        self.assertIs(receiver.is_swift_ipc_receiver(), True)
+
+    def test_neither(self):
+        for extended_attributes in ([], ['SwiftReceiver', 'SwiftTypes']):
+            receiver = parse_swift_ipc_receiver(extended_attributes)
+            self.assertIsNone(receiver.swift_ipc_enabled_by)
+            self.assertIs(receiver.swift_ipc_messages, False)
+            self.assertIs(receiver.is_swift_ipc_receiver(), False)
+
+    def test_error_with_older_swift_receiver_attributes(self):
+        for swift_ipc_attribute in ('Swift=TEST_FEATURE', 'SwiftMessages'):
+            for older_attribute in ('SwiftReceiver', 'SwiftReceiverBuildEnabledBy=OTHER_FEATURE', 'SwiftTypes'):
+                with self.assertRaisesRegex(Exception, r"ERROR: '%s' cannot be used together with '%s'" % (swift_ipc_attribute, older_attribute)):
+                    parse_swift_ipc_receiver([swift_ipc_attribute, older_attribute], name='TestInvalid')
+        with self.assertRaisesRegex(Exception, r"ERROR: 'Swift=TEST_FEATURE' cannot be used together with 'SwiftTypes'"):
+            parse_swift_ipc_receiver(['SwiftMessages', 'Swift=TEST_FEATURE', 'SwiftTypes'], name='TestInvalid')
+
+    def test_error_with_older_swift_message_attributes(self):
+        for swift_ipc_attribute in ('Swift=TEST_FEATURE', 'SwiftMessages'):
+            for older_attribute in ('SwiftTypes', 'CxxTypes'):
+                with self.assertRaisesRegex(Exception, r"ERROR: '%s' cannot be used together with '%s' in message 'Store'" % (swift_ipc_attribute, older_attribute)):
+                    parse_swift_ipc_receiver([swift_ipc_attribute], messages=['Store(uint32_t value) %s' % older_attribute])
+
+    def test_error_swift_with_superclass(self):
+        for extended_attributes in (['Swift=TEST_FEATURE'], ['Swift=TEST_FEATURE', 'SwiftMessages']):
+            with self.assertRaisesRegex(Exception, r"ERROR: 'Swift=TEST_FEATURE' is not supported for a message receiver with a superclass"):
+                parse_swift_ipc_receiver(extended_attributes, superclass='WebPageBase')
+
+    def test_swift_messages_with_superclass(self):
+        receiver = parse_swift_ipc_receiver(['SwiftMessages'], superclass='WebPageBase')
+        self.assertEqual(receiver.superclass, 'WebPageBase')
+        self.assertIs(receiver.swift_ipc_messages, True)
+
+    def test_error_swift_flag_is_not_an_enable_flag_name(self):
+        for value in ('ENABLE_FOO', 'Foo', 'FOO && BAR'):
+            with self.assertRaises(Exception, msg=value) as context:
+                parse_swift_ipc_receiver(['Swift=%s' % value])
+            self.assertEqual(str(context.exception), "ERROR: 'Swift=%s' must name an ENABLE flag without the ENABLE_ prefix" % value)
+
+    def test_swift_flag_with_digits_and_underscores(self):
+        self.assertEqual(parse_swift_ipc_receiver(['Swift=GPU_PROCESS_2']).swift_ipc_enabled_by, 'GPU_PROCESS_2')
+
+
 class UnsupportedPrecompilerDirectiveTest(unittest.TestCase):
     def test_error_at_else(self):
         with self.assertRaisesRegex(Exception, r"ERROR: '#else.*' is not supported in the \*\.in files"):

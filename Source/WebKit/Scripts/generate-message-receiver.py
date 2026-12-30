@@ -142,6 +142,9 @@ def main(argv):
             return os.path.join(output_dir, filename)
         return filename
 
+    message_numbers = webkit.messages.get_message_numbers(receivers)
+    receiver_numbers = webkit.messages.get_receiver_numbers(receivers)
+
     for receiver in receivers:
         if receiver.has_attribute(webkit.model.BUILTIN_ATTRIBUTE):
             continue
@@ -151,6 +154,10 @@ def main(argv):
         write_output(output_path(os.path.join(receiver_dir, '%sMessageReceiver.cpp' % receiver.name)), webkit.messages.generate_message_handler(receiver), args.write_if_changed)
         if receiver.swift_receiver or receiver.swift_receiver_build_enabled_by:
             write_output(output_path('%sMessageReceiver.swift' % receiver.name), webkit.messages.generate_swift_message_handler(receiver), args.write_if_changed)
+        if receiver.swift_ipc_messages:
+            write_output(output_path('%sMessages.swift' % receiver.name), webkit.messages.generate_swift_ipc_messages(receiver, message_numbers), args.write_if_changed)
+        if receiver.is_swift_ipc_receiver():
+            write_output(output_path('%sMessageDispatch.swift' % receiver.name), webkit.messages.generate_swift_ipc_dispatch(receiver, receiver_numbers), args.write_if_changed)
 
         receiver_message_header = '%sMessages.h' % receiver.name
         receiver_header_files.append(receiver_message_header)
@@ -163,6 +170,9 @@ def main(argv):
         write_output(output_path('MessageNames%s.cpp' % process), webkit.messages.generate_process_message_table_implementation(receivers, process), args.write_if_changed)
     write_output(output_path('MessageArgumentDescriptions.cpp'), webkit.messages.generate_message_argument_description_implementation(receivers, receiver_header_files), args.write_if_changed)
     write_output(output_path('MessageArgumentJSValues.cpp'), webkit.messages.generate_message_argument_js_value_implementation(receivers), args.write_if_changed)
+    write_output(output_path('SwiftIPCFeatures.swift'), webkit.messages.generate_swift_ipc_features(receivers), args.write_if_changed)
+    write_output(output_path('SwiftIPCFeatures.h'), webkit.messages.generate_swift_ipc_features_header(receivers), args.write_if_changed)
+    write_output(output_path('SwiftIPCFeatures.cpp'), webkit.messages.generate_swift_ipc_features_implementation(receivers), args.write_if_changed)
 
     return 0
 

@@ -1088,6 +1088,15 @@ macro(GENERATE_MESSAGE_SOURCES _output_source _inputs)
             if (_swift_attr)
                 list(APPEND _outputs ${_name}MessageReceiver.swift)
             endif ()
+            # Swift=FLAG and SwiftMessages anywhere in the attribute list, but not SwiftReceiver, SwiftReceiverBuildEnabledBy=FLAG or SwiftTypes.
+            file(STRINGS ${WEBKIT_DIR}/${_file}.messages.in _swift_ipc_receiver_attr REGEX "^([^#]*[[ \t,])?Swift[ \t]*=")
+            file(STRINGS ${WEBKIT_DIR}/${_file}.messages.in _swift_ipc_messages_attr REGEX "^([^#]*[[ \t,])?SwiftMessages[ \t]*(,|]|$)")
+            if (_swift_ipc_receiver_attr OR _swift_ipc_messages_attr)
+                list(APPEND _outputs ${_name}Messages.swift)
+            endif ()
+            if (_swift_ipc_receiver_attr)
+                list(APPEND _outputs ${_name}MessageDispatch.swift)
+            endif ()
         else ()
             list(APPEND _input_files ${WebKit_DERIVED_SOURCES_DIR}/${_name}.messages.in)
         endif ()
@@ -1111,6 +1120,9 @@ macro(GENERATE_MESSAGE_SOURCES _output_source _inputs)
         MessageNamesLookup.cpp
         MessageNamesModel.cpp
         MessageNamesNetworking.cpp
+        SwiftIPCFeatures.cpp
+        SwiftIPCFeatures.h
+        SwiftIPCFeatures.swift
     )
 
     list(APPEND ${_output_source}

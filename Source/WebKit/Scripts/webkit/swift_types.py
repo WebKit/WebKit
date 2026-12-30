@@ -30,11 +30,11 @@ IPCTypes.CxxName gives each of them a second name made from its qualified C++ na
 generated message receivers spell coders with, so that a message naming a C++ type that has
 no Swift form does not compile, even if another C++ type with the same unqualified name has one.
 
-The members of types marked [SwiftIPC] use swift_ipc_type_and_coder instead, whose coders are in
-the IPCWire namespace of the Swift IPC runtime. It spells the coder of a type in IPCTypes as
-IPCWire.CxxName.NS_T, for the same reason, and supports fewer C++ templates. Names in Swift IPC
-files are spelled with swift_ipc_name, and those files, with the imports of swift_ipc_import_lines,
-are inside SWIFT_IPC_FILE_CONDITIONS.
+Receivers marked Swift=FLAG or SwiftMessages use swift_ipc_type_and_coder instead, whose coders
+are in the IPCWire namespace of the Swift IPC runtime. It spells the coder of a type in IPCTypes
+as IPCWire.CxxName.NS_T, for the same reason, and supports fewer C++ templates. Both generators
+spell names in Swift IPC files with swift_ipc_name, and put those files, with the imports of
+swift_ipc_import_lines, inside SWIFT_IPC_FILE_CONDITIONS.
 """
 
 import re
@@ -286,7 +286,7 @@ def swift_condition(cpp_condition):
 
     Swift sees only some of the HAVE_/USE_/ENABLE_/WTF_PLATFORM_/ASSERT_ macros that are true for C++
     (generate-platform-args), and nothing else, so a condition can differ between Swift and C++. Use it only where
-    that difference fails to build, never to choose what is decoded."""
+    that difference fails to build or Swift rejects the message, never to choose how bytes are decoded."""
     def replace(match):
         macro, argument = match.group(1), match.group(2)
         if macro not in _SWIFT_CONDITION_MACROS:

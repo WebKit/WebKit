@@ -28,6 +28,10 @@ TESTS = \
     TestWithSwift \
     TestWithSwiftConditionally \
     TestWithSwiftConditionallyAndEnabledBy \
+    TestWithSwiftIPC \
+    TestWithSwiftIPCEnabledBy \
+    TestWithSwiftIPCMessagesOnly \
+    TestWithSwiftIPCStream \
     TestWithSwiftTypes \
     TestWithSwiftTypesOptIn \
     TestWithValidator \
