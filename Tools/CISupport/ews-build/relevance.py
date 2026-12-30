@@ -420,6 +420,7 @@ WEBKITPY_TESTS = Relevance(include=[
     re.compile(rb'^Tools/Scripts/test-webkitpy$', re.IGNORECASE),
     re.compile(rb'^Tools/Scripts/swift/', re.IGNORECASE),  # webkitpy/test/main.py registers it as a test tree
     re.compile(rb'^Tools/Scripts/hooks/', re.IGNORECASE),  # prepare_commit_msg_unittest.py renders prepare-commit-msg
+    re.compile(rb'^Tools/WebKitTestRunner/ios/TestControllerIOS\.mm$', re.IGNORECASE),  # simulated_device_unittest.py reads its keyboard input mode
 ])
 
 # test-webkitperl runs the tests under Tools/Scripts/webkitperl against the Perl modules (any .pl or .pm file), loads
