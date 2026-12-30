@@ -143,6 +143,11 @@ struct TestWebKitAPI {
 
         let configuration = instance.configure()
 
+        // Swift Testing relaunches this executable with no arguments to run one exit test, which its entry point finds.
+        if ProcessInfo.processInfo.environment["SWT_EXIT_TEST_ID"] != nil {
+            try await instance.runSwiftTests(with: configuration, googleTestsPassed: true)
+        }
+
         if configuration.help {
             print(configuration.usage)
             exit(EXIT_SUCCESS)

@@ -131,6 +131,7 @@ my (
     $spellcheckSupport,
     $svgFontsSupport,
     $swiftBackForwardList,
+    $swiftIPC,
     $isoMallocSupport,
     $systemMallocSupport,
     $mimallocSupport,
@@ -369,6 +370,9 @@ my @features = (
 
     { option => "swift-back-forward-list", desc => "Use Swift version of WebBackForwardList",
       define => "ENABLE_BACK_FORWARD_LIST_SWIFT", value => \$swiftBackForwardList},
+
+    { option => "swift-ipc", desc => "Toggle the Swift IPC runtime",
+      define => "ENABLE_SWIFT_IPC", value => \$swiftIPC },
 
     { option => "telephone-number-detection", desc => "Toggle telephone number detection support",
       define => "ENABLE_TELEPHONE_NUMBER_DETECTION", value => \$telephoneNumberDetectionSupport },

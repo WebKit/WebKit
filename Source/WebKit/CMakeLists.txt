@@ -1559,6 +1559,11 @@ if (ENABLE_BACK_FORWARD_LIST_SWIFT)
     )
 endif ()
 
+if (ENABLE_SWIFT_IPC OR ENABLE_BACK_FORWARD_LIST_SWIFT OR ENABLE_IPC_TESTING_SWIFT)
+    # Both Swift IPC paths extend this namespace.
+    list(APPEND WebKit_SOURCES ${WEBKIT_DIR}/Platform/IPC/Swift/IPCTypesNamespace.swift)
+endif ()
+
 if (ENABLE_BACK_FORWARD_LIST_SWIFT OR ENABLE_IPC_TESTING_SWIFT)
     set_source_files_properties(
         ${WebKit_DERIVED_SOURCES_DIR}/GeneratedSerializers.swift
@@ -1574,6 +1579,19 @@ if (ENABLE_IPC_TESTING_SWIFT)
     list(APPEND WebKit_SOURCES
         ${WEBKIT_DIR}/Shared/IPCTesterReceiver.swift
         ${WebKit_DERIVED_SOURCES_DIR}/IPCTesterReceiverMessageReceiver.swift
+    )
+endif ()
+
+if (ENABLE_SWIFT_IPC)
+    set_source_files_properties(
+        ${WebKit_DERIVED_SOURCES_DIR}/GeneratedIPCTypes.swift
+        PROPERTIES GENERATED TRUE)
+    list(APPEND WebKit_SOURCES
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCArgumentCoder.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCDecoder.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCEncoder.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/Interop/IPCWire+WTFString.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/GeneratedIPCTypes.swift
     )
 endif ()
 
