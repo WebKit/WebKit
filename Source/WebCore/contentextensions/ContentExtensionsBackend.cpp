@@ -480,7 +480,7 @@ void applyResultsToRequest(ContentRuleListResults&& results, Page* page, Resourc
 
     std::ranges::sort(results.summary.modifyHeadersActions, std::ranges::greater { }, &ModifyHeadersAction::priority);
 
-    HashMap<String, ModifyHeadersAction::ModifyHeadersOperationType> headerNameToFirstOperationApplied;
+    ModifyHeadersAction::HeaderOperationMap headerNameToFirstOperationApplied;
     for (auto& action : borrow(results.summary.modifyHeadersActions))
         action.applyToRequest(request, headerNameToFirstOperationApplied);
 

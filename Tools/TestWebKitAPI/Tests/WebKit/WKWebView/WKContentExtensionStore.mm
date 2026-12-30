@@ -1210,6 +1210,147 @@ TEST_F(WKContentRuleListStoreTest, ModifyHeadersWithMultipleRuleLists)
     });
 }
 
+static RetainPtr<NSURLRequest> mainResourceRequestAfterApplyingContentRuleList(WKContentRuleList *list)
+{
+    __block RetainPtr<NSURLRequest> request;
+    __block bool receivedRequest { false };
+    RetainPtr handler = adoptNS([TestURLSchemeHandler new]);
+    handler.get().startURLSchemeTaskHandler = ^(WKWebView *, id<WKURLSchemeTask> task) {
+        request = task.request;
+        receivedRequest = true;
+        respond(task, "");
+    };
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [[configuration userContentController] addContentRuleList:list];
+    [configuration setURLSchemeHandler:handler.get() forURLScheme:@"testscheme"];
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSZeroRect configuration:configuration.get()]);
+    RetainPtr delegate = navigationDelegateAllowingActiveActionsOnTestHost();
+    webView.get().navigationDelegate = delegate.get();
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"testscheme://testhost/main.html"]]];
+    TestWebKitAPI::Util::run(&receivedRequest);
+
+    return request;
+}
+
+TEST_F(WKContentRuleListStoreTest, ModifyHeadersRemoveWinsOverSetWithDifferentHeaderNameCase)
+{
+    auto list = compileContentRuleList(R"JSON(
+        [ {
+            "action": { "type": "modify-headers", "priority": 2, "request-headers": [ {
+                "operation": "remove",
+                "header": "accept-language"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        }, {
+            "action": { "type": "modify-headers", "priority": 1, "request-headers": [ {
+                "operation": "set",
+                "header": "Accept-Language",
+                "value": "fr-CA"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        } ]
+    )JSON");
+
+    RetainPtr request = mainResourceRequestAfterApplyingContentRuleList(list.get());
+    EXPECT_NULL([request valueForHTTPHeaderField:@"Accept-Language"]);
+}
+
+TEST_F(WKContentRuleListStoreTest, ModifyHeadersSetWinsOverSetWithDifferentHeaderNameCase)
+{
+    auto list = compileContentRuleList(R"JSON(
+        [ {
+            "action": { "type": "modify-headers", "priority": 2, "request-headers": [ {
+                "operation": "set",
+                "header": "X-Requested-With",
+                "value": "XMLHttpRequest"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        }, {
+            "action": { "type": "modify-headers", "priority": 1, "request-headers": [ {
+                "operation": "set",
+                "header": "x-requested-with",
+                "value": "Fetch"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        } ]
+    )JSON");
+
+    RetainPtr request = mainResourceRequestAfterApplyingContentRuleList(list.get());
+    EXPECT_WK_STREQ("XMLHttpRequest", [request valueForHTTPHeaderField:@"X-Requested-With"]);
+}
+
+TEST_F(WKContentRuleListStoreTest, ModifyHeadersAppendWinsOverSetWithDifferentHeaderNameCase)
+{
+    auto list = compileContentRuleList(R"JSON(
+        [ {
+            "action": { "type": "modify-headers", "priority": 2, "request-headers": [ {
+                "operation": "append",
+                "header": "Via",
+                "value": "1.1 proxy-a"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        }, {
+            "action": { "type": "modify-headers", "priority": 1, "request-headers": [ {
+                "operation": "set",
+                "header": "via",
+                "value": "1.0 proxy-b"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        } ]
+    )JSON");
+
+    RetainPtr request = mainResourceRequestAfterApplyingContentRuleList(list.get());
+    EXPECT_WK_STREQ("1.1 proxy-a", [request valueForHTTPHeaderField:@"Via"]);
+}
+
+TEST_F(WKContentRuleListStoreTest, ModifyHeadersRemoveWinsOverAppendWithDifferentHeaderNameCase)
+{
+    auto list = compileContentRuleList(R"JSON(
+        [ {
+            "action": { "type": "modify-headers", "priority": 2, "request-headers": [ {
+                "operation": "remove",
+                "header": "X-Forwarded-For"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        }, {
+            "action": { "type": "modify-headers", "priority": 1, "request-headers": [ {
+                "operation": "append",
+                "header": "x-forwarded-for",
+                "value": "203.0.113.7"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        } ]
+    )JSON");
+
+    RetainPtr request = mainResourceRequestAfterApplyingContentRuleList(list.get());
+    EXPECT_NULL([request valueForHTTPHeaderField:@"X-Forwarded-For"]);
+}
+
+TEST_F(WKContentRuleListStoreTest, ModifyHeadersAppendsWithDifferentHeaderNameCaseCombine)
+{
+    auto list = compileContentRuleList(R"JSON(
+        [ {
+            "action": { "type": "modify-headers", "priority": 2, "request-headers": [ {
+                "operation": "append",
+                "header": "Cookie",
+                "value": "theme=dark"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        }, {
+            "action": { "type": "modify-headers", "priority": 1, "request-headers": [ {
+                "operation": "append",
+                "header": "cookie",
+                "value": "locale=en"
+            } ] },
+            "trigger": { "url-filter": "testscheme" }
+        } ]
+    )JSON");
+
+    RetainPtr request = mainResourceRequestAfterApplyingContentRuleList(list.get());
+    EXPECT_WK_STREQ("theme=dark; locale=en", [request valueForHTTPHeaderField:@"Cookie"]);
+}
+
 TEST_F(WKContentRuleListStoreTest, Redirect)
 {
     auto list = compileContentRuleList(R"JSON(
