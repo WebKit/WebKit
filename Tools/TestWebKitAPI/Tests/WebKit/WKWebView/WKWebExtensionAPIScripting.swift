@@ -2848,6 +2848,203 @@ struct WKWebExtensionAPIScriptingTests {
     }
 
     @Test
+    func contentScriptStyleElementIsAllowedByStyleSrcCSP() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html", "Content-Security-Policy": "style-src 'self'"]) {
+                ""
+            }
+        }
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Scripting Test",
+            "description": "Scripting Test",
+            "version": "1.0",
+
+            "content_scripts": [
+                [
+                    "matches": ["*://localhost/*"],
+                    "js": ["content.js"],
+                ]
+            ],
+        ]
+
+        let contentScript = """
+            const host = document.createElement('div')
+            document.body.appendChild(host)
+
+            const shadowRoot = host.attachShadow({ mode: 'open' })
+
+            const style = document.createElement('style')
+            style.textContent = '.probe { color: rgb(1, 2, 3); }'
+            shadowRoot.appendChild(style)
+
+            const probe = document.createElement('span')
+            probe.className = 'probe'
+            shadowRoot.appendChild(probe)
+
+            browser.test.assertEq(getComputedStyle(probe).color, 'rgb(1, 2, 3)', 'A content script style element should apply')
+            browser.test.notifyPass()
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["content.js": contentScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func pageStyleElementIsStillBlockedByStyleSrcCSP() async throws {
+        let pageScript = """
+            <div class="probe" id="probe"></div>
+            <script>
+            const style = document.createElement('style')
+            style.textContent = '.probe { color: rgb(4, 5, 6); }'
+            document.head.appendChild(style)
+            </script>
+            """
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html", "Content-Security-Policy": "style-src 'self'"]) {
+                pageScript
+            }
+        }
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Scripting Test",
+            "description": "Scripting Test",
+            "version": "1.0",
+
+            "content_scripts": [
+                [
+                    "matches": ["*://localhost/*"],
+                    "js": ["content.js"],
+                ]
+            ],
+        ]
+
+        let contentScript = """
+            const probe = document.getElementById('probe')
+
+            browser.test.assertEq(getComputedStyle(probe).color, 'rgb(0, 0, 0)', 'A page style element should stay blocked')
+            browser.test.notifyPass()
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["content.js": contentScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func contentScriptStyleAttributeIsAllowedByStyleSrcCSP() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html", "Content-Security-Policy": "style-src 'self'"]) {
+                ""
+            }
+        }
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Scripting Test",
+            "description": "Scripting Test",
+            "version": "1.0",
+
+            "content_scripts": [
+                [
+                    "matches": ["*://localhost/*"],
+                    "js": ["content.js"],
+                ]
+            ],
+        ]
+
+        let contentScript = """
+            const probe = document.createElement('div')
+            document.body.appendChild(probe)
+            probe.setAttribute('style', 'color: rgb(1, 2, 3)')
+
+            browser.test.assertEq(getComputedStyle(probe).color, 'rgb(1, 2, 3)', 'A content script style attribute should apply')
+            browser.test.notifyPass()
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["content.js": contentScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func pageStyleAttributeIsStillBlockedByStyleSrcCSP() async throws {
+        let pageScript = """
+            <div id="probe"></div>
+            <script>
+            document.getElementById('probe').setAttribute('style', 'color: rgb(4, 5, 6)')
+            </script>
+            """
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html", "Content-Security-Policy": "style-src 'self'"]) {
+                pageScript
+            }
+        }
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Scripting Test",
+            "description": "Scripting Test",
+            "version": "1.0",
+
+            "content_scripts": [
+                [
+                    "matches": ["*://localhost/*"],
+                    "js": ["content.js"],
+                ]
+            ],
+        ]
+
+        let contentScript = """
+            const probe = document.getElementById('probe')
+
+            browser.test.assertEq(getComputedStyle(probe).color, 'rgb(0, 0, 0)', 'A page style attribute should stay blocked')
+            browser.test.notifyPass()
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: manifest, resources: ["content.js": contentScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func migrateScriptDataToNewFormat() async throws {
         let backgroundScript = """
             var expectedResults = [{
