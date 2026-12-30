@@ -1,0 +1,32 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.ratio { aspect-ratio: 2; background: lightblue; margin: 5px 0; }
+.child { width: 70px; height: 10px; background: blue; }
+.bar { height: 10px; background: blue; }
+</style>
+<div class="root" style="height: 380px">
+  <div class="ratio" style="height: 20px"></div>
+  <div class="ratio" style="height: 20px; padding: 4px"></div>
+  <div class="ratio" style="height: 10%"></div>
+  <div style="height: 50px"><div class="ratio" style="height: stretch; margin: 0"></div></div>
+  <div class="ratio" style="height: 10px; min-height: 30px"></div>
+  <div class="ratio" style="height: 30px; min-width: 80px"></div>
+  <div class="ratio" style="aspect-ratio: 1; height: 20px"><div class="child"></div></div>
+  <div class="ratio" style="aspect-ratio: 1; height: 20px; max-width: 50px"><div class="child"></div></div>
+  <div class="ratio" style="aspect-ratio: 1; height: 20px; min-width: 0"><div class="child"></div></div>
+  <div class="ratio" style="aspect-ratio: 1; height: 20px; max-height: 15px"><div class="child"></div></div>
+  <div class="ratio" style="height: 20px; margin-inline: auto"></div>
+  <div><div class="ratio" style="aspect-ratio: 10; height: 50%"></div></div>
+</div>
+<div class="root">
+  <div style="width: max-content"><div class="ratio" style="height: 20px"></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="aspect-ratio: 1; height: 20px"><div class="child"></div></div><div class="bar"></div></div>
+  <div class="ratio" style="height: 40px; max-height: 20px; max-width: 200px"></div>
+</div>
+<div class="root" style="position: absolute; top: 398px; left: 320px; height: 40px">
+  <div class="ratio" style="aspect-ratio: 1; height: 10px"><div class="ratio" style="aspect-ratio: 1; min-height: 30px; margin: 0; background: blue"></div><div class="bar"></div></div>
+</div>
+<div class="root" style="position: absolute; top: 448px; left: 320px">
+  <div class="ratio" style="aspect-ratio: 1; height: 10px"><div class="ratio" style="aspect-ratio: 10; height: 100%; margin: 0; background: blue"></div><div class="bar"></div></div>
+</div>

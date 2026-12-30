@@ -262,7 +262,8 @@ void BlockFormattingContext::computeInlineSizeAndMargins(const RenderBox& box, c
     // (CSS 2.2 §10.6.3)
     geometry.setVerticalMargin({ usedStyle.marginBefore(writingMode, containingBlockInlineSize).valueOrZero(), usedStyle.marginAfter(writingMode, containingBlockInlineSize).valueOrZero() });
     auto intrinsicInlineSizes = std::optional<IntrinsicWidthConstraints> { };
-    if (BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(box, writingMode))
+    auto hasAspectRatioAutomaticMinimumInlineSize = BlockFormattingUtils::isInlineAxisRatioDependent(box, constraints, writingMode) && box.style().logicalMinWidth(writingMode).isAuto();
+    if (BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(box, writingMode) || hasAspectRatioAutomaticMinimumInlineSize)
         intrinsicInlineSizes = computeIntrinsicInlineSizes(downcast<RenderBlockFlow>(box));
     auto [borderBoxInlineSize, marginStart, marginEnd] = BlockFormattingUtils::inlineSizeAndMargins(box, geometry, constraints, parentStyle, intrinsicInlineSizes);
     geometry.setContentBoxWidth(borderBoxInlineSize - geometry.horizontalBorderAndPadding());
@@ -299,7 +300,7 @@ IntrinsicWidthConstraints BlockFormattingContext::computeIntrinsicInlineSizes(co
             if (auto sizes = explicitIntrinsicInnerInlineSizes(descendant))
                 descendantIntrinsicInlineSizes = *sizes;
             // Its percentage padding is cyclic, resolved against zero (css-sizing-3 §5.2.1).
-            auto contributions = BlockFormattingUtils::intrinsicInlineSizeContributions(descendant, descendantIntrinsicInlineSizes, computeBorderAndPadding(descendant, 0_lu).horizontalBorderAndPadding(), writingMode);
+            auto contributions = BlockFormattingUtils::intrinsicInlineSizeContributions(descendant, descendantIntrinsicInlineSizes, computeBorderAndPadding(descendant, 0_lu), writingMode);
             auto containingBlockIntrinsicInlineSizes = intrinsicInlineSizes.takeLast();
             intrinsicInlineSizes.append({ std::max(containingBlockIntrinsicInlineSizes.minimum, contributions.minimum), std::max(containingBlockIntrinsicInlineSizes.maximum, contributions.maximum) });
             break;
