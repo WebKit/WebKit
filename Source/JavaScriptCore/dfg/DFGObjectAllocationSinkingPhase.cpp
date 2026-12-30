@@ -28,6 +28,7 @@
 
 #if ENABLE(DFG_JIT)
 
+#include "DFGBlockSet.h"
 #include "DFGClobbersExitState.h"
 #include "DFGCombinedLiveness.h"
 #include "DFGGraph.h"
@@ -631,11 +632,11 @@ public:
         assertIsValid();
     }
 
-    void pruneByLiveness(const NodeSet& live)
+    void pruneByLiveness(NOESCAPE const Invocable<bool(Node*)> auto& isLive)
     {
         m_pointers.removeIf(
             [&] (const auto& entry) {
-                return !live.contains(entry.key);
+                return !isLive(entry.key);
             });
         prune();
     }
@@ -883,7 +884,7 @@ private:
         m_graph.ensureSSADominators();
         performGraphPackingAndLivenessAnalysis(m_graph);
         performOSRAvailabilityAnalysis(m_graph);
-        m_combinedLiveness = CombinedLiveness(m_graph);
+        m_combinedLiveness.emplace(m_graph);
 
         UTF8CString graphBeforeSinking;
         if (Options::verboseValidationFailure() && Options::validateGraphAtEachPhase()) [[unlikely]] {
@@ -918,17 +919,29 @@ private:
         return true;
     }
 
+    void pruneHeapAtTail(BasicBlock* block)
+    {
+        m_heap.pruneByLiveness([&](Node* node) {
+            return m_combinedLiveness->isLiveAtTail(block, node);
+        });
+    }
+
     void performAnalysis()
     {
         m_heapAtHead = IndexMap<BasicBlock*, LocalHeap>(m_graph.numBlocks());
         m_heapAtTail = IndexMap<BasicBlock*, LocalHeap>(m_graph.numBlocks());
 
+        BlockList preOrder = m_graph.blocksInPreOrder();
+        BlockSet upToDateBlocks;
         bool changed;
         do {
             dataLogLnIf(Options::verboseObjectAllocationSinking(), "Doing iteration of escape analysis.");
             changed = false;
 
-            for (BasicBlock* block : m_graph.blocksInPreOrder()) {
+            for (BasicBlock* block : preOrder) {
+                if (!upToDateBlocks.add(block))
+                    continue;
+
                 m_heapAtHead[block].setReached();
                 m_heap = m_heapAtHead[block];
 
@@ -964,7 +977,7 @@ private:
                 // dominated either: this means any reference to a
                 // non-dominating allocation in the successor will
                 // trigger an escape and get pruned during the merge.
-                m_heap.pruneByLiveness(m_combinedLiveness.liveAtTail[block]);
+                pruneHeapAtTail(block);
                 dataLogLnIf(Options::verboseObjectAllocationSinking(), "LocalHeap of ", block, " after pruning by liveness: ", m_heap);
 
                 for (BasicBlock* successorBlock : block->successors()) {
@@ -975,8 +988,10 @@ private:
                     // https://bugs.webkit.org/show_bug.cgi?id=206041
                     LocalHeap heap = m_heapAtHead[successorBlock];
                     m_heapAtHead[successorBlock].merge(m_heap);
-                    if (heap != m_heapAtHead[successorBlock])
+                    if (heap != m_heapAtHead[successorBlock]) {
+                        upToDateBlocks.remove(successorBlock);
                         changed = true;
+                    }
                 }
             }
         } while (changed);
@@ -1619,7 +1634,7 @@ escapeChildren:
                     allocations.addVoid(entry.key);
             }
 
-            m_heap.pruneByLiveness(m_combinedLiveness.liveAtTail[block]);
+            pruneHeapAtTail(block);
 
             for (Node* identifier : allocations) {
                 if (!m_heap.isAllocation(identifier))
@@ -1646,7 +1661,7 @@ escapeChildren:
                     callback(escapees, node);
                 }
 
-                m_heap.pruneByLiveness(m_combinedLiveness.liveAtTail[block]);
+                pruneHeapAtTail(block);
 
                 {
                     HashMap<Node*, Allocation> escapingOnEdge;
@@ -3160,7 +3175,7 @@ escapeChildren:
     HashMap<Node*, Node*> m_escapeeToMaterialization;
     InsertionSet m_insertionSet;
     InsertionSet m_rootInsertionSet;
-    CombinedLiveness m_combinedLiveness;
+    std::optional<LazyCombinedLiveness> m_combinedLiveness;
 
     HashMap<JSCell*, bool> m_validInferredValues;
 

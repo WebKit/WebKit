@@ -43,14 +43,29 @@ NodeSet bytecodeLivenessAtTerminal(Graph&, BasicBlock*);
 // liveness analysis will tell you about the liveness of shadow values. It's OK to ignore shadow
 // values if you treat Upsilon as an opaque escape, and all of the clients of CombinedLiveness do so.
 struct CombinedLiveness {
-    CombinedLiveness() { }
-    
     CombinedLiveness(Graph&);
 
     using NodeLivenessMap = IndexMap<BasicBlock*, NodeSet>;
 
     NodeLivenessMap liveAtHead;
     NodeLivenessMap liveAtTail;
+};
+
+// The CFG, the liveness, the OSR availability and the exit origins at block boundaries must not
+// change from construction until the last query.
+class LazyCombinedLiveness {
+public:
+    explicit LazyCombinedLiveness(Graph&);
+
+    bool isLiveAtTail(BasicBlock*, Node*);
+
+private:
+    Graph& m_graph;
+    IndexMap<BasicBlock*, std::optional<NodeSet>> m_liveAtHead;
+    IndexMap<BasicBlock*, std::optional<NodeSet>> m_liveAtTerminal;
+#if ASSERT_ENABLED
+    CombinedLiveness m_eagerLiveness { m_graph };
+#endif
 };
 
 } // namespace JSC::DFG
