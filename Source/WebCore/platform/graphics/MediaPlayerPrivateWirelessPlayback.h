@@ -149,7 +149,7 @@ private:
 
 #if !RELEASE_LOG_DISABLED
     // LoggerHelper
-    const Logger& logger() const final { return m_logger.get(); }
+    const Logger& logger() const LIFETIME_BOUND final { return m_logger.get(); }
     ASCIILiteral logClassName() const final { return "MediaPlayerPrivateWirelessPlayback"_s; }
     WTFLogChannel& logChannel() const final;
     uint64_t logIdentifier() const final { return m_logIdentifier; }

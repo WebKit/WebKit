@@ -43,7 +43,7 @@ public:
 
 private:
     // RTCIceTransportBackend
-    const void* backend() const final { return m_backend.ptr(); }
+    const void* backend() const LIFETIME_BOUND final { return m_backend.ptr(); }
     void registerClient(RTCIceTransportBackendClient&) final;
     void unregisterClient() final;
 

@@ -50,7 +50,7 @@ public:
     WEBCORE_EXPORT void setController(DeviceOrientationController*) override;
     WEBCORE_EXPORT void startUpdating() override;
     WEBCORE_EXPORT void stopUpdating() override;
-    DeviceOrientationData* lastOrientation() const override { return m_orientation.get(); }
+    DeviceOrientationData* lastOrientation() const LIFETIME_BOUND override { return m_orientation.get(); }
     void deviceOrientationControllerDestroyed() override { }
 
     WEBCORE_EXPORT void setOrientation(RefPtr<DeviceOrientationData>&&);

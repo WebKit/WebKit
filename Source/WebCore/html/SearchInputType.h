@@ -102,8 +102,8 @@ private:
     bool needsContainer() const final;
     void createShadowSubtree() final;
     void removeShadowSubtree() final;
-    NODELETE HTMLElement* resultsButtonElement() const final;
-    NODELETE HTMLElement* cancelButtonElement() const final;
+    NODELETE HTMLElement* resultsButtonElement() const LIFETIME_BOUND final;
+    NODELETE HTMLElement* cancelButtonElement() const LIFETIME_BOUND final;
     ShouldCallBaseEventHandler handleKeydownEvent(KeyboardEvent&) final;
     void didSetValueByUserEdit() final;
     bool sizeShouldIncludeDecoration(int defaultSize, int& preferredSize) const final;

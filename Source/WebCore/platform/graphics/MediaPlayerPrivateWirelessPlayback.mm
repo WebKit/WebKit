@@ -251,7 +251,7 @@ MediaPlaybackTargetWirelessPlayback* MediaPlayerPrivateWirelessPlayback::wireles
 
 MediaDeviceRoute* MediaPlayerPrivateWirelessPlayback::route() const
 {
-    if (RefPtr wirelessPlaybackTarget = this->wirelessPlaybackTarget())
+    if (auto* wirelessPlaybackTarget = this->wirelessPlaybackTarget())
         return wirelessPlaybackTarget->route();
     return nullptr;
 }

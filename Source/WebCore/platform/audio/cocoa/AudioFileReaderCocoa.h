@@ -61,7 +61,7 @@ public:
     RefPtr<AudioBus> createBus(float sampleRate, bool mixToMono); // Returns nullptr on error
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final { return m_logger.get(); }
+    const Logger& logger() const LIFETIME_BOUND final { return m_logger.get(); }
     uint64_t logIdentifier() const final { return m_logIdentifier; }
     WTFLogChannel& logChannel() const final;
     ASCIILiteral logClassName() const final { return "AudioFileReaderCocoa"_s; }

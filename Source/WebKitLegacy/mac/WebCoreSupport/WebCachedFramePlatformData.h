@@ -42,7 +42,7 @@ public:
 
     virtual void clear() { wtfObjCMsgSend<void>(m_webDocumentView.get(), @selector(closeIfNotCurrentView)); }
 
-    NSView<WebDocumentView> *webDocumentView() { return m_webDocumentView.get(); }
+    NSView<WebDocumentView> *webDocumentView() LIFETIME_BOUND { return m_webDocumentView.get(); }
 private:
     const RetainPtr<NSView<WebDocumentView>> m_webDocumentView;
 };

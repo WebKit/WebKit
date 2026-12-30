@@ -75,7 +75,7 @@ public:
     void setPriorCommandBuffers(Vector<RetainPtr<id<MTLCommandBuffer>>>&&);
     Vector<RetainPtr<id<MTLCommandBuffer>>> takePriorCommandBuffers();
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
     void makeInvalid(NSString*);
     void makeInvalidDueToCommit(NSString*);
     void setBufferMapCount(int bufferMapCount) { m_bufferMapCount = bufferMapCount; }

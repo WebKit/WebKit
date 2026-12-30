@@ -45,7 +45,7 @@ public:
     static Ref<RTCPeerConnectionIceEvent> create(const AtomString& type, Init&&);
     static Ref<RTCPeerConnectionIceEvent> create(CanBubble, IsCancelable, RefPtr<RTCIceCandidate>&&, String&& serverURL);
 
-    NODELETE RTCIceCandidate* candidate() const;
+    NODELETE RTCIceCandidate* candidate() const LIFETIME_BOUND;
     const String& url() const LIFETIME_BOUND { return m_url; }
 
 private:

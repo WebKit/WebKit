@@ -45,7 +45,7 @@ public:
     };
     NODELETE static Ref<MediaStreamTrackEvent> create(const AtomString& type, Init&&, IsTrusted = IsTrusted::No);
 
-    NODELETE MediaStreamTrack& track() const;
+    NODELETE MediaStreamTrack& track() const LIFETIME_BOUND;
 
 private:
     MediaStreamTrackEvent(const AtomString& type, CanBubble, IsCancelable, Ref<MediaStreamTrack>&&);

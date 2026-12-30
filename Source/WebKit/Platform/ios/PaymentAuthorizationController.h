@@ -51,7 +51,7 @@ private:
 #endif
 
     // PaymentAuthorizationPresenter
-    WKPaymentAuthorizationDelegate *platformDelegate() final;
+    WKPaymentAuthorizationDelegate *platformDelegate() LIFETIME_BOUND final;
     void dismiss() final;
     void present(UIViewController *, CompletionHandler<void(bool)>&&) final;
 #if ENABLE(APPLE_PAY_REMOTE_UI_USES_SCENE)

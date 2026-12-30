@@ -265,7 +265,7 @@ public:
 
 // DOM API
 // error state
-    NODELETE WEBCORE_EXPORT MediaError* error() const;
+    NODELETE WEBCORE_EXPORT MediaError* error() const LIFETIME_BOUND;
 
     const URL& currentSrc() const LIFETIME_BOUND { return m_currentSrc; }
 
@@ -374,7 +374,7 @@ public:
 #endif
 
 #if ENABLE(ENCRYPTED_MEDIA)
-    NODELETE MediaKeys* mediaKeys() const;
+    NODELETE MediaKeys* mediaKeys() const LIFETIME_BOUND;
 
     void setMediaKeys(MediaKeys*, Ref<DeferredPromise>&&);
 #endif
@@ -592,10 +592,10 @@ public:
     using HTMLMediaElementEnums::InvalidURLAction;
     bool isSafeToLoadURL(const URL&, InvalidURLAction, bool shouldLog = true) const;
 
-    NODELETE const String& mediaGroup() const;
+    NODELETE const String& mediaGroup() const LIFETIME_BOUND;
     void setMediaGroup(const String&);
 
-    NODELETE MediaController* controller() const;
+    NODELETE MediaController* controller() const LIFETIME_BOUND;
     void setController(RefPtr<MediaController>&&);
 
     MediaController* controllerForBindings() const { return controller(); }

@@ -70,7 +70,7 @@ public:
     GPUTextureFormat format() const { return m_format; }
     bool isCanvasBacking() const { return m_isCanvasBacking; }
 
-    NODELETE GPUDevice* device() const;
+    NODELETE GPUDevice* device() const LIFETIME_BOUND;
 
     NODELETE GPUIntegerCoordinateOut width() const;
     NODELETE GPUIntegerCoordinateOut height() const;

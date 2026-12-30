@@ -48,7 +48,7 @@ class PDFDataDetectorItem : public RefCounted<PDFDataDetectorItem> {
 public:
     static Ref<PDFDataDetectorItem> create(DDScannerResult *, PDFPage *);
 
-    NODELETE DDScannerResult *scannerResult() const;
+    NODELETE DDScannerResult *scannerResult() const LIFETIME_BOUND;
     NODELETE bool hasActions() const;
     NODELETE bool isPastDate() const;
     RetainPtr<PDFSelection> selection() const;

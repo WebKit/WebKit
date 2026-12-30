@@ -54,7 +54,7 @@ public:
     
     WebCore::ContextMenuItem core() const;
     
-    NODELETE WEBKIT_SHARED_EXPORT API::Object* userData() const;
+    NODELETE WEBKIT_SHARED_EXPORT API::Object* userData() const LIFETIME_BOUND;
     WEBKIT_SHARED_EXPORT void setUserData(API::Object*);
 
 private:

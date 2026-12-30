@@ -50,7 +50,7 @@ public:
 
     const Vector<Ref<TimelineTriggerRange>>& ranges() const LIFETIME_BOUND { return m_ranges; }
 
-    AnimationTimeline* timeline() const { return m_timeline.get(); }
+    AnimationTimeline* timeline() const LIFETIME_BOUND { return m_timeline.get(); }
 
     void setActivationRange(ResolvableTimelineRange&& activationRange) { m_activationRange = WTF::move(activationRange); }
     const ResolvableTimelineRange& activationRange() const LIFETIME_BOUND { return m_activationRange; }

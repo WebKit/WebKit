@@ -118,7 +118,7 @@ public:
     std::optional<FrameIdentifier> frameID() const { return m_frameID; }
     bool isTargetItem() const { return m_isTargetItem; }
     
-    NODELETE WEBCORE_EXPORT FormData* formData();
+    NODELETE WEBCORE_EXPORT FormData* formData() LIFETIME_BOUND;
     NODELETE WEBCORE_EXPORT String formContentType() const;
     
     bool lastVisitWasFailure() const { return m_lastVisitWasFailure; }

@@ -128,7 +128,7 @@ private:
 
     void consume();
 
-    Token& current() { return m_current; }
+    Token& current() LIFETIME_BOUND { return m_current; }
 
     ShaderModule& m_shaderModule;
     AST::Builder& m_builder;

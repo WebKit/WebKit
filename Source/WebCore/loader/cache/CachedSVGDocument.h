@@ -42,7 +42,7 @@ private:
     bool mayTryReplaceEncodedData() const override { return true; }
     void setEncoding(const String&) override;
     ASCIILiteral encoding() const override;
-    const TextResourceDecoder* textResourceDecoder() const override { return m_decoder.get(); }
+    const TextResourceDecoder* textResourceDecoder() const LIFETIME_BOUND override { return m_decoder.get(); }
     void finishLoading(const FragmentedSharedBuffer*, const NetworkLoadMetrics&) override;
 
     RefPtr<SVGDocument> m_document;

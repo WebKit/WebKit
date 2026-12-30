@@ -135,7 +135,7 @@ public:
     static constexpr uint32_t invalidVertexInstanceCount = UINT32_MAX;
 
     bool validateDepthStencilState(bool depthReadOnly, bool stencilReadOnly) const;
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
 
 private:
     RenderBundleEncoder(MTLIndirectCommandBufferDescriptor*, const WebGPU::RenderBundleEncoderDescriptor&, Device&);

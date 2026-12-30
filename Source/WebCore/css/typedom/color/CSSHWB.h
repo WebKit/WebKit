@@ -34,7 +34,7 @@ class CSSHWB final : public CSSOMColorValue {
 public:
     static ExceptionOr<Ref<CSSHWB>> create(Ref<CSSNumericValue>&& hue, CSSNumberish&& whiteness, CSSNumberish&& blackness, CSSNumberish&& alpha);
 
-    NODELETE CSSNumericValue& h() const;
+    NODELETE CSSNumericValue& h() const LIFETIME_BOUND;
     ExceptionOr<void> setH(Ref<CSSNumericValue>&&);
     NODELETE CSSNumberish w() const;
     ExceptionOr<void> setW(CSSNumberish&&);

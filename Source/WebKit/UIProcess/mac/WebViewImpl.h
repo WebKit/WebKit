@@ -544,7 +544,7 @@ public:
     NSUInteger accessibilityRemoteChildTokenHash();
     NSUInteger accessibilityUIProcessLocalTokenHash();
     NSArray<NSNumber *> *registeredRemoteAccessibilityPids();
-    NODELETE NSData *remoteAccessibilityChildToken();
+    NODELETE NSData *remoteAccessibilityChildToken() LIFETIME_BOUND;
     bool hasRemoteAccessibilityChild();
 
     void updatePrimaryTrackingAreaOptions(NSTrackingAreaOptions);

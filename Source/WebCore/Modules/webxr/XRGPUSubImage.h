@@ -51,12 +51,12 @@ public:
         return adoptRef(*new XRGPUSubImage(WTF::move(backing), eye, WTF::move(physicalSize), WTF::move(viewport), device, colorFormat, depthStencilFormat));
     }
 
-    const WebXRViewport& viewport() const final;
+    const WebXRViewport& viewport() const LIFETIME_BOUND final;
     ExceptionOr<Ref<GPUTexture>> colorTexture();
     RefPtr<GPUTexture> depthStencilTexture();
     RefPtr<GPUTexture> motionVectorTexture();
 
-    const GPUTextureViewDescriptor& getViewDescriptor() const;
+    const GPUTextureViewDescriptor& getViewDescriptor() const LIFETIME_BOUND;
 private:
     XRGPUSubImage(Ref<::WebGPU::XRSubImage>&&, ::WebGPU::XREye, std::array<uint16_t, 2>&&, WebCore::IntRect&&, GPUDevice&, GPUTextureFormat, std::optional<GPUTextureFormat>);
 

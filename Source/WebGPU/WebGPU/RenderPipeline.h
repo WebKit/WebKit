@@ -134,8 +134,8 @@ public:
     float depthBiasClamp() const { return m_depthBiasClamp; }
     uint32_t sampleMask() const { return m_sampleMask; }
 
-    Device& device() const { return m_device; }
-    PipelineLayout& pipelineLayout() const { return m_pipelineLayout; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
+    PipelineLayout& pipelineLayout() const LIFETIME_BOUND { return m_pipelineLayout; }
     NSString* errorValidatingColorDepthStencilTargets(const Vector<TextureOrTextureView>&, const std::optional<TextureOrTextureView>&) const;
     bool validateRenderBundle(bool depthReadOnly, bool stencilReadOnly, uint32_t sampleCount, std::span<const std::optional<WebGPU::TextureFormat>> colorFormats, std::optional<WebGPU::TextureFormat> depthStencilFormat) const;
     bool writesDepth() const;

@@ -80,7 +80,7 @@ public:
 
     void markContentUpdated() { m_contentUpdatedThisFrame = true; }
 
-    XRLayerBacking& backing();
+    XRLayerBacking& backing() LIFETIME_BOUND;
     PlatformXR::LayerHandle layerHandle() const final;
     WebXRSession* session() const;
 

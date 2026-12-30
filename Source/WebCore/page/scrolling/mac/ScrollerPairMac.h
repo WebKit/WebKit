@@ -113,7 +113,7 @@ public:
     void mouseIsInScrollbar(ScrollbarHoverState);
     void scrollbarColorChanged(const std::optional<ScrollbarColor>&);
 
-    NSScrollerImpPair *scrollerImpPair() const { return m_scrollerImpPair.get(); }
+    NSScrollerImpPair *scrollerImpPair() const LIFETIME_BOUND { return m_scrollerImpPair.get(); }
     void ensureOnMainThreadWithProtectedThis(Function<void(ScrollerPairMac&)>&&);
     RefPtr<ScrollingTreeScrollingNode> node() const { return m_scrollingNode.get(); }
 

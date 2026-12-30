@@ -219,7 +219,7 @@ private:
     virtual bool shouldOverrideQuarantine() { return true; }
 
     // IPC::MessageSender
-    IPC::Connection* messageSenderConnection() const override;
+    IPC::Connection* messageSenderConnection() const LIFETIME_BOUND override;
     uint64_t messageSenderDestinationID() const override;
 
     // IPC::Connection::Client.

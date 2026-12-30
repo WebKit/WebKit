@@ -60,7 +60,7 @@ public:
     WEBCORE_EXPORT URL httpURLForAuthenticationAndCookies() const;
     const String host() const;
 
-    NODELETE const String& clientProtocol() const;
+    NODELETE const String& clientProtocol() const LIFETIME_BOUND;
     void setClientProtocol(const String&);
 
     NODELETE bool secure() const;

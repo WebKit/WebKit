@@ -52,8 +52,8 @@ public:
     explicit operator bool() const { return m_result.has_value(); }
     ValidationFailure error() const { return m_result.error(); }
 
-    T& operator*() { return *m_result; }
-    const T& operator*() const { return *m_result; }
+    T& operator*() LIFETIME_BOUND { return *m_result; }
+    const T& operator*() const LIFETIME_BOUND { return *m_result; }
     T* operator->() { return &*m_result; }
     const T* operator->() const { return &*m_result; }
 

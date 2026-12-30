@@ -81,7 +81,7 @@ private:
 
 #if !RELEASE_LOG_DISABLED
     // LoggerHelper.
-    NODELETE const Logger& logger() const final;
+    NODELETE const Logger& logger() const LIFETIME_BOUND final;
     ASCIILiteral logClassName() const final { return "IncomingAudioMediaStreamTrackRendererUnit"_s; }
     WTFLogChannel& logChannel() const final;
     uint64_t logIdentifier() const final;

@@ -226,7 +226,7 @@ public:
     NODELETE void sourceNodeDidFinishPlayback(AudioNode&);
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const override { return m_logger.get(); }
+    const Logger& logger() const LIFETIME_BOUND override { return m_logger.get(); }
     uint64_t logIdentifier() const override { return m_logIdentifier; }
     NODELETE WTFLogChannel& logChannel() const final;
     uint64_t nextAudioNodeLogIdentifier() { return childLogIdentifier(m_logIdentifier, ++m_nextAudioNodeIdentifier); }

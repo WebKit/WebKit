@@ -69,8 +69,8 @@ public:
     VariableRole role() const { return m_role; }
     VariableRole& role() LIFETIME_BOUND { return m_role; }
 
-    Identifier& name() override { return m_name; }
-    Identifier& originalName() { return m_originalName; }
+    Identifier& name() LIFETIME_BOUND override { return m_name; }
+    Identifier& originalName() LIFETIME_BOUND { return m_originalName; }
     Attribute::List& attributes() LIFETIME_BOUND { return m_attributes; }
     VariableQualifier* maybeQualifier() { return m_qualifier; }
     Expression* maybeTypeName() { return m_type; }

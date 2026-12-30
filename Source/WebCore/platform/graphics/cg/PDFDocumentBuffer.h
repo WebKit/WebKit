@@ -50,7 +50,7 @@ public:
     WEBCORE_EXPORT static std::unique_ptr<PDFDocumentBuffer> create(const FloatSize& mediaBox);
     WEBCORE_EXPORT ~PDFDocumentBuffer();
 
-    WEBCORE_EXPORT GraphicsContext& context();
+    WEBCORE_EXPORT GraphicsContext& context() LIFETIME_BOUND;
 
     // Closes the PDF context. The context must not be drawn to afterwards.
     WEBCORE_EXPORT RefPtr<SharedBuffer> takeData();

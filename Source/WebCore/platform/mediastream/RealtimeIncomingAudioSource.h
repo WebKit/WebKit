@@ -80,7 +80,7 @@ private:
     void OnChanged() final;
 
     const RealtimeMediaSourceCapabilities& capabilities() final;
-    const RealtimeMediaSourceSettings& settings() final;
+    const RealtimeMediaSourceSettings& settings() LIFETIME_BOUND final;
 
     bool isIncomingAudioSource() const final { return true; }
 

@@ -58,7 +58,7 @@ public:
     Behaviors bodyBehaviors() const { return m_bodyBehaviors; }
     void setBodyBehaviors(Behaviors behaviors) { m_bodyBehaviors = behaviors; }
 
-    DiagnosticContainer& bodyDiagnostics() { return m_bodyDiagnostics; }
+    DiagnosticContainer& bodyDiagnostics() LIFETIME_BOUND { return m_bodyDiagnostics; }
 
 private:
     LoopStatement(SourceSpan span, Attribute::List&& attributes, Attribute::List&& bodyAttributes, Statement::List&& body, std::optional<Continuing>&& continuing)

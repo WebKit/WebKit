@@ -66,8 +66,8 @@ public:
     bool operator==(const RefPtr<T>& a) const { return a == m_object; }
     explicit operator bool() const { return m_object; }
     T* get() const LIFETIME_BOUND { return m_object.get(); }
-    T* operator->() const { return m_object.get(); }
-    T& operator*() const { return *m_object; }
+    T* operator->() const LIFETIME_BOUND { return m_object.get(); }
+    T& operator*() const LIFETIME_BOUND { return *m_object; }
     operator RefPtr<T>() const { return m_object; }
     Ref<T> releaseNonNull() { return m_object.releaseNonNull(); }
 

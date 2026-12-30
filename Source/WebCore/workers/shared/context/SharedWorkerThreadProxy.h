@@ -97,7 +97,7 @@ private:
     static void networkStateChanged(bool isOnLine);
     void notifyNetworkStateChange(bool isOnline);
 
-    ReportingClient* reportingClient() const final;
+    ReportingClient* reportingClient() const LIFETIME_BOUND final;
 
     const Ref<Page> m_page;
     const Ref<Document> m_document;

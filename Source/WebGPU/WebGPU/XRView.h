@@ -59,7 +59,7 @@ public:
     NODELETE void setLabel(String&&) final;
 
     bool isValid() const final { return true; }
-    Device& device() { return m_device; }
+    Device& device() LIFETIME_BOUND { return m_device; }
 
 private:
     XRView(bool, Device&);

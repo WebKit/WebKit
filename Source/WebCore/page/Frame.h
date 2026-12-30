@@ -222,8 +222,8 @@ public:
     {
     }
 
-    FrameType& operator*() const { return *m_current; }
-    FrameType* operator->() const { return m_current.get(); }
+    FrameType& operator*() const LIFETIME_BOUND { return *m_current; }
+    FrameType* operator->() const LIFETIME_BOUND { return m_current.get(); }
     bool operator==(std::nullptr_t) const { return !m_current; }
 
     FrameAncestorIterator& operator++()
@@ -279,8 +279,8 @@ public:
     {
     }
 
-    FrameType& operator*() const { return *m_current; }
-    FrameType* operator->() const { return m_current.get(); }
+    FrameType& operator*() const LIFETIME_BOUND { return *m_current; }
+    FrameType* operator->() const LIFETIME_BOUND { return m_current.get(); }
     bool operator==(std::nullptr_t) const { return !m_current; }
 
     FrameDescendantIterator& operator++()

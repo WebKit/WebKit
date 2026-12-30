@@ -41,7 +41,7 @@ class TimelineTriggerRange : public RefCounted<TimelineTriggerRange> {
 public:
     static ExceptionOr<Ref<TimelineTriggerRange>> create(Document&, TimelineTriggerRangeInit&&);
 
-    AnimationTimeline* timeline() const { return m_timeline.ptr(); }
+    AnimationTimeline* timeline() const LIFETIME_BOUND { return m_timeline.ptr(); }
     const TimelineTriggerRangeValue& activationRangeStart() const LIFETIME_BOUND { return m_activationRangeStart; }
     const TimelineTriggerRangeValue& activationRangeEnd() const LIFETIME_BOUND { return m_activationRangeEnd; }
     const TimelineTriggerRangeValue& activeRangeStart() const LIFETIME_BOUND { return m_activeRangeStart; }

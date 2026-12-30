@@ -64,8 +64,8 @@ public:
 
     virtual ~InProcessIDBServer();
 
-    NODELETE WebCore::IDBClient::IDBConnectionToServer& connectionToServer() const;
-    NODELETE WebCore::IDBServer::IDBConnectionToClient& connectionToClient() const;
+    NODELETE WebCore::IDBClient::IDBConnectionToServer& connectionToServer() const LIFETIME_BOUND;
+    NODELETE WebCore::IDBServer::IDBConnectionToClient& connectionToClient() const LIFETIME_BOUND;
 
     void ref() const final { ThreadSafeRefCounted::ref(); }
     void deref() const final { ThreadSafeRefCounted::deref(); }

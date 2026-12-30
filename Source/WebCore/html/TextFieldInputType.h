@@ -64,12 +64,12 @@ protected:
     void handleKeydownEventForSpinButton(KeyboardEvent&);
     void handleClickEvent(MouseEvent&) final;
 
-    NODELETE HTMLElement* containerElement() const final;
-    NODELETE HTMLElement* innerBlockElement() const final;
+    NODELETE HTMLElement* containerElement() const LIFETIME_BOUND final;
+    NODELETE HTMLElement* innerBlockElement() const LIFETIME_BOUND final;
     RefPtr<TextControlInnerTextElement> innerTextElement() const final;
-    NODELETE HTMLElement* innerSpinButtonElement() const final;
-    NODELETE HTMLElement* autoFillButtonElement() const final;
-    NODELETE HTMLElement* dataListButtonElement() const final;
+    NODELETE HTMLElement* innerSpinButtonElement() const LIFETIME_BOUND final;
+    NODELETE HTMLElement* autoFillButtonElement() const LIFETIME_BOUND final;
+    NODELETE HTMLElement* dataListButtonElement() const LIFETIME_BOUND final;
 
     virtual bool needsContainer() const { return false; }
     void createShadowSubtree() override;
@@ -97,7 +97,7 @@ private:
     RenderPtr<RenderElement> createInputRenderer(UniqueRef<Style::ComputedStyle>&&) override;
     bool shouldUseInputMethod() const override { return true; }
     bool shouldRespectListAttribute() override;
-    NODELETE HTMLElement* placeholderElement() const final;
+    NODELETE HTMLElement* placeholderElement() const LIFETIME_BOUND final;
     void updatePlaceholderText() final;
     bool appendFormData(DOMFormData&) const final;
     void subtreeHasChanged() final;

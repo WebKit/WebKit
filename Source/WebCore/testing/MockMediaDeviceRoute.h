@@ -50,7 +50,7 @@ public:
 
     static Ref<MockMediaDeviceRoute> create();
 
-    WebMediaDevicePlatformRoute *platformRoute() const;
+    WebMediaDevicePlatformRoute *platformRoute() const LIFETIME_BOUND;
 
     void setURLCallback(MockMediaDeviceRouteURLCallback*);
 

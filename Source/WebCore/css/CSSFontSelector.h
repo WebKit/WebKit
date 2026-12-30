@@ -91,7 +91,7 @@ public:
 
     ScriptExecutionContext* scriptExecutionContext() const { return m_context.get(); }
 
-    NODELETE FontFaceSet* fontFaceSetIfExists();
+    NODELETE FontFaceSet* fontFaceSetIfExists() LIFETIME_BOUND;
     FontFaceSet& fontFaceSet();
     CSSFontFaceSet& cssFontFaceSet() LIFETIME_BOUND { return m_cssFontFaceSet; }
 

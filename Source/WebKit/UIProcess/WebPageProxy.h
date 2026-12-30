@@ -897,7 +897,7 @@ public:
 
     NODELETE PAL::SessionID sessionID() const;
 
-    WebFrameProxy* mainFrame() const { return m_mainFrame.get(); }
+    WebFrameProxy* mainFrame() const LIFETIME_BOUND_EXCEPT_FOR_SWIFT { return m_mainFrame.get(); }
     void setTopDocumentSyncData(Ref<WebCore::DocumentSyncData>&&);
     Ref<WebCore::DocumentSyncData> topDocumentSyncData() const;
     WebFrameProxy* focusedFrame() const LIFETIME_BOUND { return m_focusedFrame.get(); }
@@ -1027,7 +1027,7 @@ public:
     NODELETE bool hasSleepDisabler() const;
 
 #if ENABLE(FULLSCREEN_API)
-    NODELETE WebFullScreenManagerProxy* fullScreenManager();
+    NODELETE WebFullScreenManagerProxy* fullScreenManager() LIFETIME_BOUND;
     void setFullScreenClientForTesting(std::unique_ptr<WebKit::WebFullScreenManagerProxyClient>&&);
 
     API::FullscreenClient& fullscreenClient() const LIFETIME_BOUND { return *m_fullscreenClient; }
@@ -1036,7 +1036,7 @@ public:
 
 #if ENABLE(VIDEO_PRESENTATION_MODE)
     PlaybackSessionManagerProxy* playbackSessionManager() LIFETIME_BOUND { return m_playbackSessionManager.get(); }
-    NODELETE VideoPresentationManagerProxy* videoPresentationManager();
+    NODELETE VideoPresentationManagerProxy* videoPresentationManager() LIFETIME_BOUND;
     void setMockVideoPresentationModeEnabled(bool);
 #endif
 
@@ -2946,7 +2946,7 @@ public:
 #endif
 
 #if ENABLE(MEDIA_STREAM)
-    NODELETE UserMediaPermissionRequestManagerProxy* userMediaPermissionRequestManagerIfExists();
+    NODELETE UserMediaPermissionRequestManagerProxy* userMediaPermissionRequestManagerIfExists() LIFETIME_BOUND;
     WebCore::CaptureSourceOrError createRealtimeMediaSourceForSpeechRecognition(WebProcessProxy&, WebCore::PageIdentifier, WebCore::SpeechRecognitionConnectionClientIdentifier);
     void clearUserMediaPermissionRequestHistory(WebCore::PermissionName);
     bool shouldListenToVoiceActivity() const;
@@ -3304,7 +3304,7 @@ public:
     BrowsingContextGroup& browsingContextGroup() const SWIFT_NAME(__browsingContextGroupUnsafe()) { return m_browsingContextGroup; }
     std::optional<WebCore::FrameIdentifier> openerFrameIdentifier() const { return m_openerFrameIdentifier; }
 
-    NODELETE WebPageProxyTesting* pageForTesting() const;
+    NODELETE WebPageProxyTesting* pageForTesting() const LIFETIME_BOUND;
 
     void hasActiveNowPlayingSessionChanged(bool);
 

@@ -37,7 +37,7 @@ public:
     Statement* maybeInitializer() { return m_initializer; }
     Expression* maybeTest() { return m_test; }
     Statement* maybeUpdate() { return m_update; }
-    Attribute::List& attributes() { return m_attributes; }
+    Attribute::List& attributes() LIFETIME_BOUND { return m_attributes; }
     CompoundStatement& body() { return m_body; }
     bool isInternallyGenerated() const { return m_isInternallyGenerated; }
     void setInternallyGenerated() { m_isInternallyGenerated = true; }

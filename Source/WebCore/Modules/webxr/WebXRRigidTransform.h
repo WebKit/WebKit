@@ -48,11 +48,11 @@ public:
     WEBCORE_EXPORT static ExceptionOr<Ref<WebXRRigidTransform>> create(const DOMPointInit&, const DOMPointInit&);
     WEBCORE_EXPORT ~WebXRRigidTransform();
 
-    const DOMPointReadOnly& position() const;
-    const DOMPointReadOnly& orientation() const;
+    const DOMPointReadOnly& position() const LIFETIME_BOUND;
+    const DOMPointReadOnly& orientation() const LIFETIME_BOUND;
     const Float32Array& matrix();
     const WebXRRigidTransform& inverse();
-    const TransformationMatrix& rawTransform() const;
+    const TransformationMatrix& rawTransform() const LIFETIME_BOUND;
 
     JSValueInWrappedObject& cachedMatrix() LIFETIME_BOUND { return m_cachedMatrix; }
 

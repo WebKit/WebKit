@@ -58,7 +58,7 @@ public:
     }
     ~WebFramePolicyListenerProxy();
 
-    API::Navigation* navigation() const { return m_navigation.get(); }
+    API::Navigation* navigation() const LIFETIME_BOUND { return m_navigation.get(); }
 
     void use(API::WebsitePolicies* = nullptr, ProcessSwapRequestedByClient = ProcessSwapRequestedByClient::No);
     void download();

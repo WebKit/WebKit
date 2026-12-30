@@ -40,7 +40,7 @@ public:
     static ExceptionOr<Ref<WebTransportDatagramsWritable>> create(ScriptExecutionContext&, RefPtr<WebTransport>&&, WebTransportSendOptions&&);
     ~WebTransportDatagramsWritable();
 
-    NODELETE const RefPtr<WebTransportSendGroup>& sendGroup();
+    NODELETE const RefPtr<WebTransportSendGroup>& sendGroup() LIFETIME_BOUND;
     void setSendGroup(WebTransportSendGroup*);
 
     NODELETE int64_t sendOrder();

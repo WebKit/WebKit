@@ -52,7 +52,7 @@ public:
 
     WEBCORE_EXPORT ~UnevaluatedCalculationBase();
 
-    Calculation::Value& calculation() const { return m_calc; }
+    Calculation::Value& calculation() const LIFETIME_BOUND { return m_calc; }
     NODELETE [[nodiscard]] Calculation::Value& leakRef();
 
     bool equal(const UnevaluatedCalculationBase&) const;

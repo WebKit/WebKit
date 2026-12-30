@@ -58,14 +58,14 @@ public:
 
     WEBCORE_EXPORT ~VideoLayerManagerObjC();
 
-    WEBCORE_EXPORT PlatformLayer* videoInlineLayer() const final;
+    WEBCORE_EXPORT PlatformLayer* videoInlineLayer() const LIFETIME_BOUND final;
 
     WEBCORE_EXPORT void setVideoLayer(PlatformLayer*, FloatSize) final;
     WEBCORE_EXPORT void setPresentationSize(FloatSize) final;
     WEBCORE_EXPORT void didDestroyVideoLayer() final;
 
 #if ENABLE(VIDEO_PRESENTATION_MODE)
-    WEBCORE_EXPORT PlatformLayer* videoFullscreenLayer() const final;
+    WEBCORE_EXPORT PlatformLayer* videoFullscreenLayer() const LIFETIME_BOUND final;
     WEBCORE_EXPORT void setVideoFullscreenLayer(PlatformLayer*, Function<void()>&& completionHandler, PlatformImagePtr) final;
     WEBCORE_EXPORT FloatRect videoFullscreenFrame() const final;
     WEBCORE_EXPORT void setVideoFullscreenFrame(FloatRect) final;
@@ -78,7 +78,7 @@ public:
 private:
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final { return m_logger.get(); }
+    const Logger& logger() const LIFETIME_BOUND final { return m_logger.get(); }
     uint64_t logIdentifier() const final { return m_logIdentifier; }
     ASCIILiteral logClassName() const final { return "VideoLayerManagerObjC"_s; }
     WTFLogChannel& logChannel() const final;

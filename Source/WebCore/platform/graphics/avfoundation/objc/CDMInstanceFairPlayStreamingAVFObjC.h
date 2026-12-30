@@ -111,7 +111,7 @@ public:
 
     const String& keySystem() const final;
 
-    NSURL *storageURL() const { return m_storageURL.get(); }
+    NSURL *storageURL() const LIFETIME_BOUND { return m_storageURL.get(); }
     bool persistentStateAllowed() const { return m_persistentStateAllowed; }
     SharedBuffer* serverCertificate() const LIFETIME_BOUND { return m_serverCertificate.get(); }
     AVContentKeySession *contentKeySession();
@@ -219,7 +219,7 @@ public:
 
     CDMKeyIDs keyIDs();
     AVContentKeySession *contentKeySession() { return m_session ? m_session.get() : m_instance->contentKeySession(); }
-    WebAVContentKeyGrouping *contentKeyReportGroup() { return m_group.get(); }
+    WebAVContentKeyGrouping *contentKeyReportGroup() LIFETIME_BOUND { return m_group.get(); }
 
     struct Request {
         String initType;

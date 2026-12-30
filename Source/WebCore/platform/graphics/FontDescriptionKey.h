@@ -171,7 +171,7 @@ class FontFamilyName {
 public:
     NODELETE FontFamilyName();
     NODELETE FontFamilyName(const AtomString&);
-    NODELETE const AtomString& string() const;
+    NODELETE const AtomString& string() const LIFETIME_BOUND;
 
     NODELETE static bool areEqual(const AtomString&, const AtomString&);
     static unsigned hash(const AtomString&);

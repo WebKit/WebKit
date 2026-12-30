@@ -46,7 +46,7 @@ private:
     void didAddClient(CachedResourceClient&) final;
     void setEncoding(const String&) final;
     ASCIILiteral encoding() const final;
-    const TextResourceDecoder* textResourceDecoder() const final { return m_decoder.get(); }
+    const TextResourceDecoder* textResourceDecoder() const LIFETIME_BOUND final { return m_decoder.get(); }
     void finishLoading(const FragmentedSharedBuffer*, const NetworkLoadMetrics&) final;
 
     String m_sheet;

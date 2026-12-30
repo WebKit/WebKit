@@ -69,8 +69,8 @@ public:
 
     void close(DOMPromiseDeferred<void>&&);
 
-    DefaultAudioDestinationNode& destination() final { return m_destinationNode.get(); }
-    const DefaultAudioDestinationNode& destination() const final { return m_destinationNode.get(); }
+    DefaultAudioDestinationNode& destination() LIFETIME_BOUND final { return m_destinationNode.get(); }
+    const DefaultAudioDestinationNode& destination() const LIFETIME_BOUND final { return m_destinationNode.get(); }
 
     double baseLatency();
     double outputLatency();

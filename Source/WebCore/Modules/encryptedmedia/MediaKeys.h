@@ -93,7 +93,7 @@ protected:
     void unrequestedInitializationDataReceived(const String&, Ref<SharedBuffer>&&) final;
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final { return m_logger; }
+    const Logger& logger() const LIFETIME_BOUND final { return m_logger; }
     uint64_t logIdentifier() const final { return m_logIdentifier; }
 #endif
 

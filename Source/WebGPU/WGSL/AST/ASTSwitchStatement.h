@@ -38,7 +38,7 @@ class SwitchStatement final : public Statement {
     WGSL_AST_BUILDER_NODE(SwitchStatement);
 public:
     NodeKind kind() const final;
-    Attribute::List& attributes() { return m_attributes; }
+    Attribute::List& attributes() LIFETIME_BOUND { return m_attributes; }
     Expression& value() { return m_value.get(); }
     Attribute::List& bodyAttributes() LIFETIME_BOUND { return m_bodyAttributes; }
     Vector<SwitchClause>& clauses() LIFETIME_BOUND { return m_clauses; }
@@ -50,7 +50,7 @@ public:
     bool isNestedInsideLoop() const { return m_isNestedInsideLoop; }
     void setIsNestedInsideLoop() { m_isNestedInsideLoop = true; }
 
-    DiagnosticContainer& bodyDiagnostics() { return m_bodyDiagnostics; }
+    DiagnosticContainer& bodyDiagnostics() LIFETIME_BOUND { return m_bodyDiagnostics; }
 
 private:
     SwitchStatement(SourceSpan span, Attribute::List&& attributes, Expression::Ref&& value, Attribute::List&& bodyAttributes, Vector<SwitchClause>&& clauses, SwitchClause&& defaultClause)

@@ -111,10 +111,10 @@ public:
     std::shared_ptr<PendingComputePipelineCompilation> pendingCompilation() const { return m_pendingCompilation; }
     id<MTLComputePipelineState> computePipelineState() const;
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
     MTLSize threadsPerThreadgroup() const { return m_threadsPerThreadgroup; }
 
-    PipelineLayout& pipelineLayout() const { return m_pipelineLayout; }
+    PipelineLayout& pipelineLayout() const LIFETIME_BOUND { return m_pipelineLayout; }
 
     NODELETE const BufferBindingSizesForBindGroup* minimumBufferSizes(uint32_t) const;
     uint64_t uniqueId() const { return m_uniqueId; }

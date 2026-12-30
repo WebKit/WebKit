@@ -470,7 +470,7 @@ public:
     // Call when state that the renderer depends on changes. RenderTreeUpdater transfers it in the next render tree update.
     void invalidateRendererState();
 
-    inline ShadowRoot* shadowRoot() const;
+    inline ShadowRoot* shadowRoot() const LIFETIME_BOUND;
     RefPtr<ShadowRoot> shadowRootForBindings(JSC::JSGlobalObject&) const;
     RefPtr<ShadowRoot> openOrClosedShadowRoot() const;
     RefPtr<Element> resolveReferenceTarget() const;

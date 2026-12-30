@@ -121,7 +121,7 @@ public:
     bool didFailProvisionalLoad() const { return m_didFailProvisionalLoad; }
     bool reusesRemotePage() const { return !!m_siteOfTakenOverRemotePage; }
     const std::optional<WebCore::Site>& deferredRemoteTransitionSite() const LIFETIME_BOUND { return m_deferredRemoteTransitionSite; }
-    FrameProcess* previousMainFrameProcess() const;
+    FrameProcess* previousMainFrameProcess() const LIFETIME_BOUND;
     bool hasActiveLoadForNavigation(const API::Navigation&) const;
 
     // The history item this page's document replaces, which continueNavigationInNewProcess() handed to the web process.

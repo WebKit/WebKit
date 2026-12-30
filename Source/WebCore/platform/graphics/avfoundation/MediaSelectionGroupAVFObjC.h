@@ -56,7 +56,7 @@ public:
 
     RetainPtr<AVMediaSelectionOption> avMediaSelectionOption() const { return m_mediaSelectionOption; }
     AVAssetTrack *assetTrack() const;
-    AVPlayerItem *playerItem() const;
+    RetainPtr<AVPlayerItem> playerItem() const;
 
 private:
     friend class MediaSelectionGroupAVFObjC;
@@ -81,8 +81,8 @@ public:
     using OptionContainer = HashMap<CFTypeRef, Ref<MediaSelectionOptionAVFObjC>>;
     typename OptionContainer::ValuesIteratorRange options() { return m_options.values(); }
 
-    AVMediaSelectionGroup *avMediaSelectionGroup() const { return m_mediaSelectionGroup.get(); }
-    AVPlayerItem *playerItem() const { return m_playerItem.get(); }
+    AVMediaSelectionGroup *avMediaSelectionGroup() const LIFETIME_BOUND { return m_mediaSelectionGroup.get(); }
+    AVPlayerItem *playerItem() const LIFETIME_BOUND { return m_playerItem.get(); }
 
 private:
     MediaSelectionGroupAVFObjC(AVPlayerItem*, AVMediaSelectionGroup*, const Vector<String>& characteristics);

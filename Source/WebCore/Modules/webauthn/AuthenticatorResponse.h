@@ -57,7 +57,7 @@ public:
     WEBCORE_EXPORT void setExtensions(AuthenticationExtensionsClientOutputs&&);
     WEBCORE_EXPORT AuthenticationExtensionsClientOutputs extensions() const;
     WEBCORE_EXPORT void setClientDataJSON(Ref<ArrayBuffer>&&);
-    NODELETE ArrayBuffer* clientDataJSON() const;
+    NODELETE ArrayBuffer* clientDataJSON() const LIFETIME_BOUND;
     NODELETE WEBCORE_EXPORT AuthenticatorAttachment attachment() const;
 
 protected:

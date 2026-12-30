@@ -32,7 +32,7 @@ class SearchPopupMenuIOS : public WebCore::SearchPopupMenu {
 public:
     SearchPopupMenuIOS(WebCore::PopupMenuClient*);
 
-    WebCore::PopupMenu* popupMenu() override;
+    WebCore::PopupMenu* popupMenu() LIFETIME_BOUND override;
     void saveRecentSearches(const AtomString& name, const Vector<WebCore::RecentSearch>&) override;
     void loadRecentSearches(const AtomString& name, Vector<WebCore::RecentSearch>&) override;
     bool enabled() override;

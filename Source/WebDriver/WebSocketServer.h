@@ -128,7 +128,7 @@ public:
 
     WebSocketMessageHandler& messageHandler() { return m_messageHandler; }
 
-    const RefPtr<WebSocketListener>& listener() const { return m_listener; }
+    const RefPtr<WebSocketListener>& listener() const LIFETIME_BOUND { return m_listener; }
 
     void addStaticConnection(WebSocketMessageHandler::Connection&&);
     bool isStaticConnection(const WebSocketMessageHandler::Connection&);

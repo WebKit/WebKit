@@ -51,7 +51,7 @@ public:
     void setController(DeviceMotionController*) override;
     void startUpdating() override;
     void stopUpdating() override;
-    DeviceMotionData* lastMotion() const override;
+    DeviceMotionData* lastMotion() const LIFETIME_BOUND override;
     void deviceMotionControllerDestroyed() override;
 
     void motionChanged(double, double, double, double, double, double, std::optional<double>, std::optional<double>, std::optional<double>) override;

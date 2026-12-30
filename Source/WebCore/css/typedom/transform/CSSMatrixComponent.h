@@ -44,7 +44,7 @@ public:
 
     ~CSSMatrixComponent();
 
-    NODELETE DOMMatrix& matrix();
+    NODELETE DOMMatrix& matrix() LIFETIME_BOUND;
     void setMatrix(Ref<DOMMatrix>&&);
 
     void serialize(StringBuilder&) const final;

@@ -253,7 +253,7 @@ public:
     }
 
 #if ENABLE(STACK_STATS)
-    StackStats::PerThreadStats& stackStats()
+    StackStats::PerThreadStats& stackStats() LIFETIME_BOUND
     {
         return m_stackStats;
     }

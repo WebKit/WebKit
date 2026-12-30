@@ -46,13 +46,13 @@ class Function final : public Declaration, public DiagnosticContainer {
 
 public:
     NodeKind kind() const override;
-    Identifier& name() override { return m_name; }
+    Identifier& name() LIFETIME_BOUND override { return m_name; }
     Parameter::List& parameters() LIFETIME_BOUND { return m_parameters; }
     Attribute::List& attributes() LIFETIME_BOUND { return m_attributes; }
     Attribute::List& returnAttributes() LIFETIME_BOUND { return m_returnAttributes; }
     Expression* maybeReturnType() { return m_returnType; }
     CompoundStatement& body() { return m_body.get(); }
-    const Identifier& name() const { return m_name; }
+    const Identifier& name() const LIFETIME_BOUND { return m_name; }
     const Parameter::List& parameters() const LIFETIME_BOUND { return m_parameters; }
     const Attribute::List& attributes() const LIFETIME_BOUND { return m_attributes; }
     const Attribute::List& returnAttributes() const LIFETIME_BOUND { return m_returnAttributes; }

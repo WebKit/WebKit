@@ -63,7 +63,7 @@ public:
 
     ScrollbarOrientation orientation() const { return m_orientation; }
 
-    CALayer *hostLayer() const { return m_hostLayer.get(); }
+    CALayer *hostLayer() const LIFETIME_BOUND { return m_hostLayer.get(); }
     void setHostLayer(CALayer *);
 
     RetainPtr<NSScrollerImp> takeScrollerImp();

@@ -78,7 +78,7 @@ public:
     ExceptionOr<Ref<XRGPUSubImage>> getViewSubImage(XRProjectionLayer&, WebXRView&);
     GPUTextureFormat getPreferredColorFormat();
 
-    GPUDevice& device();
+    GPUDevice& device() LIFETIME_BOUND;
 
     // The core specification doesn't require these, support will be added later.
     // XRQuadLayer createQuadLayer(optional XRGPUQuadLayerInit init);

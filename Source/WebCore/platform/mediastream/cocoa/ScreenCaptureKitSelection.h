@@ -69,8 +69,8 @@ public:
             stateChangeHandler(State::Ended);
     }
 
-    SCContentFilter* contentFilter() const { return m_filter.get(); }
-    const String& deviceID() const { return m_deviceID; }
+    SCContentFilter* contentFilter() const LIFETIME_BOUND { return m_filter.get(); }
+    const String& deviceID() const LIFETIME_BOUND { return m_deviceID; }
     CaptureDevice::DeviceType deviceType() const { return m_deviceType; }
 
     void setFilter(RetainPtr<SCContentFilter>&& filter) { m_filter = WTF::move(filter); }

@@ -38,10 +38,10 @@ public:
     Expression& base() { return m_base.get(); }
     const Expression& base() const { return m_base.get(); }
 
-    Identifier& fieldName() { return m_fieldName; }
-    const Identifier& fieldName() const { return m_fieldName; }
+    Identifier& fieldName() LIFETIME_BOUND { return m_fieldName; }
+    const Identifier& fieldName() const LIFETIME_BOUND { return m_fieldName; }
 
-    const Identifier& originalFieldName() const { return m_originalFieldName; }
+    const Identifier& originalFieldName() const LIFETIME_BOUND { return m_originalFieldName; }
 
 private:
     FieldAccessExpression(SourceSpan span, Expression::Ref&& base, Identifier&& fieldName)

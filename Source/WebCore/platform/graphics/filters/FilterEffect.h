@@ -80,7 +80,7 @@ protected:
 
     virtual bool resultIsValidPremultiplied() const { return true; }
 
-    virtual const ColorSpace& resultColorSpace(std::span<const Ref<FilterImage>>) const { return m_operatingColorSpace; }
+    virtual const ColorSpace& resultColorSpace(std::span<const Ref<FilterImage>>) const LIFETIME_BOUND { return m_operatingColorSpace; }
 
     virtual void transformInputsColorSpace(std::span<const Ref<FilterImage>> inputs) const;
     

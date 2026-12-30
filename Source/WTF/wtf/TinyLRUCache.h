@@ -229,7 +229,7 @@ private:
     }
 
     using Entry = std::pair<KeyType, ValueType>;
-    std::span<Entry, capacity> cacheBuffer() { return m_cacheBuffer; }
+    std::span<Entry, capacity> cacheBuffer() LIFETIME_BOUND { return m_cacheBuffer; }
 
     alignas(Entry) std::array<Entry, capacity> m_cacheBuffer;
     size_t m_size { 0 };

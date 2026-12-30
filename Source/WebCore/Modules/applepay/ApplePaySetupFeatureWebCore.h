@@ -51,7 +51,7 @@ public:
     virtual ApplePaySetupFeatureState state() const;
     virtual ApplePaySetupFeatureType type() const;
 
-    PKPaymentSetupFeature *platformFeature() const { return m_feature.get(); }
+    PKPaymentSetupFeature *platformFeature() const LIFETIME_BOUND { return m_feature.get(); }
 
 #if ENABLE(APPLE_PAY_INSTALLMENTS)
     virtual bool supportsInstallments() const;

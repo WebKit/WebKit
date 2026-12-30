@@ -335,7 +335,7 @@ public:
     enum class PageDismissalType { None, BeforeUnload, PageHide, Unload };
     PageDismissalType pageDismissalEventBeingDispatched() const { return m_pageDismissalEventBeingDispatched; }
 
-    NODELETE WEBCORE_EXPORT NetworkingContext* networkingContext() const;
+    NODELETE WEBCORE_EXPORT NetworkingContext* networkingContext() const LIFETIME_BOUND;
 
     void loadProgressingStatusChanged();
 

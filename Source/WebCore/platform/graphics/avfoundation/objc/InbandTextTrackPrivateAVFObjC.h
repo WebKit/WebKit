@@ -67,7 +67,7 @@ public:
 
     Category textTrackCategory() const final { return InBand; }
 
-    AVMediaSelectionOption *mediaSelectionOption() const { return m_mediaSelectionOption.get(); }
+    AVMediaSelectionOption *mediaSelectionOption() const LIFETIME_BOUND { return m_mediaSelectionOption.get(); }
 
 protected:
     InbandTextTrackPrivateAVFObjC(AVMediaSelectionGroup *, AVMediaSelectionOption *, TrackID, InbandTextTrackPrivate::CueFormat, ModeChangedCallback&&);

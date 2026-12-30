@@ -46,8 +46,8 @@ public:
     static Ref<XRInputSourceEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRInputSourceEvent();
 
-    const WebXRFrame& frame() const;
-    const WebXRInputSource& inputSource() const;
+    const WebXRFrame& frame() const LIFETIME_BOUND;
+    const WebXRInputSource& inputSource() const LIFETIME_BOUND;
     void setFrameActive(bool);
 
 private:

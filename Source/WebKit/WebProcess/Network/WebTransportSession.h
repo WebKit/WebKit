@@ -107,7 +107,7 @@ private:
     void outgoingMaxBufferedDatagramsUpdated(uint32_t) final;
 
     // MessageSender
-    IPC::Connection* messageSenderConnection() const final;
+    IPC::Connection* messageSenderConnection() const LIFETIME_BOUND final;
     uint64_t messageSenderDestinationID() const final;
 
     const Ref<IPC::Connection> m_connection;

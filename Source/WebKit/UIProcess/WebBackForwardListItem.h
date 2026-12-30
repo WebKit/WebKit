@@ -95,7 +95,7 @@ public:
 
     // rdar://168057355
     WebBackForwardListFrameItem* WTF_NONNULL mainFrameItemPtrForSwift() const SWIFT_NAME(mainFrameItem()) { return &mainFrameItem(); }
-    NODELETE WebBackForwardListFrameItem& mainFrameItem() const SWIFT_NAME(__mainFrameItemUnsafe());
+    NODELETE WebBackForwardListFrameItem& mainFrameItem() const LIFETIME_BOUND SWIFT_NAME(__mainFrameItemUnsafe());
 
     NODELETE void setWasRestoredFromSession();
 

@@ -54,7 +54,7 @@ public:
 
     virtual ~InjectedBundleNodeHandle();
 
-    NODELETE WebCore::Node* coreNode();
+    NODELETE WebCore::Node* coreNode() LIFETIME_BOUND;
 
     // Convenience DOM Operations
     RefPtr<InjectedBundleNodeHandle> document();

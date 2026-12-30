@@ -59,7 +59,7 @@ public:
     void readForBindings(JSDOMGlobalObject&, JSC::ArrayBufferView&, ReadOptions, Ref<DeferredPromise>&&);
     void releaseLock(JSDOMGlobalObject&);
 
-    NODELETE DOMPromise& closedPromise();
+    NODELETE DOMPromise& closedPromise() LIFETIME_BOUND;
 
     Ref<DOMPromise> cancel(JSDOMGlobalObject&, JSC::JSValue);
 

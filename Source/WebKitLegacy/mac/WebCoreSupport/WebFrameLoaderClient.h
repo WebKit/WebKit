@@ -63,7 +63,7 @@ public:
     ~WebFrameLoaderClient();
 
     void setWebFrame(WebFrame& webFrame) { m_webFrame = &webFrame; }
-    WebFrame* webFrame() const { return m_webFrame.get(); }
+    WebFrame* webFrame() const LIFETIME_BOUND { return m_webFrame.get(); }
 
 private:
     bool hasWebView() const final; // mainly for assertions

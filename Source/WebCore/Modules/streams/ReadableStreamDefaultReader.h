@@ -51,7 +51,7 @@ public:
 
     ~ReadableStreamDefaultReader();
 
-    NODELETE DOMPromise& closedPromise() const;
+    NODELETE DOMPromise& closedPromise() const LIFETIME_BOUND;
     void readForBindings(JSDOMGlobalObject&, Ref<DeferredPromise>&&);
     void read(JSDOMGlobalObject&, Ref<ReadableStreamReadRequest>&&);
 

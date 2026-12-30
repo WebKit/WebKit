@@ -65,7 +65,7 @@ public:
     bool operator==(const Image&) const final;
     bool equals(const CachedImage&) const;
 
-    NODELETE WebCore::CachedImage* cachedImage() const final;
+    NODELETE WebCore::CachedImage* cachedImage() const LIFETIME_BOUND final;
     bool isOriginClean(SecurityOrigin&) const final;
 
     Ref<CSSValue> computedStyleValue(const Style::ComputedStyle&) const final;

@@ -43,8 +43,8 @@ public:
     static Ref<WebXRTransientInputHitTestResult> create(Ref<WebXRInputSource>&&, Vector<Ref<WebXRHitTestResult>>&&);
     ~WebXRTransientInputHitTestResult();
 
-    const WebXRInputSource& inputSource() const;
-    const Vector<Ref<WebXRHitTestResult>>& results() const;
+    const WebXRInputSource& inputSource() const LIFETIME_BOUND;
+    const Vector<Ref<WebXRHitTestResult>>& results() const LIFETIME_BOUND;
 
 private:
     WebXRTransientInputHitTestResult(Ref<WebXRInputSource>&&, Vector<Ref<WebXRHitTestResult>>&&);

@@ -89,7 +89,7 @@ private:
     void readNextMessage();
     void reportHandshakeRequest();
 
-    NSURLSessionTask* task() const final;
+    NSURLSessionTask* task() const LIFETIME_BOUND final;
     WebCore::StoredCredentialsPolicy storedCredentialsPolicy() const final { return m_storedCredentialsPolicy; }
 
     WeakPtr<NetworkSocketChannel> m_channel;

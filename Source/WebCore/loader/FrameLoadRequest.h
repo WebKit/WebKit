@@ -148,8 +148,8 @@ public:
 
     bool isEmpty() const { return m_resourceRequest.isEmpty(); }
 
-    NODELETE WEBCORE_EXPORT Document& requester() const;
-    NODELETE const SecurityOrigin& requesterSecurityOrigin() const;
+    NODELETE WEBCORE_EXPORT Document& requester() const LIFETIME_BOUND;
+    NODELETE const SecurityOrigin& requesterSecurityOrigin() const LIFETIME_BOUND;
 
     ResourceRequest& resourceRequest() LIFETIME_BOUND { return m_resourceRequest; }
     const ResourceRequest& resourceRequest() const LIFETIME_BOUND { return m_resourceRequest; }

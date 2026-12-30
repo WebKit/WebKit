@@ -42,7 +42,7 @@ public:
     static Ref<XRLayerEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRLayerEvent();
 
-    const WebXRLayer& layer() const;
+    const WebXRLayer& layer() const LIFETIME_BOUND;
 
 protected:
     XRLayerEvent(const AtomString&, Init&&, IsTrusted);

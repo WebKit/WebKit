@@ -59,7 +59,7 @@ public:
         , m_source(source) { }
 
 private:
-    webrtc::AudioSourceInterface* GetSource() const final { return m_source.get(); }
+    webrtc::AudioSourceInterface* GetSource() const LIFETIME_BOUND final { return m_source.get(); }
     void AddSink(webrtc::AudioTrackSinkInterface* sink) final {
         if (m_source)
             m_source->AddSink(sink);
@@ -89,7 +89,7 @@ public:
         , m_source(source) { }
 
 private:
-    webrtc::VideoTrackSourceInterface* GetSource() const final { return m_source.get(); }
+    webrtc::VideoTrackSourceInterface* GetSource() const LIFETIME_BOUND final { return m_source.get(); }
     void RegisterObserver(webrtc::ObserverInterface*) final { }
     void UnregisterObserver(webrtc::ObserverInterface*) final { }
 

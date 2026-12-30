@@ -332,7 +332,7 @@ private:
 
     MediaTime maxTimeSeekable() const final;
     MediaTime minTimeSeekable() const final;
-    const WebCore::PlatformTimeRanges& buffered() const final;
+    const WebCore::PlatformTimeRanges& buffered() const LIFETIME_BOUND final;
     double seekableTimeRangesLastModifiedTime() const final;
     double liveUpdateInterval() const final;
 

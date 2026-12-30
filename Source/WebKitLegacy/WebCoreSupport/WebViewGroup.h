@@ -49,8 +49,8 @@ public:
     void removeWebView(WebView *);
 
     WebCore::StorageNamespaceProvider& storageNamespaceProvider();
-    WebCore::UserContentController& userContentController() { return m_userContentController.get(); }
-    WebVisitedLinkStore& visitedLinkStore() { return m_visitedLinkStore.get(); }
+    WebCore::UserContentController& userContentController() LIFETIME_BOUND { return m_userContentController.get(); }
+    WebVisitedLinkStore& visitedLinkStore() LIFETIME_BOUND { return m_visitedLinkStore.get(); }
 
 private:
     WebViewGroup(const String& name, const String& localStorageDatabasePath);

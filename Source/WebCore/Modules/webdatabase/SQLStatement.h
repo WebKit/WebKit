@@ -60,8 +60,8 @@ public:
     void setDatabaseDeletedError();
     void setVersionMismatchedError();
 
-    NODELETE SQLError* sqlError() const;
-    NODELETE SQLResultSet* sqlResultSet() const;
+    NODELETE SQLError* sqlError() const LIFETIME_BOUND;
+    NODELETE SQLResultSet* sqlResultSet() const LIFETIME_BOUND;
 
 private:
     void setFailureDueToQuota();

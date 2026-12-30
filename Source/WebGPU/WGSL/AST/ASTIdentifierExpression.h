@@ -35,8 +35,8 @@ class IdentifierExpression final : public Expression {
 public:
     NodeKind kind() const override;
 
-    Identifier& identifier() { return m_identifier; }
-    const Identifier& identifier() const { return m_identifier; }
+    Identifier& identifier() LIFETIME_BOUND { return m_identifier; }
+    const Identifier& identifier() const LIFETIME_BOUND { return m_identifier; }
 
 private:
     IdentifierExpression(SourceSpan span, Identifier&& identifier)

@@ -47,7 +47,7 @@ public:
         return m_source.impl()->hash();
     }
 
-    StringView source() const final
+    StringView source() const LIFETIME_BOUND final
     {
         return m_source;
     }

@@ -46,8 +46,8 @@ class UserMessageHandlerDescriptor : public RefCounted<UserMessageHandlerDescrip
 public:
     WEBCORE_EXPORT virtual ~UserMessageHandlerDescriptor();
 
-    NODELETE WEBCORE_EXPORT const AtomString& name() const;
-    NODELETE WEBCORE_EXPORT const DOMWrapperWorld& world() const;
+    NODELETE WEBCORE_EXPORT const AtomString& name() const LIFETIME_BOUND;
+    NODELETE WEBCORE_EXPORT const DOMWrapperWorld& world() const LIFETIME_BOUND;
 
     virtual void didPostMessage(UserMessageHandler&, JSC::JSGlobalObject&, JSC::JSValue, Function<void(JSC::JSValue, const String&)>&&) const = 0;
     virtual JSC::JSValue didPostLegacySynchronousMessage(UserMessageHandler&, JSC::JSGlobalObject&, JSC::JSValue) const = 0;

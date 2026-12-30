@@ -57,7 +57,7 @@ public:
 
     const String& inputType() const LIFETIME_BOUND { return m_inputType; }
     const String& data() const LIFETIME_BOUND { return m_data; }
-    NODELETE DataTransfer* dataTransfer() const;
+    NODELETE DataTransfer* dataTransfer() const LIFETIME_BOUND;
     const Vector<Ref<StaticRange>>& getTargetRanges() LIFETIME_BOUND { return m_targetRanges; }
     bool isInputMethodComposing() const { return m_isInputMethodComposing; }
 

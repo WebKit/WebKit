@@ -1122,9 +1122,9 @@ public:
 
 #if !PLATFORM(IOS_FAMILY)
     void setHeaderPageBanner(PageBanner*);
-    NODELETE PageBanner* headerPageBanner();
+    NODELETE PageBanner* headerPageBanner() LIFETIME_BOUND;
     void setFooterPageBanner(PageBanner*);
-    NODELETE PageBanner* footerPageBanner();
+    NODELETE PageBanner* footerPageBanner() LIFETIME_BOUND;
 
     void hidePageBanners();
     void showPageBanners();

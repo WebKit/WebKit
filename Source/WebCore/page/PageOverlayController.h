@@ -52,7 +52,7 @@ public:
     GraphicsLayer& layerWithDocumentOverlaysForFrame(LocalFrame* rootFrame);
     GraphicsLayer& layerWithViewOverlays();
 
-    NODELETE WEBCORE_EXPORT GraphicsLayer* documentOverlayRootLayer() const;
+    NODELETE WEBCORE_EXPORT GraphicsLayer* documentOverlayRootLayer() const LIFETIME_BOUND;
 
     // Drop the per-frame document-overlay container created for `rootFrame` (see
     // layerWithDocumentOverlaysForFrame) when that local root is going away, so it isn't retained
@@ -96,7 +96,7 @@ private:
     GraphicsLayer& documentOverlayRootLayerForFrame(LocalFrame* rootFrame);
     WEBCORE_EXPORT GraphicsLayer* documentOverlayRootLayerIfExistsForFrame(const LocalFrame& rootFrame) const;
 
-    NODELETE WEBCORE_EXPORT GraphicsLayer* viewOverlayRootLayer() const;
+    NODELETE WEBCORE_EXPORT GraphicsLayer* viewOverlayRootLayer() const LIFETIME_BOUND;
 
     void installedPageOverlaysChanged();
     void attachViewOverlayLayers();

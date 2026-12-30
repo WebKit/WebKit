@@ -93,7 +93,7 @@ public:
     void setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data) final;
     void setLabel(String&&) final;
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
 
     NODELETE bool isValid() const final;
     NODELETE id<MTLComputeCommandEncoder> computeCommandEncoder() const;

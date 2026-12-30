@@ -51,7 +51,7 @@ public:
     void hidePopupMenu() override;
     void cancelTracking() override;
 
-    NODELETE NSPopUpButtonCell *popup() const;
+    NODELETE NSPopUpButtonCell *popup() const LIFETIME_BOUND;
     bool isVisible() const { return m_isVisible; }
 
 private:

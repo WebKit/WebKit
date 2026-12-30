@@ -84,7 +84,7 @@ public:
 
     ImageSizeChangeType setImageSizeForAltText(CachedImage* newImage = nullptr);
 
-    const ImageMap* imageMap() const { return m_imageMap.get(); }
+    const ImageMap* imageMap() const LIFETIME_BOUND { return m_imageMap.get(); }
     const std::optional<ImageMapFocusRing>& imageMapFocusRing() const LIFETIME_BOUND { return m_imageMapFocusRing; }
 
     void collectSelectionGeometries(Vector<SelectionGeometry>&, unsigned, unsigned) override;

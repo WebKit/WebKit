@@ -40,7 +40,7 @@ public:
     static Ref<WebXRPose> create(Ref<WebXRRigidTransform>&&, bool emulatedPosition);
     virtual ~WebXRPose();
 
-    const WebXRRigidTransform& transform() const;
+    const WebXRRigidTransform& transform() const LIFETIME_BOUND;
     bool emulatedPosition() const;
 
     virtual bool isViewerPose() const { return false; }

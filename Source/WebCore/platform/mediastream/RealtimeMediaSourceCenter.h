@@ -122,7 +122,7 @@ public:
 #endif
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
-    BEMediaEnvironment *currentMediaEnvironment() const;
+    BEMediaEnvironment *currentMediaEnvironment() const LIFETIME_BOUND;
     void setCurrentMediaEnvironment(RetainPtr<BEMediaEnvironment>&&);
 #endif
 

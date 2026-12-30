@@ -91,7 +91,7 @@ private:
     void setShouldMaintainAspectRatio(bool shouldMaintainAspectRatio);
 
     // IPC::MessageSender
-    IPC::Connection* messageSenderConnection() const final;
+    IPC::Connection* messageSenderConnection() const LIFETIME_BOUND final;
     uint64_t messageSenderDestinationID() const final { return m_identifier.toUInt64(); }
 
     // WebCore::SampleBufferDisplayLayerClient

@@ -102,12 +102,12 @@ public:
 
     const Vector<BindableResources>& resources() const LIFETIME_BOUND { return m_resources; }
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
     NODELETE static bool allowedUsage(const OptionSet<BindGroupEntryUsage>&);
     static NSString* usageName(const OptionSet<BindGroupEntryUsage>&);
     NODELETE static uint64_t makeEntryMapKey(uint32_t baseMipLevel, uint32_t baseArrayLayer, WebGPU::TextureAspect);
 
-    const BindGroupLayout* bindGroupLayout() const { return m_bindGroupLayout.get(); }
+    const BindGroupLayout* bindGroupLayout() const LIFETIME_BOUND { return m_bindGroupLayout.get(); }
 
     NODELETE const BufferAndType* dynamicBuffer(uint32_t) const;
     NODELETE uint32_t dynamicOffset(uint32_t bindingIndex, const Vector<uint32_t>*) const;

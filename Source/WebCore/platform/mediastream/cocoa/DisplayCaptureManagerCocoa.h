@@ -40,7 +40,7 @@ public:
 private:
     virtual ~DisplayCaptureManagerCocoa() = default;
 
-    const Vector<CaptureDevice>& captureDevices() final;
+    const Vector<CaptureDevice>& captureDevices() LIFETIME_BOUND final;
 
     std::optional<CaptureDevice> captureDeviceWithPersistentID(CaptureDevice::DeviceType, const String&) final;
     std::optional<CaptureDevice> screenCaptureDeviceWithPersistentID(const String&);

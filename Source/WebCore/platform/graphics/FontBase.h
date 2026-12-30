@@ -93,7 +93,7 @@ public:
     const OpenTypeMathData* mathData() const;
 #endif
 #if ENABLE(OPENTYPE_VERTICAL)
-    const OpenTypeVerticalData* verticalData() const { return m_verticalData; }
+    const OpenTypeVerticalData* verticalData() const LIFETIME_BOUND { return m_verticalData; }
 #endif
 
     const Attributes& attributes() const LIFETIME_BOUND { return m_attributes; }

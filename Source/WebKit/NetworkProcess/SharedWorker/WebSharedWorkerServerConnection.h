@@ -87,7 +87,7 @@ private:
     WebSharedWorkerServerConnection(WebSharedWorkerServer&, IPC::Connection&, WebCore::ProcessIdentifier);
 
     // IPC::MessageSender.
-    IPC::Connection* messageSenderConnection() const final;
+    IPC::Connection* messageSenderConnection() const LIFETIME_BOUND final;
     uint64_t messageSenderDestinationID() const final { return 0; }
 
     // IPC messages.

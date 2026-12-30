@@ -56,7 +56,7 @@ public:
     uint64_t id() const { return m_id; }
     WebXRSession* session();
 
-    WebXRSpace& planeSpace();
+    WebXRSpace& planeSpace() LIFETIME_BOUND;
     const Vector<Ref<DOMPointReadOnly>>& polygon() const LIFETIME_BOUND { return m_polygon; }
     std::optional<XRPlaneOrientation> orientation() const { return m_orientation; }
     DOMHighResTimeStamp lastChangedTime() const { return m_lastChangedTime; }

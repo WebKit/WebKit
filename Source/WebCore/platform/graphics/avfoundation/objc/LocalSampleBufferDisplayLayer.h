@@ -64,13 +64,13 @@ public:
     CGRect sampleLayerBoundsForTesting() const;
     NODELETE void setVideoFrameRotationForTesting(WebCore::VideoFrameRotation);
 
-    NODELETE PlatformLayer* displayLayer();
+    NODELETE PlatformLayer* displayLayer() LIFETIME_BOUND;
 
     enum class UseRootLayerBounds : bool { No, Yes };
     void updateSampleLayerBoundsAndPosition(std::optional<CGRect>, UseRootLayerBounds = UseRootLayerBounds::No);
 
     // SampleBufferDisplayLayer.
-    PlatformLayer* rootLayer() final;
+    PlatformLayer* rootLayer() LIFETIME_BOUND final;
     void initialize(bool hideRootLayer, IntSize, bool shouldMaintainAspectRatio, CompletionHandler<void(bool didSucceed)>&&) final;
 #if !RELEASE_LOG_DISABLED
     void setLogIdentifier(uint64_t) final;

@@ -76,7 +76,7 @@ public:
     NODELETE BindGroupLayout& bindGroupLayout(size_t) const;
     NODELETE BindGroupLayout* optionalBindGroupLayout(size_t) const;
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
     void makeInvalid();
     NODELETE size_t sizeOfVertexDynamicOffsets() const;
     NODELETE size_t sizeOfFragmentDynamicOffsets() const;

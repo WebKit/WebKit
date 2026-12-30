@@ -117,9 +117,9 @@ public:
     Inspector::InspectorFunctionCallHandler functionCallHandler() const override;
     Inspector::InspectorEvaluateHandler evaluateHandler() const override;
     void frontendInitialized() override;
-    WTF::Stopwatch& executionStopwatch() const final;
+    WTF::Stopwatch& executionStopwatch() const LIFETIME_BOUND final;
     bool executionStopwatchIsSharedAcrossProcesses() const final { return m_executionStopwatchIsShared; }
-    JSC::Debugger* debugger() override;
+    JSC::Debugger* debugger() LIFETIME_BOUND override;
     bool coversGlobalObject(JSC::JSGlobalObject&) const override;
     bool takesUncoveredSamples() const override { return false; }
     JSC::VM& vm() override;

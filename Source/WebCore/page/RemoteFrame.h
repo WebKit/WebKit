@@ -58,7 +58,7 @@ public:
     WEBCORE_EXPORT static Ref<RemoteFrame> createSubframe(Page&, ClientCreator&&, FrameIdentifier, Frame& parent, Frame* opener, std::optional<LayerHostingContextIdentifier>, Ref<FrameTreeSyncData>&&, AddToFrameTree);
     ~RemoteFrame();
 
-    NODELETE RemoteDOMWindow& window() const;
+    NODELETE RemoteDOMWindow& window() const LIFETIME_BOUND;
 
     const RemoteFrameClient& client() const LIFETIME_BOUND { return m_client.get(); }
     RemoteFrameClient& client() LIFETIME_BOUND { return m_client.get(); }
@@ -141,7 +141,7 @@ private:
     NODELETE String frameURLProtocol() const final;
     float frameOwnerZoomFactorForChild(const Frame&) const final;
 
-    NODELETE FrameView* virtualView() const final;
+    NODELETE FrameView* virtualView() const LIFETIME_BOUND final;
     void disconnectView() final;
     NODELETE DOMWindow* virtualWindow() const final;
     NODELETE FrameLoaderClient& loaderClient() LIFETIME_BOUND final;

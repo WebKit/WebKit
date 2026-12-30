@@ -76,7 +76,7 @@ public:
 
     std::optional<float> fixedFoveation() const;
     void setFixedFoveation(std::optional<float>);
-    NODELETE WebXRRigidTransform* deltaPose() const;
+    NODELETE WebXRRigidTransform* deltaPose() const LIFETIME_BOUND;
     void setDeltaPose(WebXRRigidTransform*);
 
     void setViewport(size_t viewIndex, const IntRect&);

@@ -57,7 +57,7 @@ public:
 
     LegacyTileCache& tileCache() const { return m_tileCache; }
 
-    CALayer *tileHostLayer() const;
+    CALayer *tileHostLayer() const LIFETIME_BOUND;
     IntRect bounds() const;
     unsigned tileCount() const;
 

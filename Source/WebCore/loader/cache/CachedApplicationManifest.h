@@ -43,7 +43,7 @@ public:
 
 private:
     void finishLoading(const FragmentedSharedBuffer*, const NetworkLoadMetrics&) final;
-    const TextResourceDecoder* textResourceDecoder() const final { return m_decoder.ptr(); }
+    const TextResourceDecoder* textResourceDecoder() const LIFETIME_BOUND final { return m_decoder.ptr(); }
     ASCIILiteral encoding() const final;
 
     const Ref<TextResourceDecoder> m_decoder;

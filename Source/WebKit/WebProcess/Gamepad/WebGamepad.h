@@ -40,8 +40,8 @@ class WebGamepad final : public WebCore::PlatformGamepad {
 public:
     WebGamepad(const GamepadData&);
 
-    const Vector<WebCore::SharedGamepadValue>& axisValues() const override;
-    const Vector<WebCore::SharedGamepadValue>& buttonValues() const override;
+    const Vector<WebCore::SharedGamepadValue>& axisValues() const LIFETIME_BOUND override;
+    const Vector<WebCore::SharedGamepadValue>& buttonValues() const LIFETIME_BOUND override;
 
     void updateValues(const GamepadData&);
 

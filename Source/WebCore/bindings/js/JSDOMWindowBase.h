@@ -78,7 +78,7 @@ public:
     static void fireFrameClearedWatchpointsForWindow(LocalDOMWindow*);
 
     void setCurrentEvent(Event*);
-    NODELETE Event* currentEvent() const;
+    NODELETE Event* currentEvent() const LIFETIME_BOUND;
 
 protected:
     JSDOMWindowBase(JSC::VM&, JSC::Structure*, Ref<DOMWindow>&&, JSWindowProxy*);

@@ -62,7 +62,7 @@ public:
 
     WEBCORE_EXPORT std::optional<GeolocationPositionData> lastPosition();
 
-    NODELETE GeolocationClient& client();
+    NODELETE GeolocationClient& client() LIFETIME_BOUND;
 
     WEBCORE_EXPORT static ASCIILiteral supplementName();
     static GeolocationController* from(Page* page) { return downcast<GeolocationController>(Supplement<Page>::from(page, supplementName())); }

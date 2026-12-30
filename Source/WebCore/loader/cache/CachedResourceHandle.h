@@ -35,7 +35,7 @@ class CachedResourceHandleBase {
 public:
     WEBCORE_EXPORT ~CachedResourceHandleBase();
 
-    NODELETE WEBCORE_EXPORT CachedResource* get() const;
+    NODELETE WEBCORE_EXPORT CachedResource* get() const LIFETIME_BOUND;
     
     bool operator!() const { return !m_resource; }
     operator bool() const { return !!m_resource; }

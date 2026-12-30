@@ -73,7 +73,7 @@ public:
     // The connection of the GPU process connection that streamClientConnection() was created on.
     IPC::Connection& gpuProcessIPCConnection() const LIFETIME_BOUND { return *m_gpuProcessIPCConnection; }
     RemoteRenderingBackendProxy& renderingBackend() const LIFETIME_BOUND { return m_renderingBackend; }
-    RemoteSharedResourceCacheProxy* sharedResourceCache() const { return m_sharedResourceCache.get(); }
+    RemoteSharedResourceCacheProxy* sharedResourceCache() const LIFETIME_BOUND { return m_sharedResourceCache.get(); }
     // Used on the main run loop.
     RefPtr<GPUProcessConnection> gpuProcessConnection() const { return m_gpuProcessConnection.get(); }
 
