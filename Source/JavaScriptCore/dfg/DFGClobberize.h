@@ -2701,6 +2701,11 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
         def(PureValue(node, static_cast<uint64_t>(node->intrinsic())));
         return;
 
+    case StringRepeat:
+        read(World);
+        write(SideState);
+        return;
+
     case NumberToStringWithValidRadixConstant:
         def(PureValue(node, node->validRadixConstant()));
         return;

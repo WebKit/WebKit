@@ -482,6 +482,7 @@ bool doesGC(Graph& graph, Node* node)
     case ToUpperCase:
     case ToLowerCase:
     case StringTrim:
+    case StringRepeat:
     case CallDOMGetter:
     case CallDOM:
     case ArraySlice:

@@ -1626,6 +1626,7 @@ public:
     void compileToUpperCase(Node*);
     void compileToLowerCase(Node*);
     void compileStringTrim(Node*);
+    void compileStringRepeat(Node*);
     void compileThrow(Node*);
     void compileThrowStaticError(Node*);
 

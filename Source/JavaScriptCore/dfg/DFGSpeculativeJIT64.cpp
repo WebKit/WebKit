@@ -5658,6 +5658,11 @@ void SpeculativeJIT::compile(Node* node)
         break;
     }
 
+    case StringRepeat: {
+        compileStringRepeat(node);
+        break;
+    }
+
     case NumberToStringWithRadix: {
         compileNumberToStringWithRadix(node);
         break;

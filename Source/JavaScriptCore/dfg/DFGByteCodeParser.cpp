@@ -5825,6 +5825,23 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             return CallOptimizationResult::Inlined;
         }
 
+        case StringPrototypeRepeatIntrinsic: {
+            if (m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, BadType))
+                return CallOptimizationResult::DidNothing;
+
+            insertChecks();
+            Node* thisString = get(virtualRegisterForArgumentIncludingThis(0, registerOffset));
+            if (argumentCountIncludingThis == 1) {
+                addToGraph(Check, Edge(thisString, StringUse));
+                setResult(jsConstant(jsEmptyString(*m_vm)));
+                return CallOptimizationResult::Inlined;
+            }
+            Node* count = get(virtualRegisterForArgumentIncludingThis(1, registerOffset));
+            Node* resultNode = addToGraph(StringRepeat, thisString, count);
+            setResult(resultNode);
+            return CallOptimizationResult::Inlined;
+        }
+
         case NumberPrototypeToStringIntrinsic: {
             if (m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, BadType))
                 return CallOptimizationResult::DidNothing;

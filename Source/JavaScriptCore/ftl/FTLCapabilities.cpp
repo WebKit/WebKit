@@ -457,6 +457,7 @@ inline CapabilityLevel canCompile(DFG::Node* node)
     case ToUpperCase:
     case ToLowerCase:
     case StringTrim:
+    case StringRepeat:
     case NumberToStringWithRadix:
     case NumberToStringWithValidRadixConstant:
     case CheckJSCast:

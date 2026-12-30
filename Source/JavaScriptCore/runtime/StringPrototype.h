@@ -58,6 +58,7 @@ void substituteBackreferencesSlow(StringBuilder& result, StringView replacement,
 
 JSString* replaceUsingRegExpSearch(VM&, JSGlobalObject*, JSString*, JSValue searchValue, const CallData&, StringImpl* replacementString, JSValue replaceValue);
 JSString* replaceUsingRegExpSearch(VM&, JSGlobalObject*, JSString*, JSValue searchValue, JSValue replaceValue);
+JSString* stringRepeat(JSGlobalObject*, JSString*, int32_t);
 
 JSC_DECLARE_HOST_FUNCTION(stringProtoFuncRepeatCharacter);
 JSC_DECLARE_HOST_FUNCTION(stringProtoFuncMatch);

@@ -1655,6 +1655,22 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
         break;
     }
 
+    case StringRepeat: {
+        if (JSValue countValue = forNode(node->child2()).m_value; countValue && countValue.isInt32()) {
+            int32_t count = countValue.asInt32();
+            if (!count) {
+                setConstant(node, *m_graph.freeze(jsEmptyString(m_graph.m_vm)));
+                break;
+            }
+            if (count == 1) {
+                forNode(node) = forNode(node->child1());
+                break;
+            }
+        }
+        setTypeForNode(node, SpecString);
+        break;
+    }
+
     case ToLowerCase: {
         AbstractValue& property = forNode(m_graph.child(node, 0));
         if (JSValue value = property.value()) {
