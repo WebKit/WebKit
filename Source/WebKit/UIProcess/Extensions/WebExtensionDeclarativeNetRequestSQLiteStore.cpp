@@ -253,18 +253,14 @@ Ref<JSON::Array> WebExtensionDeclarativeNetRequestSQLiteStore::getKeysAndValuesF
 {
     Ref results = JSON::Array::create();
 
-    RefPtr row = rows->next();
-    while (row != nullptr) {
+    while (RefPtr row = rows->next()) {
         auto rule = row->getData(1);
-
         if (!rule)
             continue;
 
-        auto ruleObject = JSON::Value::optionalParseJSON(byteCast<Latin1Character>(rule->span()));
+        auto ruleObject = JSON::Value::optionalParseJSON(String::fromUTF8(rule->span()));
         if (ruleObject)
             results->pushValue(ruleObject->get());
-
-        row = rows->next();
     }
 
     return results;

@@ -6650,6 +6650,159 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
     }
     #endif
+
+    @Test
+    func dynamicRulesPreserveUTF8Characters() async throws {
+        let backgroundScript = """
+            const rule = {
+              id: 1,
+              priority: 1,
+              action: {
+                type: 'modifyHeaders',
+                requestHeaders: [{ header: 'X-Test', operation: 'set', value: 'café-日本語-🎉' }],
+              },
+              condition: { urlFilter: 'example.com' },
+            }
+
+            await browser.declarativeNetRequest.updateDynamicRules({ addRules: [rule] })
+
+            const rules = await browser.declarativeNetRequest.getDynamicRules()
+            browser.test.assertEq(rules.length, 1)
+            browser.test.assertEq(rules[0]?.action?.requestHeaders?.[0]?.value, 'café-日本語-🎉', 'UTF-8 characters in dynamic rules must not be corrupted')
+
+            browser.test.notifyPass()
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+        let context = try #require(manager.context)
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+        try await manager.run()
+    }
+
+    @Test
+    func dynamicRulesPersistAfterFailedUpdateRollback() async throws {
+        let backgroundScript = """
+            const existingRules = await browser.declarativeNetRequest.getDynamicRules()
+
+            if (existingRules.length === 0) {
+              await browser.declarativeNetRequest.updateDynamicRules({
+                addRules: [{ id: 1, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'one.example' } }],
+              })
+
+              // Trigger a failure after savepoint creation (duplicate rule ID) so rollbackToSavepoint runs.
+              await browser.test.assertRejects(
+                browser.declarativeNetRequest.updateDynamicRules({
+                  addRules: [{ id: 1, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'dup.example' } }],
+                })
+              )
+
+              // Subsequent updates must commit cleanly to disk and survive extension reload.
+              await browser.declarativeNetRequest.updateDynamicRules({
+                addRules: [{ id: 2, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'two.example' } }],
+              })
+
+              browser.test.sendMessage('Unload extension')
+            } else {
+              const ids = existingRules.map(rule => rule.id).sort((a, b) => a - b)
+              browser.test.assertDeepEq(ids, [1, 2], 'Rule added after a rolled-back update must persist across reload')
+
+              browser.test.notifyPass()
+            }
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        let manager = parseWebExtension(manifest: manifest, resources: ["background.js": backgroundScript], configuration: ._temporary())
+        let context = try #require(manager.context)
+        context.uniqueIdentifier = "org.webkit.test.extension (dnr-savepoint-rollback)"
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+        manager.load()
+        try await manager.waitForTestMessage("Unload extension")
+
+        manager.unload()
+        try await manager.loadAndRun()
+    }
+
+    @Test
+    func invalidExcludedResourceTypesTypeDoesNotCrash() {
+        let rule: [String: Any] = [
+            "id": 1,
+            "action": ["type": "block"],
+            "condition": [
+                "urlFilter": "example.com",
+                "excludedResourceTypes": "image",
+            ],
+        ]
+
+        let validatedRule = unsafe _WKWebExtensionDeclarativeNetRequestRule(dictionary: rule, rulesetID: "Test Ruleset", errorString: nil)
+        #expect(validatedRule == nil)
+    }
+
+    @Test
+    func ruleConversionWithMixedUnsupportedAndMappedResourceTypes() throws {
+        let includedRule: [String: Any] = [
+            "id": 1,
+            "action": ["type": "block"],
+            "condition": [
+                "urlFilter": "example.com",
+                "resourceTypes": ["object", "xmlhttprequest", "stylesheet", "sub_frame"],
+            ],
+        ]
+
+        let validatedIncluded = try #require(
+            unsafe _WKWebExtensionDeclarativeNetRequestRule(
+                dictionary: includedRule,
+                rulesetID: "Test Ruleset",
+                errorString: nil
+            )
+        )
+        let convertedIncluded = try #require(validatedIncluded.ruleInWebKitFormat.first)
+        #expect(resourceTypes(of: convertedIncluded) == ["child-document", "fetch", "style-sheet"])
+
+        let excludedRule: [String: Any] = [
+            "id": 2,
+            "action": ["type": "block"],
+            "condition": [
+                "urlFilter": "example.com",
+                "excludedResourceTypes": ["object", "xmlhttprequest"],
+            ],
+        ]
+
+        let validatedExcluded = try #require(
+            unsafe _WKWebExtensionDeclarativeNetRequestRule(
+                dictionary: excludedRule,
+                rulesetID: "Test Ruleset",
+                errorString: nil
+            )
+        )
+        let convertedExcluded = try #require(validatedExcluded.ruleInWebKitFormat.first)
+        #expect(
+            resourceTypes(of: convertedExcluded) == [
+                "child-document", "font", "image", "media", "other",
+                "ping", "script", "style-sheet", "top-document", "websocket",
+            ]
+        )
+    }
 }
 
 #endif // ENABLE_WK_WEB_EXTENSIONS

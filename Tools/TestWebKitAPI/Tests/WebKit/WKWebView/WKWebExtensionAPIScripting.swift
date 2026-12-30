@@ -24,6 +24,7 @@
 #if ENABLE_WK_WEB_EXTENSIONS
 
 import Foundation
+private import SQLite3
 private import TestWebKitAPILibrary
 private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.WebExtensionUtilities
@@ -2849,6 +2850,15 @@ struct WKWebExtensionAPIScriptingTests {
 
     @Test
     func migrateScriptDataToNewFormat() async throws {
+        try await migrateVersion1ScriptDatabase(addingUnreadableRow: false)
+    }
+
+    @Test
+    func migrateScriptDataSkipsUnreadableRow() async throws {
+        try await migrateVersion1ScriptDatabase(addingUnreadableRow: true)
+    }
+
+    private func migrateVersion1ScriptDatabase(addingUnreadableRow: Bool) async throws {
         let backgroundScript = """
             var expectedResults = [{
               id: '1',
@@ -2894,6 +2904,19 @@ struct WKWebExtensionAPIScriptingTests {
         for file in files {
             let combinedPath = (storageDirectory as NSString).appendingPathComponent(file.lastPathComponent)
             try FileManager.default.copyItem(at: file, to: URL(fileURLWithPath: combinedPath))
+        }
+
+        if addingUnreadableRow {
+            // NSKeyedUnarchiver cannot read this value, so the migration has to skip the row.
+            var database: OpaquePointer?
+            let databasePath = (storageDirectory as NSString).appendingPathComponent("RegisteredContentScripts.db")
+            let openResult = unsafe sqlite3_open(databasePath, &database)
+            defer { unsafe sqlite3_close(database) }
+            try #require(openResult == SQLITE_OK)
+
+            let query = "INSERT INTO registered_scripts (key, script) VALUES ('2', x'00')"
+            let insertResult = unsafe sqlite3_exec(database, query, nil, nil, nil)
+            try #require(insertResult == SQLITE_OK)
         }
 
         try await manager.loadAndRun()

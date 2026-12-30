@@ -53,15 +53,14 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::migrateData()
     ASSERT(errorMessage.isEmpty());
 
     if (RefPtr rows = SQLiteDatabaseFetch(*database(), makeString("SELECT * FROM "_s, m_tableName))) {
-        RefPtr row = rows->next();
-        while (row != nullptr) {
+        while (RefPtr row = rows->next()) {
             NSError *error;
             String ruleID = row->getString(0);
             ASSERT(!ruleID.isEmpty());
 
             NSDictionary<NSString *, id> *rule = [NSKeyedUnarchiver unarchivedObjectOfClasses:allowedClasses fromData:wrapper(row->getData(1)).get() error:&error];
 
-            if (error) {
+            if (error || !rule) {
                 RELEASE_LOG_ERROR(Extensions, "Failed to deserialize dynamic declarative net request rule for extension %s", uniqueIdentifier());
                 continue;
             }
@@ -73,8 +72,6 @@ void WebExtensionDeclarativeNetRequestSQLiteStore::migrateData()
             DatabaseResult result = SQLiteDatabaseExecute(*database(), makeString("UPDATE "_s, m_tableName, " SET rule = ? WHERE id = ?"_s), jsonString, ruleID);
             if (result != SQLITE_DONE)
                 RELEASE_LOG_ERROR(Extensions, "Failed to update dynamic declarative net request rule for extension %s.", uniqueIdentifier());
-
-            row = rows->next();
         }
     }
 }

@@ -218,6 +218,7 @@ using namespace WebKit;
         declarativeNetRequestRuleConditionCaseSensitiveKey: @YES.class,
         declarativeNetRequestRuleConditionRegexFilterKey: NSString.class,
         declarativeNetRequestRuleConditionResourceTypeKey: @[ NSString.class ],
+        declarativeNetRequestRuleConditionExcludedResourceTypesKey: @[ NSString.class ],
         declarativeNetRequestRuleConditionURLFilterKey: NSString.class,
         ruleConditionInitiatorDomainsKey: @[ NSString.class ],
         ruleConditionExcludedInitiatorDomainsKey: @[ NSString.class ],
@@ -292,7 +293,7 @@ using namespace WebKit;
     }
 
     if (_condition[declarativeNetRequestRuleConditionExcludedResourceTypesKey])
-        [self removeInvalidResourceTypesForKey:declarativeNetRequestRuleConditionResourceTypeKey];
+        [self removeInvalidResourceTypesForKey:declarativeNetRequestRuleConditionExcludedResourceTypesKey];
 
     if ([_action[declarativeNetRequestRuleActionTypeKey] isEqualToString:declarativeNetRequestRuleActionTypeAllowAllRequests]) {
         if (!resourceTypes) {
@@ -725,8 +726,9 @@ static BOOL isArrayOfRequestMethodsValid(NSArray<NSString *> *requestMethods)
 - (void)removeInvalidResourceTypesForKey:(NSString *)ruleConditionKey
 {
     NSArray *actualResourceTypes = _condition[ruleConditionKey];
-    NSArray *filteredResourceTypes = mapObjects(actualResourceTypes, ^NSString *(id key, NSString *resourceType) {
-        return [[self _chromeResourceTypeToWebKitResourceType] objectForKey:resourceType] ?: nil;
+    NSDictionary *chromeResourceTypeToWebKitResourceType = [self _chromeResourceTypeToWebKitResourceType];
+    NSArray *filteredResourceTypes = filterObjects(actualResourceTypes, ^bool(id key, NSString *resourceType) {
+        return chromeResourceTypeToWebKitResourceType[resourceType] != nil;
     });
 
     if (filteredResourceTypes.count != actualResourceTypes.count) {

@@ -52,15 +52,14 @@ void WebExtensionRegisteredScriptsSQLiteStore::migrateData()
     ASSERT(errorMessage.isEmpty());
 
     if (RefPtr rows = SQLiteDatabaseFetch(*database(), "SELECT * FROM registered_scripts"_s)) {
-        RefPtr row = rows->next();
-        while (row != nullptr) {
+        while (RefPtr row = rows->next()) {
             NSError *error;
             String scriptID = row->getString(0);
             ASSERT(!scriptID.isEmpty());
 
             NSDictionary<NSString *, id> *script = [NSKeyedUnarchiver unarchivedObjectOfClasses:allowedClasses fromData:wrapper(row->getData(1)).get() error:&error];
 
-            if (error) {
+            if (error || !script) {
                 RELEASE_LOG_ERROR(Extensions, "Failed to deserialize registered content scripts for extension %s", uniqueIdentifier());
                 continue;
             }
@@ -72,8 +71,6 @@ void WebExtensionRegisteredScriptsSQLiteStore::migrateData()
             DatabaseResult result = SQLiteDatabaseExecute(*database(), "UPDATE registered_scripts SET script = ? WHERE key = ?"_s, jsonString, scriptID);
             if (result != SQLITE_DONE)
                 RELEASE_LOG_ERROR(Extensions, "Failed to update registered content script for extension %s.", uniqueIdentifier());
-
-            row = rows->next();
         }
     }
 }

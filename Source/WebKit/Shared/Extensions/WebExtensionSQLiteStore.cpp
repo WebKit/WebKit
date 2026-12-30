@@ -403,10 +403,17 @@ void WebExtensionSQLiteStore::rollbackToSavepoint(WTF::UUID& savepointIdentifier
         ASSERT(errorMessage.isEmpty());
         ASSERT(protectedThis->m_database);
 
-        DatabaseResult result = SQLiteDatabaseExecute(*(protectedThis->m_database), makeString("ROLLBACK TO SAVEPOINT "_s, protectedThis->savepointNameFromUUID(savepointIdentifier)));
+        auto savepointName = protectedThis->savepointNameFromUUID(savepointIdentifier);
+        DatabaseResult result = SQLiteDatabaseExecute(*(protectedThis->m_database), makeString("ROLLBACK TO SAVEPOINT "_s, savepointName));
         if (result != SQLITE_DONE) {
             RELEASE_LOG_ERROR(Extensions, "Failed to rollback to storage savepoint for extension %s. %s (%d)", protectedThis->m_uniqueIdentifier, protectedThis->m_database->m_lastErrorMessage, result);
             errorMessage = "Failed to rollback to savepoint."_s;
+        } else {
+            result = SQLiteDatabaseExecute(*(protectedThis->m_database), makeString("RELEASE SAVEPOINT "_s, savepointName));
+            if (result != SQLITE_DONE) {
+                RELEASE_LOG_ERROR(Extensions, "Failed to release storage savepoint for extension %s. %s (%d)", protectedThis->m_uniqueIdentifier, protectedThis->m_database->m_lastErrorMessage, result);
+                errorMessage = "Failed to release savepoint."_s;
+            }
         }
 
         WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
