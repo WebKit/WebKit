@@ -215,7 +215,7 @@ void updateTextAnalysis(RenderText& textRenderer)
     CheckedRef firstLineStyle = textRenderer.firstLineStyle();
     // The first line can have a different font, so only keep what is true for any font if they differ.
     bool allLinesHaveSameFont = style->fontCascade() == firstLineStyle->fontCascade();
-    inlineTextBox->setTextAnalysis(allLinesHaveSameFont ? style->fontCascade().analyze(inlineTextBox->content()) : FontCascade::analyzeExcludingFontSpecificChecks(inlineTextBox->content()));
+    inlineTextBox->setTextAnalysis(allLinesHaveSameFont ? style->fontCascade().analyze(inlineTextBox->content()) : TextAnalysis::analyzeExcludingFontSpecificChecks(inlineTextBox->content()));
 }
 
 Layout::Box::ElementAttributes elementAttributes(const RenderObject& renderer)

@@ -30,6 +30,7 @@
 #include <WebCore/Font.h>
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/TextRun.h>
+#include <WebCore/TextShaping.h>
 #include <WebCore/TextSpacing.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
@@ -867,7 +868,7 @@ TEST_F(ComplexTextBuilderTest, IgnoredCharacterHasItsOwnGlyphWhenNoFontHasItsClu
     std::array<char16_t, 3> characters { 0x627, 0xFFFE, 0xFE0F };
     for (auto direction : { TextDirection::LTR, TextDirection::RTL }) {
         TextRun textRun { StringView(characters), { .direction = direction } };
-        ASSERT_EQ(font.codePathForShaping(textRun), FontCascade::CodePath::Complex);
+        ASSERT_TRUE(TextShaping::usesPlatformShaper(font, textRun));
 
         auto shapedText = font.layoutText(textRun, 0, textRun.length());
         ASSERT_EQ(shapedText.glyphBuffer.size(), 3u);

@@ -242,6 +242,7 @@
 #import <WebCore/StyleTextAlign.h>
 #import <WebCore/StyleTextDecorationLine.h>
 #import <WebCore/TextResourceDecoder.h>
+#import <WebCore/TextShaping.h>
 #import <WebCore/ThreadCheck.h>
 #import <WebCore/TranslationContextMenuInfo.h>
 #import <WebCore/UTIRegistry.h>
@@ -2295,7 +2296,7 @@ static NSMutableSet *knownPluginMIMETypes()
 
 + (void)_setAlwaysUsesComplexTextCodePath:(BOOL)f
 {
-    WebCore::FontCascade::setForcedCodePath(f ? Markable(WebCore::FontCascade::CodePath::Complex) : std::nullopt);
+    WebCore::TextShaping::setAlwaysUsesPlatformShaper(f);
 }
 
 + (BOOL)canCloseAllWebViews

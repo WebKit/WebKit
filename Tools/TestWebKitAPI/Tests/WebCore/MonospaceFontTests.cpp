@@ -30,6 +30,7 @@
 #include <WebCore/FontCascadeFonts.h>
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/TextRun.h>
+#include <WebCore/TextShaping.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 #include <wtf/unicode/CharacterNames.h>
@@ -60,7 +61,7 @@ TEST(MonospaceFontsTest, EnsureMonospaceFontInvariants)
                 for (uint32_t character = 0; character <= UINT16_MAX; ++character) {
                     const char16_t ch = character;
                     StringView content(span(ch));
-                    if (fontCascade.codePathForShaping(TextRun(content)) == FontCascade::CodePath::Complex)
+                    if (TextShaping::usesPlatformShaper(fontCascade, TextRun(content)))
                         continue;
                     auto analysis = fontCascade.analyze(content);
                     if (analysis.mayUseFallbackFonts())
