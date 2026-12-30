@@ -1763,7 +1763,8 @@ int Element::clientLeft()
     if (CheckedPtr renderer = renderBox()) {
         if (renderer->isRenderTable())
             return 0;
-        auto clientLeft = LayoutUnit { roundToInt(renderer->borderLeft()) };
+        // "Return the unscaled computed value of the border-left-width property plus the width of any scrollbar rendered between the left padding edge and the left border edge"
+        auto clientLeft = LayoutUnit { roundToInt(renderer->paddingBoxRect().x()) };
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(clientLeft, *renderer).toDouble());
     }
     return 0;

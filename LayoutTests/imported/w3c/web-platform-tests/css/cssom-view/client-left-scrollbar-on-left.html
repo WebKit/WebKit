@@ -1,0 +1,20 @@
+<!doctype html>
+<title>CSSOM View Test: clientLeft includes a vertical scrollbar between the left padding edge and the left border edge</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-element-clientleft">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.box { overflow: scroll; width: 100px; height: 100px; border: solid black; border-width: 5px 7px; position: relative; }
+.probe { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
+</style>
+<div class="box" id="ltr"><div class="probe"></div></div>
+<div class="box" id="rtl" style="direction: rtl"><div class="probe"></div></div>
+<script>
+for (const box of [ltr, rtl]) {
+  test(() => {
+    // The containing block of an absolutely positioned box is the padding box.
+    const leftPaddingEdge = box.firstElementChild.getBoundingClientRect().left - box.getBoundingClientRect().left;
+    assert_equals(box.clientLeft, leftPaddingEdge);
+  }, `clientLeft is the distance between the left border edge and the left padding edge (${box.id})`);
+}
+</script>

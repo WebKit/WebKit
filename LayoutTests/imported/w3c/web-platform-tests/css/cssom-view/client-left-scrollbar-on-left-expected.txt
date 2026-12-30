@@ -1,0 +1,4 @@
+
+PASS clientLeft is the distance between the left border edge and the left padding edge (ltr)
+PASS clientLeft is the distance between the left border edge and the left padding edge (rtl)
+
