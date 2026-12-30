@@ -29,6 +29,7 @@
 #include "RenderTableSection.h"
 #include "StylePreferredSize.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include <wtf/Borrow.h>
 
 /*
   The text below is from the CSS 2.1 specs.
@@ -126,10 +127,10 @@ float FixedTableLayout::calcWidthArray()
                 spanInCurrentEffectiveColumn = m_table->spanOfEffCol(currentEffectiveColumn);
             }
             if (colStyleLogicalWidth.isFixed()) {
-                m_width[currentEffectiveColumn] = Style::PreferredSize::Fixed { effectiveColWidth * spanInCurrentEffectiveColumn };
+                borrow(m_width)[currentEffectiveColumn] = Style::PreferredSize::Fixed { effectiveColWidth * spanInCurrentEffectiveColumn };
                 usedWidth += effectiveColWidth * spanInCurrentEffectiveColumn;
             } else if (auto percentageColStyleLogicalWidth = colStyleLogicalWidth.tryPercentage()) {
-                m_width[currentEffectiveColumn] = Style::PreferredSize::Percentage { percentageColStyleLogicalWidth->value * spanInCurrentEffectiveColumn };
+                borrow(m_width)[currentEffectiveColumn] = Style::PreferredSize::Percentage { percentageColStyleLogicalWidth->value * spanInCurrentEffectiveColumn };
                 usedWidth += effectiveColWidth * spanInCurrentEffectiveColumn;
             }
             span -= spanInCurrentEffectiveColumn;
@@ -163,10 +164,10 @@ float FixedTableLayout::calcWidthArray()
             if (m_width[currentColumn].isAuto() && !logicalWidth.isAuto()) {
                 if (auto fixedLogicalWidth = logicalWidth.tryFixed()) {
                     // Zoom was applied when we called adjustBorderBoxLogicalWidthForBoxSizing
-                    m_width[currentColumn] = Style::PreferredSize::Fixed { fixedLogicalWidth->resolveZoom(Style::ZoomFactor { 1.0f }) * eSpan / span };
+                    borrow(m_width)[currentColumn] = Style::PreferredSize::Fixed { fixedLogicalWidth->resolveZoom(Style::ZoomFactor { 1.0f }) * eSpan / span };
                     usedWidth += fixedBorderBoxLogicalWidth * eSpan / span;
                 } else if (auto percentageLogicalWidth = logicalWidth.tryPercentage()) {
-                    m_width[currentColumn] = Style::PreferredSize::Percentage { percentageLogicalWidth->value * eSpan / span };
+                    borrow(m_width)[currentColumn] = Style::PreferredSize::Percentage { percentageLogicalWidth->value * eSpan / span };
                     // A percentage resolves against the table width and gives the content-box
                     // size; the cell's border and padding must be reserved on top of it. With
                     // box-sizing: border-box the percentage is already the border-box size.

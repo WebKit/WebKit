@@ -36,6 +36,7 @@
 #include "SVGResourcesCache.h"
 #include "SVGSubpathData.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -194,7 +195,7 @@ void LegacyRenderSVGPath::strokeZeroLengthSubpaths(GraphicsContext& context) con
 
     float strokeWidth = this->strokeWidth();
     bool isSquareCap = style().capStyle() == LineCap::Square;
-    for (auto& linecapLocation : m_zeroLengthLinecapLocations) {
+    for (auto& linecapLocation : borrow(m_zeroLengthLinecapLocations)) {
         // The linecap location is path geometry, not stroke geometry. So when
         // vector-effect: non-scaling-stroke is in effect, the transform must be
         // applied to the position where the cap is drawn -- not to the generated

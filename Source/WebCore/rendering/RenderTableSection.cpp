@@ -45,6 +45,7 @@
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "TableHitTester.h"
 #include "TablePainter.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashSet.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -159,7 +160,7 @@ void RenderTableSection::willInsertTableRow(RenderTableRow& child, RenderObject*
     child.setRowIndex(insertionRow);
 
     if (!beforeChild)
-        setRowLogicalHeightToRowStyleLogicalHeight(m_grid[insertionRow]);
+        setRowLogicalHeightToRowStyleLogicalHeight(borrow(m_grid)[insertionRow]);
 }
 
 void RenderTableSection::ensureRows(unsigned numRows)
@@ -198,7 +199,7 @@ void RenderTableSection::addCell(RenderTableCell* cell, RenderTableRow* row)
     while (m_cCol < nCols && (cellAt(insertionRow, m_cCol).hasCells() || cellAt(insertionRow, m_cCol).inColSpan))
         m_cCol++;
 
-    updateLogicalHeightForCell(m_grid[insertionRow], cell);
+    updateLogicalHeightForCell(borrow(m_grid)[insertionRow], cell);
 
     ensureRows(insertionRow + rSpan);
 
@@ -402,8 +403,8 @@ void RenderTableSection::layout()
     bool paginated = view().frameView().layoutContext().layoutState()->isPaginated();
 
     for (size_t rowIndex = 0; rowIndex < m_grid.size(); ++rowIndex) {
-        auto& columnList = m_grid[rowIndex].row;
-        auto numberOfColumns = columnList.size();
+        Borrow columnList { m_grid[rowIndex].row };
+        auto numberOfColumns = columnList->size();
         CheckedPtr rowRenderer = m_grid[rowIndex].rowRenderer;
         // First, propagate our table layout's information to the cells. This will mark the row as needing layout
         // if there was a column logical width change.
@@ -995,8 +996,9 @@ std::optional<LayoutUnit> RenderTableSection::baselineFromCellContentEdges(ItemP
     auto row = alignment == ItemPosition::Baseline ? m_grid[0].row : m_grid[m_grid.size() - 1].row;
     
     std::optional<LayoutUnit> result;
-    for (size_t i = 0; i < row.size(); ++i) {
-        const CellStruct& cs = row.at(i);
+    Borrow borrowedRow { row };
+    for (size_t i = 0; i < borrowedRow->size(); ++i) {
+        const CellStruct& cs = borrowedRow->at(i);
         CheckedPtr cell = cs.primaryCell();
         // Only cells with content have a baseline
         if (cell && cell->contentBoxLogicalHeight()) {
@@ -1208,7 +1210,7 @@ void RenderTableSection::recalcCells()
 
         m_grid[insertionRow].rowRenderer = row.get();
         row->setRowIndex(insertionRow);
-        setRowLogicalHeightToRowStyleLogicalHeight(m_grid[insertionRow]);
+        setRowLogicalHeightToRowStyleLogicalHeight(borrow(m_grid)[insertionRow]);
     }
 
     for (CheckedPtr row = firstRow(); row; row = row->nextRow()) {
@@ -1237,10 +1239,11 @@ void RenderTableSection::rowLogicalHeightChanged(unsigned rowIndex)
     if (needsCellRecalc())
         return;
 
-    setRowLogicalHeightToRowStyleLogicalHeight(m_grid[rowIndex]);
+    Borrow grid { m_grid };
+    setRowLogicalHeightToRowStyleLogicalHeight(grid[rowIndex]);
 
-    for (CheckedPtr cell = m_grid[rowIndex].rowRenderer->firstCell(); cell; cell = cell->nextCell())
-        updateLogicalHeightForCell(m_grid[rowIndex], cell.get());
+    for (CheckedPtr cell = grid[rowIndex].rowRenderer->firstCell(); cell; cell = cell->nextCell())
+        updateLogicalHeightForCell(grid[rowIndex], cell.get());
 }
 
 void RenderTableSection::setNeedsCellRecalc()

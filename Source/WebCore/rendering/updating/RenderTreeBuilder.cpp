@@ -85,6 +85,7 @@
 #include "RenderView.h"
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 
 namespace WebCore {
@@ -1193,7 +1194,7 @@ void RenderTreeBuilder::removePlacedFloats(RenderBlock& renderer)
     auto floatBoxes = WTF::map(blockFlow->placedFloats().list(), [](auto& floatItem) {
         return CheckedRef { downcast<RenderBox>(*protect(floatItem.layoutBox())->rendererForIntegration()) };
     });
-    for (auto& floatBox : floatBoxes)
+    for (auto& floatBox : borrow(floatBoxes))
         floatBox->removeFloatingOrOutOfFlowChildFromBlockLists();
 }
 

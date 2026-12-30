@@ -42,6 +42,7 @@
 #include "Settings.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleTransformResolver.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -107,7 +108,7 @@ void RenderLayerFilters::updateReferenceFilterClients(const Style::Filter& filte
 void RenderLayerFilters::removeReferenceFilterClients()
 {
     if (CheckedPtr layer = m_layer.get()) {
-        for (auto& filterElement : m_internalSVGReferences) {
+        for (auto& filterElement : borrow(m_internalSVGReferences)) {
             if (CheckedPtr renderer = filterElement->renderer())
                 downcast<LegacyRenderSVGResourceContainer>(*renderer).removeClientRenderLayer(*layer);
         }

@@ -42,6 +42,7 @@
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
 #include "StyleSelfAlignmentData.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/Range.h>
 #include <wtf/StdMap.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -512,7 +513,7 @@ NODELETE static void markAsInfinitelyGrowableForTrackSizeComputationPhase(TrackS
 template <TrackSizeComputationVariant variant, TrackSizeComputationPhase phase>
 void GridTrackSizingAlgorithm::increaseSizesToAccommodateSpanningItems(GridItemsSpanGroupRange gridItemsWithSpan, RenderGridLayoutState& gridLayoutState)
 {
-    auto& allTracks = tracks(m_direction);
+    Borrow allTracks { tracks(m_direction) };
     for (const auto& trackIndex : m_contentSizedTracksIndex) {
         GridTrack& track = allTracks[trackIndex];
         track.setPlannedSize(trackSizeForTrackSizeComputationPhase(phase, track, TrackSizeRestriction::AllowInfinity));
@@ -576,7 +577,7 @@ void GridTrackSizingAlgorithm::increaseSizesToAccommodateSpanningItemsGridLanes(
 {
     auto increaseSizes = [&]<TrackSizeComputationPhase phase>(Vector<GridLanesMinMaxTrackSizeWithGridSpan>& definiteItemSizes)
     {
-        auto& allTracks = tracks(m_direction);
+        Borrow allTracks { tracks(m_direction) };
         for (const auto& trackIndex : m_contentSizedTracksIndex) {
             auto& track = allTracks[trackIndex];
             track->setPlannedSize(trackSizeForTrackSizeComputationPhase(phase, track, TrackSizeRestriction::AllowInfinity));
@@ -638,7 +639,7 @@ void GridTrackSizingAlgorithm::increaseSizesToAccommodateSpanningItemsGridLanesW
 {
     auto increaseSizes = [&]<TrackSizeComputationPhase phase>(Vector<GridLanesMinMaxTrackSizeWithGridSpan>& definiteItemSizesSpanFlexTracks)
     {
-        auto& allTracks = tracks(m_direction);
+        Borrow allTracks { tracks(m_direction) };
         for (const auto& trackIndex : m_contentSizedTracksIndex) {
             auto& track = allTracks[trackIndex];
             track->setPlannedSize(trackSizeForTrackSizeComputationPhase(phase, track, TrackSizeRestriction::AllowInfinity));
@@ -647,7 +648,7 @@ void GridTrackSizingAlgorithm::increaseSizesToAccommodateSpanningItemsGridLanesW
         Vector<CheckedRef<GridTrack>> growBeyondGrowthLimitsTracks;
         Vector<CheckedRef<GridTrack>> filteredTracks;
 
-        for (auto& item : definiteItemSizesSpanFlexTracks) {
+        for (auto& item : borrow(definiteItemSizesSpanFlexTracks)) {
             const auto& itemSpan = item.gridSpan;
             ASSERT(variant == TrackSizeComputationVariant::CrossingFlexibleTracks || itemSpan.integerSpan() > 1u);
 
@@ -854,7 +855,8 @@ std::optional<LayoutUnit> GridTrackSizingAlgorithm::estimatedGridAreaBreadthForG
 
 static LayoutUnit computeGridSpanSize(const Vector<UniqueRef<GridTrack>>& tracks, const GridSpan& gridSpan, const std::optional<LayoutUnit> gridItemOffset, const LayoutUnit totalGuttersSize)
 {
-    auto tracksToSum = tracks.subspan(gridSpan.startLine(), gridSpan.integerSpan());
+    Borrow borrowedTracks { tracks };
+    auto tracksToSum = borrowedTracks->subspan(gridSpan.startLine(), gridSpan.integerSpan());
     auto totalTracksSize = std::accumulate(tracksToSum.begin(), tracksToSum.end(), 0_lu, [](LayoutUnit size, auto& track) {
         return size + track->baseSize();
     });
@@ -1006,7 +1008,7 @@ double GridTrackSizingAlgorithm::findFrUnitSize(const GridSpan& tracksSpan, Layo
     if (leftOverSpace <= 0)
         return 0;
 
-    auto& allTracks = tracks(m_direction);
+    Borrow allTracks { tracks(m_direction) };
     double flexFactorSum = 0;
     Vector<unsigned, 8> flexibleTracksIndexes;
     for (auto trackIndex : tracksSpan) {
@@ -1041,8 +1043,8 @@ void GridTrackSizingAlgorithm::computeGridContainerIntrinsicSizes()
 
     bool hasAutoRepeatFitTracks = m_renderGrid->autoRepeatType(m_direction) == AutoRepeatType::Fit;
     auto autoRepeatTracksRange = m_renderGrid->autoRepeatTracksRange(m_direction);
-    Vector<UniqueRef<GridTrack>>& allTracks = tracks(m_direction);
-    for (size_t trackIndex = 0; trackIndex < allTracks.size(); ++trackIndex) {
+    Borrow allTracks { tracks(m_direction) };
+    for (size_t trackIndex = 0; trackIndex < allTracks->size(); ++trackIndex) {
         auto& track = allTracks[trackIndex];
         ASSERT(m_strategy->isComputingSizeOrInlineSizeContainment() || !track->infiniteGrowthPotential());
 
@@ -1260,7 +1262,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minContributionForGridItem(RenderBo
         const GridSpan& span = protect(m_algorithm.m_renderGrid)->gridSpanForGridItem(gridItem, direction());
 
         LayoutUnit maxBreadth;
-        const auto& allTracks = m_algorithm.tracks(direction());
+        Borrow allTracks { m_algorithm.tracks(direction()) };
         bool allFixed = true;
         for (auto trackPosition : span) {
             const auto& trackSize = allTracks[trackPosition]->cachedTrackSize();
@@ -1528,7 +1530,7 @@ void IndefiniteSizeStrategy::accumulateFlexFractionGridLanes(double& flexFractio
     auto numTracks = m_algorithm.tracks(direction).size();
 
     // Indefinite Items
-    for (auto& weakGridItem : indefiniteItems) {
+    for (auto& weakGridItem : borrow(indefiniteItems)) {
         CheckedRef gridItem = *weakGridItem;
         auto span = grid->gridSpanForGridItem(gridItem, direction);
         auto spanLength = span.integerSpan();
@@ -1590,7 +1592,7 @@ double IndefiniteSizeStrategy::findUsedFlexFraction(Vector<unsigned>& flexibleSi
 
     SingleThreadWeakHashSet<RenderBox> itemsSet;
     if (!m_algorithm.renderGrid()->isGridLanes()) {
-        for (const auto& trackIndex : flexibleSizedTracksIndex) {
+        for (const auto& trackIndex : borrow(flexibleSizedTracksIndex)) {
             GridIterator iterator(grid, direction, trackIndex);
             accumulateFlexFraction(flexFraction, iterator, direction, itemsSet, gridLayoutState);
         }
@@ -1605,7 +1607,7 @@ double IndefiniteSizeStrategy::findUsedFlexFraction(Vector<unsigned>& flexibleSi
             }
         }
 
-        for (const auto& trackIndex : flexibleSizedTracksIndex) {
+        for (const auto& trackIndex : borrow(flexibleSizedTracksIndex)) {
             GridIterator iterator(grid, direction, trackIndex);
             accumulateFlexFractionGridLanes(flexFraction, iterator, direction, trackIndex, itemsSet, indefiniteItems, gridLayoutState);
         }
@@ -1750,11 +1752,11 @@ void GridTrackSizingAlgorithm::initializeTrackSizes()
     ASSERT(!m_hasPercentSizedRowsIndefiniteHeight);
     ASSERT(!m_hasFlexibleMaxTrackBreadth);
 
-    Vector<UniqueRef<GridTrack>>& allTracks = tracks(m_direction);
+    Borrow allTracks { tracks(m_direction) };
     const bool indefiniteHeight = m_direction == Style::GridTrackSizingDirection::Rows && !m_renderGrid->hasDefiniteLogicalHeight();
     LayoutUnit maxSize = std::max(0_lu, availableSpace().value_or(0_lu));
     // 1. Initialize per Grid track variables.
-    for (unsigned i = 0; i < allTracks.size(); ++i) {
+    for (unsigned i = 0; i < allTracks->size(); ++i) {
         auto& track = allTracks[i];
         const auto& trackSize = calculateGridTrackSize(m_direction, i);
         track->setCachedTrackSize(trackSize);
@@ -1845,8 +1847,8 @@ static std::optional<LayoutUnit> extraMarginFromSubgridAncestorGutters(const Ren
 template<typename LeafItemHandler>
 void GridTrackSizingAlgorithm::traverseSubgridTreeForIntrinsicSizing(NOESCAPE const LeafItemHandler& handleLeafItem)
 {
-    auto& allTracks = tracks(m_direction);
-    auto trackCount = allTracks.size();
+    Borrow allTracks { tracks(m_direction) };
+    auto trackCount = allTracks->size();
 
     struct SizingData {
         CheckedRef<RenderBox> gridItem;
@@ -1885,7 +1887,7 @@ void GridTrackSizingAlgorithm::traverseSubgridTreeForIntrinsicSizing(NOESCAPE co
 
 void GridTrackSizingAlgorithm::aggregateGridItemsForIntrinsicSizing(Vector<GridItemWithSpan>& itemsSortedByIncreasingSpan, Vector<GridItemWithSpan>& itemsCrossingFlexibleTracks, RenderGridLayoutState& gridLayoutState)
 {
-    auto& allTracks = tracks(m_direction);
+    Borrow allTracks { tracks(m_direction) };
 
     traverseSubgridTreeForIntrinsicSizing([&](RenderBox& gridItem, GridSpan gridItemSpan) {
         bool spansContentSizedTracks = std::ranges::any_of(m_contentSizedTracksIndex, [startLine = gridItemSpan.startLine(), endLine = gridItemSpan.endLine()](auto trackIndex) {
@@ -2053,19 +2055,20 @@ void GridTrackSizingAlgorithm::resolveIntrinsicTrackSizes(RenderGridLayoutState&
     Vector<GridItemWithSpan> itemsSortedByIncreasingSpan;
     Vector<GridItemWithSpan> itemsCrossingFlexibleTracks;
 
-    if (m_grid.hasGridItems()) {
+    if (m_grid.hasGridItems())
         aggregateGridItemsForIntrinsicSizing(itemsSortedByIncreasingSpan, itemsCrossingFlexibleTracks, gridLayoutState);
-        std::sort(itemsSortedByIncreasingSpan.begin(), itemsSortedByIncreasingSpan.end());
-    }
 
-    auto itemSpan = itemsSortedByIncreasingSpan.mutableSpan();
+    Borrow sortedItems { itemsSortedByIncreasingSpan };
+    std::sort(sortedItems->begin(), sortedItems->end());
+
+    auto itemSpan = sortedItems->mutableSpan();
     while (!itemSpan.empty()) {
         auto upperBound = std::upper_bound(itemSpan.begin(), itemSpan.end(), itemSpan[0]);
         size_t rangeSize = upperBound - itemSpan.begin();
         increaseSizesToAccommodateSpanningItems<TrackSizeComputationVariant::NotCrossingFlexibleTracks>(itemSpan.first(rangeSize), gridLayoutState);
         skip(itemSpan, rangeSize);
     }
-    increaseSizesToAccommodateSpanningItems<TrackSizeComputationVariant::CrossingFlexibleTracks>(itemsCrossingFlexibleTracks.mutableSpan(), gridLayoutState);
+    increaseSizesToAccommodateSpanningItems<TrackSizeComputationVariant::CrossingFlexibleTracks>(borrow(itemsCrossingFlexibleTracks)->mutableSpan(), gridLayoutState);
     handleInfinityGrowthLimit();
 }
 
@@ -2082,7 +2085,7 @@ void GridTrackSizingAlgorithm::resolveIntrinsicTrackSizesGridLanes(RenderGridLay
     computeDefiniteAndIndefiniteItemsForGridLanes(indefiniteSpanSizes, definiteItemSizes, definiteItemSizesSpanFlexTrack, gridLayoutState);
 
     // Update intrinsic tracks with single span items that do not cross flex tracks.
-    auto& allTracks = tracks(m_direction);
+    Borrow allTracks { tracks(m_direction) };
 
     if (auto item = indefiniteSpanSizes.find(1); item != indefiniteSpanSizes.end()) {
         auto& singleTrackSpanSize = item->second;

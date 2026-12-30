@@ -31,6 +31,7 @@
 #include "RenderBoxInlines.h"
 #include "RenderGrid.h"
 #include "RenderStyleConstants.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -143,7 +144,8 @@ void GridBaselineAlignment::updateBaselineAlignmentContext(ItemPosition preferen
     auto groupIndex = context.sharedGroups->sharedGroupIndex(gridItem.writingMode(), preference);
     if (groupIndex >= context.alignments.size())
         context.alignments.grow(groupIndex + 1);
-    auto& alignment = context.alignments[groupIndex];
+    Borrow alignments { context.alignments };
+    auto& alignment = alignments[groupIndex];
     ++alignment.alignmentSubjectCount;
     alignment.maxAscent = std::max(alignment.maxAscent, ascent);
 }
@@ -158,7 +160,8 @@ LayoutUnit GridBaselineAlignment::baselineOffsetForGridItem(ItemPosition prefere
     auto groupIndex = context.sharedGroups->sharedGroupIndex(gridItem.writingMode(), preference);
     if (groupIndex >= context.alignments.size())
         return { };
-    auto& alignment = context.alignments[groupIndex];
+    Borrow alignments { context.alignments };
+    auto& alignment = alignments[groupIndex];
     if (alignment.alignmentSubjectCount < 2)
         return { };
     return alignment.maxAscent - logicalAscentForGridItem(gridItem, alignmentContextType, preference);

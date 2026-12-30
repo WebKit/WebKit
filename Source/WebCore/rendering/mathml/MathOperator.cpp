@@ -33,6 +33,7 @@
 #include "FontInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "UsedStyle.h"
+#include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 
 static const unsigned kRadicalOperator = 0x221A;
@@ -284,7 +285,7 @@ void MathOperator::calculateDisplayStyleLargeOperator(const Style::ComputedStyle
     mathData->getMathVariants(baseGlyph.glyph, true, sizeVariants, assemblyParts);
 
     // We choose the first size variant that is larger than the expected displayOperatorMinHeight and otherwise fallback to the largest variant.
-    for (auto& sizeVariant : sizeVariants) {
+    for (auto& sizeVariant : borrow(sizeVariants)) {
         GlyphData glyphData(sizeVariant, baseGlyph.font.get());
         setSizeVariant(glyphData);
         m_maxPreferredWidth = m_width;
@@ -418,7 +419,7 @@ void MathOperator::calculateStretchyData(const Style::ComputedStyle& style, bool
         Vector<OpenTypeMathData::AssemblyPart> assemblyParts;
         getMathVariantsWithFallback(style, isVertical, sizeVariants, assemblyParts);
         // We verify the size variants.
-        for (auto& sizeVariant : sizeVariants) {
+        for (auto& sizeVariant : borrow(sizeVariants)) {
             GlyphData glyphData(sizeVariant, baseGlyph.font.get());
             if (calculateMaxPreferredWidth)
                 m_maxPreferredWidth = std::max(m_maxPreferredWidth, LayoutUnit(advanceWidthForGlyph(glyphData)));

@@ -76,6 +76,7 @@
 #include "StyleComputedStyle+InitialInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include <math.h>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -357,9 +358,10 @@ static inline void writeSVGTextBox(TextStream& ts, const InlineIterator::SVGText
 
     TextStream::IndentScope indentScope(ts);
 
-    unsigned fragmentsSize = fragments.size();
+    Borrow borrowedFragments { fragments };
+    unsigned fragmentsSize = borrowedFragments->size();
     for (unsigned i = 0; i < fragmentsSize; ++i) {
-        auto& fragment = fragments.at(i);
+        auto& fragment = borrowedFragments->at(i);
         ts << indent;
 
         unsigned startOffset = fragment.characterOffset;

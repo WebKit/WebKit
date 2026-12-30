@@ -53,6 +53,7 @@
 #include "StyleBorderRadius.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include <wtf/Borrow.h>
 
 #if ENABLE(ADAPTIVE_DARK_MODE)
 #include <WebKitAdditions/AXCustomColorModeController.h>
@@ -357,7 +358,7 @@ void OutlinePainter::paintFocusRing(const RenderElement& renderer, const Vector<
                     boxOutlineRect.inflate(LayoutUnit(outlineOffset));
                     rectPath = BorderShapePainter::shapeForOffsetRect(box->usedStyle(), boxRect, boxOutlineRect, RectEdges<LayoutUnit> { }, RectEdges<bool> { true }).pathForOuterShape(deviceScaleFactor);
                 } else
-                    rectPath.addRect(pixelSnappedFocusRingRects[i]);
+                    rectPath.addRect(borrow(pixelSnappedFocusRingRects)[i]);
                 auto combinedPath = path.combinedWith(rectPath, PathBooleanOperation::Union);
                 if (!combinedPath)
                     return { }; // FIXME: This doesn't follow the shape on platforms which can't combine paths.
@@ -408,14 +409,14 @@ void OutlinePainter::collectFocusRingRects(const RenderElement& renderer, Vector
     if (CheckedPtr svgRenderer = dynamicDowncast<RenderSVGModelObject>(renderer)) {
         Vector<LayoutRect> svgRects;
         svgRenderer->addFocusRingRects(svgRects, additionalOffset, paintContainer);
-        for (auto& rect : svgRects)
+        for (auto& rect : borrow(svgRects))
             rects.append({ rect, nullptr });
         return;
     }
     if (CheckedPtr svgRenderer = dynamicDowncast<LegacyRenderSVGModelObject>(renderer)) {
         Vector<LayoutRect> svgRects;
         svgRenderer->addFocusRingRects(svgRects, additionalOffset, paintContainer);
-        for (auto& rect : svgRects)
+        for (auto& rect : borrow(svgRects))
             rects.append({ rect, nullptr });
         return;
     }
@@ -701,14 +702,16 @@ Path OutlinePainter::pathWithShrinkWrappedRects(const Vector<FloatRect>& rects, 
     };
 
     if (rects.size() == 1)
-        return roundedRect(rects.at(0));
+        return roundedRect(borrow(rects)->at(0));
 
     auto [graph, polys] = FloatPointGraph::polygonsForRect(rects);
 
     // Fall back to corner painting with no radius for empty and disjoint rectangles.
     if (!polys.size() || polys.size() > 1)
         return Path();
-    const auto& poly = polys.at(0);
+    Borrow borrowedPolys { polys };
+    const auto& poly = borrowedPolys->at(0);
+    Borrow borrowedPoly { poly };
     // Fast path when poly has one rect only.
     std::optional<FloatRect> rect = rectFromPolygon(poly);
     if (rect)
@@ -741,8 +744,8 @@ Path OutlinePainter::pathWithShrinkWrappedRects(const Vector<FloatRect>& rects, 
             else
                 path.addLineTo(startPoint);
         };
-        const auto& toEdge = poly[i];
-        const auto& fromEdge = (i > 0) ? poly[i - 1] : poly[poly.size() - 1];
+        const auto& toEdge = borrowedPoly[i];
+        const auto& fromEdge = (i > 0) ? borrowedPoly[i - 1] : borrowedPoly[poly.size() - 1];
         FloatSize radius;
         auto corner = cornerTypeForMultiline(fromEdge, toEdge, corners);
         switch (corner) {

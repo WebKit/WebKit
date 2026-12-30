@@ -70,6 +70,7 @@
 #include "TextBoxPainter.h"
 #include "TransformState.h"
 #include "UsedStyleReferenceSize.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #if ASSERT_ENABLED
 #include <wtf/SetForScope.h>
@@ -1068,7 +1069,7 @@ void RenderBoxModelObject::removeOutOfFlowBoxes(const RenderElement* newContaini
         return;
     }
 
-    for (auto& renderer : renderersToRemove)
+    for (auto& renderer : borrow(renderersToRemove))
         removeOutOfFlowBox(renderer);
 }
 

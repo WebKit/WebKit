@@ -112,6 +112,7 @@
 #include "Styleable.h"
 #include "TiledBacking.h"
 #include "ViewTransition.h"
+#include <wtf/Borrow.h>
 #include <wtf/SystemTracing.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -3191,18 +3192,18 @@ void RenderLayerBacking::connectClippingStackLayers(LayerAncestorClippingStack& 
             protect(entry.clippingLayer)->setChildren({ Ref { *entry.scrollingLayer } });
     };
 
-    auto& clippingEntryStack = clippingStack.stack();
-    for (unsigned i = 0; i < clippingEntryStack.size() - 1; ++i) {
-        auto& entry = clippingEntryStack.at(i);
+    Borrow clippingEntryStack { clippingStack.stack() };
+    for (unsigned i = 0; i < clippingEntryStack->size() - 1; ++i) {
+        auto& entry = clippingEntryStack->at(i);
         connectEntryLayers(entry);
 
         RefPtr entryParentForSublayers = entry.parentForSublayers();
-        RefPtr childLayer = clippingEntryStack.at(i + 1).childForSuperlayers();
+        RefPtr childLayer = clippingEntryStack->at(i + 1).childForSuperlayers();
         entryParentForSublayers->setChildren({ Ref { *childLayer } });
     }
 
-    connectEntryLayers(clippingEntryStack.last());
-    protect(clippingEntryStack.last().parentForSublayers())->removeAllChildren();
+    connectEntryLayers(clippingEntryStack->last());
+    protect(clippingEntryStack->last().parentForSublayers())->removeAllChildren();
 }
 
 void RenderLayerBacking::updateClippingStackLayerGeometry(LayerAncestorClippingStack& clippingStack, const RenderLayer* compositedAncestor, LayoutRect& parentGraphicsLayerRect)
@@ -5921,7 +5922,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
             return nonInterpolatingProperties.containsAll(acceleratedEffect->animatedProperties());
         });
         effectTimelines.clear();
-        for (auto& acceleratedEffect : acceleratedEffects)
+        for (auto& acceleratedEffect : borrow(acceleratedEffects))
             effectTimelines.add(Ref { *acceleratedEffect->timeline() });
     }
 
@@ -5939,12 +5940,12 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
     // so we must ensure we reset it in the base values so that we don't attempt to encode
     // an unsupported filter operation.
     if (!hasEffectAffectingFilter || disallowedAcceleratedProperties.contains(AcceleratedEffectProperty::Filter)) {
-        for (auto& effect : acceleratedEffects)
+        for (auto& effect : borrow(acceleratedEffects))
             effect->clearProperty(AcceleratedEffectProperty::Filter);
         baseValues.filter = { };
     }
     if (!hasEffectAffectingBackdropFilter || disallowedAcceleratedProperties.contains(AcceleratedEffectProperty::BackdropFilter)) {
-        for (auto& effect : acceleratedEffects)
+        for (auto& effect : borrow(acceleratedEffects))
             effect->clearProperty(AcceleratedEffectProperty::BackdropFilter);
         baseValues.backdropFilter = { };
     }
@@ -5958,7 +5959,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
     // we must make such effects forward-filling. It is important however not to do so for effects that will
     // be used as input for other effects further up the stack.
     OptionSet<AcceleratedEffectProperty> composedAcceleratedProperties;
-    for (auto& effect : acceleratedEffects | std::views::reverse) {
+    for (auto& effect : borrow(acceleratedEffects).get() | std::views::reverse) {
         // Nothing to do if the effect is not associated with a monotonic timeline.
         if (!effect->timeline()->isMonotonic())
             continue;
@@ -5975,7 +5976,7 @@ void RenderLayerBacking::updateAcceleratedEffectsAndBaseValues(HashSet<Ref<Accel
     }
 
     IntOutsets filterAnimationOutsetsFromAcceleratedEffects;
-    for (auto& [acceleratedEffect, effect] : filterEffects) {
+    for (auto& [acceleratedEffect, effect] : borrow(filterEffects)) {
         if (!acceleratedEffect->animatedProperties().contains(AcceleratedEffectProperty::Filter))
             continue;
         if (acceleratedEffects.containsIf([&](auto& remainingEffect) { return remainingEffect.ptr() == acceleratedEffect.ptr(); }))

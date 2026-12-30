@@ -31,6 +31,7 @@
 #include "RenderBlock.h"
 #include "RenderElementInlines.h"
 #include "RenderObjectInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 
 namespace WebCore {
@@ -139,14 +140,14 @@ SubtreeScrollbarChangesHandler::~SubtreeScrollbarChangesHandler()
 #endif
 
     if (!isSubtreeRootHandlingScrollbarChanges) {
-        for (auto& rendererScrollbarChange : descendantsWithScrollbarChange)
+        for (auto& rendererScrollbarChange : borrow(descendantsWithScrollbarChange))
             RenderBlock::relayoutRenderBlockForScrollbarChange(rendererScrollbarChange.renderer.get());
         descendantsWithScrollbarChange.clear();
         return;
     }
 
     CheckedRef subtreeRoot = subtreeScrollbarChangesState->subtreeRoot;
-    for (auto& rendererScrollbarChange : descendantsWithScrollbarChange) {
+    for (auto& rendererScrollbarChange : borrow(descendantsWithScrollbarChange)) {
         CheckedRef renderer = rendererScrollbarChange.renderer;
         ASSERT(renderer->isDescendantOf(subtreeRoot.ptr()));
         if (rendererScrollbarChange.sizesAffectedFromScrollbarChanges.contains(LogicalBoxAxis::Block)) {

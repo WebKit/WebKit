@@ -88,6 +88,7 @@
 #include "StyleDocumentScope.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
+#include <wtf/Borrow.h>
 #include <wtf/HexNumber.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/SetForScope.h>
@@ -2841,7 +2842,7 @@ LayoutSize RenderBlock::naturalSizeWithDefaultObjectSizeFallback() const
 void RenderBlock::updateInFlowDescendantTransformsAfterLayout()
 {
     auto boxes = protect(view().frameView().layoutContext())->takeBoxesNeedingTransformUpdateAfterContainerLayout(*this);
-    for (auto& box : boxes) {
+    for (auto& box : borrow(boxes)) {
         if (box && box->hasLayer() && !box->isOutOfFlowPositioned())
             protect(box->layer())->updateTransform();
     }

@@ -55,6 +55,7 @@
 #include "StyleComputedStyle+InitialInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "WritingMode.h"
+#include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -193,6 +194,7 @@ RenderFlexibleBox::FlexItemBorderBoxRects RenderFlexibleBox::flexItemBorderBoxRe
 
 void RenderFlexibleBox::repaintFlexItemsDuringLayoutIfMoved(const FlexItemBorderBoxRects& oldFlexItemRects)
 {
+    Borrow borrowedOldFlexItemRects { oldFlexItemRects };
     size_t index = 0;
     for (CheckedRef flexItem : childrenOfType<RenderBox>(*this)) {
         if (flexItem->isOutOfFlowPositioned() || flexItem->isExcludedFromNormalLayout())
@@ -202,7 +204,7 @@ void RenderFlexibleBox::repaintFlexItemsDuringLayoutIfMoved(const FlexItemBorder
         // descendants. An exception is if we need a layout. In this case, we know we're going to
         // repaint ourselves (and the child) anyway.
         if (!selfNeedsLayout() && flexItem->checkForRepaintDuringLayout())
-            flexItem->repaintDuringLayoutIfMoved(oldFlexItemRects[index]);
+            flexItem->repaintDuringLayoutIfMoved(borrowedOldFlexItemRects[index]);
         ++index;
     }
     ASSERT(index == oldFlexItemRects.size());

@@ -31,6 +31,7 @@
 #include "SVGElementTypeHelpers.h"
 #include "SVGResourceElementClient.h"
 #include "SVGVisitedElementTracking.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -111,7 +112,7 @@ void RenderSVGResourceContainer::registerResource()
 
     bool needsRepaintAllClients = false;
     auto elements = copyToVectorOf<Ref<SVGElement>>(treeScope->removePendingSVGResource(m_id));
-    for (auto& element : elements) {
+    for (auto& element : borrow(elements)) {
         ASSERT(element->hasPendingResources());
         if (CheckedPtr clientRenderer = element->renderer()) {
             Ref svgElement = this->element();

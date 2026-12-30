@@ -30,6 +30,7 @@
 #include "RenderLayerCompositor.h"
 #include "ScrollingConstraints.h"
 #include "ScrollingCoordinator.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -67,7 +68,7 @@ bool LayerAncestorClippingStack::hasAnyScrollingLayers() const
 
 void LayerAncestorClippingStack::clear(RenderLayerCompositor& compositor)
 {
-    for (auto& entry : m_stack) {
+    for (auto& entry : borrow(m_stack)) {
         if (entry.overflowScrollProxyNodeID) {
             compositor.unparentChildrenAndDestroyScrollingNode(*entry.overflowScrollProxyNodeID);
             entry.overflowScrollProxyNodeID = std::nullopt;
@@ -80,7 +81,7 @@ void LayerAncestorClippingStack::clear(RenderLayerCompositor& compositor)
 
 void LayerAncestorClippingStack::detachFromScrollingCoordinator(RenderLayerCompositor& compositor)
 {
-    for (auto& entry : m_stack) {
+    for (auto& entry : borrow(m_stack)) {
         if (entry.overflowScrollProxyNodeID) {
             compositor.unparentChildrenAndDestroyScrollingNode(*entry.overflowScrollProxyNodeID);
             entry.overflowScrollProxyNodeID = std::nullopt;
@@ -100,7 +101,7 @@ GraphicsLayer* LayerAncestorClippingStack::lastLayer() const
 
 void LayerAncestorClippingStack::updateScrollingNodeLayers(ScrollingCoordinator& scrollingCoordinator)
 {
-    for (const auto& entry : m_stack) {
+    for (const auto& entry : borrow(m_stack)) {
         if (!entry.clipData.isOverflowScroll || !entry.overflowScrollProxyNodeID)
             continue;
 
@@ -112,10 +113,11 @@ bool LayerAncestorClippingStack::updateWithClipData(RenderLayerCompositor& compo
 {
     bool stackChanged = false;
 
-    auto clipEntryCount = clipDataStack.size();
+    Borrow borrowedClipDataStack { clipDataStack };
+    auto clipEntryCount = borrowedClipDataStack->size();
     auto stackEntryCount = m_stack.size();
     for (size_t i = 0; i < clipEntryCount; ++i) {
-        auto& clipDataEntry = clipDataStack[i];
+        auto& clipDataEntry = borrowedClipDataStack[i];
         
         if (i >= stackEntryCount) {
             m_stack.append({ WTF::move(clipDataEntry), { }, nullptr, nullptr, nullptr });
@@ -123,7 +125,8 @@ bool LayerAncestorClippingStack::updateWithClipData(RenderLayerCompositor& compo
             continue;
         }
         
-        auto& existingEntry = m_stack[i];
+        Borrow stack { m_stack };
+        auto& existingEntry = stack[i];
         
         if (existingEntry.clipData != clipDataEntry)
             stackChanged = true;
@@ -139,7 +142,8 @@ bool LayerAncestorClippingStack::updateWithClipData(RenderLayerCompositor& compo
     
     if (stackEntryCount > clipEntryCount) {
         for (auto i = clipEntryCount; i < stackEntryCount; ++i) {
-            auto& entry = m_stack[i];
+            Borrow stack { m_stack };
+            auto& entry = stack[i];
             if (entry.overflowScrollProxyNodeID)
                 compositor.unparentChildrenAndDestroyScrollingNode(*entry.overflowScrollProxyNodeID);
             GraphicsLayer::unparentAndClear(entry.clippingLayer);

@@ -41,6 +41,7 @@
 #include "TextBoxSelectableRange.h"
 #include <algorithm>
 #include <ranges>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -48,6 +49,8 @@ Vector<MarkedText> MarkedText::subdivide(const Vector<MarkedText>& markedTexts, 
 {
     if (markedTexts.isEmpty())
         return { };
+
+    Borrow borrowedMarkedTexts { markedTexts };
 
     struct Offset {
         enum Kind { Begin, End };
@@ -88,7 +91,7 @@ Vector<MarkedText> MarkedText::subdivide(const Vector<MarkedText>& markedTexts, 
                         frontmost = j;
                 }
                 if (frontmost) {
-                    auto& frontmostMarkedText = markedTexts[offsets[*frontmost].markedTextIndex];
+                    auto& frontmostMarkedText = borrowedMarkedTexts[offsets[*frontmost].markedTextIndex];
                     result.append({ offsetSoFar, offsets[i].value, frontmostMarkedText.type, frontmostMarkedText.marker.get(), frontmostMarkedText.highlightName });
                 }
             } else {
@@ -96,7 +99,7 @@ Vector<MarkedText> MarkedText::subdivide(const Vector<MarkedText>& markedTexts, 
                 for (unsigned j = 0; j < i; ++j) {
                     auto index = offsets[j].markedTextIndex;
                     if (!processedMarkedTexts[index]) {
-                        auto& markedText = markedTexts[index];
+                        auto& markedText = borrowedMarkedTexts[index];
                         result.append({ offsetSoFar, offsets[i].value, markedText.type, markedText.marker.get(), markedText.highlightName, markedText.priority });
                     }
                 }
@@ -232,7 +235,7 @@ Vector<MarkedText> MarkedText::collectForDocumentMarkers(const RenderText& rende
 
     // Give any document markers that touch this run a chance to draw before the text has been drawn.
     // Note end() points at the last char, not one past it like endOffset and ranges do.
-    for (auto& marker : markers) {
+    for (auto& marker : borrow(markers)) {
         // Collect either the background markers or the foreground markers, but not both
         switch (marker->type()) {
         case DocumentMarkerType::Grammar:
@@ -378,7 +381,7 @@ Vector<MarkedText> MarkedText::collectForDictationStreamingOpacity(const RenderT
         return { };
 
     Vector<MarkedText> result(ReserveCapacityTag { }, markers.size());
-    for (auto& marker : markers) {
+    for (auto& marker : borrow(markers)) {
         auto [clampedStart, clampedEnd] = selectableRange.clamp(marker->startOffset(), marker->endOffset());
         if (clampedStart < clampedEnd)
             result.append({ clampedStart, clampedEnd, MarkedText::Type::DictationStreamingOpacity, marker.get() });

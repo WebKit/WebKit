@@ -57,6 +57,7 @@
 #include "StyleSizing.h"
 #include "TableHitTester.h"
 #include "TablePainter.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -404,7 +405,7 @@ void RenderTable::layoutCaptions(BottomCaptionLayoutPhase bottomCaptionLayoutPha
     if (m_captions.isEmpty())
         return;
     // FIXME: Collapse caption margin.
-    for (auto& caption : m_captions) {
+    for (auto& caption : borrow(m_captions)) {
         if ((bottomCaptionLayoutPhase == BottomCaptionLayoutPhase::Yes && caption->style().captionSide() != CaptionSide::Bottom)
             || (bottomCaptionLayoutPhase == BottomCaptionLayoutPhase::No && caption->style().captionSide() == CaptionSide::Bottom))
             continue;
@@ -450,7 +451,7 @@ void RenderTable::distributeExtraLogicalHeight(LayoutUnit extraLogicalHeight)
                 remainingHeight -= extraHeightForSection;
             }
 
-            protect(tbodySections[sectionIndex])->distributeExtraLogicalHeightToRows(extraHeightForSection);
+            protect(borrow(tbodySections)[sectionIndex])->distributeExtraLogicalHeightToRows(extraHeightForSection);
         }
         return;
     }
@@ -462,7 +463,7 @@ void RenderTable::distributeExtraLogicalHeight(LayoutUnit extraLogicalHeight)
 
 void RenderTable::simplifiedNormalFlowLayout()
 {
-    for (auto& caption : m_captions)
+    for (auto& caption : borrow(m_captions))
         protect(caption.get())->layoutIfNeeded();
     for (CheckedPtr section = topSection(); section; section = sectionBelow(section)) {
         section->layoutIfNeeded();
@@ -475,7 +476,7 @@ void RenderTable::simplifiedNormalFlowLayout()
 LayoutUnit RenderTable::sumCaptionsLogicalHeight() const
 {
     LayoutUnit height;
-    for (auto& caption : m_captions)
+    for (auto& caption : borrow(m_captions))
         height += captionLogicalHeight(*protect(caption.get()), writingMode());
     return height;
 }
@@ -510,7 +511,7 @@ void RenderTable::layout()
         LayoutUnit oldLogicalHeight = logicalHeight();
         updateLogicalWidth();
         if (logicalWidth() != oldLogicalWidth) {
-            for (auto& caption : m_captions)
+            for (auto& caption : borrow(m_captions))
                 protect(caption.get())->setNeedsLayout(MarkingBehavior::OnlyThis);
         }
         resetLogicalHeightBeforeLayoutIfNeeded();
@@ -523,7 +524,7 @@ void RenderTable::layout()
 
         LayoutUnit totalSectionLogicalHeight;
         LayoutUnit oldTableLogicalTop;
-        for (auto& caption : m_captions) {
+        for (auto& caption : borrow(m_captions)) {
             if (caption->style().captionSide() == CaptionSide::Bottom)
                 continue;
             oldTableLogicalTop += captionLogicalHeight(*protect(caption.get()), writingMode());
@@ -790,7 +791,7 @@ void RenderTable::addOverflowFromInFlowChildren(OptionSet<ComputeOverflowOptions
     }
 
     // Add overflow from our caption.
-    for (auto& caption : m_captions) {
+    for (auto& caption : borrow(m_captions)) {
         if (caption)
             addOverflowFromContainedBox(*protect(caption.get()));
     }
@@ -822,7 +823,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderTable::computeIntrinsicKeywordLogicalWid
 LayoutUnit RenderTable::usedMinLogicalWidth(LayoutUnit availableLogicalWidth) const
 {
     auto usedMinLogicalWidth = computeIntrinsicLogicalWidths().first + bordersPaddingAndSpacingInRowDirection();
-    for (auto& caption : m_captions) {
+    for (auto& caption : borrow(m_captions)) {
         CheckedPtr protectedCaption = caption.get();
         usedMinLogicalWidth = std::max(usedMinLogicalWidth, protectedCaption->minContentLogicalWidthContribution() + marginIntrinsicLogicalWidthForChild(*protectedCaption));
     }
@@ -872,7 +873,7 @@ std::pair<LayoutUnit, LayoutUnit> RenderTable::computeIntrinsicLogicalWidthContr
         maxContentLogicalWidth = minContentLogicalWidth;
     }
 
-    for (auto& caption : m_captions) {
+    for (auto& caption : borrow(m_captions)) {
         CheckedPtr protectedCaption = caption.get();
         LayoutUnit captionMinWidth = protectedCaption->minContentLogicalWidthContribution();
         captionMinWidth += marginIntrinsicLogicalWidthForChild(*protectedCaption);

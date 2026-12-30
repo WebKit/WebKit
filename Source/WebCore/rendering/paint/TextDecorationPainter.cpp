@@ -39,6 +39,7 @@
 #include "StyleTextDecorationLine.h"
 #include "TextBoxPainter.h"
 #include "TextRun.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 namespace Paint {
@@ -217,7 +218,7 @@ void TextDecorationPainter::paintBackgroundDecorations(const Style::ComputedStyl
                         auto dilationAmount = std::min(underlineBoundingBox.height(), style.metricsOfPrimaryFont().height() / 5);
                         auto boundaries = differenceWithDilation({ 0, paintRect.width() }, WTF::move(intersections), dilationAmount);
                         // We don't use underlineBoundingBox here because drawLinesForText() will run computeUnderlineBoundsForText() internally.
-                        m_context.drawLinesForText(paintRect.location(), paintRect.height(), boundaries.span(), m_isPrinting, underlineStyle == TextDecorationStyle::Double, strokeStyle);
+                        m_context.drawLinesForText(paintRect.location(), paintRect.height(), borrow(boundaries)->span(), m_isPrinting, underlineStyle == TextDecorationStyle::Double, strokeStyle);
                     } else
                     m_context.drawLineForText(paintRect, m_isPrinting, underlineStyle == TextDecorationStyle::Double, strokeStyle);
                 }

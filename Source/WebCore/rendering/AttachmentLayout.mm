@@ -38,6 +38,7 @@
 #import "RenderTheme.h"
 #import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cf/CoreTextSPI.h>
+#import <wtf/Borrow.h>
 #import <wtf/cocoa/TypeCastsCocoa.h>
 
 namespace WebCore {
@@ -318,7 +319,7 @@ void AttachmentLayout::buildWrappedLines(String& text, CTFontRef font, NSDiction
         return;
     
     origins.resize(lineCount);
-    CTFrameGetLineOrigins(textFrame.get(), CFRangeMake(0, 0), origins.mutableSpan().data());
+    CTFrameGetLineOrigins(textFrame.get(), CFRangeMake(0, 0), borrow(origins)->mutableSpan().data());
     // Lay out and record the first (maximumLineCount - 1) lines.
     CFIndex lineIndex = 0;
     auto nonTruncatedLineCount = std::min<CFIndex>(maximumLineCount - 1, lineCount);

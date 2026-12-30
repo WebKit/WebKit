@@ -60,6 +60,7 @@
 #include "StyleListStyleType.h"
 #include "TextUtil.h"
 #include "UnicodeBidi.h"
+#include <wtf/Borrow.h>
 #include <wtf/ScopedLambda.h>
 #include <wtf/StackStats.h>
 #include <wtf/StdLibExtras.h>
@@ -848,7 +849,7 @@ RenderListItem::FirstFormattedLineCandidate RenderListItem::firstFormattedLineRo
 Vector<CheckedPtr<RenderListItem>> RenderListItem::listItemsWithOutsideMarkerFor(const RenderBlockFlow& inlineRoot, const Vector<SingleThreadWeakPtr<RenderListItem>>& listItemsWithOutsideMarker)
 {
     auto listItems = Vector<CheckedPtr<RenderListItem>> { };
-    for (auto& listItem : listItemsWithOutsideMarker) {
+    for (auto& listItem : borrow(listItemsWithOutsideMarker)) {
         CheckedPtr marker = listItem ? listItem->outsideMarker() : nullptr;
         if (!marker) {
             ASSERT_NOT_REACHED();

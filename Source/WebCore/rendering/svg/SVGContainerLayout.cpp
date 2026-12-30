@@ -41,6 +41,7 @@
 #include "RenderSVGText.h"
 #include "RenderSVGViewportContainer.h"
 #include "SVGRenderSupport.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -149,7 +150,7 @@ void SVGContainerLayout::positionChildrenRelativeToContainer()
     // Arrange layout location for all child renderers relative to the container layout location.
     CheckedRef container = m_container.get();
     auto parentLayoutLocation = containerLayoutLocation(container);
-    for (auto& childReference : m_positionedChildren) {
+    for (auto& childReference : borrow(m_positionedChildren)) {
         CheckedRef child = childReference.get();
         verifyPositionedChildRendererExpectation(child);
 

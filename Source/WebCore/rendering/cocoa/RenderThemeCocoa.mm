@@ -78,6 +78,7 @@
 #import <pal/spi/cf/CoreTextSPI.h>
 #import <pal/spi/cocoa/FeatureFlagsSPI.h>
 #import <pal/system/ios/UserInterfaceIdiom.h>
+#import <wtf/Borrow.h>
 #import <wtf/Language.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 
@@ -1369,7 +1370,7 @@ void RenderThemeCocoa::paintAttachmentText(GraphicsContext& context, AttachmentL
 {
     DrawGlyphsRecorder recorder(context, 1, DrawGlyphsRecorder::DeriveFontFromContext::Yes);
 
-    for (const auto& line : layout->lines)
+    for (const auto& line : borrow(layout->lines))
         recorder.drawNativeText(line.font.get(), CTFontGetSize(line.font.get()), line.line.get(), line.rect);
 }
 

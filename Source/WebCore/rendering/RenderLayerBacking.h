@@ -34,6 +34,7 @@
 #include <WebCore/RenderLayer.h>
 #include <WebCore/RenderLayerCompositor.h>
 #include <WebCore/ScrollingCoordinator.h>
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/Platform.h>
 #include <wtf/Range.h>
@@ -404,7 +405,7 @@ private:
     void clearSVGSegmentLayers();
     template<typename Function> void forEachSVGSegmentLayer(NOESCAPE const Function& function) const
     {
-        for (auto& segment : m_svgPaintOrderSegments) {
+        for (auto& segment : borrow(m_svgPaintOrderSegments)) {
             if (RefPtr graphicsLayer = segment.graphicsLayer)
                 function(*graphicsLayer);
         }

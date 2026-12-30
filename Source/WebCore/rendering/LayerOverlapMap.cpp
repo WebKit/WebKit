@@ -28,6 +28,7 @@
 #include "Logging.h"
 #include "RenderLayer.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/TextStream.h>
 
@@ -42,7 +43,8 @@ struct RectList {
     bool isAlreadyCovered(const LayoutRect& rect) const
     {
         size_t recentCount = std::min(recentRectsToTestForContainment, rects.size());
-        auto recentRects = rects | std::views::reverse | std::views::take(recentCount);
+        Borrow borrowedRects { rects };
+        auto recentRects = borrowedRects.get() | std::views::reverse | std::views::take(recentCount);
         return std::ranges::any_of(recentRects, [&](auto& existingRect) { return existingRect.contains(rect); });
     }
 
@@ -65,7 +67,7 @@ struct RectList {
 
     void append(const RectList& rectList)
     {
-        for (auto& rect : rectList.rects)
+        for (auto& rect : borrow(rectList.rects))
             append(rect);
     }
 
@@ -197,7 +199,7 @@ NODELETE bool OverlapMapContainer::isEmpty() const
     return m_rootScope.rectList.rects.isEmpty() && m_rootScope.children.isEmpty();
 }
 
-void OverlapMapContainer::add(const RenderLayer&, const LayoutRect& bounds, const LayerOverlapMap::LayerAndBoundsVector& enclosingClippingLayers)
+ALWAYS_INLINE void OverlapMapContainer::add(const RenderLayer&, const LayoutRect& bounds, const LayerOverlapMap::LayerAndBoundsVector& enclosingClippingLayers)
 {
     auto* layerScope = ensureClippingScopeForLayers(enclosingClippingLayers);
     layerScope->appendRect(bounds);
@@ -228,7 +230,7 @@ void OverlapMapContainer::mergeClippingScopesRecursive(const ClippingScope& sour
     ASSERT(&sourceScope.layer.get() == &destScope.layer.get());
     destScope.rectList.append(sourceScope.rectList);
 
-    for (auto& sourceChildScope : sourceScope.children) {
+    for (auto& sourceChildScope : borrow(sourceScope.children)) {
         ClippingScope* destChild = destScope.childWithLayer(sourceChildScope.layer.get());
         if (destChild)
             mergeClippingScopesRecursive(sourceChildScope, *destChild);
@@ -250,8 +252,9 @@ OverlapMapContainer::ClippingScope* OverlapMapContainer::ensureClippingScopeForL
     ASSERT(enclosingClippingLayers[0].layer->isRenderViewLayer());
 
     auto* currScope = &m_rootScope;
-    for (unsigned i = 1; i < enclosingClippingLayers.size(); ++i) {
-        auto& scopeLayerAndBounds = enclosingClippingLayers[i];
+    Borrow borrowedEnclosingClippingLayers { enclosingClippingLayers };
+    for (unsigned i = 1; i < borrowedEnclosingClippingLayers->size(); ++i) {
+        auto& scopeLayerAndBounds = borrowedEnclosingClippingLayers[i];
         auto* childScope = currScope->childWithLayer(scopeLayerAndBounds.layer.get());
         if (!childScope)
             childScope = currScope->addChildWithLayerAndBounds(scopeLayerAndBounds);
@@ -262,7 +265,7 @@ OverlapMapContainer::ClippingScope* OverlapMapContainer::ensureClippingScopeForL
     return const_cast<ClippingScope*>(currScope);
 }
 
-bool OverlapMapContainer::isCoveredByRecentRects(const LayoutRect& bounds, const LayerOverlapMap::LayerAndBoundsVector& enclosingClippingLayers) const
+ALWAYS_INLINE bool OverlapMapContainer::isCoveredByRecentRects(const LayoutRect& bounds, const LayerOverlapMap::LayerAndBoundsVector& enclosingClippingLayers) const
 {
     auto* clippingScope = findClippingScopeForLayers(enclosingClippingLayers);
     if (!clippingScope)
@@ -292,7 +295,7 @@ NODELETE OverlapMapContainer::ClippingScope* OverlapMapContainer::findClippingSc
 void OverlapMapContainer::recursiveOutputToStream(TextStream& ts, const ClippingScope& scope, unsigned depth) const
 {
     ts << '\n' << indent << TextStream::Repeat { 2 * depth, ' ' } << " scope for layer "_s << &scope.layer.get() << " rects "_s << scope.rectList;
-    for (auto& childScope : scope.children)
+    for (auto& childScope : borrow(scope.children))
         recursiveOutputToStream(ts, childScope, depth + 1);
 }
 
@@ -302,7 +305,7 @@ String OverlapMapContainer::dump(unsigned indent) const
     multilineStream.increaseIndent(indent);
     multilineStream << "overlap container - root layer " <<  &m_rootScope.layer.get() << " scope layer " << &m_scopeLayer.get() << " rects " << m_rootScope.rectList;
 
-    for (auto& childScope : m_rootScope.children)
+    for (auto& childScope : borrow(m_rootScope.children))
         recursiveOutputToStream(multilineStream, childScope, 1);
 
     return multilineStream.release();
@@ -325,11 +328,11 @@ bool LayerOverlapMap::isCoveredByRecentRects(const LayoutRect& bounds, const Lay
     if (m_overlapStack.size() < 2)
         return false;
 
-    if (!m_overlapStack[m_overlapStack.size() - 2]->isCoveredByRecentRects(bounds, enclosingClippingLayers))
+    if (!borrow(m_overlapStack)[m_overlapStack.size() - 2]->isCoveredByRecentRects(bounds, enclosingClippingLayers))
         return false;
 
     if (m_speculativeOverlapStack.size() >= 2
-        && !m_speculativeOverlapStack[m_speculativeOverlapStack.size() - 2]->isCoveredByRecentRects(bounds, enclosingClippingLayers))
+        && !borrow(m_speculativeOverlapStack)[m_speculativeOverlapStack.size() - 2]->isCoveredByRecentRects(bounds, enclosingClippingLayers))
         return false;
 
     return true;
@@ -341,11 +344,12 @@ void LayerOverlapMap::add(const RenderLayer& layer, const LayoutRect& bounds, co
     // contribute to overlap as soon as their composited ancestor has been
     // recursively processed and popped off the stack.
     ASSERT(m_overlapStack.size() >= 2);
-    auto& container = m_overlapStack[m_overlapStack.size() - 2];
+    Borrow overlapStack { m_overlapStack };
+    auto& container = overlapStack[overlapStack->size() - 2];
     container->add(layer, bounds, enclosingClippingLayers);
     if (m_speculativeOverlapStack.size()) {
         ASSERT(m_speculativeOverlapStack.size() >= 2);
-        m_speculativeOverlapStack[m_speculativeOverlapStack.size() - 2]->add(layer, bounds, enclosingClippingLayers);
+        borrow(m_speculativeOverlapStack)[m_speculativeOverlapStack.size() - 2]->add(layer, bounds, enclosingClippingLayers);
     }
 
     LOG_WITH_STREAM(CompositingOverlap, stream << "layer " << &layer << " contributes to overlap in the scope of layer " << &container->scopeLayer() << ", added to map " << *this);
@@ -374,8 +378,8 @@ void LayerOverlapMap::pushCompositingContainer(const RenderLayer& layer)
 void LayerOverlapMap::popCompositingContainer(const RenderLayer& layer)
 {
     ASSERT_UNUSED(layer, &m_overlapStack.last()->scopeLayer() == &layer);
-    m_overlapStack[m_overlapStack.size() - 2]->append(WTF::move(m_overlapStack.last()));
-    m_overlapStack.removeLast();
+    auto container = m_overlapStack.takeLast();
+    borrow(m_overlapStack)->last()->append(WTF::move(container));
 }
 
 void LayerOverlapMap::pushSpeculativeCompositingContainer(const RenderLayer& layer)
@@ -388,7 +392,7 @@ void LayerOverlapMap::pushSpeculativeCompositingContainer(const RenderLayer& lay
     // a real compositing container on the outer, since otherwise we'd have to start
     // tracking four possible outcomes.
     confirmSpeculativeCompositingContainer();
-    for (auto& container : m_overlapStack)
+    for (auto& container : borrow(m_overlapStack))
         m_speculativeOverlapStack.append(makeUnique<OverlapMapContainer>(*container));
     m_speculativeOverlapStack.append(makeUnique<OverlapMapContainer>(m_rootLayer.get(), layer));
 }

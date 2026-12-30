@@ -31,6 +31,7 @@
 #include "SVGGraphicsElement.h"
 #include "SVGRenderingContext.h"
 #include "SVGResourcesCache.h"
+#include <wtf/Borrow.h>
 #include <wtf/InlineWeakPtr.h>
 #include <wtf/SetForScope.h>
 #include <wtf/StackStats.h>
@@ -222,7 +223,7 @@ void LegacyRenderSVGResourceContainer::registerResource()
     treeScope->addSVGResource(m_id, *this);
 
     // Update cached resources of pending clients.
-    for (auto& client : elements) {
+    for (auto& client : borrow(elements)) {
         ASSERT(client->hasPendingResources());
         treeScope->clearHasPendingSVGResourcesIfPossible(client);
         CheckedPtr renderer = client->renderer();

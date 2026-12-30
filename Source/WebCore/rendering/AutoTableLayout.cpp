@@ -34,6 +34,7 @@
 #include "RenderView.h"
 #include "StylePreferredSize.h"
 #include "StylePrimitiveNumericTypes+EvaluationMinimum.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -52,7 +53,8 @@ bool AutoTableLayout::isColumnCollapsed(unsigned effCol) const
 
 void AutoTableLayout::recalcColumn(unsigned effCol)
 {
-    Layout& columnLayout = m_layoutStruct[effCol];
+    Borrow layoutStruct { m_layoutStruct };
+    Layout& columnLayout = layoutStruct[effCol];
 
     // Check if this column is collapsed.
     if (isColumnCollapsed(effCol)) {
@@ -337,7 +339,8 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
 {
     float maxLogicalWidth = 0;
 
-    size_t nEffCols = m_layoutStruct.size();
+    Borrow layoutStruct { m_layoutStruct };
+    size_t nEffCols = layoutStruct->size();
     float spacingInRowDirection = m_table->hBorderSpacing();
 
     for (size_t i = 0; i < nEffCols; ++i) {
@@ -370,7 +373,7 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
         bool spanHasEmptyCellsOnly = true;
         float fixedWidth = 0;
         while (lastCol < nEffCols && span > 0) {
-            auto& columnLayout = m_layoutStruct[lastCol];
+            auto& columnLayout = layoutStruct[lastCol];
 
             auto fallbackCase = [&] {
                 // If the column is a percentage width, do not let the spanning cell overwrite the
@@ -733,11 +736,12 @@ void AutoTableLayout::layout()
             // All columns in this table are (non-empty)zero length with 'width: auto'.
             equalWidthForZeroLengthColumns = available / numberOfNonEmptyAuto;
         }
+        Borrow layoutStruct { m_layoutStruct };
         for (size_t i = 0; i < nEffCols; ++i) {
             if (isColumnCollapsed(i))
                 continue;
 
-            auto& column = m_layoutStruct[i];
+            auto& column = layoutStruct[i];
             if (!column.effectiveLogicalWidth.isAuto() || column.emptyCellsOnly)
                 continue;
             auto columnWidthCandidate = equalWidthForZeroLengthColumns ? *equalWidthForZeroLengthColumns : available * column.effectiveMaxLogicalWidth / *totalAuto;
@@ -817,11 +821,12 @@ void AutoTableLayout::layout()
     if (available > 0 && numAutoEmptyCellsOnly && nEffCols == numAutoEmptyCellsOnly) {
         // All columns in this table are empty with 'width: auto'.
         auto equalWidthForColumns = available / numAutoEmptyCellsOnly;
+        Borrow layoutStruct { m_layoutStruct };
         for (size_t i = 0; i < nEffCols; ++i) {
             if (isColumnCollapsed(i))
                 continue;
 
-            auto& column = m_layoutStruct[i];
+            auto& column = layoutStruct[i];
             column.computedLogicalWidth = equalWidthForColumns;
             available -= column.computedLogicalWidth;
         }
