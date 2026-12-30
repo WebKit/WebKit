@@ -47,9 +47,6 @@ namespace WebCore::CSS {
 //    <leader()>
 //    <target>
 
-// MISSING from <alt-content>:
-//   <counter>
-
 struct ContentText {
     String text;
 
@@ -130,8 +127,8 @@ struct Content {
     using Glyph = ContentGlyph;
     using VisibleContentListItem = Variant<Text, Image, CounterFunction, CountersFunction, Quote, Glyph>;
     using VisibleContentList = SpaceSeparatedVector<VisibleContentListItem>;
-    // Alt text is [ <string> | <counter> | <attr()> ]+. attr() is resolved by substitution and <counter> is not supported yet.
-    using AltContentListItem = Variant<Text>;
+    // Alt text is [ <string> | <counter> | <attr()> ]+. attr() is resolved by substitution.
+    using AltContentListItem = Variant<Text, CounterFunction, CountersFunction>;
     using AltContentList = SpaceSeparatedVector<AltContentListItem>;
 
     struct Data {

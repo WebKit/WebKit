@@ -13,7 +13,7 @@ label
 label
 
 
-FAIL button with alt counter on ::before assert_equals: <button data-expectedlabel="228 label" data-testname="button with alt counter on ::before" class="ex alt-counter">label</button> expected "228 label" but got "label"
-FAIL heading with alt counter on ::before assert_equals: <h3 data-expectedlabel="228 label" data-testname="heading with alt counter on ::before" class="ex alt-counter">label</h3> expected "228 label" but got "label"
-FAIL link with alt counter on ::before assert_equals: <a href="#" data-expectedlabel="228 label" data-testname="link with alt counter on ::before" class="ex alt-counter">label</a> expected "228 label" but got "label"
+PASS button with alt counter on ::before
+PASS heading with alt counter on ::before
+PASS link with alt counter on ::before
 

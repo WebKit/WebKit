@@ -244,7 +244,15 @@ static std::optional<CSS::Content> consumeUnresolvedContent(CSSParserTokenRange&
         if (auto string = consumeUnresolvedString(range))
             return CSS::Content::Text { WTF::move(*string) };
 
-        // FIXME: <alt-content> should support <counter> as well.
+        switch (range.peek().functionId()) {
+        case CSSValueID::Counter:
+            return consumeUnresolvedContentCounterFunction(consumeFunction(range), state);
+        case CSSValueID::Counters:
+            return consumeUnresolvedContentCountersFunction(consumeFunction(range), state);
+        default:
+            break;
+        }
+
         return std::nullopt;
     };
 

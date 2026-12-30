@@ -42,6 +42,9 @@ public:
     static void destroyCounterNode(RenderElement&, const AtomString& identifier);
     static void rendererStyleChanged(RenderElement&, const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle);
 
+    // The alternative text of the renderer's 'content', with its counters resolved. Null when there is none.
+    static String altText(const RenderElement&);
+
     void updateCounter();
     bool canBeSelectionLeaf() const final { return false; }
 

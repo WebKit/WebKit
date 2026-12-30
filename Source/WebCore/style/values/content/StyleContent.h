@@ -55,9 +55,6 @@ namespace Style {
 //    <leader()>
 //    <target>
 
-// MISSING from <alt-content>:
-//   <counter>
-
 struct ContentText {
     String text;
 
@@ -107,11 +104,13 @@ struct Content {
     using Glyph = ContentGlyph;
     using VisibleContentListItem = Variant<Text, Image, Counter, Quote, Glyph>;
     using VisibleContentList = SpaceSeparatedFixedVector<VisibleContentListItem>;
+    using AltContentListItem = Variant<Text, Counter>;
+    using AltContentList = SpaceSeparatedFixedVector<AltContentListItem>;
 
     // FIXME: This struct could be optimized down to a pointer when unused by using TrailingArray.
     struct Data {
         VisibleContentList visible;
-        Markable<String> alt;
+        std::optional<AltContentList> alt;
 
         bool operator==(const Data&) const = default;
     };
@@ -145,7 +144,9 @@ struct Content {
         return WTF::switchOn(m_value, std::forward<F>(f)...);
     }
 
-    NODELETE WTF::String altText() const;
+    // Null when there is no alternative text. Counters are left out, RenderCounter::altText() resolves them.
+    WTF::String altText() const;
+    const AltContentList* tryAltContent() const LIFETIME_BOUND;
 
     // css-content-3 <content-replacement>: a single image and nothing else.
     // Whether the box is actually replaced depends on what it is, see ComputedStyle::contentReplacementImage().

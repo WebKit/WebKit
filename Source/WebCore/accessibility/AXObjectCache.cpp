@@ -163,6 +163,7 @@
 #include <wtf/DataLog.h>
 #include <wtf/HexNumber.h>
 #include <wtf/NeverDestroyed.h>
+#include <wtf/PointerComparison.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomString.h>
@@ -3422,7 +3423,7 @@ void AXObjectCache::onStyleChange(Element& element, OptionSet<Style::Change> cha
         childrenChanged(object.get());
     }
 
-    if (oldStyle->content().altText() != newStyle->content().altText()) {
+    if (!arePointingToEqualData(oldStyle->content().tryAltContent(), newStyle->content().tryAltContent())) {
         m_deferredTextChangedList.add(element);
         if (!m_performCacheUpdateTimer.isActive())
             m_performCacheUpdateTimer.startOneShot(0_s);

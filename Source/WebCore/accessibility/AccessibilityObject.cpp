@@ -106,6 +106,7 @@
 #include "Range.h"
 #include "RemoteFrame.h"
 #include "RenderBlockFlow.h"
+#include "RenderCounter.h"
 #include "RenderDescendantIterator.h"
 #include "RenderElementInlines.h"
 #include "RenderImage.h"
@@ -1539,7 +1540,7 @@ String AccessibilityObject::altTextFromStyle() const
     CheckedPtr renderer = dynamicDowncast<RenderElement>(this->renderer());
     if (!renderer || !renderer->style().pseudoElementType())
         return nullString();
-    return renderer->style().content().altText();
+    return RenderCounter::altText(*renderer);
 }
 
 bool AccessibilityObject::isARIAInput(AccessibilityRole ariaRole)
