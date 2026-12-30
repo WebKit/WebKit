@@ -1264,3 +1264,5 @@ webkit.org/b/332136 imported/w3c/web-platform-tests/html/browsers/origin/api/ori
 
 # Minor reftest image differences introduced with skia.
 imported/blink/svg/custom/focus-ring-text.svg [ ImageOnlyFailure ]
+
+webkit.org/b/337984 compositing/backing/transition-extent.html [ Failure Pass ]

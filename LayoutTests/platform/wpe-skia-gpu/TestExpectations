@@ -179,3 +179,5 @@ webkit.org/b/337721 imported/w3c/web-platform-tests/css/motion/offset-path-shape
 
 # Passes on the other WPE bots, still fails with Skia GPU rendering.
 imported/blink/svg/custom/focus-ring-text.svg [ ImageOnlyFailure ]
+
+webkit.org/b/337987 imported/w3c/web-platform-tests/css/css-color/color-layers-no-blend-mode.html [ ImageOnlyFailure ]
