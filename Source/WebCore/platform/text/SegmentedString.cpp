@@ -249,10 +249,9 @@ SegmentedString::AdvancePastResult SegmentedString::advancePastSlowCase(ASCIILit
     ASSERT(!WTF::contains(literal.span(), '\n'));
     auto length = literal.length();
     ASSERT(length <= maxLength);
-    if (length > this->length())
-        return NotEnoughCharacters;
+    auto availableLength = std::min<unsigned>(length, this->length());
     std::array<char16_t, maxLength> consumedCharacters;
-    for (unsigned i = 0; i < length; ++i) {
+    for (unsigned i = 0; i < availableLength; ++i) {
         auto character = m_currentCharacter;
         if (characterMismatch(character, literal[i], lettersIgnoringASCIICase)) {
             if (i)
@@ -261,6 +260,11 @@ SegmentedString::AdvancePastResult SegmentedString::advancePastSlowCase(ASCIILit
         }
         advancePastNonNewline();
         consumedCharacters[i] = character;
+    }
+    if (availableLength < length) {
+        if (availableLength)
+            pushBack(String(std::span { consumedCharacters }.first(availableLength)));
+        return NotEnoughCharacters;
     }
     return DidMatch;
 }

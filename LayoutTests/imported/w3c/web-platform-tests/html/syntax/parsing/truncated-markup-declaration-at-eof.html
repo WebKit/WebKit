@@ -26,6 +26,21 @@ test(() => {
   assert_equals(doc.doctype.name, "html");
 }, "A DOCTYPE with a truncated PUBLIC keyword at end of input is emitted");
 
+test(() => {
+  const doc = new DOMParser().parseFromString("<!DOCTYPE html sy", "text/html");
+  assert_not_equals(doc.doctype, null, "doctype should be emitted");
+  assert_equals(doc.doctype.name, "html");
+}, "A DOCTYPE with a truncated SYSTEM keyword at end of input is emitted");
+
+test(() => {
+  const doc = new DOMParser().parseFromString("<svg><![CD", "text/html");
+  const svg = doc.body.firstChild;
+  assert_equals(svg.localName, "svg");
+  assert_array_equals([...svg.childNodes].map(n => `${n.nodeType}:${n.data}`),
+                      [`${Node.COMMENT_NODE}:[CD`]);
+}, "A truncated CDATA section start in foreign content at end of input " +
+   "becomes a bogus comment");
+
 async_test(t => {
   const iframe = document.createElement("iframe");
   iframe.srcdoc = "Abc<!d>Hi";
