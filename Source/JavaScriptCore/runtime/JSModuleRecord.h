@@ -55,7 +55,7 @@ public:
     }
 
     inline static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
-    static JSModuleRecord* create(JSGlobalObject*, VM&, Structure*, const Identifier&, const SourceCode&, CodeFeatures);
+    static JSModuleRecord* create(JSGlobalObject*, VM&, Structure*, const Identifier&, const SourceCode&, Ref<const UnlinkedModuleRecord>&&);
 
     JS_EXPORT_PRIVATE JSValue evaluate(JSGlobalObject*, JSValue sentValue, JSValue resumeMode);
 
@@ -65,18 +65,17 @@ public:
     void executeAsync(JSGlobalObject*);
 
     const SourceCode& sourceCode() const LIFETIME_BOUND { return m_sourceCode; }
-    CodeFeatures features() const { return m_features; }
+    CodeFeatures features() const { return unlinkedModuleRecord().features(); }
 
     ModuleProgramExecutable* getOrMakeExecutable(JSGlobalObject*);
 
 private:
-    JSModuleRecord(VM&, Structure*, const Identifier&, const SourceCode&, CodeFeatures);
+    JSModuleRecord(VM&, Structure*, const Identifier&, const SourceCode&, Ref<const UnlinkedModuleRecord>&&);
 
     void finishCreation(JSGlobalObject*, VM&);
 
     SourceCode m_sourceCode;
     WriteBarrier<ModuleProgramExecutable> m_moduleProgramExecutable;
-    CodeFeatures m_features;
 };
 
 } // namespace JSC

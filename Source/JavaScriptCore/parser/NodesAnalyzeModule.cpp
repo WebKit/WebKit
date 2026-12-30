@@ -95,14 +95,14 @@ bool ImportDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
     }
 
     VM& vm = analyzer.vm();
-    auto phase = m_type == ImportType::Deferred ? AbstractModuleRecord::ModulePhase::Defer : AbstractModuleRecord::ModulePhase::Evaluation;
+    auto phase = m_type == ImportType::Deferred ? UnlinkedModuleRecord::ModulePhase::Defer : UnlinkedModuleRecord::ModulePhase::Evaluation;
     auto moduleRequestType = result.value() ? result.value()->type() : ScriptFetchParameters::Type::JavaScript;
     SUPPRESS_UNCOUNTED_ARG Identifier moduleName = Identifier::fromUid(vm, m_moduleName->moduleName());
     analyzer.appendRequestedModule(moduleName, WTF::move(result.value()), phase);
     for (auto* specifier : m_specifierList->specifiers()) {
-        SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord()->addImportEntry(JSModuleRecord::ImportEntry {
+        SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord().addImportEntry(UnlinkedModuleRecord::ImportEntry {
             specifier->importedName() == Identifiers::starNamespacePrivateName().impl()
-                ? JSModuleRecord::ImportEntryType::Namespace : JSModuleRecord::ImportEntryType::Single,
+                ? UnlinkedModuleRecord::ImportEntryType::Namespace : UnlinkedModuleRecord::ImportEntryType::Single,
             phase,
             moduleRequestType,
             moduleName,
@@ -124,7 +124,7 @@ bool ExportAllDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
     auto moduleRequestType = result.value() ? result.value()->type() : ScriptFetchParameters::Type::JavaScript;
     SUPPRESS_UNCOUNTED_ARG Identifier moduleName = Identifier::fromUid(analyzer.vm(), m_moduleName->moduleName());
     analyzer.appendRequestedModule(moduleName, WTF::move(result.value()));
-    analyzer.moduleRecord()->addStarExportEntry(moduleName, moduleRequestType);
+    analyzer.moduleRecord().addStarExportEntry(moduleName, moduleRequestType);
     return true;
 }
 
@@ -164,9 +164,9 @@ bool ExportNamedDeclarationNode::analyzeModule(ModuleAnalyzer& analyzer)
         //
         // If it is namespace export, we should use createNamespace.
         if (specifier->localName() == Identifiers::starNamespacePrivateName().impl())
-            SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createNamespace(Identifier::fromUid(vm, specifier->exportedName()), moduleName, moduleRequestType));
+            SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord().addExportEntry(UnlinkedModuleRecord::ExportEntry::createNamespace(Identifier::fromUid(vm, specifier->exportedName()), moduleName, moduleRequestType));
         else
-            SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createIndirect(Identifier::fromUid(vm, specifier->exportedName()), Identifier::fromUid(vm, specifier->localName()), moduleName, moduleRequestType));
+            SUPPRESS_UNCOUNTED_ARG analyzer.moduleRecord().addExportEntry(UnlinkedModuleRecord::ExportEntry::createIndirect(Identifier::fromUid(vm, specifier->exportedName()), Identifier::fromUid(vm, specifier->localName()), moduleName, moduleRequestType));
     }
     return true;
 }

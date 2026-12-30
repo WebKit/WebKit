@@ -59,15 +59,15 @@ Structure* WebAssemblyModuleRecord::createStructure(VM& vm, JSGlobalObject* glob
     return Structure::create(vm, globalObject, prototype, TypeInfo(ObjectType, StructureFlags), info());
 }
 
-WebAssemblyModuleRecord* WebAssemblyModuleRecord::create(JSGlobalObject* globalObject, VM& vm, Structure* structure, const Identifier& moduleKey, const Wasm::ModuleInformation& moduleInformation)
+WebAssemblyModuleRecord* WebAssemblyModuleRecord::create(JSGlobalObject* globalObject, VM& vm, Structure* structure, const Identifier& moduleKey, Ref<const UnlinkedModuleRecord>&& unlinkedModuleRecord)
 {
-    WebAssemblyModuleRecord* instance = new (NotNull, allocateCell<WebAssemblyModuleRecord>(vm)) WebAssemblyModuleRecord(vm, structure, moduleKey);
-    instance->finishCreation(globalObject, vm, moduleInformation);
+    WebAssemblyModuleRecord* instance = new (NotNull, allocateCell<WebAssemblyModuleRecord>(vm)) WebAssemblyModuleRecord(vm, structure, moduleKey, WTF::move(unlinkedModuleRecord));
+    instance->finishCreation(globalObject, vm);
     return instance;
 }
 
-WebAssemblyModuleRecord::WebAssemblyModuleRecord(VM& vm, Structure* structure, const Identifier& moduleKey)
-    : Base(vm, structure, moduleKey, SourceProviderSourceType::WebAssembly)
+WebAssemblyModuleRecord::WebAssemblyModuleRecord(VM& vm, Structure* structure, const Identifier& moduleKey, Ref<const UnlinkedModuleRecord>&& unlinkedModuleRecord)
+    : Base(vm, structure, moduleKey, SourceProviderSourceType::WebAssembly, WTF::move(unlinkedModuleRecord))
 {
 }
 
@@ -77,14 +77,10 @@ void WebAssemblyModuleRecord::destroy(JSCell* cell)
     thisObject->WebAssemblyModuleRecord::~WebAssemblyModuleRecord();
 }
 
-void WebAssemblyModuleRecord::finishCreation(JSGlobalObject* globalObject, VM& vm, const Wasm::ModuleInformation& moduleInformation)
+void WebAssemblyModuleRecord::finishCreation(JSGlobalObject* globalObject, VM& vm)
 {
     Base::finishCreation(globalObject, vm);
     ASSERT(inherits(info()));
-    for (auto& exp : moduleInformation.exports) {
-        auto field = Identifier::fromString(vm, exp.field.get());
-        addExportEntry(ExportEntry::createLocal(field, field));
-    }
 }
 
 template<typename Visitor>

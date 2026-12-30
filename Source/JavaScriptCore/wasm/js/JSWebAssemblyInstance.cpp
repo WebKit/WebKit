@@ -331,20 +331,6 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
     if (!globalObject->webAssemblyEnabled())
         return exception(createJSWebAssemblyCompileError(globalObject, vm, protect(globalObject->webAssemblyDisabledErrorMessage()).get()));
 
-    WebAssemblyModuleRecord* moduleRecord = WebAssemblyModuleRecord::create(globalObject, vm, globalObject->webAssemblyModuleRecordStructure(), moduleKey, moduleInformation);
-    RETURN_IF_EXCEPTION(throwScope, nullptr);
-
-    // FIXME: These objects could be pretty big we should try to throw OOM here.
-    void* cell = tryAllocateCell<JSWebAssemblyInstance>(vm, allocationSize(moduleInformation));
-    if (!cell) {
-        throwOutOfMemoryError(globalObject, throwScope);
-        return nullptr;
-    }
-
-    auto* jsInstance = new (NotNull, cell) JSWebAssemblyInstance(vm, instanceStructure, jsModule, moduleRecord, WTF::move(provider));
-    jsInstance->finishCreation(vm);
-    RETURN_IF_EXCEPTION(throwScope, nullptr);
-
     if (creationMode == CreationMode::FromJS) {
         // If the list of module.imports is not empty and Type(importObject) is not Object, a TypeError is thrown.
         if (moduleInformation.imports.size() && !importObject)
@@ -355,6 +341,8 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
         return name.startsWith("wasm:"_s) || name.startsWith("wasm-js:"_s);
     };
     const bool fromModuleLoader = creationMode == CreationMode::FromModuleLoader;
+
+    Ref<UnlinkedModuleRecord> unlinkedModuleRecord = UnlinkedModuleRecord::create();
 
     // For each import i in module.imports:
     {
@@ -377,26 +365,39 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
             if (!skipRequestedModule) {
                 auto result = specifiers.add(moduleName.impl());
                 if (result.isNewEntry)
-                    moduleRecord->appendRequestedModule(moduleName, nullptr);
+                    unlinkedModuleRecord->appendRequestedModule(moduleName, nullptr);
             }
-            moduleRecord->addImportEntry(WebAssemblyModuleRecord::ImportEntry {
-                WebAssemblyModuleRecord::ImportEntryType::Single,
-                WebAssemblyModuleRecord::ModulePhase::Evaluation,
+            unlinkedModuleRecord->addImportEntry(UnlinkedModuleRecord::ImportEntry {
+                UnlinkedModuleRecord::ImportEntryType::Single,
+                UnlinkedModuleRecord::ModulePhase::Evaluation,
                 ScriptFetchParameters::Type::JavaScript,
                 moduleName,
                 fieldName,
                 Identifier::fromUid(PrivateName(PrivateName::Description, "WebAssemblyImportName"_s)),
             });
         }
-        ASSERT(moduleRecord->importEntries().size() == moduleInformation.imports.size());
+        ASSERT(unlinkedModuleRecord->importEntries().size() == moduleInformation.imports.size());
     }
 
-    if (fromModuleLoader) {
-        for (auto& exp : moduleInformation.exports) {
-            if (isReservedESMName(exp.field))
-                return exception(createJSWebAssemblyLinkError(globalObject, vm, makeString("Export name '"_s, exp.field, "' is reserved"_s).impl()));
-        }
+    for (auto& exp : moduleInformation.exports) {
+        if (fromModuleLoader && isReservedESMName(exp.field))
+            return exception(createJSWebAssemblyLinkError(globalObject, vm, makeString("Export name '"_s, exp.field, "' is reserved"_s).impl()));
+        auto field = Identifier::fromString(vm, exp.field.get());
+        unlinkedModuleRecord->addExportEntry(UnlinkedModuleRecord::ExportEntry::createLocal(field, field));
     }
+
+    WebAssemblyModuleRecord* moduleRecord = WebAssemblyModuleRecord::create(globalObject, vm, globalObject->webAssemblyModuleRecordStructure(), moduleKey, WTF::move(unlinkedModuleRecord));
+    RETURN_IF_EXCEPTION(throwScope, nullptr);
+
+    void* cell = tryAllocateCell<JSWebAssemblyInstance>(vm, allocationSize(moduleInformation));
+    if (!cell) {
+        throwOutOfMemoryError(globalObject, throwScope);
+        return nullptr;
+    }
+
+    auto* jsInstance = new (NotNull, cell) JSWebAssemblyInstance(vm, instanceStructure, jsModule, moduleRecord, WTF::move(provider));
+    jsInstance->finishCreation(vm);
+    RETURN_IF_EXCEPTION(throwScope, nullptr);
 
     for (unsigned i = 0; i < moduleInformation.memoryCount(); i++) {
         const auto& mem = moduleInformation.memory(i);

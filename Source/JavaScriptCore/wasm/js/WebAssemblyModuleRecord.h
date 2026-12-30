@@ -31,7 +31,6 @@
 
 #include <JavaScriptCore/CyclicModuleRecord.h>
 #include <JavaScriptCore/WasmCreationMode.h>
-#include <JavaScriptCore/WasmModuleInformation.h>
 
 namespace JSC {
 
@@ -60,7 +59,7 @@ public:
     DECLARE_VISIT_CHILDREN;
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
-    static WebAssemblyModuleRecord* create(JSGlobalObject*, VM&, Structure*, const Identifier&, const Wasm::ModuleInformation&);
+    static WebAssemblyModuleRecord* create(JSGlobalObject*, VM&, Structure*, const Identifier&, Ref<const UnlinkedModuleRecord>&&);
 
     void prepareLink(VM&, JSWebAssemblyInstance*);
     Synchronousness link(JSGlobalObject*, RefPtr<ScriptFetcher> = nullptr);
@@ -73,9 +72,9 @@ public:
     static constexpr ptrdiff_t offsetOfExportsObject() { return OBJECT_OFFSETOF(WebAssemblyModuleRecord, m_exportsObject); }
 
 private:
-    WebAssemblyModuleRecord(VM&, Structure*, const Identifier&);
+    WebAssemblyModuleRecord(VM&, Structure*, const Identifier&, Ref<const UnlinkedModuleRecord>&&);
 
-    void finishCreation(JSGlobalObject*, VM&, const Wasm::ModuleInformation&);
+    void finishCreation(JSGlobalObject*, VM&);
     JSValue evaluateConstantExpression(JSGlobalObject*, uint64_t constantExpressionIndex, uint64_t&);
 
     WriteBarrier<JSWebAssemblyInstance> m_instance;

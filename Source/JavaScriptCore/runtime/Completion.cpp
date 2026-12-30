@@ -87,9 +87,13 @@ bool checkModuleSyntax(JSGlobalObject* globalObject, const SourceCode& source, P
     if (!moduleProgramNode)
         return false;
 
-    PrivateName privateName(PrivateName::Description, "EntrypointModule"_s);
-    ModuleAnalyzer moduleAnalyzer(globalObject, Identifier::fromUid(privateName), source, moduleProgramNode->features());
-    return !!moduleAnalyzer.analyze(*moduleProgramNode);
+    ModuleAnalyzer moduleAnalyzer(vm, moduleProgramNode->features());
+    auto result = moduleAnalyzer.analyze(*moduleProgramNode);
+    if (!result)
+        return false;
+    if (Options::dumpModuleRecord()) [[unlikely]]
+        result.value()->dump();
+    return true;
 }
 
 RefPtr<CachedBytecode> generateProgramBytecode(VM& vm, const SourceCode& source, FileSystem::FileHandle& fileHandle, BytecodeCacheError& error)

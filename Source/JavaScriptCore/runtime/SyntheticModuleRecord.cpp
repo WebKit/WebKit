@@ -43,15 +43,15 @@ Structure* SyntheticModuleRecord::createStructure(VM& vm, JSGlobalObject* global
     return Structure::create(vm, globalObject, prototype, TypeInfo(ObjectType, StructureFlags), info());
 }
 
-SyntheticModuleRecord* SyntheticModuleRecord::create(JSGlobalObject* globalObject, VM& vm, Structure* structure, const Identifier& moduleKey, SourceProviderSourceType sourceType)
+SyntheticModuleRecord* SyntheticModuleRecord::create(JSGlobalObject* globalObject, VM& vm, Structure* structure, const Identifier& moduleKey, SourceProviderSourceType sourceType, Ref<const UnlinkedModuleRecord>&& unlinkedModuleRecord)
 {
-    SyntheticModuleRecord* instance = new (NotNull, allocateCell<SyntheticModuleRecord>(vm)) SyntheticModuleRecord(vm, structure, moduleKey, sourceType);
+    SyntheticModuleRecord* instance = new (NotNull, allocateCell<SyntheticModuleRecord>(vm)) SyntheticModuleRecord(vm, structure, moduleKey, sourceType, WTF::move(unlinkedModuleRecord));
     instance->finishCreation(globalObject, vm);
     return instance;
 }
 
-SyntheticModuleRecord::SyntheticModuleRecord(VM& vm, Structure* structure, const Identifier& moduleKey, SourceProviderSourceType sourceType)
-    : Base(vm, structure, moduleKey, sourceType)
+SyntheticModuleRecord::SyntheticModuleRecord(VM& vm, Structure* structure, const Identifier& moduleKey, SourceProviderSourceType sourceType, Ref<const UnlinkedModuleRecord>&& unlinkedModuleRecord)
+    : Base(vm, structure, moduleKey, sourceType, WTF::move(unlinkedModuleRecord))
 {
 }
 
@@ -95,8 +95,7 @@ SyntheticModuleRecord* SyntheticModuleRecord::tryCreateWithExportNamesAndValues(
 
     ASSERT(exportNames.size() == exportValues.size());
 
-    auto* moduleRecord = create(globalObject, vm, globalObject->syntheticModuleRecordStructure(), moduleKey, sourceType);
-
+    Ref<UnlinkedModuleRecord> unlinkedModuleRecord = UnlinkedModuleRecord::create();
     SymbolTable* exportSymbolTable = SymbolTable::create(vm);
     {
         auto offset = exportSymbolTable->takeNextScopeOffset(NoLockingNecessary);
@@ -105,8 +104,10 @@ SyntheticModuleRecord* SyntheticModuleRecord::tryCreateWithExportNamesAndValues(
     for (auto& exportName : exportNames) {
         auto offset = exportSymbolTable->takeNextScopeOffset(NoLockingNecessary);
         exportSymbolTable->add(NoLockingNecessary, exportName.impl(), SymbolTableEntry(VarOffset(offset)));
-        moduleRecord->addExportEntry(ExportEntry::createLocal(exportName, exportName));
+        unlinkedModuleRecord->addExportEntry(ExportEntry::createLocal(exportName, exportName));
     }
+
+    auto* moduleRecord = create(globalObject, vm, globalObject->syntheticModuleRecordStructure(), moduleKey, sourceType, WTF::move(unlinkedModuleRecord));
 
     JSModuleEnvironment* moduleEnvironment = JSModuleEnvironment::create(vm, globalObject, nullptr, exportSymbolTable, jsTDZValue(), moduleRecord);
     moduleRecord->setModuleEnvironment(globalObject, moduleEnvironment);
