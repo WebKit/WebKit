@@ -135,19 +135,20 @@ Vector<AuthenticationChallengeIdentifier> AuthenticationManager::coalesceChallen
 
 void AuthenticationManager::didReceiveAuthenticationChallenge(PAL::SessionID sessionID, std::optional<WebPageProxyIdentifier> pageID, const SecurityOriginData* topOrigin, const AuthenticationChallenge& authenticationChallenge, NegotiatedLegacyTLS negotiatedLegacyTLS, ChallengeCompletionHandler&& completionHandler)
 {
-    if (!pageID)
+    bool isServerTrustEvaluation = authenticationChallenge.protectionSpace().authenticationScheme() == ProtectionSpace::AuthenticationScheme::ServerTrustEvaluationRequested;
+    if (!pageID && (!topOrigin || !isServerTrustEvaluation))
         return completionHandler(AuthenticationChallengeDisposition::PerformDefaultHandling, { });
 
-    auto challengeID = addChallengeToChallengeMap(makeUniqueRef<Challenge>(*pageID, authenticationChallenge, WTF::move(completionHandler)));
+    auto challengeID = addChallengeToChallengeMap(makeUniqueRef<Challenge>(pageID, authenticationChallenge, WTF::move(completionHandler)));
 
     // Coalesce challenges in the same protection space and in the same page.
-    if (shouldCoalesceChallenge(*pageID, challengeID, authenticationChallenge))
+    if (shouldCoalesceChallenge(pageID, challengeID, authenticationChallenge))
         return;
 
     std::optional<SecurityOriginData> topOriginData;
     if (topOrigin)
         topOriginData = *topOrigin;
-    protect(m_process)->send(Messages::NetworkProcessProxy::DidReceiveAuthenticationChallenge(sessionID, *pageID, topOriginData, authenticationChallenge, negotiatedLegacyTLS == NegotiatedLegacyTLS::Yes, challengeID));
+    protect(m_process)->send(Messages::NetworkProcessProxy::DidReceiveAuthenticationChallenge(sessionID, pageID, topOriginData, authenticationChallenge, negotiatedLegacyTLS == NegotiatedLegacyTLS::Yes, challengeID));
 }
 
 void AuthenticationManager::didReceiveAuthenticationChallenge(IPC::MessageSender& download, const WebCore::AuthenticationChallenge& authenticationChallenge, ChallengeCompletionHandler&& completionHandler)

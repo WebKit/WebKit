@@ -31,6 +31,7 @@
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/HTTPServer/TestCertificates.h"
 #import "Helpers/cocoa/ProcessTerminationTestUtilities.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestDownloadDelegate.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
@@ -52,7 +53,6 @@
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/WKWebsiteDataStoreRef.h>
 #import <WebKit/WebKit.h>
-#import <WebKit/_WKFeature.h>
 #import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKRemoteObjectInterface.h>
 #import <WebKit/_WKRemoteObjectRegistry.h>
@@ -3555,6 +3555,80 @@ TEST(ServiceWorkers, ServerTrustWithoutNetworkLoadInFrame)
     EXPECT_TRUE(isTestServerTrust(webView.get().serverTrust));
 }
 
+@interface BackgroundFetchPermissionWebsiteDataStoreDelegate : NSObject <_WKWebsiteDataStoreDelegate>
+@end
+
+@implementation BackgroundFetchPermissionWebsiteDataStoreDelegate
+- (void)requestBackgroundFetchPermission:(NSURL *)mainFrameURL frameOrigin:(NSURL *)frameURL decisionHandler:(void (^)(bool isGranted))decisionHandler
+{
+    decisionHandler(true);
+}
+@end
+
+enum class BackgroundFetchServer : bool { SameAsPage, DifferentFromPage };
+
+static void testServerTrustForBackgroundFetch(BackgroundFetchServer backgroundFetchServer)
+{
+    using namespace TestWebKitAPI;
+
+    static constexpr auto main =
+    "<script>"
+    "async function backgroundFetch(url) {"
+    "    try {"
+    "        await navigator.serviceWorker.register('/sw.js');"
+    "        const registration = await navigator.serviceWorker.ready;"
+    "        const fetch = await registration.backgroundFetch.fetch('id', url);"
+    "        while (!fetch.result)"
+    "            await new Promise(resolve => fetch.onprogress = resolve);"
+    "        alert(fetch.result + fetch.failureReason);"
+    "    } catch (e) {"
+    "        alert('Exception: ' + e);"
+    "    }"
+    "}"
+    "</script>"_s;
+
+    HTTPServer pageServer({
+        { "/"_s, { main } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, ""_s } },
+        { "/data"_s, { "data"_s } },
+    }, HTTPServer::Protocol::Https);
+
+    HTTPServer otherServer({
+        { "/data"_s, { { { "Access-Control-Allow-Origin"_s, "*"_s } }, "data"_s } },
+    }, HTTPServer::Protocol::Https);
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    setFeatureEnabled(configuration.get(), @"BackgroundFetchAPIEnabled", true);
+    auto disableBackgroundFetch = makeScopeExit([&] {
+        setFeatureEnabled(configuration.get(), @"BackgroundFetchAPIEnabled", false);
+    });
+    RetainPtr dataStoreDelegate = adoptNS([BackgroundFetchPermissionWebsiteDataStoreDelegate new]);
+    [[configuration websiteDataStore] set_delegate:dataStoreDelegate.get()];
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    [navigationDelegate allowAnyTLSCertificate];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get() addToWindow:YES]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+    [webView loadRequest:pageServer.request()];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    auto& fetchServer = backgroundFetchServer == BackgroundFetchServer::SameAsPage ? pageServer : otherServer;
+    [webView evaluateJavaScript:[NSString stringWithFormat:@"backgroundFetch('%@/data')", fetchServer.origin().createNSString().get()] completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "success");
+}
+
+TEST(ServiceWorkers, ServerTrustForBackgroundFetchFromPageServer)
+{
+    testServerTrustForBackgroundFetch(BackgroundFetchServer::SameAsPage);
+}
+
+TEST(ServiceWorkers, ServerTrustForBackgroundFetchFromOtherServer)
+{
+    testServerTrustForBackgroundFetch(BackgroundFetchServer::DifferentFromPage);
+}
+
 TEST(ServiceWorkers, ClearDOMCacheAlsoIncludesServiceWorkerRegistrations)
 {
     [WKWebsiteDataStore _allowWebsiteDataRecordsForAllOrigins];
@@ -4472,12 +4546,7 @@ TEST(ServiceWorker, ServiceWorkerWindowClientFocus)
     [[WKWebsiteDataStore defaultDataStore] _setResourceLoadStatisticsEnabled:NO];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    auto preferences = [configuration preferences];
-
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"ServiceWorkersUserGestureEnabled"])
-            [preferences _setEnabled:NO forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"ServiceWorkersUserGestureEnabled", false);
 
     RetainPtr messageHandler = adoptNS([[SWMessageHandlerWithExpectedMessage alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
@@ -4562,12 +4631,7 @@ TEST(ServiceWorker, ServiceWorkerWindowClientFocusRequiresUserGesture)
     [[WKWebsiteDataStore defaultDataStore] _setResourceLoadStatisticsEnabled:NO];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    auto preferences = [configuration preferences];
-
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"ServiceWorkersUserGestureEnabled"])
-            [preferences _setEnabled:YES forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"ServiceWorkersUserGestureEnabled", true);
 
     RetainPtr messageHandler = adoptNS([[SWMessageHandlerWithExpectedMessage alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
@@ -4646,12 +4710,7 @@ TEST(ServiceWorker, openWindowWithoutDelegate)
     [[WKWebsiteDataStore defaultDataStore] _setResourceLoadStatisticsEnabled:NO];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    auto preferences = [configuration preferences];
-
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"ServiceWorkersUserGestureEnabled"])
-            [preferences _setEnabled:NO forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"ServiceWorkersUserGestureEnabled", false);
 
     RetainPtr messageHandler = adoptNS([[SWMessageHandlerWithExpectedMessage alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
@@ -4793,12 +4852,8 @@ TEST(ServiceWorker, WindowClientNavigate)
     [[WKWebsiteDataStore defaultDataStore] _setResourceLoadStatisticsEnabled:NO];
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"CrossOriginOpenerPolicyEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-        else if ([feature.key isEqualToString:@"CrossOriginEmbedderPolicyEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"CrossOriginOpenerPolicyEnabled", true);
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"CrossOriginEmbedderPolicyEnabled", true);
 
     RetainPtr webView1 = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get() addToWindow:YES]);
     RetainPtr webView2 = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get() addToWindow:YES]);
@@ -4934,11 +4989,7 @@ TEST(ServiceWorker, OpenWindowWebsiteDataStoreDelegate)
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
 
-    auto preferences = [configuration preferences];
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"ServiceWorkersUserGestureEnabled"])
-            [preferences _setEnabled:NO forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"ServiceWorkersUserGestureEnabled", false);
 
     RetainPtr dataStoreDelegate = adoptNS([[ServiceWorkerOpenWindowWebsiteDataStoreDelegate alloc] initWithConfiguration:configuration.get()]);
     [[configuration websiteDataStore] set_delegate:dataStoreDelegate.get()];
@@ -4988,11 +5039,7 @@ TEST(ServiceWorker, OpenWindowCOOP)
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
 
-    auto preferences = [configuration preferences];
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"ServiceWorkersUserGestureEnabled"])
-            [preferences _setEnabled:NO forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"ServiceWorkersUserGestureEnabled", false);
 
     RetainPtr dataStoreDelegate = adoptNS([[ServiceWorkerOpenWindowWebsiteDataStoreDelegate alloc] initWithConfiguration:configuration.get()]);
     [[configuration websiteDataStore] set_delegate:dataStoreDelegate.get()];
@@ -5113,11 +5160,7 @@ TEST(ServiceWorker, FocusNotYetLoadedClient)
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
 
-    auto preferences = [configuration preferences];
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"ServiceWorkersUserGestureEnabled"])
-            [preferences _setEnabled:NO forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"ServiceWorkersUserGestureEnabled", false);
 
     RetainPtr dataStoreDelegate = adoptNS([[ServiceWorkerOpenWindowWebsiteDataStoreDelegate alloc] initWithConfiguration:configuration.get()]);
     [[configuration websiteDataStore] set_delegate:dataStoreDelegate.get()];
@@ -5359,12 +5402,8 @@ TEST(ServiceWorker, ServiceWorkerProcessSwapWithNoDelay)
     setConfigurationInjectedBundlePath(configuration.get());
     configuration.get().websiteDataStore = dataStore.get();
 
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"CrossOriginOpenerPolicyEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-        else if ([feature.key isEqualToString:@"CrossOriginEmbedderPolicyEnabled"])
-            [[configuration preferences] _setEnabled:YES forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"CrossOriginOpenerPolicyEnabled", true);
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"CrossOriginEmbedderPolicyEnabled", true);
 
     RetainPtr webView1 = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get() addToWindow:YES]);
 
@@ -5490,10 +5529,7 @@ static RetainPtr<TestWKWebView> createWebViewInNewProcessPool(bool credentialles
     RetainPtr processPool = adoptNS([[WKProcessPool alloc] init]);
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [configuration setProcessPool:processPool.get()];
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"CrossOriginEmbedderPolicyCredentiallessEnabled"])
-            [[configuration preferences] _setEnabled:credentiallessEnabled forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"CrossOriginEmbedderPolicyCredentiallessEnabled", credentiallessEnabled);
     return adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:configuration.get()]);
 }
 
@@ -5630,10 +5666,7 @@ TEST(ServiceWorkers, ServiceWorkerCacheReference)
     [defaultPreferences _setSecureContextChecksEnabled:NO];
 
     // We disable local storage to ensure only DOMCache can disable removal of OriginStorageManager.
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"LocalStorageEnabled"])
-            [defaultPreferences _setEnabled:NO forFeature:feature];
-    }
+    TestWebKitAPI::setFeatureEnabled(configuration.get(), @"LocalStorageEnabled", false);
 
     RetainPtr messageHandler = adoptNS([[SWMessageHandlerForCacheStorage alloc] init]);
     [[configuration userContentController] addScriptMessageHandler:messageHandler.get() name:@"sw"];
@@ -6266,12 +6299,7 @@ TEST(ServiceWorkers, RegisterJobFromOtherProcessResolvesJob)
     RetainPtr forgingConfiguration = adoptNS([[WKWebViewConfiguration alloc] init]);
     [forgingConfiguration setWebsiteDataStore:dataStore.get()];
     [forgingConfiguration setProcessPool:adoptNS([[WKProcessPool alloc] init]).get()];
-    for (_WKFeature *feature in [WKPreferences _features]) {
-        if ([feature.key isEqualToString:@"IPCTestingAPIEnabled"]) {
-            [[forgingConfiguration preferences] _setEnabled:YES forFeature:feature];
-            break;
-        }
-    }
+    TestWebKitAPI::setFeatureEnabled(forgingConfiguration.get(), @"IPCTestingAPIEnabled", true);
 
     RetainPtr forgingWebView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:forgingConfiguration.get()]);
     [forgingWebView loadRequest:server.request(makeString(uniquePath, "forge.html"_s))];
