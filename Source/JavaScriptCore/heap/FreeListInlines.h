@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017 Apple Inc. All rights reserved.
+ * Copyright (C) 2017-2024 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -32,13 +32,17 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC {
 
-ALWAYS_INLINE HeapCell* FreeList::allocateWithCellSize(NOESCAPE const Invocable<void()> auto& slowPath, size_t cellSize)
+ALWAYS_INLINE HeapCell* FreeList::allocateWithCellSize(NOESCAPE const Invocable<HeapCell*()> auto& slowPath, size_t cellSize)
 {
-    if (m_intervalStart < m_intervalEnd) [[likely]] {
-        char* result = m_intervalStart;
+    auto allocate = [&] ALWAYS_INLINE_LAMBDA {
+        ASSERT(m_intervalStart + cellSize <= m_intervalEnd);
+        HeapCell* result = std::bit_cast<HeapCell*>(m_intervalStart);
         m_intervalStart += cellSize;
-        return std::bit_cast<HeapCell*>(result);
-    }
+        return result;
+    };
+
+    if (m_intervalStart < m_intervalEnd) [[likely]]
+        return allocate();
     
     FreeCell* cell = nextInterval();
     if (isSentinel(cell)) [[unlikely]]
@@ -48,38 +52,33 @@ ALWAYS_INLINE HeapCell* FreeList::allocateWithCellSize(NOESCAPE const Invocable<
     
     // It's an invariant of our allocator that we don't create empty intervals, so there 
     // should always be enough space remaining to allocate a cell.
-    char* result = m_intervalStart;
-    m_intervalStart += cellSize;
-    return std::bit_cast<HeapCell*>(result);
+    return allocate();
 }
 
-void FreeList::forEachInterval(NOESCAPE const Invocable<void(char*, char*)> auto& func) const
+void FreeList::forEach(NOESCAPE const Invocable<void(HeapCell*)> auto& func, size_t cellSize) const
+{
+    forEachInterval([&](char* intervalStart, char* intervalEnd) ALWAYS_INLINE_LAMBDA {
+        for (; intervalStart < intervalEnd; intervalStart += cellSize)
+            func(reinterpret_cast<HeapCell*>(intervalStart));
+    });
+}
+
+void FreeList::forEachInterval(NOESCAPE const Invocable<void(char* start, char* end)> auto& func) const
 {
     FreeCell* cell = nextInterval();
     char* intervalStart = m_intervalStart;
     char* intervalEnd = m_intervalEnd;
-    ASSERT(intervalEnd - intervalStart < (ptrdiff_t)MarkedBlock::blockSize);
+    ASSERT(intervalEnd - intervalStart < static_cast<ptrdiff_t>(MarkedBlock::blockSize));
 
-    while (true) {
-        if (intervalStart < intervalEnd)
-            func(intervalStart, intervalEnd);
+    if (intervalStart < intervalEnd)
+        func(intervalStart, intervalEnd);
 
-        // If we explore the whole interval and the cell is the sentinel value, though, we should
-        // immediately exit so we don't decode anything out of bounds.
-        if (isSentinel(cell))
-            break;
-
+    while (!isSentinel(cell)) {
         FreeCell::advance(m_secret, cell, intervalStart, intervalEnd);
-    }
-}
 
-void FreeList::forEach(NOESCAPE const Invocable<void(HeapCell*)> auto& func) const
-{
-    forEachInterval(
-        [&] (char* intervalStart, char* intervalEnd) {
-            for (char* cell = intervalStart; cell < intervalEnd; cell += m_cellSize)
-                func(std::bit_cast<HeapCell*>(cell));
-        });
+        ASSERT(intervalStart < intervalEnd);
+        func(intervalStart, intervalEnd);
+    }
 }
 
 } // namespace JSC

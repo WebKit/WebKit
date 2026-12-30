@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2017 Apple Inc. All rights reserved.
+ * Copyright (C) 2016-2024 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -28,12 +28,6 @@
 
 namespace JSC {
 
-FreeList::FreeList(unsigned cellSize)
-    : m_cellSize(cellSize)
-{
-}
-
-FreeList::~FreeList() = default;
 
 void FreeList::clear()
 {

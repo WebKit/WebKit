@@ -41,7 +41,7 @@ namespace JSC {
 
 LocalAllocator::LocalAllocator(BlockDirectory* directory)
     : m_directory(directory)
-    , m_freeList(directory->m_cellSize)
+    , m_cellSize(directory->m_cellSize)
 {
     Locker locker { directory->m_localAllocatorsLock };
     directory->m_localAllocators.append(this);
@@ -65,7 +65,7 @@ bool LocalAllocator::isFreeListedCell(const void* target) const
     m_freeList.forEach([&] (auto* cell) {
         if (static_cast<const void*>(cell) == target)
             found = true;
-    });
+    }, m_cellSize);
     return found;
 }
 

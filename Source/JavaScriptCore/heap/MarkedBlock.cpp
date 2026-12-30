@@ -146,10 +146,9 @@ void MarkedBlock::Handle::stopAllocating(const FreeList& freeList, StopAllocatin
         // sweeping, so computing it here would be wasted work. The free list still has to be zapped:
         // the sweep runs a destructor for every cell that is not zapped.
         if (m_attributes.destruction != DoesNotNeedDestruction) {
-            freeList.forEach(
-                [&] (HeapCell* cell) {
-                    cell->zap(HeapCell::StopAllocating);
-                });
+            freeList.forEach([&] (HeapCell* cell) {
+                cell->zap(HeapCell::StopAllocating);
+            }, cellSize());
         }
         m_isFreeListed = false;
         directory()->didFinishUsingBlock(this);
@@ -164,13 +163,11 @@ void MarkedBlock::Handle::stopAllocating(const FreeList& freeList, StopAllocatin
     blockHeader().m_newlyAllocatedVersion = heap()->objectSpace().newlyAllocatedVersion();
     blockHeader().m_newlyAllocated.setEachNthBit(m_atomsPerCell, m_startAtom, endAtom);
 
-    ASSERT(freeList.cellSize() == m_atomsPerCell * atomSize);
     bool needsZapping = m_attributes.destruction != DoesNotNeedDestruction;
-    size_t cellSize = freeList.cellSize();
     freeList.forEachInterval(
         [&](char* intervalStart, char* intervalEnd) {
             if (needsZapping || MarkedBlockInternal::verbose) {
-                for (char* cell = intervalStart; cell < intervalEnd; cell += cellSize) {
+                for (char* cell = intervalStart; cell < intervalEnd; cell += cellSize()) {
                     if constexpr (MarkedBlockInternal::verbose)
                         dataLog("Free cell: ", RawPointer(cell), "\n");
                     if (needsZapping)

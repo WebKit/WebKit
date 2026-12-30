@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2019 Apple Inc. All rights reserved.
+ * Copyright (C) 2016-2025 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -36,6 +36,9 @@ namespace JSC {
 
 class HeapCell;
 
+// The free list looks like (without scrambling, for 16-byte cells):
+//               |-------------------------- offset (4 * 16 bytes) --------------------------v                                     v sentinel
+// [ live cell | { preserved, length (3 * 16), offset (4 * 16) } | dead | dead | live cell | { preserved, length (1 * 16), offset (1) } ]
 struct FreeCell {
     static ALWAYS_INLINE uint64_t scramble(int32_t offsetToNext, uint32_t lengthInBytes, uint64_t secret)
     {
@@ -79,23 +82,26 @@ struct FreeCell {
     uint64_t scrambledBits;
 };
 
+WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+
+
 class FreeList {
 public:
-    FreeList(unsigned cellSize);
-    ~FreeList();
+    FreeList() = default;
+    ~FreeList() = default;
     
     NODELETE void clear();
-    
+
     JS_EXPORT_PRIVATE void initialize(FreeCell* head, uint64_t secret, unsigned bytes);
 
+    bool isClear() const { return !m_intervalStart; }
     bool allocationWillFail() const { return m_intervalStart >= m_intervalEnd && isSentinel(nextInterval()); }
     bool allocationWillSucceed() const { return !allocationWillFail(); }
 
-    HeapCell* allocateWithCellSize(NOESCAPE const Invocable<void()> auto& slowPath, size_t cellSize);
+    HeapCell* allocateWithCellSize(NOESCAPE const Invocable<HeapCell*()> auto& slowPath, size_t cellSize);
 
-    void forEach(NOESCAPE const Invocable<void(HeapCell*)> auto&) const;
-
-    void forEachInterval(NOESCAPE const Invocable<void(char*, char*)> auto&) const;
+    void forEach(NOESCAPE const Invocable<void(HeapCell*)> auto& func, size_t cellSize) const;
+    void forEachInterval(NOESCAPE const Invocable<void(char* start, char* end)> auto&) const;
 
     unsigned originalSize() const { return m_originalSize; }
 
@@ -105,23 +111,16 @@ public:
     static constexpr ptrdiff_t offsetOfIntervalStart() { return OBJECT_OFFSETOF(FreeList, m_intervalStart); }
     static constexpr ptrdiff_t offsetOfIntervalEnd() { return OBJECT_OFFSETOF(FreeList, m_intervalEnd); }
     static constexpr ptrdiff_t offsetOfOriginalSize() { return OBJECT_OFFSETOF(FreeList, m_originalSize); }
-    static constexpr ptrdiff_t offsetOfCellSize() { return OBJECT_OFFSETOF(FreeList, m_cellSize); }
-    
-    JS_EXPORT_PRIVATE void dump(PrintStream&) const;
 
-    unsigned cellSize() const { return m_cellSize; }
-    
+    JS_EXPORT_PRIVATE void dump(PrintStream&) const;
 private:
     FreeCell* nextInterval() const { return m_nextInterval; }
-    
+
     char* m_intervalStart { nullptr };
     char* m_intervalEnd { nullptr };
     FreeCell* m_nextInterval { std::bit_cast<FreeCell*>(static_cast<uintptr_t>(1)) };
     uint64_t m_secret { 0 };
     unsigned m_originalSize { 0 };
-    unsigned m_cellSize { 0 };
 };
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
