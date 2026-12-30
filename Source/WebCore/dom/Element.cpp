@@ -1084,6 +1084,15 @@ bool Element::isCanvasDrawableIntoCanvas(const HTMLCanvasElement& canvasElement)
     return false;
 }
 
+RefPtr<Element> Element::enclosingLinkElement() const
+{
+    for (RefPtr ancestor = parentElement(); ancestor; ancestor = ancestor->parentElement()) {
+        if (ancestor->isLink())
+            return ancestor;
+    }
+    return nullptr;
+}
+
 bool Element::isUserActionElementInActiveChain() const
 {
     ASSERT(isUserActionElement());

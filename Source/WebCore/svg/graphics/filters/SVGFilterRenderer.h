@@ -73,6 +73,7 @@ private:
     static std::optional<std::tuple<SVGFilterExpression, FilterEffectVector>> buildExpression(SVGElement* contextElement, SVGFilterElement&, const SVGFilterRenderer&, const GraphicsContext& destinationContext);
     void setExpression(SVGFilterExpression&& expression) { m_expression = WTF::move(expression); }
     void setEffects(FilterEffectVector&& effects) { m_effects = WTF::move(effects); }
+    void setIsInsideVisitedLink(bool isInsideVisitedLink) { m_isInsideVisitedLink = isInsideVisitedLink; }
 
     FloatSize resolvedSize(const FloatSize&) const final;
     FloatPoint3D resolvedPoint3D(const FloatPoint3D&) const final;
@@ -84,6 +85,7 @@ private:
     FilterStyleVector createFilterStyles(GraphicsContext&, const Filter&, const FilterStyle& sourceStyle) const final;
 
     SVGUnitTypes::SVGUnitType m_primitiveUnits;
+    bool m_isInsideVisitedLink { false };
 
     SVGFilterExpression m_expression;
     FilterEffectVector m_effects;

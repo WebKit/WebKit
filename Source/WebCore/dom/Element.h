@@ -235,6 +235,8 @@ public:
     bool isCanvasDrawable() const;
     bool isCanvasDrawableIntoCanvas(const HTMLCanvasElement&) const;
 
+    RefPtr<Element> enclosingLinkElement() const;
+
     enum class TopLayerElementType : bool { Other, Popover };
     RefPtr<HTMLElement> topmostPopoverAncestor(TopLayerElementType topLayerType);
 
