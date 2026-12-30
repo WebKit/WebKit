@@ -42,7 +42,9 @@ ConcreteObjectSize ReplacedElementSizing::resolve(NaturalDimensions naturalDimen
     case ObjectFit::ScaleDown: {
         auto asNone = ImageSizingContext::resolve(naturalDimensions);
         auto asContain = ObjectSizeNegotiation::resolveContainConstraint(naturalDimensions, m_contentBoxSize);
-        return asContain.size().width() < asNone.size().width() ? asContain : asNone;
+        if (naturalDimensions.hasUsableAspectRatio())
+            return asContain.size().width() < asNone.size().width() ? asContain : asNone;
+        return asNone.size().width() <= asContain.size().width() && asNone.size().height() <= asContain.size().height() ? asNone : asContain;
     }
     }
     RELEASE_ASSERT_NOT_REACHED();
