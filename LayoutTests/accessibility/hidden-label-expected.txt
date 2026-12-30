@@ -21,7 +21,7 @@ Swapping labels.
 	AXDescription:
 	AXHelp:
 
-Removing for attributes entirely.
+Removing aria-labelledby attributes entirely.
 #first-input:
 	AXTitle:
 	AXDescription:
