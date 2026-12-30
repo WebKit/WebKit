@@ -1,0 +1,23 @@
+<!doctype html>
+<title>CSSOM View Test: offsetLeft is measured from the left padding edge of the offsetParent, after a vertical scrollbar on the left</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-htmlelement-offsetleft">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.container { overflow: scroll; width: 100px; height: 100px; border: solid black; border-width: 5px 7px; position: relative; }
+.probe { position: absolute; left: 0; top: 0; width: 1px; height: 1px; }
+.child { width: 10px; height: 10px; margin: 0 50px; }
+</style>
+<div class="container" id="ltr"><div class="probe"></div><div class="child"></div></div>
+<div class="container" id="rtl" style="direction: rtl"><div class="probe"></div><div class="child"></div></div>
+<script>
+for (const container of [ltr, rtl]) {
+  test(() => {
+    // The containing block of an absolutely positioned box is the padding box.
+    const leftPaddingEdge = container.querySelector(".probe").getBoundingClientRect().left;
+    const child = container.querySelector(".child");
+    assert_equals(child.offsetParent, container);
+    assert_equals(child.offsetLeft, child.getBoundingClientRect().left - leftPaddingEdge);
+  }, `offsetLeft is the distance from the left padding edge of the offsetParent (${container.id})`);
+}
+</script>

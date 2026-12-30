@@ -1,0 +1,4 @@
+
+PASS offsetLeft is the distance from the left padding edge of the offsetParent (ltr)
+PASS offsetLeft is the distance from the left padding edge of the offsetParent (rtl)
+
