@@ -15,7 +15,6 @@ bytecode/AccessCase.cpp
 bytecode/CallLinkInfo.cpp
 bytecode/CodeBlock.cpp
 bytecode/CodeBlockHash.cpp
-bytecode/DirectEvalCodeCache.h
 bytecode/GetByStatus.cpp
 bytecode/InByStatus.cpp
 bytecode/InlineCacheCompiler.cpp
@@ -112,7 +111,6 @@ runtime/MicrotaskQueue.cpp
 runtime/ModuleProgramExecutable.cpp
 runtime/NativeExecutable.cpp
 runtime/ProgramExecutable.cpp
-runtime/RegExpKey.h
 runtime/RegExpObject.cpp
 runtime/SamplingProfiler.cpp
 runtime/ScriptExecutable.h

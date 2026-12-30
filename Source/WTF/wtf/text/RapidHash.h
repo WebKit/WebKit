@@ -164,7 +164,7 @@ private:
     // For custom Converter: byte = (convert(c) & 0xFF) | (convert(c) >> 8),
     // an OR-fold that covers arbitrary converter outputs.
     template<typename T, typename Converter>
-    ALWAYS_INLINE static constexpr uint64_t rapidhashOneBytePerChar(std::span<const T> data)
+    NODELETE SUPPRESS_NODELETE ALWAYS_INLINE static constexpr uint64_t rapidhashOneBytePerChar(std::span<const T> data)
     {
         const T* p = data.data();
 
@@ -235,7 +235,7 @@ private:
 
     // Hash the raw 2N little-endian bytes of a char16_t buffer. Used only when
     // the input contains at least one non-Latin1 character.
-    ALWAYS_INLINE static constexpr uint64_t rapidhashRawBytes(std::span<const char16_t> data)
+    NODELETE SUPPRESS_NODELETE ALWAYS_INLINE static constexpr uint64_t rapidhashRawBytes(std::span<const char16_t> data)
     {
         const char16_t* p = data.data();
         const size_t byteLength = 2 * data.size();

@@ -126,7 +126,7 @@ ALWAYS_INLINE constexpr bool charactersAreAllLatin1(std::span<const Latin1Charac
     return true;
 }
 
-inline constexpr bool charactersAreAllLatin1(std::span<const char16_t> span)
+NODELETE SUPPRESS_NODELETE inline constexpr bool charactersAreAllLatin1(std::span<const char16_t> span)
 {
     if (std::is_constant_evaluated()) {
         for (auto character : span) {

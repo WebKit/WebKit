@@ -73,8 +73,6 @@ parser/SourceTaintedness.cpp
 profiler/ProfilerDatabase.cpp
 runtime/CachedTypes.cpp
 runtime/FileBasedFuzzerAgent.cpp
-runtime/HasOwnPropertyCache.h
-runtime/HashMapHelper.h
 runtime/InferredValue.h
 runtime/JSArrayBufferView.cpp
 runtime/JSCJSValue.cpp
@@ -82,7 +80,6 @@ runtime/JSGlobalObject.cpp
 runtime/JSONObject.cpp
 runtime/JSObject.cpp
 runtime/JSString.cpp
-runtime/KeyAtomStringCacheInlines.h
 runtime/Lookup.h
 runtime/ProgramExecutable.cpp
 runtime/ProxyObject.cpp

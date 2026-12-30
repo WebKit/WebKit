@@ -482,7 +482,7 @@ public:
     bool hasHash() const { return !!rawHash(); }
 
     unsigned existingHash() const { ASSERT(hasHash()); return rawHash(); }
-    unsigned hash() const
+    NODELETE unsigned hash() const
     {
         if (unsigned existingHash = rawHash())
             return existingHash;
@@ -707,7 +707,7 @@ private:
     template<typename CharacterType> static Ref<StringImpl> createUninitializedInternalNonEmpty(size_t, std::span<CharacterType>&);
     template<typename CharacterType> static std::expected<Ref<StringImpl>, UTF8ConversionError> reallocateInternal(Ref<StringImpl>&&, unsigned, CharacterType*&);
     template<typename CharacterType> static Ref<StringImpl> createInternal(std::span<const CharacterType>);
-    WTF_EXPORT_PRIVATE NEVER_INLINE unsigned hashSlowCase() const;
+    NODELETE WTF_EXPORT_PRIVATE NEVER_INLINE unsigned hashSlowCase() const;
     Ref<StringImpl> convertToUppercaseWithoutLocaleUpconvert();
     Ref<StringImpl> convertToUppercaseWithoutLocale16Bit(std::span<const char16_t> source, unsigned failingIndex);
 

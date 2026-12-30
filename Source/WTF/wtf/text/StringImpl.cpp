@@ -1698,7 +1698,7 @@ NODELETE size_t StringImpl::sizeInBytes() const
     return size + sizeof(*this);
 }
 
-NEVER_INLINE unsigned StringImpl::hashSlowCase() const
+NODELETE NEVER_INLINE unsigned StringImpl::hashSlowCase() const
 {
     unsigned hash = is8Bit() ? StringHasher::computeHashAndMaskTop8Bits(span8()) : StringHasher::computeHashAndMaskTop8Bits(span16());
     setHash(hash);

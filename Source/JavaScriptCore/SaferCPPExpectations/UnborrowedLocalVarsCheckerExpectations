@@ -204,7 +204,6 @@ runtime/StringPrototypeInlines.h
 runtime/Structure.cpp
 runtime/StructureInlines.h
 runtime/SyntheticModuleRecord.cpp
-runtime/TemplateObjectDescriptor.h
 runtime/TypeSet.cpp
 runtime/VM.cpp
 runtime/temporal/core/CalendarICUBridge.cpp
