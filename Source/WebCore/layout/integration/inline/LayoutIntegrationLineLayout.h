@@ -39,6 +39,7 @@
 #include <WebCore/LayoutState.h>
 #include <WebCore/RenderObjectEnums.h>
 #include <wtf/CheckedPtr.h>
+#include <wtf/WeakHashMap.h>
 
 namespace WebCore {
 
@@ -101,6 +102,10 @@ public:
 
     enum class ForceFullLayout : bool { No, Yes };
     std::optional<LayoutRect> layout(RenderBlockFlow::MarginInfo&, ForceFullLayout = ForceFullLayout::No);
+    // For each block-level box of this inline content, how far the floats before it reached in their previous layout.
+    using PreviousFloatLogicalBottoms = SingleThreadWeakHashMap<const RenderBox, LayoutUnit>;
+    void setPreviousFloatLogicalBottoms(PreviousFloatLogicalBottoms&& previousFloatLogicalBottoms) { m_previousFloatLogicalBottoms = WTF::move(previousFloatLogicalBottoms); }
+    LayoutUnit previousFloatLogicalBottom(const RenderBox& blockLevelBox) const { return m_previousFloatLogicalBottoms.get(blockLevelBox); }
     // Builds the display content without line layout. Returns false when the content needs the full layout.
     bool layoutSVGText();
     void paint(PaintInfo&, const LayoutPoint& paintOffset, const RenderBoxModelObject* layerRenderer = nullptr) const;
@@ -233,6 +238,7 @@ private:
     std::unique_ptr<InlineContent> m_inlineContent;
     BoxGeometryUpdater m_boxGeometryUpdater;
     std::unique_ptr<LayoutInfoForTesting> m_layoutInfoForTesting;
+    PreviousFloatLogicalBottoms m_previousFloatLogicalBottoms;
 };
 
 }

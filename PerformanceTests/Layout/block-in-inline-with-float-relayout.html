@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+<style>
+#container {
+    width: 600px;
+    font-size: 12px;
+}
+#float {
+    float: left;
+    width: 50px;
+    height: 10px;
+}
+</style>
+</head>
+<body>
+<div id="container"><div id="float"></div><span id="trigger">x</span><span id="inline"></span></div>
+<script>
+// The blocks are block-in-inline content of #inline, which sits in an inline formatting context that has a float.
+// The float is short and sits on the first line, so it does not reach any of the blocks. Each run changes a text
+// node at the start of the inline formatting context, which re-runs its layout, and none of the blocks change.
+const blockCount = 500;
+const relayoutsPerRun = 10;
+const text = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. ";
+
+const inline = document.getElementById("inline");
+const fragment = document.createDocumentFragment();
+for (let i = 0; i < blockCount; ++i) {
+    const block = document.createElement("div");
+    block.textContent = text.repeat(4);
+    fragment.appendChild(block);
+}
+inline.appendChild(fragment);
+
+const container = document.getElementById("container");
+const trigger = document.getElementById("trigger").firstChild;
+container.offsetHeight;
+
+let toggle = false;
+
+PerfTestRunner.measureTime({
+    description: "Measures relayout time of an inline formatting context with a float and many block-in-inline children when only a text node before the blocks changes.",
+    run: function () {
+        for (let i = 0; i < relayoutsPerRun; ++i) {
+            toggle = !toggle;
+            trigger.data = toggle ? "xx" : "x";
+            container.offsetHeight;
+        }
+    },
+    done: function () {
+        container.style.display = "none";
+    }
+});
+</script>
+</body>
+</html>

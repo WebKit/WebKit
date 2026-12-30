@@ -26,6 +26,7 @@
 #include <memory>
 #include <wtf/Forward.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/WeakHashMap.h>
 
 namespace WebCore {
 
@@ -245,7 +246,7 @@ public:
         LayoutUnit containerLogicalBottom; // Note that with self collapsing block, logicalBottom is not necessarily childLogicalTop + child's logicalHeight.
         MarginInfo marginInfo;
     };
-    BlockPositionAndMargin layoutBlockChildFromInlineLayout(RenderBox& child, LayoutUnit blockLogicalTop, MarginInfo); // Called from IFC when laying out block in inline.
+    BlockPositionAndMargin layoutBlockChildFromInlineLayout(RenderBox& child, LayoutUnit blockLogicalTop, MarginInfo, LayoutUnit previousFloatLogicalBottom); // Called from IFC when laying out block in inline.
     std::optional<LayoutUnit> selfCollapsingMarginBeforeWithClear(RenderObject* candidate);
 
     void adjustOutOfFlowBlock(RenderBox& child, const MarginInfo&);
@@ -483,6 +484,7 @@ private:
         bool hasSimpleOutOfFlowContentOnly { false };
         bool hasDirtyInFlowBlockLevelElement { false };
         std::optional<bool> onlyBlockContentNeedsLayout { };
+        SingleThreadWeakHashMap<const RenderBox, LayoutUnit> previousFloatLogicalBottoms;
     };
     InlineContentStatus markInlineContentDirtyForLayout(RelayoutChildren);
     bool layoutSimpleBlockContentInInline(MarginInfo&);

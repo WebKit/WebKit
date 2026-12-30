@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta name="assert" content="Block-in-inline: a block-level box inside an inline box is laid out again when a float no longer reaches it, also when the box has no height or the float is inside a previous block-level box">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#anonymous-block-level">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#floats">
+<link rel="match" href="block-in-inline-float-stops-intruding-dynamic-002-ref.html">
+<style>
+.container { display: flow-root; width: 200px; height: 100px; margin-bottom: 10px; font-size: 0; }
+.float { float: left; width: 50px; height: 100px; background: green; }
+.float.shorter { height: 20px; }
+.spacer { display: inline-block; width: 10px; height: 60px; }
+.square { display: inline-block; width: 20px; height: 20px; background: green; }
+</style>
+<!-- The block has no height and starts where the float starts. Its content overflows next to the float. -->
+<div class="container"><div class="float"></div><span><div style="height: 0"><span class="spacer"></span><br><span class="square"></span></div></span></div>
+<!-- The float is inside a previous block-level box in the same inline box and overhangs the block. -->
+<div class="container"><span><div style="height: 20px"><div class="float"></div></div><div><span class="square"></span></div></span></div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const float of document.querySelectorAll(".float"))
+        float.classList.add("shorter");
+    takeScreenshot();
+}));
+</script>
+</html>

@@ -180,25 +180,15 @@ void layoutWithFormattingContextForBlockInInline(const Layout::ElementBox& block
 
     updateRenderTreeLineClampBeforeLayout(inlineLayoutState, renderTreeLayoutState);
 
-    auto markForLayoutIfFloatsMayHaveChanged = [&] {
-        if (parentBlockLayoutState.placedFloats().isEmpty() || (blockRenderer->avoidsFloats() && !blockRenderer->shrinkToAvoidFloats()))
-            return;
-        if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(blockRenderer)) {
-            blockFlow->markAllDescendantsWithFloatsForLayout();
-            return;
-        }
-        blockRenderer->setChildNeedsLayout(MarkingBehavior::OnlyThis);
-    };
-    markForLayoutIfFloatsMayHaveChanged();
-
+    auto previousFloatLogicalBottom = protect(rootBlockContainer->inlineLayout())->previousFloatLogicalBottom(blockRenderer);
     auto positionAndMargin = RenderBlockFlow::BlockPositionAndMargin { };
     auto layoutBlockRenderer = [&] {
         if (inlineLayoutState.lineCount()) {
             auto textBoxTrimStartDisabler = TextBoxTrimStartDisabler { blockRenderer.get() };
-            positionAndMargin = rootBlockContainer->layoutBlockChildFromInlineLayout(blockRenderer.get(), blockLineLogicalTopLeft.y(), Layout::IntegrationUtils::toMarginInfo(parentBlockLayoutState.marginState()));
+            positionAndMargin = rootBlockContainer->layoutBlockChildFromInlineLayout(blockRenderer.get(), blockLineLogicalTopLeft.y(), Layout::IntegrationUtils::toMarginInfo(parentBlockLayoutState.marginState()), previousFloatLogicalBottom);
             return;
         }
-        positionAndMargin = rootBlockContainer->layoutBlockChildFromInlineLayout(blockRenderer.get(), blockLineLogicalTopLeft.y(), Layout::IntegrationUtils::toMarginInfo(parentBlockLayoutState.marginState()));
+        positionAndMargin = rootBlockContainer->layoutBlockChildFromInlineLayout(blockRenderer.get(), blockLineLogicalTopLeft.y(), Layout::IntegrationUtils::toMarginInfo(parentBlockLayoutState.marginState()), previousFloatLogicalBottom);
     };
     layoutBlockRenderer();
     ASSERT(!blockRenderer->needsLayout());
