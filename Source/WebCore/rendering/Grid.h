@@ -55,6 +55,7 @@ public:
     // this method will return false for a grid container with only out of flow children.
     bool hasGridItems() const { return !m_gridItemArea.isEmpty(); }
 
+    bool hasGridItemArea(const RenderBox& item) const { return m_gridItemArea.contains(item); }
     NODELETE GridArea gridItemArea(const RenderBox& item) const;
     void setGridItemArea(const RenderBox& item, GridArea);
 

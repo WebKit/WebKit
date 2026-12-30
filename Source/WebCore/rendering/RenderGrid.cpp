@@ -455,6 +455,7 @@ void RenderGrid::layoutGrid(RelayoutChildren relayoutChildren)
 
         LayoutUnit availableSpaceForColumns = contentBoxLogicalWidth();
         placeItemsOnGrid(availableSpaceForColumns);
+        moveGridItemsToGridAreaBlockStartForFragmentation();
 
         m_trackSizingAlgorithm.setAvailableSpace(Style::GridTrackSizingDirection::Columns, availableSpaceForColumns);
         performPreLayoutForGridItems(m_trackSizingAlgorithm, ShouldUpdateGridAreaLogicalSize::Yes);
@@ -1670,6 +1671,33 @@ void RenderGrid::updateGridAreaForAspectRatioItems(const Vector<RenderBox*>& aut
         // For an item with aspect-ratio, if it has stretch alignment that stretches to the definite row, we also need to transfer the size before laying out the grid item.
         if (autoGridItem->hasStretchedLogicalHeight())
             applyStretchAlignmentToGridItemIfNeeded(*autoGridItem, gridLayoutState);
+    }
+}
+
+void RenderGrid::moveGridItemsToGridAreaBlockStartForFragmentation()
+{
+    if (!enclosingFragmentedFlow() || m_rowPositions.isEmpty())
+        return;
+
+    for (CheckedRef gridItem : childrenOfType<RenderBox>(*this)) {
+        if (gridItem->isOutOfFlowPositioned() || !currentGrid().hasGridItemArea(gridItem))
+            continue;
+
+        auto rowStartLine = currentGrid().gridItemSpan(gridItem, Style::GridTrackSizingDirection::Rows).startLine();
+        if (rowStartLine >= m_rowPositions.size())
+            continue;
+
+        auto blockStart = m_rowPositions[rowStartLine] + marginBeforeForChild(gridItem);
+        bool isOrthogonalGridItem = GridLayoutFunctions::isOrthogonalGridItem(*this, gridItem);
+        auto gridItemLocation = isOrthogonalGridItem ? LayoutPoint { gridItem->logicalTop(), gridItem->logicalLeft() } : LayoutPoint { gridItem->logicalLeft(), gridItem->logicalTop() };
+        if (gridItemLocation.y() == blockStart)
+            continue;
+
+        gridItemLocation.setY(blockStart);
+        if (gridItem->checkForRepaintDuringLayout())
+            gridItem->repaint();
+        gridItem->setLogicalLocation(isOrthogonalGridItem ? gridItemLocation.transposedPoint() : gridItemLocation);
+        gridItem->markForPaginationRelayoutIfNeeded();
     }
 }
 
