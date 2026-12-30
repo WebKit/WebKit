@@ -119,7 +119,7 @@ bool DOMWindow::closed() const
         return true;
 
     auto* page = frame->page();
-    return !page || page->isClosing();
+    return !page || (frame->isMainFrame() && page->isClosing());
 }
 
 void DOMWindow::close(Document& document)
