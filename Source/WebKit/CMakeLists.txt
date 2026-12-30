@@ -317,6 +317,8 @@ set(WebKit_MESSAGES_IN_FILES
     Shared/IPCStreamTester
     Shared/IPCTester
     Shared/IPCTesterReceiver
+    Shared/SwiftIPCTester
+    Shared/SwiftIPCWorkQueueTester
 
     Shared/Notifications/NotificationManagerMessageHandler
 
@@ -1597,13 +1599,34 @@ endif ()
 if (ENABLE_SWIFT_IPC)
     set_source_files_properties(
         ${WebKit_DERIVED_SOURCES_DIR}/GeneratedIPCTypes.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCFeatures.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCTesterMessageDispatch.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCTesterMessages.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCWorkQueueTesterMessageDispatch.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCWorkQueueTesterMessages.swift
         PROPERTIES GENERATED TRUE)
     list(APPEND WebKit_SOURCES
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCArgumentCoder.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCConnection.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCDecoder.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCEncoder.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCHandlerError.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCHandlerScope.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCIncomingMessage.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCMessage.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCNames.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCReceiver.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCTransport.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCWorkQueue.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/Interop/IPCWire+WTFString.swift
+        ${WEBKIT_DIR}/Shared/SwiftIPCTester.swift
+        ${WEBKIT_DIR}/Shared/SwiftIPCWorkQueueTester.swift
         ${WebKit_DERIVED_SOURCES_DIR}/GeneratedIPCTypes.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCFeatures.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCTesterMessageDispatch.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCTesterMessages.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCWorkQueueTesterMessageDispatch.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCWorkQueueTesterMessages.swift
     )
 endif ()
 

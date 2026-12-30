@@ -754,6 +754,19 @@ private let inputsOnlySwiftRejects = [
 
 private let rejectedInputs = invalidInputs + inputsOnlySwiftRejects + wireVectors.map(RejectedInput.init(truncating:))
 
+// MARK: - Replies
+
+// A message's reply, coded through IPCReplyingMessage's requirements, as a sender's code calls them.
+private enum ReplyCoder<Message: IPCReplyingMessage>: IPCArgumentCoder {
+    static func decode(from decoder: inout IPCDecoder) throws(IPCDecodingFailure) -> Message.Reply {
+        try Message.decodeReply(from: &decoder)
+    }
+
+    static func encode(_ value: borrowing Message.Reply, to encoder: inout IPCEncoder) {
+        Message.encodeReply(copy value, to: &encoder)
+    }
+}
+
 // MARK: - Tests
 
 @Suite(.timeLimit(.minutes(1)))
@@ -923,6 +936,21 @@ struct CodingTests {
         let float = try decoded(IPCWire.FloatingPoint<Float>.self, floatBits)
         #expect(float.value.bitPattern == 0x7F80_0001)
         #expect(encoded(IPCWire.FloatingPoint<Float>.self, float.value) == floatBits)
+    }
+
+    @Test
+    func repliesDecodeAsTheyWereEncoded() throws {
+        typealias ShiftPointReply = ReplyCoder<SwiftIPCTesterMessages.ShiftPoint>
+        let point = IPCTypes.SwiftIPCTestPoint(x: 3, y: -4, label: StringContents.latin1([0x68, 0x69]).string, kind: .second)
+        let shifted = try decoded(ShiftPointReply.self, encoded(ShiftPointReply.self, point))
+        #expect(shifted.value == point)
+        #expect(shifted.value.label.map { StringContents($0) } == .latin1([0x68, 0x69]))
+        #expect(shifted.unreadCount == 0)
+
+        typealias EchoReply = ReplyCoder<SwiftIPCTesterMessages.Echo>
+        let echoed = try decoded(EchoReply.self, encoded(EchoReply.self, 0x0102_0304))
+        #expect(echoed.value == 0x0102_0304)
+        #expect(echoed.unreadCount == 0)
     }
 }
 

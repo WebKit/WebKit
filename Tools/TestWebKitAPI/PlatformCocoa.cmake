@@ -1342,7 +1342,7 @@ WEBKIT_ADD_TARGET_CXX_FLAGS(TestIPC -Wno-deprecated-declarations)
 
 # Mac only: the tests use exit tests, which Swift Testing does not offer on the iOS family.
 if (ENABLE_SWIFT_IPC AND WEBKIT_PLATFORM_MAC)
-    # The generator baseline, whose types the tests use, renamed to leave room in the module for the GeneratedIPCTypes.swift of DerivedSources.
+    # The generator baseline, whose types the tests use, renamed as a module can't have two GeneratedIPCTypes.swift files.
     set(_swift_ipc_baseline_types ${CMAKE_CURRENT_BINARY_DIR}/SwiftIPCRuntime/BaselineGeneratedIPCTypes.swift)
     add_custom_command(
         OUTPUT ${_swift_ipc_baseline_types}
@@ -1350,13 +1350,30 @@ if (ENABLE_SWIFT_IPC AND WEBKIT_PLATFORM_MAC)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${WEBKIT_DIR}/Scripts/webkit/tests/GeneratedIPCTypes.swift ${_swift_ipc_baseline_types}
         VERBATIM
     )
-    # With C++ interop, for WTF::String.
+    # With C++ interop, for WTF::String. A webkitpy test checks that only the runtime's Interop folder imports C++.
     add_library(TestSwiftIPCRuntimeLibrary OBJECT
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCArgumentCoder.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCConnection.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCDecoder.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCEncoder.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCHandlerError.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCHandlerScope.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCIncomingMessage.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCMessage.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCNames.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCReceiver.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCTransport.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCTypesNamespace.swift
+        ${WEBKIT_DIR}/Platform/IPC/Swift/IPCWorkQueue.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/Interop/IPCWire+WTFString.swift
+        ${WEBKIT_DIR}/Shared/SwiftIPCTester.swift
+        ${WEBKIT_DIR}/Shared/SwiftIPCWorkQueueTester.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/GeneratedIPCTypes.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCFeatures.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCTesterMessageDispatch.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCTesterMessages.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCWorkQueueTesterMessageDispatch.swift
+        ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCWorkQueueTesterMessages.swift
         ${_swift_ipc_baseline_types}
     )
     # TestIPC has WebKitPlatform's objects but not WebKit's, so the runtime here is the only copy in the process.
@@ -1364,16 +1381,26 @@ if (ENABLE_SWIFT_IPC AND WEBKIT_PLATFORM_MAC)
     webkit_target_add_swift_options(TestSwiftIPCRuntimeLibrary
         # The tests below import it with @testable.
         -enable-testing
+        # The testers' condition, in every configuration, as this library has no C++ that must agree with it.
+        -DENABLE_IPC_TESTING_API
         # The condition of the generator baseline's conditional type.
         -DENABLE_TEST_IPC_TYPE_CONDITION
     )
-    # For the wtf Swift module.
-    add_dependencies(TestSwiftIPCRuntimeLibrary WTF)
+    # WebKit's directory has the commands that generate the sources from WebKit's DerivedSources, and WTF's the wtf Swift module.
+    add_dependencies(TestSwiftIPCRuntimeLibrary WebKit_DerivedHeadersForSwift WTF)
 
     # In TestIPC's module, so that their ids start with the binary's name, as run-api-tests expects.
     list(APPEND TestIPC_SOURCES
         ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/CodingTests.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/DispatchTests.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/ExecutorTests.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/FakeTransport.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/OrderingTests.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/ReceiverKind.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/RegistrationTests.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/ReplyTests.swift
         ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/StringContents.swift
+        ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/TeardownTests.swift
     )
     webkit_target_add_swift_options(TestIPC -DENABLE_TEST_IPC_TYPE_CONDITION)
 endif ()

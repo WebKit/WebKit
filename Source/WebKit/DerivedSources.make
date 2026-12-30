@@ -169,6 +169,8 @@ MESSAGE_RECEIVERS = \
 	Shared/IPCStreamTester \
 	Shared/IPCTester \
 	Shared/IPCTesterReceiver \
+	Shared/SwiftIPCTester \
+	Shared/SwiftIPCWorkQueueTester \
 	UIProcess/WebFullScreenManagerProxy \
 	UIProcess/RemoteLayerTree/RemoteLayerTreeDrawingAreaProxy \
 	UIProcess/GPU/GPUProcessProxy \
@@ -360,6 +362,12 @@ MESSAGE_RECEIVERS = \
 	webpushd/PushClientConnection \
 #
 
+# The receivers above whose .messages.in has Swift=, for which the script also writes Swift.
+SWIFT_IPC_MESSAGE_RECEIVERS = \
+	SwiftIPCTester \
+	SwiftIPCWorkQueueTester \
+#
+
 GENERATE_MESSAGE_RECEIVER_SCRIPT = $(WebKit2)/Scripts/generate-message-receiver.py
 GENERATE_MESSAGE_RECEIVER_SCRIPTS = \
     $(GENERATE_MESSAGE_RECEIVER_SCRIPT) \
@@ -409,8 +417,9 @@ FEATURE_AND_PLATFORM_DEFINES := $(patsubst -D%, %, $(filter -D%, $(FEATURE_AND_P
 
 MESSAGE_RECEIVER_FILES := $(addsuffix MessageReceiver.cpp,$(notdir $(MESSAGE_RECEIVERS)))
 MESSAGES_FILES := $(addsuffix Messages.h,$(notdir $(MESSAGE_RECEIVERS)))
+SWIFT_IPC_MESSAGES_FILES := $(addsuffix Messages.swift,$(SWIFT_IPC_MESSAGE_RECEIVERS)) $(addsuffix MessageDispatch.swift,$(SWIFT_IPC_MESSAGE_RECEIVERS))
 
-GENERATED_MESSAGES_FILES := $(addprefix IPC/,$(MESSAGE_RECEIVER_FILES) $(MESSAGES_FILES) MessageNames.h MessageNames.cpp MessageNamesGPU.cpp MessageNamesLookup.cpp MessageNamesModel.cpp MessageNamesNetworking.cpp MessageArgumentDescriptions.cpp MessageArgumentJSValues.cpp SwiftIPCFeatures.h SwiftIPCFeatures.cpp SwiftIPCFeatures.swift)
+GENERATED_MESSAGES_FILES := $(addprefix IPC/,$(MESSAGE_RECEIVER_FILES) $(MESSAGES_FILES) $(SWIFT_IPC_MESSAGES_FILES) MessageNames.h MessageNames.cpp MessageNamesGPU.cpp MessageNamesLookup.cpp MessageNamesModel.cpp MessageNamesNetworking.cpp MessageArgumentDescriptions.cpp MessageArgumentJSValues.cpp SwiftIPCFeatures.h SwiftIPCFeatures.cpp SwiftIPCFeatures.swift)
 GENERATED_MESSAGES_FILES_AS_PATTERNS := $(call to-pattern, $(GENERATED_MESSAGES_FILES))
 
 MESSAGES_IN_FILES := $(addsuffix .messages.in,$(MESSAGE_RECEIVERS))

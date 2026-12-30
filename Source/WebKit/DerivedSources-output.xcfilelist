@@ -377,6 +377,14 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/StorageAreaMapMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCFeatures.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCFeatures.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCFeatures.swift
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCTesterMessageDispatch.swift
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCTesterMessageReceiver.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCTesterMessages.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCTesterMessages.swift
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCWorkQueueTesterMessageDispatch.swift
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCWorkQueueTesterMessageReceiver.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCWorkQueueTesterMessages.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/SwiftIPCWorkQueueTesterMessages.swift
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/TextCheckingControllerProxyMessageReceiver.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/TextCheckingControllerProxyMessages.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/UserMediaCaptureManagerMessageReceiver.cpp

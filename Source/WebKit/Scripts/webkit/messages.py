@@ -2107,6 +2107,7 @@ def headers_for_type(type, for_implementation_file=False):
         'WebKit::SelectionTouch': ['"GestureTypes.h"'],
         'WebKit::SelectWithGestureResult': ['"GestureTypes.h"'],
         'WebKit::SwapBuffersDisplayRequirement': ['"PrepareBackingStoreBuffersData.h"'],
+        'WebKit::SwiftIPCTestPoint': ['"SwiftIPCTestTypes.h"'],
         'WebKit::TapIdentifier': ['"IdentifierTypes.h"'],
         'WebKit::TextCheckerRequestID': ['"IdentifierTypes.h"'],
         'WebKit::TextInteractionSource': ['"GestureTypes.h"'],

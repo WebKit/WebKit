@@ -427,6 +427,8 @@ $(PROJECT_DIR)/Shared/SessionState.serialization.in
 $(PROJECT_DIR)/Shared/ShareableSpatialImage.serialization.in
 $(PROJECT_DIR)/Shared/Shared/EditorState.serialization.in
 $(PROJECT_DIR)/Shared/SharedVideoFrame.serialization.in
+$(PROJECT_DIR)/Shared/SwiftIPCTester.messages.in
+$(PROJECT_DIR)/Shared/SwiftIPCWorkQueueTester.messages.in
 $(PROJECT_DIR)/Shared/SyntheticEditingCommandType.serialization.in
 $(PROJECT_DIR)/Shared/TextAnimationType.serialization.in
 $(PROJECT_DIR)/Shared/TextAnimationTypes.serialization.in
