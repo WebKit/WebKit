@@ -5,6 +5,7 @@
 
   <metamodule id="webkitgtk-minimal-dependencies">
     <dependencies>
+      <dep package="brotli"/>
       <dep package="icu"/>
       <dep package="harfbuzz"/>
       <dep package="libxml2"/>
@@ -21,6 +22,7 @@
 
   <metamodule id="webkitwpe-minimal-dependencies">
     <dependencies>
+      <dep package="brotli"/>
       <dep package="icu"/>
       <dep package="harfbuzz"/>
       <dep package="libxml2"/>

@@ -60,6 +60,7 @@ my (
     $autocapitalizeSupport,
     $avfCaptionsSupport,
     $avifSupport,
+    $brotliSupport,
     $bubblewrapSandboxSupport,
     $cachePartitioningSupport,
     $cloopSupport,
@@ -444,6 +445,9 @@ my @features = (
 
     { option => "avif", desc => "Toggle support for AVIF images",
       define => "USE_AVIF", value => \$avifSupport },
+
+    { option => "brotli", desc => "Toggle support for brotli in the Compression Streams API",
+      define => "USE_BROTLI", value => \$brotliSupport },
 
     { option => "gstreamer-gl", desc => "Toggle GStreamer GL support",
       define => "USE_GSTREAMER_GL", value => \$gstreamerGLSupport },

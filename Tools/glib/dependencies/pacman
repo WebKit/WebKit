@@ -5,6 +5,7 @@ PACKAGES=(
     alsa-lib
     autoconf
     automake
+    brotli
     bubblewrap
     clang
     cmake

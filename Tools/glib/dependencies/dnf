@@ -5,6 +5,7 @@ PACKAGES=(
     alsa-lib-devel
     at-spi2-atk-devel
     atk-devel
+    brotli-devel
     bubblewrap
     cairo-devel
     clang

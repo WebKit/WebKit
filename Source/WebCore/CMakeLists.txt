@@ -2614,6 +2614,13 @@ if (ENABLE_USER_MESSAGE_HANDLERS)
     )
 endif ()
 
+if (USE_BROTLI)
+    list(APPEND WebCore_LIBRARIES
+        Brotli::dec
+        Brotli::enc
+    )
+endif ()
+
 if (USE_LCMS)
     list(APPEND WebCore_PRIVATE_INCLUDE_DIRECTORIES
         "${WEBCORE_DIR}/platform/graphics/lcms"

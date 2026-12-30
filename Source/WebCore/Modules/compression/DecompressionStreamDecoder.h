@@ -37,6 +37,11 @@
 #include <wtf/RefPtr.h>
 #include <zlib.h>
 
+#if USE(BROTLI)
+#include <brotli/decode.h>
+#include <memory>
+#endif
+
 namespace WebCore {
 
 template<typename> class ExceptionOr;
@@ -59,6 +64,14 @@ private:
     NODELETE bool didInflateFinishAppleCompressionFramework(int);
     ExceptionOr<Ref<JSC::ArrayBuffer>> decompressAppleCompressionFramework(std::span<const uint8_t>);
 #endif
+#if USE(BROTLI)
+    struct BrotliDecoderDeleter {
+        void operator()(BrotliDecoderState* state) const { BrotliDecoderDestroyInstance(state); }
+    };
+
+    bool initializeBrotli();
+    ExceptionOr<Ref<JSC::ArrayBuffer>> decompressBrotli(std::span<const uint8_t>);
+#endif
 
     explicit DecompressionStreamDecoder(Formats::CompressionFormat format)
         : m_format(format)
@@ -80,5 +93,9 @@ private:
     // TODO: convert to using variant
     CompressionStream m_compressionStream;
     ZStream m_zstream;
+#if USE(BROTLI)
+    std::unique_ptr<BrotliDecoderState, BrotliDecoderDeleter> m_brotliDecoder;
+    bool m_didReachBrotliStreamEnd { false };
+#endif
 };
 } // namespace WebCore
