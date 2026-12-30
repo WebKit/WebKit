@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script>
+if (window.internals) {
+    internals.settings.setUserInterfaceDirectionPolicy("System");
+    internals.settings.setSystemLayoutDirection("LTR");
+}
+if (window.testRunner)
+    testRunner.dumpAsText();
+</script>
+<style>
+.scroller {
+    direction: rtl;
+    overflow-y: scroll;
+    width: 100px;
+    height: 100px;
+    border-style: solid;
+    border-width: 2px 3px 6px 7px;
+    padding: 1px 4px 5px 1px;
+    font: 0/0 monospace;
+}
+.item {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+}
+#block .item {
+    display: block;
+}
+</style>
+</head>
+<body>
+<p>With an LTR system direction, the vertical scrollbar of an RTL scroller is on the right. Inline content must start at the content box's right edge, left of the scrollbar, like block content does.</p>
+<div class="scroller" id="inline"><span class="item"></span></div>
+<div class="scroller" id="block"><div class="item"></div></div>
+<pre id="result"></pre>
+<script>
+function offsetOfItem(id) {
+    const scroller = document.getElementById(id);
+    return scroller.firstElementChild.getBoundingClientRect().right - scroller.getBoundingClientRect().left;
+}
+const scroller = document.getElementById("inline");
+const expected = scroller.clientLeft + scroller.clientWidth - 4;
+const inlineOffset = offsetOfItem("inline");
+const blockOffset = offsetOfItem("block");
+document.getElementById("result").textContent = [
+    (inlineOffset == expected ? "PASS" : "FAIL") + ": inline content right edge is " + inlineOffset + ", expected " + expected,
+    (blockOffset == expected ? "PASS" : "FAIL") + ": block content right edge is " + blockOffset + ", expected " + expected,
+].join("\n");
+</script>
+</body>
+</html>
