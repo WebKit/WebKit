@@ -21,9 +21,9 @@ EXTENSION_DATA = {
     },
     "MiniBrowser": {
         "id": None,
-        "path": get_extension_path("chrome/unpacked/"),
-        "archivePath": get_extension_path("chrome/packed.crx"),
-        "archivePathInvalid": get_extension_path("firefox/invalid.xpi"),
-        "base64": get_base64_for_extension_file("chrome/packed.crx"),
+        "path": get_extension_path("minibrowser/unpacked/"),
+        "archivePath": get_extension_path("minibrowser/packed.crx"),
+        "archivePathInvalid": get_extension_path("minibrowser/invalid.xpi"),
+        "base64": get_base64_for_extension_file("minibrowser/packed.crx"),
     }
 }
