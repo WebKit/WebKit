@@ -599,6 +599,8 @@ void HTMLPlugInElement::updateAfterStyleResolution()
 {
     m_hasUpdateScheduledForAfterStyleResolution = false;
 
+    Ref document = this->document();
+
     // Do this after style resolution, since the image or widget load might complete synchronously
     // and cause us to re-enter otherwise. Also, we can't really answer the question "do I have a renderer"
     // accurately until after style resolution.
@@ -621,7 +623,12 @@ void HTMLPlugInElement::updateAfterStyleResolution()
     // Either way, clear the flag now, since we don't need to remember to try again.
     m_needsImageReload = false;
 
-    protect(document())->decrementLoadEventDelayCount();
+    if (useFallbackContent() && contentFrame()) {
+        SubframeLoadingDisabler disabler(this);
+        disconnectContentFrame();
+    }
+
+    document->decrementLoadEventDelayCount();
 }
 
 void HTMLPlugInElement::didMoveToNewDocument(Document& oldDocument, Document& newDocument)
