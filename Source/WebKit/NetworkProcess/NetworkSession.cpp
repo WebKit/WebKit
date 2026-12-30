@@ -1004,13 +1004,13 @@ void NetworkSession::reportNetworkIssue(WebPageProxyIdentifier pageIdentifier, c
 
 #endif // ENABLE(NETWORK_ISSUE_REPORTING)
 
-void NetworkSession::lowMemoryHandler(Critical)
+void NetworkSession::lowMemoryHandler(Critical, CompletionHandler<void()>&& completionHandler)
 {
     clearPrefetchCache();
 
     if (RefPtr swServer = m_swServer)
         swServer->handleLowMemoryWarning();
-    m_storageManager->handleLowMemoryWarning();
+    m_storageManager->handleLowMemoryWarning(WTF::move(completionHandler));
 }
 
 void NetworkSession::addNavigationPreloaderTask(ServiceWorkerFetchTask& task)

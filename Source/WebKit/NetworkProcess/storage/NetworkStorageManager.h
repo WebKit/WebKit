@@ -141,7 +141,7 @@ public:
     bool isSuspended() const;
     void resume();
     void setWebProcessSuspended(WebCore::ProcessIdentifier, bool isSuspended);
-    void handleLowMemoryWarning();
+    void handleLowMemoryWarning(CompletionHandler<void()>&&);
     void syncLocalStorage(CompletionHandler<void()>&&);
     void fetchLocalStorage(CompletionHandler<void(std::optional<HashMap<WebCore::ClientOrigin, HashMap<String, String>>>&&)>&&);
     void restoreLocalStorage(HashMap<WebCore::ClientOrigin, HashMap<String, String>>&&, CompletionHandler<void(bool)>&&);

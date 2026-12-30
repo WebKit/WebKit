@@ -1671,12 +1671,12 @@ void NetworkStorageManager::setWebProcessSuspended(WebCore::ProcessIdentifier pr
     });
 }
 
-void NetworkStorageManager::handleLowMemoryWarning()
+void NetworkStorageManager::handleLowMemoryWarning(CompletionHandler<void()>&& completionHandler)
 {
     ASSERT(RunLoop::isMain());
     ASSERT(!m_closed);
 
-    workQueue().dispatch([this, protectedThis = Ref { *this }] {
+    workQueue().dispatch([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)] mutable {
         assertIsCurrent(workQueue());
         for (auto& manager : borrow(m_originStorageManagers).values()) {
             if (auto localStorageManager = manager->existingLocalStorageManager())
@@ -1684,6 +1684,8 @@ void NetworkStorageManager::handleLowMemoryWarning()
             if (CheckedPtr idbStorageManager = manager->existingIDBStorageManager())
                 idbStorageManager->handleLowMemoryWarning();
         }
+
+        RunLoop::mainSingleton().dispatch(WTF::move(completionHandler));
     });
 }
 

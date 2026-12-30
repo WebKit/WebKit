@@ -443,10 +443,16 @@ void NetworkProcess::lowMemoryHandler(Critical critical)
     if (m_suppressMemoryPressureHandler)
         return;
 
-    WTF::releaseFastMallocFreeMemory();
+    Ref callbackAggregator = CallbackAggregator::create([] {
+        WTF::releaseFastMallocFreeMemory();
+    });
 
-    forEachNetworkSession([critical](auto& session) {
-        session.lowMemoryHandler(critical);
+    forEachNetworkSession([&](auto& session) {
+        // Storage work queues don't run while suspended, so don't wait for them before scavenging.
+        if (m_isSuspended)
+            session.lowMemoryHandler(critical, [] { });
+        else
+            session.lowMemoryHandler(critical, [callbackAggregator] { });
     });
 }
 
