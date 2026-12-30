@@ -5088,9 +5088,18 @@ bool RenderBox::shouldComputeLogicalHeightFromAspectRatio() const
 
 bool RenderBox::hasFullyConstrainedLogicalHeight() const
 {
-    // CSS Sizing 3 section 3.2.1: "If the size is being computed in a context where
-    // it is fully constrained (e.g., because both inset properties are specified), the resulting size is definite."
-    return isOutOfFlowPositioned() && style().logicalHeight().isAuto() && style().insetsConstrainLogicalHeight();
+    // https://drafts.csswg.org/css-position-3/#abspos-auto-size
+    // "If its self-alignment property in the relevant axis is stretch and neither of its inset properties in that axis are auto
+    // Or if it is normal and the box is non-replaced, not a table wrapper box, and has no auto inset in the relevant axis
+    // Its automatic size is its stretch-fit size."
+    if (!isOutOfFlowPositioned() || !style().logicalHeight().isAuto() || !style().insetsConstrainLogicalHeight())
+        return false;
+    // Tables and replaced elements are sized by their content, not by the insets, when height is auto.
+    if (isRenderTable() || isRenderReplaced())
+        return false;
+    CheckedRef container = *this->container();
+    auto alignment = isOrthogonal(*this, container) ? style().justifySelf().resolve() : style().alignSelf().resolve();
+    return PositionedLayoutConstraints::alignmentAppliesStretch(style(), alignment, ItemPosition::Stretch);
 }
 
 bool RenderBox::shouldComputeLogicalWidthFromAspectRatio() const
@@ -5429,8 +5438,7 @@ bool RenderBox::hasAutoHeightOrContainingBlockWithAutoHeight(UpdatePercentageHei
             return !*containingBlockContentLogicalHeight;
     }
 
-    auto isOutOfFlowPositionedWithImplicitHeight = isOutOfFlowPositioned() && style().insetsConstrainLogicalHeight();
-    if (logicalHeight.isAuto() && !isOutOfFlowPositionedWithImplicitHeight)
+    if (logicalHeight.isAuto() && !hasFullyConstrainedLogicalHeight())
         return true;
 
     // We need the containing block to have a definite block-size in order to resolve the block-size of the descendant,

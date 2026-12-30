@@ -255,11 +255,6 @@ void RenderBoxModelObject::updateFromStyle()
         view().frameView().setHasFlippedBlockRenderers(true);
 }
 
-NODELETE static inline bool isOutOfFlowPositionedWithImplicitHeight(const RenderBoxModelObject& child)
-{
-    return child.isOutOfFlowPositioned() && child.style().insetsConstrainLogicalHeight();
-}
-    
 CheckedPtr<RenderBlock> RenderBoxModelObject::containingBlockForAutoHeightDetectionGeneric(const auto& logicalHeight) const
 {
     // For percentage heights: The percentage is calculated with respect to the
@@ -292,7 +287,7 @@ CheckedPtr<RenderBlock> RenderBoxModelObject::containingBlockForAutoHeightDetect
     if (ancestor->isRenderView())
         return nullptr;
 
-    if (isOutOfFlowPositionedWithImplicitHeight(*ancestor))
+    if (ancestor->hasFullyConstrainedLogicalHeight())
         return nullptr;
 
     return ancestor;

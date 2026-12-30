@@ -706,8 +706,13 @@ std::pair<bool, bool> PositionedLayoutConstraints::containerAllowsInfiniteOverfl
 
 bool PositionedLayoutConstraints::alignmentAppliesStretch(ItemPosition normalAlignment) const
 {
-    auto alignmentPosition = m_alignment.position();
-    if (m_style->positionArea().isNone() && (ItemPosition::Auto == alignmentPosition || ItemPosition::Normal == alignmentPosition))
+    return alignmentAppliesStretch(m_style, m_alignment, normalAlignment);
+}
+
+bool PositionedLayoutConstraints::alignmentAppliesStretch(const Style::ComputedStyle& style, const StyleSelfAlignmentData& alignment, ItemPosition normalAlignment)
+{
+    auto alignmentPosition = alignment.position();
+    if (style.positionArea().isNone() && (ItemPosition::Auto == alignmentPosition || ItemPosition::Normal == alignmentPosition))
         alignmentPosition = normalAlignment;
     return ItemPosition::Stretch == alignmentPosition;
 }

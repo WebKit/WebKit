@@ -3,11 +3,7 @@
 
 
 PASS .item 1
-FAIL .item 2 assert_equals:
-<div class="container">
-  <div class="item" style="justify-self: stretch; align-self: start;" data-expected-width="50" data-expected-height="50"></div>
-</div>
-width expected 50 but got 20
+PASS .item 2
 PASS .item 3
 PASS .item 4
 PASS .item 5

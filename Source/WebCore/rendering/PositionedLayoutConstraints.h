@@ -62,6 +62,7 @@ public:
     const StyleSelfAlignmentData& alignment() const LIFETIME_BOUND { return m_alignment; }
     ItemPosition resolveAlignmentValue() const; // Convert auto/normal as necessary.
     NODELETE bool alignmentAppliesStretch(ItemPosition normalAlignment) const;
+    NODELETE static bool alignmentAppliesStretch(const Style::ComputedStyle&, const StyleSelfAlignmentData&, ItemPosition normalAlignment);
 
     bool isOrthogonal() const { return m_containingWritingMode.isOrthogonal(m_writingMode); }
     inline bool isOpposing() const;

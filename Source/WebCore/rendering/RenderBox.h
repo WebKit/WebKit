@@ -450,7 +450,7 @@ public:
     bool logicalHeightBehavesAsAuto() const;
     bool shouldComputeLogicalHeightFromAspectRatio() const;
     bool shouldComputeLogicalWidthFromAspectRatio() const;
-    NODELETE bool hasFullyConstrainedLogicalHeight() const;
+    bool hasFullyConstrainedLogicalHeight() const;
     NODELETE bool shouldIgnoreLogicalMinMaxHeightSizes() const;
 
     // The explicit intrinsic inner size of contain-intrinsic-size

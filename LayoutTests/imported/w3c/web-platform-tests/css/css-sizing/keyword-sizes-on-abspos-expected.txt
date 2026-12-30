@@ -45,21 +45,9 @@ PASS .test 43
 PASS .test 44
 PASS .test 45
 PASS .test 46
-FAIL .test 47 assert_equals:
-<div class="test height" style="height: min-content" data-expected-height="30">
-    <canvas width="10" height="20" data-expected-width="10" data-expected-height="20"></canvas>
-  </div>
-height expected 30 but got 110
-FAIL .test 48 assert_equals:
-<div class="test height" style="height: fit-content" data-expected-height="30">
-    <canvas width="10" height="20" data-expected-width="10" data-expected-height="20"></canvas>
-  </div>
-height expected 30 but got 110
-FAIL .test 49 assert_equals:
-<div class="test height" style="height: max-content" data-expected-height="30">
-    <canvas width="10" height="20" data-expected-width="10" data-expected-height="20"></canvas>
-  </div>
-height expected 30 but got 110
+PASS .test 47
+PASS .test 48
+PASS .test 49
 PASS .test 50
 PASS .test 51
 PASS .test 52
