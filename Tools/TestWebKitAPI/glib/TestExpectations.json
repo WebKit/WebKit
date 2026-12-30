@@ -95,9 +95,6 @@
             },
             "RunLoopObserver.CrossThread_TwoObserversOnDifferentLoops": {
                 "expected": {"all": {"status": ["CRASH", "PASS"], "bug": "webkit.org/b/315297"}}
-            },
-            "FontCascadeTest.ComplexTextRetainsSystemFallbackFonts": {
-                "expected": {"all": {"status": ["FAIL"], "bug": "webkit.org/b/323619"}}
             }
         }
     },
@@ -125,9 +122,6 @@
     },
     "TestWTF": {
         "subtests": {
-            "WTF_GUniquePtr.Basic": {
-                "expected": {"all@Debug": {"status": ["FAIL"], "bug": "webkit.org/b/319221"}}
-            },
             "WTF_ThreadSafeWeakPtr.ControlBlockFreedUnderReader": {
                 "expected": {"wpe:arm64": {"status": ["TIMEOUT", "PASS"]}}
             },

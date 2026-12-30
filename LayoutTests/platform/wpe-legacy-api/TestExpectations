@@ -407,6 +407,8 @@ webkit.org/b/332963 pointer-lock/pointermove-movement-delta.html [ Timeout ]
 
 webkit.org/b/337066 imported/w3c/web-platform-tests/selection/bidi/textarea-bidi-line-start.tentative.html [ Crash ]
 
+webkit.org/b/304002 fast/inline/missing-content-on-autofill-with-out-of-flow-input-descendant.html [ ImageOnlyFailure ]
+
 fast/hidpi/hidpi-form-controls-drawing-size.html [ Pass ImageOnlyFailure ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////

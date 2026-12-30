@@ -1010,7 +1010,7 @@ webkit.org/b/309266 [ Release ] css3/scroll-snap/scroll-snap-drag-scrollbar-thum
 
 [ Release ] http/tests/security/video-cross-origin-accessfailure.html [ Pass Failure Timeout ]
 imported/w3c/web-platform-tests/permissions/permissions-garbage-collect.https.html [ Pass Failure ]
-[ Release ] fast/dom/Window/window-resize-update-scrollbars.html [ Failure Pass ]
+fast/dom/Window/window-resize-update-scrollbars.html [ Failure Pass ]
 
 platform/gtk/fast/frames/scrolling-iframe-out-of-viewport.html [ Pass Failure ]
 
@@ -1052,7 +1052,7 @@ webkit.org/b/318022 accessibility/combobox/aria-combobox-control-owns-elements.h
 webkit.org/b/318023 animations/3d/animate-to-transform-perpective-to-none.html [ Pass Timeout ]
 webkit.org/b/318024 animations/CSSKeyframesRule-name-null.html [ Pass Timeout ]
 webkit.org/b/318025 animations/font-variations/font-stretch.html [ Pass Timeout ]
-webkit.org/b/318026 [ Release ] fast/canvas/canvas-layer-drawing.html [ Pass ImageOnlyFailure ]
+webkit.org/b/318026 fast/canvas/canvas-layer-drawing.html [ Pass ImageOnlyFailure ]
 webkit.org/b/318027 fast/events/mouse-focus-imagemap.html [ Pass Failure ]
 webkit.org/b/157179 fast/events/bogus-dropEffect-effectAllowed.html [ Failure Timeout ]
 webkit.org/b/318035 imported/w3c/web-platform-tests/css/css-view-transitions/iframe-and-main-frame-transition-new-main-new-iframe.html [ Pass ImageOnlyFailure ]

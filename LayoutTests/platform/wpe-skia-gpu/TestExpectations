@@ -139,6 +139,7 @@ webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-borders/border-top-l
 webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-borders/border-top-right-radius-004.xht [ ImageOnlyFailure ]
 webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-images/gradient/conic-gradient-001.html [ ImageOnlyFailure ]
 webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-images/gradient/gradient-analogous-missing-components-002.html [ ImageOnlyFailure ]
+webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-images/gradient/gradient-longer-hue-lch-001.html [ ImageOnlyFailure ]
 webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-images/gradient/gradient-longer-hue-lch-008.html [ ImageOnlyFailure ]
 webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-images/gradient/gradient-longer-hue-lch-009.html [ ImageOnlyFailure ]
 webkit.org/b/334444 imported/w3c/web-platform-tests/css/css-images/gradient/gradient-longer-hue-lch-012.html [ ImageOnlyFailure ]
@@ -158,6 +159,9 @@ webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/alignment-bas
 webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-alignment-baseline.html?class=alphabetic [ ImageOnlyFailure Pass ]
 webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-alignment-baseline.html?class=auto [ ImageOnlyFailure Pass ]
 webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-auto.html?class=horizontal-tb,expect-alphabetic [ ImageOnlyFailure Pass ]
+webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-auto.html?class=vertical-rl,text-mixed,expect-central [ ImageOnlyFailure Pass ]
+webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/dominant-baseline/dominant-baseline-auto.html?class=vertical-rl,text-upright,expect-central [ ImageOnlyFailure Pass ]
+webkit.org/b/334447 imported/w3c/web-platform-tests/css/css-inline/alignment-baseline/alignment-baseline-vertical-rl-001.html?class=alphabetic [ ImageOnlyFailure Pass ]
 webkit.org/b/329524 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/changes-in-paint-event.tentative.html [ ImageOnlyFailure Pass ]
 webkit.org/b/334447 fullscreen/fullscreen-env-initial.html [ ImageOnlyFailure Pass ]
 

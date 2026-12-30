@@ -1813,6 +1813,17 @@
         }
     },
 
+    "imported/w3c/webdriver/tests/classic/take_element_screenshot/iframe.py": {
+        "subtests": {
+            "test_source_origin[cross_origin]": {
+                "expected": {"gtk": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/337925"}}
+            },
+            "test_frame_element_zoomed[cross_origin]": {
+                "expected": {"gtk": {"status": ["FAIL", "PASS"], "bug": "webkit.org/b/337925"}}
+            }
+        }
+    },
+
     "imported/w3c/webdriver/tests/classic/take_screenshot/iframe.py": {
         "subtests": {
             "test_source_origin[cross_origin]": {

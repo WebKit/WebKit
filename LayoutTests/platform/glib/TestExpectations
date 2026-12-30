@@ -575,6 +575,14 @@ webkit.org/b/333217 fast/screen-orientation/lock-twice-second-resolves.html [ Sk
 webkit.org/b/318285 imported/w3c/web-platform-tests/screen-orientation/onchange-event-subframe.html [ Skip ]
 webkit.org/b/278329 imported/w3c/web-platform-tests/screen-orientation/lock-sandboxed-iframe.html [ Skip ]
 
+webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/fullscreen-interactions.html [ Pass Crash ]
+webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/hidden_document.html [ Pass Crash ]
+webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/idlharness.window.html [ Pass Crash ]
+webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/lock-basic.html [ Pass Crash ]
+webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/nested-documents.html [ Pass Failure Crash ]
+webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/orientation-reading.html [ Pass Crash ]
+webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/unlock.html [ Pass Crash ]
+
 # Passing since r274620.
 imported/w3c/web-platform-tests/css/css-contain/contain-paint-008.html [ Pass ]
 
@@ -1401,7 +1409,6 @@ imported/w3c/web-platform-tests/css/css-text-decor/text-emphasis-style-property-
 imported/w3c/web-platform-tests/content-security-policy/generic/src-trailing-dot.sub.any.html [ Failure ]
 imported/w3c/web-platform-tests/content-security-policy/generic/src-trailing-dot.sub.any.worker.html [ Failure ]
 imported/w3c/web-platform-tests/fetch/h1-parsing/lone-cr.window.html [ Failure ]
-imported/w3c/web-platform-tests/html/anonymous-iframe/cookie-store.tentative.https.window.html [ Failure ]
 
 webkit.org/b/237502 fast/dom/Range/getClientRects.html [ Failure ]
 
@@ -3534,7 +3541,7 @@ webkit.org/b/279434 fast/canvas/canvas-getContext-reentrant-from-webglcontextcre
 fast/canvas/draw-unaccelerated-canvas-copies-gpu-process-crash.html [ Skip ]
 
 # Flaky crash on GCC builds.
-webkit.org/b/303133 [ Debug ] fast/mediastream/video-rotation-clone.html [ Pass Crash ]
+webkit.org/b/303133 fast/mediastream/video-rotation-clone.html [ Pass Crash ]
 
 # testRunner.webHistoryItemCount implementation is not implemented in WTR
 webkit.org/b/100238 fast/history/window-open.html [ Skip ]
@@ -4646,9 +4653,10 @@ imported/w3c/web-platform-tests/css/css-highlight-api/painting/custom-highlight-
 imported/w3c/web-platform-tests/css/css-highlight-api/painting/custom-highlight-painting-iframe-004.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-pseudo/selection-background-painting-order.html [ ImageOnlyFailure ]
 webkit.org/b/224076 imported/w3c/web-platform-tests/css/css-text/white-space/white-space-zero-fontsize-002.html [ ImageOnlyFailure ]
-webkit.org/b/310740 [ Release ] imported/w3c/web-platform-tests/css/css-content/element-replacement-dynamic.html [ Pass ImageOnlyFailure ]
+webkit.org/b/310740 imported/w3c/web-platform-tests/css/css-content/element-replacement-dynamic.html [ Pass ImageOnlyFailure ]
 
-[ Release ] http/wpt/service-workers/fetch-service-worker-preload-download.https.html [ Pass Timeout ]
+http/wpt/service-workers/fetch-service-worker-preload-download.https.html [ Pass Timeout ]
+webkit.org/b/337921 [ Debug ] http/tests/contentextensions/service-worker.https.html [ Pass Failure ]
 http/tests/workers/service/service-worker-download-octet-stream-nosniff.https.html [ Pass Failure ]
 
 # Resource timing tests are flaky due to redirect timing variability
@@ -5022,6 +5030,9 @@ webkit.org/b/330503 [ Debug ] http/tests/workers/service/indexeddb-file-posted-t
 
 webkit.org/b/333729 webaudio/audioworklet-does-not-leak.html [ Pass Crash ]
 webkit.org/b/333729 webaudio/audioworklet-addmodule-document-stop-crash.html [ Pass Crash ]
+webkit.org/b/333729 webaudio/audioworklet-exception-handling.html [ Pass Crash ]
+webkit.org/b/333729 [ Debug ] webaudio/audioworklet-stops-on-document-stop.html [ Pass Crash ]
+webkit.org/b/333729 [ Debug ] webaudio/automatic-pull-node-deleted-in-last-render-quantum-crash.html [ Pass Crash ]
 
 webkit.org/b/333533 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/mediaElementAudioSource-mediaStreamAudioDestination-stream-crash.html [ Pass Crash ]
 
@@ -5092,6 +5103,11 @@ webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2
 webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.strokeTextCluster-range.tentative.html [ Pass Crash ]
 webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.text-clusters-exceptions.tentative.worker.html [ Pass Crash ]
 webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.width.basic.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-options.tentative.worker.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fillTextCluster-range.tentative.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.fontBoundingBox.worker.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.text-clusters-position.tentative.html [ Pass Crash ]
+webkit.org/b/337410 imported/w3c/web-platform-tests/html/canvas/offscreen/text/2d.text.measure.text-clusters-split.tentative.worker.html [ Pass Crash ]
 
 webkit.org/b/337308 [ Debug ] imported/w3c/web-platform-tests/css/css-break/firefox-bug-2021187-crash.html [ Crash ]
 

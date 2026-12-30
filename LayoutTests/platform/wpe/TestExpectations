@@ -1122,6 +1122,12 @@ webkit.org/b/328890 [ arm64 ] imported/w3c/web-platform-tests/css/css-overflow/o
 webkit.org/b/329157 [ arm64 ] imported/w3c/web-platform-tests/html/browsers/browsing-the-web/unloading-documents/prompt/001.html [ Crash Pass ]
 
 webkit.org/b/329221 http/tests/misc/image-blocked-src-change.html [ Pass Crash ]
+webkit.org/b/329221 http/tests/misc/iframe-reparenting-id-collision.html [ Pass Crash ]
+
+webkit.org/b/337919 imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coop-coep-sandbox.https.html [ Pass Crash ]
+webkit.org/b/337919 imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coop-noopener-allow-popups.https.html [ Pass Crash ]
+webkit.org/b/337919 imported/w3c/web-platform-tests/html/cross-origin-opener-policy/popup-same-origin-with-same-origin.https.html [ Pass Crash ]
+webkit.org/b/337919 http/wpt/cross-origin-opener-policy/header-parsing-with-report-to.https.html [ Pass Crash ]
 
 
 webkit.org/b/328381 imported/w3c/web-platform-tests/svg/text/scripted/range-getboundingclientrect-scaled.html [ Failure ]
@@ -1139,10 +1145,6 @@ webkit.org/b/310411 [ arm64 ] fast/events/site-isolation/event-timing-back-forwa
 webkit.org/b/330312 accessibility/accessible-name-chain-depth-no-crash.html [ Timeout Pass ]
 webkit.org/b/330315 imported/w3c/web-platform-tests/webrtc-encoded-transform/script-metadata-transform.https.html [ Crash Pass ]
 
-webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/nested-documents.html [ Pass Failure Crash ]
-webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/fullscreen-interactions.html [ Pass Crash ]
-webkit.org/b/331816 imported/w3c/web-platform-tests/screen-orientation/idlharness.window.html [ Pass Crash ]
-
 webkit.org/b/332136 [ x86_64 ] imported/w3c/web-platform-tests/html/browsers/origin/api/origin-from-extendablemessageevent.any.serviceworker.html [ Failure Pass ]
 webkit.org/b/332136 [ x86_64 ] imported/w3c/web-platform-tests/html/browsers/origin/api/origin-from-global.any.serviceworker.html [ Failure Pass ]
 
@@ -1154,7 +1156,6 @@ webkit.org/b/334134 [ arm64 ] fast/scrolling/scroll-anchoring/heuristic-disabled
 webkit.org/b/334139 [ arm64 ] imported/w3c/web-platform-tests/custom-elements/perform-microtask-checkpoint-before-construction.html [ Failure Pass Timeout ]
 
 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-anchor-positioning-006.html [ Failure Pass ]
-imported/w3c/web-platform-tests/screen-orientation/orientation-reading.html [ Crash Pass ]
 
 webkit.org/b/336424 webgl/webgl-modify-after-drawimage.html [ Slow ]
 webkit.org/b/336425 [ arm64 ] imported/w3c/web-platform-tests/cookies/attributes/expires.html [ Failure Pass ]
