@@ -104,12 +104,16 @@ struct SVGPropertyTraits<std::pair<SVGAngleValue, SVGMarkerOrientType>> {
     {
         SVGAngleValue angle;
         SVGMarkerOrientType orientType = SVGPropertyTraits<SVGMarkerOrientType>::fromString(targetElement, string);
-        if (orientType == SVGMarkerOrientUnknown) {
-            auto result = angle.setValueAsString(string);
-            if (!result.hasException())
-                orientType = SVGMarkerOrientAngle;
-        }
-        return std::make_pair(angle, orientType);
+        if (orientType != SVGMarkerOrientUnknown)
+            return { angle, orientType };
+
+        if (string.isEmpty())
+            return { angle, SVGMarkerOrientAngle };
+
+        if (angle.setValueAsString(string).hasException())
+            return { angle, SVGMarkerOrientUnknown };
+
+        return { angle, SVGMarkerOrientAngle };
     }
 };
 
