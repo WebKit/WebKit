@@ -30,6 +30,7 @@
 
 #include "CSSValuePool.h"
 #include "CanvasRenderingContext.h"
+#include "CanvasUpdateElementGeometryOptions.h"
 #include "ContextDestructionObserverInlines.h"
 #include "Chrome.h"
 #include "DOMMatrix.h"
@@ -54,7 +55,6 @@
 #include "PixelBuffer.h"
 #include "PlaceholderRenderingContext.h"
 #include "ScriptTrackingPrivacyCategory.h"
-#include "UpdateElementGeometryOptions.h"
 #include "VideoFrame.h"
 #include "WorkerClient.h"
 #include "WorkerGlobalScope.h"
@@ -210,7 +210,7 @@ void OffscreenCanvas::didUpdateSizeProperties(bool sizeChanged)
     scheduleCommitToPlaceholderCanvas();
 }
 
-ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>)
+ExceptionOr<void> OffscreenCanvas::updateElementGeometry(const CanvasElementImageSource&, std::optional<CanvasUpdateElementGeometryOptions>)
 {
     return Exception { ExceptionCode::NotSupportedError };
 }

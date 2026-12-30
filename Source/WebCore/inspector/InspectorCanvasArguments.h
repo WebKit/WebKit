@@ -312,8 +312,8 @@ template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<GPUShaderModule
 };
 #endif // ENABLE(WEBGPU)
 
-template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<UpdateElementGeometryOptions>> {
-    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const UpdateElementGeometryOptions&);
+template<> struct InspectorCanvasArgumentProcessor<IDLDictionary<CanvasUpdateElementGeometryOptions>> {
+    std::optional<InspectorCanvasProcessedArgument> operator()(InspectorCanvas&, const CanvasUpdateElementGeometryOptions&);
 };
 
 // MARK: - Strings

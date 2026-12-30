@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2026 Devin Rousso <webkit@devinrousso.com>. All rights reserved.
+ * Copyright (C) 2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -23,19 +23,20 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#include "config.h"
-#include "UpdateElementGeometryOptions.h"
+#pragma once
 
-#include <wtf/JSONValues.h>
+#include "DOMMatrix.h"
+#include "DOMRect.h"
+#include <wtf/Forward.h>
 
 namespace WebCore {
 
-Ref<JSON::Object> UpdateElementGeometryOptions::toJSON() const
-{
-    Ref json = JSON::Object::create();
-    json->setBoolean("preserveHitTestOrder"_s, preserveHitTestOrder);
-    return json;
-}
+struct CanvasUpdateElementGeometryOptions {
+    bool preserveHitTestOrder { false };
+    std::optional<DOMRectInit> clip;
+    std::optional<DOMMatrixInit> canvasTransform;
+
+    Ref<JSON::Object> toJSON() const;
+};
 
 } // namespace WebCore
-

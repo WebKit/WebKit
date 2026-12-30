@@ -651,6 +651,8 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasTextRendering.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasTextRendering.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasTransform.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasTransform.h
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasUpdateElementGeometryOptions.cpp
+$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasUpdateElementGeometryOptions.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasUserInterface.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCanvasUserInterface.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSCaptionDisplaySettingsOptions.cpp
@@ -3290,8 +3292,6 @@ $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUndoManager.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUndoManager.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUnknownCredentialOptions.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUnknownCredentialOptions.h
-$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUpdateElementGeometryOptions.cpp
-$(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUpdateElementGeometryOptions.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUserActivation.cpp
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUserActivation.h
 $(BUILT_PRODUCTS_DIR)/DerivedSources/WebCore/JSUserMessageHandler.cpp

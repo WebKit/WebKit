@@ -69,7 +69,7 @@ class WebGLRenderingContextBase;
 
 template<typename> class ExceptionOr;
 
-struct UpdateElementGeometryOptions;
+struct CanvasUpdateElementGeometryOptions;
 
 using OffscreenRenderingContext = Variant<
 #if ENABLE(WEBGL)
@@ -145,7 +145,7 @@ public:
     void setHeight(unsigned);
     void setSizeForControllingContext(IntSize) final;
 
-    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>);
+    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<CanvasUpdateElementGeometryOptions>);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
 
     CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }

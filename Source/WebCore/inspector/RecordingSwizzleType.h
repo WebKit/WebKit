@@ -147,7 +147,7 @@ enum class RecordingSwizzleType : int {
     GPUPipelineLayoutDescriptor = 113,
     GPURenderPassDescriptor = 114,
     GPUShaderModuleDescriptor = 115,
-    UpdateElementGeometryOptions = 116,
+    CanvasUpdateElementGeometryOptions = 116,
 };
 
 } // namespace WebCore
