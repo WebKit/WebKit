@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSS Overflow: the scrollbar of a single-axis scroll container doesn't offset its content in the overflow: clip axis</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-3/#valdef-overflow-clip">
+<link rel="help" href="https://github.com/explainers-by-googlers/single-axis-scroll-containers">
+<meta name="assert" content="The content of a box with overflow-x: clip and overflow-y: scroll is placed like that of a box with overflow-x: hidden and overflow-y: scroll that isn't scrolled, also when the inline or block direction is right to left.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.scroller {
+  width: 150px;
+  height: 100px;
+  overflow-y: scroll;
+}
+.clip {
+  overflow-x: clip;
+}
+.hidden {
+  overflow-x: hidden;
+}
+.content {
+  width: 200px;
+  height: 120px;
+}
+</style>
+<div id="ltr-clip" class="scroller clip"><div class="content"></div></div>
+<div id="ltr-hidden" class="scroller hidden"><div class="content"></div></div>
+<div id="rtl-clip" class="scroller clip" style="direction: rtl"><div class="content"></div></div>
+<div id="rtl-hidden" class="scroller hidden" style="direction: rtl"><div class="content"></div></div>
+<div id="vertical-lr-clip" class="scroller clip" style="writing-mode: vertical-lr"><div class="content"></div></div>
+<div id="vertical-lr-hidden" class="scroller hidden" style="writing-mode: vertical-lr"><div class="content"></div></div>
+<div id="vertical-rl-clip" class="scroller clip" style="writing-mode: vertical-rl"><div class="content"></div></div>
+<div id="vertical-rl-hidden" class="scroller hidden" style="writing-mode: vertical-rl"><div class="content"></div></div>
+<script>
+function contentOffset(id) {
+  const scroller = document.getElementById(id);
+  assert_greater_than(scroller.offsetWidth, scroller.clientWidth, `#${id} has a vertical scrollbar.`);
+  const scrollerRect = scroller.getBoundingClientRect();
+  const contentRect = scroller.firstElementChild.getBoundingClientRect();
+  return [contentRect.left - scrollerRect.left, contentRect.top - scrollerRect.top];
+}
+for (const name of ["ltr", "rtl", "vertical-lr", "vertical-rl"]) {
+  test(() => {
+    const [clipLeft, clipTop] = contentOffset(`${name}-clip`);
+    const [hiddenLeft, hiddenTop] = contentOffset(`${name}-hidden`);
+    assert_approx_equals(clipLeft, hiddenLeft, 1, "horizontal position");
+    assert_approx_equals(clipTop, hiddenTop, 1, "vertical position");
+  }, name);
+}
+</script>

@@ -1222,9 +1222,12 @@ void RenderLayerScrollableArea::computeScrollOrigin()
 
     // Overflow in a clip axis is unreachable. Together with contentsSize(), ignoring it here makes the
     // scroll origin the only scroll position in that axis.
-    int scrollableLeftOverflow = isLockedToScrollOrigin(ScrollEventAxis::Horizontal) ? 0 : roundToInt(overflowRect.x() - box->borderLeft());
-    if (shouldPlaceVerticalScrollbarOnLeft())
-        scrollableLeftOverflow -= verticalScrollbarWidth(OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize, box->writingMode().isHorizontal());
+    int scrollableLeftOverflow = 0;
+    if (!isLockedToScrollOrigin(ScrollEventAxis::Horizontal)) {
+        scrollableLeftOverflow = roundToInt(overflowRect.x() - box->borderLeft());
+        if (shouldPlaceVerticalScrollbarOnLeft())
+            scrollableLeftOverflow -= verticalScrollbarWidth(OverlayScrollbarSizeRelevancy::IgnoreOverlayScrollbarSize, box->writingMode().isHorizontal());
+    }
 
     int scrollableTopOverflow = isLockedToScrollOrigin(ScrollEventAxis::Vertical) ? 0 : roundToInt(overflowRect.y() - box->borderTop());
     setScrollOrigin(IntPoint(-scrollableLeftOverflow, -scrollableTopOverflow));
