@@ -1,0 +1,15 @@
+<!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] --><style>
+body { margin: 0; }
+.box { width: 50px; background: green; }
+</style>
+<div style="height: 200px">
+<div style="display: flow-root">
+<div class="box" style="height: 50%"><div style="height: 10px; margin-bottom: 30px"></div></div>
+<div class="box" style="height: 10px; background: blue"></div>
+</div>
+</div>
+<div style="position: absolute; top: 0; left: 100px; width: 50px">
+<div class="box" style="height: 10px"></div>
+<div style="height: 50%; margin: 20px 0"></div>
+<div class="box" style="height: 10px; background: blue"></div>
+</div>

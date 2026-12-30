@@ -27,6 +27,7 @@
 
 #include "AdjoiningMargins.h"
 #include "LayoutUnit.h"
+#include "WritingMode.h"
 #include <optional>
 #include <wtf/CheckedRef.h>
 #include <wtf/Vector.h>
@@ -38,6 +39,7 @@ class RenderBox;
 namespace Layout {
 
 class BoxGeometry;
+struct ConstraintsForBlockContent;
 
 // Quirks mode block layout where it differs from the spec.
 class BlockQuirks {
@@ -45,9 +47,11 @@ public:
     // The body drops the quirky margins of its children, the user agent's default margins like p's, at its block-start and block-end sides.
     static bool isQuirkContainer(const RenderBox&);
     // "The body element fills the html element quirk" (Quirks Mode Standard §3.7): its border box fills the content box of its parent less its margins, its collapsed ones here rather than only its own.
-    static LayoutUnit bodyFillingBorderBoxBlockSize(LayoutUnit collapsedBlockStartMargin, LayoutUnit collapsedBlockEndMargin, std::optional<LayoutUnit> parentContentBoxBlockSize);
+    static LayoutUnit bodyFillingBorderBoxBlockSize(LayoutUnit collapsedBlockStartMargin, LayoutUnit collapsedBlockEndMargin, const ConstraintsForBlockContent&);
     // The block-end margins of its children that collapse with its own count too.
-    static LayoutUnit bodyFillingContentBoxBlockSize(const BoxGeometry&, const AdjoiningMargins& collapsedBlockStartMargins, AdjoiningMargins childrenBlockEndMargins, std::optional<LayoutUnit> parentContentBoxBlockSize);
+    static LayoutUnit bodyFillingContentBoxBlockSize(const BoxGeometry&, const AdjoiningMargins& collapsedBlockStartMargins, AdjoiningMargins childrenBlockEndMargins, const ConstraintsForBlockContent&);
+    // "The percentage height calculation quirk" (Quirks Mode Standard §3.5): the percentage block sizes of the children of a box with an auto block size resolve against its containing block's, less its margins, border and padding when it is the body or the root element.
+    static std::optional<LayoutUnit> contentBoxBlockSizeForPercentages(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, WritingMode);
 };
 
 // Quirks mode margin collapsing: at the block-start side of a quirk container, until content in it separates margins, the margins of its children are kept here, apart from the adjoining margins.

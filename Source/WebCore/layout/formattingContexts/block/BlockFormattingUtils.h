@@ -41,6 +41,7 @@ struct PreferredSize;
 namespace Layout {
 
 class BoxGeometry;
+struct ConstraintsForBlockContent;
 
 class BlockFormattingUtils {
 public:
@@ -52,9 +53,9 @@ public:
     // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4).
     static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, LayoutUnit borderAndPaddingInlineSize, LayoutUnit containingBlockInlineSize, const Style::ComputedStyle& containingBlockStyle);
     // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7).
-    static LayoutUnit borderBoxBlockSize(const RenderBox&, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode);
-    static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize);
-    static std::optional<LayoutUnit> definiteContentBoxBlockSize(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode);
+    static LayoutUnit borderBoxBlockSize(const RenderBox&, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, const ConstraintsForBlockContent&, WritingMode);
+    static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent&);
+    static std::optional<LayoutUnit> definiteContentBoxBlockSize(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, WritingMode);
 };
 
 }

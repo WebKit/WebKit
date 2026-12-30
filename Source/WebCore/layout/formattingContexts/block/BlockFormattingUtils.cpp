@@ -26,6 +26,7 @@
 #include "config.h"
 #include "BlockFormattingUtils.h"
 
+#include "BlockFormattingConstraints.h"
 #include "LayoutBoxGeometry.h"
 #include "RenderBox.h"
 #include "RenderElementStyleInlines.h"
@@ -128,32 +129,32 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, LayoutUnit
     return { borderBoxInlineSize, marginStart, marginEnd };
 }
 
-LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode writingMode)
+LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
 {
     CheckedRef style = box.style();
-    auto blockSize = borderBoxBlockSizeFor(style->logicalHeight(writingMode), style.get(), borderAndPaddingBlockSize, containingBlockContentBoxBlockSize).value_or(maxContentBlockSize + borderAndPaddingBlockSize);
-    if (auto maximumBlockSize = borderBoxBlockSizeFor(style->logicalMaxHeight(writingMode), style.get(), borderAndPaddingBlockSize, containingBlockContentBoxBlockSize))
+    auto blockSize = borderBoxBlockSizeFor(style->logicalHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()).value_or(maxContentBlockSize + borderAndPaddingBlockSize);
+    if (auto maximumBlockSize = borderBoxBlockSizeFor(style->logicalMaxHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()))
         blockSize = std::min(blockSize, *maximumBlockSize);
-    if (auto minimumBlockSize = borderBoxBlockSizeFor(style->logicalMinHeight(writingMode), style.get(), borderAndPaddingBlockSize, containingBlockContentBoxBlockSize))
+    if (auto minimumBlockSize = borderBoxBlockSizeFor(style->logicalMinHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()))
         blockSize = std::max(blockSize, *minimumBlockSize);
     return blockSize;
 }
 
-bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, std::optional<LayoutUnit> containingBlockContentBoxBlockSize)
+bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent& constraints)
 {
-    return blockSize.isAuto() || (blockSize.isPercentOrCalculated() && !containingBlockContentBoxBlockSize);
+    return blockSize.isAuto() || (blockSize.isPercentOrCalculated() && !constraints.contentBoxBlockSizeForPercentages());
 }
 
-std::optional<LayoutUnit> BlockFormattingUtils::definiteContentBoxBlockSize(const RenderBox& box, const BoxGeometry& geometry, std::optional<LayoutUnit> containingBlockContentBoxBlockSize, WritingMode writingMode)
+std::optional<LayoutUnit> BlockFormattingUtils::definiteContentBoxBlockSize(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
 {
     // "Anonymous block boxes are ignored when resolving percentage values that would refer to it: the closest non-anonymous ancestor box is
     // used instead." (CSS 2.2 §9.2.1.1)
     if (box.isAnonymousBlock())
-        return containingBlockContentBoxBlockSize;
-    if (blockSizeBehavesAsAuto(box.style().logicalHeight(writingMode), containingBlockContentBoxBlockSize))
+        return constraints.contentBoxBlockSize();
+    if (blockSizeBehavesAsAuto(box.style().logicalHeight(writingMode), constraints))
         return { };
     auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
-    return std::max(0_lu, borderBoxBlockSize(box, borderAndPaddingBlockSize, { }, containingBlockContentBoxBlockSize, writingMode) - borderAndPaddingBlockSize);
+    return std::max(0_lu, borderBoxBlockSize(box, borderAndPaddingBlockSize, { }, constraints, writingMode) - borderAndPaddingBlockSize);
 }
 
 }

@@ -32,6 +32,7 @@
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementStyleInlines.h"
+#include "RenderObjectDocument.h"
 #include "RenderObjectInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "UsedStyle.h"
@@ -124,8 +125,13 @@ ConstraintsForBlockContent BlockFormattingContext::computeConstraintsForContent(
 {
     auto& geometry = boxState.geometry;
     CheckedRef box = boxState.box;
-    auto contentBoxBlockSize = BlockFormattingUtils::definiteContentBoxBlockSize(box, geometry, constraints.contentBoxBlockSize(), root().writingMode());
-    return { { { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() }, geometry.borderAndPaddingBefore() }, contentBoxBlockSize };
+    auto writingMode = root().writingMode();
+    auto contentBoxBlockSize = BlockFormattingUtils::definiteContentBoxBlockSize(box, geometry, constraints, writingMode);
+    auto contentBoxBlockSizeForPercentages = contentBoxBlockSize;
+    // Quirks mode: the percentage block sizes of its children look past an auto block size.
+    if (!contentBoxBlockSize && box->documentState().inQuirksMode())
+        contentBoxBlockSizeForPercentages = BlockQuirks::contentBoxBlockSizeForPercentages(box, geometry, constraints, writingMode);
+    return { { { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() }, geometry.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages };
 }
 
 void BlockFormattingContext::handleBlockContainerEnd(const RenderBlockFlow& box, BlockLayoutResult& result)
@@ -138,7 +144,7 @@ void BlockFormattingContext::handleBlockContainerEnd(const RenderBlockFlow& box,
     m_marginCollapse.endBlockContainer(boxState, parent.boxState);
     // Nothing in its content separated its block-start margin from its block-end margin. Unless its own block size, block-end border or padding
     // does, the margins collapse through it.
-    if (!boxState.borderBoxBlockStart && !BlockMarginCollapse::marginsCollapseThrough(boxState, parent.constraintsForContent.contentBoxBlockSize(), root().writingMode()))
+    if (!boxState.borderBoxBlockStart && !BlockMarginCollapse::marginsCollapseThrough(boxState, parent.constraintsForContent, root().writingMode()))
         resolveBorderBoxBlockStarts(boxState, constraintsForContent);
     placeInContainingBlock(WTF::move(boxState), constraintsForContent, result);
 }
@@ -179,7 +185,7 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
 
     CheckedRef style = box->style();
     auto writingMode = root().writingMode();
-    auto blockEndMarginCollapsesWithChildren = !geometry.borderAndPaddingAfter() && BlockFormattingUtils::blockSizeBehavesAsAuto(style->logicalHeight(writingMode), parent.constraintsForContent.contentBoxBlockSize());
+    auto blockEndMarginCollapsesWithChildren = !geometry.borderAndPaddingAfter() && BlockFormattingUtils::blockSizeBehavesAsAuto(style->logicalHeight(writingMode), parent.constraintsForContent);
     // "the bottom edge of the bottom (possibly collapsed) margin of its last in-flow child, if the child's bottom margin does not collapse
     // with the element's bottom margin", "the bottom border edge of the last in-flow child whose top margin doesn't collapse with the
     // element's bottom margin" (CSS 2.2 §10.6.3). Negative margins may pull that above the content box top.
@@ -191,7 +197,7 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
     auto minimumOrMaximumBlockSizeSeparatesMargins = geometry.contentBoxHeight() != maxContentBlockSize;
     // Quirks mode: unlike min-height, filling the parent does not separate them.
     if (box->stretchesToViewport())
-        geometry.setContentBoxHeight(BlockQuirks::bodyFillingContentBoxBlockSize(geometry, collapsedBlockStartMargins, blockEndMarginCollapsesWithChildren ? m_marginCollapse.adjoiningMargins() : AdjoiningMargins { }, parent.constraintsForContent.contentBoxBlockSize()));
+        geometry.setContentBoxHeight(BlockQuirks::bodyFillingContentBoxBlockSize(geometry, collapsedBlockStartMargins, blockEndMarginCollapsesWithChildren ? m_marginCollapse.adjoiningMargins() : AdjoiningMargins { }, parent.constraintsForContent));
     auto blockEndMarginsAreQuirky = m_marginCollapse.addBlockEndMargin(boxState, blockEndMarginCollapsesWithChildren && !minimumOrMaximumBlockSizeSeparatesMargins);
     geometry.setTop(*boxState.borderBoxBlockStart - *parent.boxState.borderBoxBlockStart);
     result.boxes.append({
@@ -256,7 +262,7 @@ void BlockFormattingContext::computeInlineSizeAndMargins(const RenderBox& box, c
 void BlockFormattingContext::computeBlockSize(const RenderBox& box, LayoutUnit maxContentBlockSize, const ConstraintsForBlockContent& constraints, BoxGeometry& geometry) const
 {
     auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
-    auto blockSize = BlockFormattingUtils::borderBoxBlockSize(box, borderAndPaddingBlockSize, maxContentBlockSize, constraints.contentBoxBlockSize(), root().writingMode());
+    auto blockSize = BlockFormattingUtils::borderBoxBlockSize(box, borderAndPaddingBlockSize, maxContentBlockSize, constraints, root().writingMode());
     geometry.setContentBoxHeight(blockSize - borderAndPaddingBlockSize);
 }
 

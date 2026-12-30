@@ -26,6 +26,7 @@
 #include "config.h"
 #include "BlockQuirks.h"
 
+#include "BlockFormattingConstraints.h"
 #include "LayoutBoxGeometry.h"
 #include "RenderBox.h"
 #include "RenderElementStyleInlines.h"
@@ -41,18 +42,29 @@ bool BlockQuirks::isQuirkContainer(const RenderBox& box)
     return box.documentState().inQuirksMode() && box.isBody();
 }
 
-LayoutUnit BlockQuirks::bodyFillingBorderBoxBlockSize(LayoutUnit collapsedBlockStartMargin, LayoutUnit collapsedBlockEndMargin, std::optional<LayoutUnit> parentContentBoxBlockSize)
+LayoutUnit BlockQuirks::bodyFillingBorderBoxBlockSize(LayoutUnit collapsedBlockStartMargin, LayoutUnit collapsedBlockEndMargin, const ConstraintsForBlockContent& constraints)
 {
-    if (!parentContentBoxBlockSize)
+    if (!constraints.contentBoxBlockSize())
         return { };
-    return std::max(0_lu, *parentContentBoxBlockSize - collapsedBlockStartMargin - collapsedBlockEndMargin);
+    return std::max(0_lu, *constraints.contentBoxBlockSize() - collapsedBlockStartMargin - collapsedBlockEndMargin);
 }
 
-LayoutUnit BlockQuirks::bodyFillingContentBoxBlockSize(const BoxGeometry& geometry, const AdjoiningMargins& collapsedBlockStartMargins, AdjoiningMargins childrenBlockEndMargins, std::optional<LayoutUnit> parentContentBoxBlockSize)
+LayoutUnit BlockQuirks::bodyFillingContentBoxBlockSize(const BoxGeometry& geometry, const AdjoiningMargins& collapsedBlockStartMargins, AdjoiningMargins childrenBlockEndMargins, const ConstraintsForBlockContent& constraints)
 {
     childrenBlockEndMargins.add(geometry.marginAfter());
-    auto borderBoxBlockSize = bodyFillingBorderBoxBlockSize(collapsedBlockStartMargins.collapsedValue(), childrenBlockEndMargins.collapsedValue(), parentContentBoxBlockSize);
+    auto borderBoxBlockSize = bodyFillingBorderBoxBlockSize(collapsedBlockStartMargins.collapsedValue(), childrenBlockEndMargins.collapsedValue(), constraints);
     return std::max(geometry.contentBoxHeight(), borderBoxBlockSize - geometry.verticalBorderAndPadding());
+}
+
+std::optional<LayoutUnit> BlockQuirks::contentBoxBlockSizeForPercentages(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
+{
+    if (!box.style().logicalHeight(writingMode).isAuto())
+        return { };
+    if (!box.isBody() && !box.isDocumentElementRenderer())
+        return constraints.contentBoxBlockSizeForPercentages();
+    return constraints.contentBoxBlockSizeForPercentages().transform([&](auto blockSize) {
+        return std::max(0_lu, blockSize - geometry.marginBefore() - geometry.marginAfter() - geometry.verticalBorderAndPadding());
+    });
 }
 
 void QuirkContainerMargins::addNonZeroMargins(NonZeroMargins& nonZeroMargins, NonZeroMargins otherNonZeroMargins)

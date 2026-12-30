@@ -33,7 +33,9 @@
 #include "RenderBlockFlow.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
+#include "RenderFlexibleBox.h"
 #include "RenderLayoutState.h"
+#include "RenderTableCell.h"
 #include "RenderView.h"
 #include <wtf/Borrow.h>
 
@@ -56,22 +58,83 @@ static std::optional<LayoutUnit> contentBoxBlockSize(const RenderBlockFlow& root
     return root.availableLogicalHeightForPercentageComputation();
 }
 
-static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBlockFlow& root)
+// "The percentage height calculation quirk" (Quirks Mode Standard §3.5): past the containing blocks with an auto block size, less the margins, border and padding of the body and the root element.
+std::optional<LayoutUnit> BlockLayout::contentBoxBlockSizeForPercentages(const RenderBlockFlow& root, std::optional<LayoutUnit> contentBoxBlockSize)
+{
+    // Percentages behave as auto in an auto-sized view, also past a root element that fills it.
+    if (root.stretchesToViewport() && root.view().frameView().isAutoSizeEnabled())
+        return { };
+    if (contentBoxBlockSize || !root.skipContainingBlockForPercentHeightCalculation(root, false))
+        return contentBoxBlockSize;
+    auto isPerpendicular = [&](const RenderBlock& containingBlock) {
+        return root.isHorizontalWritingMode() != containingBlock.isHorizontalWritingMode();
+    };
+    CheckedPtr<const RenderBox> containingBlockChild = &root;
+    CheckedPtr<const RenderBlock> containingBlock = &root;
+    auto skippedMarginsBorderAndPadding = 0_lu;
+    while (containingBlock && !is<RenderView>(*containingBlock) && root.skipContainingBlockForPercentHeightCalculation(*containingBlock, isPerpendicular(*containingBlock))) {
+        if (containingBlock->isBody() || containingBlock->isDocumentElementRenderer()) {
+            auto writingMode = containingBlock->writingMode();
+            skippedMarginsBorderAndPadding += containingBlock->marginBefore(writingMode) + containingBlock->marginAfter(writingMode) + containingBlock->borderAndPaddingLogicalHeight();
+        }
+        containingBlockChild = containingBlock;
+        containingBlock = containingBlock->containingBlock();
+    }
+    if (!containingBlock)
+        return { };
+    // Past an auto block size, a percentage does not resolve against a table cell in the same writing mode.
+    if (is<RenderTableCell>(*containingBlock) && !isPerpendicular(*containingBlock))
+        return { };
+    // Percentages behave as auto in an auto-sized view.
+    if (is<RenderView>(*containingBlock) && root.view().frameView().isAutoSizeEnabled())
+        return { };
+    auto blockSize = isPerpendicular(*containingBlock) ? std::optional { containingBlockChild->containingBlockLogicalWidthForContent() } : containingBlock->availableLogicalHeightForPercentageComputation();
+    // A flex container stretching its items has a content block size (quirks §3.5 step 4 stops at flex containers).
+    if (CheckedPtr flexContainer = dynamicDowncast<RenderFlexibleBox>(*containingBlock); !blockSize && flexContainer && flexContainer->isInCrossAxisStretchLayout())
+        blockSize = containingBlock->contentBoxLogicalHeight();
+    return blockSize.transform([&](auto blockSize) {
+        return std::max(0_lu, blockSize - skippedMarginsBorderAndPadding);
+    });
+}
+
+static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBlockFlow& root, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages)
 {
     auto contentBoxInlineStart = root.borderAndPaddingStart();
     // The vertical scrollbar sits between the border and the padding, so it counts when it is on the inline-start side
     // (RenderBlockFlow::determineLogicalLeftPositionForChild).
     if (root.shouldPlaceVerticalScrollbarOnLeft() == root.writingMode().isLogicalLeftInlineStart())
         contentBoxInlineStart += std::min<LayoutUnit>(root.verticalScrollbarWidth(), std::max(0_lu, root.logicalWidth() - root.borderAndPaddingLogicalWidth()));
-    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize(root) };
+    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages };
 }
 
 void BlockLayout::layout()
 {
-    auto result = Layout::BlockFormattingContext { root() }.layout(constraintsForContent(root()));
+    auto contentBoxBlockSize = LayoutIntegration::contentBoxBlockSize(root());
+    auto result = Layout::BlockFormattingContext { root() }.layout(constraintsForContent(root(), contentBoxBlockSize, contentBoxBlockSizeForPercentages(root(), contentBoxBlockSize)));
     updateRenderers(result);
+    addPercentHeightDescendantsOutsideFormattingContext(result);
     // RenderBlockFlow::layoutBlock resolves the block size of the root from this.
     root().setLogicalHeight(root().borderAndPaddingLogicalHeight() + root().scrollbarLogicalHeight() + result.maxContentBlockSize);
+}
+
+// Quirks mode: like RenderBox::computePercentageLogicalHeight, a box whose percentage block size resolves against a containing block outside the formatting context registers with it, which lays it out again, and the root with it, when its block size changes (RenderBlockFlow::dirtyForLayoutFromPercentageHeightDescendantsIfBasisChanged). The root lays out the other boxes whenever it lays out.
+void BlockLayout::addPercentHeightDescendantsOutsideFormattingContext(const Layout::BlockLayoutResult& result)
+{
+    for (auto& box : borrow(result.boxes)) {
+        SUPPRESS_MEMORY_UNSAFE_CAST CheckedRef renderer = const_cast<RenderBox&>(box.renderer.get());
+        CheckedRef blockFlow = downcast<RenderBlockFlow>(renderer);
+        CheckedRef style = blockFlow->style();
+        if (!style->logicalHeight().isPercentOrCalculated() && !style->logicalMinHeight().isPercentOrCalculated() && !style->logicalMaxHeight().isPercentOrCalculated())
+            continue;
+        auto resolvesOutsideFormattingContext = false;
+        CheckedPtr containingBlock = blockFlow->containingBlock();
+        while (containingBlock && !is<RenderView>(*containingBlock) && blockFlow->skipContainingBlockForPercentHeightCalculation(*containingBlock, blockFlow->isHorizontalWritingMode() != containingBlock->isHorizontalWritingMode())) {
+            resolvesOutsideFormattingContext |= containingBlock == &root();
+            containingBlock = containingBlock->containingBlock();
+        }
+        if (containingBlock && resolvesOutsideFormattingContext)
+            containingBlock->addPercentHeightDescendant(blockFlow);
+    }
 }
 
 void BlockLayout::updateRenderers(const Layout::BlockLayoutResult& result)

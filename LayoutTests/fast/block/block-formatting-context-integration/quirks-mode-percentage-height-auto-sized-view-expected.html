@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<script>
+if (window.internals)
+    internals.enableFixedWidthAutoSizeMode(true, 800, 600);
+</script>
+<!-- In an auto-sized view the percentage block size behaves as auto, also past the root element that fills the view in quirks mode. -->
+<body style="margin: 0">
+<div style="width: 50px; height: 20px; background: green"></div>
+</body>

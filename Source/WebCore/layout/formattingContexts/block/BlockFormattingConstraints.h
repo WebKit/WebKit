@@ -32,18 +32,26 @@ namespace WebCore {
 namespace Layout {
 
 struct ConstraintsForBlockContent : public ConstraintsForInFlowContent {
-    ConstraintsForBlockContent(const ConstraintsForInFlowContent&, std::optional<LayoutUnit> contentBoxBlockSize);
+    ConstraintsForBlockContent(const ConstraintsForInFlowContent&, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages);
+
+private:
+    // Read only through BlockFormattingUtils and BlockQuirks, so that each computation gets the block size it needs.
+    friend class BlockFormattingUtils;
+    friend class BlockQuirks;
 
     // The content box block size, when it is definite.
     std::optional<LayoutUnit> contentBoxBlockSize() const { return m_contentBoxBlockSize; }
+    // What the percentage block sizes in the content resolve against. In quirks mode it can be known when contentBoxBlockSize() is not.
+    std::optional<LayoutUnit> contentBoxBlockSizeForPercentages() const { return m_contentBoxBlockSizeForPercentages; }
 
-private:
     std::optional<LayoutUnit> m_contentBoxBlockSize;
+    std::optional<LayoutUnit> m_contentBoxBlockSizeForPercentages;
 };
 
-inline ConstraintsForBlockContent::ConstraintsForBlockContent(const ConstraintsForInFlowContent& genericConstraints, std::optional<LayoutUnit> contentBoxBlockSize)
+inline ConstraintsForBlockContent::ConstraintsForBlockContent(const ConstraintsForInFlowContent& genericConstraints, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages)
     : ConstraintsForInFlowContent(genericConstraints)
     , m_contentBoxBlockSize(contentBoxBlockSize)
+    , m_contentBoxBlockSizeForPercentages(contentBoxBlockSizeForPercentages)
 {
 }
 

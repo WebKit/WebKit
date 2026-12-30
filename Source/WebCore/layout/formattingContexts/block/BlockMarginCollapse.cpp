@@ -37,7 +37,7 @@
 namespace WebCore {
 namespace Layout {
 
-bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, std::optional<LayoutUnit> parentContentBoxBlockSize, WritingMode writingMode)
+bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
 {
     auto& geometry = boxState.geometry;
     if (geometry.borderAndPaddingAfter())
@@ -45,7 +45,7 @@ bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, std::
     CheckedRef box = boxState.box;
     // Quirks mode: a body that fills its parent to a positive block size separates its margins. Only its own block-end margin counts here, not its children's.
     auto collapsedBlockStartMargin = boxState.collapsedMargins.collapsedBlockStartMargins().collapsedValue();
-    if (box->stretchesToViewport() && BlockQuirks::bodyFillingBorderBoxBlockSize(collapsedBlockStartMargin, geometry.marginAfter(), parentContentBoxBlockSize) > 0)
+    if (box->stretchesToViewport() && BlockQuirks::bodyFillingBorderBoxBlockSize(collapsedBlockStartMargin, geometry.marginAfter(), constraints) > 0)
         return false;
     CheckedRef style = box->style();
     // A calc() min-height counts as not zero, whatever it resolves to.
@@ -53,7 +53,7 @@ bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, std::
     if (minimumBlockSize.isKnownPositive() || minimumBlockSize.isCalculated())
         return false;
     auto& blockSize = style->logicalHeight(writingMode);
-    return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, parentContentBoxBlockSize);
+    return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, constraints);
 }
 
 BlockMarginCollapse::BlockMarginCollapse(const RenderBox& root)

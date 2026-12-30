@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include "LayoutUnit.h"
+#include <optional>
 #include <wtf/CheckedRef.h>
 
 namespace WebCore {
@@ -44,7 +46,9 @@ public:
     void layout();
 
 private:
+    static std::optional<LayoutUnit> contentBoxBlockSizeForPercentages(const RenderBlockFlow&, std::optional<LayoutUnit> contentBoxBlockSize);
     void updateRenderers(const Layout::BlockLayoutResult&);
+    void addPercentHeightDescendantsOutsideFormattingContext(const Layout::BlockLayoutResult&);
 
     RenderBlockFlow& root() const { return m_root.get(); }
 
