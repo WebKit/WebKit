@@ -803,13 +803,29 @@ void RenderTreeBuilder::createAnonymousWrappersForInlineContent(RenderBlock& par
     parent.repaint();
 }
 
-void RenderTreeBuilder::moveToAnonymousBlock(RenderBlock& parent, RenderObject& firstChild, RenderObject& lastChild)
+void RenderTreeBuilder::moveToAnonymousBlock(RenderBlock& parent, RenderObject& firstChild, RenderObject& lastChild, RenderBlock* anonymousBlock)
 {
     CheckedPtr endChild = lastChild.nextSibling();
-    auto newBlock = Block::createAnonymousBlockWithStyle(protect(parent.document()), protect(parent.style()));
-    CheckedRef block = *newBlock;
-    attachToRenderElementInternal(parent, WTF::move(newBlock), &firstChild);
-    moveChildren(parent, block, &firstChild, endChild.get(), RenderTreeBuilder::NormalizeAfterInsertion::No);
+    CheckedPtr block = anonymousBlock;
+    if (!block) {
+        auto newBlock = Block::createAnonymousBlockWithStyle(protect(parent.document()), protect(parent.style()));
+        block = newBlock.get();
+        attachToRenderElementInternal(parent, WTF::move(newBlock), &firstChild);
+    }
+    moveChildren(parent, *block, &firstChild, endChild.get(), RenderTreeBuilder::NormalizeAfterInsertion::No);
+}
+
+void RenderTreeBuilder::moveInlineChildToAnonymousBlock(RenderBlock& parent, RenderObject& child)
+{
+    ASSERT(child.parent() == &parent && child.isInline() && !parent.childrenInline());
+    // The floating and out-of-flow children of a flex or grid container are not part of an anonymous item.
+    auto* firstChild = &child;
+    auto* lastChild = &child;
+    if (is<RenderBlockFlow>(parent))
+        findChildrenForAnonymousBlock(&child, nullptr, firstChild, lastChild);
+    CheckedPtr previousBlock = dynamicDowncast<RenderBlock>(firstChild->previousSibling());
+    auto canMoveToPreviousBlock = previousBlock && previousBlock->isAnonymousBlock() && previousBlock->childrenInline();
+    moveToAnonymousBlock(parent, *firstChild, *lastChild, canMoveToPreviousBlock ? previousBlock.get() : nullptr);
 }
 
 CheckedPtr<RenderObject> RenderTreeBuilder::splitAnonymousBoxesAroundChild(RenderBoxModelObject& parent, RenderObject& originalBeforeChild)

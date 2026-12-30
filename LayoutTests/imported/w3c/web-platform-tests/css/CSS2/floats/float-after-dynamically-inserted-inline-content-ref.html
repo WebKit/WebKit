@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<title>CSS Reference</title>
+<style>
+.container { width: 200px; line-height: 0; }
+.inline { display: inline-block; width: 80px; height: 20px; background: green; }
+.container::after { content: ""; display: block; height: 20px; background: green; }
+.float { float: right; width: 20px; height: 20px; background: green; }
+</style>
+<div class="container"><span class="inline"></span><div class="float"></div></div>
