@@ -158,7 +158,7 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
     };
-    // A preferred aspect ratio leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax). Nor does it transfer the min and max block sizes to the min-content and max-content inline sizes and contributions (RenderBox::applyTransferredMinMaxSizesFromAspectRatio), or to stretch inline sizes, which the render tree transfers them to like to auto ones (RenderBox::constrainLogicalMinMaxSizesByAspectRatio).
+    // With a preferred aspect ratio, stretch min and max sizes, and calc-size(), stretch() and fit-content() in either axis, stay with render tree layout.
     auto hasSupportedAspectRatio = [&] {
         if (!style->aspectRatio().hasRatio())
             return true;
@@ -166,23 +166,22 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         auto& blockSize = style->logicalHeight();
         auto& minimumBlockSize = style->logicalMinHeight();
         auto& maximumBlockSize = style->logicalMaxHeight();
-        if (style->logicalWidth().isStretch() || style->logicalMinWidth().isStretch() || style->logicalMaxWidth().isStretch())
-            return false;
-        // Nor calc-size(), stretch() or fit-content() in either axis.
         auto isFunctionalNotation = [](const auto& size) {
             return size.isCalcSize() || size.isStretchFunction() || size.isFitContentFunction();
         };
-        if (isFunctionalNotation(style->logicalWidth()) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(style->logicalHeight()) || isFunctionalNotation(style->logicalMinHeight()) || isFunctionalNotation(style->logicalMaxHeight()))
+        if (isFunctionalNotation(style->logicalWidth()) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(blockSize) || isFunctionalNotation(minimumBlockSize) || isFunctionalNotation(maximumBlockSize))
             return false;
-        if (isDegenerateRatio(ratio) || minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic() || minimumBlockSize.isStretch() || maximumBlockSize.isStretch())
+        if (isDegenerateRatio(ratio) || style->logicalMinWidth().isStretch() || style->logicalMaxWidth().isStretch() || minimumBlockSize.isStretch() || maximumBlockSize.isStretch())
             return false;
-        auto usesIntrinsicSizing = Layout::BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(*blockContainer, root.writingMode());
+        // The min-content, max-content and fit-content min and max block sizes are the size the ratio gives, where it gives the block size.
+        auto blockSizeMayBeDefinite = !(isAuto(blockSize) || blockSize.isIntrinsic());
+        if (blockSizeMayBeDefinite && (minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic()))
+            return false;
+        // The contributions only take the ratio through fixed block sizes, min and max ones included.
         CheckedRef parent = *blockContainer->parent();
-        auto contributionsAreNeeded = needsIntrinsicInlineSizes(root, parent.get());
-        // With a block size that may be definite, inline sizes that use intrinsic sizing stay with the render tree, which gives them the size the ratio gives (RenderBox::computeIntrinsicKeywordLogicalWidths), and the contributions only come from a fixed block size.
-        if (!(isAuto(blockSize) || blockSize.isIntrinsic()) && (usesIntrinsicSizing || (contributionsAreNeeded && !blockSize.isFixed())))
-            return false;
-        return (minimumBlockSize.isAuto() && maximumBlockSize.isNone()) || !(usesIntrinsicSizing || contributionsAreNeeded);
+        if (!needsIntrinsicInlineSizes(root, parent.get()))
+            return true;
+        return (!blockSizeMayBeDefinite || blockSize.isFixed()) && !minimumBlockSize.isPercentOrCalculated() && !maximumBlockSize.isPercentOrCalculated();
     };
     // The render tree applies min-content, max-content and fit-content min and max block sizes to the percentage basis a stretch block size gives, with the block size laid out so far as the content block size (RenderBlock::availableLogicalHeightForPercentageComputation).
     auto hasSupportedStretchBlockSize = [&] {

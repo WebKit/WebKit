@@ -1,0 +1,34 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.ratio { aspect-ratio: 2; background: lightblue; margin: 5px 0; }
+.child { width: 100px; height: 10px; background: blue; }
+.bar { height: 10px; background: blue; }
+</style>
+<div class="root">
+  <div class="ratio" style="aspect-ratio: 20; min-height: min-content; margin-bottom: 15px"><div class="child" style="height: 25px"></div></div>
+  <div class="ratio" style="aspect-ratio: 20; max-height: max-content"><div class="child"></div></div>
+  <div class="ratio" style="aspect-ratio: 20; max-height: fit-content"><div class="child"></div></div>
+  <div class="ratio" style="aspect-ratio: 20; min-height: max-content; margin-bottom: 15px"><div class="child" style="height: 25px"></div></div>
+  <div class="ratio" style="width: stretch; max-height: 50px"></div>
+  <div class="ratio" style="width: min-content; height: 20px"></div>
+  <div class="ratio" style="width: max-content; height: 20px"><div class="child" style="width: 30px"></div></div>
+  <div class="ratio" style="width: fit-content; height: 20px"></div>
+  <div class="ratio" style="width: 30px; min-width: max-content; height: 20px"></div>
+  <div class="ratio" style="width: min-content; height: 20px"><div class="child" style="width: 70px"></div></div>
+</div>
+<div class="root">
+  <div style="width: max-content"><div class="ratio" style="min-height: 20px"></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="max-height: 10px"><div class="child" style="width: 70px"></div></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="width: min-content; height: 20px"></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="width: stretch; height: 20px"></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="width: stretch; min-height: 20px"></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="width: 50%; height: 20px"><div class="child" style="width: 70px"></div></div><div class="bar"></div></div>
+</div>
+<div class="root" style="position: absolute; top: 8px; left: 320px">
+  <div class="ratio" style="width: min-content; min-height: 20px"></div>
+  <div class="ratio" style="width: max-content; max-height: 10px"><div class="child" style="width: 70px; height: 5px"></div></div>
+  <div class="ratio" style="width: min-content; height: 20px; min-height: 40px"></div>
+  <div style="width: max-content"><div class="ratio" style="width: min-content; min-height: 20px"></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="height: 20px; min-height: 40px"></div><div class="bar"></div></div>
+</div>
