@@ -611,6 +611,50 @@ take_last_empty_should_consider_view_parallel(
     return segment.empty_bits;
 }
 
+/* The next two functions describe a page for the assertion that a page with live words keeps a
+   granule committed through partial decommit. They run only once that assertion has failed, after
+   the page lock has been dropped, so they may see a page that has moved on a little since. */
+
+/* The page's first 64 alloc bits, lowest word first. For a page with at most 64 objects, such as
+   a marked_block_heap page, that is all of them. */
+static uint64_t take_last_empty_first_alloc_bits(pas_segregated_page* page,
+                                                 const pas_segregated_page_config* page_config)
+{
+    uint64_t result;
+
+    result = page->alloc_bits[0];
+    if (pas_segregated_page_config_num_alloc_words(*page_config) > 1)
+        result |= (uint64_t)page->alloc_bits[1] << 32;
+    return result;
+}
+
+/* Bits 0-15: how many alloc bits are set, across all of the page's alloc words.
+   Bit 16: is_in_use_for_allocation.
+   Bit 17: is_committing_fully.
+   Bit 18: eligibility_notification_has_been_deferred.
+   Bit 19: whether take_empty_granules logged its decommit, rather than undoing it.
+   Bits 24-31: the kind of the page's owner view.
+   Bits 32-63: the page's object size. */
+static uint64_t take_last_empty_page_state(pas_segregated_page* page,
+                                           const pas_segregated_page_config* page_config,
+                                           bool decommit_result)
+{
+    size_t word_index;
+    uint64_t num_allocated;
+
+    num_allocated = 0;
+    for (word_index = pas_segregated_page_config_num_alloc_words(*page_config); word_index--;)
+        num_allocated += (uint64_t)__builtin_popcount(page->alloc_bits[word_index]);
+
+    return (num_allocated & 0xffff)
+        | ((uint64_t)page->is_in_use_for_allocation << 16)
+        | ((uint64_t)page->is_committing_fully << 17)
+        | ((uint64_t)page->eligibility_notification_has_been_deferred << 18)
+        | ((uint64_t)decommit_result << 19)
+        | ((uint64_t)pas_segregated_view_get_kind(page->owner) << 24)
+        | ((uint64_t)page->object_size << 32);
+}
+
 static bool
 take_last_empty_consider_view(pas_segregated_directory_iterate_config* config)
 {
@@ -632,6 +676,7 @@ take_last_empty_consider_view(pas_segregated_directory_iterate_config* config)
     pas_segregated_page* page;
     bool did_take_bit;
     pas_lock* ownership_lock;
+    uintptr_t num_non_empty_words;
 
     directory = config->directory;
     index = config->index;
@@ -747,7 +792,10 @@ take_last_empty_consider_view(pas_segregated_directory_iterate_config* config)
         return true;
     }
 
-    if (page->emptiness.num_non_empty_words) {
+    /* Read under the page lock, so that the assertion below can report what this decision saw. */
+    num_non_empty_words = page->emptiness.num_non_empty_words;
+
+    if (num_non_empty_words) {
         bool decommit_result;
         size_t num_committed_granules;
 
@@ -766,7 +814,16 @@ take_last_empty_consider_view(pas_segregated_directory_iterate_config* config)
         pas_lock_switch(&held_lock, NULL);
 
         num_committed_granules = pas_segregated_page_get_num_committed_granules(page);
-        PAS_ASSERT(num_committed_granules);
+        /* A page that still has live words must have kept at least the granules those words'
+           objects sit in. If it did not, its use counts had fallen below what its alloc bits say
+           is live. The values say which page config and page this was, and what it looked like. */
+        PAS_ASSERT(num_committed_granules,
+                   my_page_config.kind,
+                   (uintptr_t)view->page_boundary,
+                   num_non_empty_words,
+                   take_last_empty_first_alloc_bits(page, my_page_config_ptr),
+                   take_last_empty_page_state(page, my_page_config_ptr, decommit_result),
+                   index);
 
         /* The page can become eligible again now that we've marked things for decommit. */
         pas_segregated_directory_view_did_become_eligible_at_index(directory, index);

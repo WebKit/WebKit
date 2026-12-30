@@ -561,7 +561,8 @@ pas_local_allocator_refill_with_known_config(
             if (verbose)
                 pas_log("Restarting on same page as before.\n");
             pas_segregated_page_switch_lock_and_rebias_while_ineligible(
-                new_page, &held_lock, cache_node, page_config);
+                new_page, &held_lock, page_config.disable_page_lock_biasing ? NULL : cache_node,
+                page_config);
             new_page->owner = pas_segregated_view_as_ineligible(new_view);
             new_page->eligibility_notification_has_been_deferred = false;
             goto prepare_exclusive;
@@ -676,7 +677,8 @@ pas_local_allocator_refill_with_known_config(
     new_page = pas_segregated_page_for_boundary(exclusive->page_boundary, page_config);
 
     pas_segregated_page_switch_lock_and_rebias_while_ineligible(
-        new_page, &held_lock, cache_node, page_config);
+        new_page, &held_lock, page_config.disable_page_lock_biasing ? NULL : cache_node,
+        page_config);
 
     pas_segregated_exclusive_view_did_start_allocating(
         exclusive, new_view, size_directory, new_page, &held_lock, page_config);
