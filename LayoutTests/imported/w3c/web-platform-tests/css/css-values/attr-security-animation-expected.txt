@@ -17,4 +17,9 @@ PASS Neutral keyframe on registered <length> preserves attr taint
 PASS Neutral keyframe on registered <length-percentage> preserves attr taint
 PASS Neutral keyframe on registered <transform-list> preserves attr taint
 PASS Additive animation composition with attr() keyframe on registered <number>+ preserves attr taint
+PASS Stacked replace animation beneath neutral keyframe preserves value and attr taint
+FAIL Stacked replace animation beneath cyclic neutral keyframe preserves attr taint assert_equals: expected "none" but got "url(\"https://does-not-exist.test/404.png\")"
+FAIL Stacked replace animation beneath initial keyword preserves attr taint assert_equals: expected "none" but got "url(\"https://does-not-exist.test/404.png\")"
+FAIL Flip animation to inherit from untainted parent preserves attr taint assert_equals: expected "none" but got "url(\"https://does-not-exist.test/404.png\")"
+FAIL Unregistered custom property flip animation preserves attr taint assert_equals: expected "none" but got "url(\"https://does-not-exist.test/404.png\")"
 

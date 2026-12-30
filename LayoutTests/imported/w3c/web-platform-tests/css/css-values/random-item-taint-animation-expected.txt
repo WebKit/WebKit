@@ -1,0 +1,6 @@
+
+PASS random-item() selects an item from an animation-tainted custom property
+PASS random-item() resolves a <random-key> from an animation-tainted custom property
+FAIL animation taint from the selected item makes animation-name use its fallback assert_equals: expected "none" but got "foo"
+FAIL animation taint from the <random-key> makes animation-name use its fallback assert_equals: expected "none" but got "foo"
+

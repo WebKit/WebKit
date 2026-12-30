@@ -34,6 +34,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-image-integrity-same-origin-negative-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-image-integrity-same-origin-negative.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-image-integrity-same-origin.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-image-integrity-style-image-cache-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-image-integrity-style-image-cache.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-image-integrity.sub-expected.xht
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-image-integrity.sub.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/urls/integrity/url-import-integrity-negative.sub-expected.xht

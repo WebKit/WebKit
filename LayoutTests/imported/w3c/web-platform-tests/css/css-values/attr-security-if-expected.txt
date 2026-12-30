@@ -27,6 +27,8 @@ PASS 'background-image: image-set(
                 if(style(--str < attr(data-foo type(*))): url(https://does-not-exist.test/404.png);))' with data-foo="3"
 PASS 'background-image: image-set(
                 if(style(--condition-val < attr(data-foo type(*))): url(https://does-not-exist.test/404.png);))' with data-foo="text"
+FAIL 'background-image: if(style(--some-number: attr(data-foo type(*))): none; else: url(https://does-not-exist.test/404.png))' with data-foo="foo" assert_equals: expected "none" but got "url(\"https://does-not-exist.test/404.png\")"
+PASS 'background-image: if(style(--some-number: foo): none; else: url(https://does-not-exist.test/404.png))' with data-foo="foo"
 PASS 'background-image: image-set(url(https://does-not-exist.test/404.png) if(style(--condition-val: attr(data-foo type(*))): 1x; else: 3x), url(https://does-not-exist-2.test/404.png) 2x)' with data-foo="3"
 PASS 'background-image: image-set(url(https://does-not-exist.test/404.png) if(style(--condition-val: attr(data-foo type(*))): 1x; else: 3x), url(https://does-not-exist-2.test/404.png) 2x)' with data-foo="1"
 PASS 'background-image: image-set(url(https://does-not-exist.test/404.png) if(style(--true): 1x; else: attr(data-foo type(<resolution>))), url(https://does-not-exist-2.test/404.png) 2x)' with data-foo="3dppx"

@@ -1,0 +1,8 @@
+
+PASS Discrete <string> transition from @starting-style with animated var() must not lose attr() taint
+PASS Discrete <string> transition from direct @starting-style attr() preserves taint
+PASS Discrete fallback transition on union syntax from @starting-style must not lose attr() taint
+PASS Discrete <string> transition triggered during animated var() must not lose attr() taint
+PASS Discrete <string> transition with attr()-tainted base style masked by animation preserves taint
+PASS Discrete <string> transition triggered during transitioning var() must not lose attr() taint
+

@@ -16,6 +16,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/calc-sibling-function-in-shadow-dom.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/calc-sibling-function-parsing.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/calc-sibling-function.html
+/LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/sibling-count-rule-cache-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/sibling-count-rule-cache.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/sibling-function-container-query-invalidation.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/sibling-function-container-query.html
 /LayoutTests/imported/w3c/web-platform-tests/css/css-values/tree-counting/sibling-function-descriptors.tentative.html
