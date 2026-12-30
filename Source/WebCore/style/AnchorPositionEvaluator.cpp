@@ -43,6 +43,7 @@
 #include "RenderFragmentedFlow.h"
 #include "RenderLayer.h"
 #include "RenderLayerCompositor.h"
+#include "RenderLayerScrollableArea.h"
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
 #include "Settings.h"
@@ -587,6 +588,43 @@ static LayoutRect boundingRectForFragmentedAnchor(const RenderBoxModelObject& an
     return fragmentsBoundingBox;
 }
 
+// https://drafts.csswg.org/css-anchor-position-1/#scroll
+// Anchor references are calculated as if all scroll containers were at their initial scroll position. In an axis where
+// the anchored box compensates for scroll for this anchor, the anchor rect uses the current scroll position instead,
+// and the box is then shifted by the change from the scroll position captured at layout (see captureScrollSnapshots()).
+// In other axes, return the scroll offset to add back to the anchor rect, so that it doesn't depend on the scroll
+// position at the time of layout.
+static LayoutSize scrollOffsetIgnoredForAnchor(const RenderBoxModelObject& anchor, const RenderLayerModelObject& containingBlock, const RenderBox& anchoredBox)
+{
+    CheckedPtr defaultAnchor = AnchorPositionEvaluator::defaultAnchorForBox(anchoredBox);
+    auto ignoresScrollInAxis = [&](BoxAxis axis) {
+        if (!defaultAnchor)
+            return true;
+        return defaultAnchor.get() != &anchor && defaultAnchor->enclosingScrollableContainer(axis) != anchor.enclosingScrollableContainer(axis);
+    };
+    bool ignoresHorizontalScroll = ignoresScrollInAxis(BoxAxis::Horizontal);
+    bool ignoresVerticalScroll = ignoresScrollInAxis(BoxAxis::Vertical);
+    if (!ignoresHorizontalScroll && !ignoresVerticalScroll)
+        return { };
+
+    LayoutSize scrollOffset;
+    for (CheckedPtr ancestor = anchor.container(); ancestor && ancestor != &containingBlock; ancestor = ancestor->container()) {
+        CheckedPtr box = dynamicDowncast<RenderBox>(ancestor);
+        if (!box || !box->hasPotentiallyScrollableOverflow() || !box->layer())
+            continue;
+        CheckedPtr scrollableArea = box->layer()->scrollableArea();
+        if (!scrollableArea)
+            continue;
+        // localToContainerQuad() subtracts the scroll position, so add back its distance from the initial scroll position.
+        auto offset = scrollableArea->scrollOffset();
+        if (ignoresHorizontalScroll)
+            scrollOffset.expand(offset.x(), 0);
+        if (ignoresVerticalScroll)
+            scrollOffset.expand(0, offset.y());
+    }
+    return scrollOffset;
+}
+
 // This computes the top left location, physical width, and physical height of the specified
 // anchor element. The location is computed relative to the specified containing block.
 LayoutRect AnchorPositionEvaluator::computeAnchorRectRelativeToContainingBlock(CheckedRef<const RenderBoxModelObject> anchor, const RenderLayerModelObject& containingBlock, const RenderBox& anchoredBox)
@@ -599,6 +637,7 @@ LayoutRect AnchorPositionEvaluator::computeAnchorRectRelativeToContainingBlock(C
         return boundingRectForFragmentedAnchor(anchor, containingBlock, *fragmentedFlow);
 
     auto anchorBox = boxBoundingBoxInContainer(anchor, containingBlock);
+    anchorBox.move(scrollOffsetIgnoredForAnchor(anchor, containingBlock, anchoredBox));
 
     // Handle fixed positioning x scrolling anchor or vice versa.
     if (&containingBlock == &containingBlock.view()) {
