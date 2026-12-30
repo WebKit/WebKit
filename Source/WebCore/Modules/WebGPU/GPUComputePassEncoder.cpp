@@ -65,7 +65,7 @@ String GPUComputePassEncoder::label() const
 void GPUComputePassEncoder::setLabel(String&& label)
 {
     m_label = label;
-    protect(backing())->setLabel(WTF::move(label));
+    protect(backing())->setLabel(label.releaseImpl());
 }
 
 void GPUComputePassEncoder::setPipeline(const GPUComputePipeline& computePipeline)

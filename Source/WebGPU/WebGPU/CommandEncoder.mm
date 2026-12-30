@@ -82,7 +82,7 @@ RefPtr<WebGPU::CommandEncoder> Device::createCommandEncoder(const WebGPU::Comman
     if (!commandBuffer)
         return CommandEncoder::createInvalid(*this);
 
-    commandBuffer.label = descriptor.label.createNSString().get();
+    commandBuffer.label = createNSString(descriptor.label).get();
 
     auto commandEncoder = CommandEncoder::create(commandBuffer, *this, generateCommandEncoderId());
     m_commandEncoderMap.set(commandEncoder->uniqueId(), commandEncoder.ptr());
@@ -1026,9 +1026,9 @@ void CommandEncoder::writeTimestamp(QuerySet& querySet, uint32_t queryIndex)
 #endif
 }
 
-void CommandEncoder::setLabel(String&& label)
+void CommandEncoder::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_commandBuffer.label = label.createNSString().get();
+    m_commandBuffer.label = createNSString(label).get();
 }
 
 void CommandEncoder::lock(bool shouldLock)

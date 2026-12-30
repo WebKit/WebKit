@@ -116,7 +116,7 @@ String GPURenderPipeline::label() const
 void GPURenderPipeline::setLabel(String&& label)
 {
     m_descriptor.label = label;
-    protect(backing())->setLabel(WTF::move(label));
+    protect(backing())->setLabel(label.releaseImpl());
     InspectorInstrumentation::didChangeWebGPURenderPipelineLabel(*this);
 }
 

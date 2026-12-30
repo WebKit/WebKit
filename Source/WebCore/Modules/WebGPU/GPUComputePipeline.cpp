@@ -112,7 +112,7 @@ String GPUComputePipeline::label() const
 void GPUComputePipeline::setLabel(String&& label)
 {
     m_descriptor.label = label;
-    protect(backing())->setLabel(WTF::move(label));
+    protect(backing())->setLabel(label.releaseImpl());
     InspectorInstrumentation::didChangeWebGPUComputePipelineLabel(*this);
 }
 

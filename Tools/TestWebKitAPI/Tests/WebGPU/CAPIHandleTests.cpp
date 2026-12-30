@@ -62,7 +62,7 @@ public:
         ASSERT_TRUE(done.waitFor(10_s));
         ASSERT_TRUE(m_adapter);
 
-        protect(m_adapter)->requestDevice({ }, [&](std::expected<Ref<WebGPU::Device>, String>&& device) {
+        protect(m_adapter)->requestDevice({ }, [&](std::expected<Ref<WebGPU::Device>, RefPtr<StringImpl>>&& device) {
             if (device)
                 m_device = WTF::move(*device);
             done.signal();

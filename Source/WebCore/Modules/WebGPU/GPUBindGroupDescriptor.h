@@ -44,7 +44,7 @@ struct GPUBindGroupDescriptor : public GPUObjectDescriptorBase {
             return bindGroupEntry.convertToBacking();
         });
         return {
-            .label = label,
+            .label = label.impl(),
             .layout = layout->backing(),
             .entries = entriesStorage.span(),
         };

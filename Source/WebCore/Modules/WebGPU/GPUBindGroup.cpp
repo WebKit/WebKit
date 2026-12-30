@@ -53,7 +53,7 @@ String GPUBindGroup::label() const
 void GPUBindGroup::setLabel(String&& label)
 {
     m_label = label;
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 bool GPUBindGroup::updateExternalTextures(GPUExternalTexture& externalTexture)

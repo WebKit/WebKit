@@ -39,7 +39,7 @@ struct GPUBufferDescriptor : public GPUObjectDescriptorBase {
     ::WebGPU::BufferDescriptor convertToBacking() const
     {
         return {
-            .label = label,
+            .label = label.impl(),
             .usage = convertBufferUsageFlagsToBacking(usage),
             .size = size,
             .mappedAtCreation = mappedAtCreation,

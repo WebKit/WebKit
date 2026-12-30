@@ -23,7 +23,7 @@
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 header: <WebGPU/WebGPUCpp.h>
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct ::WebGPU::QuerySetDescriptor {
-    String label;
+    RefPtr<WTF::StringImpl> label;
     ::WebGPU::QueryType type;
     uint32_t count;
 };

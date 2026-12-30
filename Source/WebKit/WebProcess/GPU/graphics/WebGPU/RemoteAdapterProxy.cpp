@@ -53,7 +53,7 @@ RemoteAdapterProxy::~RemoteAdapterProxy()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteAdapterProxy::requestDevice(const ::WebGPU::DeviceDescriptor& descriptor, CompletionHandler<void(std::expected<Ref<::WebGPU::Device>, String>&&)>&& callback)
+void RemoteAdapterProxy::requestDevice(const ::WebGPU::DeviceDescriptor& descriptor, CompletionHandler<void(std::expected<Ref<::WebGPU::Device>, RefPtr<StringImpl>>&&)>&& callback)
 {
     auto convertedDescriptor = serialize(descriptor);
     ASSERT(convertedDescriptor);
@@ -69,12 +69,12 @@ void RemoteAdapterProxy::requestDevice(const ::WebGPU::DeviceDescriptor& descrip
     // A reply without a device has empty limits.
     auto [features, supportedLimits, error] = sendResult.takeReply();
     if (!supportedLimits.maxTextureDimension2D) {
-        callback(makeUnexpected(WTF::move(error)));
+        callback(makeUnexpected(error.releaseImpl()));
         return;
     }
 
     auto result = RemoteDeviceProxy::create(WTF::move(features), supportedLimits, *this, identifier, queueIdentifier);
-    result->setLabel(WTF::move(convertedDescriptor->label));
+    result->setLabel(convertedDescriptor->label.releaseImpl());
     callback(WTF::move(result));
 }
 

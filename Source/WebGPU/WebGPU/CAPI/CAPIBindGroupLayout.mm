@@ -43,6 +43,6 @@ void wgpuBindGroupLayoutRelease(WGPUBindGroupLayout bindGroupLayout)
 void wgpuBindGroupLayoutSetLabel(WGPUBindGroupLayout bindGroupLayout, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(bindGroupLayout))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(bindGroupLayout))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

@@ -38,24 +38,34 @@ namespace IPC {
 template<typename Encoder>
 void ArgumentCoder<String>::encode(Encoder& encoder, const String& string)
 {
-    // Special case the null string.
-    if (string.isNull()) {
-        encoder << std::numeric_limits<unsigned>::max();
-        return;
-    }
-
-    bool is8Bit = string.is8Bit();
-    encoder << string.length() << is8Bit;
-
-    if (is8Bit)
-        encoder.encodeSpan(string.span8());
-    else
-        encoder.encodeSpan(string.span16());
+    ArgumentCoder<RefPtr<StringImpl>>::encode(encoder, string.impl());
 }
 template
 void ArgumentCoder<String>::encode<Encoder>(Encoder&, const String&);
 template
 void ArgumentCoder<String>::encode<StreamConnectionEncoder>(StreamConnectionEncoder&, const String&);
+
+template<typename Encoder>
+void ArgumentCoder<RefPtr<StringImpl>>::encode(Encoder& encoder, StringImpl* string)
+{
+    // Special case the null string.
+    if (!string) {
+        encoder << std::numeric_limits<unsigned>::max();
+        return;
+    }
+
+    bool is8Bit = string->is8Bit();
+    encoder << string->length() << is8Bit;
+
+    if (is8Bit)
+        encoder.encodeSpan(string->span8());
+    else
+        encoder.encodeSpan(string->span16());
+}
+template
+void ArgumentCoder<RefPtr<StringImpl>>::encode<Encoder>(Encoder&, StringImpl*);
+template
+void ArgumentCoder<RefPtr<StringImpl>>::encode<StreamConnectionEncoder>(StreamConnectionEncoder&, StringImpl*);
 
 template<typename CharacterType, typename Decoder>
 static inline std::optional<String> decodeStringText(Decoder& decoder, unsigned length)

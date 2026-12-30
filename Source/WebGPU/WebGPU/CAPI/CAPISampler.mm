@@ -43,6 +43,6 @@ void wgpuSamplerRelease(WGPUSampler sampler)
 void wgpuSamplerSetLabel(WGPUSampler sampler, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(sampler))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(sampler))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

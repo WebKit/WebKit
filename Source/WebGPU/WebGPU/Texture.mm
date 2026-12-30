@@ -2910,7 +2910,7 @@ RefPtr<WebGPU::Texture> Device::createTexture(const WebGPU::TextureDescriptor& d
     }
 
     setOwnerWithIdentity(texture);
-    texture.label = descriptor.label.createNSString().get();
+    texture.label = createNSString(descriptor.label).get();
 
     Ref result = Texture::create(texture, descriptor, Vector<WebGPU::TextureFormat> { descriptor.viewFormats }, *this);
     addTexture(result);
@@ -3318,7 +3318,7 @@ RefPtr<WebGPU::TextureView> Texture::createView(const std::optional<WebGPU::Text
     if (!texture)
         return TextureView::createInvalid(*this, device.get());
 
-    texture.label = inputDescriptor.label.createNSString().get();
+    texture.label = createNSString(inputDescriptor.label).get();
     if (!texture.label.length)
         texture.label = m_texture.label;
 
@@ -3659,9 +3659,9 @@ void Texture::addResourceHolder(const RenderBundle& renderBundle) const
     m_renderBundles.add(renderBundle);
 }
 
-void Texture::setLabel(String&& label)
+void Texture::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_texture.label = label.createNSString().get();
+    m_texture.label = createNSString(label).get();
 }
 
 WebGPU::Extent3D Texture::logicalMiplevelSpecificTextureExtent(uint32_t mipLevel)

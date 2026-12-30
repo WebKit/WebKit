@@ -47,7 +47,7 @@ struct GPURenderPassDescriptor : public GPUObjectDescriptorBase {
             return colorAttachment ? std::optional { colorAttachment->convertToBacking() } : std::nullopt;
         });
         return {
-            .label = label,
+            .label = label.impl(),
             .colorAttachments = colorAttachmentsStorage.span(),
             .depthStencilAttachment = depthStencilAttachment ? std::optional { depthStencilAttachment->convertToBacking() } : std::nullopt,
             .occlusionQuerySet = occlusionQuerySet ? &occlusionQuerySet->backing() : nullptr,

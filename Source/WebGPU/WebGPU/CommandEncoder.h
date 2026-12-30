@@ -116,7 +116,7 @@ public:
     void clearBuffer(WebGPU::Buffer&, uint64_t offset, std::optional<uint64_t> size) final;
     void writeTimestamp(WebGPU::QuerySet&, uint32_t queryIndex) final;
     void resolveQuerySet(const WebGPU::QuerySet&, uint32_t firstQuery, uint32_t queryCount, WebGPU::Buffer& destination, uint64_t destinationOffset) final;
-    void setLabel(String&&) final;
+    void setLabel(RefPtr<StringImpl>&&) final;
 
     Device& device() const { return m_device; }
 

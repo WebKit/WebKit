@@ -88,7 +88,7 @@ WGPUBuffer wgpuDeviceCreateBuffer(WGPUDevice device, const WGPUBufferDescriptor*
 WGPUCommandEncoder wgpuDeviceCreateCommandEncoder(WGPUDevice device, const WGPUCommandEncoderDescriptor* descriptor)
 {
     @autoreleasepool {
-        return WebGPU::CAPI::releaseToAPI(protect(WebGPU::CAPI::fromAPI(device))->createCommandEncoder({ .label = descriptor ? WebGPU::CAPI::fromAPI(descriptor->label) : String() }));
+        return WebGPU::CAPI::releaseToAPI(protect(WebGPU::CAPI::fromAPI(device))->createCommandEncoder({ .label = descriptor ? WebGPU::CAPI::fromAPI(descriptor->label).releaseImpl() : nullptr }));
     }
 }
 
@@ -108,7 +108,7 @@ WGPUComputePipeline wgpuDeviceCreateComputePipeline(WGPUDevice device, const WGP
 
 // The C API reports a failed asynchronous pipeline creation with a status and no pipeline.
 template<typename T>
-static auto createPipelineAsyncCompletion(Function<void(WGPUCreatePipelineAsyncStatus, T*, String&&)>&& callback)
+static auto createPipelineAsyncCompletion(Function<void(WGPUCreatePipelineAsyncStatus, T*, RefPtr<StringImpl>&&)>&& callback)
 {
     return [callback = WTF::move(callback)](auto&& pipeline) mutable {
         if (!pipeline)
@@ -129,7 +129,7 @@ static void reportInvalidPipelineDescriptor(WebGPU::Device& device, ASCIILiteral
     callback(WGPUCreatePipelineAsyncStatus_ValidationError, nullptr, message);
 }
 
-static void createComputePipelineAsync(WGPUDevice device, const WGPUComputePipelineDescriptor& descriptor, Function<void(WGPUCreatePipelineAsyncStatus, WGPUComputePipeline, String&&)>&& callback)
+static void createComputePipelineAsync(WGPUDevice device, const WGPUComputePipelineDescriptor& descriptor, Function<void(WGPUCreatePipelineAsyncStatus, WGPUComputePipeline, RefPtr<StringImpl>&&)>&& callback)
 {
     Ref protectedDevice = WebGPU::CAPI::fromAPI(device);
     WebGPU::CAPI::ComputePipelineDescriptorStorage storage;
@@ -143,7 +143,7 @@ WGPUFuture wgpuDeviceCreateComputePipelineAsync(WGPUDevice device, const WGPUCom
 {
     @autoreleasepool {
         WebGPU::CAPI::Future future { protect(WebGPU::CAPI::fromAPI(device))->instance() };
-        createComputePipelineAsync(device, *descriptor, [callbackInfo, future](WGPUCreatePipelineAsyncStatus status, WGPUComputePipeline pipeline, String&& message) {
+        createComputePipelineAsync(device, *descriptor, [callbackInfo, future](WGPUCreatePipelineAsyncStatus status, WGPUComputePipeline pipeline, RefPtr<StringImpl>&& message) {
             auto utf8 = makeUTF8CString(message);
             callbackInfo.callback(status, pipeline, WebGPU::CAPI::toAPI(utf8), callbackInfo.userdata1, callbackInfo.userdata2);
             future.complete();
@@ -207,7 +207,7 @@ WGPURenderPipeline wgpuDeviceCreateRenderPipeline(WGPUDevice device, const WGPUR
     }
 }
 
-static void createRenderPipelineAsync(WGPUDevice device, const WGPURenderPipelineDescriptor& descriptor, Function<void(WGPUCreatePipelineAsyncStatus, WGPURenderPipeline, String&&)>&& callback)
+static void createRenderPipelineAsync(WGPUDevice device, const WGPURenderPipelineDescriptor& descriptor, Function<void(WGPUCreatePipelineAsyncStatus, WGPURenderPipeline, RefPtr<StringImpl>&&)>&& callback)
 {
     Ref protectedDevice = WebGPU::CAPI::fromAPI(device);
     WebGPU::CAPI::RenderPipelineDescriptorStorage storage;
@@ -221,7 +221,7 @@ WGPUFuture wgpuDeviceCreateRenderPipelineAsync(WGPUDevice device, const WGPURend
 {
     @autoreleasepool {
         WebGPU::CAPI::Future future { protect(WebGPU::CAPI::fromAPI(device))->instance() };
-        createRenderPipelineAsync(device, *descriptor, [callbackInfo, future](WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, String&& message) {
+        createRenderPipelineAsync(device, *descriptor, [callbackInfo, future](WGPUCreatePipelineAsyncStatus status, WGPURenderPipeline pipeline, RefPtr<StringImpl>&& message) {
             auto utf8 = makeUTF8CString(message);
             callbackInfo.callback(status, pipeline, WebGPU::CAPI::toAPI(utf8), callbackInfo.userdata1, callbackInfo.userdata2);
             future.complete();
@@ -376,6 +376,6 @@ void wgpuDevicePushErrorScope(WGPUDevice device, WGPUErrorFilter filter)
 void wgpuDeviceSetLabel(WGPUDevice device, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(device))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(device))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

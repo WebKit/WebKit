@@ -280,7 +280,7 @@ static dispatch_queue_t wgslCompilationQueue()
     return queue.get().get();
 }
 
-static String formatFailedCheckMessage(const WGSL::FailedCheck& failedCheck)
+static RefPtr<StringImpl> formatFailedCheckMessage(const WGSL::FailedCheck& failedCheck)
 {
     StringPrintStream message;
     message.print(String::number(failedCheck.errors.size()), " error", failedCheck.errors.size() != 1 ? "s" : "", " generated while compiling the shader:"_s);
@@ -1097,7 +1097,7 @@ void ShaderModule::finalizePendingCheck()
         retainASTRecently();
     } else {
         auto& failedCheck = std::get<WGSL::FailedCheck>(*checkResult);
-        String errorMessage = formatFailedCheckMessage(failedCheck);
+        RefPtr errorMessage = formatFailedCheckMessage(failedCheck);
         m_checkResult = WTF::move(failedCheck);
         if (validationState && !validationState->suppressErrors && !m_device->isLost()) {
             if (validationState->validationScope)
@@ -1152,10 +1152,10 @@ void ShaderModule::compilationInfo(CompletionHandler<void(WebGPU::CompilationInf
     callback(WTF::move(compilationInfo));
 }
 
-void ShaderModule::setLabel(String&& label)
+void ShaderModule::setLabel(RefPtr<StringImpl>&& label)
 {
     if (m_library)
-        m_library.label = label.createNSString().get();
+        m_library.label = createNSString(label).get();
 }
 
 NODELETE static auto wgslBindingType(BindGroupLayout::BufferBindingType bindingType)

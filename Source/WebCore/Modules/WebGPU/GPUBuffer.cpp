@@ -76,7 +76,7 @@ String GPUBuffer::label() const
 void GPUBuffer::setLabel(String&& label)
 {
     m_label = label;
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 void GPUBuffer::mapAsync(ScriptExecutionContext& scriptExecutionContext, GPUMapModeFlags mode, GPUSize64 offset, std::optional<GPUSize64> size, MapAsyncPromise&& promise)

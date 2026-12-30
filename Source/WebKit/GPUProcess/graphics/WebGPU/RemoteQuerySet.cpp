@@ -67,7 +67,7 @@ void RemoteQuerySet::destruct()
 
 void RemoteQuerySet::setLabel(String&& label)
 {
-    protect(m_backing)->setLabel(WTF::move(label));
+    protect(m_backing)->setLabel(label.releaseImpl());
 }
 
 } // namespace WebKit

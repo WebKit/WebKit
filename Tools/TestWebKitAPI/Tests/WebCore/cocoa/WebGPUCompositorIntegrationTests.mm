@@ -85,7 +85,7 @@ public:
         ASSERT_TRUE(adapter);
 
         done = false;
-        adapter->requestDevice({ }, [&](std::expected<Ref<::WebGPU::Device>, String>&& result) {
+        adapter->requestDevice({ }, [&](std::expected<Ref<::WebGPU::Device>, RefPtr<StringImpl>>&& result) {
             if (result)
                 m_device = WTF::move(*result);
             done = true;

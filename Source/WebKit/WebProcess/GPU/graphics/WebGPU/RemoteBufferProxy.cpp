@@ -216,9 +216,9 @@ void RemoteBufferProxy::destroy()
     m_mappedSize = std::nullopt;
 }
 
-void RemoteBufferProxy::setLabel(String&& label)
+void RemoteBufferProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteBuffer::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteBuffer::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

@@ -43,6 +43,6 @@ void wgpuRenderBundleRelease(WGPURenderBundle renderBundle)
 void wgpuRenderBundleSetLabel(WGPURenderBundle renderBundle, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderBundle))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(renderBundle))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

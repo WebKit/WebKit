@@ -2587,9 +2587,9 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     finalizeBlitCommandEncoder();
 }
 
-void Queue::setLabel(String&& label)
+void Queue::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_commandQueue.label = label.createNSString().get();
+    m_commandQueue.label = createNSString(label).get();
 }
 
 void Queue::submit(Vector<Ref<WebGPU::CommandBuffer>>&& commands)

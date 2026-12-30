@@ -82,8 +82,8 @@ RefPtr<::WebGPU::TextureView> RemoteTextureProxy::createView(const std::optional
         return nullptr;
 
     auto result = RemoteTextureViewProxy::create(*this, identifier);
-    if (descriptor && !descriptor->label.isEmpty())
-        result->setLabel(String { descriptor->label });
+    if (descriptor && !isEmpty(descriptor->label))
+        result->setLabel(RefPtr { descriptor->label });
     if (!m_isCanvasBacking)
         return result;
 
@@ -114,9 +114,9 @@ void RemoteTextureProxy::undestroy()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteTextureProxy::setLabel(String&& label)
+void RemoteTextureProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteTexture::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteTexture::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

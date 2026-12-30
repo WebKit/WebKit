@@ -75,7 +75,7 @@ struct GPUTextureViewDescriptor : public GPUObjectDescriptorBase {
             return std::nullopt;
 
         return ::WebGPU::TextureViewDescriptor {
-            .label = label,
+            .label = label.impl(),
             .format = format ? std::optional { WebCore::convertToBacking(*format) } : std::nullopt,
             .dimension = dimension ? std::optional { WebCore::convertToBacking(*dimension) } : std::nullopt,
             .baseMipLevel = baseMipLevel,

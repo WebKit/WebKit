@@ -245,7 +245,7 @@ void RemoteDevice::createInvalidQuerySet(WebGPUQuerySetIdentifier identifier)
 void RemoteDevice::createInvalidRenderBundleEncoder(String&& error, WebGPURenderBundleEncoderIdentifier identifier)
 {
     Ref objectHeap = m_objectHeap;
-    RefPtr renderBundleEncoder = m_backing->createInvalidRenderBundleEncoder(WTF::move(error));
+    RefPtr renderBundleEncoder = m_backing->createInvalidRenderBundleEncoder(error.releaseImpl());
     MESSAGE_CHECK(renderBundleEncoder);
     auto remoteRenderBundleEncoder = RemoteRenderBundleEncoder::create(*m_gpuConnectionToWebProcess.get(), protect(m_gpu), *renderBundleEncoder, objectHeap, protect(m_streamConnection), identifier);
     objectHeap->addObject(identifier, remoteRenderBundleEncoder);
@@ -289,7 +289,7 @@ void RemoteDevice::createInvalidTexture(WebGPUTextureIdentifier identifier)
 
 void RemoteDevice::generateAValidationError(String&& message)
 {
-    m_backing->generateAValidationError(WTF::move(message));
+    m_backing->generateAValidationError(message.releaseImpl());
 }
 
 #if PLATFORM(COCOA) && ENABLE(VIDEO)
@@ -479,7 +479,7 @@ void RemoteDevice::createComputePipelineAsync(const WebGPU::ComputePipelineDescr
 
     m_backing->createComputePipelineAsync(*convertedDescriptor, [callback = WTF::move(callback), objectHeap, streamConnection = protect(m_streamConnection), gpu = protect(m_gpu), identifier](std::expected<Ref<::WebGPU::ComputePipeline>, ::WebGPU::PipelineError>&& computePipeline) mutable {
         if (!computePipeline) {
-            callback(false, WTF::move(computePipeline.error().message));
+            callback(false, String { WTF::move(computePipeline.error().message) });
             return;
         }
 
@@ -502,7 +502,7 @@ void RemoteDevice::createRenderPipelineAsync(const WebGPU::RenderPipelineDescrip
 
     m_backing->createRenderPipelineAsync(*convertedDescriptor, [callback = WTF::move(callback), objectHeap, streamConnection = protect(m_streamConnection), gpu = protect(m_gpu), identifier](std::expected<Ref<::WebGPU::RenderPipeline>, ::WebGPU::PipelineError>&& renderPipeline) mutable {
         if (!renderPipeline) {
-            callback(false, WTF::move(renderPipeline.error().message));
+            callback(false, String { WTF::move(renderPipeline.error().message) });
             return;
         }
 
@@ -594,7 +594,7 @@ void RemoteDevice::setListensForUncapturedErrors(bool listens)
 // that is gone is lost.
 void RemoteDevice::resolveDeviceLostPromise(CompletionHandler<void(::WebGPU::DeviceLostReason, bool isLost)>&& callback)
 {
-    m_backing->resolveDeviceLostPromise([weakDevice = ThreadSafeWeakPtr { m_backing.get() }, callback = WTF::move(callback)](::WebGPU::DeviceLostReason reason, String&&) mutable {
+    m_backing->resolveDeviceLostPromise([weakDevice = ThreadSafeWeakPtr { m_backing.get() }, callback = WTF::move(callback)](::WebGPU::DeviceLostReason reason, RefPtr<StringImpl>&&) mutable {
         RefPtr device = weakDevice;
         callback(reason, !device || device->isLost());
     });
@@ -602,7 +602,7 @@ void RemoteDevice::resolveDeviceLostPromise(CompletionHandler<void(::WebGPU::Dev
 
 void RemoteDevice::setLabel(String&& label)
 {
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 } // namespace WebKit

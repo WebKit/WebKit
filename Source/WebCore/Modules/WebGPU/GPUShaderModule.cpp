@@ -63,7 +63,7 @@ String GPUShaderModule::label() const
 void GPUShaderModule::setLabel(String&& label)
 {
     m_descriptor.label = label;
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 void GPUShaderModule::getCompilationInfo(ScriptExecutionContext& scriptExecutionContext, CompilationInfoPromise&& promise)

@@ -136,7 +136,7 @@ uint64_t EventManager::deviceLostFuture(WebGPU::Device& device)
         completeFuture(future);
         return future;
     }
-    device.resolveDeviceLostPromise({ [events = Ref { *this }, weakDevice = ThreadSafeWeakPtr { device }, future](WebGPU::DeviceLostReason, String&&) {
+    device.resolveDeviceLostPromise({ [events = Ref { *this }, weakDevice = ThreadSafeWeakPtr { device }, future](WebGPU::DeviceLostReason, RefPtr<StringImpl>&&) {
         events->didLoseDevice(future, !weakDevice.get());
     }, CompletionHandlerCallThread::AnyThread });
     return future;

@@ -72,7 +72,7 @@ void RemoteComputePipeline::getBindGroupLayout(uint32_t index, WebGPUBindGroupLa
 
 void RemoteComputePipeline::setLabel(String&& label)
 {
-    protect(m_backing)->setLabel(WTF::move(label));
+    protect(m_backing)->setLabel(label.releaseImpl());
 }
 
 } // namespace WebKit

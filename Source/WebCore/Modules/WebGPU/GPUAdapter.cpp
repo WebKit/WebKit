@@ -295,7 +295,7 @@ void GPUAdapter::requestDevice(ScriptExecutionContext& scriptExecutionContext, c
     }
 
     auto features = requiredFeatures(descriptor);
-    m_backing->requestDevice({ .label = descriptor.label, .requiredFeatures = features.span(), .requiredLimits = *limits }, [protectedThis = protect(*this), label = descriptor.label, deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef = protect(scriptExecutionContext)](std::expected<Ref<WebGPU::Device>, String>&& device) mutable {
+    m_backing->requestDevice({ .label = descriptor.label.impl(), .requiredFeatures = features.span(), .requiredLimits = *limits }, [protectedThis = protect(*this), label = descriptor.label, deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef = protect(scriptExecutionContext)](std::expected<Ref<WebGPU::Device>, RefPtr<StringImpl>>&& device) mutable {
         scriptExecutionContextRef->queueTask(TaskSource::WebGPU, [protectedThis = WTF::move(protectedThis), label = WTF::move(label), deviceDescriptor, promise = WTF::move(promise), scriptExecutionContextRef, device = WTF::move(device)] mutable {
             if (!device)
                 promise.reject(Exception(ExceptionCode::OperationError));

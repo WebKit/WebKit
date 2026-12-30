@@ -152,7 +152,7 @@ public:
     bool hasFeature(WebGPU::FeatureName) const;
     void popErrorScope(CompletionHandler<void(bool, std::optional<WebGPU::Error>&&)>&&) final;
     void pushErrorScope(WebGPU::ErrorFilter) final;
-    void resolveDeviceLostPromise(CompletionHandler<void(WebGPU::DeviceLostReason, String&&)>&&) final;
+    void resolveDeviceLostPromise(CompletionHandler<void(WebGPU::DeviceLostReason, RefPtr<StringImpl>&&)>&&) final;
     void setUncapturedErrorCallback(Function<void(WebGPU::Error&&)>&&) final;
     void pauseAllErrorReporting(bool pause) final;
 
@@ -164,13 +164,13 @@ public:
     RefPtr<WebGPU::ComputePipeline> createInvalidComputePipeline() final;
     RefPtr<WebGPU::PipelineLayout> createInvalidPipelineLayout() final;
     RefPtr<WebGPU::QuerySet> createInvalidQuerySet() final;
-    RefPtr<WebGPU::RenderBundleEncoder> createInvalidRenderBundleEncoder(String&& error) final;
+    RefPtr<WebGPU::RenderBundleEncoder> createInvalidRenderBundleEncoder(RefPtr<StringImpl>&& error) final;
     RefPtr<WebGPU::RenderPipeline> createInvalidRenderPipeline() final;
     RefPtr<WebGPU::Sampler> createInvalidSampler() final;
     RefPtr<WebGPU::ShaderModule> createInvalidShaderModule() final;
     RefPtr<WebGPU::Texture> createInvalidTexture() final;
 
-    NODELETE void setLabel(String&&) final;
+    NODELETE void setLabel(RefPtr<StringImpl>&&) final;
 
     NODELETE bool isValid() const final { return m_device; }
     NODELETE bool isLost() const final { return m_isLost; }
@@ -185,9 +185,9 @@ public:
 
     id<MTLDevice> _Nullable device() const { return m_device; }
     void generateAValidationError(NSString * message);
-    void generateAValidationError(String&& message) final;
-    void generateAnOutOfMemoryError(String&& message);
-    void generateAnInternalError(String&& message);
+    void generateAValidationError(RefPtr<StringImpl>&& message) final;
+    void generateAnOutOfMemoryError(RefPtr<StringImpl>&& message);
+    void generateAnInternalError(RefPtr<StringImpl>&& message);
 
     RefPtr<WebGPU::Instance> instance() const final;
     // The Metal instance, for the callers that need what only it has.
@@ -347,7 +347,7 @@ public:
     id<MTLRenderPipelineState> _Nullable clearRenderPipelineState(NSUInteger sampleCount, MTLPixelFormat color0, MTLPixelFormat color1, MTLPixelFormat color2, MTLPixelFormat color3, MTLPixelFormat color4, MTLPixelFormat color5, MTLPixelFormat color6, MTLPixelFormat color7, MTLPixelFormat depthFormat, MTLPixelFormat stencilFormat) const;
     void makeSubmitInvalidClearingEncoders(TrackedResourceContainer&);
 
-    void reportUncapturedValidationError(String&&);
+    void reportUncapturedValidationError(RefPtr<StringImpl>&&);
     void completeReadyPendingShaderModules();
     void drainPendingShaderModules();
     void registerPendingComputePipeline(ComputePipeline&);
@@ -368,7 +368,7 @@ public:
         uint32_t pendingAsyncOperations { 0 };
         CompletionHandler<void(bool, std::optional<WebGPU::Error>&&)> popCallback;
 
-        void recordErrorAt(uint64_t operationIndex, WebGPU::ErrorType type, String&& message)
+        void recordErrorAt(uint64_t operationIndex, WebGPU::ErrorType type, RefPtr<StringImpl>&& message)
         {
             if (operationIndex < winningErrorIndex) {
                 winningErrorIndex = operationIndex;
@@ -391,7 +391,7 @@ public:
         }
     };
     std::unique_ptr<struct PendingPipelineErrorState> reservePendingPipelineErrorState();
-    void resolvePendingPipelineErrorState(std::unique_ptr<struct PendingPipelineErrorState>&&, std::optional<String>&& validationError, std::optional<String>&& outOfMemoryError);
+    void resolvePendingPipelineErrorState(std::unique_ptr<struct PendingPipelineErrorState>&&, std::optional<RefPtr<StringImpl>>&& validationError, std::optional<RefPtr<StringImpl>>&& outOfMemoryError);
 
 private:
     Device(id<MTLDevice>, id<MTLCommandQueue> defaultQueue, HardwareCapabilities&&, Adapter&);
@@ -437,7 +437,7 @@ private:
     Deque<ThreadSafeWeakPtr<RenderPipeline>> m_pendingRenderPipelines;
     const RefPtr<XRSubImage> m_xrSubImage;
 
-    CompletionHandler<void(WebGPU::DeviceLostReason, String&&)> m_deviceLostCallback;
+    CompletionHandler<void(WebGPU::DeviceLostReason, RefPtr<StringImpl>&&)> m_deviceLostCallback;
     bool m_isLost { false };
     bool m_destroyed { false };
     id<NSObject> m_deviceObserver { nil };

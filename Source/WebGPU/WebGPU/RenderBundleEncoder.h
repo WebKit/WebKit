@@ -123,7 +123,7 @@ public:
     void setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data) final;
     void makeInvalid(NSString* = nil);
     void makeInvalid(RefPtr<StringImpl>&& error) final;
-    void setLabel(String&&) final;
+    void setLabel(RefPtr<StringImpl>&&) final;
 
     NODELETE bool isValid() const final;
     void replayCommands(RenderPassEncoder&, float minDepth, float maxDepth);

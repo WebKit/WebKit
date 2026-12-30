@@ -755,9 +755,9 @@ BindGroupLayout::~BindGroupLayout()
     m_device->removeCachedBindGroupLayout(*this);
 }
 
-void BindGroupLayout::setLabel(String&& label)
+void BindGroupLayout::setLabel(RefPtr<StringImpl>&& label)
 {
-    RetainPtr labelString = label.createNSString();
+    RetainPtr labelString = createNSString(label);
     m_vertexArgumentEncoder.label = labelString.get();
     m_fragmentArgumentEncoder.label = labelString.get();
     m_computeArgumentEncoder.label = labelString.get();

@@ -31,7 +31,7 @@ header: <WebGPU/WebGPUCpp.h>
 
 header: <WebGPU/WebGPUCpp.h>
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct ::WebGPU::TextureViewDescriptor {
-    String label;
+    RefPtr<WTF::StringImpl> label;
     std::optional<::WebGPU::TextureFormat> format;
     std::optional<::WebGPU::TextureViewDimension> dimension;
     uint32_t baseMipLevel;

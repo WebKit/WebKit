@@ -90,7 +90,7 @@ String GPURenderPassEncoder::label() const
 void GPURenderPassEncoder::setLabel(String&& label)
 {
     m_label = label;
-    protect(backing())->setLabel(WTF::move(label));
+    protect(backing())->setLabel(label.releaseImpl());
 }
 
 void GPURenderPassEncoder::setPipeline(const GPURenderPipeline& renderPipeline)

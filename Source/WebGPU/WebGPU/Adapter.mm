@@ -115,7 +115,7 @@ bool Adapter::hasFeature(WebGPU::FeatureName feature)
     return m_capabilities.features.contains(feature);
 }
 
-void Adapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, CompletionHandler<void(std::expected<Ref<WebGPU::Device>, String>&&)>&& callback)
+void Adapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, CompletionHandler<void(std::expected<Ref<WebGPU::Device>, RefPtr<StringImpl>>&&)>&& callback)
 {
     if (m_deviceRequested) {
         callback(makeUnexpected("Adapter can only request one device"_s));
@@ -157,7 +157,7 @@ void Adapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, Completi
         m_capabilities.baseCapabilities,
     };
 
-    RefPtr label = descriptor.label.impl();
+    RefPtr label = descriptor.label;
     m_deviceRequested = true;
     // FIXME: this should be asynchronous - https://bugs.webkit.org/show_bug.cgi?id=233621
     callback(Device::create(this->m_device, WTF::move(label), WTF::move(capabilities), *this));

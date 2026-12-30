@@ -79,7 +79,7 @@ inline bool areBuffersEqual(const WebGPU::Metal::Buffer& a, const WebGPU::Metal:
     return &a == &b;
 }
 
-inline NSString * convertWTFStringToNSString(const String& input)
+inline NSString * convertStringImplToNSString(StringImpl* input)
 {
     return nsStringNilIfEmpty(input).autorelease();
 }

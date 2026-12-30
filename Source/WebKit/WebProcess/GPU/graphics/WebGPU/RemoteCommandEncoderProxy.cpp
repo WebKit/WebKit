@@ -66,7 +66,7 @@ RefPtr<::WebGPU::RenderPassEncoder> RemoteCommandEncoderProxy::beginRenderPass(c
 
     auto result = RemoteRenderPassEncoderProxy::create(*this, identifier);
     if (convertedDescriptor && !convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -87,7 +87,7 @@ RefPtr<::WebGPU::ComputePassEncoder> RemoteCommandEncoderProxy::beginComputePass
 
     auto result = RemoteComputePassEncoderProxy::create(*this, identifier);
     if (convertedDescriptor && !convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -232,8 +232,8 @@ RefPtr<::WebGPU::CommandBuffer> RemoteCommandEncoderProxy::finish(const ::WebGPU
         return nullptr;
 
     auto result = RemoteCommandBufferProxy::create(m_root, identifier);
-    if (!descriptor.label.isEmpty())
-        result->setLabel(String { descriptor.label });
+    if (!isEmpty(descriptor.label))
+        result->setLabel(RefPtr { descriptor.label });
     return result;
 }
 
@@ -243,9 +243,9 @@ void RemoteCommandEncoderProxy::makeInvalid(RefPtr<StringImpl>&& error)
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteCommandEncoderProxy::setLabel(String&& label)
+void RemoteCommandEncoderProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteCommandEncoder::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteCommandEncoder::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

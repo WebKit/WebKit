@@ -94,7 +94,7 @@ public:
         });
         ASSERT_TRUE(done.waitFor(10_s));
         ASSERT_TRUE(m_cppAdapter);
-        protect(m_cppAdapter)->requestDevice({ }, [&](std::expected<Ref<WebGPU::Device>, String>&& device) {
+        protect(m_cppAdapter)->requestDevice({ }, [&](std::expected<Ref<WebGPU::Device>, RefPtr<StringImpl>>&& device) {
             if (device)
                 m_cppDevice = WTF::move(*device);
             done.signal();
@@ -296,7 +296,7 @@ TEST_F(WebGPUDeviceLostFuture, GettingTheFutureCompletesTheDeviceLostCallback)
 {
     Ref device = *m_cppDevice;
     std::optional<WebGPU::DeviceLostReason> reason;
-    device->resolveDeviceLostPromise([&](WebGPU::DeviceLostReason lostReason, String&&) {
+    device->resolveDeviceLostPromise([&](WebGPU::DeviceLostReason lostReason, RefPtr<StringImpl>&&) {
         reason = lostReason;
     });
     EXPECT_FALSE(reason);
@@ -319,7 +319,7 @@ TEST_F(WebGPUDeviceLostFuture, SettingTheDeviceLostCallbackCompletesTheFuture)
     Ref device = *m_cppDevice;
     auto future = wgpuDeviceGetLostFuture(m_cppDeviceHandle);
     std::optional<WebGPU::DeviceLostReason> reason;
-    device->resolveDeviceLostPromise([&](WebGPU::DeviceLostReason lostReason, String&&) {
+    device->resolveDeviceLostPromise([&](WebGPU::DeviceLostReason lostReason, RefPtr<StringImpl>&&) {
         reason = lostReason;
     });
     EXPECT_FALSE(device->isLost());

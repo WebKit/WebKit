@@ -813,9 +813,9 @@ void ComputePassEncoder::setPipeline(const ComputePipeline& pipeline)
     m_threadsPerThreadgroup = pipeline.threadsPerThreadgroup();
 }
 
-void ComputePassEncoder::setLabel(String&& label)
+void ComputePassEncoder::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_computeCommandEncoder.label = label.createNSString().get();
+    m_computeCommandEncoder.label = createNSString(label).get();
 }
 
 bool ComputePassEncoder::isValid() const

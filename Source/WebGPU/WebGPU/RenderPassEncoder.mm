@@ -2638,9 +2638,9 @@ void RenderPassEncoder::setViewport(float x, float y, float width, float height,
     m_viewportNeedsApplying = true;
 }
 
-void RenderPassEncoder::setLabel(String&& label)
+void RenderPassEncoder::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_renderCommandEncoder.label = label.createNSString().get();
+    m_renderCommandEncoder.label = createNSString(label).get();
 }
 
 #undef CHECKED_SET_PSO

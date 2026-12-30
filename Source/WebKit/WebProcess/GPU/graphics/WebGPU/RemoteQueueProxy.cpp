@@ -228,9 +228,9 @@ void RemoteQueueProxy::copyExternalImageFromVideoFrameToTexture(
 }
 #endif
 
-void RemoteQueueProxy::setLabel(String&& label)
+void RemoteQueueProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteQueue::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteQueue::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

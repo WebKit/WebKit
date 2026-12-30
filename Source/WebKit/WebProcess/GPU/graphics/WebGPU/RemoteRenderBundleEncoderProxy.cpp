@@ -165,9 +165,9 @@ void RemoteRenderBundleEncoderProxy::makeInvalid(RefPtr<StringImpl>&& error)
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderBundleEncoderProxy::setLabel(String&& label)
+void RemoteRenderBundleEncoderProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteRenderBundleEncoder::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteRenderBundleEncoder::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

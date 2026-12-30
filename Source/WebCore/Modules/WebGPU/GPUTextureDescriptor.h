@@ -46,7 +46,7 @@ struct GPUTextureDescriptor : public GPUObjectDescriptorBase {
             return WebCore::convertToBacking(viewFormat);
         });
         return {
-            .label = label,
+            .label = label.impl(),
             .usage = convertTextureUsageFlagsToBacking(usage),
             .dimension = WebCore::convertToBacking(dimension),
             .size = WebCore::convertToBacking(size),

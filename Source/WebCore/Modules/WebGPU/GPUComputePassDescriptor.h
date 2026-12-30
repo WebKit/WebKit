@@ -37,7 +37,7 @@ struct GPUComputePassDescriptor : public GPUObjectDescriptorBase {
     ::WebGPU::ComputePassDescriptor convertToBacking() const
     {
         return {
-            .label = label,
+            .label = label.impl(),
             .timestampWrites = timestampWrites ? std::optional { timestampWrites->convertToBacking() } : std::nullopt,
         };
     }

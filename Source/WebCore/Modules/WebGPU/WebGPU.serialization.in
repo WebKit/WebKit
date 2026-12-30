@@ -262,7 +262,7 @@ enum class ::WebGPU::ErrorType : uint8_t {
 header: <WebGPU/WebGPUCpp.h>
 [CustomHeader] struct ::WebGPU::Error {
     ::WebGPU::ErrorType type;
-    String message;
+    RefPtr<WTF::StringImpl> message;
 };
 
 header: <WebGPU/WebGPUCpp.h>

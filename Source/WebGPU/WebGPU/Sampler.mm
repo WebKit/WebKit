@@ -186,7 +186,7 @@ static MTLSamplerDescriptor *createMetalDescriptorFromDescriptor(const WebGPU::S
     // https://developer.apple.com/documentation/metal/mtlsamplerdescriptor/1516164-maxanisotropy?language=objc
     // "Values must be between 1 and 16, inclusive."
     samplerDescriptor.maxAnisotropy = std::min<uint16_t>(descriptor.maxAnisotropy, 16);
-    samplerDescriptor.label = descriptor.label.createNSString().get();
+    samplerDescriptor.label = createNSString(descriptor.label).get();
 
     return samplerDescriptor;
 }
@@ -289,7 +289,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(Sampler);
 
 Sampler::Sampler(UniqueSamplerIdentifier&& samplerIdentifier, const WebGPU::SamplerDescriptor& descriptor, Device& device)
     : m_samplerIdentifier(samplerIdentifier)
-    , m_label(descriptor.label.impl())
+    , m_label(descriptor.label)
     , m_addressModeU(descriptor.addressModeU)
     , m_addressModeV(descriptor.addressModeV)
     , m_addressModeW(descriptor.addressModeW)
@@ -316,9 +316,9 @@ Sampler::~Sampler()
         uncacheSamplerState(*m_samplerIdentifier, samplerState);
 }
 
-void Sampler::setLabel(String&& label)
+void Sampler::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_label = label.releaseImpl();
+    m_label = WTF::move(label);
 }
 
 bool Sampler::isValid() const

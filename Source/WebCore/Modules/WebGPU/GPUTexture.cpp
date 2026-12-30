@@ -99,7 +99,7 @@ String GPUTexture::label() const
 void GPUTexture::setLabel(String&& label)
 {
     m_label = label;
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 NODELETE static std::optional<WebGPU::TextureViewDescriptor> convertToBacking(const std::optional<GPUTextureViewDescriptor>& textureViewDescriptor)
@@ -122,7 +122,7 @@ ExceptionOr<Ref<GPUTextureView>> GPUTexture::createView(const std::optional<GPUT
     RefPtr view = m_backing->createView(backingDescriptor);
     if (!view)
         return Exception { ExceptionCode::InvalidStateError, "GPUTexture.createView: Unable to create view."_s };
-    return GPUTextureView::create(view.releaseNonNull(), WTF::move(backingDescriptor->label), *this);
+    return GPUTextureView::create(view.releaseNonNull(), String { WTF::move(backingDescriptor->label) }, *this);
 }
 
 void GPUTexture::destroy()

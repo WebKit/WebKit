@@ -569,9 +569,9 @@ RefPtr<WebGPU::QuerySet> Device::createInvalidQuerySet()
     return QuerySet::createInvalid(*this);
 }
 
-RefPtr<WebGPU::RenderBundleEncoder> Device::createInvalidRenderBundleEncoder(String&& error)
+RefPtr<WebGPU::RenderBundleEncoder> Device::createInvalidRenderBundleEncoder(RefPtr<StringImpl>&& error)
 {
-    return RenderBundleEncoder::createInvalid(*this, error.createNSString().get());
+    return RenderBundleEncoder::createInvalid(*this, createNSString(error).get());
 }
 
 RefPtr<WebGPU::RenderPipeline> Device::createInvalidRenderPipeline()
@@ -604,7 +604,7 @@ void Device::dispatchUncapturedError(WebGPU::Error&& error)
         callback->run(WTF::move(error));
 }
 
-void Device::reportUncapturedValidationError(String&& message)
+void Device::reportUncapturedValidationError(RefPtr<StringImpl>&& message)
 {
     if (m_supressAllErrors || m_isLost)
         return;
@@ -701,7 +701,7 @@ std::unique_ptr<PendingPipelineErrorState> Device::reservePendingPipelineErrorSt
     return state;
 }
 
-void Device::resolvePendingPipelineErrorState(std::unique_ptr<PendingPipelineErrorState>&& state, std::optional<String>&& validationError, std::optional<String>&& outOfMemoryError)
+void Device::resolvePendingPipelineErrorState(std::unique_ptr<PendingPipelineErrorState>&& state, std::optional<RefPtr<StringImpl>>&& validationError, std::optional<RefPtr<StringImpl>>&& outOfMemoryError)
 {
     if (!state)
         return;
@@ -729,10 +729,10 @@ void Device::resolvePendingPipelineErrorState(std::unique_ptr<PendingPipelineErr
 
 void Device::generateAValidationError(NSString * message)
 {
-    generateAValidationError(String { message });
+    generateAValidationError(StringImpl::create(message));
 }
 
-void Device::generateAValidationError(String&& message)
+void Device::generateAValidationError(RefPtr<StringImpl>&& message)
 {
     if (m_supressAllErrors || m_isLost)
         return;
@@ -748,7 +748,7 @@ void Device::generateAValidationError(String&& message)
     dispatchUncapturedError(WebGPU::Error { WebGPU::ErrorType::Validation, WTF::move(message) });
 }
 
-void Device::generateAnOutOfMemoryError(String&& message)
+void Device::generateAnOutOfMemoryError(RefPtr<StringImpl>&& message)
 {
     if (m_supressAllErrors || m_isLost)
         return;
@@ -765,7 +765,7 @@ void Device::generateAnOutOfMemoryError(String&& message)
     dispatchUncapturedError(WebGPU::Error { WebGPU::ErrorType::OutOfMemory, WTF::move(message) });
 }
 
-void Device::generateAnInternalError(String&& message)
+void Device::generateAnInternalError(RefPtr<StringImpl>&& message)
 {
     if (m_supressAllErrors || m_isLost)
         return;
@@ -868,7 +868,7 @@ void Device::pushErrorScope(WebGPU::ErrorFilter filter)
     m_errorScopeStack.append(Box<ErrorScope>::create(filter));
 }
 
-void Device::resolveDeviceLostPromise(CompletionHandler<void(WebGPU::DeviceLostReason, String&&)>&& callback)
+void Device::resolveDeviceLostPromise(CompletionHandler<void(WebGPU::DeviceLostReason, RefPtr<StringImpl>&&)>&& callback)
 {
     if (m_deviceLostCallback)
         m_deviceLostCallback(WebGPU::DeviceLostReason::Destroyed, ""_s);
@@ -892,7 +892,7 @@ void Device::setUncapturedErrorCallback(Function<void(WebGPU::Error&&)>&& callba
     m_uncapturedErrorCallback = createSharedTask<void(WebGPU::Error&&)>(WTF::move(callback));
 }
 
-void Device::setLabel(String&&)
+void Device::setLabel(RefPtr<StringImpl>&&)
 {
     // Because MTLDevices are process-global, we can't set the label on it, because 2 contexts' labels would fight each other.
 }

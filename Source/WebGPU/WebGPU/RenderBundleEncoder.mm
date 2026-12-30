@@ -1293,7 +1293,7 @@ RefPtr<WebGPU::RenderBundle> RenderBundleEncoder::finish(const WebGPU::RenderBun
     };
 
     auto renderBundle = createRenderBundle();
-    renderBundle->setLabel(String { descriptor.label });
+    renderBundle->setLabel(RefPtr { descriptor.label });
     m_finished = true;
 
     registerResourceHolder(renderBundle->resources(), renderBundle);
@@ -1778,9 +1778,9 @@ void RenderBundleEncoder::setVertexBuffer(uint32_t slot, Buffer* optionalBuffer,
         return;
 }
 
-void RenderBundleEncoder::setLabel(String&& label)
+void RenderBundleEncoder::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_indirectCommandBuffer.label = label.createNSString().get();
+    m_indirectCommandBuffer.label = createNSString(label).get();
 }
 
 #undef RETURN_IF_FINISHED

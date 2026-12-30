@@ -78,9 +78,9 @@ void RemoteAdapter::requestDevice(const WebGPU::DeviceDescriptor& descriptor, We
     }
 
     // A reply without a device has the error, and empty features and limits.
-    protect(m_backing)->requestDevice(*convertedDescriptor, [callback = WTF::move(callback), objectHeap = WTF::move(objectHeap), streamConnection = protect(m_streamConnection), identifier, queueIdentifier, gpuConnectionToWebProcess = m_gpuConnectionToWebProcess.get(), gpu = protect(m_gpu)](std::expected<Ref<::WebGPU::Device>, String>&& result) mutable {
+    protect(m_backing)->requestDevice(*convertedDescriptor, [callback = WTF::move(callback), objectHeap = WTF::move(objectHeap), streamConnection = protect(m_streamConnection), identifier, queueIdentifier, gpuConnectionToWebProcess = m_gpuConnectionToWebProcess.get(), gpu = protect(m_gpu)](std::expected<Ref<::WebGPU::Device>, RefPtr<StringImpl>>&& result) mutable {
         if (!result) {
-            callback({ }, { }, WTF::move(result.error()));
+            callback({ }, { }, String { WTF::move(result.error()) });
             return;
         }
         if (!gpuConnectionToWebProcess) {

@@ -23,7 +23,7 @@
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 header: <WebGPU/WebGPUCpp.h>
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct ::WebGPU::SamplerDescriptor {
-    String label;
+    RefPtr<WTF::StringImpl> label;
     ::WebGPU::AddressMode addressModeU;
     ::WebGPU::AddressMode addressModeV;
     ::WebGPU::AddressMode addressModeW;

@@ -238,7 +238,7 @@ RefPtr<WebGPU::ExternalTexture> WebGPUIntegrationImpl::importExternalTexture(Web
 {
     auto* pixelBuffer = std::get_if<RetainPtr<CVPixelBufferRef>>(&descriptor.videoBacking);
     return device.importExternalTexture({
-        .label = descriptor.label,
+        .label = descriptor.label.impl(),
         .pixelBuffer = pixelBuffer ? *pixelBuffer : nullptr,
         .colorSpace = convertToWebGPU(descriptor.colorSpace),
         .visibleSize = {

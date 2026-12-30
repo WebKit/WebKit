@@ -127,6 +127,6 @@ WGPUStatus wgpuSurfacePresent(WGPUSurface surface)
 void wgpuSurfaceSetLabel(WGPUSurface surface, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(surface))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(surface))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

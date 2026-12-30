@@ -56,7 +56,7 @@ namespace WebKit::WebGPU {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteDeviceProxy);
 
-static ::WebGPU::PipelineError invalidDescriptorError(String&& message)
+static ::WebGPU::PipelineError invalidDescriptorError(RefPtr<StringImpl>&& message)
 {
     return { .reason = ::WebGPU::PipelineErrorReason::Validation, .message = WTF::move(message) };
 }
@@ -108,8 +108,8 @@ RefPtr<::WebGPU::Buffer> RemoteDeviceProxy::createBuffer(const ::WebGPU::BufferD
         return nullptr;
 
     auto result = RemoteBufferProxy::create(*this, identifier, descriptor);
-    if (!descriptor.label.isEmpty())
-        result->setLabel(String { descriptor.label });
+    if (!isEmpty(descriptor.label))
+        result->setLabel(RefPtr { descriptor.label });
     return result;
 }
 
@@ -133,7 +133,7 @@ RefPtr<::WebGPU::Texture> RemoteDeviceProxy::createTexture(const ::WebGPU::Textu
         .usage = descriptor.usage,
     });
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -145,8 +145,8 @@ RefPtr<::WebGPU::Sampler> RemoteDeviceProxy::createSampler(const ::WebGPU::Sampl
         return nullptr;
 
     auto result = RemoteSamplerProxy::create(*this, identifier);
-    if (!descriptor.label.isEmpty())
-        result->setLabel(String { descriptor.label });
+    if (!isEmpty(descriptor.label))
+        result->setLabel(RefPtr { descriptor.label });
     return result;
 }
 
@@ -180,7 +180,7 @@ RefPtr<::WebGPU::ExternalTexture> RemoteDeviceProxy::importExternalTexture(const
 
     auto result = RemoteExternalTextureProxy::create(*this, identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -214,7 +214,7 @@ RefPtr<::WebGPU::BindGroupLayout> RemoteDeviceProxy::createBindGroupLayout(const
 
     auto result = RemoteBindGroupLayoutProxy::create(protect(root()), identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -231,7 +231,7 @@ RefPtr<::WebGPU::PipelineLayout> RemoteDeviceProxy::createPipelineLayout(const :
 
     auto result = RemotePipelineLayoutProxy::create(*this, identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -248,7 +248,7 @@ RefPtr<::WebGPU::BindGroup> RemoteDeviceProxy::createBindGroup(const ::WebGPU::B
 
     auto result = RemoteBindGroupProxy::create(*this, identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -265,7 +265,7 @@ RefPtr<::WebGPU::ShaderModule> RemoteDeviceProxy::createShaderModule(const ::Web
 
     auto result = RemoteShaderModuleProxy::create(*this, identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -282,7 +282,7 @@ RefPtr<::WebGPU::ComputePipeline> RemoteDeviceProxy::createComputePipeline(const
 
     auto result = RemoteComputePipelineProxy::create(*this, identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -299,7 +299,7 @@ RefPtr<::WebGPU::RenderPipeline> RemoteDeviceProxy::createRenderPipeline(const :
 
     auto result = RemoteRenderPipelineProxy::create(*this, identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -315,13 +315,13 @@ void RemoteDeviceProxy::createComputePipelineAsync(const ::WebGPU::ComputePipeli
     auto identifier = WebGPUComputePipelineIdentifier::generate();
     auto sendResult = sendWithAsyncReply(Messages::RemoteDevice::CreateComputePipelineAsync(*convertedDescriptor, identifier), [identifier, callback = WTF::move(callback), protectedThis = protect(*this), label = WTF::move(convertedDescriptor->label)](auto result, String&& error) mutable {
         if (!result) {
-            callback(makeUnexpected(::WebGPU::PipelineError { .reason = ::WebGPU::PipelineErrorReason::Validation, .message = WTF::move(error) }));
+            callback(makeUnexpected(::WebGPU::PipelineError { .reason = ::WebGPU::PipelineErrorReason::Validation, .message = error.releaseImpl() }));
             return;
         }
 
         auto computePipelineResult = RemoteComputePipelineProxy::create(protectedThis, identifier);
         if (!label.isEmpty())
-            computePipelineResult->setLabel(WTF::move(label));
+            computePipelineResult->setLabel(label.releaseImpl());
         callback(Ref<::WebGPU::ComputePipeline> { WTF::move(computePipelineResult) });
     });
     UNUSED_PARAM(sendResult);
@@ -336,13 +336,13 @@ void RemoteDeviceProxy::createRenderPipelineAsync(const ::WebGPU::RenderPipeline
     auto identifier = WebGPURenderPipelineIdentifier::generate();
     auto sendResult = sendWithAsyncReply(Messages::RemoteDevice::CreateRenderPipelineAsync(*convertedDescriptor, identifier), [identifier, callback = WTF::move(callback), protectedThis = protect(*this), label = WTF::move(convertedDescriptor->label)](auto result, String&& error) mutable {
         if (!result) {
-            callback(makeUnexpected(::WebGPU::PipelineError { .reason = ::WebGPU::PipelineErrorReason::Validation, .message = WTF::move(error) }));
+            callback(makeUnexpected(::WebGPU::PipelineError { .reason = ::WebGPU::PipelineErrorReason::Validation, .message = error.releaseImpl() }));
             return;
         }
 
         auto renderPipelineResult = RemoteRenderPipelineProxy::create(protectedThis, identifier);
         if (!label.isEmpty())
-            renderPipelineResult->setLabel(WTF::move(label));
+            renderPipelineResult->setLabel(label.releaseImpl());
         callback(Ref<::WebGPU::RenderPipeline> { WTF::move(renderPipelineResult) });
     });
     UNUSED_PARAM(sendResult);
@@ -366,7 +366,7 @@ void RemoteDeviceProxy::createComputePipelineWithPipelineLayoutFromPipelineAsync
 
         Ref result = RemoteComputePipelineProxy::create(protectedThis, identifier);
         if (!label.isEmpty())
-            result->setLabel(WTF::move(label));
+            result->setLabel(label.releaseImpl());
         callback(Ref<::WebGPU::ComputePipeline> { WTF::move(result) });
     });
     UNUSED_PARAM(sendResult);
@@ -390,7 +390,7 @@ void RemoteDeviceProxy::createRenderPipelineWithPipelineLayoutFromPipelineAsync(
 
         Ref result = RemoteRenderPipelineProxy::create(protectedThis, identifier);
         if (!label.isEmpty())
-            result->setLabel(WTF::move(label));
+            result->setLabel(label.releaseImpl());
         callback(Ref<::WebGPU::RenderPipeline> { WTF::move(result) });
     });
     UNUSED_PARAM(sendResult);
@@ -404,8 +404,8 @@ RefPtr<::WebGPU::CommandEncoder> RemoteDeviceProxy::createCommandEncoder(const :
         return nullptr;
 
     auto result = RemoteCommandEncoderProxy::create(protect(root()), identifier);
-    if (!descriptor.label.isEmpty())
-        result->setLabel(String { descriptor.label });
+    if (!isEmpty(descriptor.label))
+        result->setLabel(RefPtr { descriptor.label });
     return result;
 }
 
@@ -422,7 +422,7 @@ RefPtr<::WebGPU::RenderBundleEncoder> RemoteDeviceProxy::createRenderBundleEncod
 
     auto result = RemoteRenderBundleEncoderProxy::create(*this, identifier);
     if (!convertedDescriptor->label.isEmpty())
-        result->setLabel(WTF::move(convertedDescriptor->label));
+        result->setLabel(convertedDescriptor->label.releaseImpl());
     return result;
 }
 
@@ -434,8 +434,8 @@ RefPtr<::WebGPU::QuerySet> RemoteDeviceProxy::createQuerySet(const ::WebGPU::Que
         return nullptr;
 
     auto result = RemoteQuerySetProxy::create(*this, identifier, descriptor);
-    if (!descriptor.label.isEmpty())
-        result->setLabel(String { descriptor.label });
+    if (!isEmpty(descriptor.label))
+        result->setLabel(RefPtr { descriptor.label });
     return result;
 }
 
@@ -477,9 +477,9 @@ void RemoteDeviceProxy::didGenerateUncapturedError(::WebGPU::Error&& error)
         callback->run(WTF::move(error));
 }
 
-void RemoteDeviceProxy::setLabel(String&& label)
+void RemoteDeviceProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteDevice::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteDevice::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 
@@ -489,7 +489,7 @@ bool RemoteDeviceProxy::isValid() const
     RELEASE_ASSERT_NOT_REACHED();
 }
 
-void RemoteDeviceProxy::resolveDeviceLostPromise(CompletionHandler<void(::WebGPU::DeviceLostReason, String&&)>&& callback)
+void RemoteDeviceProxy::resolveDeviceLostPromise(CompletionHandler<void(::WebGPU::DeviceLostReason, RefPtr<StringImpl>&&)>&& callback)
 {
     if (protect(root())->isLost()) {
         m_isLost = true;
@@ -603,10 +603,10 @@ RefPtr<::WebGPU::QuerySet> RemoteDeviceProxy::createInvalidQuerySet()
     return RemoteQuerySetProxy::createInvalid(*this, identifier);
 }
 
-RefPtr<::WebGPU::RenderBundleEncoder> RemoteDeviceProxy::createInvalidRenderBundleEncoder(String&& error)
+RefPtr<::WebGPU::RenderBundleEncoder> RemoteDeviceProxy::createInvalidRenderBundleEncoder(RefPtr<StringImpl>&& error)
 {
     auto identifier = WebGPURenderBundleEncoderIdentifier::generate();
-    auto sendResult = send(Messages::RemoteDevice::CreateInvalidRenderBundleEncoder(WTF::move(error), identifier));
+    auto sendResult = send(Messages::RemoteDevice::CreateInvalidRenderBundleEncoder(String { WTF::move(error) }, identifier));
     if (sendResult != IPC::Error::NoError)
         return nullptr;
 
@@ -661,9 +661,9 @@ RefPtr<::WebGPU::Texture> RemoteDeviceProxy::createInvalidTexture()
     });
 }
 
-void RemoteDeviceProxy::generateAValidationError(String&& message)
+void RemoteDeviceProxy::generateAValidationError(RefPtr<StringImpl>&& message)
 {
-    auto sendResult = send(Messages::RemoteDevice::GenerateAValidationError(WTF::move(message)));
+    auto sendResult = send(Messages::RemoteDevice::GenerateAValidationError(String { WTF::move(message) }));
     UNUSED_PARAM(sendResult);
 }
 

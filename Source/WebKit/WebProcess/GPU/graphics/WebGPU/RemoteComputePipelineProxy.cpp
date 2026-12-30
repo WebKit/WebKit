@@ -58,9 +58,9 @@ Ref<::WebGPU::BindGroupLayout> RemoteComputePipelineProxy::getBindGroupLayout(ui
     return RemoteBindGroupLayoutProxy::create(protect(m_parent->root()), identifier);
 }
 
-void RemoteComputePipelineProxy::setLabel(String&& label)
+void RemoteComputePipelineProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteComputePipeline::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteComputePipeline::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

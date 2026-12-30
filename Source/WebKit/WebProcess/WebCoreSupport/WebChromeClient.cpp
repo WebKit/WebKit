@@ -1340,7 +1340,7 @@ static RefPtr<GraphicsContextGL> createWebGPUGraphicsContextGL(const GraphicsCon
     // ANGLE derives the GL limits from the limits of the device, so the device has the limits of the
     // adapter instead of the defaults of WebGPU.
     RefPtr<::WebGPU::Device> device;
-    adapter->requestDevice({ .label = "WebGL"_s, .requiredFeatures = { }, .requiredLimits = adapter->limits() }, [&](std::expected<Ref<::WebGPU::Device>, String>&& result) {
+    adapter->requestDevice({ .label = "WebGL"_s, .requiredFeatures = { }, .requiredLimits = adapter->limits() }, [&](std::expected<Ref<::WebGPU::Device>, RefPtr<StringImpl>>&& result) {
         if (result)
             device = WTF::move(*result);
     });

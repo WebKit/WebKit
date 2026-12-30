@@ -66,7 +66,7 @@ public:
 #if PLATFORM(COCOA)
     bool copyRenderBuffer(uint32_t, IOSurfaceRef, ::WebGPU::RenderBufferCopyColorSpace) final;
 #endif
-    void setLabel(String&&) final { }
+    void setLabel(RefPtr<StringImpl>&&) final { }
     bool isValid() const final;
 
 private:

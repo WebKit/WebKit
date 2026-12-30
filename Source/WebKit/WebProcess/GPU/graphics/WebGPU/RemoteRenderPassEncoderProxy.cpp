@@ -209,9 +209,9 @@ void RemoteRenderPassEncoderProxy::makeInvalid(RefPtr<StringImpl>&& error)
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderPassEncoderProxy::setLabel(String&& label)
+void RemoteRenderPassEncoderProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteRenderPassEncoder::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteRenderPassEncoder::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

@@ -47,9 +47,9 @@ RemoteRenderBundleProxy::~RemoteRenderBundleProxy()
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteRenderBundleProxy::setLabel(String&& label)
+void RemoteRenderBundleProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteRenderBundle::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteRenderBundle::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

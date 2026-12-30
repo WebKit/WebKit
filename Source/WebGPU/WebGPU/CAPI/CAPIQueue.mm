@@ -96,6 +96,6 @@ void wgpuQueueWriteTexture(WGPUQueue queue, const WGPUTexelCopyTextureInfo* dest
 void wgpuQueueSetLabel(WGPUQueue queue, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(queue))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(queue))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

@@ -97,7 +97,7 @@ void RemoteTexture::destruct()
 
 void RemoteTexture::setLabel(String&& label)
 {
-    protect(m_backing)->setLabel(WTF::move(label));
+    protect(m_backing)->setLabel(label.releaseImpl());
 }
 
 } // namespace WebKit

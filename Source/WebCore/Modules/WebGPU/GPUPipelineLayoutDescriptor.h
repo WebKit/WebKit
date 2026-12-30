@@ -44,7 +44,7 @@ struct GPUPipelineLayoutDescriptor : public GPUObjectDescriptorBase {
             return bindGroupLayout ? protect(bindGroupLayout->backing()) : device.emptyBindGroupLayout();
         });
         return {
-            .label = label,
+            .label = label.impl(),
             .bindGroupLayouts = bindGroupLayoutsStorage.span(),
             .immediateSize = immediateSize,
         };

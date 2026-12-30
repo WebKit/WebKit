@@ -1494,7 +1494,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
     mtlRenderPipelineDescriptor.shaderValidation = shaderValidationState();
 #endif
 
-    auto label = descriptor.label.createNSString();
+    auto label = createNSString(descriptor.label);
     auto& deviceLimits = limits();
 
     // The pipeline stores and validates with the C API enums.
@@ -2131,7 +2131,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
 static CompletionHandler<void(std::pair<Ref<RenderPipeline>, NSString*>&&)> asyncRenderPipelineCompletion(Device& device, CompletionHandler<void(std::expected<Ref<WebGPU::RenderPipeline>, WebGPU::PipelineError>&&)>&& callback)
 {
     return [protectedDevice = protect(device), callback = WTF::move(callback)](std::pair<Ref<RenderPipeline>, NSString*>&& pipelineAndError) mutable {
-        auto reportResult = [protectedDevice, callback = WTF::move(callback), pipeline = WTF::move(pipelineAndError.first), message = String { pipelineAndError.second }]() mutable {
+        auto reportResult = [protectedDevice, callback = WTF::move(callback), pipeline = WTF::move(pipelineAndError.first), message = StringImpl::create(pipelineAndError.second)] mutable {
             // A lost device makes invalid objects without errors.
             if (protectedDevice->isDestroyed() || pipeline->isValid())
                 return callback(Ref<WebGPU::RenderPipeline> { WTF::move(pipeline) });
@@ -2225,7 +2225,7 @@ Ref<WebGPU::BindGroupLayout> RenderPipeline::getBindGroupLayout(uint32_t groupIn
     return pipelineLayout->bindGroupLayout(groupIndex);
 }
 
-void RenderPipeline::setLabel(String&&)
+void RenderPipeline::setLabel(RefPtr<StringImpl>&&)
 {
     // MTLRenderPipelineState's labels are read-only.
 }
@@ -2358,7 +2358,7 @@ void RenderPipeline::waitForPendingCompilation() const
     if (pending->hadLibraryError) {
         m_isValid = false;
         m_psoCompilationFailed = true;
-        String message = String { pending->errorMessage.get() ?: @"Render library failed creation" };
+        RefPtr message = StringImpl::create(pending->errorMessage.get() ?: @"Render library failed creation");
         if (errorState)
             m_device->resolvePendingPipelineErrorState(WTF::move(errorState), WTF::move(message), std::nullopt);
         else
@@ -2373,7 +2373,7 @@ void RenderPipeline::waitForPendingCompilation() const
         m_device->resolvePendingPipelineErrorState(WTF::move(errorState), std::nullopt, std::nullopt);
     } else {
         m_psoCompilationFailed = true;
-        String oomMessage = "Render pipeline failed compilation likely due to being too complex, please reduce its size"_s;
+        RefPtr<StringImpl> oomMessage = "Render pipeline failed compilation likely due to being too complex, please reduce its size"_s;
         if (errorState)
             m_device->resolvePendingPipelineErrorState(WTF::move(errorState), std::nullopt, WTF::move(oomMessage));
         else

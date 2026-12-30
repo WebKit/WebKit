@@ -58,7 +58,7 @@ String GPUSampler::label() const
 void GPUSampler::setLabel(String&& label)
 {
     m_label = label;
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 }

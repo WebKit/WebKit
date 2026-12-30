@@ -1809,7 +1809,7 @@ uint32_t BindGroup::dynamicOffset(uint32_t bindingIndex, const Vector<uint32_t>*
     return 0u;
 }
 
-void BindGroup::setLabel(String&&)
+void BindGroup::setLabel(RefPtr<StringImpl>&&)
 {
     // Argument buffers are suballocated from shared slabs, so individual bind group labels are not set on the shared MTLBuffer.
 }

@@ -113,9 +113,9 @@ void RemoteComputePassEncoderProxy::insertDebugMarker(RefPtr<StringImpl>&& marke
     UNUSED_VARIABLE(sendResult);
 }
 
-void RemoteComputePassEncoderProxy::setLabel(String&& label)
+void RemoteComputePassEncoderProxy::setLabel(RefPtr<StringImpl>&& label)
 {
-    auto sendResult = send(Messages::RemoteComputePassEncoder::SetLabel(WTF::move(label)));
+    auto sendResult = send(Messages::RemoteComputePassEncoder::SetLabel(String { WTF::move(label) }));
     UNUSED_VARIABLE(sendResult);
 }
 

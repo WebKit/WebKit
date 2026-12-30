@@ -87,7 +87,7 @@ String GPUCommandEncoder::label() const
 void GPUCommandEncoder::setLabel(String&& label)
 {
     m_label = label;
-    protect(backing())->setLabel(WTF::move(label));
+    protect(backing())->setLabel(label.releaseImpl());
 }
 
 ExceptionOr<Ref<GPURenderPassEncoder>> GPUCommandEncoder::beginRenderPass(const GPURenderPassDescriptor& renderPassDescriptor)
@@ -203,7 +203,7 @@ ExceptionOr<Ref<GPUCommandBuffer>> GPUCommandEncoder::finish(const std::optional
     RefPtr buffer = protect(backing())->finish(backingDescriptor);
     if (!buffer)
         return Exception { ExceptionCode::InvalidStateError, "GPUCommandEncoder.finish: Unable to finish."_s };
-    auto result = GPUCommandBuffer::create(buffer.releaseNonNull(), WTF::move(backingDescriptor.label), *this);
+    auto result = GPUCommandBuffer::create(buffer.releaseNonNull(), String { WTF::move(backingDescriptor.label) }, *this);
     if (RefPtr device = m_device) {
         m_overrideLabel = label();
         m_backing = device->invalidCommandEncoder();

@@ -65,7 +65,7 @@ String GPURenderBundleEncoder::label() const
 void GPURenderBundleEncoder::setLabel(String&& label)
 {
     m_label = label;
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 void GPURenderBundleEncoder::setPipeline(const GPURenderPipeline& renderPipeline)
@@ -189,7 +189,7 @@ ExceptionOr<Ref<GPURenderBundle>> GPURenderBundleEncoder::finish(const std::opti
     m_currentPipeline = nullptr;
     if (!bundle)
         return Exception { ExceptionCode::InvalidStateError, "GPURenderBundleEncoder.finish: Unable to finish."_s };
-    return GPURenderBundle::create(bundle.releaseNonNull(), WTF::move(backingDescriptor.label), *this);
+    return GPURenderBundle::create(bundle.releaseNonNull(), String { WTF::move(backingDescriptor.label) }, *this);
 }
 
 }

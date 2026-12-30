@@ -106,7 +106,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
         return callback(returnInvalidComputePipeline(*this, isAsync, @"GPUDevice.createComputePipeline: Pipeline layout is invalid"));
 
     auto& deviceLimits = limits();
-    auto label = descriptor.label.createNSString();
+    auto label = createNSString(descriptor.label);
     RefPtr entryPointName = descriptor.compute.entryPoint.isNull() ? shaderModule->defaultComputeEntryPoint() : descriptor.compute.entryPoint.impl();
     NSError *error;
     BufferBindingSizesForPipeline minimumBufferSizes;
@@ -322,7 +322,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 static CompletionHandler<void(std::pair<Ref<ComputePipeline>, NSString*>&&)> asyncComputePipelineCompletion(Device& device, CompletionHandler<void(std::expected<Ref<WebGPU::ComputePipeline>, WebGPU::PipelineError>&&)>&& callback)
 {
     return [protectedDevice = protect(device), callback = WTF::move(callback)](std::pair<Ref<ComputePipeline>, NSString*>&& pipelineAndError) mutable {
-        auto reportResult = [protectedDevice, callback = WTF::move(callback), pipeline = WTF::move(pipelineAndError.first), message = String { pipelineAndError.second }]() mutable {
+        auto reportResult = [protectedDevice, callback = WTF::move(callback), pipeline = WTF::move(pipelineAndError.first), message = StringImpl::create(pipelineAndError.second)] mutable {
             // A lost device makes invalid objects without errors.
             if (pipeline->isValid() || protectedDevice->isDestroyed())
                 return callback(Ref<WebGPU::ComputePipeline> { WTF::move(pipeline) });
@@ -381,14 +381,14 @@ void ComputePipeline::ensureCompiled() const
 
     m_isValid = false;
     if (pending->hadLibraryError) {
-        String message = String { pending->libraryErrorMessage.get() ?: @"Compute library failed creation" };
+        RefPtr message = StringImpl::create(pending->libraryErrorMessage.get() ?: @"Compute library failed creation");
         if (errorState)
             m_device->resolvePendingPipelineErrorState(WTF::move(errorState), WTF::move(message), std::nullopt);
         else
             m_device->generateAValidationError(WTF::move(message));
     } else {
-        String oomMessage = "Compute pipeline failed compilation likely due to being too complex, please reduce its size"_s;
-        String validationMessage = "GPUCompuePipeline could not compile"_s;
+        RefPtr<StringImpl> oomMessage = "Compute pipeline failed compilation likely due to being too complex, please reduce its size"_s;
+        RefPtr<StringImpl> validationMessage = "GPUCompuePipeline could not compile"_s;
         if (errorState)
             m_device->resolvePendingPipelineErrorState(WTF::move(errorState), WTF::move(validationMessage), WTF::move(oomMessage));
         else {
@@ -439,7 +439,7 @@ Ref<WebGPU::BindGroupLayout> ComputePipeline::getBindGroupLayout(uint32_t groupI
     return pipelineLayout->bindGroupLayout(groupIndex);
 }
 
-void ComputePipeline::setLabel(String&&)
+void ComputePipeline::setLabel(RefPtr<StringImpl>&&)
 {
     // MTLComputePipelineState's labels are read-only.
 }

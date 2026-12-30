@@ -69,7 +69,7 @@ void RemoteShaderModule::compilationInfo(CompletionHandler<void(Vector<WebGPU::C
 
 void RemoteShaderModule::setLabel(String&& label)
 {
-    protect(m_backing)->setLabel(WTF::move(label));
+    protect(m_backing)->setLabel(label.releaseImpl());
 }
 
 } // namespace WebKit

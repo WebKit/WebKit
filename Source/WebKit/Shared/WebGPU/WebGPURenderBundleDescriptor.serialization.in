@@ -23,7 +23,7 @@
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 header: <WebGPU/WebGPUCpp.h>
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct ::WebGPU::RenderBundleDescriptor {
-    String label;
+    RefPtr<WTF::StringImpl> label;
 };
 
 header: "WebGPURenderBundleDescriptor.h"

@@ -101,6 +101,6 @@ void wgpuComputePassEncoderSetPipeline(WGPUComputePassEncoder computePassEncoder
 void wgpuComputePassEncoderSetLabel(WGPUComputePassEncoder computePassEncoder, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(computePassEncoder))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(computePassEncoder))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

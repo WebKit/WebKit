@@ -43,6 +43,6 @@ void wgpuPipelineLayoutRelease(WGPUPipelineLayout pipelineLayout)
 void wgpuPipelineLayoutSetLabel(WGPUPipelineLayout pipelineLayout, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(pipelineLayout))->setLabel(WebGPU::CAPI::fromAPI(label));
+        protect(WebGPU::CAPI::fromAPI(pipelineLayout))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
     }
 }

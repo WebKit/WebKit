@@ -897,10 +897,7 @@ template<> struct ArgumentCoder<String> {
 // Encoded like String: a null string is a length of UINT_MAX, with no "is engaged" bool in front.
 template<> struct ArgumentCoder<RefPtr<StringImpl>> {
     template<typename Encoder>
-    static void encode(Encoder& encoder, StringImpl* string)
-    {
-        ArgumentCoder<String>::encode(encoder, String { string });
-    }
+    static void encode(Encoder&, StringImpl*);
 
     template<typename Decoder>
     static std::optional<RefPtr<StringImpl>> decode(Decoder& decoder)

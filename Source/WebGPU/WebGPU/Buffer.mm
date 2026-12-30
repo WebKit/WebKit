@@ -284,8 +284,8 @@ RefPtr<WebGPU::Buffer> Device::createBuffer(const WebGPU::BufferDescriptor& desc
     if (allocatedSize > reservedSize)
         bufferMemoryTracker->didAllocate(allocatedSize - reservedSize);
 
-    if (!descriptor.label.isEmpty())
-        buffer.label = descriptor.label.createNSString().get();
+    if (!isEmpty(descriptor.label))
+        buffer.label = createNSString(descriptor.label).get();
 
     auto initialMapState = Buffer::State::Unmapped;
     auto initialMappingRange = Buffer::MappingRange {
@@ -609,9 +609,9 @@ void Buffer::unmap()
     m_mappedRanges = MappedRanges();
 }
 
-void Buffer::setLabel(String&& label)
+void Buffer::setLabel(RefPtr<StringImpl>&& label)
 {
-    m_buffer.label = label.createNSString().get();
+    m_buffer.label = createNSString(label).get();
 }
 
 uint64_t Buffer::initialSize() const

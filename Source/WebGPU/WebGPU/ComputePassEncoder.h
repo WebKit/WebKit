@@ -91,7 +91,7 @@ public:
     void end() final { endPass(); }
     void setBindGroup(uint32_t groupIndex, const WebGPU::BindGroup*, std::optional<std::span<const uint32_t>> dynamicOffsets) final;
     void setImmediates(uint32_t rangeOffset, std::span<const uint8_t> data) final;
-    void setLabel(String&&) final;
+    void setLabel(RefPtr<StringImpl>&&) final;
 
     Device& device() const { return m_device; }
 

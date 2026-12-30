@@ -60,7 +60,7 @@ String GPUQuerySet::label() const
 void GPUQuerySet::setLabel(String&& label)
 {
     m_label = label;
-    m_backing->setLabel(WTF::move(label));
+    m_backing->setLabel(label.releaseImpl());
 }
 
 void GPUQuerySet::destroy()
