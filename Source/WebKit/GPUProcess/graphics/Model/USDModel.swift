@@ -2947,7 +2947,7 @@ final class USDModelLoader {
         return prim
     }
 
-    func localToWorldTransform(ofPrimNamed name: String) -> simd_float4x4? {
+    func localToWorldTransform(ofPrimNamed name: String, cancelRootRotation: Bool) -> simd_float4x4? {
         guard let stage, let prim = prim(named: name, in: stage) else {
             return nil
         }
@@ -2955,12 +2955,48 @@ final class USDModelLoader {
         let timeCode = USDStage.TimeCode(time * timeCodePerSecond)
 
         var transform = matrix_identity_float4x4
+        var topLevelAncestor: USDPrim?
         var current: USDPrim? = prim
+        var isStrictAncestor = false
         while let ancestor = current, ancestor.isValid {
+            if isStrictAncestor, !ancestor.path.name.string.isEmpty {
+                topLevelAncestor = ancestor
+            }
             if let local = ancestor.transform(at: timeCode) {
                 transform = simd_float4x4(local.projectiveTransform) * transform
             }
             current = ancestor.parent
+            isStrictAncestor = true
+        }
+
+        // Convert the placement rotation from the host root prim's authoring basis (e.g. Blender's
+        // -90 deg X root rotation from Z-up to USD Y-up) into stage Y-up space via change-of-basis
+        // R_root * R_local * R_root^-1 so anchored <model> children inherit only the placement prim's
+        // orientation rather than re-applying the host root's coordinate-system conversion.
+        if cancelRootRotation, let root = topLevelAncestor {
+            let startTimeCode = USDStage.TimeCode(startTime * timeCodePerSecond)
+            if let rootLocal = root.transform(at: startTimeCode) {
+                let rootMatrix = simd_float4x4(rootLocal.projectiveTransform)
+                let c0 = simd_make_float3(rootMatrix.columns.0)
+                let c1 = simd_make_float3(rootMatrix.columns.1)
+                let c2 = simd_make_float3(rootMatrix.columns.2)
+                let l0 = simd_length(c0)
+                let l1 = simd_length(c1)
+                let l2 = simd_length(c2)
+                if l0 > Float.ulpOfOne, l1 > Float.ulpOfOne, l2 > Float.ulpOfOne {
+                    let rootRotation = simd_float3x3(c0 / l0, c1 / l1, c2 / l2)
+                    if simd_determinant(rootRotation) > 0.5 {
+                        let invRootRotation = simd_transpose(rootRotation)
+                        let invRootMatrix = simd_float4x4(
+                            SIMD4<Float>(invRootRotation.columns.0, 0),
+                            SIMD4<Float>(invRootRotation.columns.1, 0),
+                            SIMD4<Float>(invRootRotation.columns.2, 0),
+                            SIMD4<Float>(0, 0, 0, 1)
+                        )
+                        transform = transform * invRootMatrix
+                    }
+                }
+            }
         }
 
         return transform
@@ -3328,8 +3364,8 @@ extension WKBridgeModelLoader {
         return loader.currentTime()
     }
 
-    func anchorPlacementNamed(_ name: String) -> simd_float4x4 {
-        loader?.localToWorldTransform(ofPrimNamed: name) ?? matrix_identity_float4x4
+    func anchorPlacementNamed(_ name: String, cancelRootRotation: Bool) -> simd_float4x4 {
+        loader?.localToWorldTransform(ofPrimNamed: name, cancelRootRotation: cancelRootRotation) ?? matrix_identity_float4x4
     }
 
     func setCurrentTime(_ newTime: Double) {
@@ -3639,7 +3675,7 @@ extension WKBridgeModelLoader {
         0.0
     }
 
-    func anchorPlacementNamed(_ name: String) -> simd_float4x4 {
+    func anchorPlacementNamed(_ name: String, cancelRootRotation: Bool) -> simd_float4x4 {
         matrix_identity_float4x4
     }
 

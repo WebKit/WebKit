@@ -100,7 +100,8 @@ private:
         bool isPlaying() const { return pauseState == PauseState::Playing; }
 
 #if ENABLE(SPATIAL_PORTAL)
-        WebCore::TransformationMatrix anchorPlacementTransform(const String& placementName) const;
+        enum class AnchorPlacementMode : bool { Model, PromotedChild };
+        WebCore::TransformationMatrix anchorPlacementTransform(const String& placementName, AnchorPlacementMode) const;
 #endif
 
         RetainPtr<WKBridgeModelLoader> loader;

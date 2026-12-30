@@ -58,6 +58,7 @@ enum class PortalHostedLayerKind : uint8_t {
 
 struct UsedPortalTransform {
     bool fitsContent { true };
+    float zoom { 1 };
     TransformationMatrix transformBeforeAuto { };
     TransformationMatrix transformAfterAuto { };
 

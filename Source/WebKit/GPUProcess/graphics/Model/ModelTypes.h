@@ -536,7 +536,7 @@ NS_SWIFT_SENDABLE
 - (double)currentTime;
 - (void)setCurrentTime:(double)newTime;
 - (double)duration;
-- (simd_float4x4)anchorPlacementNamed:(NSString *)name;
+- (simd_float4x4)anchorPlacementNamed:(NSString *)name cancelRootRotation:(BOOL)cancelRootRotation;
 - (BOOL)loadModel:(NSData *)data mimeType:(NSString *)mimeType surfaceColor:(nullable CGColorRef)surfaceColor;
 - (nullable WKBridgeUpdateTexture *)loadEnvironmentMap:(NSData *)data;
 - (void)update:(double)deltaTime;

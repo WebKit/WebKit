@@ -1,0 +1,80 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SpatialPortalEnabled=true ModelElementEnabled=true allowTestOnlyIPC=true ] -->
+<html>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../model-element/resources/model-utils.js"></script>
+<script src="resources/spatial-portal-utils.js"></script>
+<style>
+    body {
+        margin: 0;
+    }
+    .portal {
+        spatial: portal;
+        transform-style: preserve-3d;
+        position: relative;
+        width: 400px;
+        height: 300px;
+    }
+    .face {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 200px;
+        height: 100px;
+        background-color: rgb(220, 70, 50);
+        transform: translateZ(1px) scale3d(4, 4, 4);
+    }
+</style>
+<body>
+<script>
+'use strict';
+
+window.internals?.disableModelLoadDelaysForTesting();
+
+promise_test(async t => {
+    t.add_cleanup(() => internals?.setPageZoomFactor(1));
+
+    const portal = createPortal(t);
+    const host = appendModel(portal, "2x2x2-center.usdz");
+    host.id = "host";
+    host.style.anchorName = "--host";
+    portal.insertAdjacentHTML("beforeend", `<div id="face" class="face" style="position-anchor: --host; position-context: anchor"></div>`);
+
+    await host.ready;
+    await waitForHostedPromotedChildren(portal, 1);
+
+    const face = portal.querySelector("#face");
+    await waitFor(() => internals.spatialPortalAnchorForPromotedChild(face) === host, "the face resolves to the host");
+    await waitFor(() => {
+        const rect = face.getBoundingClientRect();
+        return rect.width > 0 && rect.width < 200;
+    }, "the anchored child inherits the anchor's fitted scale at 1x zoom");
+
+    const basePortalRect = portal.getBoundingClientRect();
+    const baseFaceRect = face.getBoundingClientRect();
+    const baseWidthRatio = baseFaceRect.width / basePortalRect.width;
+    const baseHeightRatio = baseFaceRect.height / basePortalRect.height;
+
+    portal.style.zoom = "1.5";
+    await waitFor(() => Math.abs(portal.getBoundingClientRect().width - basePortalRect.width * 1.5) < 1, "CSS zoom scales the portal");
+    await waitFor(() => {
+        const portalRect = portal.getBoundingClientRect();
+        const faceRect = face.getBoundingClientRect();
+        return Math.abs(faceRect.width / portalRect.width - baseWidthRatio) < 0.05;
+    }, "CSS zoom on the portal does not double-scale the anchored child width");
+    assert_approx_equals(face.getBoundingClientRect().height / portal.getBoundingClientRect().height, baseHeightRatio, 0.05, "CSS zoom on the portal does not double-scale the anchored child height");
+
+    portal.style.zoom = "";
+    await waitFor(() => Math.abs(portal.getBoundingClientRect().width - basePortalRect.width) < 1, "clearing CSS zoom restores the portal width");
+
+    internals.setPageZoomFactor(1.5);
+    await waitFor(() => {
+        const portalRect = portal.getBoundingClientRect();
+        const faceRect = face.getBoundingClientRect();
+        return Math.abs(faceRect.width / portalRect.width - baseWidthRatio) < 0.05;
+    }, "page zoom does not double-scale the anchored child width");
+    assert_approx_equals(face.getBoundingClientRect().height / portal.getBoundingClientRect().height, baseHeightRatio, 0.05, "page zoom does not double-scale the anchored child height");
+}, "position-context: anchor does not double-scale a promoted HTML child under CSS zoom or page zoom");
+</script>
+</body>
+</html>
