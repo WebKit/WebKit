@@ -478,9 +478,11 @@ LayoutPoint RenderBoxModelObject::adjustedPositionRelativeToOffsetParent(const L
     // return the distance between the canvas origin and the left border edge 
     // of the element and stop this algorithm.
     if (CheckedPtr<const RenderBoxModelObject> offsetParent = this->offsetParent()) {
-        if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(*offsetParent); renderBox && !offsetParent->isBody() && !is<RenderTable>(*offsetParent))
-            referencePoint.move(-renderBox->borderLeft(), -renderBox->borderTop());
-        else if (offsetParent->isInlineBox() && !isOutOfFlowPositioned()) {
+        if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(*offsetParent); renderBox && !offsetParent->isBody() && !is<RenderTable>(*offsetParent)) {
+            // "Return the unscaled result of subtracting the x-coordinate of the left padding edge of the first box associated with the offsetParent of the element
+            // from the x-coordinate of the left border edge of the first box associated with the element"
+            referencePoint.moveBy(-renderBox->paddingBoxRect().location());
+        } else if (offsetParent->isInlineBox() && !isOutOfFlowPositioned()) {
             // In-flow content is positioned relative to the inline formatting context root, while out-of-flow boxes are already positioned
             // relative to the inline box.
             auto topLeft = offsetParent->firstFragmentBorderBoxRect().location();
