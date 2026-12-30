@@ -34,6 +34,7 @@
 #include "WebPageProxy.h"
 #include "WebPreferences.h"
 #include "WebProcessProxy.h"
+#include <WebCore/HistoryItem.h>
 #include <WebCore/SecurityOrigin.h>
 #include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
@@ -164,8 +165,10 @@ WebBackForwardListFrameItem* WebBackForwardListFrameItem::childItemForFrameName(
 {
     if (frameName.isEmpty())
         return nullptr;
+    auto normalized = frameName.length() > HistoryItem::maximumTargetLength ? HistoryItem::normalizedTarget(StringView { frameName }) : String();
+    StringView targetToMatch = normalized.isNull() ? StringView { frameName } : StringView { normalized };
     for (auto& child : m_children) {
-        if (child->frameState().target == frameName)
+        if (child->frameState().target == targetToMatch)
             return child.ptr();
     }
     return nullptr;

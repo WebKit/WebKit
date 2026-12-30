@@ -1233,7 +1233,7 @@ bool FrameLoader::loadChildHistoryItemIntoFrame(LocalFrame& childFrame)
     if (!parentItem || !parentItem->children().size())
         return false;
 
-    RefPtr childItem = parentItem->childItemWithTarget(childFrame.tree().uniqueName());
+    RefPtr childItem = parentItem->childItemWithTarget(childFrame.tree().normalizedUniqueName());
     if (!childItem)
         return false;
 

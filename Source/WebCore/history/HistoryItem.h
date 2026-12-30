@@ -144,6 +144,13 @@ public:
     WEBCORE_EXPORT void setURLString(const String&);
     WEBCORE_EXPORT void setOriginalURLString(const String&);
     WEBCORE_EXPORT void setReferrer(String&&);
+    // Targets longer than maximumTargetLength are persisted in session state as
+    // "<!--frame-hash:" + SHA-256(UTF-8) + "-->". Changing the threshold, prefix, or hash algorithm
+    // breaks name-based subframe history matching for previously persisted session state. Older
+    // decoders safely read the 82-character string as an ordinary target name without corruption.
+    static constexpr unsigned maximumTargetLength = 1024;
+    WEBCORE_EXPORT static String normalizedTarget(StringView);
+    WEBCORE_EXPORT static AtomString normalizedTarget(const AtomString&);
     WEBCORE_EXPORT void setTarget(const AtomString&);
     WEBCORE_EXPORT void setFrameID(std::optional<FrameIdentifier>);
     WEBCORE_EXPORT void setTitle(String&&);
@@ -173,7 +180,7 @@ public:
 
     WEBCORE_EXPORT void addChildItem(Ref<HistoryItem>&&);
     void setChildItem(Ref<HistoryItem>&&);
-    NODELETE WEBCORE_EXPORT HistoryItem* childItemWithTarget(const AtomString&);
+    WEBCORE_EXPORT HistoryItem* childItemWithTarget(const AtomString&);
     NODELETE WEBCORE_EXPORT HistoryItem* childItemWithFrameID(FrameIdentifier);
     NODELETE WEBCORE_EXPORT const Vector<Ref<HistoryItem>>& children() const LIFETIME_BOUND;
     void clearChildren();

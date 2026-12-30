@@ -27,6 +27,7 @@
 #include "FrameInlines.h"
 #include "FrameLoader.h"
 #include "HTMLFrameOwnerElement.h"
+#include "HistoryItem.h"
 #include "LocalFrame.h"
 #include "LocalFrameInlines.h"
 #include "LocalFrameView.h"
@@ -59,11 +60,13 @@ FrameTree::~FrameTree()
 void FrameTree::setSpecifiedName(const AtomString& specifiedName)
 {
     m_specifiedName = specifiedName;
+    m_normalizedSpecifiedName = nullAtom();
 }
 
 void FrameTree::clearName()
 {
     m_specifiedName = nullAtom();
+    m_normalizedSpecifiedName = nullAtom();
 }
 
 Frame* FrameTree::parent() const
@@ -651,6 +654,18 @@ AtomString FrameTree::uniqueName() const
             return frameName;
     }
     return nullAtom();
+}
+
+AtomString FrameTree::normalizedUniqueName() const
+{
+    if (m_thisFrame->isMainFrame() || !m_specifiedName.isEmpty()) {
+        if (m_specifiedName.length() <= HistoryItem::maximumTargetLength)
+            return m_specifiedName;
+        if (m_normalizedSpecifiedName.isNull())
+            m_normalizedSpecifiedName = HistoryItem::normalizedTarget(m_specifiedName);
+        return m_normalizedSpecifiedName;
+    }
+    return uniqueName();
 }
 
 ASCIILiteral blankTargetFrameName()

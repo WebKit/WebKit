@@ -34,6 +34,8 @@
 #include "ResourceRequest.h"
 #include "SerializedScriptValue.h"
 #include "SharedBuffer.h"
+#include <array>
+#include <pal/crypto/CryptoDigest.h>
 #include <stdio.h>
 #include <wtf/Borrow.h>
 #include <wtf/DateMath.h>
@@ -42,6 +44,7 @@
 #include <wtf/WallTime.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
+#include <wtf/unicode/UTF8Conversion.h>
 
 namespace WebCore {
 
@@ -218,9 +221,49 @@ void HistoryItem::setTitle(String&& title)
     notifyChanged();
 }
 
+static String hashOversizedTarget(StringView target)
+{
+    auto crypto = PAL::Crypto::CryptoDigest::create(PAL::Crypto::CryptoDigest::Algorithm::SHA_256);
+    std::array<char8_t, 4096> buffer;
+
+    if (target.is8Bit()) {
+        auto remaining = target.span8();
+        while (!remaining.empty()) {
+            auto result = WTF::Unicode::convert(remaining, std::span { buffer });
+            crypto->addBytes(std::as_bytes(result.buffer));
+            remaining = remaining.subspan(result.sourceLength);
+        }
+    } else {
+        auto remaining = target.span16();
+        while (!remaining.empty()) {
+            auto result = WTF::Unicode::convertReplacingUnpairedSurrogates(remaining, std::span { buffer });
+            crypto->addBytes(std::as_bytes(result.buffer));
+            remaining = remaining.subspan(result.sourceLength);
+        }
+    }
+
+    return makeString("<!--frame-hash:"_s, crypto->toHexString(), "-->"_s);
+}
+
+String HistoryItem::normalizedTarget(StringView target)
+{
+    if (target.length() <= maximumTargetLength)
+        return target.toString();
+
+    return hashOversizedTarget(target);
+}
+
+AtomString HistoryItem::normalizedTarget(const AtomString& target)
+{
+    if (target.length() <= maximumTargetLength)
+        return target;
+
+    return AtomString { hashOversizedTarget(target) };
+}
+
 void HistoryItem::setTarget(const AtomString& target)
 {
-    m_target = target;
+    m_target = normalizedTarget(target);
     notifyChanged();
 }
 
@@ -332,9 +375,11 @@ void HistoryItem::setChildItem(Ref<HistoryItem>&& child)
 
 HistoryItem* HistoryItem::childItemWithTarget(const AtomString& target)
 {
+    auto normalized = target.length() > maximumTargetLength ? normalizedTarget(StringView { target }) : String();
+    StringView targetToMatch = normalized.isNull() ? StringView { target } : StringView { normalized };
     unsigned size = m_children.size();
     for (unsigned i = 0; i < size; ++i) {
-        if (m_children[i]->target() == target)
+        if (m_children[i]->target() == targetToMatch)
             return m_children[i].ptr();
     }
     return nullptr;

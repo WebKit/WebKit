@@ -45,6 +45,7 @@ public:
 
     const AtomString& specifiedName() const LIFETIME_BOUND { return m_specifiedName; }
     WEBCORE_EXPORT AtomString uniqueName() const;
+    WEBCORE_EXPORT AtomString normalizedUniqueName() const;
     WEBCORE_EXPORT void setSpecifiedName(const AtomString&);
     WEBCORE_EXPORT void clearName();
     NODELETE WEBCORE_EXPORT Frame* parent() const;
@@ -115,6 +116,7 @@ private:
 
     WeakPtr<Frame> m_parent;
     AtomString m_specifiedName; // The actual frame name (may be empty).
+    mutable AtomString m_normalizedSpecifiedName; // Lazily populated 82-char hash when m_specifiedName exceeds HistoryItem::maximumTargetLength.
 
     RefPtr<Frame> m_nextSibling;
     WeakPtr<Frame> m_previousSibling;

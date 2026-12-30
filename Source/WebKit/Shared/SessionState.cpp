@@ -29,6 +29,7 @@
 #include "SessionStateConversion.h"
 #include <WebCore/BackForwardFrameItemIdentifier.h>
 #include <WebCore/BackForwardItemIdentifier.h>
+#include <WebCore/HistoryItem.h>
 #include <WebCore/SerializedScriptValue.h>
 #include <wtf/Borrow.h>
 
@@ -53,7 +54,7 @@ FrameState::FrameState(String&& urlString, String&& originalURLString, String&& 
     : urlString(WTF::move(urlString))
     , originalURLString(WTF::move(originalURLString))
     , referrer(WTF::move(referrer))
-    , target(WTF::move(target))
+    , target(WebCore::HistoryItem::normalizedTarget(target))
     , frameID(frameID)
     , stateObjectData(WTF::move(stateObjectData))
     , documentSequenceNumber(documentSequenceNumber)
@@ -94,7 +95,7 @@ FrameState::FrameState(const String& urlString, const String& originalURLString,
     : urlString(urlString)
     , originalURLString(originalURLString)
     , referrer(referrer)
-    , target(target)
+    , target(WebCore::HistoryItem::normalizedTarget(target))
     , frameID(frameID)
     , stateObjectData(stateObjectData)
     , documentSequenceNumber(documentSequenceNumber)

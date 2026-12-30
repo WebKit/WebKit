@@ -35,6 +35,8 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import "TestURLSchemeHandler.h"
+#import <CommonCrypto/CommonDigest.h>
+#import <WebCore/HistoryItem.h>
 #import <WebKit/WKArray.h>
 #import <WebKit/WKBackForwardListItemPrivate.h>
 #import <WebKit/WKBackForwardListPrivate.h>
@@ -56,6 +58,7 @@
 #import <wtf/cocoa/SpanCocoa.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/MakeString.h>
+#import <wtf/text/StringBuilder.h>
 #import <wtf/text/WTFString.h>
 
 static NSString *loadableURL1 = @"data:text/html,no%20error%20A";
@@ -2878,3 +2881,128 @@ TEST(WKBackForwardList, ForgedFileURLItemIsRejected)
 }
 
 #endif // ENABLE(IPC_TESTING_API)
+
+static void runOversizedSubframeTargetSessionRestoreAndBackForwardTest(bool siteIsolationEnabled)
+{
+    StringBuilder longNameBuilder;
+    for (unsigned i = 0; i < 4096; ++i)
+        longNameBuilder.append('a');
+    String longName = longNameBuilder.toString();
+
+    String mainPageHTML = makeString(
+        "<!DOCTYPE html><body><iframe id='sub' name='"_s, longName, "' src='/frame1'></iframe></body>"_s
+    );
+    TestWebKitAPI::HTTPServer server({
+        { "/"_s, { mainPageHTML } },
+        { "/frame1"_s, { "<!DOCTYPE html><body>frame1<script>window.addEventListener('pageshow', () => alert('frame1'));</script></body>"_s } },
+        { "/frame2"_s, { "<!DOCTYPE html><body>frame2<script>window.addEventListener('pageshow', () => alert('frame2'));</script></body>"_s } },
+    });
+
+    auto makeConfiguration = [&] {
+        RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+        [[configuration preferences] _setSiteIsolationEnabled:siteIsolationEnabled];
+        return configuration;
+    };
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:makeConfiguration().get()]);
+    [webView loadRequest:server.request("/"_s)];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "frame1");
+
+    [webView evaluateJavaScript:@"document.getElementById('sub').src = '/frame2'" completionHandler:nil];
+    EXPECT_WK_STREQ([webView _test_waitForAlert], "frame2");
+
+    EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"document.getElementById('sub').contentWindow.location.pathname"], "/frame2");
+    EXPECT_EQ([[webView objectByEvaluatingJavaScript:@"document.getElementById('sub').contentWindow.name.length"] unsignedIntValue], 4096u);
+
+    RetainPtr sessionState = [webView _sessionState];
+    ASSERT_NOT_NULL(sessionState.get());
+    // Serialized session state must store the short SHA-256 digest rather than the raw 4 KiB frame name.
+    EXPECT_LT([sessionState data].length, 4096u);
+
+    // Restore into a fresh WKWebView (forcing name-based child FrameState lookup) and traverse back/forward.
+    RetainPtr restoredView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 300, 300) configuration:makeConfiguration().get()]);
+    [restoredView _restoreSessionState:sessionState.get() andNavigate:YES];
+    EXPECT_WK_STREQ([restoredView _test_waitForAlert], "frame2");
+
+    EXPECT_WK_STREQ([restoredView stringByEvaluatingJavaScript:@"document.getElementById('sub').contentWindow.location.pathname"], "/frame2");
+    EXPECT_EQ([[restoredView objectByEvaluatingJavaScript:@"document.getElementById('sub').contentWindow.name.length"] unsignedIntValue], 4096u);
+
+    [restoredView goBack];
+    EXPECT_WK_STREQ([restoredView _test_waitForAlert], "frame1");
+    EXPECT_WK_STREQ([restoredView stringByEvaluatingJavaScript:@"document.getElementById('sub').contentWindow.location.pathname"], "/frame1");
+
+    [restoredView goForward];
+    EXPECT_WK_STREQ([restoredView _test_waitForAlert], "frame2");
+    EXPECT_WK_STREQ([restoredView stringByEvaluatingJavaScript:@"document.getElementById('sub').contentWindow.location.pathname"], "/frame2");
+}
+
+TEST(WKBackForwardList, OversizedSubframeTargetSessionRestoreAndBackForward)
+{
+    runOversizedSubframeTargetSessionRestoreAndBackForwardTest(false);
+}
+
+TEST(WKBackForwardList, OversizedSubframeTargetSessionRestoreAndBackForwardWithSiteIsolation)
+{
+    runOversizedSubframeTargetSessionRestoreAndBackForwardTest(true);
+}
+
+TEST(WKBackForwardList, NormalizedHistoryItemTargetUTF8AndSurrogateBoundary)
+{
+    using WebCore::HistoryItem;
+
+    // Targets up to maximumTargetLength pass through unchanged.
+    Vector<Latin1Character> exactLimit(HistoryItem::maximumTargetLength, [](size_t) { return static_cast<Latin1Character>('x'); });
+    String exactLimitString(exactLimit.span());
+    EXPECT_EQ(HistoryItem::normalizedTarget(StringView { exactLimitString }), exactLimitString);
+
+    // 8-bit Latin-1 and 16-bit UTF-16 representations of the same non-ASCII text must hash identically
+    // across multiple 4 KiB UTF-8 conversion chunks (2050 * 2 UTF-8 bytes = 4100 > 4096).
+    Vector<Latin1Character> latin1Chars(2050, [](size_t) { return static_cast<Latin1Character>(0xE9); });
+    Vector<char16_t> utf16Chars(2050, [](size_t) { return static_cast<char16_t>(0x00E9); });
+    String latin1String(latin1Chars.span());
+    String utf16String(utf16Chars.span());
+    ASSERT_TRUE(latin1String.is8Bit());
+    ASSERT_FALSE(utf16String.is8Bit());
+    String latin1Normalized = HistoryItem::normalizedTarget(StringView { latin1String });
+    String utf16Normalized = HistoryItem::normalizedTarget(StringView { utf16String });
+    EXPECT_EQ(latin1Normalized, utf16Normalized);
+    EXPECT_TRUE(latin1Normalized.startsWith("<!--frame-hash:"_s));
+    EXPECT_TRUE(latin1Normalized.endsWith("-->"_s));
+    EXPECT_EQ(latin1Normalized.length(), 82u);
+    EXPECT_EQ(HistoryItem::normalizedTarget(AtomString { utf16String }), AtomString { utf16Normalized });
+
+    // A surrogate pair (U+1F680 -> 4 UTF-8 bytes) straddling the 4096-byte stack buffer boundary
+    // must convert and hash deterministically without stalling, matching an independent SHA-256 of UTF-8.
+    Vector<char16_t> boundaryChars(4095, [](size_t) { return u'a'; });
+    boundaryChars.append(static_cast<char16_t>(0xD83D));
+    boundaryChars.append(static_cast<char16_t>(0xDE80));
+    boundaryChars.append(u'z');
+    String boundaryString(boundaryChars.span());
+    String boundaryNormalized = HistoryItem::normalizedTarget(StringView { boundaryString });
+    EXPECT_TRUE(boundaryNormalized.startsWith("<!--frame-hash:"_s));
+    EXPECT_EQ(boundaryNormalized.length(), 82u);
+    EXPECT_NE(boundaryNormalized, latin1Normalized);
+
+    RetainPtr boundaryUTF8 = [boundaryString.createNSString().get() dataUsingEncoding:NSUTF8StringEncoding];
+    ASSERT_NOT_NULL(boundaryUTF8.get());
+    unsigned char digest[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(boundaryUTF8.get().bytes, static_cast<CC_LONG>(boundaryUTF8.get().length), digest);
+    StringBuilder expectedBuilder;
+    expectedBuilder.append("<!--frame-hash:"_s);
+    for (unsigned char byte : digest)
+        expectedBuilder.append(hex(byte, 2, WTF::Uppercase));
+    expectedBuilder.append("-->"_s);
+    EXPECT_EQ(boundaryNormalized, expectedBuilder.toString());
+
+    // An unpaired surrogate must be replaced with U+FFFD and hash identically to an explicit U+FFFD.
+    Vector<char16_t> unpairedChars(4095, [](size_t) { return u'a'; });
+    unpairedChars.append(static_cast<char16_t>(0xD800));
+    unpairedChars.append(u'z');
+    Vector<char16_t> replacementChars(4095, [](size_t) { return u'a'; });
+    replacementChars.append(static_cast<char16_t>(0xFFFD));
+    replacementChars.append(u'z');
+    EXPECT_EQ(
+        HistoryItem::normalizedTarget(StringView { String(unpairedChars.span()) }),
+        HistoryItem::normalizedTarget(StringView { String(replacementChars.span()) })
+    );
+}
