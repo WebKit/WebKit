@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<form id="form">
+    <input id="input" type="text">
+    <input id="submit" type="submit">
+</form>
+<script>
+description("Tests that removing a form control during implicit form submission's simulated click does not crash.");
+
+let form = document.getElementById("form");
+let input = document.getElementById("input");
+let submit = document.getElementById("submit");
+let clickHandlerRan = false;
+
+submit.addEventListener("click", (event) => {
+    event.preventDefault();
+    clickHandlerRan = true;
+    input.remove();
+});
+
+input.focus();
+var event = document.createEvent("TextEvent");
+event.initTextEvent("textInput", true, true, window, "\n");
+input.dispatchEvent(event);
+
+shouldBeTrue("clickHandlerRan");
+shouldBeFalse("input.isConnected");
+form.remove();
+</script>
+</body>
+</html>

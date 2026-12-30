@@ -1,0 +1,11 @@
+Tests that removing a form control during implicit form submission's simulated click does not crash.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS clickHandlerRan is true
+PASS input.isConnected is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

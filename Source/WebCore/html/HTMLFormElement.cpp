@@ -209,16 +209,22 @@ Vector<AtomString> HTMLFormElement::supportedPropertyNames() const
 void HTMLFormElement::submitImplicitly(Event& event, bool fromImplicitSubmissionTrigger)
 {
     unsigned submissionTriggerCount = 0;
+    RefPtr<HTMLFormControlElement> submitButton;
     for (auto& listedElement : borrow(m_listedElements)) {
         RefPtr formElement = dynamicDowncast<HTMLFormControlElement>(*listedElement);
         if (!formElement)
             continue;
         if (formElement->isSuccessfulSubmitButton()) {
-            formElement->dispatchSimulatedClick(&event);
-            return;
+            submitButton = WTF::move(formElement);
+            break;
         }
         if (formElement->canTriggerImplicitSubmission())
             ++submissionTriggerCount;
+    }
+
+    if (submitButton) {
+        submitButton->dispatchSimulatedClick(&event);
+        return;
     }
 
     if (!submissionTriggerCount)
