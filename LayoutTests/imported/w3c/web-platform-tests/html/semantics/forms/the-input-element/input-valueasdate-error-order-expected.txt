@@ -1,0 +1,10 @@
+
+PASS valueAsDate setter with non-Date object throws InvalidStateError for input type text
+PASS valueAsDate setter with primitive value throws TypeError for input type text
+PASS valueAsDate setter with non-Date object throws InvalidStateError for input type number
+PASS valueAsDate setter with primitive value throws TypeError for input type number
+PASS valueAsDate setter with non-Date object throws InvalidStateError for input type checkbox
+PASS valueAsDate setter with primitive value throws TypeError for input type checkbox
+PASS valueAsDate setter with non-Date object throws InvalidStateError for input type datetime-local
+PASS valueAsDate setter with primitive value throws TypeError for input type datetime-local
+

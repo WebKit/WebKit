@@ -18,11 +18,11 @@
     "use strict";
 
     function testExpectTypeError(input) {
-      test(
-        () => assert_throws_js(TypeError, () => input.valueAsDate = {}),
-        `valueAsDate setter with non-Date object (input type ${input.type})`,
-        'expected TypeError'
-      );
+      const type = input.getAttribute("type");
+      test(() => {
+        assert_implements_optional(input.type === type, `input type ${type} is supported`);
+        assert_throws_js(TypeError, () => input.valueAsDate = {});
+      }, `valueAsDate setter with non-Date object (input type ${type})`);
     }
 
     testExpectTypeError(document.getElementById("input_date"));

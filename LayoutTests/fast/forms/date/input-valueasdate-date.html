@@ -45,7 +45,8 @@ shouldBe('setValueAsDateAndGetValue(275760, 8, 13)', '"275760-09-13"');
 shouldBe('setValueAsDateAndGetValue(275760, 8, 14)', '""'); // Date of JavaScript can't represent this.
 
 debug('Invalid objects:');
-shouldBe('input.value = "2010-01-01"; input.valueAsDate = document; input.value', '""');
+shouldThrowErrorName('input.value = "2010-01-01"; input.valueAsDate = document', 'TypeError');
+shouldBe('input.value', '"2010-01-01"');
 shouldBe('input.value = "2010-01-01"; input.valueAsDate = null; input.value', '""');
 </script>
 <script src="../../../resources/js-test-post.js"></script>
