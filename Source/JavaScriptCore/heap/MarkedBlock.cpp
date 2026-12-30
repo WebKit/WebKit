@@ -187,12 +187,15 @@ void MarkedBlock::Handle::lastChanceToFinalize()
     // Nothing else can be holding this block at shutdown.
     m_directory->acquireExclusiveAccessOrCrash(this);
     m_directory->setIsAllocated(this, false);
-    m_directory->setIsDestructible(this, true);
+    m_weakSet.lastChanceToFinalize();
+    if (m_directory->isEmpty(this) && !m_directory->isDestructible(this))
+        return;
+    if (m_attributes.destruction != DoesNotNeedDestruction)
+        m_directory->setIsDestructible(this, true);
     m_directory->setIsUnswept(this, true);
     blockHeader().m_marks.clearAll();
     block().clearHasAnyMarked();
     blockHeader().m_markingVersion = heap()->objectSpace().markingVersion();
-    m_weakSet.lastChanceToFinalize();
     blockHeader().m_newlyAllocated.clearAll();
     blockHeader().m_newlyAllocatedVersion = heap()->objectSpace().newlyAllocatedVersion();
     sweep(nullptr);

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2019 Apple Inc. All rights reserved.
+ * Copyright (C) 2016-2019, 2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -40,7 +40,18 @@ namespace JSC {
 ALWAYS_INLINE void JSString::destroy(JSCell* cell)
 {
     auto* string = static_cast<JSString*>(cell);
-    string->valueInternal().~RefPtr();
+#if ASSERT_ENABLED
+    // Non-rope poison value so a second destroy() on an un-zapped empty-swept cell is caught.
+    static constexpr uintptr_t destroyedFiber = 0xbad0bad0u;
+    static_assert(!(destroyedFiber & isRopeInPointer));
+    ASSERT(string->m_fiber != destroyedFiber);
+#endif
+    // Deref directly rather than running ~RefPtr() -> exchange(nullptr) so sweeping an
+    // empty block stays read-only on the payload cache lines.
+    WTF::DefaultRefDerefTraits<StringImpl>::derefIfNotNull(string->valueInternal().get());
+#if ASSERT_ENABLED
+    string->m_fiber = destroyedFiber;
+#endif
 }
 
 ALWAYS_INLINE void JSRopeString::destroy(JSCell* cell)
@@ -48,7 +59,7 @@ ALWAYS_INLINE void JSRopeString::destroy(JSCell* cell)
     auto* string = static_cast<JSRopeString*>(cell);
     if (string->isRope())
         return;
-    string->valueInternal().~RefPtr();
+    JSString::destroy(cell);
 }
 
 bool JSString::equal(JSGlobalObject* globalObject, JSString* other) const

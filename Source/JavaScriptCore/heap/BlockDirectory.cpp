@@ -352,17 +352,13 @@ void BlockDirectory::endMarking()
     // know what kind of collection it is. That knowledge is already encoded in the m_markingXYZ
     // vectors.
     
-    emptyBits() = liveBits() & ~markingNotEmptyBits();
-    canAllocateBits() = liveBits() & ~markingRetiredBits();
-
     switch (m_attributes.destruction) {
     case NeedsDestruction: {
-        // There are some blocks that we didn't allocate out of in the last cycle, but we swept them. This
-        // will forget that we did that and we will end up sweeping them again and attempting to call their
-        // destructors again. That's fine because of zapping. The only time when we cannot forget is when
-        // we just allocate a block or when we move a block from one size class to another. That doesn't
-        // happen here.
-        destructibleBits() = liveBits();
+        // Already-swept empty blocks must keep destructible clear because empty-block sweeps do not
+        // zap cells and would otherwise run destructors a second time. This saves reading all the
+        // dead cells when sweeping to a free list later.
+        RELEASE_ASSERT(((emptyBits() & ~destructibleBits()) & (markingNotEmptyBits() | edenBits())).isEmpty());
+        destructibleBits() |= liveBits() & ~emptyBits();
         break;
     }
 
@@ -376,6 +372,9 @@ void BlockDirectory::endMarking()
     case DoesNotNeedDestruction:
         break;
     }
+
+    emptyBits() = liveBits() & ~markingNotEmptyBits();
+    canAllocateBits() = liveBits() & ~markingRetiredBits();
 
     if (BlockDirectoryInternal::verbose) {
         dataLogLn("Bits for ", m_cellSize, ", ", m_attributes, " after endMarking:");

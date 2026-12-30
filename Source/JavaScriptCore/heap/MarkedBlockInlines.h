@@ -313,10 +313,14 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
         bool wasUnswept = setBits(true);
         if (isMarking)
             header.m_lock.unlock();
-        if (destructionMode == BlockHasDestructors) {
-            if (wasUnswept) {
-                for (char* cell = payloadBegin; cell < payloadEnd; cell += cellSize)
-                    destroy(cell);
+        if (wasUnswept && destructionMode == BlockHasDestructors) {
+            // Skip zapping so empty-block sweeps stay read-only on the payload cache lines. Safe because
+            // setBits(true) clears destructible, endMarking()/lastChanceToFinalize() preserve !destructible
+            // on stealable blocks, and reallocation overwrites cells or zaps the free list in stopAllocating().
+            for (char* cell = payloadBegin; cell < payloadEnd; cell += cellSize) {
+                JSCell* jsCell = std::bit_cast<JSCell*>(cell);
+                if (!jsCell->isZapped())
+                    destroyFunc(vm, jsCell);
             }
         }
         if (sweepMode == SweepToFreeList) {
