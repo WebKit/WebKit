@@ -43,7 +43,6 @@
 #import <wtf/MonotonicTime.h>
 #import <wtf/OSObjectPtr.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakPtr.h>
 #import <wtf/Vector.h>
@@ -155,6 +154,7 @@ public:
     id<MTLIndirectCommandBuffer> trimICB(id<MTLIndirectCommandBuffer> dest, id<MTLIndirectCommandBuffer> src, NSUInteger newSize);
     id<MTLDevice> _Nullable metalDevice() const;
     std::pair<id<MTLBuffer>, uint64_t> newTemporaryBufferWithBytes(std::span<uint8_t> data, bool noCopy);
+    void stageBufferWrite(id<MTLBuffer>, uint64_t bufferOffset, std::span<uint8_t> data);
     void encodeStagedCopy(id<MTLBuffer> temporaryBuffer, uint64_t temporaryBufferOffset, id<MTLBuffer>, uint64_t bufferOffset, uint64_t size, bool finalizeAfterCopy);
     uint64_t submittedCommandBufferCount() const { return m_submittedCommandBufferCount; }
     uint64_t completedCommandBufferCount() const { return m_completedCommandBufferCount; }
@@ -269,20 +269,7 @@ private:
     OSObjectPtr<dispatch_queue_t> m_deferredCommitQueue;
     std::shared_ptr<std::atomic<uint32_t>> m_inFlightDeferredCommits { std::make_shared<std::atomic<uint32_t>>(0) };
     HashMap<const void*, Function<void(id<MTLCommandBuffer>)>> m_deferredPassReplays;
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refQueue, derefQueue) SWIFT_PRIVATE_FILEID("WebGPU/Queue.swift");
+};
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refQueue(WebGPU::Metal::Queue* obj)
-{
-    obj->ref();
-}
-
-inline void derefQueue(WebGPU::Metal::Queue* obj)
-{
-    obj->deref();
-}
-#endif
-
 IGNORE_CLANG_WARNINGS_END

@@ -16,6 +16,10 @@ class Constraint
     def to_cpp
         "Constraints::#{self}"
     end
+
+    def to_swift
+        ".#{@name[0].downcase}#{@name[1..]}"
+    end
 end
 
 class VariableKind
@@ -56,6 +60,17 @@ class Variable
         end
     end
 
+    def to_swift
+        if @kind == DSL::type_variable
+            ".typeVariable(#{@name})"
+        elsif @kind == DSL::numeric_variable
+            ".variable(#{@name})"
+        else
+            short = @name.to_s.split("::").last
+            ".#{short[0].downcase}#{short[1..]}"
+        end
+    end
+
     def is_abstract?
         @kind != nil
     end
@@ -65,6 +80,20 @@ class Variable
         context[kind] += 1
         constraint = ", #{@constraint.to_cpp}" if @constraint
         "#{kind} #{name} { #{index}#{constraint} };"
+    end
+
+    def swift_declaration(context)
+        index = context[kind]
+        context[kind] += 1
+        if @kind == DSL::type_variable
+            if @constraint
+                "let #{name} = TypeVariable(id: #{index}, constraints: #{@constraint.to_swift})"
+            else
+                "let #{name} = TypeVariable(id: #{index})"
+            end
+        else
+            "let #{name} = ValueVariable(id: #{index})"
+        end
     end
 
     def append
@@ -93,6 +122,17 @@ class AbstractValue
 
     def to_cpp
         "AbstractValue { static_cast<unsigned>(#{value}) }"
+    end
+
+    def to_swift
+        if value.is_a?(Integer)
+            ".value(#{value})"
+        else
+            parts = value.to_s.split("::")
+            type_name = parts[0]
+            case_name = parts[1]
+            ".value(UInt32(#{type_name}.#{case_name[0].downcase}#{case_name[1..]}.rawValue))"
+        end
     end
 end
 
@@ -154,8 +194,33 @@ class Constructor
         "types.#{name}Type(#{arguments.map { |a| a.respond_to? :concrete_type and a.concrete_type or a}.join ", "})"
     end
 
+    def swift_concrete_type
+        case @name.to_s
+        when "vector"
+            "types.vectorType(size: #{@arguments[0]}, element: #{@arguments[1].swift_concrete_type})"
+        when "matrix"
+            "types.matrixType(columns: #{@arguments[0]}, rows: #{@arguments[1]}, element: #{@arguments[2].swift_concrete_type})"
+        when "texture"
+            "types.textureType(kind: #{@arguments[0].to_swift}, element: #{@arguments[1].swift_concrete_type})"
+        when "atomic"
+            "types.atomicType(#{@arguments[0].swift_concrete_type})"
+        when "frexpResult"
+            "types.frexpResultType(fract: #{@arguments[0].swift_concrete_type}, exp: #{@arguments[1].swift_concrete_type})"
+        when "modfResult"
+            "types.modfResultType(fract: #{@arguments[0].swift_concrete_type}, whole: #{@arguments[1].swift_concrete_type})"
+        when "atomicCompareExchangeResult"
+            "types.atomicCompareExchangeResultType(#{@arguments[0].swift_concrete_type})"
+        else
+            raise "Unhandled Swift Constructor: #{@name}"
+        end
+    end
+
     def to_cpp
         "allocateAbstractType(#{concrete_type})"
+    end
+
+    def to_swift
+        ".concrete(#{swift_concrete_type})"
     end
 end
 
@@ -178,8 +243,16 @@ class PrimitiveType
         "types.#{name[0].downcase}#{name[1..]}Type()"
     end
 
+    def swift_concrete_type
+        "types.#{name[0].downcase}#{name[1..]}Type"
+    end
+
     def to_cpp
         "allocateAbstractType(#{concrete_type})"
+    end
+
+    def to_swift
+        ".concrete(#{swift_concrete_type})"
     end
 end
 
@@ -201,6 +274,35 @@ class ParameterizedAbstractType
 
     def to_cpp
         "allocateAbstractType(Abstract#{base} { #{arguments.map(&:to_cpp).join ", "} })"
+    end
+
+    def to_swift
+        case @base.name
+        when :Vector
+            ".vector(size: #{@arguments[0].to_swift}, element: #{@arguments[1].to_swift})"
+        when :Matrix
+            ".matrix(columns: #{@arguments[0].to_swift}, rows: #{@arguments[1].to_swift}, element: #{@arguments[2].to_swift})"
+        when :Texture
+            ".texture(kind: #{@arguments[0].to_swift}, element: #{@arguments[1].to_swift})"
+        when :TextureStorage
+            ".textureStorage(kind: #{@arguments[0].to_swift}, format: #{@arguments[1].to_swift}, access: #{@arguments[2].to_swift})"
+        when :ChannelFormat
+            ".channelFormat(format: #{@arguments[0].to_swift})"
+        when :Reference
+            ".reference(addressSpace: #{@arguments[0].to_swift}, element: #{@arguments[1].to_swift}, accessMode: #{@arguments[2].to_swift})"
+        when :Pointer
+            if @arguments.length == 2
+                ".makePointer(addressSpace: #{@arguments[0].to_swift}, element: #{@arguments[1].to_swift})"
+            else
+                ".pointer(addressSpace: #{@arguments[0].to_swift}, element: #{@arguments[1].to_swift}, accessMode: #{@arguments[2].to_swift})"
+            end
+        when :Array
+            ".array(element: #{@arguments[0].to_swift})"
+        when :Atomic
+            ".atomic(element: #{@arguments[0].to_swift})"
+        else
+            raise "Unhandled Swift ParameterizedAbstractType: #{@base.name}"
+        end
     end
 end
 
@@ -240,6 +342,29 @@ class FunctionType
         out << prefix + "return candidate;"
         out << "}())"
         out.join "\n"
+    end
+
+    def to_swift(name)
+        context = {
+            DSL::type_variable => 0,
+            DSL::numeric_variable => 0,
+        }
+        type_vars = variables.select { |v| v.kind == DSL::type_variable }
+        val_vars = variables.select { |v| v.kind == DSL::numeric_variable }
+        decls = variables.map { |v| "        #{v.swift_declaration(context)}" }
+        params = parameters.map(&:to_swift).join(", ")
+        lines = []
+        lines << "    do {"
+        lines << "        // #{name} :: #{to_s}"
+        lines.concat(decls)
+        lines << "        candidates.append(OverloadCandidate("
+        lines << "            typeVariables: [#{type_vars.map(&:name).join(", ")}],"
+        lines << "            valueVariables: [#{val_vars.map(&:name).join(", ")}],"
+        lines << "            parameters: [#{params}],"
+        lines << "            result: #{return_type.to_swift}"
+        lines << "        ))"
+        lines << "    }"
+        lines.join("\n")
     end
 end
 
@@ -565,17 +690,91 @@ module DSL
         @context.eval(File.open(file).read, file)
     end
 
-    def self.write_to(output_declarations, output_overloads)
+    def self.swift_code
+        out = []
+        out << "// Generated from TypeDeclarations.rb by WGSL/generator/main.rb. DO NOT EDIT."
+        out << ""
+        out << "func builtinTypeAliases(types: TypeStore) -> [(String, WGSLType)] {"
+        out << "    ["
+        @aliases.each do |name, type|
+            out << "        (\"#{name}\", #{type.swift_concrete_type}),"
+        end
+        out << "    ]"
+        out << "}"
+        out << ""
+
+        idx = 0
+        @entries.each do |name, entry|
+            out << "private func buildOverloads_#{idx}(_ types: TypeStore) -> [OverloadCandidate] {"
+            out << "    var candidates: [OverloadCandidate] = []"
+            out << "    candidates.reserveCapacity(#{entry[:overloads].length})"
+            entry[:overloads].each do |function|
+                out << function.to_swift(name)
+            end
+            out << "    return candidates"
+            out << "}"
+            out << ""
+            idx += 1
+        end
+
+        out << "enum OverloadedOperationsTable {"
+        out << "    static func build(types: TypeStore) -> [ExactString: OverloadedDeclaration] {"
+        out << "        var table: [ExactString: OverloadedDeclaration] = [:]"
+        out << "        table.reserveCapacity(#{@entries.length})"
+        idx = 0
+        @entries.each do |name, entry|
+            constant_function = case entry[:const]
+            when false
+                "nil"
+            when true
+                "constant#{name[0].upcase}#{name[1..]}"
+            else
+                entry[:const]
+            end
+
+            validation_function = case entry[:validate]
+            when false
+                "nil"
+            when true
+                "validate#{name[0].upcase}#{name[1..]}"
+            else
+                entry[:validate]
+            end
+
+            stages = entry[:stage].kind_of?(Array) ? entry[:stage] : [entry[:stage]]
+            visibility = stages.map { |s| ".#{s}" }.join(", ")
+
+            out << "        table[ExactString(\"#{name}\")] = OverloadedDeclaration("
+            out << "            kind: .#{entry[:kind]},"
+            out << "            mustUse: #{entry[:must_use]},"
+            out << "            constantFunction: #{constant_function},"
+            out << "            validationFunction: #{validation_function},"
+            out << "            visibility: [#{visibility}],"
+            out << "            types: types,"
+            out << "            buildOverloads: buildOverloads_#{idx}"
+            out << "        )"
+            idx += 1
+        end
+        out << "        return table"
+        out << "    }"
+        out << "}"
+        out << ""
+        out.join("\n")
+    end
+
+    def self.write_to(output_declarations, output_overloads, output_swift = nil)
         File.open(output_declarations, 'w') { |file| file.write(declarations_to_cpp) }
         File.open(output_overloads, 'w') { |file| file.write(overloads_to_cpp) }
+        File.open(output_swift, 'w') { |file| file.write(swift_code) } if output_swift
     end
 end
 
-raise "usage: #{__FILE__} <declaration-file> <output-type-declarations> <output-type-overloads>" if ARGV.length != 3
+raise "usage: #{__FILE__} <declaration-file> <output-type-declarations> <output-type-overloads> [output-type-overloads-swift]" if ARGV.length < 3 || ARGV.length > 4
 input = ARGV[0]
 output_declarations = ARGV[1]
 output_overloads = ARGV[2]
+output_swift = ARGV[3]
 
 DSL::prologue()
 DSL::run(input)
-DSL::write_to(output_declarations, output_overloads)
+DSL::write_to(output_declarations, output_overloads, output_swift)

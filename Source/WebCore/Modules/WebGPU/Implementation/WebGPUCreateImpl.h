@@ -28,6 +28,7 @@
 #if HAVE(WEBGPU_IMPLEMENTATION)
 
 #include <WebCore/WebGPU.h>
+#include <optional>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Function.h>
 #include <wtf/RefPtr.h>
@@ -38,7 +39,7 @@ class ProcessIdentity;
 
 // Runs a work item on the thread that the WebGPU objects call back on.
 using WebGPUScheduleWorkFunction = Function<void(Function<void()>&&)>;
-WEBCORE_EXPORT RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&&, const ProcessIdentity*);
+WEBCORE_EXPORT RefPtr<WebGPUIntegration> createWebGPUIntegration(WebGPUScheduleWorkFunction&&, const ProcessIdentity*, std::optional<bool> useSwift = std::nullopt);
 
 } // namespace WebCore
 

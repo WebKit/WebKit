@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2025 Apple Inc. All rights reserved.
+ * Copyright (c) 2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -25,18 +25,16 @@
 
 #pragma once
 
-// FIXME: Remove this file once compiler support for `-emit-clang-header-min-access` is available
-// everywhere where needed.
+#if ENABLE(WEBGPU_SWIFT)
 
-#ifdef __cplusplus
+#import <QuartzCore/CAMetalLayer.h>
+#import <WebGPU/WebGPUCpp.h>
 
-#include <span>
+namespace WebGPU::SwiftAdapter {
 
-namespace WebGPU {
+Ref<Instance> createInstance(InstanceDescriptor&&);
+Ref<PresentationContext> createCoreAnimationPresentationContext(CAMetalLayer*);
 
-using SpanConstUInt8 = std::span<const uint8_t>;
-using SpanUInt8 = std::span<uint8_t>;
+} // namespace WebGPU::SwiftAdapter
 
-}
-
-#endif // __cplusplus
+#endif // ENABLE(WEBGPU_SWIFT)

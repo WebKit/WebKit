@@ -27,8 +27,12 @@
 
 #import "CAPIConversions.h"
 #import "CAPIFutures.h"
+#import "HardwareCapabilities.h"
 #import "PresentationContextCoreAnimation.h"
 #import "WebGPUCppConversions.h"
+#if ENABLE(WEBGPU_SWIFT)
+#import "WebGPUSwiftAdapter.h"
+#endif
 #import <wtf/Borrow.h>
 
 NODELETE void wgpuInstanceAddRef(WGPUInstance instance)
@@ -54,14 +58,17 @@ WGPUInstance wgpuCreateInstance(const WGPUInstanceDescriptor*)
 {
     @autoreleasepool {
         Ref events = WebGPU::CAPI::EventManager::create();
-        Ref instance = WebGPU::Metal::Instance::create({
+        RefPtr instance = WebGPU::createInstance({
             .scheduleWork = [events](Function<void()>&& work) {
                 events->scheduleWork(WTF::move(work));
             },
             .webProcessResourceOwner = std::nullopt,
+            .useSwift = std::nullopt,
         });
-        events->attach(instance);
-        return WebGPU::CAPI::releaseToAPI(WTF::move(instance));
+        if (!instance)
+            return nullptr;
+        events->attach(*instance);
+        return WebGPU::CAPI::releaseToAPI(instance.releaseNonNull());
     }
 }
 
@@ -76,8 +83,13 @@ WGPUSurface wgpuInstanceCreateSurface(WGPUInstance instance, const WGPUSurfaceDe
 {
     @autoreleasepool {
         if (auto* metalLayerSource = descriptor ? WebGPU::CAPI::findChainedStruct<WGPUSurfaceSourceMetalLayer>(descriptor->nextInChain) : nullptr) {
-            if (CAMetalLayer *layer = (__bridge CAMetalLayer *)metalLayerSource->layer)
+            if (CAMetalLayer *layer = (__bridge CAMetalLayer *)metalLayerSource->layer) {
+#if ENABLE(WEBGPU_SWIFT)
+                if (WebGPU::Metal::isWebGPUSwiftEnabled())
+                    return WebGPU::CAPI::releaseToAPI(WebGPU::SwiftAdapter::createCoreAnimationPresentationContext(layer));
+#endif
                 return WebGPU::CAPI::releaseToAPI(WebGPU::Metal::PresentationContextCoreAnimation::create(layer));
+            }
         }
         return WebGPU::CAPI::releaseToAPI(protect(WebGPU::CAPI::fromAPI(instance))->createPresentationContext({ }));
     }

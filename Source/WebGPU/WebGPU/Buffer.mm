@@ -29,12 +29,9 @@
 #import "APIConversions.h"
 #import "BindGroup.h"
 #import "CommandBuffer.h"
-#import "CxxBridging.h"
-#import "CxxBridgingPublic.h"
 #import "Device.h"
 #import "RenderBundle.h"
 #import "RenderBundleEncoder.h"
-#import "WebGPUSwift-Generated.h"
 
 #import <WebGPU/WebGPU.h>
 #import <wtf/AvailableMemory.h>
@@ -475,7 +472,18 @@ std::span<uint8_t> Buffer::getMappedRangeSpan(uint64_t apiOffset, std::optional<
         return std::span<uint8_t> { };
     auto [offset, rangeSize] = *offsetAndSize;
 
-    return bufferGetMappedRange(this, offset, rangeSize);
+    if (!isValid())
+        return std::span<uint8_t> { };
+
+    if (!validateGetMappedRange(offset, rangeSize))
+        return std::span<uint8_t> { };
+
+    m_mappedRanges.add({ offset, offset + rangeSize });
+    m_mappedRanges.compact();
+
+    if (!m_buffer.contents)
+        return { };
+    return getBufferContents().subspan(offset, rangeSize);
 }
 
 std::span<uint8_t> Buffer::persistentMappedRange(uint64_t offset, std::optional<uint64_t> size)
@@ -499,7 +507,9 @@ void Buffer::copyFrom(std::span<const uint8_t> data, size_t offset)
     m_mappedRanges.add({ offset, offset + data.size() });
     m_mappedRanges.compact();
 #endif
-    bufferCopyFrom(this, data, offset);
+    if (!m_buffer.contents || offset > m_buffer.length || data.size() > m_buffer.length - offset)
+        return;
+    memcpySpan(getBufferContents().subspan(offset, data.size()), data);
 }
 
 NSString *Buffer::errorValidatingMapAsync(OptionSet<WebGPU::MapMode> mode, size_t offset, size_t rangeSize) const

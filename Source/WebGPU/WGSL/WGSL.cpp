@@ -45,6 +45,7 @@
 #include "UniformityAnalysis.h"
 #include "VisibilityValidator.h"
 #include "WGSLShaderModule.h"
+#include "WGSLSwiftBridge.h"
 #include <wtf/text/MakeString.h>
 
 namespace WGSL {
@@ -95,6 +96,10 @@ static ASCIILiteral wgslExtensionToWebGPUFeatureName(Extension extension)
 
 Variant<SuccessfulCheck, FailedCheck> staticCheck(StringImpl* wgsl, const std::optional<SourceMap>&, const Configuration& configuration)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (isSwiftEnabled())
+        return SwiftBridge::staticCheck(wgsl, configuration);
+#endif
     PhaseTimes phaseTimes;
     auto shaderModule = makeUniqueRef<ShaderModule>(wgsl, configuration);
     Vector<Warning> warnings;
@@ -138,6 +143,10 @@ SuccessfulCheck::~SuccessfulCheck() = default;
 
 inline Variant<PrepareResult, Error> prepareImpl(ShaderModule& shaderModule, const HashMap<RefPtr<StringImpl>, PipelineLayout*>& pipelineLayouts)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (shaderModule.isSwiftBacked())
+        return SwiftBridge::prepare(shaderModule, pipelineLayouts);
+#endif
     CompilationScope compilationScope(shaderModule);
 
     PhaseTimes phaseTimes;
@@ -163,6 +172,10 @@ inline Variant<PrepareResult, Error> prepareImpl(ShaderModule& shaderModule, con
 
 Variant<RefPtr<StringImpl>, Error> generate(ShaderModule& shaderModule, PrepareResult& prepareResult, HashMap<RefPtr<StringImpl>, ConstantValue>& constantValues, DeviceState&& deviceState)
 {
+#if ENABLE(WEBGPU_SWIFT)
+    if (shaderModule.isSwiftBacked())
+        return SwiftBridge::generate(shaderModule, prepareResult, constantValues, deviceState);
+#endif
     CompilationScope generationScope(shaderModule);
 
     PhaseTimes phaseTimes;
@@ -365,6 +378,22 @@ std::optional<ConstantValue> evaluate(const ShaderModule& module, const AST::Exp
         const_cast<AST::Expression&>(expression).setConstantValue(*result);
     }
     return result;
+}
+
+std::optional<EvaluatedWorkgroupSize> evaluateWorkgroupSize(const ShaderModule& module, const Reflection::WorkgroupSize& workgroupSize, const HashMap<RefPtr<StringImpl>, ConstantValue>& overrideValues)
+{
+#if ENABLE(WEBGPU_SWIFT)
+    if (module.isSwiftBacked())
+        return SwiftBridge::evaluateWorkgroupSize(module, workgroupSize, overrideValues);
+#endif
+    if (!workgroupSize.width())
+        return std::nullopt;
+    auto width = evaluate(module, *workgroupSize.width(), overrideValues);
+    auto height = workgroupSize.height() ? evaluate(module, *workgroupSize.height(), overrideValues) : std::optional<ConstantValue> { 1 };
+    auto depth = workgroupSize.depth() ? evaluate(module, *workgroupSize.depth(), overrideValues) : std::optional<ConstantValue> { 1 };
+    if (!width.has_value() || !height.has_value() || !depth.has_value())
+        return std::nullopt;
+    return EvaluatedWorkgroupSize { width->integerValue(), height->integerValue(), depth->integerValue() };
 }
 
 }

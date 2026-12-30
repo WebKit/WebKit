@@ -34,3 +34,5 @@ SKIP_INSTALL = $(WK_NOT_$(ENABLE_LIBFUZZER));
 INSTALL_PATH = $(WEBKIT_FUZZERS_DIR);
 
 PRODUCT_NAME = wgslfuzz;
+LIBRARY_SEARCH_PATHS = $(inherited) "$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)" /usr/lib/swift;
+OTHER_LDFLAGS = $(inherited) -framework Foundation;

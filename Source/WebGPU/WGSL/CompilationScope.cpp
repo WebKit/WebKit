@@ -28,6 +28,7 @@
 
 #include "Types.h"
 #include "WGSLShaderModule.h"
+#include "WGSLSwiftBridge.h"
 
 namespace WGSL {
 
@@ -42,8 +43,23 @@ CompilationScope::CompilationScope(ShaderModule& shaderModule)
     m_shaderModule.beginCompilationScope();
 }
 
+CompilationScope::CompilationScope(ShaderModule& shaderModule, void* swiftPrepareResult)
+    : m_isSwiftBacked(true)
+    , m_shaderModule(shaderModule)
+    , m_swiftPrepareResult(swiftPrepareResult)
+    , m_builderState(shaderModule.astBuilder().saveCurrentState())
+    , m_replacementsSize(0)
+    , m_overrideValidationsSize(0)
+    , m_typesSize(0)
+    , m_typeCacheSize(0)
+{
+}
+
 CompilationScope::CompilationScope(CompilationScope&& other)
-    : m_shaderModule(other.m_shaderModule)
+    : m_invalidated(other.m_invalidated)
+    , m_isSwiftBacked(other.m_isSwiftBacked)
+    , m_shaderModule(other.m_shaderModule)
+    , m_swiftPrepareResult(std::exchange(other.m_swiftPrepareResult, nullptr))
     , m_builderState(other.m_builderState)
     , m_replacementsSize(other.m_replacementsSize)
     , m_overrideValidationsSize(other.m_overrideValidationsSize)
@@ -57,6 +73,15 @@ CompilationScope::~CompilationScope()
 {
     if (m_invalidated)
         return;
+    if (m_isSwiftBacked) {
+        if (m_swiftPrepareResult) {
+#if ENABLE(WEBGPU_SWIFT)
+            SwiftBridge::releasePrepareResult(m_swiftPrepareResult);
+#endif
+            m_swiftPrepareResult = nullptr;
+        }
+        return;
+    }
     m_shaderModule.revertOverrideValidations(m_overrideValidationsSize);
     m_shaderModule.revertReplacements(m_replacementsSize);
     m_shaderModule.endCompilationScope();

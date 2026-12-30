@@ -46,7 +46,6 @@
 #import <wtf/Range.h>
 #import <wtf/RangeSet.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakHashSet.h>
 #import <wtf/WeakPtr.h>
@@ -218,18 +217,7 @@ private:
     bool m_mappedAtCreation { false };
 #endif
     HashMap<uint64_t, bool> m_didReadOOB;
-} SWIFT_SHARED_REFERENCE(refBuffer, derefBuffer) SWIFT_PRIVATE_FILEID("WebGPU/Buffer.swift") SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+};
 
 } // namespace WebGPU::Metal
-
-inline void refBuffer(WebGPU::Metal::Buffer* obj)
-{
-    obj->ref();
-}
-
-inline void derefBuffer(WebGPU::Metal::Buffer* obj)
-{
-    obj->deref();
-}
-
 IGNORE_CLANG_WARNINGS_END

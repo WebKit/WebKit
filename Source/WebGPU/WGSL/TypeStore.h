@@ -76,7 +76,9 @@ private:
 
 class TypeStore {
 public:
+    enum class EmptyTag { Empty };
     TypeStore();
+    explicit TypeStore(EmptyTag) { }
     static TypeStore& sharedBuiltinTypes();
 
     const Type* voidType() const { return m_void; }
@@ -140,27 +142,27 @@ private:
     bool m_isSharedStore { false };
     bool m_readOnly { false };
 
-    const Type* m_abstractInt;
-    const Type* m_abstractFloat;
-    const Type* m_void;
-    const Type* m_bool;
-    const Type* m_i32;
-    const Type* m_u32;
-    const Type* m_f32;
-    const Type* m_f16;
-    const Type* m_sampler;
-    const Type* m_samplerComparison;
-    const Type* m_textureExternal;
-    const Type* m_accessMode;
-    const Type* m_texelFormat;
-    const Type* m_addressSpace;
-    const Type* m_textureDepth2d;
-    const Type* m_textureDepthArray2d;
-    const Type* m_textureDepthCube;
-    const Type* m_textureDepthArrayCube;
-    const Type* m_textureDepthMultisampled2d;
-    const Type* m_atomicI32;
-    const Type* m_atomicU32;
+    const Type* m_abstractInt { nullptr };
+    const Type* m_abstractFloat { nullptr };
+    const Type* m_void { nullptr };
+    const Type* m_bool { nullptr };
+    const Type* m_i32 { nullptr };
+    const Type* m_u32 { nullptr };
+    const Type* m_f32 { nullptr };
+    const Type* m_f16 { nullptr };
+    const Type* m_sampler { nullptr };
+    const Type* m_samplerComparison { nullptr };
+    const Type* m_textureExternal { nullptr };
+    const Type* m_accessMode { nullptr };
+    const Type* m_texelFormat { nullptr };
+    const Type* m_addressSpace { nullptr };
+    const Type* m_textureDepth2d { nullptr };
+    const Type* m_textureDepthArray2d { nullptr };
+    const Type* m_textureDepthCube { nullptr };
+    const Type* m_textureDepthArrayCube { nullptr };
+    const Type* m_textureDepthMultisampled2d { nullptr };
+    const Type* m_atomicI32 { nullptr };
+    const Type* m_atomicU32 { nullptr };
     const Type* m_atomicCompareExchangeResultI32 { nullptr };
     const Type* m_atomicCompareExchangeResultU32 { nullptr };
 };

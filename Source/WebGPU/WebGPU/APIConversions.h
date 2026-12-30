@@ -58,7 +58,6 @@
 #import "XRView.h"
 #import <algorithm>
 #import <wtf/BlockPtr.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TypeCasts.h>
 #import <wtf/text/WTFString.h>
 

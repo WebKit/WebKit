@@ -53,7 +53,6 @@
 #import <wtf/KeyValuePair.h>
 #import <wtf/Ref.h>
 #import <wtf/SharedTask.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/ThreadSafeWeakHashSet.h>
 #import <wtf/ThreadSafeWeakPtr.h>
@@ -517,7 +516,7 @@ private:
     bool m_supressAllErrors { false };
     const uint32_t m_maxVerticesPerDrawCall { 0 };
     bool m_shaderValidationEnabled { true };
-} DERIVED_CLASS_SWIFT_SHARED_REFERENCE(refDevice, derefDevice);
+};
 
 struct PendingPipelineErrorState {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(PendingPipelineErrorState);
@@ -529,17 +528,4 @@ struct PendingPipelineErrorState {
 };
 
 } // namespace WebGPU::Metal
-
-#if !ENABLE(SWIFT_BASE_CLASS_ANNOTATIONS)
-inline void refDevice(WebGPU::Metal::Device* obj)
-{
-    obj->ref();
-}
-
-inline void derefDevice(WebGPU::Metal::Device* obj)
-{
-    obj->deref();
-}
-#endif
-
 IGNORE_CLANG_WARNINGS_END

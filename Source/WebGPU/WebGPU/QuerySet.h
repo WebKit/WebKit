@@ -38,7 +38,6 @@
 #import <wtf/Range.h>
 #import <wtf/RangeSet.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/Vector.h>
 #import <wtf/WeakHashSet.h>
@@ -57,7 +56,7 @@ public:
     struct CounterSampleBuffer {
         id<MTLCounterSampleBuffer> buffer { nil }; // Safety: ARC retains this pointer
         uint32_t offset { 0 };
-    } SWIFT_SELF_CONTAINED;
+    };
 
     static Ref<QuerySet> create(id<MTLBuffer> visibilityBuffer, uint32_t count, WebGPU::QueryType type, Device& device)
     {
@@ -130,16 +129,6 @@ private:
     static Lock querySetLock;
     static std::unique_ptr<Vector<id<MTLCounterSampleBuffer>>> m_counterSampleBuffers WTF_GUARDED_BY_LOCK(querySetLock);
     static std::unique_ptr<Vector<RangeSet<Range<uint32_t>>>> m_counterSampleBufferFreeRanges WTF_GUARDED_BY_LOCK(querySetLock);
-} SWIFT_SHARED_REFERENCE(refQuerySet, derefQuerySet) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+};
 
 } // namespace WebGPU::Metal
-
-inline void refQuerySet(WebGPU::Metal::QuerySet* obj)
-{
-    obj->ref();
-}
-
-inline void derefQuerySet(WebGPU::Metal::QuerySet* obj)
-{
-    obj->deref();
-}

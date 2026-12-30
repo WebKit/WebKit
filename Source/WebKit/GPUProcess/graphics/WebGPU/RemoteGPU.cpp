@@ -126,9 +126,13 @@ void RemoteGPU::workQueueInitialize()
     // (because the callbacks handle resource cleanup, etc.).
     // The retain cycle is broken in workQueueUninitialize().
     auto gpuProcessConnection = m_gpuConnectionToWebProcess.get();
+    std::optional<bool> useSwift;
+#if ENABLE(WEBGPU_SWIFT)
+    useSwift = static_cast<bool>(m_sharedPreferencesForWebProcess.webGPUSwiftEnabled);
+#endif
     auto backing = WebCore::createWebGPUIntegration([protectedThis = protect(*this)](Function<void()>&& workItem) {
         protectedThis->m_workQueue->dispatch(WTF::move(workItem));
-    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr);
+    }, gpuProcessConnection ? &gpuProcessConnection->webProcessIdentity() : nullptr, useSwift);
 #else
     RefPtr<WebCore::WebGPUIntegration> backing;
 #endif

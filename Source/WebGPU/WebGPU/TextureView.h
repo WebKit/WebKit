@@ -33,7 +33,6 @@
 #import <WebGPU/WebGPUCpp.h>
 #import <wtf/FastMalloc.h>
 #import <wtf/Ref.h>
-#import <wtf/SwiftBridging.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/TypeCasts.h>
 #import <wtf/WeakHashSet.h>
@@ -144,20 +143,9 @@ private:
 
     const Ref<Device> m_device;
     const Ref<Texture> m_parentTexture;
-} SWIFT_SHARED_REFERENCE(refTextureView, derefTextureView) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+};
 
 } // namespace WebGPU::Metal
-
-inline void refTextureView(WebGPU::Metal::TextureView* obj)
-{
-    obj->ref();
-}
-
-inline void derefTextureView(WebGPU::Metal::TextureView* obj)
-{
-    obj->deref();
-}
-
 SPECIALIZE_TYPE_TRAITS_BEGIN(WebGPU::Metal::TextureView)
     static bool isType(const WGPUTextureViewImpl&) { return true; }
     static bool isType(const WebGPU::TextureView&) { return true; }
