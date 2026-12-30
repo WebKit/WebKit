@@ -3232,10 +3232,10 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeSizingKe
     auto minMaxContent = [&] -> std::optional<LayoutUnit> {
         // FIXME: The CSS sizing spec is considering changing what min-content/max-content should resolve to.
         // If that happens, this code will have to change.
-        if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(this)) {
+        if (CheckedPtr replaced = dynamicDowncast<RenderReplaced>(this)) {
             auto computedFixedLogicalWidth = style().logicalWidth().tryFixed();
-            auto preferredRatio = renderImage->preferredAspectRatioAsSize();
-            if (computedFixedLogicalWidth && !style().aspectRatio().hasRatio() && !preferredRatio.isEmpty()) {
+            auto preferredRatio = replaced->preferredAspectRatioAsSize();
+            if (computedFixedLogicalWidth && !style().aspectRatio().isRatio() && !preferredRatio.isEmpty()) {
                 return adjustIntrinsicLogicalHeightForBoxSizing(resolveHeightForRatio(
                     borderAndPaddingLogicalWidth(),
                     borderAndPaddingLogicalHeight(),
