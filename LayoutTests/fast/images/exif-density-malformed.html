@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<title>JPEG images with malformed EXIF resolution metadata keep their pixel size</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<script src="resources/exif-density.js"></script>
+<script>
+testSize("Valid metadata", { }, { expectedSize: 50 });
+testSize("Only the TIFF header", { size: 8 });
+testSize("First directory at the last byte", { firstIFD: tiffSize - 1 });
+testSize("First directory at the end", { firstIFD: tiffSize });
+testSize("First directory at the largest offset", { firstIFD: 0xffffffff });
+testSize("Directory ends within an entry", { size: ifdOffset + 2 + 12 + 5 });
+testSize("Too many entries", { entryCount: 0xffff, size: rationalsOffset - 3 });
+testSize("Resolution crosses the end", { resolutionOffset: tiffSize - 7 });
+testSize("Resolution at the end", { resolutionOffset: tiffSize });
+testSize("Resolution at the largest offset", { resolutionOffset: 0xffffffff });
+testSize("Resolution with a zero numerator", { resolution: [0, 1] });
+testSize("Resolution with a zero denominator", { resolution: [144, 0] });
+testSize("EXIF directory is the first directory", { exifIFD: ifdOffset });
+testSize("EXIF directory at the end", { exifIFD: tiffSize });
+testSize("EXIF directory at the largest offset", { exifIFD: 0xffffffff });
+testSize("Preferred size is too large", { resolution: [72, 0x80000000], preferredSize: 0x80000000 }, { sourceSize: 1 });
+testSize("Preferred size needs too much memory", { resolution: [1, 128], preferredSize: 18432 }, { sourceSize: 2 });
+testSize("Preferred size has too many pixels", { resolution: [1, 32], preferredSize: 4608 }, { sourceSize: 2 });
+</script>

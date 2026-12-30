@@ -1,0 +1,4 @@
+
+PASS Preferred size is large but acceptable (little endian)
+PASS Preferred size is large but acceptable (big endian)
+

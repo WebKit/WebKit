@@ -67,6 +67,7 @@ namespace WebCore {
         void jpegComplete();
 
         void setOrientation(ImageOrientation orientation) { m_orientation = orientation; }
+        void setDensityCorrectedSize(std::optional<IntSize> size) { m_densityCorrectedSize = size; }
 #if USE(LCMS)
         void setICCProfile(RefPtr<SharedBuffer>&&);
 #endif

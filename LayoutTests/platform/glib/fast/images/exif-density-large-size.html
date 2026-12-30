@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<title>JPEG images with a large but acceptable EXIF preferred size</title>
+<script src="../../../../resources/testharness.js"></script>
+<script src="../../../../resources/testharnessreport.js"></script>
+<script src="../../../../fast/images/resources/exif-density.js"></script>
+<script>
+testSize("Preferred size is large but acceptable", { resolution: [9, 256], preferredSize: 4096 }, { sourceSize: 2, expectedSize: 4096 });
+</script>

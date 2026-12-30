@@ -4321,10 +4321,6 @@ http/wpt/identity/ [ Skip ]
 imported/w3c/web-platform-tests/digital-credentials/ [ Skip ]
 ipc/digital-credentials-chooser-frame-check.html [ Skip ]
 
-# We don't yet support EXIF-based resolution.
-webkit.org/b/217821 fast/events/mouse-cursor-image-exif-resolution.html [ Skip ]
-webkit.org/b/217821 imported/w3c/web-platform-tests/density-size-correction/ [ Skip ]
-
 # platformLayerTreeAsText is only implemented for Cocoa ports.
 fast/harness/platform-layer-tree-as-text.html [ Skip ]
 

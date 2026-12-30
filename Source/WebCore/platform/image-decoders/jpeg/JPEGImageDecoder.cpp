@@ -40,6 +40,9 @@
 #include "config.h"
 #include "JPEGImageDecoder.h"
 
+#include "ImageResolution.h"
+#include <bit>
+#include <concepts>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -111,21 +114,26 @@ struct decoder_source_mgr {
     JPEGImageReader* decoder;
 };
 
-static unsigned readUint16(std::span<JOCTET> data, bool isBigEndian)
+template<std::unsigned_integral T>
+static std::optional<T> consumeInteger(std::span<const JOCTET>& data, std::endian byteOrder)
 {
-    if (isBigEndian)
-        return (GETJOCTET(data[0]) << 8) | GETJOCTET(data[1]);
-    return (GETJOCTET(data[1]) << 8) | GETJOCTET(data[0]);
+    if (data.size() < sizeof(T))
+        return std::nullopt;
+
+    auto bytes = consumeSpan(data, sizeof(T));
+    T value = 0;
+    for (size_t i = 0; i < sizeof(T); ++i)
+        value = (value << 8) | bytes[byteOrder == std::endian::big ? i : sizeof(T) - 1 - i];
+    return value;
 }
 
-static unsigned readUint32(std::span<JOCTET> data, bool isBigEndian)
-{
-    if (isBigEndian)
-        return (GETJOCTET(data[0]) << 24) | (GETJOCTET(data[1]) << 16) | (GETJOCTET(data[2]) << 8) | GETJOCTET(data[3]);
-    return (GETJOCTET(data[3]) << 24) | (GETJOCTET(data[2]) << 16) | (GETJOCTET(data[1]) << 8) | GETJOCTET(data[0]);
-}
+struct EXIFData {
+    std::span<const JOCTET> tiffData;
+    uint32_t ifdOffset;
+    std::endian byteOrder;
+};
 
-static bool checkExifHeader(jpeg_saved_marker_ptr marker, bool& isBigEndian, unsigned& ifdOffset)
+static std::optional<EXIFData> exifDataFromMarker(jpeg_saved_marker_ptr marker)
 {
     // For exif data, the APP1 block is followed by 'E', 'x', 'i', 'f', '\0',
     // then a fill byte, and then a tiff file that contains the metadata.
@@ -133,69 +141,203 @@ static bool checkExifHeader(jpeg_saved_marker_ptr marker, bool& isBigEndian, uns
     // 'M', 'M' (motorola / big endian byte order), followed by (uint16_t)42,
     // followed by an uint32_t with the offset to the tag block, relative to the
     // tiff file start.
-    constexpr unsigned exifHeaderSize = 14;
-    auto markerData = unsafeMakeSpan(marker->data, marker->data_length);
-    if (!(marker->marker == exifMarker
-        && markerData.size() >= exifHeaderSize
-        && markerData[0] == 'E'
-        && markerData[1] == 'x'
-        && markerData[2] == 'i'
-        && markerData[3] == 'f'
-        && markerData[4] == '\0'
-        // data[5] is a fill byte
-        && ((markerData[6] == 'I' && markerData[7] == 'I')
-            || (markerData[6] == 'M' && markerData[7] == 'M'))))
-        return false;
+    if (marker->marker != exifMarker)
+        return std::nullopt;
 
-    isBigEndian = markerData[6] == 'M';
-    if (readUint16(markerData.subspan(8), isBigEndian) != 42)
-        return false;
+    auto data = unsafeMakeSpan<const JOCTET>(marker->data, marker->data_length);
+    if (!skipCharactersExactly(data, byteCast<JOCTET>("Exif\0"_span)) || data.empty())
+        return std::nullopt;
+    skip(data, 1); // Skip over the fill byte.
 
-    ifdOffset = readUint32(markerData.subspan(10), isBigEndian);
-    return true;
+    auto tiffData = data;
+    std::endian byteOrder;
+    if (skipCharactersExactly(data, byteCast<JOCTET>("MM"_span)))
+        byteOrder = std::endian::big;
+    else if (skipCharactersExactly(data, byteCast<JOCTET>("II"_span)))
+        byteOrder = std::endian::little;
+    else
+        return std::nullopt;
+
+    if (consumeInteger<uint16_t>(data, byteOrder) != 42)
+        return std::nullopt;
+
+    auto ifdOffset = consumeInteger<uint32_t>(data, byteOrder);
+    if (!ifdOffset)
+        return std::nullopt;
+    return EXIFData { tiffData, *ifdOffset, byteOrder };
+}
+
+static std::span<const JOCTET> tiffDataAtOffset(const EXIFData& exifData, uint32_t offset)
+{
+    if (offset > exifData.tiffData.size())
+        return { };
+    return exifData.tiffData.subspan(offset);
+}
+
+struct IFDEntry {
+    uint16_t tag;
+    uint16_t type;
+    uint32_t count;
+    std::span<const JOCTET> value;
+};
+
+static constexpr uint16_t ifdShortType = 3;
+static constexpr uint16_t ifdLongType = 4;
+static constexpr uint16_t ifdRationalType = 5;
+
+template<typename Functor>
+static void forEachIFDEntry(const EXIFData& exifData, uint32_t ifdOffset, NOESCAPE const Functor& functor)
+{
+    // The jpeg exif container format contains a tiff block for metadata.
+    // A tiff image file directory (ifd) consists of a uint16_t describing
+    // the number of ifd entries, followed by that many entries.
+    // When touching this code, it's useful to look at the tiff spec:
+    // http://partners.adobe.com/public/developer/en/tiff/TIFF6.pdf
+    auto byteOrder = exifData.byteOrder;
+    auto ifdData = tiffDataAtOffset(exifData, ifdOffset);
+    auto entryCount = consumeInteger<uint16_t>(ifdData, byteOrder);
+    if (!entryCount)
+        return;
+
+    // Every ifd entry is 2 bytes of tag, 2 bytes of contents datatype,
+    // 4 bytes of number-of-elements, and 4 bytes of either offset to the
+    // tag data, or if the data is small enough, the inlined data itself.
+    constexpr size_t ifdEntrySize = 12;
+    for (unsigned i = 0; i < *entryCount && ifdData.size() >= ifdEntrySize; ++i) {
+        auto entryData = consumeSpan(ifdData, ifdEntrySize);
+        auto tag = consumeInteger<uint16_t>(entryData, byteOrder);
+        auto type = consumeInteger<uint16_t>(entryData, byteOrder);
+        auto count = consumeInteger<uint32_t>(entryData, byteOrder);
+        functor(IFDEntry { *tag, *type, *count, entryData });
+    }
+}
+
+static std::optional<uint32_t> readIFDInteger(const IFDEntry& entry, const EXIFData& exifData)
+{
+    if (entry.count != 1)
+        return std::nullopt;
+
+    auto value = entry.value;
+    if (entry.type == ifdShortType)
+        return consumeInteger<uint16_t>(value, exifData.byteOrder);
+    if (entry.type == ifdLongType)
+        return consumeInteger<uint32_t>(value, exifData.byteOrder);
+    return std::nullopt;
+}
+
+static std::optional<float> readIFDRational(const IFDEntry& entry, const EXIFData& exifData)
+{
+    if (entry.type != ifdRationalType || entry.count != 1)
+        return std::nullopt;
+
+    auto value = entry.value;
+    auto offset = consumeInteger<uint32_t>(value, exifData.byteOrder);
+    if (!offset)
+        return std::nullopt;
+
+    auto rationalData = tiffDataAtOffset(exifData, *offset);
+    auto numerator = consumeInteger<uint32_t>(rationalData, exifData.byteOrder);
+    auto denominator = consumeInteger<uint32_t>(rationalData, exifData.byteOrder);
+    if (!numerator || !denominator || !*denominator)
+        return std::nullopt;
+    return static_cast<float>(static_cast<double>(*numerator) / *denominator);
 }
 
 static ImageOrientation readImageOrientation(jpeg_decompress_struct* info)
 {
     // The JPEG decoder looks at EXIF metadata.
     // FIXME: Possibly implement XMP and IPTC support.
-    const unsigned orientationTag = 0x112;
-    const unsigned shortType = 3;
+    constexpr uint16_t orientationTag = 0x112;
     for (jpeg_saved_marker_ptr marker = info->marker_list; marker; marker = marker->next) {
-        bool isBigEndian;
-        unsigned ifdOffset;
-        if (!checkExifHeader(marker, isBigEndian, ifdOffset))
+        auto exifData = exifDataFromMarker(marker);
+        if (!exifData)
             continue;
-        const unsigned offsetToTiffData = 6; // Account for 'Exif\0<fill byte>' header.
-        if (marker->data_length < offsetToTiffData || ifdOffset >= marker->data_length - offsetToTiffData)
-            continue;
-        ifdOffset += offsetToTiffData;
 
-        // The jpeg exif container format contains a tiff block for metadata.
-        // A tiff image file directory (ifd) consists of a uint16_t describing
-        // the number of ifd entries, followed by that many entries.
-        // When touching this code, it's useful to look at the tiff spec:
-        // http://partners.adobe.com/public/developer/en/tiff/TIFF6.pdf
-        auto markerData = unsafeMakeSpan(marker->data, marker->data_length).subspan(ifdOffset);
-        if (markerData.size() < 2)
-            continue;
-        unsigned tagCount = readUint16(markerData, isBigEndian);
-        skip(markerData, 2); // Skip over the uint16 that was just read.
-
-        // Every ifd entry is 2 bytes of tag, 2 bytes of contents datatype,
-        // 4 bytes of number-of-elements, and 4 bytes of either offset to the
-        // tag data, or if the data is small enough, the inlined data itself.
-        constexpr int ifdEntrySize = 12;
-        for (unsigned i = 0; i < tagCount && markerData.size() >= ifdEntrySize; ++i, skip(markerData, ifdEntrySize)) {
-            unsigned tag = readUint16(markerData, isBigEndian);
-            unsigned type = readUint16(markerData.subspan(2), isBigEndian);
-            unsigned count = readUint32(markerData.subspan(4), isBigEndian);
-            if (tag == orientationTag && type == shortType && count == 1)
-                return ImageOrientation::fromEXIFValue(readUint16(markerData.subspan(8), isBigEndian));
-        }
+        std::optional<uint32_t> orientation;
+        forEachIFDEntry(*exifData, exifData->ifdOffset, [&](const IFDEntry& entry) {
+            if (!orientation && entry.tag == orientationTag && entry.type == ifdShortType)
+                orientation = readIFDInteger(entry, *exifData);
+        });
+        if (orientation)
+            return ImageOrientation::fromEXIFValue(*orientation);
     }
 
     return ImageOrientation::Orientation::None;
+}
+
+// Some users of the image allocate a buffer of the corrected size, so a tiny image must not ask for a huge one.
+static bool isAcceptableDensityCorrectedSize(const IntSize& correctedSize, const IntSize& sourceSize)
+{
+    constexpr uint64_t maximumEnlargedArea = 4096 * 4096;
+    return correctedSize.width() <= JPEG_MAX_DIMENSION
+        && correctedSize.height() <= JPEG_MAX_DIMENSION
+        && correctedSize.unclampedArea() <= std::max<uint64_t>(sourceSize.unclampedArea(), maximumEnlargedArea);
+}
+
+static std::optional<IntSize> readDensityCorrectedSize(jpeg_decompress_struct* info, const IntSize& sourceSize)
+{
+    constexpr uint16_t xResolutionTag = 0x11a;
+    constexpr uint16_t yResolutionTag = 0x11b;
+    constexpr uint16_t resolutionUnitTag = 0x128;
+    constexpr uint16_t exifIFDTag = 0x8769;
+    constexpr uint16_t pixelXDimensionTag = 0xa002;
+    constexpr uint16_t pixelYDimensionTag = 0xa003;
+
+    for (jpeg_saved_marker_ptr marker = info->marker_list; marker; marker = marker->next) {
+        auto exifData = exifDataFromMarker(marker);
+        if (!exifData)
+            continue;
+
+        std::optional<float> xResolution;
+        std::optional<float> yResolution;
+        std::optional<uint32_t> resolutionUnit;
+        std::optional<uint32_t> exifIFDOffset;
+        forEachIFDEntry(*exifData, exifData->ifdOffset, [&](const IFDEntry& entry) {
+            switch (entry.tag) {
+            case xResolutionTag:
+                xResolution = readIFDRational(entry, *exifData);
+                break;
+            case yResolutionTag:
+                yResolution = readIFDRational(entry, *exifData);
+                break;
+            case resolutionUnitTag:
+                resolutionUnit = readIFDInteger(entry, *exifData);
+                break;
+            case exifIFDTag:
+                exifIFDOffset = readIFDInteger(entry, *exifData);
+                break;
+            }
+        });
+        if (!xResolution || !yResolution || resolutionUnit != static_cast<uint32_t>(ImageResolution::Inches) || !exifIFDOffset)
+            continue;
+
+        std::optional<uint32_t> pixelXDimension;
+        std::optional<uint32_t> pixelYDimension;
+        forEachIFDEntry(*exifData, *exifIFDOffset, [&](const IFDEntry& entry) {
+            switch (entry.tag) {
+            case pixelXDimensionTag:
+                pixelXDimension = readIFDInteger(entry, *exifData);
+                break;
+            case pixelYDimensionTag:
+                pixelYDimension = readIFDInteger(entry, *exifData);
+                break;
+            }
+        });
+        if (!pixelXDimension || !pixelYDimension)
+            continue;
+
+        auto correctedSize = ImageResolution::densityCorrectedSize(sourceSize, {
+            FloatSize { static_cast<float>(*pixelXDimension), static_cast<float>(*pixelYDimension) },
+            FloatSize { *xResolution, *yResolution },
+            ImageResolution::Inches
+        });
+        // WebGL cannot upload images with a corrected size directly, so leave it unset if it changes nothing.
+        if (!correctedSize || *correctedSize == sourceSize || !isAcceptableDensityCorrectedSize(*correctedSize, sourceSize))
+            return std::nullopt;
+        return correctedSize;
+    }
+
+    return std::nullopt;
 }
 
 #if USE(LCMS)
@@ -377,6 +519,7 @@ public:
                 return false;
 
             m_decoder->setOrientation(readImageOrientation(info()));
+            m_decoder->setDensityCorrectedSize(readDensityCorrectedSize(info(), IntSize(m_info.image_width, m_info.image_height)));
 #if USE(LCMS)
             if (!m_decoder->ignoresGammaAndColorProfile() && m_info.out_color_space == rgbOutputColorSpace())
                 m_decoder->setICCProfile(readICCProfile(&m_info));

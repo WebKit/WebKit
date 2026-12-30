@@ -22,7 +22,7 @@ contentfiltering [ Skip ]
 # CSS_IMAGE_ORIENTATION is disabled
 fast/css/image-orientation [ Skip ]
 
-# TODO EXIF-resolution is not supported
+# FIXME: EXIF resolution is supported now, check and enable these tests.
 fast/events/mouse-cursor-image-density-corrected-size.html [ Skip ]
 fast/events/mouse-cursor-image-exif-resolution.html [ Skip ]
 imported/w3c/web-platform-tests/density-size-correction/ [ Skip ]
