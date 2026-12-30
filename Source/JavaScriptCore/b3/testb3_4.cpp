@@ -1564,6 +1564,209 @@ void testBranchEqualEqual1()
     CHECK_EQ(invoke<int>(*code, 0), 0);
 }
 
+// ARM64 compares each of these for equality in two 12-bit halves when that is shorter than holding it in a register.
+static constexpr int32_t imm24Constants[] = { 0x12345, 0x123456, 0x800fff, 0xfedcba };
+
+static Vector<int32_t> imm24Operands(int32_t constant)
+{
+    uint32_t value = static_cast<uint32_t>(constant);
+    Vector<int32_t> result;
+    for (uint32_t operand : { value, value + 1, value - 1, value ^ 0x1000, value ^ 0x800000, value + 0x1000000, value | 0x80000000, value & 0xfff, value & ~0xfffu, 0u, 0xffffffffu })
+        result.append(static_cast<int32_t>(operand));
+    return result;
+}
+
+static void checkComparesInTwoHalves(Procedure& proc, Compilation& code, bool expected)
+{
+    if (!isARM64() || !proc.optLevel())
+        return;
+    if (expected) {
+        checkUsesInstruction(code, "sub");
+        checkInstructionCount(code, "movk", 0);
+    } else {
+        checkUsesInstruction(code, "movk");
+        checkInstructionCount(code, "sub", 0);
+    }
+}
+
+void testBranchEqualImm24()
+{
+    for (int32_t constant : imm24Constants) {
+        for (B3::Opcode opcode : { Equal, NotEqual }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int32_t>(proc, root);
+            BasicBlock* thenCase = proc.addBlock();
+            BasicBlock* elseCase = proc.addBlock();
+
+            root->setSuccessors(FrequentedBlock(thenCase), FrequentedBlock(elseCase));
+            root->appendNew<Value>(proc, Branch, Origin(), root->appendNew<Value>(
+                proc, opcode, Origin(), arguments[0], root->appendNew<Const32Value>(proc, Origin(), constant)));
+
+            thenCase->clearSuccessors();
+            thenCase->appendNew<Value>(proc, Return, Origin(), thenCase->appendNew<Const32Value>(proc, Origin(), 1));
+
+            elseCase->clearSuccessors();
+            elseCase->appendNew<Value>(proc, Return, Origin(), elseCase->appendNew<Const32Value>(proc, Origin(), 0));
+
+            auto code = compileProc(proc);
+            checkComparesInTwoHalves(proc, *code, true);
+            for (int32_t operand : imm24Operands(constant))
+                CHECK_EQ(invoke<int>(*code, operand), (operand == constant) == (opcode == Equal) ? 1 : 0);
+        }
+    }
+}
+
+void testCompareEqualImm24()
+{
+    for (int32_t constant : imm24Constants) {
+        for (B3::Opcode opcode : { Equal, NotEqual }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int32_t>(proc, root);
+            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(
+                proc, opcode, Origin(), arguments[0], root->appendNew<Const32Value>(proc, Origin(), constant)));
+
+            auto code = compileProc(proc);
+            checkComparesInTwoHalves(proc, *code, true);
+            for (int32_t operand : imm24Operands(constant))
+                CHECK_EQ(invoke<int>(*code, operand), (operand == constant) == (opcode == Equal) ? 1 : 0);
+        }
+    }
+}
+
+void testSelectEqualImm24()
+{
+    for (int32_t constant : imm24Constants) {
+        for (B3::Opcode opcode : { Equal, NotEqual }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int32_t, int32_t, int32_t>(proc, root);
+            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(
+                proc, Select, Origin(),
+                root->appendNew<Value>(proc, opcode, Origin(), arguments[0], root->appendNew<Const32Value>(proc, Origin(), constant)),
+                arguments[1], arguments[2]));
+
+            auto code = compileProc(proc);
+            checkComparesInTwoHalves(proc, *code, true);
+            for (int32_t operand : imm24Operands(constant))
+                CHECK_EQ(invoke<int>(*code, operand, 42, 43), (operand == constant) == (opcode == Equal) ? 42 : 43);
+        }
+    }
+}
+
+void testSelectEqualImm24UsedElsewhere()
+{
+    for (int32_t constant : imm24Constants) {
+        for (B3::Opcode opcode : { Equal, NotEqual }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int32_t, int32_t>(proc, root);
+            Value* constantValue = root->appendNew<Const32Value>(proc, Origin(), constant);
+            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(
+                proc, Select, Origin(),
+                root->appendNew<Value>(proc, opcode, Origin(), arguments[0], constantValue),
+                constantValue, arguments[1]));
+
+            // The constant is in a register for the Select anyway, so the compare takes it from there.
+            auto code = compileProc(proc);
+            checkComparesInTwoHalves(proc, *code, false);
+            for (int32_t operand : imm24Operands(constant))
+                CHECK_EQ(invoke<int>(*code, operand, 43), (operand == constant) == (opcode == Equal) ? constant : 43);
+        }
+    }
+}
+
+void testCheckEqualImm24()
+{
+    for (int32_t constant : imm24Constants) {
+        for (B3::Opcode opcode : { Equal, NotEqual }) {
+            Procedure proc;
+            if (proc.optLevel() < 1)
+                return;
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int32_t>(proc, root);
+            CheckValue* check = root->appendNew<CheckValue>(
+                proc, Check, Origin(),
+                root->appendNew<Value>(proc, opcode, Origin(), arguments[0], root->appendNew<Const32Value>(proc, Origin(), constant)));
+            check->setGenerator(
+                [&](CCallHelpers& jit, const StackmapGenerationParams& params) {
+                    AllowMacroScratchRegisterUsage allowScratch(jit);
+                    CHECK(!params.size());
+
+                    // This should always work because a function this simple should never have callee
+                    // saves.
+                    jit.move(CCallHelpers::TrustedImm32(42), GPRInfo::returnValueGPR);
+                    jit.emitFunctionEpilogue();
+                    jit.ret();
+                });
+            root->clearSuccessors();
+            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Const32Value>(proc, Origin(), 0));
+
+            auto code = compileProc(proc);
+            checkComparesInTwoHalves(proc, *code, true);
+            for (int32_t operand : imm24Operands(constant))
+                CHECK_EQ(invoke<int>(*code, operand), (operand == constant) == (opcode == Equal) ? 42 : 0);
+        }
+    }
+}
+
+// Returns the number of the first argument that equals the constant, counted from 1, or 0. Each compare is in a block of the given frequency.
+static void testBranchEqualImm24Chain(unsigned compares, double frequency, bool expectedInTwoHalves)
+{
+    for (int32_t constant : imm24Constants) {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<int32_t, int32_t, int32_t, int32_t>(proc, root);
+        Value* operands[] = { arguments[0], arguments[1], arguments[2] };
+        Value* gate = arguments[3];
+        Vector<BasicBlock*> compareBlocks;
+        for (unsigned i = 0; i < compares; ++i)
+            compareBlocks.append(proc.addBlock(frequency));
+        BasicBlock* notFound = proc.addBlock(frequency);
+        notFound->appendNew<Value>(proc, Return, Origin(), notFound->appendNew<Const32Value>(proc, Origin(), 0));
+        notFound->clearSuccessors();
+
+        // The entry block branches so that it stays a block of its own.
+        root->appendNew<Value>(proc, Branch, Origin(), gate);
+        root->setSuccessors(FrequentedBlock(compareBlocks[0]), FrequentedBlock(notFound));
+
+        for (unsigned i = 0; i < compares; ++i) {
+            BasicBlock* block = compareBlocks[i];
+            BasicBlock* found = proc.addBlock(frequency);
+            found->appendNew<Value>(proc, Return, Origin(), found->appendNew<Const32Value>(proc, Origin(), i + 1));
+            found->clearSuccessors();
+
+            block->appendNew<Value>(proc, Branch, Origin(), block->appendNew<Value>(
+                proc, Equal, Origin(), operands[i], block->appendNew<Const32Value>(proc, Origin(), constant)));
+            block->setSuccessors(FrequentedBlock(found), FrequentedBlock(i + 1 < compares ? compareBlocks[i + 1] : notFound));
+        }
+
+        auto code = compileProc(proc);
+        checkComparesInTwoHalves(proc, *code, expectedInTwoHalves);
+        int32_t other = constant ^ 0x1000;
+        for (int32_t operand : imm24Operands(constant)) {
+            int expected = operand == constant;
+            CHECK_EQ(invoke<int>(*code, operand, other, other, 1), expected);
+            CHECK_EQ(invoke<int>(*code, operand, other, other, 0), 0);
+            if (compares >= 2)
+                CHECK_EQ(invoke<int>(*code, other, operand, other, 1), 2 * expected);
+            if (compares >= 3)
+                CHECK_EQ(invoke<int>(*code, other, other, operand, 1), 3 * expected);
+        }
+    }
+}
+
+void testBranchEqualImm24Frequency()
+{
+    // The constant is materialized in the entry block, which has frequency 1.
+    testBranchEqualImm24Chain(1, 1, true);
+    testBranchEqualImm24Chain(2, 1, true);
+    testBranchEqualImm24Chain(3, 1, false);
+    testBranchEqualImm24Chain(1, 2, true);
+    testBranchEqualImm24Chain(1, 10, false);
+}
+
 void testBranchEqualOrUnorderedArgs(double a, double b)
 {
     Procedure proc;

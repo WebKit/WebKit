@@ -329,6 +329,15 @@ private:
     int m_value;
 };
 
+// True if ARM64 tests left == value in fewer instructions as left - (value & ~0xfff) == (value & 0xfff) than with value in a register.
+ALWAYS_INLINE bool isARM64TwoHalvesCompareImmediate(uint32_t value)
+{
+    uint32_t lowHalfword = value & 0xffff;
+    if (value >> 24 || !(value >> 16) || !lowHalfword || lowHalfword == 0xffff || !(value & 0xfff))
+        return false;
+    return !ARM64LogicalImmediate::create32(value).isValid();
+}
+
 class ARM64FPImmediate {
 public:
     static ARM64FPImmediate create64(uint64_t value)

@@ -409,6 +409,82 @@ static void testBranch32()
     }
 }
 
+static void testBranch32With24BitImmediate()
+{
+    // ARM64 compares the first four for equality in two 12-bit halves and the others in some other way.
+    static constexpr int32_t immediates[] = { 0x12345, 0x123456, 0x800fff, 0xfedcba, 0x6c80, 0x12ffff, 0x10001, 0xffff00, 0x123000, 0xffffff, 0x1002c80 };
+    static constexpr CCallHelpers::RelationalCondition conditions[] = { CCallHelpers::Equal, CCallHelpers::NotEqual, CCallHelpers::Above, CCallHelpers::LessThan };
+    enum class Form : uint8_t { Register, Address, BaseIndex };
+    static constexpr Form forms[] = { Form::Register, Form::Address, Form::BaseIndex };
+    static constexpr int32_t sentinel = 0x5a5a5a5a;
+
+    for (auto immediate : immediates) {
+        // The stores around the branch check that it neither clobbers nor wrongly reuses a constant cached in a scratch register.
+        for (auto storedConstant : { 0x654321, immediate }) {
+            for (auto cond : conditions) {
+                for (auto form : forms) {
+                    auto test = compile([=](CCallHelpers& jit) {
+                        emitFunctionPrologue(jit);
+
+                        jit.store32(CCallHelpers::TrustedImm32(storedConstant), CCallHelpers::Address(GPRInfo::argumentGPR2));
+                        CCallHelpers::Jump branch;
+                        switch (form) {
+                        case Form::Register:
+                            jit.load32(CCallHelpers::Address(GPRInfo::argumentGPR0, sizeof(int32_t)), GPRInfo::argumentGPR3);
+                            branch = jit.branch32(cond, GPRInfo::argumentGPR3, CCallHelpers::TrustedImm32(immediate));
+                            break;
+                        case Form::Address:
+                            branch = jit.branch32(cond, CCallHelpers::Address(GPRInfo::argumentGPR0, sizeof(int32_t)), CCallHelpers::TrustedImm32(immediate));
+                            break;
+                        case Form::BaseIndex:
+                            branch = jit.branch32(cond, CCallHelpers::BaseIndex(GPRInfo::argumentGPR0, GPRInfo::argumentGPR1, CCallHelpers::TimesFour), CCallHelpers::TrustedImm32(immediate));
+                            break;
+                        }
+                        jit.store32(CCallHelpers::TrustedImm32(storedConstant), CCallHelpers::Address(GPRInfo::argumentGPR2, sizeof(int32_t)));
+                        jit.move(CCallHelpers::TrustedImm32(0), GPRInfo::returnValueGPR);
+                        auto done = jit.jump();
+                        branch.link(&jit);
+                        jit.move(CCallHelpers::TrustedImm32(1), GPRInfo::returnValueGPR);
+                        done.link(&jit);
+
+                        emitFunctionEpilogue(jit);
+                        jit.ret();
+                    });
+
+                    uint32_t unsignedImmediate = static_cast<uint32_t>(immediate);
+                    uint32_t lefts[] = { unsignedImmediate, unsignedImmediate + 1, unsignedImmediate - 1, unsignedImmediate ^ 0x1000, unsignedImmediate ^ 0x800000,
+                        unsignedImmediate + 0x1000000, unsignedImmediate | 0x80000000, unsignedImmediate & 0xfff, unsignedImmediate & ~0xfffu, 0u, 0xffffffffu };
+                    for (uint32_t left : lefts) {
+                        int expected = 0;
+                        switch (cond) {
+                        case CCallHelpers::Equal:
+                            expected = left == unsignedImmediate;
+                            break;
+                        case CCallHelpers::NotEqual:
+                            expected = left != unsignedImmediate;
+                            break;
+                        case CCallHelpers::Above:
+                            expected = left > unsignedImmediate;
+                            break;
+                        case CCallHelpers::LessThan:
+                            expected = static_cast<int32_t>(left) < immediate;
+                            break;
+                        default:
+                            RELEASE_ASSERT_NOT_REACHED();
+                        }
+
+                        int32_t values[2] = { sentinel, static_cast<int32_t>(left) };
+                        int32_t stored[2] = { sentinel, sentinel };
+                        CHECK_EQ(invoke<int>(test, values, static_cast<uintptr_t>(1), stored), expected);
+                        CHECK_EQ(stored[0], storedConstant);
+                        CHECK_EQ(stored[1], expected ? sentinel : storedConstant);
+                    }
+                }
+            }
+        }
+    }
+}
+
 #if CPU(X86_64) || CPU(ARM64)
 static int compare64ForTest(CCallHelpers::RelationalCondition cond, int64_t left, int64_t right)
 {
@@ -11156,6 +11232,7 @@ void run(const char* filter) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
     RUN(testSub32ArgImm());
 
     RUN(testBranch32());
+    RUN(testBranch32With24BitImmediate());
 
     RUN(testBranchTest8());
     RUN(testBranchTest16());

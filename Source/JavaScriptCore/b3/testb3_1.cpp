@@ -742,6 +742,12 @@ void run(const TestConfig* config)
     RUN(testBranchEqualEqual());
     RUN(testBranchEqualCommute());
     RUN(testBranchEqualEqual1());
+    RUN(testBranchEqualImm24());
+    RUN(testCompareEqualImm24());
+    RUN(testSelectEqualImm24());
+    RUN(testSelectEqualImm24UsedElsewhere());
+    RUN(testCheckEqualImm24());
+    RUN(testBranchEqualImm24Frequency());
     RUN_BINARY(testBranchEqualOrUnorderedArgs, floatingPointOperands<double>(), floatingPointOperands<double>());
     RUN_BINARY(testBranchEqualOrUnorderedArgs, floatingPointOperands<float>(), floatingPointOperands<float>());
     RUN_BINARY(testBranchNotEqualAndOrderedArgs, floatingPointOperands<double>(), floatingPointOperands<double>());

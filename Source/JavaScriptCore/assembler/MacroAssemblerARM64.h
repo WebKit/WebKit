@@ -4732,7 +4732,9 @@ public:
                 m_assembler.cmp<32>(left, u12, shift);
             else
                 m_assembler.cmn<32>(left, u12, shift);
-        } else {
+        } else if (shouldCompareInTwoHalves(cond, immediate))
+            compareInTwoHalves(left, immediate, getCachedDataTempRegisterIDAndInvalidate());
+        else {
             moveToCachedReg(right, dataMemoryTempRegister());
             m_assembler.cmp<32>(left, dataTempRegister);
         }
@@ -4754,13 +4756,13 @@ public:
     Jump branch32(RelationalCondition cond, Address left, TrustedImm32 right)
     {
         load32(left, getCachedMemoryTempRegisterIDAndInvalidate());
-        return branch32(cond, memoryTempRegister, right);
+        return branch32WithMemoryTempRegister(cond, right);
     }
 
     Jump branch32(RelationalCondition cond, BaseIndex left, TrustedImm32 right)
     {
         load32(left, getCachedMemoryTempRegisterIDAndInvalidate());
-        return branch32(cond, memoryTempRegister, right);
+        return branch32WithMemoryTempRegister(cond, right);
     }
 
     Jump branch32(RelationalCondition cond, AbsoluteAddress left, RegisterID right)
@@ -8156,6 +8158,33 @@ protected:
         }
 
         return std::nullopt;
+    }
+
+    bool shouldCompareInTwoHalves(RelationalCondition cond, int32_t immediate)
+    {
+        if ((cond != Equal && cond != NotEqual) || !isARM64TwoHalvesCompareImmediate(static_cast<uint32_t>(immediate)))
+            return false;
+        // With the immediate already in dataTempRegister the compare is one instruction.
+        intptr_t cachedValue;
+        return !dataMemoryTempRegister().value(cachedValue) || cachedValue != static_cast<intptr_t>(static_cast<uint32_t>(immediate));
+    }
+
+    // Sets the Z flag exactly when left == immediate.
+    void compareInTwoHalves(RegisterID left, int32_t immediate, RegisterID scratch)
+    {
+        m_assembler.sub<32>(scratch, left, UInt12(static_cast<uint32_t>(immediate) >> 12), 12);
+        m_assembler.cmp<32>(scratch, UInt12(immediate & 0xfff), 0);
+    }
+
+    // Compares the value that the caller has just loaded into memoryTempRegister, which is dead afterwards.
+    Jump branch32WithMemoryTempRegister(RelationalCondition cond, TrustedImm32 right)
+    {
+        if (shouldCompareInTwoHalves(cond, right.m_value)) {
+            // Subtracting in place keeps the constant that dataTempRegister caches.
+            compareInTwoHalves(memoryTempRegister, right.m_value, memoryTempRegister);
+            return Jump(makeBranch(cond));
+        }
+        return branch32(cond, memoryTempRegister, right);
     }
 
     template<typename IntType>
