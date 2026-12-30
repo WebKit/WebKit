@@ -82,6 +82,7 @@ private:
     GRefPtr<GstCaps> m_inputCaps;
     GRefPtr<GstBuffer> m_header;
     bool m_isClosed { false };
+    std::optional<int64_t> m_timestampOffset;
     ASCIICString m_id;
 };
 
@@ -290,7 +291,8 @@ GStreamerInternalAudioDecoder::GStreamerInternalAudioDecoder(const String& codec
 
         GST_TRACE_OBJECT(m_harness->element(), "Got frame with PTS: %" GST_TIME_FORMAT, GST_TIME_ARGS(GST_BUFFER_PTS(outputBuffer)));
 
-        auto data = PlatformRawAudioDataGStreamer::create(WTF::move(outputSample));
+        auto timestamp = static_cast<int64_t>(GST_TIME_AS_USECONDS(GST_BUFFER_PTS(outputBuffer))) - m_timestampOffset.value_or(0);
+        auto data = PlatformRawAudioDataGStreamer::create(WTF::move(outputSample), timestamp);
         m_outputCallback(AudioDecoder::DecodedData { WTF::move(data) });
     }));
 }
@@ -303,22 +305,20 @@ Ref<AudioDecoder::DecodePromise> GStreamerInternalAudioDecoder::decode(AudioEnco
     if (!encodedData)
         return AudioDecoder::DecodePromise::createAndResolve();
 
-    GstSegment segment;
-    gst_segment_init(&segment, GST_FORMAT_TIME);
-    if (data.timestamp < 0)
-        segment.rate = -1.0;
+    if (!m_timestampOffset)
+        m_timestampOffset = std::max<int64_t>(-data.timestamp, 0);
 
     if (m_header) {
         DEC_DEBUG("Pushing initial header");
-        m_harness->start(GRefPtr<GstCaps>(m_inputCaps), &segment);
+        m_harness->start(GRefPtr<GstCaps>(m_inputCaps));
         m_harness->pushBuffer(WTF::move(m_header));
     }
 
-    GST_BUFFER_PTS(encodedData.get()) = abs(data.timestamp) * 1000;
+    GST_BUFFER_PTS(encodedData.get()) = std::max<int64_t>(data.timestamp + *m_timestampOffset, 0) * 1000;
     if (data.duration)
         GST_BUFFER_DURATION(encodedData.get()) = *data.duration;
 
-    auto result = m_harness->pushSample(adoptGRef(gst_sample_new(encodedData.get(), m_inputCaps.get(), &segment, nullptr)));
+    auto result = m_harness->pushSample(adoptGRef(gst_sample_new(encodedData.get(), m_inputCaps.get(), nullptr, nullptr)));
     if (!result)
         return AudioDecoder::DecodePromise::createAndReject("Decode error"_s);
 
@@ -344,6 +344,7 @@ void GStreamerInternalAudioDecoder::flush()
     m_harness->pushBuffer(WTF::move(buffer));
 
     m_harness->flushBuffers();
+    m_timestampOffset.reset();
 }
 
 #undef DEC_DEBUG

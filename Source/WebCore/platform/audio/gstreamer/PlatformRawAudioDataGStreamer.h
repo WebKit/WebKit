@@ -30,9 +30,9 @@ namespace WebCore {
 
 class PlatformRawAudioDataGStreamer final : public PlatformRawAudioData {
 public:
-    static Ref<PlatformRawAudioData> create(GRefPtr<GstSample>&& sample)
+    static Ref<PlatformRawAudioData> create(GRefPtr<GstSample>&& sample, int64_t timestamp)
     {
-        return adoptRef(*new PlatformRawAudioDataGStreamer(WTF::move(sample)));
+        return adoptRef(*new PlatformRawAudioDataGStreamer(WTF::move(sample), timestamp));
     }
 
     AudioSampleFormat format() const final;
@@ -54,10 +54,11 @@ public:
     std::optional<Variant<Vector<Vector<uint8_t>>, Vector<Vector<int16_t>>, Vector<Vector<int32_t>>, Vector<Vector<float>>>> planesOfSamples(size_t);
 
 private:
-    PlatformRawAudioDataGStreamer(GRefPtr<GstSample>&&);
+    PlatformRawAudioDataGStreamer(GRefPtr<GstSample>&&, int64_t timestamp);
 
     GRefPtr<GstSample> m_sample;
     GstAudioInfo m_info;
+    int64_t m_timestamp;
 };
 
 }

@@ -25,7 +25,6 @@
 #include "AudioSampleFormat.h"
 #include "GStreamerCommon.h"
 #include "GUniquePtrGStreamer.h"
-#include "MediaSampleGStreamer.h"
 #include "SharedBuffer.h"
 #include <wtf/glib/GUniquePtr.h>
 
@@ -66,11 +65,6 @@ static std::pair<GstAudioFormat, GstAudioLayout> convertAudioSampleFormatToGStre
     return { GST_AUDIO_FORMAT_UNKNOWN, GST_AUDIO_LAYOUT_INTERLEAVED };
 }
 
-Ref<PlatformRawAudioData> PlatformRawAudioData::create(Ref<MediaSample>&& sample)
-{
-    return PlatformRawAudioDataGStreamer::create(GRefPtr { sample->platformSample().gstSample() });
-}
-
 RefPtr<PlatformRawAudioData> PlatformRawAudioData::create(Ref<SharedBuffer>&& sourceData, AudioSampleFormat format, float sampleRate, int64_t timestamp, size_t numberOfFrames, size_t numberOfChannels)
 {
     if (!ensureGStreamerInitialized()) [[unlikely]]
@@ -98,21 +92,15 @@ RefPtr<PlatformRawAudioData> PlatformRawAudioData::create(Ref<SharedBuffer>&& so
 
     GST_BUFFER_DURATION(buffer.get()) = (numberOfFrames / sampleRate) * 1000000000;
 
-    GstSegment segment;
-    gst_segment_init(&segment, GST_FORMAT_TIME);
-    if (timestamp < 0)
-        segment.rate = -1.0;
-
-    GST_BUFFER_PTS(buffer.get()) = abs(timestamp) * 1000;
-
     gst_buffer_add_audio_meta(buffer.get(), &info, numberOfFrames, nullptr);
 
-    GRefPtr sample = adoptGRef(gst_sample_new(buffer.get(), caps.get(), &segment, nullptr));
-    return PlatformRawAudioDataGStreamer::create(WTF::move(sample));
+    GRefPtr sample = adoptGRef(gst_sample_new(buffer.get(), caps.get(), nullptr, nullptr));
+    return PlatformRawAudioDataGStreamer::create(WTF::move(sample), timestamp);
 }
 
-PlatformRawAudioDataGStreamer::PlatformRawAudioDataGStreamer(GRefPtr<GstSample>&& sample)
+PlatformRawAudioDataGStreamer::PlatformRawAudioDataGStreamer(GRefPtr<GstSample>&& sample, int64_t timestamp)
     : m_sample(WTF::move(sample))
+    , m_timestamp(timestamp)
 {
     ensureAudioDataDebugCategoryInitialized();
     gst_audio_info_from_caps(&m_info, gst_sample_get_caps(m_sample.get()));
@@ -175,12 +163,7 @@ std::optional<uint64_t> PlatformRawAudioDataGStreamer::duration() const
 
 int64_t PlatformRawAudioDataGStreamer::timestamp() const
 {
-    auto buffer = gst_sample_get_buffer(m_sample.get());
-    auto timestamp = GST_TIME_AS_USECONDS(GST_BUFFER_PTS(buffer));
-    auto segment = gst_sample_get_segment(m_sample.get());
-    if (segment->rate < 0)
-        return -timestamp;
-    return timestamp;
+    return m_timestamp;
 }
 
 // Two channels are the front left and right, and other channels are discrete.

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="../../resources/testharness.js"></script>
+    <script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+    <script>
+const chunkDuration = 25000; // 1200 samples at 48 kHz.
+
+async function decodeAndFlush(decoder, outputs, timestamps)
+{
+    for (const timestamp of timestamps)
+        decoder.decode(new EncodedAudioChunk({ type: "key", timestamp, data: new Uint8Array(1200).fill(0xd5) }));
+    await decoder.flush();
+    return outputs.splice(0);
+}
+
+promise_test(async t => {
+    const outputs = [];
+    const decoder = new AudioDecoder({
+        output(frame) {
+            outputs.push(frame.timestamp);
+            frame.close();
+        },
+        error: t.unreached_func("Unexpected decoder error")
+    });
+    decoder.configure({ codec: "alaw", sampleRate: 48000, numberOfChannels: 1 });
+
+    const crossingZero = [-2, -1, 0, 1, 2].map(i => i * chunkDuration - 42);
+    assert_array_equals(await decodeAndFlush(decoder, outputs, crossingZero), crossingZero, "timestamps that cross zero");
+
+    const positive = [0, chunkDuration];
+    assert_array_equals(await decodeAndFlush(decoder, outputs, positive), positive, "positive timestamps after a flush");
+
+    const negative = [-3 * chunkDuration, -2 * chunkDuration];
+    assert_array_equals(await decodeAndFlush(decoder, outputs, negative), negative, "negative timestamps after a flush");
+}, "Audio decoded from chunks with negative timestamps keeps their order and timestamps");
+    </script>
+</body>
+</html>

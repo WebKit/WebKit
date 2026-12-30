@@ -74,6 +74,7 @@ private:
     AudioEncoder::OutputCallback m_outputCallback;
     int64_t m_timestamp { 0 };
     std::optional<uint64_t> m_duration;
+    std::optional<int64_t> m_timestampOffset;
     bool m_isClosed { false };
     const RefPtr<GStreamerElementHarness> m_harness;
     GRefPtr<GstElement> m_encoder;
@@ -357,13 +358,20 @@ bool GStreamerInternalAudioEncoder::encode(AudioEncoder::RawFrame&& rawFrame)
     m_timestamp = rawFrame.timestamp;
     m_duration = rawFrame.duration;
 
+    if (!m_timestampOffset)
+        m_timestampOffset = std::max<int64_t>(-m_timestamp, 0);
+
     auto gstAudioFrame = downcast<PlatformRawAudioDataGStreamer>(rawFrame.frame.get());
-    return m_harness->pushSample(GRefPtr(gstAudioFrame->sample()));
+    const auto& sample = gstAudioFrame->sample();
+    GRefPtr buffer = adoptGRef(gst_buffer_copy(gst_sample_get_buffer(sample.get())));
+    GST_BUFFER_PTS(buffer.get()) = std::max<int64_t>(m_timestamp + *m_timestampOffset, 0) * 1000;
+    return m_harness->pushSample(adoptGRef(gst_sample_new(buffer.get(), gst_sample_get_caps(sample.get()), gst_sample_get_segment(sample.get()), nullptr)));
 }
 
 void GStreamerInternalAudioEncoder::flush()
 {
     m_harness->flush();
+    m_timestampOffset.reset();
 }
 
 #undef GST_CAT_DEFAULT
