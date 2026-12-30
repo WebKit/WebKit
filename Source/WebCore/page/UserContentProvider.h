@@ -40,6 +40,7 @@
 namespace WebCore {
 
 class DOMWrapperWorld;
+class Document;
 class DocumentLoader;
 class Page;
 class UserContentProvider;
@@ -47,6 +48,8 @@ class UserMessageHandlerDescriptor;
 class UserScript;
 class UserStyleSheet;
 class WebKitBuffer;
+
+enum class UserScriptInjectionTime : bool;
 
 class UserContentProviderInvalidationClient : public AbstractRefCountedAndCanMakeWeakPtr<UserContentProviderInvalidationClient> {
 public:
@@ -64,6 +67,10 @@ public:
 
     virtual void forEachUserScript(NOESCAPE const Function<void(DOMWrapperWorld&, const UserScript&)>&) const = 0;
     virtual void forEachUserStyleSheet(NOESCAPE const Function<void(const UserStyleSheet&)>&) const = 0;
+    virtual bool hasUserScripts(UserScriptInjectionTime) const;
+    // These may skip content that can't match the document, so callers still check with matchesURL().
+    virtual void forEachUserScriptForDocument(const Document&, UserScriptInjectionTime, NOESCAPE const Function<void(DOMWrapperWorld&, const UserScript&)>&) const;
+    virtual void forEachUserStyleSheetForDocument(const Document&, NOESCAPE const Function<void(const UserStyleSheet&)>&) const;
 #if ENABLE(USER_MESSAGE_HANDLERS)
     virtual void forEachUserMessageHandler(NOESCAPE const Function<void(const UserMessageHandlerDescriptor&)>&) const = 0;
 #endif

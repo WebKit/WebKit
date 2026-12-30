@@ -27,6 +27,7 @@
 
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/UserContentTypes.h>
+#include <WebCore/UserContentURLPattern.h>
 #include <WebCore/UserScriptTypes.h>
 #include <wtf/CheckedPtr.h>
 #include <wtf/TZoneMalloc.h>
@@ -35,14 +36,19 @@
 
 namespace WebCore {
 
+// Shares one string between equal user script sources.
+struct UserScriptSourcePool {
+    WEBCORE_EXPORT static String add(const String&);
+    WEBCORE_EXPORT static void remove(const String&);
+};
+
 class UserScript : public CanMakeCheckedPtr<UserScript> {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(UserScript, WEBCORE_EXPORT);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(UserScript);
 public:
     WEBCORE_EXPORT UserScript(String&& source, URL&& = { }, Vector<String>&& allowlist = { }, Vector<String>&& blocklist = { }, UserScriptInjectionTime = UserScriptInjectionTime::DocumentStart, UserContentInjectedFrames = UserContentInjectedFrames::InjectInAllFrames, UserContentMatchParentFrame = UserContentMatchParentFrame::Never, std::optional<PageIdentifier> = std::nullopt);
-    WEBCORE_EXPORT ~UserScript();
 
-    const String& source() const LIFETIME_BOUND { return m_source; }
+    const String& source() const LIFETIME_BOUND { return m_source.string(); }
     const URL& url() const LIFETIME_BOUND { return m_url; }
     const Vector<String>& allowlist() const LIFETIME_BOUND { return m_allowlist; }
     const Vector<String>& blocklist() const LIFETIME_BOUND { return m_blocklist; }
@@ -52,8 +58,11 @@ public:
     std::optional<PageIdentifier> pageID() const { return m_pageID; }
     String debugDescription() const;
 
+    // Pass the URL from UserContentURLPattern::urlForMatching(). The patterns are parsed on first use.
+    WEBCORE_EXPORT bool matchesURL(const URL&) const;
+
 private:
-    String m_source;
+    InternedUserContentSource<UserScriptSourcePool> m_source;
     URL m_url;
     Vector<String> m_allowlist;
     Vector<String> m_blocklist;
@@ -61,6 +70,7 @@ private:
     UserContentInjectedFrames m_injectedFrames { UserContentInjectedFrames::InjectInAllFrames };
     UserContentMatchParentFrame m_matchParentFrame { UserContentMatchParentFrame::Never };
     std::optional<PageIdentifier> m_pageID;
+    mutable RefPtr<const ParsedUserContentURLPatterns> m_parsedPatterns;
 };
 
 } // namespace WebCore

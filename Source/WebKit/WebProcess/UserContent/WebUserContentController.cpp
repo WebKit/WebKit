@@ -272,7 +272,7 @@ void WebUserContentController::injectUserStyleSheetsScopedToPage(Page& page, Pag
 {
     for (auto& styleSheetVector : borrow(m_userStyleSheets).values()) {
         for (auto& identifierUserStyleSheetPair : borrow(styleSheetVector)) {
-            auto& userStyleSheet = identifierUserStyleSheetPair.second;
+            auto& userStyleSheet = *identifierUserStyleSheetPair.second;
             if (userStyleSheet.pageID() == pageID)
                 page.injectUserStyleSheet(userStyleSheet);
         }
@@ -304,8 +304,10 @@ void WebUserContentController::removeAllUserStyleSheets(const Vector<ContentWorl
             sheetsChanged = true;
     }
 
-    if (sheetsChanged)
+    if (sheetsChanged) {
+        m_userStyleSheetIndex = std::nullopt;
         invalidateInjectedStyleSheetCacheInAllFramesInAllPages();
+    }
 }
 
 #if ENABLE(USER_MESSAGE_HANDLERS)
@@ -551,12 +553,13 @@ void WebUserContentController::addUserScriptInternal(InjectedBundleScriptWorld& 
     }
 
     auto& scriptsInWorld = m_userScripts.ensure(world, [] {
-        return Vector<std::pair<std::optional<UserScriptIdentifier>, UniqueRef<WebCore::UserScript>>> { };
+        return Vector<std::pair<std::optional<UserScriptIdentifier>, SharedUserScript>> { };
     }).iterator->value;
     if (userScriptIdentifier && scriptsInWorld.findIf([&](auto& pair) { return pair.first == userScriptIdentifier; }) != notFound)
         return;
 
-    scriptsInWorld.append(std::make_pair(userScriptIdentifier, WTF::move(userScript)));
+    scriptsInWorld.append(std::make_pair(userScriptIdentifier, SharedUserScript::create(WTF::move(userScript))));
+    invalidateUserScriptIndexes();
 }
 
 void WebUserContentController::addUserScript(InjectedBundleScriptWorld& world, UniqueRef<UserScript>&& userScript)
@@ -572,11 +575,12 @@ void WebUserContentController::removeUserScriptWithURL(InjectedBundleScriptWorld
 
     auto& scripts = it->value;
     scripts.removeAllMatching([&](auto& pair) {
-        return pair.second->url() == url;
+        return protect((*pair.second).get())->url() == url;
     });
 
     if (scripts.isEmpty())
         m_userScripts.remove(it);
+    invalidateUserScriptIndexes();
 }
 
 void WebUserContentController::removeUserScriptInternal(InjectedBundleScriptWorld& world, UserScriptIdentifier userScriptIdentifier)
@@ -592,17 +596,19 @@ void WebUserContentController::removeUserScriptInternal(InjectedBundleScriptWorl
 
     if (scripts.isEmpty())
         m_userScripts.remove(it);
+    invalidateUserScriptIndexes();
 }
 
 void WebUserContentController::removeUserScripts(InjectedBundleScriptWorld& world)
 {
     m_userScripts.remove(world);
+    invalidateUserScriptIndexes();
 }
 
 void WebUserContentController::addUserStyleSheetInternal(InjectedBundleScriptWorld& world, const std::optional<UserStyleSheetIdentifier>& userStyleSheetIdentifier, UserStyleSheet&& userStyleSheet)
 {
     auto& styleSheetsInWorld = m_userStyleSheets.ensure(world, [] {
-        return Vector<std::pair<std::optional<UserStyleSheetIdentifier>, WebCore::UserStyleSheet>> { };
+        return Vector<std::pair<std::optional<UserStyleSheetIdentifier>, Box<WebCore::UserStyleSheet>>> { };
     }).iterator->value;
     if (userStyleSheetIdentifier && styleSheetsInWorld.findIf([&](auto& pair) { return pair.first == userStyleSheetIdentifier; }) != notFound)
         return;
@@ -614,7 +620,8 @@ void WebUserContentController::addUserStyleSheetInternal(InjectedBundleScriptWor
         }
     }
 
-    styleSheetsInWorld.append(std::make_pair(userStyleSheetIdentifier, WTF::move(userStyleSheet)));
+    styleSheetsInWorld.append(std::make_pair(userStyleSheetIdentifier, Box<UserStyleSheet>::create(WTF::move(userStyleSheet))));
+    m_userStyleSheetIndex = std::nullopt;
 }
 
 void WebUserContentController::addUserStyleSheet(InjectedBundleScriptWorld& world, UserStyleSheet&& userStyleSheet)
@@ -631,7 +638,7 @@ void WebUserContentController::removeUserStyleSheetWithURL(InjectedBundleScriptW
 
     auto& stylesheets = it->value;
     bool sheetsChanged = stylesheets.removeAllMatching([&](auto& pair) {
-        return pair.second.url() == url;
+        return pair.second->url() == url;
     });
 
     if (!sheetsChanged)
@@ -639,6 +646,7 @@ void WebUserContentController::removeUserStyleSheetWithURL(InjectedBundleScriptW
 
     if (stylesheets.isEmpty())
         m_userStyleSheets.remove(it);
+    m_userStyleSheetIndex = std::nullopt;
 
     invalidateInjectedStyleSheetCacheInAllFramesInAllPages();
 }
@@ -655,7 +663,7 @@ void WebUserContentController::removeUserStyleSheetInternal(InjectedBundleScript
         if (pair.first != userStyleSheetIdentifier)
             return false;
 
-        auto& userStyleSheet = pair.second;
+        auto& userStyleSheet = *pair.second;
         if (auto pageID = userStyleSheet.pageID()) {
             if (RefPtr webPage = WebProcess::singleton().webPage(*pageID)) {
                 if (RefPtr page = webPage->corePage())
@@ -670,6 +678,7 @@ void WebUserContentController::removeUserStyleSheetInternal(InjectedBundleScript
 
     if (stylesheets.isEmpty())
         m_userStyleSheets.remove(it);
+    m_userStyleSheetIndex = std::nullopt;
 
     invalidateInjectedStyleSheetCacheInAllFramesInAllPages();
 }
@@ -679,39 +688,99 @@ void WebUserContentController::removeUserStyleSheets(InjectedBundleScriptWorld& 
     if (!m_userStyleSheets.remove(world))
         return;
 
+    m_userStyleSheetIndex = std::nullopt;
     invalidateInjectedStyleSheetCacheInAllFramesInAllPages();
 }
 
 void WebUserContentController::removeAllUserContent()
 {
     m_userScripts.clear();
+    invalidateUserScriptIndexes();
 
     if (!m_userStyleSheets.isEmpty()) {
         m_userStyleSheets.clear();
+        m_userStyleSheetIndex = std::nullopt;
         invalidateInjectedStyleSheetCacheInAllFramesInAllPages();
     }
 }
 
+Vector<WebUserContentController::WorldUserScript> WebUserContentController::userScriptsInOrder() const
+{
+    Vector<WorldUserScript> scripts;
+    for (auto& [world, scriptsInWorld] : borrow(m_userScripts)) {
+        for (auto& identifierUserScriptPair : borrow(scriptsInWorld))
+            scripts.append({ world, identifierUserScriptPair.second });
+    }
+    return scripts;
+}
+
+const WebUserContentController::IndexedContent<WebUserContentController::WorldUserScript>& WebUserContentController::userScriptIndex(UserScriptInjectionTime injectionTime) const
+{
+    auto& index = injectionTime == UserScriptInjectionTime::DocumentStart ? m_documentStartScriptIndex : m_documentEndScriptIndex;
+    if (!index) {
+        index.emplace();
+        for (auto& script : userScriptsInOrder()) {
+            CheckedRef userScript = (*script.second).get();
+            if (userScript->injectionTime() == injectionTime)
+                index->append(WTF::move(script), userScript->allowlist(), userScript->matchParentFrame());
+        }
+    }
+
+    return *index;
+}
+
+const WebUserContentController::IndexedContent<Box<WebCore::UserStyleSheet>>& WebUserContentController::userStyleSheetIndex() const
+{
+    if (!m_userStyleSheetIndex) {
+        m_userStyleSheetIndex.emplace();
+        for (auto& styleSheetVector : borrow(m_userStyleSheets).values()) {
+            for (auto& identifierUserStyleSheetPair : borrow(styleSheetVector)) {
+                Box userStyleSheet = identifierUserStyleSheetPair.second;
+                Box styleSheetRef = userStyleSheet;
+                m_userStyleSheetIndex->append(WTF::move(userStyleSheet), styleSheetRef->allowlist(), styleSheetRef->matchParentFrame());
+            }
+        }
+    }
+
+    return *m_userStyleSheetIndex;
+}
+
+void WebUserContentController::invalidateUserScriptIndexes()
+{
+    m_documentStartScriptIndex = std::nullopt;
+    m_documentEndScriptIndex = std::nullopt;
+}
+
 void WebUserContentController::forEachUserScript(NOESCAPE const Function<void(WebCore::DOMWrapperWorld&, const WebCore::UserScript&)>& functor) const
 {
-    const auto userScripts = WTF::map(m_userScripts, [](const auto& worldAndUserScriptVector) {
-        return std::pair { Ref { worldAndUserScriptVector.key->coreWorld() }, WTF::map(worldAndUserScriptVector.value, [](const auto& identifierUserScriptPair) {
-            return makeUniqueRef<WebCore::UserScript>(identifierUserScriptPair.second.get());
-        }) };
-    });
-
-    for (const auto& [world, userScriptVector] : userScripts) {
-        for (auto& userScript : borrow(userScriptVector).get())
-            functor(world, userScript.get());
-    }
+    // Running a script can change the content, so iterate over a copy of the list.
+    for (auto& [world, userScript] : userScriptsInOrder())
+        functor(protect(world->coreWorld()), protect((*userScript).get()));
 }
 
 void WebUserContentController::forEachUserStyleSheet(NOESCAPE const Function<void(const WebCore::UserStyleSheet&)>& functor) const
 {
     for (auto& styleSheetVector : borrow(m_userStyleSheets).values()) {
         for (const auto& identifierUserStyleSheetPair : borrow(styleSheetVector))
-            functor(identifierUserStyleSheetPair.second);
+            functor(*identifierUserStyleSheetPair.second);
     }
+}
+
+bool WebUserContentController::hasUserScripts(UserScriptInjectionTime injectionTime) const
+{
+    return !userScriptIndex(injectionTime).items.isEmpty();
+}
+
+void WebUserContentController::forEachUserScriptForDocument(const Document& document, UserScriptInjectionTime injectionTime, NOESCAPE const Function<void(WebCore::DOMWrapperWorld&, const WebCore::UserScript&)>& functor) const
+{
+    for (auto& [world, userScript] : userScriptIndex(injectionTime).candidates(document))
+        functor(protect(world->coreWorld()), protect((*userScript).get()));
+}
+
+void WebUserContentController::forEachUserStyleSheetForDocument(const Document& document, NOESCAPE const Function<void(const WebCore::UserStyleSheet&)>& functor) const
+{
+    for (auto& userStyleSheet : userStyleSheetIndex().candidates(document))
+        functor(*userStyleSheet);
 }
 
 #if ENABLE(USER_MESSAGE_HANDLERS)

@@ -27,12 +27,19 @@
 
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/UserContentTypes.h>
+#include <WebCore/UserContentURLPattern.h>
 #include <WebCore/UserStyleSheetTypes.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/URL.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
+
+// Shares one string between equal user style sheet sources.
+struct UserStyleSheetSourcePool {
+    WEBCORE_EXPORT static String add(const String&);
+    WEBCORE_EXPORT static void remove(const String&);
+};
 
 class UserStyleSheet {
     WTF_MAKE_TZONE_ALLOCATED_EXPORT(UserStyleSheet, WEBCORE_EXPORT);
@@ -44,9 +51,8 @@ public:
     }
 
     WEBCORE_EXPORT UserStyleSheet(const String&, const URL&, Vector<String>&& = { }, Vector<String>&& = { }, UserContentInjectedFrames = UserContentInjectedFrames::InjectInAllFrames, UserContentMatchParentFrame = UserContentMatchParentFrame::Never, UserStyleLevel = UserStyleLevel::User, std::optional<PageIdentifier> = std::nullopt, bool persistsAcrossDocuments = false);
-    WEBCORE_EXPORT ~UserStyleSheet();
 
-    const String& source() const LIFETIME_BOUND { return m_source; }
+    const String& source() const LIFETIME_BOUND { return m_source.string(); }
     const URL& url() const LIFETIME_BOUND { return m_url; }
     const Vector<String>& allowlist() const LIFETIME_BOUND { return m_allowlist; }
     const Vector<String>& blocklist() const LIFETIME_BOUND { return m_blocklist; }
@@ -56,8 +62,11 @@ public:
     std::optional<PageIdentifier> pageID() const { return m_pageID; }
     bool persistsAcrossDocuments() const { return m_persistsAcrossDocuments; }
 
+    // Pass the URL from UserContentURLPattern::urlForMatching(). The patterns are parsed on first use.
+    WEBCORE_EXPORT bool matchesURL(const URL&) const;
+
 private:
-    String m_source;
+    InternedUserContentSource<UserStyleSheetSourcePool> m_source;
     URL m_url;
     Vector<String> m_allowlist;
     Vector<String> m_blocklist;
@@ -66,6 +75,7 @@ private:
     UserStyleLevel m_level { UserStyleLevel::User };
     std::optional<PageIdentifier> m_pageID;
     bool m_persistsAcrossDocuments { false };
+    mutable RefPtr<const ParsedUserContentURLPatterns> m_parsedPatterns;
 };
 
 } // namespace WebCore

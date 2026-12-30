@@ -61,7 +61,7 @@ NODELETE static HashCountedSet<String>& sourceStrings()
     return set;
 }
 
-static String internedSourceString(const String& string)
+String UserScriptSourcePool::add(const String& string)
 {
 #if PLATFORM(COCOA)
     if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::EnableUserScriptAndUserStyleInterning))
@@ -79,8 +79,12 @@ static String internedSourceString(const String& string)
     return result.iterator->key;
 }
 
-static void removeSourceString(const String& string)
+void UserScriptSourcePool::remove(const String& string)
 {
+    // Empty sources, including moved-from ones, are never added.
+    if (string.isEmpty())
+        return;
+
 #if PLATFORM(COCOA)
     if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::EnableUserScriptAndUserStyleInterning))
         return;
@@ -90,7 +94,7 @@ static void removeSourceString(const String& string)
 }
 
 UserScript::UserScript(String&& source, URL&& url, Vector<String>&& allowlist, Vector<String>&& blocklist, UserScriptInjectionTime injectionTime, UserContentInjectedFrames injectedFrames, UserContentMatchParentFrame matchParentFrame, std::optional<PageIdentifier> pageID)
-    : m_source(internedSourceString(source))
+    : m_source(source)
     , m_url(url.isEmpty() ? generateUserScriptUniqueURL() : WTF::move(url))
     , m_allowlist(WTF::move(allowlist))
     , m_blocklist(WTF::move(blocklist))
@@ -101,9 +105,11 @@ UserScript::UserScript(String&& source, URL&& url, Vector<String>&& allowlist, V
 {
 }
 
-UserScript::~UserScript()
+bool UserScript::matchesURL(const URL& url) const
 {
-    removeSourceString(m_source);
+    if (!m_parsedPatterns)
+        m_parsedPatterns = ParsedUserContentURLPatterns::create(m_allowlist, m_blocklist);
+    return UserContentURLPattern::matchesPatterns(url, m_parsedPatterns->allowlist(), m_parsedPatterns->blocklist());
 }
 
 String UserScript::debugDescription() const
@@ -112,7 +118,7 @@ String UserScript::debugDescription() const
     if (!urlString.isEmpty() && !urlString.startsWith("user-script:"_s))
         return urlString;
 
-    StringView view { m_source };
+    StringView view { source() };
     auto truncated = view.left(64);
     if (size_t pos = truncated.find('\n'); pos != notFound) {
         if (truncated.startsWith("//# sourceURL="_s))

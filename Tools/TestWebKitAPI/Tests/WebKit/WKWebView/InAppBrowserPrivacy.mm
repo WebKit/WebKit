@@ -40,6 +40,7 @@
 #import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKURLSchemeTaskPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
+#import <WebKit/WKUserScriptPrivate.h>
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivateForTesting.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
@@ -120,6 +121,8 @@ static bool subFrameReceivedScriptSource = false;
         subFrameReceivedScriptSource = true;
     else if ([task.request.URL.path isEqualToString:@"/in-app-browser-privacy-test-about-blank-subframe"])
         response = @"<body id = 'body'></body><iframe id='iframe'></iframe></body>";
+    else if ([task.request.URL.path isEqualToString:@"/in-app-browser-privacy-test-window-open"])
+        response = @"<script>const popup = window.open(); popup.document.open(); popup.document.write('<p></p>'); popup.document.close();</script>";
 
     [task didReceiveResponse:adoptNS([[NSURLResponse alloc] initWithURL:task.request.URL MIMEType:@"text/html" expectedContentLength:response.length textEncodingName:nil]).get()];
     [task didReceiveData:[response dataUsingEncoding:NSUTF8StringEncoding]];
@@ -1650,6 +1653,40 @@ TEST(InAppBrowserPrivacy, ScriptInjectionIntoNonAppBoundCrossSiteIframeLogsConso
         return [consoleMessages containsObject:@"Ignoring user script injection for non-app bound domain."];
     }));
 
+    cleanUpInAppBrowserPrivacyTestSettings();
+}
+
+TEST(InAppBrowserPrivacy, UserScriptThatCannotMatchStillCountsAsAppBoundBehavior)
+{
+    initializeInAppBrowserPrivacyTestSettings();
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    RetainPtr schemeHandler = adoptNS([[InAppBrowserSchemeHandler alloc] init]);
+    [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"in-app-browser"];
+    [[configuration preferences] _setNeedsInAppBrowserPrivacyQuirks:NO];
+    [[configuration preferences] setJavaScriptCanOpenWindowsAutomatically:YES];
+    RetainPtr userScript = adoptNS([[WKUserScript alloc] _initWithSource:userScriptSource injectionTime:WKUserScriptInjectionTimeAtDocumentStart forMainFrameOnly:YES includeMatchPatternStrings:@[ @"https://webkit.org/*" ] excludeMatchPatternStrings:@[] associatedURL:nil contentWorld:nil]);
+    [[configuration userContentController] addUserScript:userScript.get()];
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:configuration.get()]);
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    __block RetainPtr<TestWKWebView> popup;
+    [uiDelegate setCreateWebViewWithConfiguration:^WKWebView *(WKWebViewConfiguration *popupConfiguration, WKNavigationAction *, WKWindowFeatures *) {
+        popup = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectZero configuration:popupConfiguration]);
+        return popup.get();
+    }];
+    [webView setUIDelegate:uiDelegate.get()];
+
+    // The popup hasn't navigated, so injecting user scripts into its document is behavior before navigation.
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"in-app-browser:///in-app-browser-privacy-test-window-open"]]];
+    [webView _test_waitForDidFinishNavigation];
+    ASSERT_TRUE(!!popup);
+
+    RetainPtr delegate = adoptNS([AppBoundDomainDelegate new]);
+    [popup setNavigationDelegate:delegate.get()];
+    [popup loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"in-app-browser:///in-app-browser-privacy-test-user-agent-script"]]];
+    NSError *error = [delegate waitForDidFailProvisionalNavigationError];
+    EXPECT_EQ(error.code, WKErrorNavigationAppBoundDomain);
     cleanUpInAppBrowserPrivacyTestSettings();
 }
 

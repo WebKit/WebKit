@@ -828,9 +828,18 @@ void LocalFrame::injectUserScripts(UserScriptInjectionTime injectionTime)
     if (!userContentProvider)
         return;
 
-    userContentProvider->forEachUserScript([this, injectionTime](DOMWrapperWorld& world, const UserScript& script) {
-        if (script.injectionTime() == injectionTime)
-            injectUserScriptImmediately(world, script);
+    RefPtr document = this->document();
+    if (!document)
+        return;
+
+#if ENABLE(APP_BOUND_DOMAINS)
+    // Any user script counts as app-bound behavior, including one that can't match this document.
+    if (Ref loader = this->loader(); isMainFrame() && !loader->client().shouldEnableInAppBrowserPrivacyProtections() && userContentProvider->hasUserScripts(injectionTime))
+        loader->client().notifyPageOfAppBoundBehavior();
+#endif
+
+    userContentProvider->forEachUserScriptForDocument(*document, injectionTime, [this](DOMWrapperWorld& world, const UserScript& script) {
+        injectUserScriptImmediately(world, script);
     });
 }
 
@@ -863,8 +872,7 @@ void LocalFrame::injectUserScriptImmediately(DOMWrapperWorld& world, const UserS
     if (script.injectedFrames() == UserContentInjectedFrames::InjectInTopFrameOnly && !isMainFrame())
         return;
 
-    auto url = UserContentURLPattern::urlForMatching(*document, script.matchParentFrame());
-    if (!UserContentURLPattern::matchesPatterns(url, script.allowlist(), script.blocklist()))
+    if (!script.matchesURL(UserContentURLPattern::urlForMatching(*document, script.matchParentFrame())))
         return;
 
     // We may attempt to add the same script more than once, so ensure it's only added once per document in a world.

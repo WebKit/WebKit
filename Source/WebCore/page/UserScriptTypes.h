@@ -25,7 +25,9 @@
  
 #pragma once
 
+#include <wtf/Box.h>
 #include <wtf/HashMap.h>
+#include <wtf/UniqueRef.h>
 #include <wtf/Vector.h>
 
 namespace WebCore {
@@ -35,7 +37,9 @@ enum class UserScriptInjectionTime : bool { DocumentStart, DocumentEnd };
 class DOMWrapperWorld;
 class UserScript;
 
-using UserScriptVector = Vector<std::unique_ptr<UserScript>>;
+// User scripts are shared rather than copied. Each still has its own allocation, as CanMakeCheckedPtr requires.
+using SharedUserScript = Box<UniqueRef<UserScript>>;
+using UserScriptVector = Vector<SharedUserScript>;
 using UserScriptMap = HashMap<Ref<DOMWrapperWorld>, std::unique_ptr<UserScriptVector>>;
 
 } // namespace WebCore

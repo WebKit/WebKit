@@ -34,6 +34,7 @@
 #include "FrameLoader.h"
 #include "LocalFrame.h"
 #include "Page.h"
+#include "UserScript.h"
 
 #if ENABLE(CONTENT_EXTENSIONS)
 #include "ContentExtensionCompiler.h"
@@ -63,6 +64,29 @@ void UserContentProvider::removePage(Page& page)
     ASSERT(m_pages.contains(page));
 
     m_pages.remove(page);
+}
+
+bool UserContentProvider::hasUserScripts(UserScriptInjectionTime injectionTime) const
+{
+    bool found = false;
+    forEachUserScript([&](DOMWrapperWorld&, const UserScript& script) {
+        if (script.injectionTime() == injectionTime)
+            found = true;
+    });
+    return found;
+}
+
+void UserContentProvider::forEachUserScriptForDocument(const Document&, UserScriptInjectionTime injectionTime, NOESCAPE const Function<void(DOMWrapperWorld&, const UserScript&)>& functor) const
+{
+    forEachUserScript([&](DOMWrapperWorld& world, const UserScript& script) {
+        if (script.injectionTime() == injectionTime)
+            functor(world, script);
+    });
+}
+
+void UserContentProvider::forEachUserStyleSheetForDocument(const Document&, NOESCAPE const Function<void(const UserStyleSheet&)>& functor) const
+{
+    forEachUserStyleSheet(functor);
 }
 
 void UserContentProvider::registerForUserMessageHandlerInvalidation(UserContentProviderInvalidationClient& invalidationClient)

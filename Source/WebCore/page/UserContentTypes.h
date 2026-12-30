@@ -25,9 +25,53 @@
  
 #pragma once
 
+#include <utility>
+#include <wtf/text/WTFString.h>
+
 namespace WebCore {
 
 enum class UserContentInjectedFrames : bool { InjectInAllFrames, InjectInTopFrameOnly };
 enum class UserContentMatchParentFrame : uint8_t { Never, ForAboutBlank, ForOpaqueOrigins };
+
+// The source of a user script or style sheet, which holds one use of the string that Pool shares between
+// equal sources. Copies add a use, moves transfer it and destruction releases it.
+template<typename Pool> class InternedUserContentSource {
+public:
+    InternedUserContentSource() = default;
+    explicit InternedUserContentSource(const String& string)
+        : m_string(Pool::add(string))
+    {
+    }
+
+    InternedUserContentSource(const InternedUserContentSource& other)
+        : InternedUserContentSource(other.m_string)
+    {
+    }
+
+    InternedUserContentSource(InternedUserContentSource&&) = default;
+
+    InternedUserContentSource& operator=(const InternedUserContentSource& other)
+    {
+        return *this = InternedUserContentSource { other };
+    }
+
+    InternedUserContentSource& operator=(InternedUserContentSource&& other)
+    {
+        // Taking the other string first makes self-assignment safe.
+        auto string = std::exchange(other.m_string, { });
+        Pool::remove(std::exchange(m_string, WTF::move(string)));
+        return *this;
+    }
+
+    ~InternedUserContentSource()
+    {
+        Pool::remove(m_string);
+    }
+
+    const String& string() const LIFETIME_BOUND { return m_string; }
+
+private:
+    String m_string;
+};
 
 } // namespace WebCore

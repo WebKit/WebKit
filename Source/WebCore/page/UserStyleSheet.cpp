@@ -61,7 +61,7 @@ NODELETE static HashCountedSet<String>& styleStrings()
     return set;
 }
 
-static String internedStyleString(const String& string)
+String UserStyleSheetSourcePool::add(const String& string)
 {
 #if PLATFORM(COCOA)
     if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::EnableUserScriptAndUserStyleInterning))
@@ -79,8 +79,12 @@ static String internedStyleString(const String& string)
     return result.iterator->key;
 }
 
-static void removeStyleString(const String& string)
+void UserStyleSheetSourcePool::remove(const String& string)
 {
+    // Empty sources, including moved-from ones, are never added.
+    if (string.isEmpty())
+        return;
+
 #if PLATFORM(COCOA)
     if (!linkedOnOrAfterSDKWithBehavior(SDKAlignedBehavior::EnableUserScriptAndUserStyleInterning))
         return;
@@ -90,7 +94,7 @@ static void removeStyleString(const String& string)
 }
 
 UserStyleSheet::UserStyleSheet(const String& source, const URL& url, Vector<String>&& allowlist, Vector<String>&& blocklist, UserContentInjectedFrames injectedFrames, UserContentMatchParentFrame matchParentFrame, UserStyleLevel level, std::optional<PageIdentifier> pageID, bool persistsAcrossDocuments)
-    : m_source(internedStyleString(source))
+    : m_source(source)
     , m_url(url.isEmpty() ? generateUserStyleUniqueURL() : url)
     , m_allowlist(WTF::move(allowlist))
     , m_blocklist(WTF::move(blocklist))
@@ -102,9 +106,11 @@ UserStyleSheet::UserStyleSheet(const String& source, const URL& url, Vector<Stri
 {
 }
 
-UserStyleSheet::~UserStyleSheet()
+bool UserStyleSheet::matchesURL(const URL& url) const
 {
-    removeStyleString(m_source);
+    if (!m_parsedPatterns)
+        m_parsedPatterns = ParsedUserContentURLPatterns::create(m_allowlist, m_blocklist);
+    return UserContentURLPattern::matchesPatterns(url, m_parsedPatterns->allowlist(), m_parsedPatterns->blocklist());
 }
 
 } // namespace WebCore

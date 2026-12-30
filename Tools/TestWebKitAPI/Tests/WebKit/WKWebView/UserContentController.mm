@@ -2363,3 +2363,112 @@ TEST(WKUserContentController, ResolvedFontsAccess)
     }];
     TestWebKitAPI::Util::run(&done);
 }
+
+TEST(WKUserContentController, UserContentWithMatchPatterns)
+{
+    RetainPtr schemeHandler = adoptNS([[TestURLSchemeHandler alloc] init]);
+    [schemeHandler setStartURLSchemeTaskHandler:^(WKWebView *, id<WKURLSchemeTask> task) {
+        if ([task.request.URL.path isEqualToString:@"/main"]) {
+            respond(task, "<iframe src='test-content://example.com/'></iframe>"
+                "<iframe src='test-content://sub.www.example.com/'></iframe>"
+                "<iframe src='test-content://other.test/'></iframe>"
+                "<iframe src='test-content://WWW.EXAMPLE.COM/'></iframe>");
+            return;
+        }
+        respond(task, "frame");
+    }];
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"test-content"];
+    RetainPtr controller = [configuration userContentController];
+    RetainPtr messageHandler = adoptNS([[TestScriptMessageHandler alloc] init]);
+    [controller addScriptMessageHandler:messageHandler.get() name:@"report"];
+
+    auto addScript = [&](NSString *source, WKUserScriptInjectionTime injectionTime, NSArray<NSString *> *include, NSArray<NSString *> *exclude) {
+        RetainPtr script = adoptNS([[WKUserScript alloc] _initWithSource:source injectionTime:injectionTime forMainFrameOnly:NO includeMatchPatternStrings:include excludeMatchPatternStrings:exclude associatedURL:nil contentWorld:nil]);
+        [controller addUserScript:script.get()];
+        return script;
+    };
+    auto addNumberedScript = [&](unsigned number, WKUserScriptInjectionTime injectionTime, NSArray<NSString *> *include, NSArray<NSString *> *exclude = @[]) {
+        return addScript([NSString stringWithFormat:@"window.log = (window.log || '') + '%u ';", number], injectionTime, include, exclude);
+    };
+    auto addReportScript = [&] {
+        addScript(@"{ const style = getComputedStyle(document.documentElement);"
+            "window.webkit.messageHandlers.report.postMessage(`${location.href} scripts: ${window.log || ''}sheets: ${['--a', '--b', '--c', '--d'].filter(p => style.getPropertyValue(p)).join(' ')}`); }",
+            WKUserScriptInjectionTimeAtDocumentEnd, @[], @[]);
+    };
+    auto addStyleSheet = [&](NSString *property, NSArray<NSString *> *include) {
+        RetainPtr sheet = adoptNS([[_WKUserStyleSheet alloc] initWithSource:[NSString stringWithFormat:@":root { %@: 1 }", property] forWKWebView:nil forMainFrameOnly:NO includeMatchPatternStrings:include excludeMatchPatternStrings:@[] baseURL:nil level:_WKUserStyleUserLevel contentWorld:nil]);
+        [controller _addUserStyleSheet:sheet.get()];
+        return sheet;
+    };
+
+    addNumberedScript(0, WKUserScriptInjectionTimeAtDocumentStart, @[]);
+    addNumberedScript(1, WKUserScriptInjectionTimeAtDocumentEnd, @[ @"test-content://www.example.com/*" ]);
+    RetainPtr script2 = addNumberedScript(2, WKUserScriptInjectionTimeAtDocumentStart, @[ @"test-content://*.example.com/*" ]);
+    addNumberedScript(3, WKUserScriptInjectionTimeAtDocumentEnd, @[ @"test-content://*.example.com/*" ], @[ @"test-content://sub.www.example.com/*" ]);
+    addNumberedScript(4, WKUserScriptInjectionTimeAtDocumentStart, @[ @"test-content://example.com/*" ]);
+    addNumberedScript(5, WKUserScriptInjectionTimeAtDocumentEnd, @[ @"test-content://other.test/*", @"test-content://example.com/*" ]);
+    addNumberedScript(6, WKUserScriptInjectionTimeAtDocumentStart, @[ @"test-content://*/*" ]);
+    addNumberedScript(7, WKUserScriptInjectionTimeAtDocumentEnd, @[ @"not a pattern" ]);
+    addNumberedScript(8, WKUserScriptInjectionTimeAtDocumentStart, @[ @"test-content://WWW.Example.COM/*" ]);
+    addReportScript();
+
+    RetainPtr sheetA = addStyleSheet(@"--a", @[ @"test-content://*.example.com/*" ]);
+    addStyleSheet(@"--b", @[ @"test-content://other.test/*" ]);
+    addStyleSheet(@"--c", @[]);
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+
+    auto loadAndCollectReports = [&] {
+        [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test-content://www.example.com/main"]]];
+        RetainPtr reports = adoptNS([[NSMutableArray alloc] init]);
+        while ([reports count] < 5) {
+            NSString *report = [messageHandler waitForMessage].body;
+            if ([report hasPrefix:@"test-content:"])
+                [reports addObject:report];
+        }
+        [reports sortUsingSelector:@selector(compare:)];
+        return reports;
+    };
+
+    EXPECT_WK_STREQ("test-content://WWW.EXAMPLE.COM/ scripts: 0 2 6 8 1 3 sheets: --a --c\n"
+        "test-content://example.com/ scripts: 0 2 4 6 3 5 sheets: --a --c\n"
+        "test-content://other.test/ scripts: 0 6 5 sheets: --b --c\n"
+        "test-content://sub.www.example.com/ scripts: 0 2 6 sheets: --a --c\n"
+        "test-content://www.example.com/main scripts: 0 2 6 8 1 3 sheets: --a --c",
+        [loadAndCollectReports() componentsJoinedByString:@"\n"]);
+
+    // The web process must notice removals and additions made after it first matched the content.
+    [controller _removeUserScript:script2.get()];
+    [controller _removeUserStyleSheet:sheetA.get()];
+
+    EXPECT_WK_STREQ("test-content://WWW.EXAMPLE.COM/ scripts: 0 6 8 1 3 sheets: --c\n"
+        "test-content://example.com/ scripts: 0 4 6 3 5 sheets: --c\n"
+        "test-content://other.test/ scripts: 0 6 5 sheets: --b --c\n"
+        "test-content://sub.www.example.com/ scripts: 0 6 sheets: --c\n"
+        "test-content://www.example.com/main scripts: 0 6 8 1 3 sheets: --c",
+        [loadAndCollectReports() componentsJoinedByString:@"\n"]);
+
+    addNumberedScript(9, WKUserScriptInjectionTimeAtDocumentStart, @[ @"test-content://other.test/*" ]);
+    addStyleSheet(@"--d", @[ @"test-content://example.com/*" ]);
+
+    EXPECT_WK_STREQ("test-content://WWW.EXAMPLE.COM/ scripts: 0 6 8 1 3 sheets: --c\n"
+        "test-content://example.com/ scripts: 0 4 6 3 5 sheets: --c --d\n"
+        "test-content://other.test/ scripts: 0 6 9 5 sheets: --b --c\n"
+        "test-content://sub.www.example.com/ scripts: 0 6 sheets: --c\n"
+        "test-content://www.example.com/main scripts: 0 6 8 1 3 sheets: --c",
+        [loadAndCollectReports() componentsJoinedByString:@"\n"]);
+
+    [controller removeAllUserScripts];
+    [controller _removeAllUserStyleSheets];
+    addNumberedScript(10, WKUserScriptInjectionTimeAtDocumentStart, @[ @"test-content://example.com/*" ]);
+    addReportScript();
+
+    EXPECT_WK_STREQ("test-content://WWW.EXAMPLE.COM/ scripts: sheets: \n"
+        "test-content://example.com/ scripts: 10 sheets: \n"
+        "test-content://other.test/ scripts: sheets: \n"
+        "test-content://sub.www.example.com/ scripts: sheets: \n"
+        "test-content://www.example.com/main scripts: sheets: ",
+        [loadAndCollectReports() componentsJoinedByString:@"\n"]);
+}

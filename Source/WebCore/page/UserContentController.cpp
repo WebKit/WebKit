@@ -49,16 +49,15 @@ UserContentController::~UserContentController() = default;
 
 void UserContentController::forEachUserScript(NOESCAPE const Function<void(DOMWrapperWorld&, const UserScript&)>& functor) const
 {
-    const auto userScripts = WTF::map(m_userScripts, [](const auto& worldAndUserScriptVector) {
-        return std::pair { Ref { worldAndUserScriptVector.key }, WTF::map(*worldAndUserScriptVector.value, [](const auto& userScript) {
-            return makeUniqueRef<UserScript>(*userScript);
-        }) };
-    });
-
-    for (const auto& [world, userScriptVector] : userScripts) {
-        for (auto& userScript : borrow(userScriptVector).get())
-            functor(world, userScript.get());
+    // Running a script can change the content, so iterate over a copy of the list.
+    Vector<std::pair<Ref<DOMWrapperWorld>, SharedUserScript>> userScripts;
+    for (auto& [world, scriptsInWorld] : borrow(m_userScripts)) {
+        for (auto& userScript : *scriptsInWorld)
+            userScripts.append({ world, userScript });
     }
+
+    for (auto& [world, userScript] : borrow(userScripts))
+        functor(world, protect((*userScript).get()));
 }
 
 void UserContentController::forEachUserStyleSheet(NOESCAPE const Function<void(const UserStyleSheet&)>& functor) const
@@ -78,7 +77,7 @@ void UserContentController::forEachUserMessageHandler(NOESCAPE const Function<vo
 void UserContentController::addUserScript(DOMWrapperWorld& world, std::unique_ptr<UserScript> userScript)
 {
     auto& scriptsInWorld = m_userScripts.ensure(world, [&] { return makeUnique<UserScriptVector>(); }).iterator->value;
-    scriptsInWorld->append(WTF::move(userScript));
+    scriptsInWorld->append(SharedUserScript::create(makeUniqueRefFromNonNullUniquePtr(WTF::move(userScript))));
 }
 
 void UserContentController::removeUserScript(DOMWrapperWorld& world, const URL& url)
@@ -89,7 +88,7 @@ void UserContentController::removeUserScript(DOMWrapperWorld& world, const URL& 
 
     auto scripts = it->value.get();
     for (int i = scripts->size() - 1; i >= 0; --i) {
-        if (scripts->at(i)->url() == url)
+        if (protect((*scripts->at(i)).get())->url() == url)
             scripts->removeAt(i);
     }
 
