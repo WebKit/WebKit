@@ -1,0 +1,4 @@
+This test passes if RemoteTexture::Destroy() does not use-after-free a TextureView whose last strong reference is released during TextureView::destroy().
+
+PASS
+

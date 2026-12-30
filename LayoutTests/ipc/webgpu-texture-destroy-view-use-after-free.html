@@ -1,0 +1,256 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true WebGPUEnabled=true ] -->
+<body>
+<p>This test passes if RemoteTexture::Destroy() does not use-after-free a TextureView whose last strong reference is released during TextureView::destroy().</p>
+<pre id="log"></pre>
+<script>
+testRunner?.dumpAsText();
+testRunner?.waitUntilDone();
+
+function log(s)
+{
+    document.getElementById('log').textContent += s + '\n';
+}
+
+async function run()
+{
+    if (!window.IPC)
+        return 'PASS';
+
+    const { CoreIPC, StreamConnection } = await import('./coreipc.js');
+    CoreIPC.default_timeout = 10;
+
+    if (!await navigator.gpu?.requestAdapter())
+        return 'PASS';
+
+    let nextId = (Math.floor(Math.random() * 100000) + 1) * 100000;
+    const freshId = () => ++nextId;
+    const alias = (type, value) => (CoreIPC.typeInfo[type]?.length === 1 && CoreIPC.typeInfo[type][0].name === 'alias') ? { alias: value } : value;
+
+    // CoreIPC.newStreamConnection() hardcodes a 0.1s sync timeout, which can time out during cold
+    // Metal compute pipeline compilation on Debug builds.
+    function createStreamConnection(timeoutSeconds)
+    {
+        const [connection, handle] = IPC.createStreamClientConnection(14, timeoutSeconds);
+        connection.open();
+        return Object.assign(Object.create(StreamConnection.prototype), { connection, handle });
+    }
+
+    const renderingBackend = freshId();
+    const renderingBackendStream = createStreamConnection(10);
+    CoreIPC.GPU.GPUConnectionToWebProcess.CreateRenderingBackend(0, {
+        renderingBackendIdentifier: renderingBackend,
+        connectionHandle: renderingBackendStream,
+    });
+    if (IPC.messages.RemoteRenderingBackendProxy_DidInitialize) {
+        const didInitialize = renderingBackendStream.connection.waitForMessage(renderingBackend, IPC.messages.RemoteRenderingBackendProxy_DidInitialize.name, 5);
+        if (!didInitialize)
+            return 'FAIL: no RemoteRenderingBackendProxy::DidInitialize';
+        renderingBackendStream.connection.setSemaphores(didInitialize[0].value, didInitialize[1].value);
+    }
+
+    const gpu = freshId();
+    const gpuStream = createStreamConnection(10);
+    CoreIPC.GPU.GPUConnectionToWebProcess.CreateGPU(0, {
+        identifier: gpu,
+        renderingBackendIdentifier: renderingBackend,
+        serverConnection: gpuStream,
+    });
+    const wasCreated = gpuStream.connection.waitForMessage(gpu, IPC.messages.RemoteGPUProxy_WasCreated.name, 5);
+    if (!wasCreated?.[0]?.value)
+        return 'FAIL: no RemoteGPUProxy::WasCreated';
+    if (wasCreated.length >= 3)
+        gpuStream.connection.setSemaphores(wasCreated[1].value, wasCreated[2].value);
+    const remoteGPU = gpuStream.newInterface('RemoteGPU', gpu);
+
+    function checkValid(identifier)
+    {
+        let reply = null;
+        remoteGPU.IsValid({ identifier }, (r) => { reply = r; });
+        return reply;
+    }
+
+    const adapter = freshId();
+    let gotAdapter = false;
+    remoteGPU.RequestAdapter({
+        options: alias('WebKit::WebGPU::RequestAdapterOptions', { powerPreference: {}, forceFallbackAdapter: false, xrCompatible: false }),
+        identifier: adapter,
+    }, () => { gotAdapter = true; });
+    if (!gotAdapter)
+        return 'PASS';
+
+    const device = freshId();
+    let gotDevice = false;
+    gpuStream.newInterface('RemoteAdapter', adapter).RequestDevice({
+        deviceDescriptor: { label: '', requiredFeatures: [], requiredLimits: {} },
+        identifier: device,
+        queueIdentifier: freshId(),
+    }, () => { gotDevice = true; });
+    if (!gotDevice)
+        return 'PASS';
+    const remoteDevice = gpuStream.newInterface('RemoteDevice', device);
+
+    const texture = freshId();
+    remoteDevice.CreateTexture({
+        descriptor: {
+            label: '',
+            size: alias('WebKit::WebGPU::Extent3D', { width: 16, height: 16, depthOrArrayLayers: 1 }),
+            mipLevelCount: 1,
+            sampleCount: 1,
+            dimension: 1, // TextureDimension::_2d
+            format: 21, // TextureFormat::Rgba8unorm
+            usage: 4, // TextureUsage::TextureBinding
+            viewFormats: [],
+        },
+        identifier: texture,
+    });
+    const remoteTexture = gpuStream.newInterface('RemoteTexture', texture);
+
+    const textureView = freshId();
+    remoteTexture.CreateView({ descriptor: {}, identifier: textureView });
+
+    const sampler = freshId();
+    remoteDevice.CreateSampler({
+        descriptor: alias('WebKit::WebGPU::SamplerDescriptor', {
+            label: '',
+            addressModeU: 0, addressModeV: 0, addressModeW: 0,
+            magFilter: 0, minFilter: 0, mipmapFilter: 0,
+            lodMinClamp: 0, lodMaxClamp: 32,
+            compare: {},
+            maxAnisotropy: 1,
+        }),
+        identifier: sampler,
+    });
+
+    const bindGroupLayout = freshId();
+    remoteDevice.CreateBindGroupLayout({
+        descriptor: {
+            label: '',
+            entries: [
+                alias('WebKit::WebGPU::BindGroupLayoutEntry', {
+                    binding: 0,
+                    visibility: 4, // ShaderStage::Compute
+                    buffer: {},
+                    sampler: {},
+                    texture: { optionalValue: { sampleType: 0, viewDimension: 1, multisampled: false } },
+                    storageTexture: {},
+                    externalTexture: {},
+                }),
+                alias('WebKit::WebGPU::BindGroupLayoutEntry', {
+                    binding: 1,
+                    visibility: 4, // ShaderStage::Compute
+                    buffer: {},
+                    sampler: { optionalValue: { type: 0 } },
+                    texture: {},
+                    storageTexture: {},
+                    externalTexture: {},
+                }),
+            ],
+        },
+        identifier: bindGroupLayout,
+    });
+
+    const pipelineLayout = freshId();
+    remoteDevice.CreatePipelineLayout({
+        descriptor: {
+            label: '',
+            bindGroupLayouts: [bindGroupLayout],
+            isAutogenerated: false,
+            isAutoImmediateSize: false,
+            immediateSize: 0,
+        },
+        identifier: pipelineLayout,
+    });
+
+    const bindGroup = freshId();
+    remoteDevice.CreateBindGroup({
+        descriptor: {
+            label: '',
+            bindGroupLayout,
+            entries: [
+                {
+                    binding: 0,
+                    resource: { variantType: 'WebKit::WebGPUTextureViewIdentifier', variant: textureView },
+                },
+                {
+                    binding: 1,
+                    resource: { variantType: 'WebKit::WebGPUSamplerIdentifier', variant: sampler },
+                },
+            ],
+        },
+        identifier: bindGroup,
+    });
+
+    const shaderModule = freshId();
+    remoteDevice.CreateShaderModule({
+        descriptor: {
+            label: '',
+            code: `
+                @group(0) @binding(0) var t : texture_2d<f32>;
+                @group(0) @binding(1) var s : sampler;
+                @compute @workgroup_size(1)
+                fn main() {
+                    _ = textureSampleLevel(t, s, vec2<f32>(0.5, 0.5), 0.0);
+                }
+            `,
+            hints: [],
+        },
+        identifier: shaderModule,
+    });
+
+    const computePipeline = freshId();
+    remoteDevice.CreateComputePipeline({
+        descriptor: {
+            label: '',
+            layout: { optionalValue: pipelineLayout },
+            compute: { module: shaderModule, entryPoint: 'main', constants: [] },
+        },
+        identifier: computePipeline,
+    });
+
+    const commandEncoder = freshId();
+    remoteDevice.CreateCommandEncoder({
+        descriptor: { optionalValue: alias('WebKit::WebGPU::CommandEncoderDescriptor', { label: '' }) },
+        identifier: commandEncoder,
+    });
+    const remoteCommandEncoder = gpuStream.newInterface('RemoteCommandEncoder', commandEncoder);
+
+    const computePass = freshId();
+    remoteCommandEncoder.BeginComputePass({ descriptor: {}, identifier: computePass });
+    const remoteComputePass = gpuStream.newInterface('RemoteComputePassEncoder', computePass);
+    remoteComputePass.SetPipeline({ identifier: computePipeline });
+    remoteComputePass.SetBindGroup({ index: 0, identifier: { optionalValue: bindGroup }, dynamicOffsets: {} });
+    remoteComputePass.Dispatch({ workgroupCountX: 1, workgroupCountY: 1, workgroupCountZ: 1 });
+    remoteComputePass.End({});
+
+    // Finish without submitting so CommandBuffer -> CommandEncoder -> BindGroup -> TextureView
+    // is the sole remaining ownership chain after destructing the IPC wrappers below.
+    const commandBuffer = freshId();
+    remoteCommandEncoder.Finish({
+        descriptor: alias('WebKit::WebGPU::CommandBufferDescriptor', { label: '' }),
+        identifier: commandBuffer,
+    });
+
+    const beforeDestroy = checkValid(commandBuffer);
+    if (!beforeDestroy?.exists || !beforeDestroy?.isValid)
+        return `FAIL: expected valid CommandBuffer before Destroy(), got ${JSON.stringify(beforeDestroy)}`;
+
+    remoteComputePass.Destruct({});
+    gpuStream.newInterface('RemoteBindGroup', bindGroup).Destruct({});
+    remoteCommandEncoder.Destruct({});
+    gpuStream.newInterface('RemoteTextureView', textureView).Destruct({});
+
+    remoteTexture.Destroy({});
+
+    // Synchronize on the same stream to verify the GPU process survived Destroy() and that
+    // TextureView::destroy() invalidated the CommandBuffer holding the last reference.
+    const afterDestroy = checkValid(commandBuffer);
+    if (!afterDestroy?.exists || afterDestroy?.isValid)
+        return `FAIL: expected invalidated CommandBuffer after Destroy(), got ${JSON.stringify(afterDestroy)}`;
+
+    return 'PASS';
+}
+
+run().then(log, (error) => log(`FAIL: ${error}`)).then(() => testRunner?.notifyDone());
+</script>
+</body>
+</html>
