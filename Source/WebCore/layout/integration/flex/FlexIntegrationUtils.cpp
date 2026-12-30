@@ -129,6 +129,10 @@ void FlexIntegrationUtils::layoutFlexItemWithMainSize(FlexLayoutItem& flexLayout
         // FIXME: Should it include the scrollbar?
         if (!mainSizeIsUnchanged)
             return true;
+        // An item with an aspect ratio has no cached content height, so its laid-out height, still the one it was stretched
+        // to in the previous layout, stands in for its hypothetical cross size.
+        if (flexItem->shouldComputeLogicalHeightFromAspectRatio() && !flexLayoutState().hasFlexItemCompletedLayout(flexItem) && FlexFormattingUtils { flexBox() }.needToStretchFlexItemLogicalHeight(flexLayoutItem))
+            return true;
         // Have to force another relayout even though the child is sized
         // correctly, because its descendants are not sized correctly yet. Our
         // previous layout of the child was done without an override height set.
