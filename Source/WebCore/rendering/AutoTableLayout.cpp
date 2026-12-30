@@ -44,6 +44,16 @@ AutoTableLayout::AutoTableLayout(RenderTable* table)
 
 AutoTableLayout::~AutoTableLayout() = default;
 
+static Style::PreferredSize::Percentage percentageCappedByMaxWidth(const RenderTableCell& cell, Style::PreferredSize::Percentage percentage)
+{
+    auto& style = cell.style();
+    if (style.logicalWidth().isAuto())
+        return percentage;
+    if (auto percentageMaxWidth = style.logicalMaxWidth().tryPercentage())
+        return { std::min(percentage.value, percentageMaxWidth->value) };
+    return percentage;
+}
+
 bool AutoTableLayout::isColumnCollapsed(unsigned effCol) const
 {
     CheckedPtr colElement = m_table->colElement(m_table->effColToCol(effCol));
@@ -139,8 +149,9 @@ void AutoTableLayout::recalcColumn(unsigned effCol)
                         },
                         [&](WTF::IsAnyOf<Style::PreferredSize::Percentage, Style::PreferredSize::StretchPercentage> auto const& percentageCellLogicalWidth) {
                             m_hasPercent = true;
-                            if (auto percentageColumnLayoutLogicalWidth = columnLayout.logicalWidth.tryPercentage(); Style::withoutStretch(percentageCellLogicalWidth).value > 0 && (!percentageColumnLayoutLogicalWidth || Style::withoutStretch(percentageCellLogicalWidth).value > percentageColumnLayoutLogicalWidth->value))
-                                columnLayout.logicalWidth = Style::withoutStretch(percentageCellLogicalWidth);
+                            auto cellPercentage = percentageCappedByMaxWidth(*cell, Style::withoutStretch(percentageCellLogicalWidth));
+                            if (auto percentageColumnLayoutLogicalWidth = columnLayout.logicalWidth.tryPercentage(); cellPercentage.value > 0 && (!percentageColumnLayoutLogicalWidth || cellPercentage.value > percentageColumnLayoutLogicalWidth->value))
+                                columnLayout.logicalWidth = cellPercentage;
                         },
                         [&](WTF::IsAnyOf<Style::PreferredSize::Calc, Style::PreferredSize::StretchCalc> auto const&) {
                             columnLayout.logicalWidth = CSS::Keyword::Auto { };
@@ -350,6 +361,8 @@ float AutoTableLayout::calcEffectiveLogicalWidth()
         unsigned span = cell->colSpan();
 
         auto [ cellLogicalWidth, cellUsedZoom ] = cell->styleOrColLogicalWidth();
+        if (auto percentageCellLogicalWidth = cellLogicalWidth.tryPercentage())
+            cellLogicalWidth = percentageCappedByMaxWidth(*cell, *percentageCellLogicalWidth);
         if (cellLogicalWidth.isKnownZero())
             cellLogicalWidth = CSS::Keyword::Auto { };
 
