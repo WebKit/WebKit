@@ -326,6 +326,22 @@ def cherry_pick(content):
             result.append(line)
     return '\n'.join(result)
 
+def test_explanation_help(commit_message):
+    """Comment lines describing what to write instead of "No new tests (OOPS!).", if the message still has it."""
+    if not any(TESTS_NO_NEW_RE.match(line.strip()) for line in commit_message.splitlines()):
+        return ''
+    try:
+        from webkitpy.style.checkers.commit_message import TEST_EXPLANATION_FORMATS
+    except ImportError:
+        return ''
+    lines = [
+        'Replace "No new tests (OOPS!)." above. If this change modifies existing tests',
+        'or their expected results, list those tests instead. check-webkit-style',
+        'enforces the following.',
+        '',
+    ] + TEST_EXPLANATION_FORMATS.splitlines()
+    return '\n' + '\n'.join('# {}'.format(line).rstrip() for line in lines) + '\n'
+
 def annotate_deleted_lines(amend_changes, combined_changes):
     annotated_lines = []
     for line in amend_changes:
@@ -435,10 +451,12 @@ def main(file_name=None, source=None, sha=None):
                 capture_output=True,
                 check=True
             ).stdout
-            commit_message_file.write(amended_message(git_log_msg, combined_tests, combined_changes, amend_changes, update_changelog))
+            written_msg = amended_message(git_log_msg, combined_tests, combined_changes, amend_changes, update_changelog)
         else:
             generated_msg, combined_tests, combined_changes, amend_changes = message(source=source, sha=sha)
-            commit_message_file.write(generated_msg)
+            written_msg = generated_msg
+        commit_message_file.write(written_msg)
+        commit_message_file.write(test_explanation_help(written_msg))
 
         commit_message_file.write('''
 # Please populate the above commit message. Lines starting with '#'

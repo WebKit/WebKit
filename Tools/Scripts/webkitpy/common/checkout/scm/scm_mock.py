@@ -39,6 +39,8 @@ class MockSCM(object):
         self._filesystem = filesystem or MockFileSystem()
         self._executive = executive or MockExecutive()
         self._mockChangedFiles = ["MockFile1"]
+        # Commit id -> (message, changed files), for commits_for_style_check() and related methods.
+        self._mock_commits = {}
 
     def add(self, destination_path):
         self.add_list([destination_path])
@@ -78,6 +80,12 @@ class MockSCM(object):
     def changed_files_for_revision(self, revision):
         return ["MockFile1"]
 
+    def changed_files_for_commit(self, commit_id):
+        return self._mock_commits[commit_id][1] if commit_id in self._mock_commits else ["MockFile1"]
+
+    def commits_for_style_check(self, git_commit=None, find_branch=False):
+        return list(self._mock_commits)
+
     def head_svn_revision(self):
         return '1234'
 
@@ -115,6 +123,8 @@ class MockSCM(object):
         return None
 
     def commit_message_for_local_commit(self, commit_id):
+        if commit_id in self._mock_commits:
+            return CommitMessage(self._mock_commits[commit_id][0].splitlines())
         if commit_id == "Commitish1":
             return CommitMessage("CommitMessage1\n" \
                 "https://bugs.example.org/show_bug.cgi?id=50000\n")

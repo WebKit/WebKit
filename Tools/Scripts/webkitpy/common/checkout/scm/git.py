@@ -198,6 +198,20 @@ class Git(SCM):
         # Strip blank lines which could appear at the top on older versions of git.
         return changed_files.lstrip().splitlines()
 
+    def changed_files_for_commit(self, commit_id):
+        return self._changes_files_for_commit(commit_id)
+
+    def commits_for_style_check(self, git_commit=None, find_branch=False):
+        """Return the ids of the non-merge commits whose changes check-webkit-style is checking, oldest first.
+
+        This is empty when only working-directory changes are being checked.
+        """
+        merge_base = self.merge_base(git_commit, find_branch=find_branch)
+        if not merge_base:
+            return []
+        revision_range = merge_base if '..' in merge_base else '{}..HEAD'.format(merge_base)
+        return list(reversed(self._run_git(['rev-list', '--no-merges', revision_range]).split()))
+
     def changed_files_for_revision(self, revision):
         commit_id = self.git_commit_from_string(revision)
         return self._changes_files_for_commit(commit_id)
