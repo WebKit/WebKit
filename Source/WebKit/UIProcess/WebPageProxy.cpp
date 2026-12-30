@@ -6997,6 +6997,17 @@ static bool navigatesToAnotherDocument(const WebFrameProxy* mainFrame, const API
     return !isFragmentOnlyNavigation(*mainFrame, navigation.currentRequest(), navigationType);
 }
 
+// A main frame navigation continued in another process loads its target item, see ProvisionalPageProxy::goToBackForwardItem().
+// The web process reports the request, so it may not be the item's URL. Link decoration filtering can change the query.
+static bool targetItemMatchesCurrentRequest(const API::Navigation& navigation)
+{
+    RefPtr item = navigation.targetItem();
+    if (!item || navigation.currentRequestIsRedirect())
+        return true;
+    Ref frameItem = navigation.targetFrameItem() ? *navigation.targetFrameItem() : item->mainFrameItem();
+    return URL { frameItem->url().impl() }.viewWithoutQueryOrFragmentIdentifier() == navigation.currentRequest().url().viewWithoutQueryOrFragmentIdentifier();
+}
+
 void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& processInitiatingNavigation, PolicyAction policyAction, API::Navigation& navigation, Ref<API::NavigationAction>&& navigationAction, ProcessSwapRequestedByClient processSwapRequestedByClient, WebFrameProxy& frame, const FrameInfoData& frameInfo, WasNavigationIntercepted wasNavigationIntercepted, std::optional<PolicyDecisionConsoleMessage>&& message, CompletionHandler<void(PolicyDecision&&)>&& completionHandler)
 {
     WEBPAGEPROXY_RELEASE_LOG(Loading, "receivedNavigationActionPolicyDecision: frameID=%" PRIu64 ", isMainFrame=%d, navigationID=%" PRIu64 ", policyAction=%" PUBLIC_LOG_STRING, frame.frameID().toUInt64(), frame.isMainFrame(), navigation.navigationID().object().toUInt64(), toString(policyAction));
@@ -7245,6 +7256,11 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
 
         const bool navigationChangesFrameProcess = processNavigatingTo->coreProcessIdentifier() != processNavigatingFrom->coreProcessIdentifier();
         const bool loadContinuingInNonInitiatingProcess = processInitiatingNavigation->coreProcessIdentifier() != processNavigatingTo->coreProcessIdentifier();
+        if (navigationChangesFrameProcess && frame->isMainFrame() && !targetItemMatchesCurrentRequest(navigation)) {
+            WEBPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "decidePolicyForNavigationAction: ignoring navigation because another process would load a URL other than the request's");
+            receivedPolicyDecision(processInitiatingNavigation, PolicyAction::Ignore, navigation.ptr(), std::nullopt, WTF::move(navigationAction), WillContinueLoadInNewProcess::No, std::nullopt, WTF::move(message), WTF::move(completionHandler));
+            return;
+        }
         if (navigationChangesFrameProcess) {
             policyAction = PolicyAction::LoadWillContinueInAnotherProcess;
             WEBPAGEPROXY_RELEASE_LOG(ProcessSwapping, "decidePolicyForNavigationAction, swapping process %i with process %i for navigation, reason=%" PUBLIC_LOG_STRING, legacyMainFrameProcessID(), processNavigatingTo->processID(), reason);
@@ -14040,6 +14056,11 @@ RefPtr<WebProcessProxy> WebPageProxy::processLoadingNavigation(const API::Naviga
 
 void WebPageProxy::performProcessSwapForNavigationResponse(API::Navigation& navigation, Ref<BrowsingContextGroup>&& browsingContextGroupForSwap, Ref<WebProcessProxy>&& processForNavigation, WebCore::ProcessIdentifier loadingWebProcess, NetworkResourceLoadIdentifier existingNetworkResourceLoadIdentifierToResume, MonotonicTime originalNavigationStartTime, CompletionHandler<void(NavigationResponseProcessSwapResult&&)>&& completionHandler)
 {
+    if (!targetItemMatchesCurrentRequest(navigation)) {
+        WEBPAGEPROXY_RELEASE_LOG_ERROR(ProcessSwapping, "performProcessSwapForNavigationResponse: cancelling load because another process would load a URL other than the request's");
+        return completionHandler(NavigationResponseWithoutProcessSwap::CancelLoad);
+    }
+
     auto preventProcessShutdown = processForNavigation->shutdownPreventingScope();
 
     auto site = Site { navigation.currentRequest().url() };

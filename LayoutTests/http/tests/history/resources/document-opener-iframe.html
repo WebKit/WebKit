@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<script>
+if (window.parent === window) {
+    document.write("FAIL: The page was not restored from the back/forward cache.");
+    if (window.testRunner)
+        testRunner.notifyDone();
+} else {
+    function openParentWhenLoaded()
+    {
+        if (parent.document.readyState != "complete") {
+            setTimeout(openParentWhenLoaded, 10);
+            return;
+        }
+        parent.openFromIframe();
+    }
+    setTimeout(openParentWhenLoaded, 0);
+}
+</script>

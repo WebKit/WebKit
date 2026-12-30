@@ -1,0 +1,2 @@
+URL after document.open(): /history/resources/document-opener-iframe.html
+Restored from the back/forward cache, URL: /history/resources/document-opener-iframe.html
