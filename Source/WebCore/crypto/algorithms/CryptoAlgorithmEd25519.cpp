@@ -106,8 +106,8 @@ void CryptoAlgorithmEd25519::sign(const CryptoAlgorithmParameters&, Ref<CryptoKe
         return;
     }
     dispatchOperationInWorkQueue(workQueue, context, WTF::move(callback), WTF::move(exceptionCallback),
-        [key = WTF::move(key), data = WTF::move(data)] {
-            return platformSign(downcast<CryptoKeyOKP>(key.get()), data);
+        [key = downcast<CryptoKeyOKP>(key).isolatedCopy(), data = WTF::move(data)] {
+            return platformSign(key, data);
     });
 }
 
@@ -118,8 +118,8 @@ void CryptoAlgorithmEd25519::doVerify(const CryptoAlgorithmParameters&, Ref<Cryp
         return;
     }
     dispatchOperationInWorkQueue(workQueue, context, WTF::move(callback), WTF::move(exceptionCallback),
-        [key = WTF::move(key), signature = WTF::move(signature), data = WTF::move(data)] {
-            return platformVerify(downcast<CryptoKeyOKP>(key.get()), signature, data);
+        [key = downcast<CryptoKeyOKP>(key).isolatedCopy(), signature = WTF::move(signature), data = WTF::move(data)] {
+            return platformVerify(key, signature, data);
         });
 }
 

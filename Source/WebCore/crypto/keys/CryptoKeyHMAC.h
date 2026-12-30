@@ -51,6 +51,7 @@ public:
     CryptoKeyClass keyClass() const final { return CryptoKeyClass::HMAC; }
 
     const Vector<uint8_t>& key() const LIFETIME_BOUND { return m_key; }
+    Ref<CryptoKeyHMAC> isolatedCopy() const { return create(m_key, m_hash, extractable(), usagesBitmap()); }
     JsonWebKey exportJwk() const;
 
     CryptoAlgorithmIdentifier hashAlgorithmIdentifier() const { return m_hash; }

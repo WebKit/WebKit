@@ -79,8 +79,8 @@ void CryptoAlgorithmAESCTR::encrypt(const CryptoAlgorithmParameters& parameters,
     }
 
     dispatchOperationInWorkQueue(workQueue, context, WTF::move(callback), WTF::move(exceptionCallback),
-        [parameters = crossThreadCopy(aesParameters), key = WTF::move(key), plainText = WTF::move(plainText)] {
-            return platformEncrypt(parameters, downcast<CryptoKeyAES>(key.get()), plainText);
+        [parameters = crossThreadCopy(aesParameters), key = downcast<CryptoKeyAES>(key).isolatedCopy(), plainText = WTF::move(plainText)] {
+            return platformEncrypt(parameters, key, plainText);
         });
 }
 
@@ -93,8 +93,8 @@ void CryptoAlgorithmAESCTR::decrypt(const CryptoAlgorithmParameters& parameters,
     }
 
     dispatchOperationInWorkQueue(workQueue, context, WTF::move(callback), WTF::move(exceptionCallback),
-        [parameters = crossThreadCopy(aesParameters), key = WTF::move(key), cipherText = WTF::move(cipherText)] {
-            return platformDecrypt(parameters, downcast<CryptoKeyAES>(key.get()), cipherText);
+        [parameters = crossThreadCopy(aesParameters), key = downcast<CryptoKeyAES>(key).isolatedCopy(), cipherText = WTF::move(cipherText)] {
+            return platformDecrypt(parameters, key, cipherText);
         });
 }
 

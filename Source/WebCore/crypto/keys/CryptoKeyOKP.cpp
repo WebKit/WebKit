@@ -60,6 +60,11 @@ CryptoKeyOKP::CryptoKeyOKP(CryptoAlgorithmIdentifier identifier, NamedCurve curv
 {
 }
 
+Ref<CryptoKeyOKP> CryptoKeyOKP::isolatedCopy() const
+{
+    return adoptRef(*new CryptoKeyOKP(algorithmIdentifier(), m_curve, type(), KeyMaterial { m_data }, extractable(), usagesBitmap()));
+}
+
 ExceptionOr<CryptoKeyPair> CryptoKeyOKP::generatePair(CryptoAlgorithmIdentifier identifier, NamedCurve namedCurve, bool extractable, CryptoKeyUsageBitmap usages)
 {
     if (!supportsNamedCurve())
