@@ -199,6 +199,11 @@ TextStream& operator<<(TextStream& ts, const StickyPositionViewportConstraints& 
     ts.dumpProperty("containing-block-rect"_s, constraints.containingBlockRect());
     ts.dumpProperty("constraining-rect-at-last-layout"_s, constraints.constrainingRectAtLastLayout());
 
+    if (auto& nodes = constraints.perAxisScrollingNodes()) {
+        ts.dumpProperty("horizontal-scrolling-node"_s, nodes->horizontal);
+        ts.dumpProperty("vertical-scrolling-node"_s, nodes->vertical);
+    }
+
     return ts;
 }
 

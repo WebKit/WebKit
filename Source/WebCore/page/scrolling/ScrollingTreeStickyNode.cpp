@@ -61,6 +61,20 @@ bool ScrollingTreeStickyNode::commitStateBeforeChildren(const ScrollingStateNode
     if (stickyStateNode->hasChangedProperty(ScrollingStateNode::Property::ViewportConstraints))
         m_constraints = stickyStateNode->viewportConstraints();
 
+    // Scrolling a node only updates its descendants and related nodes (notifyRelatedNodesAfterScrollPositionChange()),
+    // so register this node with the scroll containers of both axes, which need not be ancestors. This matters for
+    // delegated scrolling; threaded scrolling updates all layer positions on display refresh.
+    if (auto& perAxisScrollingNodes = m_constraints.perAxisScrollingNodes()) {
+        RefPtr scrollingTree = this->scrollingTree();
+        for (auto& scrollingNodeID : { perAxisScrollingNodes->horizontal, perAxisScrollingNodes->vertical }) {
+            if (!scrollingNodeID)
+                continue;
+            scrollingTree->overflowRelatedNodes().ensure(*scrollingNodeID, [] {
+                return Vector<ScrollingNodeID>();
+            }).iterator->value.appendIfNotContains(this->scrollingNodeID());
+        }
+    }
+
     return true;
 }
 
@@ -85,6 +99,31 @@ FloatPoint ScrollingTreeStickyNode::computeClippingLayerPosition() const
 
 std::optional<FloatRect> ScrollingTreeStickyNode::findConstrainingRect() const
 {
+    auto& perAxisScrollingNodes = m_constraints.perAxisScrollingNodes();
+    if (!perAxisScrollingNodes)
+        return findConstrainingRect(std::nullopt);
+
+    // The sticky box sticks to different scroll containers in each axis. Take each axis of the constraining rect
+    // from the scrolling node of its scroll container. An axis whose scroll container has no scrolling node only
+    // changes on the main thread, so it keeps its value from the last layout.
+    auto constrainingRectForAxis = [&](const std::optional<ScrollingNodeID>& scrollingNodeID) -> std::optional<FloatRect> {
+        if (!scrollingNodeID)
+            return m_constraints.constrainingRectAtLastLayout();
+        return findConstrainingRect(scrollingNodeID);
+    };
+
+    auto horizontalRect = constrainingRectForAxis(perAxisScrollingNodes->horizontal);
+    auto verticalRect = constrainingRectForAxis(perAxisScrollingNodes->vertical);
+    if (!horizontalRect || !verticalRect)
+        return std::nullopt;
+
+    return FloatRect { horizontalRect->x(), verticalRect->y(), horizontalRect->width(), verticalRect->height() };
+}
+
+// Computes the constraining rect from the scrolling node with the given ID, or from the nearest scrolling ancestor
+// if there is no ID.
+std::optional<FloatRect> ScrollingTreeStickyNode::findConstrainingRect(std::optional<ScrollingNodeID> constrainingNodeID) const
+{
     FloatSize offsetFromStickyAncestors;
     auto computeConstrainingRectForScrollingNode = [&](ScrollingTreeNode& scrollingNode) {
         FloatRect constrainingRect;
@@ -100,6 +139,9 @@ std::optional<FloatRect> ScrollingTreeStickyNode::findConstrainingRect() const
 
     for (RefPtr ancestor = parent(); ancestor; ancestor = ancestor->parent()) {
         if (auto* overflowProxyNode = dynamicDowncast<ScrollingTreeOverflowScrollProxyNode>(*ancestor)) {
+            if (constrainingNodeID && overflowProxyNode->overflowScrollingNodeID() != *constrainingNodeID)
+                continue;
+
             RefPtr overflowNode = scrollingTree()->nodeForID(overflowProxyNode->overflowScrollingNodeID());
             if (!overflowNode)
                 break;
@@ -107,8 +149,12 @@ std::optional<FloatRect> ScrollingTreeStickyNode::findConstrainingRect() const
             return computeConstrainingRectForScrollingNode(*overflowNode);
         }
 
-        if (is<ScrollingTreeScrollingNode>(*ancestor))
+        if (is<ScrollingTreeScrollingNode>(*ancestor) && (!constrainingNodeID || ancestor->scrollingNodeID() == *constrainingNodeID))
             return computeConstrainingRectForScrollingNode(*ancestor);
+
+        // Sticky ancestors in other frames don't move this node relative to its scroll containers.
+        if (is<ScrollingTreeFrameScrollingNode>(*ancestor))
+            break;
 
         if (auto* stickyNode = dynamicDowncast<ScrollingTreeStickyNode>(*ancestor))
             offsetFromStickyAncestors += stickyNode->scrollDeltaSinceLastCommit();
@@ -118,6 +164,15 @@ std::optional<FloatRect> ScrollingTreeStickyNode::findConstrainingRect() const
             return std::nullopt;
         }
     }
+
+    // The scrolling node for one axis may not be an ancestor, such as when this sticky box's layer isn't a
+    // paint order descendant of its scroll container.
+    if (constrainingNodeID) {
+        if (RefPtr constrainingNode = scrollingTree()->nodeForID(*constrainingNodeID); is<ScrollingTreeScrollingNode>(constrainingNode))
+            return computeConstrainingRectForScrollingNode(*constrainingNode);
+        return std::nullopt;
+    }
+
     ASSERT_NOT_REACHED();
     return std::nullopt;
 }

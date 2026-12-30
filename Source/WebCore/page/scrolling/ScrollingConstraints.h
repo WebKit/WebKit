@@ -27,6 +27,7 @@
 
 #include <WebCore/FloatRect.h>
 #include <WebCore/ScrollTypes.h>
+#include <WebCore/ScrollingNodeID.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace WebCore {
@@ -125,6 +126,15 @@ private:
 
 class StickyPositionViewportConstraints : public ViewportConstraints {
 public:
+    // The scrolling nodes of the nearest scroll containers in each axis, when they differ (see copyVerticalConstraintsFrom()).
+    // An axis has no node when its scroll container only scrolls on the main thread.
+    struct PerAxisScrollingNodes {
+        std::optional<ScrollingNodeID> horizontal;
+        std::optional<ScrollingNodeID> vertical;
+
+        friend bool operator==(const PerAxisScrollingNodes&, const PerAxisScrollingNodes&) = default;
+    };
+
     StickyPositionViewportConstraints()
         : m_leftOffset(0)
         , m_rightOffset(0)
@@ -132,7 +142,7 @@ public:
         , m_bottomOffset(0)
     { }
 
-    StickyPositionViewportConstraints(FloatSize&& alignmentOffset, AnchorEdges&& anchorEdges, float leftOffset, float rightOffset, float topOffset, float bottomOffset, FloatRect&& constrainingRectAtLastLayout, FloatRect&& containingBlockRect, FloatRect&& stickyBoxRect, FloatSize&& stickyOffsetAtLastLayout, FloatSize&& anchorLayerOffsetAtLastLayout, FloatRect&& viewportRectAtLastLayout, FloatPoint&& layerPositionAtLastLayout)
+    StickyPositionViewportConstraints(FloatSize&& alignmentOffset, AnchorEdges&& anchorEdges, float leftOffset, float rightOffset, float topOffset, float bottomOffset, FloatRect&& constrainingRectAtLastLayout, FloatRect&& containingBlockRect, FloatRect&& stickyBoxRect, FloatSize&& stickyOffsetAtLastLayout, FloatSize&& anchorLayerOffsetAtLastLayout, FloatRect&& viewportRectAtLastLayout, FloatPoint&& layerPositionAtLastLayout, std::optional<PerAxisScrollingNodes>&& perAxisScrollingNodes)
         : ViewportConstraints { WTF::move(alignmentOffset), WTF::move(anchorEdges), WTF::move(viewportRectAtLastLayout), WTF::move(layerPositionAtLastLayout) }
         , m_leftOffset(leftOffset)
         , m_rightOffset(rightOffset)
@@ -143,6 +153,7 @@ public:
         , m_stickyBoxRect(WTF::move(stickyBoxRect))
         , m_stickyOffsetAtLastLayout(WTF::move(stickyOffsetAtLastLayout))
         , m_anchorLayerOffsetAtLastLayout(WTF::move(anchorLayerOffsetAtLastLayout))
+        , m_perAxisScrollingNodes(WTF::move(perAxisScrollingNodes))
     { }
 
     NODELETE FloatSize computeStickyOffset(const FloatRect& constrainingRect) const;
@@ -189,6 +200,11 @@ public:
     // This replaces the vertical parts with those of constraints computed for the vertical scroll container.
     void copyVerticalConstraintsFrom(const StickyPositionViewportConstraints&);
 
+    // Set by the scrolling coordinator when the nearest scroll containers in the two axes differ. Otherwise,
+    // the scrolling tree uses the nearest scrolling ancestor for both axes.
+    const std::optional<PerAxisScrollingNodes>& perAxisScrollingNodes() const LIFETIME_BOUND { return m_perAxisScrollingNodes; }
+    void setPerAxisScrollingNodes(std::optional<PerAxisScrollingNodes> nodes) { m_perAxisScrollingNodes = WTF::move(nodes); }
+
     friend bool operator==(const StickyPositionViewportConstraints&, const StickyPositionViewportConstraints&) = default;
 
 private:
@@ -203,6 +219,7 @@ private:
     FloatRect m_stickyBoxRect;
     FloatSize m_stickyOffsetAtLastLayout;
     FloatSize m_anchorLayerOffsetAtLastLayout;
+    std::optional<PerAxisScrollingNodes> m_perAxisScrollingNodes;
 };
 
 
