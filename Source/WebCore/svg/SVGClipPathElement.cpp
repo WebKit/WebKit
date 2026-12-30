@@ -119,15 +119,18 @@ RefPtr<SVGGraphicsElement> SVGClipPathElement::shouldApplyPathClipping() const
     if (renderer() && renderer()->hasClipPath())
         return nullptr;
 
-    auto rendererRequiresMaskClipping = [](auto& renderer) -> bool {
+    enum class ChildClipping : uint8_t { Ignore, Path, Mask };
+    auto childClipping = [](const RenderElement& renderer) {
         // Only shapes or paths are supported for direct clipping. We need to fall back to masking for texts.
         if (is<RenderSVGText>(renderer))
-            return true;
+            return ChildClipping::Mask;
         auto& style = renderer.style();
         if (style.display() == Style::DisplayType::None || renderer.usedStyle().visibility() != UsedVisibility::Visible)
-            return false;
+            return ChildClipping::Ignore;
         // Current shape in clip-path gets clipped too. Fall back to masking.
-        return renderer.hasClipPath();
+        if (renderer.hasClipPath())
+            return ChildClipping::Mask;
+        return ChildClipping::Path;
     };
 
     RefPtr<SVGGraphicsElement> useGraphicsElement;
@@ -146,17 +149,18 @@ RefPtr<SVGGraphicsElement> SVGClipPathElement::shouldApplyPathClipping() const
             continue;
 
         // For <use> elements, check visibility of the target element and skip if no visible target.
+        CheckedPtr<RenderElement> clipChildRenderer = renderer;
         if (RefPtr useElement = dynamicDowncast<SVGUseElement>(*graphicsElement)) {
-            CheckedPtr clipChildRenderer = useElement->rendererClipChild();
+            clipChildRenderer = useElement->rendererClipChild();
             if (!clipChildRenderer)
                 continue;
-            if (rendererRequiresMaskClipping(*clipChildRenderer))
-                return nullptr;
-        } else {
-            // For non-<use> elements, check normally.
-            if (rendererRequiresMaskClipping(*renderer))
-                return nullptr;
         }
+
+        auto clipping = childClipping(*clipChildRenderer);
+        if (clipping == ChildClipping::Mask)
+            return nullptr;
+        if (clipping == ChildClipping::Ignore)
+            continue;
 
         // Fallback to masking, if there is more than one clipping path.
         if (useGraphicsElement)
