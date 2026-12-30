@@ -1280,14 +1280,16 @@ LayoutUnit RenderReplaced::computeReplacedLogicalHeightUsingGeneric(const SizeTy
             && container->style().insetsAffectPageLayout()
             && !(container->style().top().isAuto() || container->style().bottom().isAuto())) {
             CheckedRef block = downcast<RenderBlock>(*container);
-            auto computedValues = block->computeLogicalHeight(block->logicalHeight(), 0);
-            LayoutUnit borderPaddingAdjustment = isOutOfFlowPositioned() ? block->borderLogicalHeight() : block->borderAndPaddingLogicalHeight();
-            LayoutUnit newContentHeight = computedValues.extent - block->scrollbarLogicalHeight() - borderPaddingAdjustment;
+            if (auto blockContentLogicalHeight = block->computeOutOfFlowPositionedContentLogicalHeight({ })) {
+                auto newContentHeight = *blockContentLogicalHeight - block->scrollbarLogicalHeight();
+                if (isOutOfFlowPositioned())
+                    newContentHeight += block->paddingLogicalHeight();
 
-            if constexpr (Style::IsPercentage<std::decay_t<decltype(percentageOrCalcLogicalHeight)>>)
-                return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, newContentHeight), containingBlockLogicalWidth);
-            else
-                return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, newContentHeight, style().usedZoomForLength()), containingBlockLogicalWidth);
+                if constexpr (Style::IsPercentage<std::decay_t<decltype(percentageOrCalcLogicalHeight)>>)
+                    return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, newContentHeight), containingBlockLogicalWidth);
+                else
+                    return adjustContentBoxLogicalHeightForBoxSizing(logicalHeight, Style::evaluate<LayoutUnit>(percentageOrCalcLogicalHeight, newContentHeight, style().usedZoomForLength()), containingBlockLogicalWidth);
+            }
         }
 
         LayoutUnit availableHeight;

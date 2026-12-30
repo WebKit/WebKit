@@ -2546,10 +2546,10 @@ std::optional<LayoutUnit> RenderBlock::availableLogicalHeightForPercentageComput
             );
         }
 
-        if (isOutOfFlowPositioned() && (style->logicalHeight().isSpecified() || hasFullyConstrainedLogicalHeight())) {
-            // Don't allow this to affect the block' size() member variable, since this
-            // can get called while the block is still laying out its kids.
-            return std::max(0_lu, computeLogicalHeight(logicalHeight(), 0_lu).extent - borderAndPaddingLogicalHeight() - scrollbarLogicalHeight());
+        if (isOutOfFlowPositioned()) {
+            if (auto contentLogicalHeight = computeOutOfFlowPositionedContentLogicalHeight({ }))
+                return std::max(0_lu, *contentLogicalHeight - scrollbarLogicalHeight());
+            return { };
         }
 
         // `stretch` resolves to the containing block's available size (a definite
