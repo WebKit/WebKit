@@ -820,8 +820,25 @@ static void dumpInnerLayer(TextStream& textStream, const String& label, Coordina
 }
 #endif
 
+static void dumpContentsLayer(TextStream& textStream, ASCIILiteral label, const FloatRect& rect)
+{
+    textStream << indent << '(' << label << '\n';
+    {
+        TextStream::IndentScope indentScope(textStream);
+        textStream << indent << "(position "_s << rect.x() << ' ' << rect.y() << ")\n"_s;
+        textStream << indent << "(bounds "_s << rect.width() << ' ' << rect.height() << ")\n"_s;
+    }
+    textStream << indent << ")\n"_s;
+}
+
 void GraphicsLayerCoordinated::dumpAdditionalProperties(TextStream& textStream, OptionSet<LayerTreeAsTextOptions> options) const
 {
+    if ((options & LayerTreeAsTextOptions::IncludeContentLayers) && m_contentsBufferProxy) {
+        if (m_contentsClippingRect.hasNonZeroRadii() || !contentsClipShapePath().isEmpty() || !m_contentsClippingRect.rect().contains(m_contentsRect))
+            dumpContentsLayer(textStream, "contents clipping layer"_s, m_contentsClippingRect.rect());
+        dumpContentsLayer(textStream, "contents layer (media)"_s, m_contentsRect);
+    }
+
 #if USE(TEXTURE_MAPPER)
     if (options & LayerTreeAsTextOptions::IncludeContentLayers)
         dumpInnerLayer(textStream, "backdrop layer"_s, m_backdropLayer.get(), options);
