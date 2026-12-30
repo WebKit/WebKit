@@ -31,6 +31,7 @@ import errno
 import unittest
 from unittest import mock
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.common.host_mock import MockHost
 from webkitpy.common.system.systemhost_mock import MockSystemHost
 from webkitpy.layout_tests import run_webkit_tests
@@ -39,6 +40,7 @@ from webkitpy.layout_tests.controllers.layout_test_runner import (
     Sharder,
     TestRunInterruptedException,
     Worker,
+    setup_shard,
 )
 from webkitpy.layout_tests.models import test_expectations, test_failures
 from webkitpy.layout_tests.models.test import Test
@@ -290,6 +292,33 @@ class FakeDriverWithSavedWorldLeaks(object):
 
     def stop(self):
         self.stopped = True
+
+
+class HangDiagnosticsTests(unittest.TestCase):
+    def test_workers_use_the_hang_reporter_of_the_manager(self):
+        class StopHere(Exception):
+            pass
+
+        host = MockHost()
+        port = host.port_factory.get('test')
+        options = run_webkit_tests.parse_args(['--platform', 'test'])[0]
+        options.child_processes = '2'
+        runner = LayoutTestRunner(options, port, FakePrinter(), port.results_directory())
+        reporter = hang_diagnostics.HangReporter('/tmp/layout-test-results')
+        with mock.patch.object(hang_diagnostics, 'reporter', reporter), \
+             mock.patch('webkitpy.layout_tests.controllers.layout_test_runner.TaskPool', side_effect=StopHere) as task_pool:
+            with self.assertRaises(StopHere):
+                runner.run_tests(mock.Mock(), [TestInput(Test('passes/text.html'), 6000)], 2, retrying=False)
+        self.assertIs(hang_diagnostics.capture_workers, task_pool.call_args[1]['on_unresponsive_workers'])
+
+        setup_arguments = task_pool.call_args[1]['setupkwargs']
+        self.assertIs(reporter, setup_arguments['hang_reporter'])
+        with mock.patch.object(hang_diagnostics, 'reporter', None), \
+             mock.patch('webkitpy.layout_tests.controllers.layout_test_runner.TaskPool.Process.name', 'worker/1'), \
+             mock.patch('webkitpy.layout_tests.controllers.layout_test_runner.log_stack_trace_on_signal'), \
+             mock.patch.object(Worker, 'setup'):
+            setup_shard(**setup_arguments)
+            self.assertIs(reporter, hang_diagnostics.reporter)
 
 
 class WorkerTests(unittest.TestCase):

@@ -30,6 +30,7 @@ import time
 
 from webkitcorepy import Version, Timeout
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.common.memoized import memoized
 from webkitpy.common.system.executive import ScriptError
 from webkitpy.common.system.systemhost import SystemHost
@@ -149,7 +150,8 @@ class SimulatedDeviceManager(object):
             return
 
         try:
-            simctl_json = json.loads(host.executive.run_command([SimulatedDeviceManager.xcrun, 'simctl', 'list', '--json'], decode_output=False, return_stderr=False))
+            with hang_diagnostics.watch('simctl list', at=(90, 300)):
+                simctl_json = json.loads(host.executive.run_command([SimulatedDeviceManager.xcrun, 'simctl', 'list', '--json'], decode_output=False, return_stderr=False))
         except (ValueError, ScriptError):
             _log.error('Failed to decode json output')
             return
@@ -317,7 +319,8 @@ class SimulatedDeviceManager(object):
                 break
 
         _log.debug(u"Creating device '{}', of type {}".format(name, device_type))
-        host.executive.run_command([SimulatedDeviceManager.xcrun, 'simctl', 'create', name, device_identifier, runtime.identifier])
+        with hang_diagnostics.watch('simctl create', at=(60, 300)):
+            host.executive.run_command([SimulatedDeviceManager.xcrun, 'simctl', 'create', name, device_identifier, runtime.identifier])
 
         # We just added a device, so our list of _available_devices needs to be re-synced.
         cls.populate_available_devices(host)
@@ -376,14 +379,15 @@ class SimulatedDeviceManager(object):
     @staticmethod
     def _wait_until_device_is_usable(device, deadline):
         _log.debug(u'Waiting until {} is usable'.format(device))
-        state = device.platform_device.is_usable(force_update=True)
-        while not state:
-            if state is None:
-                raise RuntimeError(u'{} will never become healthy'.format(device))
-            if time.time() > deadline:
-                raise RuntimeError(u'Timed out while waiting for {} to become usable'.format(device))
-            time.sleep(1)
+        with hang_diagnostics.watch('Waiting until {} is usable'.format(device.udid), at=(120, 300), udid=device.udid):
             state = device.platform_device.is_usable(force_update=True)
+            while not state:
+                if state is None:
+                    raise RuntimeError(u'{} will never become healthy'.format(device))
+                if time.time() > deadline:
+                    raise RuntimeError(u'Timed out while waiting for {} to become usable'.format(device))
+                time.sleep(1)
+                state = device.platform_device.is_usable(force_update=True)
 
     @staticmethod
     def _configure_launchd_before_booting(device, host):
@@ -417,6 +421,29 @@ class SimulatedDeviceManager(object):
                 _log.warning(u'Could not write {} for {} before booting: {}'.format(name, device.udid, error))
 
     @staticmethod
+    def _continue_slow_boot(device, host, boot_command, error):
+        state = device.platform_device.state(force_update=True)
+        state_name = SimulatedDevice.NAME_FOR_STATE[state]
+        if state in (SimulatedDevice.DeviceState.BOOTING, SimulatedDevice.DeviceState.BOOTED):
+            _log.warning(u"simctl boot of '{}' did not finish in time, but the device is {}, so waiting for it to become usable".format(device.udid, state_name))
+            return
+        if state != SimulatedDevice.DeviceState.SHUT_DOWN:
+            _log.error(u"simctl boot of '{}' did not finish in time and the device is {}".format(device.udid, state_name))
+            raise error
+
+        _log.warning(u"simctl boot of '{}' did not finish in time and the device is still shut down, retrying".format(device.udid))
+        try:
+            with hang_diagnostics.watch('Retried simctl boot of {}'.format(device.udid), at=(45,), udid=device.udid), Timeout(seconds=60, patch=False):
+                host.executive.run_command(boot_command)
+        except (ScriptError, Timeout.Exception) as e:
+            state = device.platform_device.state(force_update=True)
+            state_name = SimulatedDevice.NAME_FOR_STATE[state]
+            if state not in (SimulatedDevice.DeviceState.BOOTING, SimulatedDevice.DeviceState.BOOTED):
+                _log.error(u"Retried simctl boot of '{}' failed and the device is {}: {}".format(device.udid, state_name, e.message_with_output(output_limit=None) if isinstance(e, ScriptError) else e))
+                raise
+            _log.warning(u"Retried simctl boot of '{}' failed, but the device is {}, so waiting for it to become usable".format(device.udid, state_name))
+
+    @staticmethod
     def _boot_device(device, host=None):
         host = host or SystemHost.get_default()
 
@@ -427,12 +454,15 @@ class SimulatedDeviceManager(object):
 
         _log.debug(u"Booting device '{}'".format(device.udid))
         device.platform_device.booted_by_script = True
+        boot_command = [SimulatedDeviceManager.xcrun, 'simctl', 'boot', device.udid]
         try:
-            with Timeout(seconds=30, patch=False):
-                host.executive.run_command([SimulatedDeviceManager.xcrun, 'simctl', 'boot', device.udid])
+            with hang_diagnostics.watch('simctl boot of {}'.format(device.udid), at=(20,), udid=device.udid), Timeout(seconds=30, patch=False):
+                host.executive.run_command(boot_command)
         except (ScriptError, Timeout.Exception) as e:
-            _log.error('Error: ' + e.message_with_output(output_limit=None))
-            raise e
+            if isinstance(e, ScriptError) and e.exit_code != 255:
+                _log.error('Error: ' + e.message_with_output(output_limit=None))
+                raise e
+            SimulatedDeviceManager._continue_slow_boot(device, host, boot_command, e)
         SimulatedDeviceManager.INITIALIZED_DEVICES.append(device)
         # FIXME: Remove this delay once rdar://77234240 is resolved.
         time.sleep(15)
@@ -686,6 +716,8 @@ class SimulatedDevice(object):
         SHUTTING_DOWN = 4
 
     NUM_INSTALL_RETRIES = 5
+    LAUNCH_RETRY_DELAYS = (5, 15)
+    ELIGIBILITY_BOOST_TIMEOUT = 120
     NAME_FOR_STATE = [
         'CREATING',
         'SHUTDOWN',
@@ -761,7 +793,8 @@ class SimulatedDevice(object):
 
         try:
             SimulatedDeviceManager._last_updated_state = time.time()
-            simctl_json = json.loads(self.executive.run_command([SimulatedDeviceManager.xcrun, 'simctl', 'list', '--json'], decode_output=False, return_stderr=False))
+            with hang_diagnostics.watch('simctl list', at=(90, 300), udid=self.udid):
+                simctl_json = json.loads(self.executive.run_command([SimulatedDeviceManager.xcrun, 'simctl', 'list', '--json'], decode_output=False, return_stderr=False))
             state_map = {}
             for devices in simctl_json['devices'].values():
                 for device in devices:
@@ -835,10 +868,11 @@ class SimulatedDevice(object):
 
     def _tear_down(self, timeout=10.0):
         deadline = time.time() + timeout
-        if self.booted_by_script:
-            self._shut_down(deadline - time.time())
-        if self.managed_by_script:
-            self._delete(deadline - time.time())
+        with hang_diagnostics.watch('Tearing down {}'.format(self.udid), at=(90, 300), udid=self.udid):
+            if self.booted_by_script:
+                self._shut_down(deadline - time.time())
+            if self.managed_by_script:
+                self._delete(deadline - time.time())
 
         # One of the INITIALIZED_DEVICES may be None, so we can't just use __eq__
         for device in SimulatedDeviceManager.INITIALIZED_DEVICES:
@@ -850,10 +884,14 @@ class SimulatedDevice(object):
         for i in range(self.NUM_INSTALL_RETRIES):
             # FIXME: remove this workaround when rdar://129789675 has been resolved.
             eligibility_util = os.path.join(os.path.dirname(app_path), "WebKitEligibilityUtil")
-            exit_code = self.executive.run_command(['xcrun', 'simctl', 'spawn', self.udid, eligibility_util], return_exit_code=True)
-            _log.debug(u'WebKitEligibilityUtil returned {}'.format(exit_code))
+            exit_code = self._run_command_with_time_limit(['xcrun', 'simctl', 'spawn', self.udid, eligibility_util], self.ELIGIBILITY_BOOST_TIMEOUT, capture_at=(90,), return_exit_code=True)
+            if exit_code is None:
+                _log.warning(u'WebKitEligibilityUtil did not finish on {} within {}s, installing anyway'.format(self.udid, self.ELIGIBILITY_BOOST_TIMEOUT))
+            else:
+                _log.debug(u'WebKitEligibilityUtil returned {}'.format(exit_code))
 
-            exit_code = self.executive.run_command(['xcrun', 'simctl', 'install', self.udid, app_path], return_exit_code=True)
+            with hang_diagnostics.watch('simctl install on {}'.format(self.udid), at=(120, 300), udid=self.udid):
+                exit_code = self.executive.run_command(['xcrun', 'simctl', 'install', self.udid, app_path], return_exit_code=True)
             if exit_code == 0:
                 return True
 
@@ -866,8 +904,25 @@ class SimulatedDevice(object):
             return False
         return False
 
+    def _run_command_with_time_limit(self, args, seconds, capture_at=(), **kwargs):
+        """Returns what run_command returns, or None if the command did not finish within the given number of seconds."""
+        deadline = time.time() + seconds
+        try:
+            with hang_diagnostics.watch('"{}"'.format(' '.join(args[:5])), at=capture_at, udid=self.udid), Timeout(seconds, patch=False):
+                try:
+                    result = self.executive.run_command(args, **kwargs)
+                except ScriptError:
+                    if Timeout.difference():
+                        raise
+                    return None
+                return result if Timeout.difference() else None
+        except Timeout.Exception:
+            if time.time() < deadline:
+                raise
+            return None
+
     # FIXME: Increase timeout for <rdar://problem/31331576>
-    def launch_app(self, bundle_id, args, env=None, timeout=300):
+    def launch_app(self, bundle_id, args, env=None, timeout=600, attempt_timeout=300, before_retry=None):
         env = env or {}
         SIMCTL_ENV_PREFIX = 'SIMCTL_CHILD_'
         environment_to_use = {SIMCTL_ENV_PREFIX + name: value for name, value in env.items() if not name.startswith(SIMCTL_ENV_PREFIX)}
@@ -878,22 +933,43 @@ class SimulatedDevice(object):
         def _log_debug_error(error):
             _log.debug(error.message_with_output())
 
-        with Timeout(timeout, handler=RuntimeError(u'Timed out waiting for process to open {} on {}'.format(bundle_id, self.udid)), patch=False):
+        timed_out = RuntimeError(u'Timed out waiting for process to open {} on {}'.format(bundle_id, self.udid))
+        with Timeout(timeout, handler=timed_out, patch=False) as budget:
+
+            def remaining_budget():
+                # Entering a Timeout once the budget has expired, before its rounded-up alarm fires, would leave that Timeout registered.
+                remaining = budget.data.alarm_time - time.time()
+                if budget.data.triggered or remaining < 1:
+                    raise timed_out
+                return remaining
+
+            abandoned_attempts = 0
             while True:
-                output = self.executive.run_command(
+                attempt_start = time.time()
+                output = self._run_command_with_time_limit(
                     ['xcrun', 'simctl', 'launch', self.udid, bundle_id] + args,
+                    min(attempt_timeout, remaining_budget()),
+                    capture_at=(90, 240),
                     env=environment_to_use,
                     error_handler=_log_debug_error,
                     return_stderr=False,
                 )
-                match = re.match(r'(?P<bundle>[^:]+): (?P<pid>\d+)\n', output)
-                # FIXME: We shouldn't need to check the PID <rdar://problem/31154075>.
-                if match and self.executive.check_running_pid(int(match.group('pid'))):
-                    break
-                if match:
-                    _log.debug(u'simctl launch reported pid {}, but this process is not running'.format(match.group('pid')))
+                if output is None:
+                    _log.warning(u'simctl launch of {} on {} did not finish after {:.1f}s, terminating it and retrying'.format(bundle_id, self.udid, time.time() - attempt_start))
+                    self._run_command_with_time_limit(['xcrun', 'simctl', 'terminate', self.udid, bundle_id], min(30, remaining_budget()), return_exit_code=True)
+                    time.sleep(self.LAUNCH_RETRY_DELAYS[min(abandoned_attempts, len(self.LAUNCH_RETRY_DELAYS) - 1)])
+                    abandoned_attempts += 1
                 else:
-                    _log.debug('simctl launch did not report a pid')
+                    match = re.match(r'(?P<bundle>[^:]+): (?P<pid>\d+)\n', output)
+                    # FIXME: We shouldn't need to check the PID <rdar://problem/31154075>.
+                    if match and self.executive.check_running_pid(int(match.group('pid'))):
+                        break
+                    if match:
+                        _log.debug(u'simctl launch reported pid {}, but this process is not running'.format(match.group('pid')))
+                    else:
+                        _log.debug('simctl launch did not report a pid')
+                if before_retry:
+                    before_retry()
 
         if match.group('bundle') != bundle_id:
             raise RuntimeError(u'Failed to find process id for {}: {}'.format(bundle_id, output))
@@ -905,7 +981,8 @@ class SimulatedDevice(object):
             return
         _log.debug(u'Running extra environment setup commands.')
         for command in self.environment_extras:
-            self.executive.run_command(command)
+            if self._run_command_with_time_limit(command, self.ELIGIBILITY_BOOST_TIMEOUT, capture_at=(90,)) is None:
+                _log.warning(u'"{}" did not finish within {}s, continuing'.format(' '.join(command), self.ELIGIBILITY_BOOST_TIMEOUT))
 
     def __eq__(self, other):
         return self.udid == other.udid

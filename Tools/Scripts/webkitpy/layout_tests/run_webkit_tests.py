@@ -34,6 +34,7 @@ import os
 import sys
 import traceback
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.common.host import Host
 from webkitpy.common.interrupt_debugging import log_stack_trace_on_signal
 from webkitpy.layout_tests.controllers.manager import Manager
@@ -122,6 +123,8 @@ def main(argv, stdout, stderr):
             print('\n%s raised: %s' % (e.__class__.__name__, str(e)), file=stderr)
             traceback.print_exc(file=stderr)
         return EXCEPTIONAL_EXIT_STATUS
+    finally:
+        hang_diagnostics.watch_exit()
 
 
 def parse_args(args):
@@ -638,6 +641,9 @@ def run(port, options, args, logging_stream):
                 GDBCrashLogStartupHandler()
             except (OSError, ImportError) as e:
                 _log.error(f'Failed to initialize crash log handler: {e}')
+
+        if isinstance(port.host, Host) and port.host.platform.is_mac():
+            hang_diagnostics.configure(port.results_directory())
 
         _set_up_derived_options(port, options)
         manager = Manager(port, options, printer)

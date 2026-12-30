@@ -31,10 +31,11 @@
 import json
 import logging
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from webkitcorepy import StringIO, OutputCapture
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.common.system import path
 from webkitpy.common.system.crashlogs_unittest import make_mock_crash_report_darwin
 from webkitpy.common.system.filesystem_mock import MockFileSystem
@@ -1783,6 +1784,23 @@ class FlavorOptionsTest(unittest.TestCase):
 
 
 class MainTest(unittest.TestCase):
+    def test_hang_diagnostics_are_configured_only_for_a_run_on_macos(self):
+        def configured_directory(host):
+            port = Mock(host=host)
+            port.results_directory.return_value = '/tmp/layout-test-results'
+            options = Mock(enable_core_dumps_nolimit=False)
+            with patch.object(hang_diagnostics, 'reporter', None), patch.object(run_webkit_tests, 'Manager'), \
+                 patch.object(run_webkit_tests, '_set_up_derived_options'), patch('webkitpy.layout_tests.views.printing.Printer'):
+                run_webkit_tests.run(port, options, [], StringIO())
+                return hang_diagnostics.reporter and hang_diagnostics.reporter.directory
+
+        mac, linux = Mock(spec=Host), Mock(spec=Host)
+        mac.platform = Mock(is_mac=lambda: True)
+        linux.platform = Mock(is_mac=lambda: False)
+        self.assertEqual('/tmp/layout-test-results/hang-diagnostics', configured_directory(mac))
+        self.assertIsNone(configured_directory(linux))
+        self.assertIsNone(configured_directory(MockHost()))
+
     def test_exception_handling(self):
         orig_run_fn = run_webkit_tests.run
 
@@ -1803,18 +1821,24 @@ class MainTest(unittest.TestCase):
 
         stdout = StringIO()
         stderr = StringIO()
+        patcher = patch.object(hang_diagnostics, 'watch_exit')
+        watch_exit = patcher.start()
+        self.addCleanup(patcher.stop)
         try:
             run_webkit_tests.run = interrupting_run
             res = run_webkit_tests.main([], stdout, stderr)
             self.assertEqual(res, INTERRUPTED_EXIT_STATUS)
+            self.assertEqual(1, watch_exit.call_count)
 
             run_webkit_tests.run = successful_run
             res = run_webkit_tests.main(['--platform', 'test'], stdout, stderr)
             self.assertEqual(res, -1)
+            self.assertEqual(2, watch_exit.call_count)
 
             run_webkit_tests.run = exception_raising_run
             res = run_webkit_tests.main([], stdout, stderr)
             self.assertEqual(res, run_webkit_tests.EXCEPTIONAL_EXIT_STATUS)
+            self.assertEqual(3, watch_exit.call_count)
         finally:
             run_webkit_tests.run = orig_run_fn
 

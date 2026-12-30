@@ -21,6 +21,7 @@
 # SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 import logging
+import multiprocessing
 import threading
 import time
 import sys
@@ -61,6 +62,11 @@ def wait(seconds):
 
 def exception(value):
     raise RuntimeError(value)
+
+
+def hang_after_event(event):
+    event.set()
+    time.sleep(60)
 
 
 def simple_repeat_task():
@@ -312,6 +318,43 @@ class TaskPoolUnittest(unittest.TestCase):
                         pool.wait()
 
             self.assertEqual(len(captured.stdout.getvalue().splitlines()), 26)
+
+        def test_worker_that_does_not_stop_is_reported_before_it_is_killed(self):
+            reported = []
+
+            def report(workers):
+                reported.extend(worker.is_alive() for worker in workers)
+                raise ValueError('from the callback')
+
+            hung = multiprocessing.Event()
+            with OutputCapture(level=logging.CRITICAL) as captured:
+                with self.assertRaisesRegex(TaskPool.Exception, 'Some workers failed to gracefully shut down'):
+                    with TaskPool(workers=1, force_fork=True, setup=hang_after_event, setupargs=[hung], exit_grace_period=1, on_unresponsive_workers=report):
+                        self.assertTrue(hung.wait(timeout=60))
+            self.assertEqual(reported, [True])
+            self.assertIn('from the callback', captured.webkitcorepy.log.getvalue())
+
+        def test_worker_that_does_not_start_is_reported(self):
+            reported = []
+
+            def report(workers):
+                reported.extend(worker.is_alive() for worker in workers)
+                for worker in workers:
+                    worker.kill()
+
+            with OutputCapture():
+                with self.assertRaises(TaskPool.Exception):
+                    with TaskPool(workers=1, force_fork=True, enter_grace_period=0.01, on_unresponsive_workers=report):
+                        pass
+            self.assertEqual(reported, [True])
+
+        def test_worker_that_fails_is_not_reported_as_unresponsive(self):
+            reported = []
+            with OutputCapture():
+                with self.assertRaisesRegex(RuntimeError, 'Setup failed'):
+                    with TaskPool(workers=1, force_fork=True, setup=exception, setupargs=['Setup failed'], on_unresponsive_workers=reported.append) as pool:
+                        pool.wait()
+            self.assertEqual(reported, [])
 
         def test_repeat_task_with_groups(self):
             """Test that repeat tasks run continuously in groups while regular tasks execute."""

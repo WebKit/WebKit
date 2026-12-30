@@ -490,6 +490,7 @@ class TaskPool(object):
         teardownargs: Sequence[Any] | None = None, teardownkwargs: dict[str, Any] | None = None,
         force_fork: bool = False,
         mutually_exclusive_groups: Iterable[str] | None = None,
+        on_unresponsive_workers: Callable[[list[multiprocessing.Process]], Any] | None = None,
     ) -> None:
         # Ensure tblib is installed before creating child processes
         import tblib  # noqa: F401
@@ -522,6 +523,7 @@ class TaskPool(object):
         self.exit_grace_period = exit_grace_period
         self.block_size = block_size
         self.force_fork = force_fork
+        self._on_unresponsive_workers = on_unresponsive_workers
 
         if not self.force_fork and self._num_workers == 1 and TaskPool.Process.queue:
             raise ValueError('Illegal single-process TaskPool nesting')
@@ -565,13 +567,26 @@ class TaskPool(object):
                 ),
             ))
 
-        with Timeout(seconds=self.enter_grace_period, patch=False, handler=self.Exception('Failed to start all workers')):
-            for worker in self.workers:
-                worker.start()
-            while self._started < len(self.workers):
-                self._receive()(self)
+        try:
+            with Timeout(seconds=self.enter_grace_period, patch=False, handler=self.Exception('Failed to start all workers')):
+                for worker in self.workers:
+                    worker.start()
+                while self._started < len(self.workers):
+                    self._receive()(self)
+        except self.Exception:
+            self._report_unresponsive_workers()
+            raise
 
         return self
+
+    def _report_unresponsive_workers(self) -> None:
+        workers = [worker for worker in self.workers if worker.is_alive()]
+        if not self._on_unresponsive_workers or not workers:
+            return
+        try:
+            self._on_unresponsive_workers(workers)
+        except Exception as error:
+            log.critical('Failed to report unresponsive workers: {}'.format(error))
 
     def do(self, function: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         callback = kwargs.pop('callback', None)
@@ -670,7 +685,9 @@ class TaskPool(object):
                 try:
                     while self._started:
                         self._receive()(self)
-                except Exception:
+                except Exception as error:
+                    if isinstance(error, (self.Exception, Timeout.Exception)):
+                        self._report_unresponsive_workers()
                     if inflight[1]:
                         log.critical('Some workers failed to gracefully shut down, but in-flight exception taking precedence')
                         raise inflight[1].with_traceback(inflight[2])

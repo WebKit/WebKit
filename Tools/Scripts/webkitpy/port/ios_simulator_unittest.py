@@ -24,8 +24,11 @@ from unittest.mock import Mock, patch
 
 from webkitcorepy import Version
 
+import contextlib
 import unittest
+from unittest import mock
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.common.system.systemhost_mock import MockSystemHost
 from webkitpy.port.driver import Driver
 from webkitpy.port.ios_simulator import IOSSimulatorPort
@@ -49,6 +52,24 @@ class IOSSimulatorTest(ios_testcase.IOSTest):
         port = super(IOSSimulatorTest, self).make_port(host=host, port_name=port_name, options=options, os_name=os_name, os_version=os_version, kwargs=kwargs)
         port.set_option('child_processes', 1)
         return port
+
+    def test_listing_runtimes_is_watched(self):
+        events = []
+
+        @contextlib.contextmanager
+        def watch(description, at):
+            events.append(description)
+            yield
+            events.append('end')
+
+        def run_command(args, **kwargs):
+            events.append(args[1:5])
+            return '{"runtimes": []}'
+
+        port = self.make_port()
+        with mock.patch.object(hang_diagnostics, 'watch', watch), mock.patch.object(port.host.executive, 'run_command', run_command):
+            self.assertEqual([], port.get_available_simulators_of_type_from_xcrun())
+        self.assertEqual(['simctl list runtimes', ['simctl', 'list', 'runtimes', 'iOS'], 'end'], events)
 
     def test_setup_environ_for_server(self):
         for leaks in [False, True]:

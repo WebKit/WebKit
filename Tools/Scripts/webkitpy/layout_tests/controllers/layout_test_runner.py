@@ -35,6 +35,7 @@ import time
 from webkitcorepy.string_utils import pluralize
 from webkitcorepy import TaskPool
 
+from webkitpy.common import hang_diagnostics
 from webkitpy.common.iteration_compatibility import iteritems
 from webkitpy.common.interrupt_debugging import log_stack_trace_on_signal
 from webkitpy.layout_tests.controllers import single_test_runner
@@ -51,7 +52,9 @@ _log = logging.getLogger(__name__)
 TestExpectations = test_expectations.TestExpectations
 
 
-def setup_shard(port=None, results_directory=None, devices=None, retrying=False):
+def setup_shard(port=None, results_directory=None, devices=None, retrying=False, hang_reporter=None):
+    hang_diagnostics.reporter = hang_reporter
+
     if devices and getattr(port, 'DEVICE_MANAGER', None):
         port.DEVICE_MANAGER.AVAILABLE_DEVICES = devices.get('available_devices', [])
         port.DEVICE_MANAGER.INITIALIZED_DEVICES = devices.get('initialized_devices', None)
@@ -174,8 +177,10 @@ class LayoutTestRunner(object):
                     devices=devices,
                     results_directory=self._results_directory,
                     retrying=self._retrying,
+                    hang_reporter=hang_diagnostics.reporter,
                 ), teardown=teardown_shard,
                 enter_grace_period=300, exit_grace_period=30,
+                on_unresponsive_workers=hang_diagnostics.capture_workers,
             ) as pool:
                 was_sent = set()
 
