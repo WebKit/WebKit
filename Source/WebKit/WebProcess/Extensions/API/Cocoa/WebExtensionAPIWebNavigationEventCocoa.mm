@@ -32,6 +32,7 @@
 
 #import "MessageSenderInlines.h"
 #import "WebExtensionContextMessages.h"
+#import "WebExtensionControllerProxy.h"
 #import "WebProcess.h"
 #import "_WKWebExtensionWebNavigationURLFilter.h"
 
@@ -69,6 +70,9 @@ void WebExtensionAPIWebNavigationEvent::addListener(WebCore::FrameIdentifier fra
 
     m_frameIdentifier = frameIdentifier;
     m_listeners.append({ listener, parsedFilter });
+
+    if (RefPtr controllerProxy = extensionContext().extensionControllerProxy(); controllerProxy && extensionContext().hasPermission("webNavigation"_s))
+        controllerProxy->setHasWebNavigationListeners(true);
 
     WebProcess::singleton().send(Messages::WebExtensionContext::AddListener(*m_frameIdentifier, m_type, contentWorldType()), extensionContext().identifier());
 }

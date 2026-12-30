@@ -101,6 +101,38 @@ enum class WebExtensionEventListenerType : uint8_t {
     WindowsOnRemoved,
 };
 
+constexpr inline bool isWebNavigationEventListener(WebExtensionEventListenerType type)
+{
+    switch (type) {
+    case WebExtensionEventListenerType::WebNavigationOnBeforeNavigate:
+    case WebExtensionEventListenerType::WebNavigationOnCommitted:
+    case WebExtensionEventListenerType::WebNavigationOnCompleted:
+    case WebExtensionEventListenerType::WebNavigationOnDOMContentLoaded:
+    case WebExtensionEventListenerType::WebNavigationOnErrorOccurred:
+        return true;
+    default:
+        return false;
+    }
+}
+
+constexpr inline bool isWebRequestEventListener(WebExtensionEventListenerType type)
+{
+    switch (type) {
+    case WebExtensionEventListenerType::WebRequestOnAuthRequired:
+    case WebExtensionEventListenerType::WebRequestOnBeforeRedirect:
+    case WebExtensionEventListenerType::WebRequestOnBeforeRequest:
+    case WebExtensionEventListenerType::WebRequestOnBeforeSendHeaders:
+    case WebExtensionEventListenerType::WebRequestOnCompleted:
+    case WebExtensionEventListenerType::WebRequestOnErrorOccurred:
+    case WebExtensionEventListenerType::WebRequestOnHeadersReceived:
+    case WebExtensionEventListenerType::WebRequestOnResponseStarted:
+    case WebExtensionEventListenerType::WebRequestOnSendHeaders:
+        return true;
+    default:
+        return false;
+    }
+}
+
 inline String toAPIString(WebExtensionEventListenerType eventType)
 {
     switch (eventType) {

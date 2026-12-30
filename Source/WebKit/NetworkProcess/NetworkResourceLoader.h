@@ -141,6 +141,9 @@ public:
     WebCore::FrameIdentifier frameID() const { return m_parameters.webFrameID; }
     WebCore::PageIdentifier pageID() const { return m_parameters.webPageID; }
     WebPageProxyIdentifier webPageProxyID() const { return m_parameters.webPageProxyID; }
+#if ENABLE(WK_WEB_EXTENSIONS)
+    void enableWebExtensionResourceLoadMessages() { m_parameters.pageNeedsWebExtensionResourceLoadMessages = true; }
+#endif
     const NetworkResourceLoadParameters& parameters() const LIFETIME_BOUND { return m_parameters; }
     NetworkResourceLoadIdentifier identifier() const { return m_resourceLoadID; }
     const URL& firstResponseURL() const LIFETIME_BOUND { return m_firstResponseURL; }

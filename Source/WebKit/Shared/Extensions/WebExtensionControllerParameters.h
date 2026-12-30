@@ -36,6 +36,8 @@ struct WebExtensionControllerParameters {
     WebExtensionControllerIdentifier identifier;
 
     bool testingMode { false };
+    bool hasWebRequestListeners { false };
+    bool hasWebNavigationListeners { false };
 
     Vector<WebExtensionContextParameters> contextParameters;
 };

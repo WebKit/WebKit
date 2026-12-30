@@ -424,7 +424,7 @@ bool NetworkResourceLoader::shouldSendResourceLoadMessages() const
         return true;
 
 #if ENABLE(WK_WEB_EXTENSIONS)
-    if (m_parameters.pageHasLoadedWebExtensions)
+    if (m_parameters.pageNeedsWebExtensionResourceLoadMessages)
         return true;
 #endif
 
@@ -690,7 +690,7 @@ ResourceLoadInfo NetworkResourceLoader::resourceLoadInfo()
 #if ENABLE(WK_WEB_EXTENSIONS)
 String NetworkResourceLoader::directConnectionIPAddressForWebExtensions(const ResourceResponse& response) const
 {
-    if (!m_parameters.pageHasLoadedWebExtensions || m_serviceWorkerFetchTask || m_privateRelayed == PrivateRelayed::Yes)
+    if (!m_parameters.pageNeedsWebExtensionResourceLoadMessages || m_serviceWorkerFetchTask || m_privateRelayed == PrivateRelayed::Yes)
         return { };
     // A connection can fail before the server sends a response.
     if (!response.isNull() && response.source() != ResourceResponse::Source::Network)
@@ -832,6 +832,10 @@ void NetworkResourceLoader::transferToNewWebProcess(NetworkConnectionToWebProces
     m_parameters.webPageID = parameters.webPageID;
     m_parameters.webFrameID = parameters.webFrameID;
     m_parameters.options.clientIdentifier = parameters.options.clientIdentifier;
+#if ENABLE(WK_WEB_EXTENSIONS)
+    // The new process may know about web extension listeners added after the load started.
+    m_parameters.pageNeedsWebExtensionResourceLoadMessages = m_parameters.pageNeedsWebExtensionResourceLoadMessages || parameters.pageNeedsWebExtensionResourceLoadMessages;
+#endif
     recordLocalNetworkAccessFrame(newConnection, m_response);
     addPendingClientSettings(newConnection, m_response);
 

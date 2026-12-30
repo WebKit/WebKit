@@ -25,6 +25,7 @@
 
 import Foundation
 private import TestWebKitAPILibrary
+private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.WebExtensionUtilities
 import Testing
 import WebKit
@@ -440,6 +441,89 @@ struct WKWebExtensionAPIWebNavigationTests {
 
             let webView = try requireNonNil(manager.defaultTab?.webView)
             webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func readdListenerAfterRemovingLastListener() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/first", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<iframe src='/first-frame'></iframe>"
+            }
+
+            Route("/second", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<iframe src='/second-frame'></iframe>"
+            }
+
+            Route("/third", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<iframe src='/third-frame'></iframe>"
+            }
+
+            Route("/first-frame", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<body>first</body>"
+            }
+
+            Route("/second-frame", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<body>second</body>"
+            }
+
+            Route("/third-frame", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<body>third</body>"
+            }
+        }
+
+        // Each load has its own URL, so the listener can tell them apart without a phase counter. A slow load can leave the
+        // background page idle long enough to unload, and the next event then runs this script again from the start.
+        let backgroundScript = """
+            let listenerRemoved = false
+
+            function onCompleted(details) {
+              const path = new URL(details.url).pathname
+
+              if (path === '/first-frame') {
+                browser.webNavigation.onCompleted.removeListener(onCompleted)
+                listenerRemoved = true
+                browser.test.sendMessage('Load Second')
+              } else if (path === '/second-frame' && listenerRemoved) {
+                browser.test.notifyFail('Listener should not fire after being removed')
+              } else if (path === '/third-frame') {
+                browser.test.notifyPass()
+              }
+            }
+
+            browser.test.onMessage.addListener((message) => {
+              if (message === 'Readd Listener') {
+                listenerRemoved = false
+                browser.webNavigation.onCompleted.addListener(onCompleted)
+                browser.test.sendMessage('Load Third')
+              }
+            })
+
+            browser.webNavigation.onCompleted.addListener(onCompleted)
+            browser.test.sendMessage('Load First')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webNavigationManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+
+            try await manager.waitForTestMessage("Load First")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "first")))
+
+            try await manager.waitForTestMessage("Load Second")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "second")))
+            try await webView._test_waitForDidFinishNavigation()
+
+            manager.sendTestMessage("Readd Listener")
+            try await manager.waitForTestMessage("Load Third")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "third")))
 
             try await manager.run()
         }

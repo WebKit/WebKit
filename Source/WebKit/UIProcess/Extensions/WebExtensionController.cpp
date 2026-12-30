@@ -31,6 +31,8 @@
 
 #include "APIError.h"
 #include "Logging.h"
+#include "NetworkProcessMessages.h"
+#include "NetworkProcessProxy.h"
 #include "WebExtensionContextMessages.h"
 #include "WebExtensionControllerMessages.h"
 #include "WebExtensionControllerParameters.h"
@@ -126,6 +128,8 @@ WebExtensionControllerParameters WebExtensionController::parameters(const API::P
     return {
         .identifier = identifier(),
         .testingMode = inTestingMode(),
+        .hasWebRequestListeners = m_hasWebRequestListeners,
+        .hasWebNavigationListeners = m_hasWebNavigationListeners,
         .contextParameters = WTF::map(extensionContexts(), [&](auto& context) {
             bool isForThisExtension = context->isURLForThisExtension(pageConfiguration.requiredWebExtensionBaseURL());
             auto includePrivilegedIdentifier = isForThisExtension ? WebExtensionContext::IncludePrivilegedIdentifier::Yes : WebExtensionContext::IncludePrivilegedIdentifier::No;
@@ -134,12 +138,45 @@ WebExtensionControllerParameters WebExtensionController::parameters(const API::P
     };
 }
 
+void WebExtensionController::updateEventListenerState()
+{
+    bool hasWebRequestListeners = false;
+    bool hasWebNavigationListeners = false;
+
+    for (Ref context : m_extensionContexts) {
+        if (!hasWebRequestListeners && context->hasWebRequestEventListeners())
+            hasWebRequestListeners = true;
+        if (!hasWebNavigationListeners && context->hasWebNavigationEventListeners())
+            hasWebNavigationListeners = true;
+        if (hasWebRequestListeners && hasWebNavigationListeners)
+            break;
+    }
+
+    if (m_hasWebRequestListeners == hasWebRequestListeners && m_hasWebNavigationListeners == hasWebNavigationListeners)
+        return;
+
+    bool didAddWebRequestListeners = hasWebRequestListeners && !m_hasWebRequestListeners;
+    m_hasWebRequestListeners = hasWebRequestListeners;
+    m_hasWebNavigationListeners = hasWebNavigationListeners;
+
+    sendToAllProcesses(Messages::WebExtensionControllerProxy::UpdateEventListenerState(m_hasWebRequestListeners, m_hasWebNavigationListeners), identifier());
+
+    if (!didAddWebRequestListeners)
+        return;
+
+    // Loads already in flight decided not to report to web extensions, so turn that on for them.
+    for (Ref page : m_pages) {
+        if (RefPtr networkProcess = protect(page->websiteDataStore())->networkProcessIfExists())
+            networkProcess->send(Messages::NetworkProcess::EnableWebExtensionResourceLoadMessagesForPage(page->identifier()), 0);
+    }
+}
+
 WebExtensionController::WebProcessProxySet WebExtensionController::allProcesses() const
 {
     WebProcessProxySet result;
 
     for (Ref page : m_pages) {
-        page->forEachWebContentProcess([&](auto& webProcess, auto pageID) {
+        page->forEachWebContentProcessIncludingProvisionalPage([&](auto& webProcess, auto pageID) {
             result.addVoid(webProcess);
         });
     }
@@ -188,6 +225,8 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::load(WebExtensio
         return makeUnexpected(loadResult.error());
     }
 
+    updateEventListenerState();
+
     return true;
 }
 
@@ -205,6 +244,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionController::unload(WebExtens
     ASSERT(result);
 
     sendToAllProcesses(Messages::WebExtensionControllerProxy::Unload(extensionContext.identifier()), identifier());
+    updateEventListenerState();
 
     for (Ref processPool : m_processPools)
         removeContextMessageReceivers(processPool, extensionContext);
@@ -231,6 +271,8 @@ void WebExtensionController::dispatchDidLoad(WebExtensionContext& context)
 
         process->send(Messages::WebExtensionControllerProxy::Load(context.parameters(WebExtensionContext::IncludePrivilegedIdentifier::No, process)), identifier());
     }
+
+    updateEventListenerState();
 }
 
 void WebExtensionController::addPage(WebPageProxy& page)
@@ -268,6 +310,8 @@ void WebExtensionController::removePage(WebPageProxy& page)
 
     for (Ref context : m_extensionContexts)
         context->removePage(page);
+
+    updateEventListenerState();
 }
 
 void WebExtensionController::addProcessPool(WebProcessPool& processPool)

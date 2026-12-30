@@ -68,7 +68,9 @@ public:
 
     void addFrameWithTestListeners(WebFrame&);
 
-    void globalObjectIsAvailableForFrame(WebPage&, WebFrame&, WebCore::DOMWrapperWorld&);
+    enum class CreateGlobalObject : bool { No, Yes };
+
+    void globalObjectIsAvailableForFrame(WebPage&, WebFrame&, WebCore::DOMWrapperWorld&, CreateGlobalObject = CreateGlobalObject::No);
     void serviceWorkerGlobalObjectIsAvailableForFrame(WebPage&, WebFrame&, WebCore::DOMWrapperWorld&);
     void addBindingsToWebPageFrameIfNecessary(WebFrame&, WebCore::DOMWrapperWorld&);
 
@@ -85,6 +87,10 @@ public:
     RefPtr<WebExtensionContextProxy> extensionContext(WebFrame&, WebCore::DOMWrapperWorld&) const;
 
     bool hasLoadedContexts() const { return !m_extensionContexts.isEmpty(); }
+    bool hasWebRequestListeners() const { return m_hasWebRequestListeners; }
+    void setHasWebRequestListeners(bool hasListeners) { m_hasWebRequestListeners = hasListeners; }
+    bool hasWebNavigationListeners() const { return m_hasWebNavigationListeners; }
+    void setHasWebNavigationListeners(bool hasListeners) { m_hasWebNavigationListeners = hasListeners; }
     const WebExtensionContextProxySet& extensionContexts() const LIFETIME_BOUND { return m_extensionContexts; }
 
 private:
@@ -95,11 +101,14 @@ private:
 
     void load(const WebExtensionContextParameters&);
     void unload(WebExtensionContextIdentifier);
+    void updateEventListenerState(bool hasWebRequestListeners, bool hasWebNavigationListeners);
 
     void addTestListenersToContext(WebExtensionContextProxy&);
 
     WebExtensionControllerIdentifier m_identifier;
     bool m_testingMode { false };
+    bool m_hasWebRequestListeners { false };
+    bool m_hasWebNavigationListeners { false };
 
     WebExtensionContextProxySet m_extensionContexts;
     WebExtensionContextProxyBaseURLMap m_extensionContextBaseURLMap;

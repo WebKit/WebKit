@@ -139,6 +139,8 @@ public:
     uint64_t changedPropertiesBatch() const { return m_changedPropertiesBatch; }
     void addChangedProperties(OptionSet<ChangedProperties>);
     void clearChangedProperties();
+    void markReportedParametersStale() { m_reportedParametersStale = true; }
+    void seedReportedParametersIfNeeded();
 
     RefPtr<WebExtensionWindow> window() const;
     size_t index() const;
@@ -244,6 +246,7 @@ private:
     uint64_t m_changedPropertiesBatch { 0 };
     bool m_activeUserGesture : 1 { false };
     bool m_isOpen : 1 { false };
+    bool m_reportedParametersStale : 1 { false };
     mutable bool m_private : 1 { false };
     mutable bool m_cachedPrivate : 1 { false };
     bool m_respondsToWindow : 1 { false };

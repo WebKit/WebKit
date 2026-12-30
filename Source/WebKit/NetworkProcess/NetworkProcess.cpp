@@ -3839,6 +3839,14 @@ void NetworkProcess::addWebPageNetworkParameters(PAL::SessionID sessionID, WebPa
         session->addWebPageNetworkParameters(pageID, WTF::move(parameters));
 }
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+void NetworkProcess::enableWebExtensionResourceLoadMessagesForPage(WebPageProxyIdentifier pageID)
+{
+    for (Ref connection : borrow(m_webProcessConnections).values())
+        connection->enableWebExtensionResourceLoadMessagesForPage(pageID);
+}
+#endif
+
 void NetworkProcess::removeWebPageNetworkParameters(PAL::SessionID sessionID, WebPageProxyIdentifier pageID)
 {
     if (CheckedPtr storageSession = this->storageSession(sessionID))

@@ -1899,6 +1899,12 @@ void WebPage::reinitializeWebPage(WebPageCreationParameters&& parameters)
     setBidiPreloadScripts(WTF::move(parameters.bidiPreloadScripts));
 #endif
 
+#if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
+    // A process that only holds a suspended page gets no web extension updates, so apply the current state.
+    if (parameters.webExtensionControllerParameters && m_webExtensionController)
+        WebExtensionControllerProxy::getOrCreate(parameters.webExtensionControllerParameters.value(), this);
+#endif
+
     setSize(parameters.viewSize);
     m_shouldDispatchFakeMouseMoveEvents = parameters.shouldDispatchFakeMouseMoveEvents;
 
@@ -5653,6 +5659,10 @@ void WebPage::runJavaScript(WebFrame* frame, RunJavaScriptParameters&& parameter
     };
 
     JSC::JSLockHolder lock(commonVM());
+#if ENABLE(WK_WEB_EXTENSIONS) && PLATFORM(COCOA)
+    if (RefPtr extensionControllerProxy = webExtensionControllerProxy())
+        extensionControllerProxy->globalObjectIsAvailableForFrame(*this, *frame, protect(world->coreWorld()), WebExtensionControllerProxy::CreateGlobalObject::Yes);
+#endif
     protect(protect(frame->coreLocalFrame())->script())->executeAsynchronousUserAgentScriptInWorld(protect(world->coreWorld()), WTF::move(coreParameters), WTF::move(resolveFunction));
 }
 

@@ -251,12 +251,32 @@ void WebExtensionTab::didOpen()
     m_isOpen = true;
 
     // Seed with the state extensions first see, so the first update only reports what differs.
-    if (extensionHasAccess())
+    if (!extensionHasAccess())
+        return;
+
+    if (RefPtr context = m_extensionContext; context && context->hasEventListeners({ WebExtensionEventListenerType::TabsOnUpdated })) {
         m_reportedParameters = parameters();
+        m_reportedParametersStale = false;
+    } else
+        m_reportedParametersStale = true;
+}
+
+void WebExtensionTab::seedReportedParametersIfNeeded()
+{
+    if (!m_reportedParametersStale || !isOpen() || !extensionHasAccess())
+        return;
+
+    m_reportedParameters = parameters();
+    m_reportedParametersStale = false;
 }
 
 WebExtensionTab::HasChanges WebExtensionTab::removeUnchangedParameters(WebExtensionTabParameters& changedParameters)
 {
+    if (m_reportedParametersStale) {
+        m_reportedParameters = { };
+        m_reportedParametersStale = false;
+    }
+
     bool hasChanges = false;
     bool removedUnchanged = false;
 

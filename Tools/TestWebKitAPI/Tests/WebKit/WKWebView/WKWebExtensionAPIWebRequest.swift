@@ -25,6 +25,7 @@
 
 import Foundation
 private import TestWebKitAPILibrary
+private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.TestWebExtensionsDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.WebExtensionUtilities
 import Testing
@@ -2535,6 +2536,207 @@ struct WKWebExtensionAPIWebRequestTests {
 
             let webView = try requireNonNil(manager.defaultTab?.webView)
             webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func readdListenerAfterRemovingLastListener() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/first", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<img src='/first.png'>"
+            }
+
+            Route("/second", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<img src='/second.png'>"
+            }
+
+            Route("/third", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<img src='/third.png'>"
+            }
+
+            Route("/first.png", headerFields: ["Content-Type": "image/png", "Cache-Control": "no-store"]) {
+                ""
+            }
+
+            Route("/second.png", headerFields: ["Content-Type": "image/png", "Cache-Control": "no-store"]) {
+                ""
+            }
+
+            Route("/third.png", headerFields: ["Content-Type": "image/png", "Cache-Control": "no-store"]) {
+                ""
+            }
+        }
+
+        // Each load has its own URL, so the listener can tell them apart without a phase counter. A slow load can leave the
+        // background page idle long enough to unload, and the next event then runs this script again from the start.
+        let backgroundScript = """
+            let listenerRemoved = false
+
+            function onBeforeRequest(details) {
+              const path = new URL(details.url).pathname
+
+              if (path === '/first.png') {
+                browser.webRequest.onBeforeRequest.removeListener(onBeforeRequest)
+                listenerRemoved = true
+                browser.test.sendMessage('Load Second')
+              } else if (path === '/second.png' && listenerRemoved) {
+                browser.test.notifyFail('Listener should not fire after being removed')
+              } else if (path === '/third.png') {
+                browser.test.notifyPass()
+              }
+            }
+
+            browser.test.onMessage.addListener((message) => {
+              if (message === 'Readd Listener') {
+                listenerRemoved = false
+                browser.webRequest.onBeforeRequest.addListener(onBeforeRequest)
+                browser.test.sendMessage('Load Third')
+              }
+            })
+
+            browser.webRequest.onBeforeRequest.addListener(onBeforeRequest)
+            browser.test.sendMessage('Load First')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+
+            try await manager.waitForTestMessage("Load First")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "first")))
+
+            try await manager.waitForTestMessage("Load Second")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "second")))
+            try await webView._test_waitForDidFinishNavigation()
+
+            manager.sendTestMessage("Readd Listener")
+            try await manager.waitForTestMessage("Load Third")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "third")))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func listenerAddedWhileResourceIsLoading() async throws {
+        let (slowRequests, slowRequestContinuation) = AsyncStream.makeStream(of: Void.self)
+        let (responses, responseContinuation) = AsyncStream.makeStream(of: Void.self)
+
+        var server = try HTTPServer(protocol: .http) { connection in
+            while let path = try await connection.receiveRequestPath() {
+                if path == "/slow.png" {
+                    slowRequestContinuation.yield()
+                    for await _ in responses {
+                        break
+                    }
+                    try await connection.send(headerFields: ["Content-Type": "image/png", "Cache-Control": "no-store"])
+                } else {
+                    try await connection.send(headerFields: ["Content-Type": "text/html"], body: "<img src='/slow.png'>")
+                }
+            }
+        }
+
+        let backgroundScript = """
+            browser.test.onMessage.addListener((message) => {
+              if (message === 'Add Listener') {
+                browser.webRequest.onCompleted.addListener((details) => {
+                  if (details.url.endsWith('/slow.png'))
+                    browser.test.notifyPass()
+                })
+                browser.test.sendMessage('Listener Added')
+              }
+            })
+
+            browser.test.sendMessage('Ready')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+
+            try await manager.waitForTestMessage("Ready")
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            for await _ in slowRequests {
+                break
+            }
+
+            manager.sendTestMessage("Add Listener")
+            try await manager.waitForTestMessage("Listener Added")
+            responseContinuation.yield()
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func listenerAddedWhilePageIsInBackForwardCache() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/first", headerFields: ["Content-Type": "text/html"]) {
+                """
+                <script>
+                addEventListener('pageshow', (event) => {
+                  if (event.persisted)
+                    new Image().src = '/restored.png'
+                })
+                </script>
+                """
+            }
+
+            Route("/second", headerFields: ["Content-Type": "text/html"]) {
+                "<body>second</body>"
+            }
+
+            Route("/restored.png", headerFields: ["Content-Type": "image/png", "Cache-Control": "no-store"])
+        }
+
+        let backgroundScript = """
+            browser.test.onMessage.addListener((message) => {
+              if (message === 'Add Listener') {
+                browser.webRequest.onBeforeRequest.addListener((details) => {
+                  if (details.url.endsWith('/restored.png'))
+                    browser.test.notifyPass()
+                })
+                browser.test.sendMessage('Listener Added')
+              }
+            })
+
+            browser.test.sendMessage('Ready')
+            """
+
+        try await server.run { configuration in
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.address)
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+
+            try await manager.waitForTestMessage("Ready")
+            webView.load(URLRequest(url: configuration.localhostAddress.appending(path: "first")))
+            try await webView._test_waitForDidFinishNavigation()
+
+            // A different site, so the first page is suspended in its old process.
+            webView.load(URLRequest(url: configuration.address.appending(path: "second")))
+            try await webView._test_waitForDidFinishNavigation()
+
+            manager.sendTestMessage("Add Listener")
+            try await manager.waitForTestMessage("Listener Added")
+            webView.goBack()
 
             try await manager.run()
         }

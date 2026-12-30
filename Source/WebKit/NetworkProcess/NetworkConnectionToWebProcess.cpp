@@ -2480,6 +2480,16 @@ void NetworkConnectionToWebProcess::adoptNetworkResourceLoader(WebCore::Resource
     m_networkResourceLoaders.add(resourceLoadIdentifier, WTF::move(loader));
 }
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+void NetworkConnectionToWebProcess::enableWebExtensionResourceLoadMessagesForPage(WebPageProxyIdentifier pageID)
+{
+    for (Ref loader : m_networkResourceLoaders.values()) {
+        if (loader->webPageProxyID() == pageID)
+            loader->enableWebExtensionResourceLoadMessages();
+    }
+}
+#endif
+
 #if ENABLE(CONTENT_FILTERING)
 void NetworkConnectionToWebProcess::installMockContentFilter(WebCore::MockContentFilterSettings&& settings)
 {

@@ -261,6 +261,10 @@ messages -> NetworkProcess : AuxiliaryProcess WantsAsyncDispatchMessage {
 
     AddWebPageNetworkParameters(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier pageID, WebKit::WebPageNetworkParameters parameters)
     RemoveWebPageNetworkParameters(PAL::SessionID sessionID, WebKit::WebPageProxyIdentifier pageID)
+
+#if ENABLE(WK_WEB_EXTENSIONS)
+    EnableWebExtensionResourceLoadMessagesForPage(WebKit::WebPageProxyIdentifier pageID)
+#endif
     CountNonDefaultSessionSets(PAL::SessionID sessionID) -> (uint64_t count)
 
     SetCORSDisablingPatternsForPage(WebCore::ProcessIdentifier webProcessIdentifier, WebCore::PageIdentifier pageIdentifier, Vector<String> patterns)

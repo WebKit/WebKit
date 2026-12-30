@@ -633,6 +633,9 @@ private:
 
     void addWebPageNetworkParameters(PAL::SessionID, WebPageProxyIdentifier, WebPageNetworkParameters&&);
     void removeWebPageNetworkParameters(PAL::SessionID, WebPageProxyIdentifier);
+#if ENABLE(WK_WEB_EXTENSIONS)
+    void enableWebExtensionResourceLoadMessagesForPage(WebPageProxyIdentifier);
+#endif
     void countNonDefaultSessionSets(PAL::SessionID, CompletionHandler<void(uint64_t)>&&);
 
 #if PLATFORM(COCOA)

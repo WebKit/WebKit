@@ -101,7 +101,7 @@ enum class WebKit::PreconnectOnly : bool;
 #endif
 
 #if ENABLE(WK_WEB_EXTENSIONS)
-    bool pageHasLoadedWebExtensions;
+    bool pageNeedsWebExtensionResourceLoadMessages;
 #endif
 
     bool linkPreconnectEarlyHintsEnabled;

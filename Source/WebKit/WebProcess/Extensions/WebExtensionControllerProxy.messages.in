@@ -32,6 +32,7 @@
 messages -> WebExtensionControllerProxy {
     Load(struct WebKit::WebExtensionContextParameters contextParameters)
     Unload(WebKit::WebExtensionContextIdentifier contextIdentifier)
+    UpdateEventListenerState(bool hasWebRequestListeners, bool hasWebNavigationListeners)
 }
 
 #endif // ENABLE(WK_WEB_EXTENSIONS)

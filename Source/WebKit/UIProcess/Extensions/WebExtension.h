@@ -421,12 +421,14 @@ private:
     URL m_resourceBaseURL;
     bool m_resourcesAreTemporary { false };
     Ref<const JSON::Value> m_manifestJSON;
+    RefPtr<API::Data> m_serializedManifest;
     DataResources m_dataResources;
     StringResources m_stringResources;
 
     String m_defaultLocale;
     Vector<String> m_supportedLocales;
     RefPtr<WebExtensionLocalization> m_localization;
+    RefPtr<API::Data> m_serializedLocalization;
 
     Vector<Ref<API::Error>> m_errors;
 

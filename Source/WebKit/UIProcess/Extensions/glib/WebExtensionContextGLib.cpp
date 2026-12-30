@@ -413,6 +413,9 @@ void WebExtensionContext::unloadBackgroundWebView()
     g_signal_handlers_disconnect_by_func(m_backgroundWebView.get(), reinterpret_cast<gpointer>(onWebProcessTerminated), this);
     webkit_web_view_try_close(m_backgroundWebView.get());
     m_backgroundWebView = nullptr;
+
+    if (RefPtr controller = extensionController())
+        controller->updateEventListenerState();
 }
 
 void WebExtensionContext::loadBackgroundPageListenersFromStorage()
@@ -445,6 +448,9 @@ void WebExtensionContext::loadBackgroundPageListenersFromStorage()
 
     for (auto entry : savedListeners)
         m_backgroundContentEventListeners.add(static_cast<WebExtensionEventListenerType>(entry.key), entry.value);
+
+    if (RefPtr controller = extensionController())
+        controller->updateEventListenerState();
 }
 
 void WebExtensionContext::saveBackgroundPageListenersToStorage()
@@ -496,7 +502,11 @@ void WebExtensionContext::performTasksAfterBackgroundContentLoads()
         action();
 
     m_backgroundContentIsLoaded = true;
+    m_backgroundContentHasLoadedOnce = true;
     m_actionsToPerformAfterBackgroundContentLoads.clear();
+
+    if (RefPtr controller = extensionController())
+        controller->updateEventListenerState();
 
     saveBackgroundPageListenersToStorage();
     scheduleBackgroundContentToUnload();

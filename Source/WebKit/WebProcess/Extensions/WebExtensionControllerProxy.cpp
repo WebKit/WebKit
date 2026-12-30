@@ -50,6 +50,7 @@
 #include <WebCore/FrameLoader.h>
 #include <WebCore/JSDOMGlobalObject.h>
 #include <WebCore/LocalFrame.h>
+#include <WebCore/WindowProxy.h>
 #include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
@@ -85,6 +86,8 @@ Ref<WebExtensionControllerProxy> WebExtensionControllerProxy::getOrCreate(const 
         }
 
         controller.m_testingMode = parameters.testingMode;
+        controller.m_hasWebRequestListeners = parameters.hasWebRequestListeners;
+        controller.m_hasWebNavigationListeners = parameters.hasWebNavigationListeners;
         controller.m_extensionContexts = WTF::move(contexts);
         controller.m_extensionContextBaseURLMap = WTF::move(baseURLMap);
     };
@@ -136,6 +139,12 @@ void WebExtensionControllerProxy::unload(WebExtensionContextIdentifier contextId
     });
 }
 
+void WebExtensionControllerProxy::updateEventListenerState(bool hasWebRequestListeners, bool hasWebNavigationListeners)
+{
+    m_hasWebRequestListeners = hasWebRequestListeners;
+    m_hasWebNavigationListeners = hasWebNavigationListeners;
+}
+
 RefPtr<WebExtensionContextProxy> WebExtensionControllerProxy::extensionContext(const String& uniqueIdentifier) const
 {
     for (auto& extensionContext : m_extensionContexts) {
@@ -148,6 +157,9 @@ RefPtr<WebExtensionContextProxy> WebExtensionControllerProxy::extensionContext(c
 
 RefPtr<WebExtensionContextProxy> WebExtensionControllerProxy::extensionContext(const URL& url) const
 {
+    if (m_extensionContextBaseURLMap.isEmpty() || !url.isValid() || url.protocolIsInHTTPFamily())
+        return nullptr;
+
     return m_extensionContextBaseURLMap.get(url.protocolHostAndPort());
 }
 
@@ -166,18 +178,34 @@ RefPtr<WebExtensionContextProxy> WebExtensionControllerProxy::extensionContext(W
     return extensionContext(frame.url());
 }
 
-void WebExtensionControllerProxy::globalObjectIsAvailableForFrame(WebPage& page, WebFrame& frame, DOMWrapperWorld& world)
+void WebExtensionControllerProxy::globalObjectIsAvailableForFrame(WebPage& page, WebFrame& frame, DOMWrapperWorld& world, CreateGlobalObject createGlobalObject)
 {
     RefPtr extension = extensionContext(frame, world);
     bool isMainWorld = world.isNormal();
 
     if (!extension && isMainWorld) {
+        if (createGlobalObject == CreateGlobalObject::No) {
+            RefPtr coreFrame = frame.coreLocalFrame();
+            if (!coreFrame || !protect(coreFrame->windowProxy())->existingJSWindowProxy(world))
+                return;
+        }
+
         addBindingsToWebPageFrameIfNecessary(frame, world);
         return;
     }
 
     if (!extension)
         return;
+
+    if (!isMainWorld) {
+        extension->setContentScriptWorld(world);
+
+        if (createGlobalObject == CreateGlobalObject::No) {
+            RefPtr coreFrame = frame.coreLocalFrame();
+            if (!coreFrame || !protect(coreFrame->windowProxy())->existingJSWindowProxy(world))
+                return;
+        }
+    }
 
     auto context = frame.jsContextForWorld(world);
     if (!context)
@@ -194,11 +222,11 @@ void WebExtensionControllerProxy::globalObjectIsAvailableForFrame(WebPage& page,
 
     extension->addFrameWithExtensionContent(frame);
 
-    if (!isMainWorld)
-        extension->setContentScriptWorld(world);
-    else if (RefPtr coreFrame = frame.coreLocalFrame()) {
-        if (RefPtr documentLoader = coreFrame->loader().loaderForWebsitePolicies())
-            documentLoader->setAllowsJSHandleCreationInPageWorld(true);
+    if (isMainWorld) {
+        if (RefPtr coreFrame = frame.coreLocalFrame()) {
+            if (RefPtr documentLoader = coreFrame->loader().loaderForWebsitePolicies())
+                documentLoader->setAllowsJSHandleCreationInPageWorld(true);
+        }
     }
 
     auto contentWorldType = isMainWorld ? WebExtensionContentWorldType::Main : WebExtensionContentWorldType::ContentScript;
@@ -314,7 +342,14 @@ void WebExtensionControllerProxy::addTestListenersToContext(WebExtensionContextP
         return;
 
     m_framesWithTestListeners.forEach([&](auto& frame) {
-        auto jsContext = frame.jsContextForWorld(WebExtensionContextProxy::mainWorldSingleton());
+        Ref world = WebExtensionContextProxy::mainWorldSingleton();
+        RefPtr coreFrame = frame.coreLocalFrame();
+        if (!coreFrame || !protect(coreFrame->windowProxy())->existingJSWindowProxy(world))
+            return;
+
+        auto jsContext = frame.jsContextForWorld(world);
+        if (!jsContext)
+            return;
         auto globalObject = JSContextGetGlobalObject(jsContext);
 
         auto browserObject = JSObjectGetProperty(jsContext, globalObject, toJSString("browser"_s).get(), nullptr);
@@ -350,7 +385,7 @@ static WebExtensionFrameParameters toFrameParameters(WebFrame& frame, const URL&
 
 void WebExtensionControllerProxy::didStartProvisionalLoadForFrame(WebPage& page, WebFrame& frame, const URL& url)
 {
-    if (!hasLoadedContexts())
+    if (!hasLoadedContexts() || !m_hasWebNavigationListeners)
         return;
 
     WebProcess::singleton().send(Messages::WebExtensionController::DidStartProvisionalLoadForFrame(page.webPageProxyIdentifier(), toFrameParameters(frame, url, false), WallTime::now()), identifier());
@@ -361,12 +396,15 @@ void WebExtensionControllerProxy::didCommitLoadForFrame(WebPage& page, WebFrame&
     if (!hasLoadedContexts())
         return;
 
+    if (!frame.isMainFrame() && !m_hasWebNavigationListeners)
+        return;
+
     WebProcess::singleton().send(Messages::WebExtensionController::DidCommitLoadForFrame(page.webPageProxyIdentifier(), toFrameParameters(frame, url), WallTime::now()), identifier());
 }
 
 void WebExtensionControllerProxy::didFinishLoadForFrame(WebPage& page, WebFrame& frame, const URL& url)
 {
-    if (!hasLoadedContexts())
+    if (!hasLoadedContexts() || !m_hasWebNavigationListeners)
         return;
 
     WebProcess::singleton().send(Messages::WebExtensionController::DidFinishLoadForFrame(page.webPageProxyIdentifier(), toFrameParameters(frame, url), WallTime::now()), identifier());
@@ -374,7 +412,7 @@ void WebExtensionControllerProxy::didFinishLoadForFrame(WebPage& page, WebFrame&
 
 void WebExtensionControllerProxy::didFailLoadForFrame(WebPage& page, WebFrame& frame, const URL& url)
 {
-    if (!hasLoadedContexts())
+    if (!hasLoadedContexts() || !m_hasWebNavigationListeners)
         return;
 
     WebProcess::singleton().send(Messages::WebExtensionController::DidFailLoadForFrame(page.webPageProxyIdentifier(), toFrameParameters(frame, url), WallTime::now()), identifier());

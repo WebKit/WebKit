@@ -41,7 +41,9 @@
 #include "WebFrame.h"
 #include "WebPage.h"
 #include "WebProcess.h"
+#include <WebCore/LocalFrame.h>
 #include <WebCore/Page.h>
+#include <WebCore/WindowProxy.h>
 #include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 #include <wtf/NeverDestroyed.h>
@@ -83,14 +85,19 @@ WebExtensionContextProxy::~WebExtensionContextProxy()
 Ref<WebExtensionContextProxy> WebExtensionContextProxy::getOrCreate(const WebExtensionContextParameters& parameters, WebExtensionControllerProxy& extensionControllerProxy, WebPage* newPage)
 {
     auto updateProperties = [&](WebExtensionContextProxy& context) {
+        bool baseURLChanged = context.m_baseURL != parameters.baseURL;
         context.m_extensionControllerProxy = extensionControllerProxy;
         context.m_baseURL = parameters.baseURL;
         context.m_uniqueIdentifier = parameters.uniqueIdentifier;
         context.m_unsupportedAPIs = parameters.unsupportedAPIs;
         context.m_grantedPermissions = parameters.grantedPermissions;
-        context.m_localization = parseLocalization(parameters.localizationJSON, parameters.baseURL);
-        Ref manifestJSON = *parameters.manifestJSON;
-        context.m_manifest = JSON::Value::parseJSON(String::fromUTF8(manifestJSON->span()));
+        context.m_nextGrantedPermissionsExpirationDate = WallTime::nan();
+        if ((!context.m_localization || baseURLChanged) && parameters.localizationJSON)
+            context.m_localization = parseLocalization(parameters.localizationJSON, parameters.baseURL);
+        if (!context.m_manifest && parameters.manifestJSON) {
+            Ref manifestJSON = *parameters.manifestJSON;
+            context.m_manifest = JSON::Value::parseJSON(String::fromUTF8(manifestJSON->span()));
+        }
         context.m_usesStructuredCloneMessageSerialization = parameters.usesStructuredCloneMessageSerialization;
         context.m_manifestVersion = parameters.manifestVersion;
         context.m_storageAccessLevels = parameters.storageAccessLevels;
@@ -377,6 +384,12 @@ void WebExtensionContextProxy::enumerateFramesAndNamespaceObjects(NOESCAPE const
         if (page->isServiceWorkerPage() && !world->isNormal())
             return;
 
+        if (!page->isServiceWorkerPage()) {
+            RefPtr coreFrame = frame.coreLocalFrame();
+            if (!coreFrame || !protect(coreFrame->windowProxy())->existingJSWindowProxy(world))
+                return;
+        }
+
         auto context = page->isServiceWorkerPage() ? frame.jsContextForServiceWorkerWorld(world) : frame.jsContextForWorld(world);
         if (!context)
             return;
@@ -402,8 +415,13 @@ void WebExtensionContextProxy::enumerateFramesAndNamespaceObjects(NOESCAPE const
 
 void WebExtensionContextProxy::enumerateFramesAndWebPageNamespaceObjects(NOESCAPE const Function<void(WebFrame&, WebExtensionAPIWebPageNamespace&)>& function)
 {
+    Ref world = mainWorldSingleton();
     m_extensionContentFrames.forEach([&](auto& frame) {
-        auto context = frame.jsContextForWorld(mainWorldSingleton());
+        RefPtr coreFrame = frame.coreLocalFrame();
+        if (!coreFrame || !protect(coreFrame->windowProxy())->existingJSWindowProxy(world))
+            return;
+
+        auto context = frame.jsContextForWorld(world);
         if (!context)
             return;
         auto globalObject = JSContextGetGlobalObject(context);

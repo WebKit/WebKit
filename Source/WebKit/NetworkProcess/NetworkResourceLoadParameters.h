@@ -126,7 +126,7 @@ struct NetworkResourceLoadParameters {
 #endif
 
 #if ENABLE(WK_WEB_EXTENSIONS)
-    bool pageHasLoadedWebExtensions { false };
+    bool pageNeedsWebExtensionResourceLoadMessages { false };
 #endif
 
     bool linkPreconnectEarlyHintsEnabled { false };
