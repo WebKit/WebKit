@@ -25,7 +25,11 @@
 
 #include "config.h"
 
+#include <WebCore/ColorSpace.h>
+#include <WebCore/ImageBuffer.h>
+#include <WebCore/NativeImage.h>
 #include <WebCore/NowPlayingInfo.h>
+#include <WebCore/NowPlayingManager.h>
 
 namespace TestWebKitAPI {
 
@@ -67,6 +71,81 @@ TEST(NowPlayingInfoArtwork, OperatorDifferent)
 
     EXPECT_FALSE(test1 == test2);
     EXPECT_TRUE(test1 != test2);
+}
+
+TEST(NowPlayingManager, ClearReleasesArtworkAndResendsOnNextSet)
+{
+    class TestNowPlayingManager final : public WebCore::NowPlayingManager {
+    public:
+        unsigned setCount { 0 };
+        unsigned clearCount { 0 };
+        std::optional<WebCore::NowPlayingInfo> lastSentInfo;
+
+    private:
+        void clearNowPlayingInfoPrivate(std::optional<WebCore::PageIdentifier>) final
+        {
+            ++clearCount;
+            lastSentInfo = std::nullopt;
+        }
+
+        void setNowPlayingInfoPrivate(const WebCore::NowPlayingInfo& info, bool, std::optional<WebCore::PageIdentifier>) final
+        {
+            ++setCount;
+            lastSentInfo = info;
+        }
+    };
+
+    auto imageBuffer = WebCore::ImageBuffer::create({ 16, 16 }, WebCore::RenderingMode::Unaccelerated, WebCore::RenderingPurpose::Unspecified, 1, WebCore::ColorSpace::SRGB(), WebCore::PixelFormat::BGRA8);
+    ASSERT_NE(imageBuffer, nullptr);
+    auto artworkImage = imageBuffer->copyNativeImage();
+    ASSERT_NE(artworkImage, nullptr);
+
+    WebCore::NowPlayingInfo info;
+    info.metadata.title = "Track"_s;
+    info.metadata.artwork = WebCore::NowPlayingInfoArtwork { "https://example.com/art.png"_s, "image/png"_s, artworkImage };
+
+    TestNowPlayingManager manager;
+    EXPECT_TRUE(manager.setNowPlayingInfo(info));
+    EXPECT_EQ(manager.setCount, 1u);
+    ASSERT_TRUE(manager.lastSentInfo && manager.lastSentInfo->metadata.artwork);
+    EXPECT_EQ(manager.lastSentInfo->metadata.artwork->image.get(), artworkImage.get());
+
+    // Subsequent update with the same artwork src strips the image on the wire.
+    WebCore::NowPlayingInfo updatedInfo = info;
+    updatedInfo.currentTime = 1.0;
+    EXPECT_TRUE(manager.setNowPlayingInfo(updatedInfo));
+    EXPECT_EQ(manager.setCount, 2u);
+    ASSERT_TRUE(manager.lastSentInfo && manager.lastSentInfo->metadata.artwork);
+    EXPECT_EQ(manager.lastSentInfo->metadata.artwork->image.get(), nullptr);
+
+    // Clearing must release both m_nowPlayingInfo and m_nowPlayingInfoArtwork.
+    manager.clearNowPlayingInfoForPage(std::nullopt);
+    EXPECT_EQ(manager.clearCount, 1u);
+    info.metadata.artwork->image = nullptr;
+    updatedInfo.metadata.artwork->image = nullptr;
+    EXPECT_TRUE(artworkImage->hasOneRef());
+
+    // Re-setting identical NowPlayingInfo with the same artwork src must not be skipped
+    // and must resend the artwork image since the receiver dropped its cached candidate.
+    info.metadata.artwork->image = artworkImage;
+    EXPECT_TRUE(manager.setNowPlayingInfo(info));
+    EXPECT_EQ(manager.setCount, 3u);
+    ASSERT_TRUE(manager.lastSentInfo && manager.lastSentInfo->metadata.artwork);
+    EXPECT_EQ(manager.lastSentInfo->metadata.artwork->image.get(), artworkImage.get());
+
+    // Local cache-only clear (used when GPUProcess withdraws a candidate) must release artwork and
+    // force a full resend without bouncing a clear back to the receiver.
+    manager.clearCachedNowPlayingInfo();
+    EXPECT_EQ(manager.clearCount, 1u);
+    info.metadata.artwork->image = nullptr;
+    manager.lastSentInfo = std::nullopt;
+    EXPECT_TRUE(artworkImage->hasOneRef());
+
+    info.metadata.artwork->image = artworkImage;
+    EXPECT_TRUE(manager.setNowPlayingInfo(info));
+    EXPECT_EQ(manager.setCount, 4u);
+    ASSERT_TRUE(manager.lastSentInfo && manager.lastSentInfo->metadata.artwork);
+    EXPECT_EQ(manager.lastSentInfo->metadata.artwork->image.get(), artworkImage.get());
 }
 
 }

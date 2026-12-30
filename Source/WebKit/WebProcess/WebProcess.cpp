@@ -3023,6 +3023,12 @@ void WebProcess::didReceiveRemoteCommand(PlatformMediaSession::RemoteControlComm
     }
 }
 
+void WebProcess::clearCachedNowPlayingInfoForPage(WebCore::PageIdentifier pageIdentifier)
+{
+    if (RefPtr page = m_pageMap.get(pageIdentifier))
+        page->clearCachedNowPlayingInfo();
+}
+
 void WebProcess::contentWorldDestroyed(ContentWorldIdentifier identifier)
 {
     WebUserContentController::removeContentWorld(identifier);

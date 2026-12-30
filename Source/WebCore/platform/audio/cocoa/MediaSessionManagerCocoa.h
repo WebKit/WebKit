@@ -105,6 +105,7 @@ protected:
 
     void resetHaveEverRegisteredAsNowPlayingApplicationForTesting() final { m_haveEverRegisteredAsNowPlayingApplication = false; };
     void resetSessionState() final;
+    void clearCachedNowPlayingInfo() final;
 
     RefPtr<AudioHardwareListener> audioHardwareListener() const;
 

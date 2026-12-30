@@ -189,6 +189,7 @@ public:
     unsigned pageSearchCountForTesting() const;
 
     virtual void resetSessionState() { };
+    virtual void clearCachedNowPlayingInfo();
 
     virtual bool isMediaSessionManagerGLib() const;
 

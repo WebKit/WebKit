@@ -839,6 +839,12 @@ void GPUConnectionToWebProcess::clearNowPlayingInfoForPage(std::optional<WebCore
     gpuProcess().recomputeNowPlayingOwner();
 }
 
+void GPUConnectionToWebProcess::withdrawNowPlayingCandidate(WebCore::PageIdentifier pageIdentifier)
+{
+    clearNowPlayingInfoForPage(pageIdentifier);
+    m_connection->send(Messages::GPUProcessConnection::ClearCachedNowPlayingInfoForPage(pageIdentifier), 0);
+}
+
 void GPUConnectionToWebProcess::setNowPlayingCandidateState(NowPlayingCandidateState&& candidateState)
 {
     if (!candidateState.pageIdentifier)

@@ -154,6 +154,10 @@ void MediaSessionManagerInterface::resetToConsistentStateForTesting()
 #endif
 }
 
+void MediaSessionManagerInterface::clearCachedNowPlayingInfo()
+{
+}
+
 bool MediaSessionManagerInterface::isMediaSessionManagerGLib() const
 {
     return false;
