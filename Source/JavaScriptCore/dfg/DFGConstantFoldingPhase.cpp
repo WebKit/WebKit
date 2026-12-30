@@ -585,70 +585,89 @@ private:
             case GetMyArgumentByVal:
             case GetMyArgumentByValOutOfBounds: {
                 JSValue indexValue = m_state.forNode(node->child2()).value();
-                if (!indexValue || !indexValue.isUInt32())
-                    break;
-
-                CheckedUint32 checkedIndex = indexValue.asUInt32();
-                checkedIndex += node->numberOfArgumentsToSkip();
-                if (checkedIndex.hasOverflowed())
-                    break;
-                
-                unsigned index = checkedIndex;
                 Node* arguments = node->child1().node();
                 InlineCallFrame* inlineCallFrame = arguments->origin.semantic.inlineCallFrame();
-                
-                // Don't try to do anything if the index is known to be outside our static bounds. Note
-                // that our static bounds are usually strictly larger than the dynamic bounds. The
-                // exception is something like this, assuming foo() is not inlined:
-                //
-                // function foo() { return arguments[5]; }
-                //
-                // Here the static bound on number of arguments is 0, and we're accessing index 5. We
-                // will not strength-reduce this to GetStack because GetStack is otherwise assumed by the
-                // compiler to access those variables that are statically accounted for; for example if
-                // we emitted a GetStack on arg6 we would have out-of-bounds access crashes anywhere that
-                // uses an Operands<> map. There is not much cost to continuing to use a
-                // GetMyArgumentByVal in such statically-out-of-bounds accesses; we just lose CFA unless
-                // GCSE removes the access entirely.
-                if (inlineCallFrame) {
-                    if (index >= static_cast<unsigned>(inlineCallFrame->argumentCountIncludingThis - 1))
-                        break;
-                } else {
-                    if (index >= m_state.numberOfArguments() - 1)
-                        break;
+
+                if (indexValue && indexValue.isUInt32()) {
+                    CheckedUint32 checkedIndex = indexValue.asUInt32();
+                    checkedIndex += node->numberOfArgumentsToSkip();
+                    if (!checkedIndex.hasOverflowed()) {
+                        unsigned index = checkedIndex;
+
+                        // Don't try to do anything if the index is known to be outside our static bounds. Note
+                        // that our static bounds are usually strictly larger than the dynamic bounds. The
+                        // exception is something like this, assuming foo() is not inlined:
+                        //
+                        // function foo() { return arguments[5]; }
+                        //
+                        // Here the static bound on number of arguments is 0, and we're accessing index 5. We
+                        // will not strength-reduce this to GetStack because GetStack is otherwise assumed by the
+                        // compiler to access those variables that are statically accounted for; for example if
+                        // we emitted a GetStack on arg6 we would have out-of-bounds access crashes anywhere that
+                        // uses an Operands<> map. There is not much cost to continuing to use a
+                        // GetMyArgumentByVal in such statically-out-of-bounds accesses; we just lose CFA unless
+                        // GCSE removes the access entirely.
+                        bool inStaticBounds = inlineCallFrame
+                            ? index < static_cast<unsigned>(inlineCallFrame->argumentCountIncludingThis - 1)
+                            : index < m_state.numberOfArguments() - 1;
+                        if (inStaticBounds) {
+                            m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.
+                            alreadyHandled = true;
+
+                            StackAccessData* data;
+                            if (inlineCallFrame) {
+                                data = m_graph.m_stackAccessData.add(
+                                    VirtualRegister(
+                                        inlineCallFrame->stackOffset +
+                                        CallFrame::argumentOffset(index)),
+                                    FlushedJSValue);
+                            } else {
+                                data = m_graph.m_stackAccessData.add(
+                                    virtualRegisterForArgumentIncludingThis(index + 1), FlushedJSValue);
+                            }
+
+                            if (inlineCallFrame && !inlineCallFrame->isVarargs()) {
+                                node->convertToGetStack(data);
+                                eliminated = true;
+                                break;
+                            }
+
+                            if (node->op() == GetMyArgumentByValOutOfBounds)
+                                break;
+
+                            Node* length = emitCodeToGetArgumentsArrayLength(
+                                m_insertionSet, arguments, indexInBlock, node->origin);
+                            Node* check = m_insertionSet.insertNode(
+                                indexInBlock, SpecNone, CheckInBounds, node->origin,
+                                node->child2(), Edge(length, Int32Use));
+                            node->convertToGetStack(data);
+                            node->child1() = Edge(check, UntypedUse);
+                            eliminated = true;
+                            break;
+                        }
+                    }
                 }
-                
-                m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.
-                
-                StackAccessData* data;
-                if (inlineCallFrame) {
-                    data = m_graph.m_stackAccessData.add(
-                        VirtualRegister(
-                            inlineCallFrame->stackOffset +
-                            CallFrame::argumentOffset(index)),
-                        FlushedJSValue);
-                } else {
-                    data = m_graph.m_stackAccessData.add(
-                        virtualRegisterForArgumentIncludingThis(index + 1), FlushedJSValue);
-                }
-                
-                if (inlineCallFrame && !inlineCallFrame->isVarargs() && index < static_cast<unsigned>(inlineCallFrame->argumentCountIncludingThis - 1)) {
-                    node->convertToGetStack(data);
-                    eliminated = true;
+
+                m_interpreter.execute(indexInBlock);
+                alreadyHandled = true;
+                if (!m_state.isValid() || !node->shouldGenerate() || m_state.didClobber() || node->hasConstant() || !node->result())
                     break;
+
+                if (node->op() == GetMyArgumentByVal) {
+                    FrozenValue* value = m_graph.freeze(m_state.forNode(node).value());
+                    if (!*value)
+                        break;
+
+                    // Constant-folding GetMyArgumentByVal must preserve its bounds check.
+                    m_insertionSet.insertCheck(indexInBlock, node->origin, node->child1());
+                    Node* length = emitCodeToGetArgumentsArrayLength(
+                        m_insertionSet, arguments, indexInBlock, node->origin);
+                    m_insertionSet.insertNode(
+                        indexInBlock, SpecInt32Only, CheckInBounds, node->origin,
+                        node->child2(), Edge(length, KnownInt32Use));
+                    m_graph.convertToConstant(node, value);
+                    changed = true;
                 }
-                
-                if (node->op() == GetMyArgumentByValOutOfBounds)
-                    break;
-                
-                Node* length = emitCodeToGetArgumentsArrayLength(
-                    m_insertionSet, arguments, indexInBlock, node->origin);
-                Node* check = m_insertionSet.insertNode(
-                    indexInBlock, SpecNone, CheckInBounds, node->origin,
-                    node->child2(), Edge(length, Int32Use));
-                node->convertToGetStack(data);
-                node->child1() = Edge(check, UntypedUse);
-                eliminated = true;
                 break;
             }
                 
