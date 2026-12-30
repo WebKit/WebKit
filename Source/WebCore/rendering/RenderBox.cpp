@@ -3236,13 +3236,13 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeSizingKe
             auto computedFixedLogicalWidth = style().logicalWidth().tryFixed();
             auto preferredRatio = renderImage->preferredAspectRatioAsSize();
             if (computedFixedLogicalWidth && !style().aspectRatio().hasRatio() && !preferredRatio.isEmpty()) {
-                return resolveHeightForRatio(
+                return adjustIntrinsicLogicalHeightForBoxSizing(resolveHeightForRatio(
                     borderAndPaddingLogicalWidth(),
                     borderAndPaddingLogicalHeight(),
-                    LayoutUnit { computedFixedLogicalWidth->resolveZoom(style().usedZoomForLength()) },
+                    adjustContentBoxLogicalWidthForBoxSizing(*computedFixedLogicalWidth),
                     preferredRatio.transposedSize().aspectRatio(),
                     BoxSizing::ContentBox
-                );
+                ));
             }
             auto heightFromCrossAxisOverrideAndAspectRatio = [&]() -> std::optional<LayoutUnit> {
                 // When the width comes from a flex cross-axis override (e.g. stretch in a
