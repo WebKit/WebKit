@@ -628,7 +628,7 @@ public:
     bool inPrivateBrowsingMode() const { return m_inPrivateBrowsingMode; }
 
 #if ENABLE(WEB_AUDIO)
-    AudioSourceProvider* audioSourceProvider();
+    RefPtr<AudioSourceProvider> audioSourceProvider();
 #endif
 
 #if ENABLE(LEGACY_ENCRYPTED_MEDIA)

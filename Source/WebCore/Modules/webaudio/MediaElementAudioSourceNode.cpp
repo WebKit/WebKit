@@ -134,7 +134,7 @@ void MediaElementAudioSourceNode::updateResamplerIfNeeded()
 
 void MediaElementAudioSourceNode::provideInput(AudioBus& bus, size_t framesToProcess)
 {
-    if (auto* provider = mediaElement().audioSourceProvider())
+    if (RefPtr provider = mediaElement().audioSourceProvider())
         provider->provideInput(bus, framesToProcess);
     else {
         // Either this port doesn't yet support HTMLMediaElement audio stream access,

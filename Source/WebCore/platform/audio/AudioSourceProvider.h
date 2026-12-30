@@ -28,6 +28,7 @@
 
 #pragma once
 
+#include <wtf/AbstractRefCounted.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -36,7 +37,7 @@ class AudioBus;
 class AudioSourceProviderClient;
     
 // Abstract base-class for a pull-model client.
-class AudioSourceProvider {
+class AudioSourceProvider : public AbstractRefCounted {
 public:
     // provideInput() gets called repeatedly to render time-slices of a continuous audio stream.
     virtual void provideInput(AudioBus&, size_t framesToProcess) = 0;

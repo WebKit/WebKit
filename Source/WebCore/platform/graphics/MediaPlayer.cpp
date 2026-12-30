@@ -30,6 +30,7 @@
 
 #if ENABLE(VIDEO)
 
+#include "AudioSourceProvider.h"
 #include "FourCC.h"
 #include "GraphicsContext.h"
 #include "ImmersiveVideoMetadata.h"
@@ -1676,7 +1677,7 @@ void MediaPlayer::characteristicChanged()
 
 #if ENABLE(WEB_AUDIO)
 
-AudioSourceProvider* MediaPlayer::audioSourceProvider()
+RefPtr<AudioSourceProvider> MediaPlayer::audioSourceProvider()
 {
     return protect(m_private)->audioSourceProvider();
 }

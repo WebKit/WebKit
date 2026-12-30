@@ -6848,7 +6848,7 @@ void HTMLMediaElement::mediaPlayerDidInitializeMediaEngine() WTF_IGNORES_THREAD_
     RELEASE_ASSERT(isMainThread());
 #if ENABLE(WEB_AUDIO)
     if (RefPtr audioSourceNode = m_audioSourceNode.get()) {
-        if (auto* provider = audioSourceProvider())
+        if (RefPtr provider = audioSourceProvider())
             provider->setClient(audioSourceNode.get());
 
         audioSourceNode->processLock().unlock();
@@ -9009,8 +9009,8 @@ void HTMLMediaElement::createMediaPlayer() WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 #if ENABLE(WEB_AUDIO)
     if (m_audioSourceNode) {
         // When creating the player, make sure its AudioSourceProvider knows about the MediaElementAudioSourceNode.
-        if (audioSourceProvider())
-            audioSourceProvider()->setClient(m_audioSourceNode.get());
+        if (RefPtr provider = audioSourceProvider())
+            provider->setClient(m_audioSourceNode.get());
     }
 #endif
 
@@ -9035,12 +9035,12 @@ void HTMLMediaElement::setAudioSourceNode(MediaElementAudioSourceNode* sourceNod
 {
     m_audioSourceNode = sourceNode;
 
-    if (audioSourceProvider())
-        audioSourceProvider()->setClient(m_audioSourceNode.get());
+    if (RefPtr provider = audioSourceProvider())
+        provider->setClient(m_audioSourceNode.get());
 }
 
 // This may get called on the audio thread by MediaElementAudioSourceNode.
-AudioSourceProvider* HTMLMediaElement::audioSourceProvider()
+RefPtr<AudioSourceProvider> HTMLMediaElement::audioSourceProvider()
 {
     if (RefPtr player = m_player)
         return player->audioSourceProvider();

@@ -586,7 +586,7 @@ public:
     NODELETE MediaElementAudioSourceNode* audioSourceNode();
     void setAudioSourceNode(MediaElementAudioSourceNode*);
 
-    AudioSourceProvider* audioSourceProvider();
+    RefPtr<AudioSourceProvider> audioSourceProvider();
 #endif
 
     using HTMLMediaElementEnums::InvalidURLAction;

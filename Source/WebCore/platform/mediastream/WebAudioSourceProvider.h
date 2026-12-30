@@ -33,6 +33,9 @@
 namespace WebCore {
 
 class WebAudioSourceProvider : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<WebAudioSourceProvider, WTF::DestructionThread::Main>, public AudioSourceProvider {
+public:
+    void ref() const override { ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr::ref(); }
+    void deref() const override { ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr::deref(); }
 };
 
 }
