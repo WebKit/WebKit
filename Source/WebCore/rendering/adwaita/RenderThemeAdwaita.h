@@ -100,6 +100,8 @@ public:
     Style::LineWidthBox controlBorder(StyleAppearance, const FontCascade&, const Style::LineWidthBox&, float, const Element*) const final;
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
+    FloatSize meterSizeForBounds(const RenderMeter&, const FloatRect&) const final;
+    bool supportsMeter(StyleAppearance) const final;
     std::optional<Seconds> caretBlinkInterval() const final;
 #endif
 

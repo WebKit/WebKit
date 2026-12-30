@@ -31,6 +31,7 @@ platform/graphics/adwaita/ControlAdwaita.cpp
 platform/graphics/adwaita/ControlFactoryAdwaita.cpp
 platform/graphics/adwaita/InnerSpinButtonAdwaita.cpp
 platform/graphics/adwaita/MenuListAdwaita.cpp
+platform/graphics/adwaita/MeterAdwaita.cpp
 platform/graphics/adwaita/ProgressBarAdwaita.cpp
 platform/graphics/adwaita/TextFieldAdwaita.cpp
 platform/graphics/adwaita/SliderThumbAdwaita.cpp

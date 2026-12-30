@@ -34,6 +34,7 @@
 #include "MenuListAdwaita.h"
 #include "MenuListButtonPart.h"
 #include "MenuListPart.h"
+#include "MeterAdwaita.h"
 #include "NotImplemented.h"
 #include "ProgressBarAdwaita.h"
 #include "SearchFieldPart.h"
@@ -103,10 +104,9 @@ std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformMenuListBu
     return makeUnique<MenuListAdwaita>(part, *this);
 }
 
-std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformMeter(MeterPart&)
+std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformMeter(MeterPart& part)
 {
-    notImplemented();
-    return nullptr;
+    return makeUnique<MeterAdwaita>(part, *this);
 }
 
 std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformProgressBar(ProgressBarPart& part)

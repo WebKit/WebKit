@@ -1,4 +1,16 @@
 <style>
+    .auto {
+        width: 100%;
+        height: 100%;
+        border-radius: 3px;
+        background: rgb(0 0 0 / calc(40 / 255));
+    }
+
+    .auto > .fill {
+        height: 100%;
+        border-radius: 3px;
+    }
+
     .none {
         font: 11px system-ui;
         width: 100%;
@@ -54,11 +66,15 @@
         height: 40px;
         margin-bottom: 10px;
     }
+
+    .meter:has(> .auto) {
+        height: 6px;
+    }
 </style>
 <body>
     <div class="meter">
-        <div class="none">
-            <div class="even-less-good-gradient fill" style="transform: translate(-90%, 0);"></div>
+        <div class="auto">
+            <div class="fill" style="width: 10%; background: rgb(224, 27, 36);"></div>
         </div>
     </div>
     <div class="meter">
@@ -72,8 +88,8 @@
         </div>
     </div>
     <div class="meter">
-        <div class="none">
-            <div class="suboptimum-gradient fill" style="transform: translate(-67%, 0);"></div>
+        <div class="auto">
+            <div class="fill" style="width: 33%; background: rgb(229, 165, 10);"></div>
         </div>
     </div>
     <div class="meter">
@@ -87,8 +103,8 @@
         </div>
     </div>
     <div class="meter">
-        <div class="none">
-            <div class="optimum-gradient fill" style="transform: translate(-34%, 0);"></div>
+        <div class="auto">
+            <div class="fill" style="width: 66%; background: rgb(46, 194, 126);"></div>
         </div>
     </div>
     <div class="meter">

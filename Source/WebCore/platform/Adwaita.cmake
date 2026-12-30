@@ -21,6 +21,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/adwaita/ControlFactoryAdwaita.h
     platform/graphics/adwaita/InnerSpinButtonAdwaita.h
     platform/graphics/adwaita/MenuListAdwaita.h
+    platform/graphics/adwaita/MeterAdwaita.h
     platform/graphics/adwaita/ProgressBarAdwaita.h
     platform/graphics/adwaita/SliderThumbAdwaita.h
     platform/graphics/adwaita/SliderTrackAdwaita.h

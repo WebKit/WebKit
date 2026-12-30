@@ -19,55 +19,35 @@ layer at (0,0) size 800x600
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=150: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 20x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,18) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=450: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 36x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,36) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=750: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 60x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,54) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 59x18
             text run at (0,0) width 59: "value=0: "
-          RenderBlock {METER} at (59,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 0x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (59,11) size 80x7
         RenderListItem {LI} at (40,72) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 83x18
             text run at (0,0) width 83: "value=1000: "
-          RenderBlock {METER} at (83,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 80x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (83,11) size 80x7
       RenderBlock {H2} at (0,253) size 784x28
         RenderText {#text} at (0,0) size 143x27
           text run at (0,0) width 143: "optimum=150"
@@ -78,55 +58,35 @@ layer at (0,0) size 800x600
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=150: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 20x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,18) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=450: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 36x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,36) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=750: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 60x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,54) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 59x18
             text run at (0,0) width 59: "value=0: "
-          RenderBlock {METER} at (59,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 0x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (59,11) size 80x7
         RenderListItem {LI} at (40,72) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 83x18
             text run at (0,0) width 83: "value=1000: "
-          RenderBlock {METER} at (83,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 80x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (83,11) size 80x7
       RenderBlock {H2} at (0,409) size 784x28
         RenderText {#text} at (0,0) size 143x27
           text run at (0,0) width 143: "optimum=750"
@@ -137,52 +97,32 @@ layer at (0,0) size 800x600
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=150: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 20x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,18) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=450: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 36x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,36) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 75x18
             text run at (0,0) width 75: "value=750: "
-          RenderBlock {METER} at (75,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 60x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (75,11) size 80x7
         RenderListItem {LI} at (40,54) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 59x18
             text run at (0,0) width 59: "value=0: "
-          RenderBlock {METER} at (59,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 0x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (59,11) size 80x7
         RenderListItem {LI} at (40,72) size 744x18
           RenderBlock (generated) at (-17,0) size 7x18
             RenderText at (0,0) size 7x18
               text run at (0,0) width 7: "\x{2022}"
           RenderText {#text} at (0,0) size 83x18
             text run at (0,0) width 83: "value=1000: "
-          RenderBlock {METER} at (83,1) size 80x17
-            RenderBlock {DIV} at (0,0) size 80x16
-              RenderBlock {DIV} at (0,0) size 80x16
-                RenderBlock {DIV} at (0,0) size 80x16
-            RenderBlock {DIV} at (0,16) size 80x0
+          RenderMeter {METER} at (83,11) size 80x7

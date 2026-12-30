@@ -39,6 +39,7 @@
 #include "Page.h"
 #include "PaintInfo.h"
 #include "RenderBox.h"
+#include "RenderMeter.h"
 #include "RenderObjectInlines.h"
 #include "RenderProgress.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -95,6 +96,8 @@ bool RenderThemeAdwaita::canCreateControlPartForRenderer(const RenderElement& re
     case StyleAppearance::SliderVertical:
     case StyleAppearance::SquareButton:
         return true;
+    case StyleAppearance::Meter:
+        return renderer.isRenderMeter();
     default:
         break;
     }
@@ -469,6 +472,18 @@ Style::LineWidthBox RenderThemeAdwaita::controlBorder(StyleAppearance appearance
 }
 
 #if PLATFORM(GTK) || PLATFORM(WPE)
+FloatSize RenderThemeAdwaita::meterSizeForBounds(const RenderMeter& renderer, const FloatRect& bounds) const
+{
+    if (renderer.isHorizontalWritingMode())
+        return { bounds.width(), meterSize };
+    return { meterSize, bounds.height() };
+}
+
+bool RenderThemeAdwaita::supportsMeter(StyleAppearance appearance) const
+{
+    return appearance == StyleAppearance::Meter;
+}
+
 std::optional<Seconds> RenderThemeAdwaita::caretBlinkInterval() const
 {
     auto shouldBlink = SystemSettings::singleton().cursorBlink();
