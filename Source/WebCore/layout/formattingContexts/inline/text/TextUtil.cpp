@@ -35,13 +35,12 @@
 #include "Hyphenation.h"
 #include "InlineLineTypes.h"
 #include "InlineTextItem.h"
-#include "Latin1TextIterator.h"
 #include "LayoutElementBox.h"
 #include "LayoutInlineTextBox.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleTabSize.h"
-#include "SurrogatePairAwareTextIterator.h"
 #include "TextRun.h"
+#include "TextShaping.h"
 #include "TextSpacing.h"
 #include "UnicodeHelpers.h"
 #include <numeric>
@@ -141,63 +140,21 @@ InlineLayoutUnit TextUtil::trailingWhitespaceWidth(const InlineTextBox& inlineTe
         width(inlineTextBox, fontCascade, startPosition, endPosition - 1, { }, UseTrailingWhitespaceMeasuringOptimization::No);
 }
 
-template <typename TextIterator>
-static void fallbackFontsForRunWithIterator(SingleThreadWeakHashSet<const Font>& fallbackFonts, const FontCascade& fontCascade, const TextRun& run, TextIterator& textIterator)
+TextUtil::FallbackFontList TextUtil::fallbackFontsForText(StringView textContent, const Style::ComputedStyle& style, TextDirection direction, IncludeHyphen includeHyphen)
 {
-    auto isRTL = run.rtl();
-    Ref primaryFont = fontCascade.primaryFont();
-
-    char32_t currentCharacter = 0;
-    unsigned clusterLength = 0;
-    while (textIterator.consume(currentCharacter, clusterLength)) {
-
-        auto addFallbackFontForCharacterIfApplicable = [&](auto character) {
-            auto glyphData = fontCascade.glyphDataForCharacter(character, isRTL, FontVariant::Normal);
-            if (glyphData.glyph && glyphData.font && glyphData.font != primaryFont.ptr()) {
-                auto isNonSpacingMark = U_MASK(u_charType(character)) & U_GC_MN_MASK;
-
-                // https://drafts.csswg.org/css-text-3/#white-space-processing
-                // "Unsupported Default_ignorable characters must be ignored for text rendering."
-                auto isIgnored = isDefaultIgnorableCodePoint(character);
-
-                Ref font = *glyphData.font;
-                if (isNonSpacingMark || font->widthForGlyph(glyphData.glyph)) {
-                    if (!isIgnored)
-                        fallbackFonts.add(font);
-                }
-            }
-        };
-        addFallbackFontForCharacterIfApplicable(currentCharacter);
-        textIterator.advance(clusterLength);
+    auto& fontCascade = style.fontCascade();
+    bool directionalOverride = style.rtlOrdering() == Order::Visual;
+    auto fallbackFonts = TextShaping::fallbackFonts(fontCascade, TextRun { textContent, { .direction = direction, .directionalOverride = directionalOverride } });
+    if (includeHyphen == IncludeHyphen::Yes) {
+        for (Ref font : TextShaping::fallbackFonts(fontCascade, TextRun { StringView(style.hyphenString()), { .direction = direction, .directionalOverride = directionalOverride } }))
+            fallbackFonts.add(font);
     }
-}
-
-TextUtil::FallbackFontList TextUtil::fallbackFontsForText(StringView textContent, const Style::ComputedStyle& style, IncludeHyphen includeHyphen)
-{
-    TextUtil::FallbackFontList fallbackFonts;
-
-    auto collectFallbackFonts = [&](auto&& textRun) {
-        if (textRun.text().isEmpty())
-            return;
-
-        if (textRun.is8Bit()) {
-            Latin1TextIterator textIterator { textRun.span8(), 0, textRun.length() };
-            fallbackFontsForRunWithIterator(fallbackFonts, style.fontCascade(), textRun, textIterator);
-            return;
-        }
-        SurrogatePairAwareTextIterator textIterator { textRun.span16(), 0, textRun.length() };
-        fallbackFontsForRunWithIterator(fallbackFonts, style.fontCascade(), textRun, textIterator);
-    };
-
-    if (includeHyphen == IncludeHyphen::Yes)
-        collectFallbackFonts(TextRun { StringView(style.hyphenString()), { .direction = style.writingMode().bidiDirection() } });
-    collectFallbackFonts(TextRun { textContent, { .direction = style.writingMode().bidiDirection() } });
     return fallbackFonts;
 }
 
-TextUtil::EnclosingAscentDescent TextUtil::enclosingGlyphBoundsForText(StringView textContent, const Style::ComputedStyle& style, TextAnalysis analysis)
+TextUtil::EnclosingAscentDescent TextUtil::enclosingGlyphBoundsForText(StringView textContent, const Style::ComputedStyle& style, TextDirection direction)
 {
-    auto [ascent, descent] = style.fontCascade().verticalGlyphBounds(TextRun { textContent, { .direction = style.writingMode().bidiDirection() } }, analysis);
+    auto [ascent, descent] = style.fontCascade().verticalGlyphBounds(TextRun { textContent, { .direction = direction, .directionalOverride = style.rtlOrdering() == Order::Visual } });
     return { ascent, descent };
 }
 

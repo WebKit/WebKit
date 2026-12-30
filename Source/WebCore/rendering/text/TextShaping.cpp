@@ -26,7 +26,13 @@
 #include "TextShaping.h"
 
 #include "ComplexTextBuilder.h"
+#include "FontCascadeInlines.h"
+#include "FontInlines.h"
+#include "GlyphBuffer.h"
 #include "SimpleTextBuilder.h"
+#include "SmallCapsSynthesis.h"
+#include <unicode/uchar.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/text/CharacterProperties.h>
 
 namespace WebCore::TextShaping {
@@ -38,6 +44,45 @@ ShapedText shape(const FontCascade& fontCascade, const TextRun& run, TextAnalysi
     if (!usesPlatformShaper(fontCascade, run, analysis))
         return SimpleTextBuilder::build(fontCascade, run, forTextEmphasis, glyphOverflow);
     return ComplexTextBuilder::build(fontCascade, run, shapingDirection, forTextEmphasis, glyphOverflow);
+}
+
+SingleThreadWeakHashSet<const Font> fallbackFonts(const FontCascade& fontCascade, const TextRun& run)
+{
+    SingleThreadWeakHashSet<const Font> fallbackFonts;
+    Ref primaryFont = fontCascade.primaryFont();
+    auto addFont = [&](const Font& font, Glyph glyph, char32_t character) {
+        // https://drafts.csswg.org/css-text-3/#white-space-processing
+        // "Unsupported Default_ignorable characters must be ignored for text rendering."
+        if (&font == primaryFont.ptr() || !glyph || glyph == deletedGlyph || isDefaultIgnorableCodePoint(character))
+            return false;
+        if (!font.widthForGlyph(glyph) && !(U_GET_GC_MASK(character) & U_GC_MN_MASK))
+            return false;
+        fallbackFonts.add(font);
+        return true;
+    };
+
+    // Small caps synthesis and text-spacing-trim can replace the font that a character was found in.
+    bool mayReplaceFonts = SmallCapsSynthesis { fontCascade }.isAllowed() || !fontCascade.fontDescription().textSpacingTrim().isSpaceAll();
+    if (!mayReplaceFonts) {
+        // FIXME: The platform's shaper can use other fonts than these for complex text.
+        SingleThreadWeakPtr<const Font> lastFont;
+        for (auto character : run.text().codePoints()) {
+            auto glyphData = fontCascade.glyphDataForCharacter(character, false, FontVariant::Normal);
+            if (!glyphData.font || glyphData.font == lastFont)
+                continue;
+            if (addFont(Ref { *glyphData.font }, glyphData.glyph, character))
+                lastFont = glyphData.font;
+        }
+        return fallbackFonts;
+    }
+
+    auto shapedText = fontCascade.layoutText(run, 0, run.length());
+    auto& glyphBuffer = shapedText.glyphBuffer;
+    for (unsigned i = 0; i < glyphBuffer.size(); ++i) {
+        if (auto characterIndex = glyphBuffer.checkedStringOffsetAt(i, run.length()))
+            addFont(protect(glyphBuffer.fontAt(i)), glyphBuffer.glyphAt(i), run.text().codePointAt(*characterIndex));
+    }
+    return fallbackFonts;
 }
 
 bool usesPlatformShaper(const FontCascade& fontCascade, const TextRun& run, TextAnalysis analysis)
@@ -55,6 +100,11 @@ bool usesPlatformShaper(const FontCascade& fontCascade, const TextRun& run, Text
 void setAlwaysUsesPlatformShaper(bool alwaysUsesPlatformShaper)
 {
     shouldAlwaysUsePlatformShaper = alwaysUsesPlatformShaper;
+}
+
+bool hasOnlySimpleCharacters(StringView text)
+{
+    return text.is8Bit() || characterRangeCodePath(text.span16()) == CodePath::Simple;
 }
 
 CodePath characterRangeCodePath(std::span<const char16_t> span)

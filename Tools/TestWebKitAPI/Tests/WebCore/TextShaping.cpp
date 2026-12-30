@@ -29,6 +29,7 @@
 #include <WebCore/FontCascadeInlines.h>
 #include <WebCore/TextRun.h>
 #include <WebCore/TextShaping.h>
+#include <wtf/WeakHashSet.h>
 #include <wtf/unicode/CharacterNames.h>
 
 namespace TestWebKitAPI {
@@ -179,5 +180,30 @@ TEST(TextShapingTest, SimpleTextStartsAfterLeadingExpansion)
 }
 #endif
 #endif
+
+TEST(TextShapingTest, FallbackFontsAreThePaintedFonts)
+{
+    // Times doesn't have the ideograph.
+    static constexpr std::array<char16_t, 3> characters { 'a', 0x6F22, 'b' };
+    String text { std::span<const char16_t> { characters } };
+
+    for (auto variantCaps : { WebCore::Style::FontVariantCaps::Normal, WebCore::Style::FontVariantCaps::Small }) {
+        FontCascadeDescription description;
+        description.setOneFamily("Times"_s);
+        description.setUsedSize(20);
+        description.setVariantCaps(variantCaps);
+        FontCascade fontCascade(WTF::move(description));
+        fontCascade.update();
+
+        auto fallbackFonts = TextShaping::fallbackFonts(fontCascade, TextRun { text });
+        EXPECT_FALSE(fallbackFonts.isEmptyIgnoringNullReferences());
+
+        auto shapedText = fontCascade.layoutText(TextRun { text }, 0, text.length());
+        for (unsigned i = 0; i < shapedText.glyphBuffer.size(); ++i) {
+            Ref font = shapedText.glyphBuffer.fontAt(i);
+            EXPECT_EQ(fallbackFonts.contains(font.get()), font.ptr() != &fontCascade.primaryFont());
+        }
+    }
+}
 
 } // namespace TestWebKitAPI

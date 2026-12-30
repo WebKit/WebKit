@@ -41,7 +41,7 @@ public:
     constexpr bool mayHavePositionDependentWidth() const { return !hasNoTabs(); }
     constexpr bool mayUseFallbackFonts() const { return !canUseSimplifiedMeasuring(); }
 
-    static constexpr unsigned bitCount = 4;
+    static constexpr unsigned bitCount = 3;
     static constexpr TextAnalysis fromRaw(uint8_t raw) { return TextAnalysis { EnumSet<Fact>::fromRaw(raw) }; }
     constexpr uint8_t toRaw() const { return m_facts.toRaw(); }
 
@@ -50,7 +50,6 @@ private:
 
     enum class Fact : uint8_t {
         HasOnlySimpleCharacters,
-        CanMeasureVerticalBoundsByCharacter,
         HasNoTabs,
         CanUseSimplifiedMeasuring,
         HighestEnumValue = CanUseSimplifiedMeasuring,
@@ -63,7 +62,6 @@ private:
     }
 
     constexpr bool hasOnlySimpleCharacters() const { return m_facts.contains(Fact::HasOnlySimpleCharacters); }
-    constexpr bool canMeasureVerticalBoundsByCharacter() const { return m_facts.contains(Fact::CanMeasureVerticalBoundsByCharacter); }
     constexpr bool hasNoTabs() const { return m_facts.contains(Fact::HasNoTabs); }
     constexpr bool canUseSimplifiedMeasuring() const { return m_facts.contains(Fact::CanUseSimplifiedMeasuring); }
 

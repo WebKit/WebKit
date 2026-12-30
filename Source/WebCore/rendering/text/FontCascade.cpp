@@ -34,7 +34,6 @@
 #include "GlyphBuffer.h"
 #include "GraphicsContext.h"
 #include "LayoutRect.h"
-#include "SurrogatePairAwareTextIterator.h"
 #include "TextRun.h"
 #include "TextShaping.h"
 #include <unicode/uchar.h>
@@ -421,11 +420,6 @@ RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView str
     return protect(m_fonts)->fontForCombiningCharacterSequence(stringView, m_fontDescription, protect(fontSelector()), matchedPrecomposedCharacter);
 }
 
-std::optional<char32_t> FontCascade::capitalForSynthesizedSmallCaps(char32_t character) const
-{
-    return protect(m_fonts)->capitalForSynthesizedSmallCaps(character, m_fontDescription, protect(fontSelector()));
-}
-
 TextAnalysis FontCascade::analyze(StringView text) const
 {
     auto analysis = TextAnalysis::analyzeExcludingFontSpecificChecks(text);
@@ -703,31 +697,9 @@ ShapedText FontCascade::layoutTextWithoutCache(const TextRun& run, ForTextEmphas
     return TextShaping::shape(*this, run, { }, TextShaping::Direction::Run, forTextEmphasis);
 }
 
-std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run, TextAnalysis analysis) const
+std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run) const
 {
-    if (!analysis.canMeasureVerticalBoundsByCharacter())
-        return layoutText(run, 0, run.length()).verticalGlyphBounds();
-
-    std::optional<float> top;
-    std::optional<float> bottom;
-    bool isSmallCaps = fontDescription().variantCaps() == Style::FontVariantCaps::Small;
-    Ref primaryFont = this->primaryFont();
-
-    char32_t character = 0;
-    unsigned clusterLength = 0;
-    SurrogatePairAwareTextIterator textIterator { run.span16(), 0, run.length() };
-    while (textIterator.consume(character, clusterLength)) {
-        if (isSmallCaps)
-            character = capitalForSynthesizedSmallCaps(character).value_or(character);
-
-        auto glyphData = glyphDataForCharacter(character, run.rtl());
-        Ref font = glyphData.font ? Ref { *glyphData.font } : primaryFont;
-        auto bounds = font->boundsForGlyph(glyphData.glyph);
-        top = std::min(top.value_or(bounds.y()), bounds.y());
-        bottom = std::max(bottom.value_or(bounds.maxY()), bounds.maxY());
-        textIterator.advance(clusterLength);
-    }
-    return { top.value_or(0), bottom.value_or(0) };
+    return layoutText(run, 0, run.length()).verticalGlyphBounds();
 }
 
 Vector<float> FontCascade::glyphAdvancesByCharacter(const TextRun& run) const

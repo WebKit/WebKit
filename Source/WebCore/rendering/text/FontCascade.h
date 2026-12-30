@@ -160,7 +160,7 @@ public:
     SubrangeWidths subrangeWidths(const TextRun&, unsigned from, unsigned to) const;
 
     Vector<float> glyphAdvancesByCharacter(const TextRun&) const;
-    std::pair<float, float> verticalGlyphBounds(const TextRun&, TextAnalysis) const;
+    std::pair<float, float> verticalGlyphBounds(const TextRun&) const;
 
     inline float widthOfSpaceString(TextAnalysis = { }) const; // Defined in FontCascadeInlines.h
     WEBCORE_EXPORT std::optional<float> zeroWidth() const;
@@ -195,8 +195,6 @@ private:
     float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
     bool canUseSimplifiedTextMeasuring(StringView) const;
     bool canUseSimplifiedTextMeasuring(char32_t, const Font& primaryFont) const;
-
-    std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t) const;
 
     WEBCORE_EXPORT const Font& primaryFontSlow() const;
     const Font* fontForEmphasisMark(const AtomString&) const;

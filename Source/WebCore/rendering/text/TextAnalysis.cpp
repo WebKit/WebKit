@@ -34,16 +34,8 @@ namespace WebCore {
 TextAnalysis TextAnalysis::analyzeExcludingFontSpecificChecks(StringView text)
 {
     EnumSet<Fact> facts;
-    switch (text.is8Bit() ? TextShaping::CodePath::Simple : TextShaping::characterRangeCodePath(text.span16())) {
-    case TextShaping::CodePath::Simple:
+    if (TextShaping::hasOnlySimpleCharacters(text))
         facts.add(Fact::HasOnlySimpleCharacters);
-        break;
-    case TextShaping::CodePath::SimpleWithGlyphOverflow:
-        facts.add(Fact::CanMeasureVerticalBoundsByCharacter);
-        break;
-    case TextShaping::CodePath::Complex:
-        break;
-    }
     if (!text.contains(tabCharacter))
         facts.add(Fact::HasNoTabs);
     return TextAnalysis { facts };

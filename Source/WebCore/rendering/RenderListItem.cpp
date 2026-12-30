@@ -539,7 +539,7 @@ static std::pair<float, float> layoutBoundsForMarkerText(const Style::ComputedSt
     if (style.textAutosizingAdjustedLineHeight().isNormal()) {
         auto maxAscentAndDescent = ascentAndDescent(metricsOfPrimaryFont);
 
-        for (Ref fallbackFont : Layout::TextUtil::fallbackFontsForText(text, style, Layout::TextUtil::IncludeHyphen::No)) {
+        for (Ref fallbackFont : Layout::TextUtil::fallbackFontsForText(text, style, style.writingMode().bidiDirection(), Layout::TextUtil::IncludeHyphen::No)) {
             auto& fontMetrics = fallbackFont->fontMetrics();
             if (primaryFontHeight >= fontMetrics.height()) {
                 // FIXME: Figure out why certain symbols (e.g. disclosure-open) would initiate fallback fonts with just slightly different (subpixel) metrics.

@@ -31,10 +31,14 @@ namespace WebCore::TextShaping {
 
 ShapedText shape(const FontCascade&, const TextRun&, TextAnalysis, Direction, ForTextEmphasis, GlyphOverflow* = nullptr);
 
+// The fonts other than the primary font that paint visible glyphs.
+WEBCORE_EXPORT SingleThreadWeakHashSet<const Font> fallbackFonts(const FontCascade&, const TextRun&);
+
 WEBCORE_EXPORT bool usesPlatformShaper(const FontCascade&, const TextRun&, TextAnalysis = { });
 
 enum class CodePath : uint8_t { Simple, Complex, SimpleWithGlyphOverflow };
 WEBCORE_EXPORT CodePath characterRangeCodePath(std::span<const char16_t>);
+bool hasOnlySimpleCharacters(StringView);
 
 // MARK: - Debugging
 

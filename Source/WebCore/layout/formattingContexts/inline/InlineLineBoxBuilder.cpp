@@ -118,7 +118,7 @@ TextUtil::FallbackFontList LineBoxBuilder::collectFallbackFonts(const InlineLeve
         if (!inlineTextBox.textAnalysis().mayUseFallbackFonts())
             return { };
         auto& text = run.textContent();
-        return TextUtil::fallbackFontsForText(StringView(inlineTextBox.content()).substring(text.start, text.length), style, text.needsHyphen ? TextUtil::IncludeHyphen::Yes : TextUtil::IncludeHyphen::No);
+        return TextUtil::fallbackFontsForText(StringView(inlineTextBox.content()).substring(text.start, text.length), style, run.textDirection(), text.needsHyphen ? TextUtil::IncludeHyphen::Yes : TextUtil::IncludeHyphen::No);
     }();
     if (inlineTextBox.inheritsStyleFromDisplayContentsParent()) {
         // Text in a display: contents element can have a font of its own. Like glyphs from fallback fonts, it only stretches
@@ -610,7 +610,7 @@ void LineBoxBuilder::adjustInlineBoxHeightsForLineBoxContainIfApplicable(LineBox
             CheckedRef textBox = downcast<InlineTextBox>(run.layoutBox());
             auto& textContent = run.textContent();
             CheckedRef style = isFirstFormattedLine() ? textBox->firstLineStyle() : textBox->style();
-            auto enclosingAscentDescentForRun = TextUtil::enclosingGlyphBoundsForText(StringView(textBox->content()).substring(textContent.start, textContent.length), style, textBox->textAnalysis());
+            auto enclosingAscentDescentForRun = TextUtil::enclosingGlyphBoundsForText(StringView(textBox->content()).substring(textContent.start, textContent.length), style, run.textDirection());
 
             auto& parentInlineBox = lineBox.parentInlineBox(run);
             auto& enclosingAscentDescentForInlineBox = inlineBoxBoundsMap.add(&parentInlineBox, TextUtil::EnclosingAscentDescent { }).iterator->value;
@@ -634,7 +634,7 @@ void LineBoxBuilder::adjustInlineBoxHeightsForLineBoxContainIfApplicable(LineBox
             CheckedRef textBox = downcast<InlineTextBox>(run.layoutBox());
             auto& textContent = run.textContent();
             CheckedRef style = isFirstFormattedLine() ? textBox->firstLineStyle() : textBox->style();
-            auto ascentAndDescent = TextUtil::enclosingGlyphBoundsForText(StringView(textBox->content()).substring(textContent.start, textContent.length), style, textBox->textAnalysis());
+            auto ascentAndDescent = TextUtil::enclosingGlyphBoundsForText(StringView(textBox->content()).substring(textContent.start, textContent.length), style, run.textDirection());
 
             initialLetterDescent = ascentAndDescent.descent;
             if (lineBox.baselineType() != FontBaseline::Alphabetic)
