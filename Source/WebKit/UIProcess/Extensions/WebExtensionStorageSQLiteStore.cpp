@@ -376,7 +376,7 @@ SchemaVersion WebExtensionStorageSQLiteStore::migrateToCurrentSchemaVersionIfNee
 {
     assertIsCurrent(queue());
 
-    auto databaseSchemaVersion = currentDatabaseSchemaVersion();
+    auto databaseSchemaVersion = this->databaseSchemaVersion();
     if (databaseSchemaVersion == 1 && currentSchemaVersion == 2) {
         // Safari shipped with a database schema version of 2, but when migrating to WebKit, the version was
         // incorrectly marked as 1. This mismatch would normally trigger a database schema reset, erasing

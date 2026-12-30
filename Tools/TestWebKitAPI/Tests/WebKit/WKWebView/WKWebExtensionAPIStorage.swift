@@ -1369,6 +1369,43 @@ struct WKWebExtensionAPIStorageTests {
             manifest: unlimitedStorageManifest
         )
     }
+
+    #if WTF_PLATFORM_MAC
+    @Test
+    func migratesVersion1StorageDatabaseWithoutDataLoss() async throws {
+        let backgroundScript = """
+            const result = await browser.storage.local.get('preservedKey')
+            browser.test.assertEq(result?.preservedKey, 'preservedValue', 'Existing data must survive v1 to v2 schema migration')
+
+            browser.test.notifyPass()
+            """
+
+        let manager = parseWebExtension(
+            manifest: storageManifest,
+            resources: ["background.js": backgroundScript],
+            configuration: ._temporary()
+        )
+        let context = try requireNonNil(manager.context)
+        context.uniqueIdentifier = "org.webkit.test.extension (storage-v1-migration)"
+
+        let storageDirectoryPath = try requireNonNil(manager.controller.configuration._storageDirectoryPath)
+        let storageDirectory = (storageDirectoryPath as NSString).appendingPathComponent(context.uniqueIdentifier)
+        try FileManager.default.createDirectory(atPath: storageDirectory, withIntermediateDirectories: true)
+
+        let databasePath = (storageDirectory as NSString).appendingPathComponent("LocalStorage.db")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        process.arguments = [
+            databasePath,
+            "CREATE TABLE extension_storage (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL); INSERT INTO extension_storage (key, value) VALUES ('preservedKey', '\"preservedValue\"'); PRAGMA user_version = 1;",
+        ]
+        try process.run()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+
+        try await manager.loadAndRun()
+    }
+    #endif
 }
 
 #endif // ENABLE_WK_WEB_EXTENSIONS
