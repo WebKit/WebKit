@@ -143,9 +143,9 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         return BlockAvoidanceReason::ContentHasInlineContent;
 
     CheckedRef style = blockContainer->style();
-    // Lengths, percentages, calc(), min-content, max-content, fit-content and stretch, but not -webkit-fill-available, for which isStretch() is true too, the other legacy keywords, stretch(), or calc-size() and fit-content(), for which isIntrinsic() is true too.
+    // Lengths, percentages, calc(), min-content, max-content, fit-content, stretch, calc-size(), stretch() and fit-content(), but not -webkit-fill-available, for which isStretch() is true too, or the other legacy keywords, also as the basis of a calc-size().
     auto isSupportedSize = [](const auto& size) {
-        return (size.isSpecified() || size.isIntrinsic() || size.isStretch()) && !size.isFillAvailable() && !size.isCalcSize() && !size.isStretchFunction() && !size.isFitContentFunction();
+        return (size.isSpecified() || size.isIntrinsic() || size.isStretch() || size.isCalcSize()) && !size.isFillAvailable() && !size.isIntrinsicKeyword() && !size.isMinIntrinsic();
     };
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
@@ -159,6 +159,12 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         auto& minimumBlockSize = style->logicalMinHeight();
         auto& maximumBlockSize = style->logicalMaxHeight();
         if (style->logicalWidth().isStretch() || style->logicalMinWidth().isStretch() || style->logicalMaxWidth().isStretch())
+            return false;
+        // Nor calc-size(), stretch() or fit-content() in either axis.
+        auto isFunctionalNotation = [](const auto& size) {
+            return size.isCalcSize() || size.isStretchFunction() || size.isFitContentFunction();
+        };
+        if (isFunctionalNotation(style->logicalWidth()) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(style->logicalHeight()) || isFunctionalNotation(style->logicalMinHeight()) || isFunctionalNotation(style->logicalMaxHeight()))
             return false;
         if (isDegenerateRatio(ratio) || !(isAuto(blockSize) || blockSize.isIntrinsic()) || minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic() || minimumBlockSize.isStretch() || maximumBlockSize.isStretch())
             return false;

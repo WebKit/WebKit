@@ -37,6 +37,7 @@
 #include "RenderLayoutState.h"
 #include "RenderTableCell.h"
 #include "RenderView.h"
+#include "StyleUnevaluatedCalcSize.h"
 #include <wtf/Borrow.h>
 
 namespace WebCore {
@@ -136,7 +137,11 @@ void BlockLayout::addPercentHeightDescendantsOutsideFormattingContext(const Layo
         SUPPRESS_MEMORY_UNSAFE_CAST CheckedRef renderer = const_cast<RenderBox&>(box.renderer.get());
         CheckedRef blockFlow = downcast<RenderBlockFlow>(renderer);
         CheckedRef style = blockFlow->style();
-        if (!style->logicalHeight().isPercentOrCalculated() && !style->logicalMinHeight().isPercentOrCalculated() && !style->logicalMaxHeight().isPercentOrCalculated())
+        // isPercentOrCalculated() leaves out a calc-size() with a keyword basis, such as calc-size(auto, 50%).
+        auto hasPercentage = [](const auto& size) {
+            return size.isPercentOrCalculated() || (size.isCalcSize() && size.calcSize().hasPercentage());
+        };
+        if (!hasPercentage(style->logicalHeight()) && !hasPercentage(style->logicalMinHeight()) && !hasPercentage(style->logicalMaxHeight()))
             continue;
         auto resolvesOutsideFormattingContext = false;
         CheckedPtr containingBlock = blockFlow->containingBlock();
