@@ -57,6 +57,7 @@ public:
     virtual void resume();
     virtual void sizeDidChange() = 0;
     virtual void backgroundColorDidChange() { }
+    virtual void renderingUpdateFramesPerSecondChanged() { }
     virtual bool ensureDrawing() = 0;
     virtual void fillGLInformation(RenderProcessInfo&&, CompletionHandler<void(RenderProcessInfo&&)>&&) = 0;
 

@@ -157,7 +157,7 @@ void Thread::initializePlatformThreading()
 {
 }
 
-void Thread::updateSchedulingAttributes(SchedulingState) const
+void Thread::updateSchedulingAttributes(SchedulingState)
 {
 }
 

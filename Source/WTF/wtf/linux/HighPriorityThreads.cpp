@@ -100,7 +100,7 @@ void HighPriorityThreads::setEnabled(bool enabled)
         applyState(thread, m_state);
 }
 
-void HighPriorityThreads::applyState(const Thread& thread, Thread::SchedulingState state)
+void HighPriorityThreads::applyState(Thread& thread, Thread::SchedulingState state)
 {
     thread.updateSchedulingAttributes(state);
 

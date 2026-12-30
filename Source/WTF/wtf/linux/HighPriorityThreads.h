@@ -45,7 +45,7 @@ public:
 private:
     HighPriorityThreads();
 
-    void applyState(const WTF::Thread&, Thread::SchedulingState);
+    void applyState(WTF::Thread&, Thread::SchedulingState);
 
 #if USE(GLIB)
     void realTimeKitMakeThreadHighPriority(uint64_t processID, uint64_t threadID, int niceLevel);

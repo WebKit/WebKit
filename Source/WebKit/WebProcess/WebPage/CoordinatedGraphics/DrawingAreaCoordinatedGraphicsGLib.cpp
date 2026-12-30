@@ -170,6 +170,14 @@ void DrawingAreaCoordinatedGraphics::backgroundColorDidChange()
     m_renderer->backgroundColorDidChange();
 }
 
+void DrawingAreaCoordinatedGraphics::renderingUpdateFramesPerSecondChanged()
+{
+    if (!m_renderer)
+        return;
+
+    m_renderer->renderingUpdateFramesPerSecondChanged();
+}
+
 void DrawingAreaCoordinatedGraphics::releaseMemory(WTF::Critical critical)
 {
     if (m_renderer)
