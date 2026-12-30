@@ -1849,9 +1849,6 @@ std::ptrdiff_t distanceBetweenPositions(const VisiblePosition& a, const VisibleP
 
 void charactersAroundPosition(const VisiblePosition& position, char32_t& oneAfter, char32_t& oneBefore, char32_t& twoBefore)
 {
-    const int maxCharacters = 3;
-    std::array<char32_t, maxCharacters> characters = { };
-
     if (position.isNull() || isStartOfDocument(position))
         return;
 
@@ -1870,17 +1867,19 @@ void charactersAroundPosition(const VisiblePosition& position, char32_t& oneAfte
             startPosition = previousPosition;
     }
 
-    if (startPosition != endPosition) {
-        String characterString = makeStringByReplacingAll(plainText(*makeSimpleRange(startPosition, endPosition)), noBreakSpace, ' ');
-        for (int i = characterString.length() - 1, index = 0; i >= 0 && index < maxCharacters; --i) {
-            if (!index && nextPosition.isNull())
-                index++;
-            characters[index++] = characterString[i];
-        }
-    }
-    oneAfter = characters[0];
-    oneBefore = characters[1];
-    twoBefore = characters[2];
+    auto textBetween = [](const VisiblePosition& start, const VisiblePosition& end) -> String {
+        if (start == end)
+            return { };
+        return makeStringByReplacingAll(plainText(*makeSimpleRange(start, end)), noBreakSpace, ' ');
+    };
+
+    // Adjacent positions aren't always one character apart. For example, plainText() emits two newlines after a paragraph
+    // with a large bottom margin, and nothing for an image. Use the text before the position to find where the text after it starts.
+    auto textBefore = textBetween(startPosition, position);
+    auto lengthBefore = textBefore.length();
+    oneAfter = textBetween(startPosition, endPosition)[lengthBefore];
+    oneBefore = lengthBefore > 0 ? textBefore[lengthBefore - 1] : 0;
+    twoBefore = lengthBefore > 1 ? textBefore[lengthBefore - 2] : 0;
 }
 
 std::optional<SimpleRange> wordRangeFromPosition(const VisiblePosition& position)
