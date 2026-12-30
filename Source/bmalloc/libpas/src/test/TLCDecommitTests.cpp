@@ -39,7 +39,17 @@
 #include "pas_heap_lock.h"
 #include "pas_scavenger.h"
 #include "pas_thread_local_cache_layout.h"
+#include "pas_thread_suspend_lock.h"
+#include <atomic>
+#include <cerrno>
 #include <thread>
+#include <vector>
+
+#if PAS_OS(LINUX)
+#include <signal.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 
 using namespace std;
 
@@ -55,6 +65,8 @@ size_t numCommittedPagesInTLC()
             cache->allocator_index_capacity),
         &allocationConfig);
 }
+
+void installSuspendSignal();
 
 struct ExpectedPages {
     unsigned at4KiBPages;
@@ -439,6 +451,179 @@ void testAllocateFromStoppedBaselineDuringThreadDestruction()
     myThread.join();
 }
 
+// The scavenger must suspend a thread that never calls into libpas again to stop its allocators.
+void testDecommitTLCOfSpinningThread()
+{
+    installSuspendSignal();
+
+    atomic<bool> isSpinning { false };
+    atomic<bool> isDone { false };
+    atomic<unsigned> spins { 0 };
+    size_t pagesAfter = 0;
+
+    pas_scavenger_suspend();
+
+    thread spinningThread([&] () {
+        vector<void*> objects;
+        for (size_t size = 16; size <= 16 * 1024; size += 16)
+            objects.push_back(bmalloc_allocate(size));
+        for (void* object : objects)
+            bmalloc_deallocate(object);
+
+        isSpinning = true;
+        while (!isDone)
+            spins++;
+        pagesAfter = numCommittedPagesInTLC();
+    });
+
+    while (!isSpinning)
+        this_thread::yield();
+    pas_scavenger_clear_all_caches();
+
+    // The thread must run again after it is resumed.
+    unsigned spinsAfterClear = spins;
+    while (spins == spinsAfterClear)
+        this_thread::yield();
+    isDone = true;
+    spinningThread.join();
+
+    // Only the pages before the first allocator stay committed.
+    CHECK_EQUAL(pagesAfter,
+        pas_round_up_to_power_of_2(
+            pas_thread_local_cache_offset_of_allocator(PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES),
+            pas_page_malloc_alignment()) >> pas_page_malloc_alignment_shift());
+}
+
+void installSuspendSignal()
+{
+#if PAS_OS(LINUX)
+    pas_thread_suspend_install_signal(SIGUSR1);
+#endif
+}
+
+// Stopping the allocators of threads that are in the middle of allocating must back off, and every
+// thread must keep making progress after each suspend and resume.
+void testClearAllCachesWhileThreadsAllocate(unsigned numThreads, unsigned numRounds)
+{
+    installSuspendSignal();
+
+    atomic<bool> isDone { false };
+    vector<atomic<unsigned>> iterations(numThreads);
+    vector<thread> threads;
+
+    pas_scavenger_suspend();
+
+    for (unsigned threadIndex = 0; threadIndex < numThreads; ++threadIndex) {
+        threads.emplace_back([&, threadIndex] () {
+            vector<void*> objects;
+            while (!isDone) {
+                for (size_t size = 16; size <= 4096; size += 48)
+                    objects.push_back(bmalloc_allocate(size));
+                for (void* object : objects)
+                    bmalloc_deallocate(object);
+                objects.clear();
+                iterations[threadIndex]++;
+            }
+        });
+    }
+
+    for (unsigned round = 0; round < numRounds; ++round) {
+        vector<unsigned> iterationsBefore;
+        for (unsigned threadIndex = 0; threadIndex < numThreads; ++threadIndex)
+            iterationsBefore.push_back(iterations[threadIndex]);
+
+        pas_scavenger_clear_all_caches();
+
+        for (unsigned threadIndex = 0; threadIndex < numThreads; ++threadIndex) {
+            while (iterations[threadIndex] == iterationsBefore[threadIndex])
+                this_thread::yield();
+        }
+    }
+
+    isDone = true;
+    for (thread& thread : threads)
+        thread.join();
+}
+
+#if PAS_OS(LINUX)
+// Fork and run body; suspend the scavenger so we can't hold any locks
+// when we fork.
+void expectCrash(function<void()> body)
+{
+    installSuspendSignal();
+    pas_scavenger_suspend();
+
+    pid_t child = fork();
+    CHECK(child >= 0);
+    if (!child) {
+        body();
+        _exit(0);
+    }
+
+    int status;
+    CHECK_EQUAL(waitpid(child, &status, 0), child);
+    CHECK(WIFSIGNALED(status));
+}
+
+// Something else in the process sending our signal is a bug there, and must crash rather than succeed in a corruptable way.
+void testStraySuspendSignalCrashes()
+{
+    expectCrash([] {
+        atomic<bool> isSpinning { false };
+        thread spinningThread([&] {
+            isSpinning = true;
+            for (;;) { }
+        });
+        while (!isSpinning)
+            this_thread::yield();
+        pthread_kill(spinningThread.native_handle(), SIGUSR1);
+        spinningThread.join();
+    });
+}
+
+void testSecondSuspendSignalCrashes()
+{
+    expectCrash([] { pas_thread_suspend_set_signal(SIGUSR2); });
+}
+
+// The handler runs in the middle of whatever the thread was doing, which may be between a failed
+// system call and its check of errno, so it must leave errno as it found it.
+void testSuspendPreservesErrno()
+{
+    installSuspendSignal();
+
+    atomic<bool> isSpinning { false };
+    atomic<bool> isDone { false };
+    atomic<unsigned> numErrnoChanges { 0 };
+
+    pas_scavenger_suspend();
+
+    thread spinningThread([&] {
+        errno = EAGAIN;
+        isSpinning = true;
+        while (!isDone) {
+            if (errno != EAGAIN) {
+                numErrnoChanges++;
+                errno = EAGAIN;
+            }
+        }
+    });
+    while (!isSpinning)
+        this_thread::yield();
+
+    pas_thread_suspend_lock_lock();
+    for (unsigned round = 0; round < 1000; ++round) {
+        pas_thread_suspend_suspend(spinningThread.native_handle());
+        pas_thread_suspend_resume(spinningThread.native_handle());
+    }
+    pas_thread_suspend_lock_unlock();
+
+    isDone = true;
+    spinningThread.join();
+    CHECK_EQUAL(numErrnoChanges.load(), 0u);
+}
+#endif // PAS_OS(LINUX)
+
 } // anonymous namespace
 
 #endif // PAS_ENABLE_BMALLOC
@@ -492,5 +677,15 @@ void addTLCDecommitTests()
         ADD_TEST(testAllocateFromStoppedBaseline());
         ADD_TEST(testAllocateFromStoppedBaselineDuringThreadDestruction());
     }
+
+#if PAS_OS(DARWIN) || PAS_OS(LINUX)
+    ADD_TEST(testDecommitTLCOfSpinningThread());
+    ADD_TEST(testClearAllCachesWhileThreadsAllocate(8, 200));
+#endif
+#if PAS_OS(LINUX)
+    ADD_TEST(testStraySuspendSignalCrashes());
+    ADD_TEST(testSecondSuspendSignalCrashes());
+    ADD_TEST(testSuspendPreservesErrno());
+#endif
 #endif // PAS_ENABLE_BMALLOC
 }
