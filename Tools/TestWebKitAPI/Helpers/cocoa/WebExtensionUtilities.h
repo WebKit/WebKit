@@ -136,6 +136,8 @@ NS_SWIFT_UI_ACTOR
 @property (nonatomic, copy, nullable) void (^setReaderModeShowing)(BOOL);
 @property (nonatomic, copy, nullable) NSLocale * _Nullable (^webpageLocale)(void);
 
+// Called before the tab loads a URL for the extension.
+@property (nonatomic, copy, nullable) void (^willLoadURL)(NSURL *);
 @property (nonatomic, copy, nullable) void (^reload)(BOOL);
 @property (nonatomic, copy, nullable) void (^goBack)(void);
 @property (nonatomic, copy, nullable) void (^goForward)(void);

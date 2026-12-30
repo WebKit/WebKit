@@ -29,6 +29,7 @@ private import TestWebKitAPILibrary.Helpers.cocoa.TestNavigationDelegate
 private import TestWebKitAPILibrary.Helpers.cocoa.WebExtensionUtilities
 import Testing
 import WebKit
+private import WebKit_Private.WKWebViewPrivate
 private import WebKit_Private._WKWebExtensionWebNavigationURLFilter
 
 import struct Foundation.URL
@@ -527,6 +528,76 @@ struct WKWebExtensionAPIWebNavigationTests {
 
             try await manager.run()
         }
+    }
+
+    @Test
+    func updateTabDuringBeforeNavigateEventWhenTheLoadFails() async throws {
+        let searchURL = try #require(URL(string: "test-extension://host/search"))
+        let redirectedURL = try #require(URL(string: "test-extension://host/redirected"))
+
+        let backgroundScript = """
+            browser.webNavigation.onBeforeNavigate.addListener(async (details) => {
+                if (details.url === '\(searchURL)')
+                    await browser.tabs.update(details.tabId, { url: '\(redirectedURL)' })
+            })
+
+            browser.test.onMessage.addListener(async (message) => {
+                const [ tab ] = await browser.tabs.query({ active: true, currentWindow: true })
+                browser.test.assertEq(tab?.url, '\(redirectedURL)')
+                browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        WKWebExtension.MatchPattern.registerCustomURLScheme("test-extension")
+
+        let manager = try loadWebExtension(manifest: webNavigationManifest, resources: ["background.js": backgroundScript])
+        let context = try requireNonNil(manager.context)
+
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webNavigation)
+        context.setPermissionStatus(.grantedExplicitly, for: searchURL)
+        context.setPermissionStatus(.grantedExplicitly, for: redirectedURL)
+
+        let schemeHandler = FailableSearchSchemeHandler()
+        let configuration = WKWebViewConfiguration()
+        configuration.webExtensionController = manager.controller
+        configuration.setURLSchemeHandler(schemeHandler, forURLScheme: "test-extension")
+
+        let tab = try requireNonNil(manager.defaultTab)
+        let webView = WKWebView(frame: .zero, configuration: configuration)
+        tab.webView = webView
+
+        // The search load fails just as the extension asks for another URL, before the app hears of either.
+        tab.willLoadURL = { _ in
+            schemeHandler.failSearchLoad()
+        }
+
+        let navigationDelegate = TestNavigationDelegate()
+        webView.navigationDelegate = navigationDelegate
+
+        try await manager.waitForTestMessage("Load Tab")
+
+        await withCheckedContinuation { continuation in
+            navigationDelegate.didFailProvisionalNavigation = { webView, _, _ in
+                navigationDelegate.didFailProvisionalNavigation = nil
+                webView._loadAlternateHTMLString("error page", baseURL: nil, forUnreachableURL: searchURL)
+            }
+
+            navigationDelegate.didFinishNavigation = { _, _ in
+                navigationDelegate.didFinishNavigation = nil
+                continuation.resume()
+            }
+
+            webView.load(URLRequest(url: searchURL))
+        }
+
+        expectEqual(webView.url, redirectedURL)
+        #expect(try await webView.callJavaScript(returning: String.self) { "return document.body.textContent" } == "redirected page")
+
+        manager.sendTestMessage("Check Tab")
+
+        try await manager.run()
     }
 
     @Test
@@ -1189,6 +1260,44 @@ struct WKWebExtensionAPIWebNavigationTests {
             "The 'filters' value is invalid, because 'url' is expected to be an array of objects, but an array was provided in the array."
         )
         test(["url": [[:]]], nil)
+    }
+}
+
+// Holds the load of "/search" until it is told to fail it, and answers every other load.
+@MainActor
+private final class FailableSearchSchemeHandler: NSObject, WKURLSchemeHandler {
+    private var searchTask: (any WKURLSchemeTask)?
+
+    func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
+        guard let url = urlSchemeTask.request.url else {
+            return
+        }
+
+        if url.path() == "/search" {
+            searchTask = urlSchemeTask
+            return
+        }
+
+        let body = Data("redirected page".utf8)
+        urlSchemeTask.didReceive(URLResponse(url: url, mimeType: "text/html", expectedContentLength: body.count, textEncodingName: "utf-8"))
+        urlSchemeTask.didReceive(body)
+        urlSchemeTask.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop urlSchemeTask: any WKURLSchemeTask) {
+        if urlSchemeTask === searchTask {
+            searchTask = nil
+        }
+    }
+
+    func failSearchLoad() {
+        guard let searchTask, let url = searchTask.request.url else {
+            Issue.record("The search load was not pending")
+            return
+        }
+
+        searchTask.didFailWithError(URLError(.notConnectedToInternet, userInfo: [NSURLErrorFailingURLErrorKey: url]))
+        self.searchTask = nil
     }
 }
 
