@@ -9,6 +9,30 @@ This test ensures that a rowspan cell does not extend outside its table section.
 #table cellForColumnAndRow(0, 3).domIdentifier is c0r3
 #table cellForColumnAndRow(1, 3).domIdentifier is c1r3
 
+{#r0 AXRole: AXRow}
+
+{#c0r0 AXRole: AXColumnHeader}
+
+{#c1r0 AXRole: AXColumnHeader}
+
+{#r1 AXRole: AXRow}
+
+{#c0r1 AXRole: AXCell}
+
+{#c1r1 AXRole: AXCell}
+
+{#r2 AXRole: AXRow}
+
+{#c0r2 AXRole: AXCell}
+
+{#c1r2 AXRole: AXCell}
+
+{#r3 AXRole: AXRow}
+
+{#c0r3 AXRole: AXCell}
+
+{#c1r3 AXRole: AXCell}
+
 PASS successfullyParsed is true
 
 TEST COMPLETE

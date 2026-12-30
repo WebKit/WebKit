@@ -23,6 +23,7 @@
 #if USE(ATSPI)
 #include "AXCoreObject.h"
 #include "AXObjectCache.h"
+#include "AXSearchManager.h"
 #include "AccessibilityAtspiInterfaces.h"
 #include "AccessibilityObjectInlines.h"
 #include "AccessibilityNodeObject.h"
@@ -792,6 +793,16 @@ Vector<Ref<AccessibilityObjectAtspi>> AccessibilityObjectAtspi::linkedObjects() 
         return { };
 
     return wrapperVector(m_coreObject->linkedObjects());
+}
+
+Vector<Ref<AccessibilityObjectAtspi>> AccessibilityObjectAtspi::findMatchingObjects(AccessibilitySearchCriteria&& criteria, AccessibilityObjectAtspi* startObject) const
+{
+    if (!m_coreObject)
+        return { };
+
+    if (startObject)
+        criteria.startObject = startObject->m_coreObject.get();
+    return wrapperVector(m_coreObject->findMatchingObjectsWithin(WTF::move(criteria)));
 }
 
 OptionSet<Atspi::State> AccessibilityObjectAtspi::states() const

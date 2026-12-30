@@ -17,6 +17,64 @@ PASS: table.cellForColumnAndRow(2, 3).domIdentifier === "r3c2"
 
 Performing search traversal of body.
 
+{#table AXRole: AXTable} (parent: {#body AXRole: AXGroup})
+
+{#r0 AXRole: AXRow} (parent: {#table AXRole: AXTable})
+
+{#r0c0 AXRole: AXColumnHeader} (parent: {#r0 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r0c0 AXRole: AXColumnHeader})
+
+{#r0c1 AXRole: AXColumnHeader} (parent: {#r0 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r0c1 AXRole: AXColumnHeader})
+
+{#r0c2 AXRole: AXColumnHeader} (parent: {#r0 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r0c2 AXRole: AXColumnHeader})
+
+{#r1 AXRole: AXRow} (parent: {#table AXRole: AXTable})
+
+{#r1c0 AXRole: AXCell} (parent: {#r1 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r1c0 AXRole: AXCell})
+
+{#r1c1 AXRole: AXCell} (parent: {#r1 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r1c1 AXRole: AXCell})
+
+{#r1c2 AXRole: AXCell} (parent: {#r1 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r1c2 AXRole: AXCell})
+
+{#r2 AXRole: AXRow} (parent: {#table AXRole: AXTable})
+
+{#r2c0 AXRole: AXCell} (parent: {#r2 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r2c0 AXRole: AXCell})
+
+{#r2c1 AXRole: AXCell} (parent: {#r2 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r2c1 AXRole: AXCell})
+
+{#r2c2 AXRole: AXCell} (parent: {#r2 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r2c2 AXRole: AXCell})
+
+{#r3 AXRole: AXRow} (parent: {#table AXRole: AXTable})
+
+{#r3c0 AXRole: AXCell} (parent: {#r3 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r3c0 AXRole: AXCell})
+
+{#r3c1 AXRole: AXCell} (parent: {#r3 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r3c1 AXRole: AXCell})
+
+{#r3c2 AXRole: AXCell} (parent: {#r3 AXRole: AXRow})
+
+{AXRole: AXSection} (parent: {#r3c2 AXRole: AXCell})
+
 PASS successfullyParsed is true
 
 TEST COMPLETE

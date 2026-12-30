@@ -14,6 +14,40 @@ This test ensures we handle rowspan='0' tables correctly.
 #table cellForColumnAndRow(2, 3).domIdentifier is r3c1
 
 
+{#table AXRole: AXTable}
+
+{#r0 AXRole: AXRow}
+
+{#r0c0 AXRole: AXColumnHeader}
+
+{#r0c1 AXRole: AXColumnHeader}
+
+{#r0c2 AXRole: AXColumnHeader}
+
+{#r1 AXRole: AXRow}
+
+{#r1c0-rowspan0-cell AXRole: AXCell}
+
+{#r1c1 AXRole: AXCell}
+
+{#r1c2 AXRole: AXCell}
+
+{#r2 AXRole: AXRow}
+
+{#r2c0 AXRole: AXCell}
+
+{#r2c1 AXRole: AXCell}
+
+{#r3 AXRole: AXRow}
+
+{#r3c0 AXRole: AXCell}
+
+{#r3c1 AXRole: AXCell}
+
+{#r4c0 AXRole: AXSection}
+
+{#r4c1 AXRole: AXSection}
+
 Dynamically adding a new row.
 
 PASS: table.rowCount === 5
@@ -33,6 +67,42 @@ PASS: table.rowCount === 5
 #table cellForColumnAndRow(1, 4).domIdentifier is r4c0
 #table cellForColumnAndRow(2, 4).domIdentifier is r4c1
 
+
+{#table AXRole: AXTable}
+
+{#r0 AXRole: AXRow}
+
+{#r0c0 AXRole: AXColumnHeader}
+
+{#r0c1 AXRole: AXColumnHeader}
+
+{#r0c2 AXRole: AXColumnHeader}
+
+{#r1 AXRole: AXRow}
+
+{#r1c0-rowspan0-cell AXRole: AXCell}
+
+{#r1c1 AXRole: AXCell}
+
+{#r1c2 AXRole: AXCell}
+
+{#r2 AXRole: AXRow}
+
+{#r2c0 AXRole: AXCell}
+
+{#r2c1 AXRole: AXCell}
+
+{#r3 AXRole: AXRow}
+
+{#r3c0 AXRole: AXCell}
+
+{#r3c1 AXRole: AXCell}
+
+{#r4 AXRole: AXRow}
+
+{#r4c0 AXRole: AXCell}
+
+{#r4c1 AXRole: AXCell}
 
 
 PASS successfullyParsed is true

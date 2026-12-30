@@ -21,6 +21,58 @@ PASS: table.cellForColumnAndRow(1, 2).domIdentifier === "r2c1-t1"
 
 Performing search traversal of body.
 
+{#t0 AXRole: AXTable} (parent: {#body AXRole: AXGroup})
+
+{#r0-t0 AXRole: AXRow} (parent: {#t0 AXRole: AXTable})
+
+{#r0c0-t0 AXRole: AXColumnHeader} (parent: {#r0-t0 AXRole: AXRow})
+
+{#r0c1-t0 AXRole: AXColumnHeader} (parent: {#r0-t0 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r0-t0 AXRole: AXRow})
+
+{#r1-t0 AXRole: AXRow} (parent: {#t0 AXRole: AXTable})
+
+{#r1c0-t0 AXRole: AXCell} (parent: {#r1-t0 AXRole: AXRow})
+
+{#r1c1-t0 AXRole: AXCell} (parent: {#r1-t0 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r1-t0 AXRole: AXRow})
+
+{#r2-t0 AXRole: AXRow} (parent: {#t0 AXRole: AXTable})
+
+{#r2c0-t0 AXRole: AXCell} (parent: {#r2-t0 AXRole: AXRow})
+
+{#r2c1-t0 AXRole: AXCell} (parent: {#r2-t0 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r2-t0 AXRole: AXRow})
+
+{#t1 AXRole: AXTable} (parent: {#body AXRole: AXGroup})
+
+{#r0-t1 AXRole: AXRow} (parent: {#t1 AXRole: AXTable})
+
+{#r0c0-t1 AXRole: AXColumnHeader} (parent: {#r0-t1 AXRole: AXRow})
+
+{#r0c1-t1 AXRole: AXColumnHeader} (parent: {#r0-t1 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r0-t1 AXRole: AXRow})
+
+{#r1-t1 AXRole: AXRow} (parent: {#t1 AXRole: AXTable})
+
+{#r1c0-t1 AXRole: AXCell} (parent: {#r1-t1 AXRole: AXRow})
+
+{#r1c1-t1 AXRole: AXCell} (parent: {#r1-t1 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r1-t1 AXRole: AXRow})
+
+{#r2-t1 AXRole: AXRow} (parent: {#t1 AXRole: AXTable})
+
+{#r2c0-t1 AXRole: AXCell} (parent: {#r2-t1 AXRole: AXRow})
+
+{#r2c1-t1 AXRole: AXCell} (parent: {#r2-t1 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r2-t1 AXRole: AXRow})
+
 Moving #r2-t1 from table one to table zero.
 Dumping table #t0 (expecting row count 4, column count 2)
 PASS: table.rowCount === 4
@@ -42,6 +94,58 @@ PASS: table.cellForColumnAndRow(0, 1).domIdentifier === "r1c0-t1"
 PASS: table.cellForColumnAndRow(1, 1).domIdentifier === "r1c1-t1"
 
 Performing search traversal of body.
+
+{#t0 AXRole: AXTable} (parent: {#body AXRole: AXGroup})
+
+{#r0-t0 AXRole: AXRow} (parent: {#t0 AXRole: AXTable})
+
+{#r0c0-t0 AXRole: AXColumnHeader} (parent: {#r0-t0 AXRole: AXRow})
+
+{#r0c1-t0 AXRole: AXColumnHeader} (parent: {#r0-t0 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r0-t0 AXRole: AXRow})
+
+{#r1-t0 AXRole: AXRow} (parent: {#t0 AXRole: AXTable})
+
+{#r1c0-t0 AXRole: AXCell} (parent: {#r1-t0 AXRole: AXRow})
+
+{#r1c1-t0 AXRole: AXCell} (parent: {#r1-t0 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r1-t0 AXRole: AXRow})
+
+{#r2-t0 AXRole: AXRow} (parent: {#t0 AXRole: AXTable})
+
+{#r2c0-t0 AXRole: AXCell} (parent: {#r2-t0 AXRole: AXRow})
+
+{#r2c1-t0 AXRole: AXCell} (parent: {#r2-t0 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r2-t0 AXRole: AXRow})
+
+{#r2-t1 AXRole: AXRow} (parent: {#t0 AXRole: AXTable})
+
+{#r2c0-t1 AXRole: AXCell} (parent: {#r2-t1 AXRole: AXRow})
+
+{#r2c1-t1 AXRole: AXCell} (parent: {#r2-t1 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r2-t1 AXRole: AXRow})
+
+{#t1 AXRole: AXTable} (parent: {#body AXRole: AXGroup})
+
+{#r0-t1 AXRole: AXRow} (parent: {#t1 AXRole: AXTable})
+
+{#r0c0-t1 AXRole: AXColumnHeader} (parent: {#r0-t1 AXRole: AXRow})
+
+{#r0c1-t1 AXRole: AXColumnHeader} (parent: {#r0-t1 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r0-t1 AXRole: AXRow})
+
+{#r1-t1 AXRole: AXRow} (parent: {#t1 AXRole: AXTable})
+
+{#r1c0-t1 AXRole: AXCell} (parent: {#r1-t1 AXRole: AXRow})
+
+{#r1c1-t1 AXRole: AXCell} (parent: {#r1-t1 AXRole: AXRow})
+
+{AXRole: AXUnknown} (parent: {#r1-t1 AXRole: AXRow})
 
 PASS successfullyParsed is true
 

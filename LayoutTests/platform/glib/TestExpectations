@@ -1025,9 +1025,6 @@ accessibility/base-select-option-press-closes-popover.html [ Skip ]
 accessibility/base-select-notifications.html [ Skip ]
 accessibility/base-select-list-box.html [ Skip ]
 accessibility/base-select-list-box-content.html [ Skip ]
-# This one fails because it leans on a Cocoa-specific API (AccessibilityUIElement::uiElementForSearchPredicate), so
-# may be a true skip.
-accessibility/base-select-search-predicate.html [ Skip ]
 # pathDescription is not implemented for this platform.
 accessibility/base-select-option-border-radius-path.html [ Skip ]
 accessibility/element-path-in-scaled-container.html [ Skip ]
@@ -1120,7 +1117,7 @@ accessibility/aria-multiline.html [ Skip ]
 # Failing since added in https://bugs.webkit.org/show_bug.cgi?id=244069.
 accessibility/dynamically-ignored-canvas.html [ Skip ]
 
-# Missing AccessibilityUIElement::uiElementForSearchPredicate implementation.
+# These search for roles or text objects that ATSPI does not expose like macOS does.
 accessibility/aria-controlled-table-row-visibility.html [ Skip ]
 accessibility/animated-dropdown.html [ Skip ]
 accessibility/aria-modal-with-text-crash.html [ Skip ]
@@ -1135,11 +1132,6 @@ accessibility/display-none-descendant-of-relation.html [ Skip ]
 accessibility/empty-text-under-element-cached.html [ Skip ]
 accessibility/hidden-until-found-programmatically-revealed.html [ Skip ]
 accessibility/menuitem-is-selected.html [ Skip ]
-accessibility/search-predicate-ignored-start-backward.html [ Skip ]
-accessibility/search-predicate-ignored-start-no-loop-to-top.html [ Skip ]
-accessibility/search-predicate-ignored-start-non-immediate.html [ Skip ]
-accessibility/search-predicate-ignored-start-relative-search-key.html [ Skip ]
-accessibility/search-for-focusable-separator-and-spinbutton.html [ Skip ]
 accessibility/search-traversal-after-role-change.html [ Skip ]
 accessibility/spinbutton-inside-collapsed-details.html [ Skip ]
 accessibility/table-search-traversal.html [ Skip ]
@@ -1151,6 +1143,12 @@ accessibility/ignore-modals-without-any-content.html [ Skip ]
 accessibility/iframe-tree-update-with-dirty-layout.html [ Skip ]
 accessibility/iframe-with-role.html [ Skip ]
 accessibility/missing-content-inside-expanded-details.html [ Skip ]
+
+# Needs ENABLE(INCLUDE_IGNORED_IN_CORE_AX_TREE), which is only enabled on macOS.
+accessibility/search-predicate-ignored-start-backward.html [ Failure ]
+accessibility/search-predicate-ignored-start-no-loop-to-top.html [ Failure ]
+accessibility/search-predicate-ignored-start-non-immediate.html [ Failure ]
+accessibility/search-predicate-ignored-start-relative-search-key.html [ Failure ]
 
 # Missing `AccessibilityUIElement::stringDescriptionOfAttributeValue` implementation.
 accessibility/visible-character-range-basic.html [ Skip ]

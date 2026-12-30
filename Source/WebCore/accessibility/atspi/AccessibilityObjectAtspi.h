@@ -36,6 +36,7 @@ typedef struct _GVariantBuilder GVariantBuilder;
 namespace WebCore {
 
 class AXCoreObject;
+struct AccessibilitySearchCriteria;
 
 using RelationMap = HashMap<Atspi::Relation, Vector<Ref<AccessibilityObjectAtspi>>, IntHash<Atspi::Relation>>;
 
@@ -183,6 +184,7 @@ public:
 
     WEBCORE_EXPORT String extendedDescription() const;
     WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> linkedObjects() const;
+    WEBCORE_EXPORT Vector<Ref<AccessibilityObjectAtspi>> findMatchingObjects(AccessibilitySearchCriteria&&, AccessibilityObjectAtspi* startObject) const;
 
 private:
     AccessibilityObjectAtspi(AXCoreObject*, AccessibilityRootAtspi*);

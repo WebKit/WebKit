@@ -30,13 +30,16 @@
 #include "AccessibilityNotificationHandler.h"
 #include "InjectedBundle.h"
 #include "InjectedBundlePage.h"
+#include "JSBasics.h"
 #include <JavaScriptCore/JSStringRef.h>
 #include <JavaScriptCore/OpaqueJSString.h>
+#include <WebCore/AXSearchManager.h>
 #include <WebCore/AccessibilityAtspiEnums.h>
 #include <WebCore/AccessibilityObjectAtspi.h>
 #include <WebKit/WKBundleFrame.h>
 #include <wtf/HashSet.h>
 #include <wtf/NeverDestroyed.h>
+#include <wtf/SortedArrayMap.h>
 #include <wtf/URL.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/MakeString.h>
@@ -1366,19 +1369,98 @@ bool AccessibilityUIElementAtspi::attributedStringRangeIsMisspelled(unsigned loc
     return false;
 }
 
+static WebCore::AccessibilitySearchKey searchKeyFromString(const String& name)
+{
+    static constexpr SortedArrayMap searchKeys { WTF::toArray<std::pair<ComparableASCIILiteral, WebCore::AccessibilitySearchKey>>({
+        { "AXAnyTypeSearchKey"_s, WebCore::AccessibilitySearchKey::AnyType },
+        { "AXArticleSearchKey"_s, WebCore::AccessibilitySearchKey::Article },
+        { "AXBlockquoteSameLevelSearchKey"_s, WebCore::AccessibilitySearchKey::BlockquoteSameLevel },
+        { "AXBlockquoteSearchKey"_s, WebCore::AccessibilitySearchKey::Blockquote },
+        { "AXBoldFontSearchKey"_s, WebCore::AccessibilitySearchKey::BoldFont },
+        { "AXButtonSearchKey"_s, WebCore::AccessibilitySearchKey::Button },
+        { "AXCheckBoxSearchKey"_s, WebCore::AccessibilitySearchKey::Checkbox },
+        { "AXControlSearchKey"_s, WebCore::AccessibilitySearchKey::Control },
+        { "AXDifferentTypeSearchKey"_s, WebCore::AccessibilitySearchKey::DifferentType },
+        { "AXFontChangeSearchKey"_s, WebCore::AccessibilitySearchKey::FontChange },
+        { "AXFontColorChangeSearchKey"_s, WebCore::AccessibilitySearchKey::FontColorChange },
+        { "AXFormFieldWithErrorSearchKey"_s, WebCore::AccessibilitySearchKey::FormFieldWithError },
+        { "AXFrameSearchKey"_s, WebCore::AccessibilitySearchKey::Frame },
+        { "AXGraphicSearchKey"_s, WebCore::AccessibilitySearchKey::Graphic },
+        { "AXHeadingLevel1SearchKey"_s, WebCore::AccessibilitySearchKey::HeadingLevel1 },
+        { "AXHeadingLevel2SearchKey"_s, WebCore::AccessibilitySearchKey::HeadingLevel2 },
+        { "AXHeadingLevel3SearchKey"_s, WebCore::AccessibilitySearchKey::HeadingLevel3 },
+        { "AXHeadingLevel4SearchKey"_s, WebCore::AccessibilitySearchKey::HeadingLevel4 },
+        { "AXHeadingLevel5SearchKey"_s, WebCore::AccessibilitySearchKey::HeadingLevel5 },
+        { "AXHeadingLevel6SearchKey"_s, WebCore::AccessibilitySearchKey::HeadingLevel6 },
+        { "AXHeadingSameLevelSearchKey"_s, WebCore::AccessibilitySearchKey::HeadingSameLevel },
+        { "AXHeadingSearchKey"_s, WebCore::AccessibilitySearchKey::Heading },
+        { "AXHighlightedSearchKey"_s, WebCore::AccessibilitySearchKey::Highlighted },
+        { "AXItalicFontSearchKey"_s, WebCore::AccessibilitySearchKey::ItalicFont },
+        { "AXKeyboardFocusableSearchKey"_s, WebCore::AccessibilitySearchKey::KeyboardFocusable },
+        { "AXLandmarkSearchKey"_s, WebCore::AccessibilitySearchKey::Landmark },
+        { "AXLinkSearchKey"_s, WebCore::AccessibilitySearchKey::Link },
+        { "AXListSearchKey"_s, WebCore::AccessibilitySearchKey::List },
+        { "AXLiveRegionSearchKey"_s, WebCore::AccessibilitySearchKey::LiveRegion },
+        { "AXMisspelledWordSearchKey"_s, WebCore::AccessibilitySearchKey::MisspelledWord },
+        { "AXOutlineSearchKey"_s, WebCore::AccessibilitySearchKey::Outline },
+        { "AXPlainTextSearchKey"_s, WebCore::AccessibilitySearchKey::PlainText },
+        { "AXRadioGroupSearchKey"_s, WebCore::AccessibilitySearchKey::RadioGroup },
+        { "AXSameTypeSearchKey"_s, WebCore::AccessibilitySearchKey::SameType },
+        { "AXStaticTextSearchKey"_s, WebCore::AccessibilitySearchKey::StaticText },
+        { "AXStyleChangeSearchKey"_s, WebCore::AccessibilitySearchKey::StyleChange },
+        { "AXTableSameLevelSearchKey"_s, WebCore::AccessibilitySearchKey::TableSameLevel },
+        { "AXTableSearchKey"_s, WebCore::AccessibilitySearchKey::Table },
+        { "AXTextFieldSearchKey"_s, WebCore::AccessibilitySearchKey::TextField },
+        { "AXUnderlineSearchKey"_s, WebCore::AccessibilitySearchKey::Underline },
+        { "AXUnvisitedLinkSearchKey"_s, WebCore::AccessibilitySearchKey::UnvisitedLink },
+        { "AXVisitedLinkSearchKey"_s, WebCore::AccessibilitySearchKey::VisitedLink },
+    }) };
+    return searchKeys.get(name, WebCore::AccessibilitySearchKey::AnyType);
+}
+
+static Vector<Ref<WebCore::AccessibilityObjectAtspi>> findMatchingObjects(JSContextRef context, WebCore::AccessibilityObjectAtspi& element, AccessibilityUIElement* startElement, bool isDirectionNext, JSValueRef searchKey, JSStringRef searchText, bool visibleOnly, bool immediateDescendantsOnly, unsigned resultsLimit)
+{
+    WebCore::AccessibilitySearchCriteria criteria;
+    criteria.searchDirection = isDirectionNext ? WebCore::AccessibilitySearchDirection::Next : WebCore::AccessibilitySearchDirection::Previous;
+    criteria.resultsLimit = resultsLimit;
+    criteria.visibleOnly = visibleOnly;
+    criteria.immediateDescendantsOnly = immediateDescendantsOnly;
+    if (searchText)
+        criteria.searchText = toWTFString(searchText);
+
+    if (searchKey && JSValueIsString(context, searchKey))
+        criteria.searchKeys.append(searchKeyFromString(toWTFString(context, searchKey)));
+    else if (searchKey && JSValueIsObject(context, searchKey)) {
+        auto searchKeyArray = JSValueToObject(context, searchKey, nullptr);
+        auto searchKeyArrayLength = arrayLength(context, searchKeyArray);
+        for (unsigned i = 0; i < searchKeyArrayLength; ++i)
+            criteria.searchKeys.append(searchKeyFromString(toWTFString(context, JSObjectGetPropertyAtIndex(context, searchKeyArray, i, nullptr))));
+    }
+
+    element.updateBackingStore();
+    RefPtr startObject = startElement ? startElement->platformUIElement() : nullptr;
+    if (startObject)
+        startObject->updateBackingStore();
+    return element.findMatchingObjects(WTF::move(criteria), startObject.get());
+}
+
 unsigned AccessibilityUIElementAtspi::uiElementCountForSearchPredicate(JSContextRef context, AccessibilityUIElement* startElement, bool isDirectionNext, JSValueRef searchKey, JSStringRef searchText, bool visibleOnly, bool immediateDescendantsOnly)
 {
-    return 0;
+    return findMatchingObjects(context, *m_element, startElement, isDirectionNext, searchKey, searchText, visibleOnly, immediateDescendantsOnly, std::numeric_limits<unsigned>::max()).size();
 }
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementAtspi::uiElementForSearchPredicate(JSContextRef context, AccessibilityUIElement* startElement, bool isDirectionNext, JSValueRef searchKey, JSStringRef searchText, bool visibleOnly, bool immediateDescendantsOnly)
 {
-    return nullptr;
+    auto matches = findMatchingObjects(context, *m_element, startElement, isDirectionNext, searchKey, searchText, visibleOnly, immediateDescendantsOnly, 1);
+    if (matches.isEmpty())
+        return nullptr;
+
+    return AccessibilityUIElementAtspi::create(matches[0].ptr());
 }
 
-JSValueRef AccessibilityUIElementAtspi::uiElementsForSearchPredicate(JSContextRef, AccessibilityUIElement*, bool, JSValueRef, JSStringRef, bool, bool, unsigned)
+JSValueRef AccessibilityUIElementAtspi::uiElementsForSearchPredicate(JSContextRef context, AccessibilityUIElement* startElement, bool isDirectionNext, JSValueRef searchKey, JSStringRef searchText, bool visibleOnly, bool immediateDescendantsOnly, unsigned resultsLimit)
 {
-    return nullptr;
+    return makeJSArray(context, elementsVector(findMatchingObjects(context, *m_element, startElement, isDirectionNext, searchKey, searchText, visibleOnly, immediateDescendantsOnly, resultsLimit)));
 }
 
 RefPtr<OpaqueJSString> AccessibilityUIElementAtspi::selectTextWithCriteria(JSContextRef context, JSStringRef ambiguityResolution, JSValueRef searchStrings, JSStringRef replacementString, JSStringRef activity)

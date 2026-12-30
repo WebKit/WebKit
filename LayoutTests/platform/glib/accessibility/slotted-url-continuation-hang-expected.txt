@@ -1,5 +1,30 @@
 This test ensures we don't hang when traversing and getting the accessibility text of a link that is part of an inline continuation.
 
+
+{AXRole: AXWebArea
+	AXTitle:
+	AXDescription:
+}
+
+{AXRole: AXHeading
+	AXTitle: Clickable
+	AXDescription:
+}
+
+{AXRole: AXLink
+	AXTitle:
+	AXDescription:
+}
+
+{AXRole: AXSection
+	AXTitle:
+	AXDescription:
+}
+
+{#link AXRole: AXLink
+	AXTitle: Clickable
+	AXDescription:
+}
 PASS: No hang.
 
 PASS successfullyParsed is true
