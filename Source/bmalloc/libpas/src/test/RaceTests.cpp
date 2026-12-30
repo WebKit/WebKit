@@ -55,7 +55,8 @@ function<void(pas_race_test_hook_kind)> hookCallback;
 
 void hookCallbackAdapter(pas_race_test_hook_kind kind)
 {
-    hookCallback(kind);
+    if (hookCallback)
+        hookCallback(kind);
 }
 
 void willLockCallback(pas_lock* lock)
@@ -354,4 +355,3 @@ void addRaceTests()
     }
 #endif // PAS_ENABLE_TESTING && PAS_ENABLE_ISO
 }
-

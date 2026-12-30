@@ -37,9 +37,16 @@
 #include "pas_get_heap.h"
 #include "pas_get_page_base.h"
 #include "pas_heap_lock.h"
+#include "pas_race_test_hooks.h"
 #include "pas_scavenger.h"
 #include "pas_thread_local_cache_layout.h"
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <cstring>
+#include <mutex>
 #include <thread>
+#include <vector>
 
 using namespace std;
 
@@ -54,6 +61,40 @@ size_t numCommittedPagesInTLC()
         pas_thread_local_cache_size_for_allocator_index_capacity(
             cache->allocator_index_capacity),
         &allocationConfig);
+}
+
+// On Darwin the kernel accounts for pages given back with madvise lazily, so a count taken right
+// after a decommit can still include them. Give it this long to settle before comparing.
+constexpr unsigned kernelAccountingSettleMilliseconds = 10000;
+
+size_t numCommittedPagesInTLCSettlingAt(size_t expected)
+{
+#if PAS_OS(DARWIN)
+    for (unsigned elapsed = 0; elapsed < kernelAccountingSettleMilliseconds && numCommittedPagesInTLC() != expected; elapsed += 10)
+        this_thread::sleep_for(chrono::milliseconds(10));
+#else
+    PAS_UNUSED_PARAM(expected);
+#endif
+    return numCommittedPagesInTLC();
+}
+
+size_t numPagesInTLC()
+{
+    pas_thread_local_cache* cache = pas_thread_local_cache_try_get();
+    CHECK(cache);
+    return pas_thread_local_cache_size_for_allocator_index_capacity(cache->allocator_index_capacity)
+        >> pas_page_malloc_alignment_shift();
+}
+
+// What libpas itself believes is committed, as opposed to what the kernel reports.
+size_t numPagesMarkedCommittedInTLC()
+{
+    pas_thread_local_cache* cache = pas_thread_local_cache_try_get();
+    CHECK(cache);
+    size_t result = 0;
+    for (size_t pageIndex = numPagesInTLC(); pageIndex--;)
+        result += pas_bitvector_get(cache->pages_committed, pageIndex);
+    return result;
 }
 
 struct ExpectedPages {
@@ -151,6 +192,7 @@ void testTLCDecommit(unsigned numHeaps,
     }
 
     CHECK_EQUAL(numCommittedPagesInTLC(), numCommittedPagesInitially.forThisSystem());
+    CHECK_EQUAL(numPagesMarkedCommittedInTLC(), numCommittedPagesInTLC());
 
     pas_heap_lock_lock();
     cache = pas_thread_local_cache_try_get();
@@ -176,7 +218,9 @@ void testTLCDecommit(unsigned numHeaps,
                                    pas_deallocator_scavenge_no_action,
                                    pas_thread_local_cache_decommit_if_possible_action);
 
-    CHECK_EQUAL(numCommittedPagesInTLC(), numCommittedPagesAfterDecommit.forThisSystem());
+    CHECK_EQUAL(numCommittedPagesInTLCSettlingAt(numCommittedPagesAfterDecommit.forThisSystem()),
+                numCommittedPagesAfterDecommit.forThisSystem());
+    CHECK_EQUAL(numPagesMarkedCommittedInTLC(), numCommittedPagesInTLC());
 
     if (commitWithFree) {
         for (void* object : objects)
@@ -197,12 +241,17 @@ void testTLCDecommit(unsigned numHeaps,
     }
 
     CHECK_EQUAL(numCommittedPagesInTLC(), numCommittedPagesAfterRecommit.forThisSystem());
+    CHECK_EQUAL(numPagesMarkedCommittedInTLC(), numCommittedPagesInTLC());
 }
 
 void testChaosThenDecommit(unsigned numHeaps, unsigned typeSize, unsigned maxObjectsAtATime,
-                           unsigned maxFromSameHeap, size_t maxSize, size_t count)
+                           unsigned maxFromSameHeap, size_t maxSize, size_t count,
+                           bool scavengeDuringChaos = false)
 {
     static constexpr bool verbose = false;
+
+    if (scavengeDuringChaos)
+        pas_scavenger_instance.period_in_milliseconds = 1.;
     
     pas_heap_ref* heapRefs = new pas_heap_ref[numHeaps];
     for (unsigned index = numHeaps; index--;) {
@@ -262,10 +311,10 @@ void testChaosThenDecommit(unsigned numHeaps, unsigned typeSize, unsigned maxObj
     if (verbose)
         cout << "Done running scavenger.\n";
 
-    CHECK_EQUAL(numCommittedPagesInTLC(),
-                pas_round_up_to_power_of_2(
-                    pas_thread_local_cache_offset_of_allocator(PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES),
-                    pas_page_malloc_alignment()) >> pas_page_malloc_alignment_shift());
+    size_t numPagesBeforeFirstAllocator = pas_round_up_to_power_of_2(
+        pas_thread_local_cache_offset_of_allocator(PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES),
+        pas_page_malloc_alignment()) >> pas_page_malloc_alignment_shift();
+    CHECK_EQUAL(numCommittedPagesInTLCSettlingAt(numPagesBeforeFirstAllocator), numPagesBeforeFirstAllocator);
 
     pas_heap_lock_lock();
     pas_all_heaps_verify_in_steady_state();
@@ -316,7 +365,7 @@ void testTLCDecommitThenDestroyImpl(unsigned numHeaps)
                                    pas_deallocator_scavenge_no_action,
                                    pas_thread_local_cache_decommit_if_possible_action);
 
-    CHECK_EQUAL(numCommittedPagesInTLC(), 1);
+    CHECK_EQUAL(numCommittedPagesInTLCSettlingAt(1), 1);
     CHECK(pas_thread_local_cache_try_get()->deallocation_log_index);
 }
 
@@ -439,6 +488,68 @@ void testAllocateFromStoppedBaselineDuringThreadDestruction()
     myThread.join();
 }
 
+#if PAS_ENABLE_TESTING
+// The slow allocation path gives the allocator back to the scavenger before it returns, so the
+// scavenger may stop the allocator and decommit its pages before the caller has finished looking at
+// it. The caller must cope with the allocator reading as zeroes then.
+mutex slowPathWindowMutex;
+condition_variable slowPathWindowCondition;
+bool isInSlowPathWindow;
+bool didDecommitInSlowPathWindow;
+thread_local bool isSlowPathWindowArmed;
+
+void testDecommitBetweenSlowPathAndReturn()
+{
+    pas_scavenger_suspend();
+
+    pas_race_test_hooks_instance.hook = [] (pas_race_test_hook_kind kind) {
+        if (kind != pas_race_test_hook_local_allocator_try_allocate_after_slow_path || !isSlowPathWindowArmed)
+            return;
+        isSlowPathWindowArmed = false;
+        unique_lock<mutex> locker(slowPathWindowMutex);
+        isInSlowPathWindow = true;
+        slowPathWindowCondition.notify_all();
+        slowPathWindowCondition.wait(locker, [] { return didDecommitInSlowPathWindow; });
+        // Everything but the header was decommitted while we waited, including the allocator we just
+        // allocated from. Reading it from here on faults its page back in.
+        size_t numPagesBeforeFirstAllocator = pas_round_up_to_power_of_2(
+            pas_thread_local_cache_offset_of_allocator(PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES),
+            pas_page_malloc_alignment()) >> pas_page_malloc_alignment_shift();
+        CHECK_EQUAL(numCommittedPagesInTLCSettlingAt(numPagesBeforeFirstAllocator), numPagesBeforeFirstAllocator);
+    };
+
+    thread allocatingThread([] {
+        // Earlier allocators push the one we care about onto a page that the TLC header does not share.
+        vector<void*> objects;
+        for (size_t size = 16; size <= 8 * 1024; size += 16)
+            objects.push_back(bmalloc_allocate(size));
+        for (void* object : objects)
+            bmalloc_deallocate(object);
+
+        isSlowPathWindowArmed = true;
+        void* object = bmalloc_allocate(12 * 1024);
+        CHECK(object);
+        CHECK(!isSlowPathWindowArmed);
+        memset(object, 42, 12 * 1024);
+        bmalloc_deallocate(object);
+    });
+
+    {
+        unique_lock<mutex> locker(slowPathWindowMutex);
+        slowPathWindowCondition.wait(locker, [] { return isInSlowPathWindow; });
+    }
+    pas_scavenger_clear_all_caches();
+    {
+        lock_guard<mutex> locker(slowPathWindowMutex);
+        didDecommitInSlowPathWindow = true;
+        slowPathWindowCondition.notify_all();
+    }
+
+    allocatingThread.join();
+    pas_race_test_hooks_instance.hook = nullptr;
+}
+#endif // PAS_ENABLE_TESTING
+
 } // anonymous namespace
 
 #endif // PAS_ENABLE_BMALLOC
@@ -460,26 +571,30 @@ void addTLCDecommitTests()
     
         /* Calibrations: {4 KiB-page count, 16 KiB-page count}. */
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index < 10000; }, false,
-                                 { 2349, 588 }, { 1196, 300 }, { 1213, 304 }));
+                                 { 1214, 304 }, { 1196, 300 }, { 1213, 304 }));
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index < 10000; }, true,
-                                 { 2349, 588 }, { 1196, 300 }, { 1213, 304 }));
+                                 { 1214, 304 }, { 1196, 300 }, { 1213, 304 }));
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index > 10000; }, false,
-                                 { 2349, 588 }, { 20, 6 }, { 1214, 304 }));
+                                 { 1214, 304 }, { 20, 6 }, { 1214, 304 }));
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index > 10000; }, true,
-                                 { 2349, 588 }, { 20, 6 }, { 1214, 304 }));
+                                 { 1214, 304 }, { 20, 6 }, { 1214, 304 }));
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index < 100000; }, false,
-                                 { 2349, 588 }, { 1020, 256 }, { 1213, 304 }));
+                                 { 1214, 304 }, { 1020, 256 }, { 1213, 304 }));
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index < 100000; }, true,
-                                 { 2349, 588 }, { 1020, 256 }, { 1213, 304 }));
+                                 { 1214, 304 }, { 1020, 256 }, { 1213, 304 }));
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index > 100000; }, false,
-                                 { 2349, 588 }, { 196, 50 }, { 1214, 304 }));
+                                 { 1214, 304 }, { 196, 50 }, { 1214, 304 }));
         ADD_TEST(testTLCDecommit(10000, [] (unsigned index) { return index > 100000; }, true,
-                                 { 2349, 588 }, { 196, 50 }, { 1214, 304 }));
+                                 { 1214, 304 }, { 196, 50 }, { 1214, 304 }));
         ADD_TEST(testChaosThenDecommit(10000, 16, 1000, 100, 400000000, 500000));
         ADD_TEST(testChaosThenDecommit(10000, 16, 1000, 10000, 400000000, 1000000));
         ADD_TEST(testChaosThenDecommit(10000, 512, 10, 50, 500000000, 3000000));
         ADD_TEST(testChaosThenDecommit(10000, 48, 100, 1000, 600000000, 3000000));
         ADD_TEST(testChaosThenDecommit(10000, 48, 100, 10000, 600000000, 3000000));
+#if PAS_OS(DARWIN) || PAS_OS(LINUX)
+        ADD_TEST(testChaosThenDecommit(10000, 16, 1000, 100, 400000000, 500000, true));
+        ADD_TEST(testChaosThenDecommit(10000, 48, 100, 1000, 600000000, 3000000, true));
+#endif
 
         ADD_TEST(testTLCDecommitThenDeallocate(6666));
         ADD_TEST(testTLCDecommitThenFlush(6666));
@@ -492,5 +607,9 @@ void addTLCDecommitTests()
         ADD_TEST(testAllocateFromStoppedBaseline());
         ADD_TEST(testAllocateFromStoppedBaselineDuringThreadDestruction());
     }
+
+#if PAS_ENABLE_TESTING && (PAS_OS(DARWIN) || PAS_OS(LINUX))
+    ADD_TEST(testDecommitBetweenSlowPathAndReturn());
+#endif
 #endif // PAS_ENABLE_BMALLOC
 }

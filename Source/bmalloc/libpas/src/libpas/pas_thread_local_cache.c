@@ -223,25 +223,41 @@ PIMAGE_TLS_CALLBACK pas_tls_callback_func = pas_tls_on_thread_exit;
 
 #endif /* PAS_OS(WINDOWS) */
 
-static pas_thread_local_cache* allocate_cache(unsigned allocator_index_capacity)
+/* The cache has room for allocator_index_capacity indices, but only the pages holding the first
+   allocator_index_upper_bound of them are committed: the rest is headroom that the layout may grow
+   into, and until it does, it is in the state the scavenger would leave it in. */
+static pas_thread_local_cache* allocate_cache(unsigned allocator_index_capacity,
+                                              unsigned allocator_index_upper_bound)
 {
     static const bool verbose = false;
     
     size_t size;
+    size_t committed_size;
     pas_thread_local_cache* result;
     size_t index;
 
     PAS_ASSERT(allocator_index_capacity >= PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES);
+    PAS_ASSERT(allocator_index_upper_bound <= allocator_index_capacity);
 
     size = pas_thread_local_cache_size_for_allocator_index_capacity(allocator_index_capacity);
+    committed_size = PAS_MIN(
+        size,
+        pas_round_up_to_power_of_2(
+            pas_thread_local_cache_offset_of_allocator(allocator_index_upper_bound),
+            pas_page_malloc_alignment()));
     
     if (verbose)
-        pas_log("Cache size: %zu\n", size);
+        pas_log("Cache size: %zu, committed: %zu\n", size, committed_size);
     
     result = (pas_thread_local_cache*)pas_large_utility_free_heap_allocate_with_alignment(
         size, pas_alignment_create_traditional(pas_page_malloc_alignment()), "pas_thread_local_cache");
 
-    pas_zero_memory(result, size);
+    pas_zero_memory(result, committed_size);
+    if (committed_size < size) {
+        pas_page_malloc_decommit_without_mprotect(
+            (char*)result + committed_size, size - committed_size,
+            /* is_symmetric */ !!PAS_USE_SYMMETRIC_PAGE_ALLOCATION, pas_memory_flavor_plain);
+    }
 
     result->should_stop_bitvector = (unsigned int*)pas_large_utility_free_heap_allocate(
         PAS_BITVECTOR_NUM_BYTES(allocator_index_capacity),
@@ -256,7 +272,7 @@ static pas_thread_local_cache* allocate_cache(unsigned allocator_index_capacity)
         "pas_thread_local_cache/pages_committed");
 
     pas_zero_memory(result->pages_committed, pages_committed_size(allocator_index_capacity));
-    for (index = num_pages(allocator_index_capacity); index--;)
+    for (index = committed_size >> pas_page_malloc_alignment_shift(); index--;)
         pas_bitvector_set(result->pages_committed, index, true);
     
     result->allocator_index_capacity = allocator_index_capacity;
@@ -297,7 +313,7 @@ pas_thread_local_cache* pas_thread_local_cache_create(void)
 
     allocator_index_upper_bound = pas_thread_local_cache_layout_data_instance.next_allocator_index;
     
-    thread_local_cache = allocate_cache(allocator_index_upper_bound);
+    thread_local_cache = allocate_cache(allocator_index_upper_bound, allocator_index_upper_bound);
     
     thread_local_cache->node = pas_thread_local_cache_node_allocate();
 
@@ -403,7 +419,7 @@ pas_local_allocator_result pas_thread_local_cache_get_local_allocator_slow(
         index_capacity = PAS_MAX(thread_local_cache->allocator_index_capacity << 1,
                                  desired_index_upper_bound);
         
-        new_thread_local_cache = allocate_cache(index_capacity);
+        new_thread_local_cache = allocate_cache(index_capacity, desired_index_upper_bound);
     
         if (verbose)
             pas_log("[%d] Reallocating TLC %p -> %p\n", getpid(), thread_local_cache, new_thread_local_cache);
@@ -1004,12 +1020,17 @@ static void decommit_allocator_range(pas_thread_local_cache* cache,
 
 static void stop_allocator(pas_thread_local_cache* cache,
                            pas_allocator_scavenge_action allocator_action,
+                           pas_thread_local_cache_layout_node layout_node,
                            pas_allocator_index allocator_index,
                            pas_local_allocator_scavenger_data* scavenger_data,
                            bool* result,
                            scavenger_thread_suspend_data* thread_suspend_data)
 {
     static const bool verbose = false;
+
+    /* Don't page back in a stopped allocator's decommitted pages. */
+    if (!pas_thread_local_cache_layout_node_is_committed(layout_node, cache))
+        return;
     
     if (allocator_action == pas_allocator_scavenge_request_stop_action) {
         uint8_t should_stop_count;
@@ -1195,7 +1216,7 @@ bool pas_thread_local_cache_for_all(pas_allocator_scavenge_action allocator_acti
 
                     if (pas_decommit_exclusion_range_is_contiguous(decommit_exclusion_range)) {
                         stop_allocator(
-                            cache, allocator_action, allocator_index, scavenger_data, &result, &thread_suspend_data);
+                            cache, allocator_action, layout_node, allocator_index, scavenger_data, &result, &thread_suspend_data);
 
                         if (pas_local_allocator_scavenger_data_is_stopped(scavenger_data)) {
                             if (!begin_segment) {
@@ -1221,7 +1242,7 @@ bool pas_thread_local_cache_for_all(pas_allocator_scavenge_action allocator_acti
                         begin_node_index = 0;
                     }
                 } else
-                    stop_allocator(cache, allocator_action, allocator_index, scavenger_data, &result, &thread_suspend_data);
+                    stop_allocator(cache, allocator_action, layout_node, allocator_index, scavenger_data, &result, &thread_suspend_data);
             }
             
 #if PAS_OS(DARWIN)

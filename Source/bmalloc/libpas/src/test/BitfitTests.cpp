@@ -166,7 +166,8 @@ function<void(pas_race_test_hook_kind)> hookCallback;
 
 void hookCallbackAdapter(pas_race_test_hook_kind kind)
 {
-    hookCallback(kind);
+    if (hookCallback)
+        hookCallback(kind);
 }
 
 class InstallBitfitRaceHook : public TestScope {
