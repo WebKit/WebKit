@@ -22,6 +22,7 @@
 
 #include <WebCore/RectEdges.h>
 #include <WebCore/StyleScope.h>
+#include <WebCore/WritingMode.h>
 
 namespace WebCore {
 
@@ -100,6 +101,11 @@ public:
     void setQueryContainersWithUnresolvedDescendants(WeakHashSet<const Element, WeakPtrImplWithEventTargetData>&& containers) { m_queryContainersWithUnresolvedDescendants = WTF::move(containers); }
     bool isQueryContainerWithUnresolvedDescendants(const Element* element) const { return element && m_queryContainersWithUnresolvedDescendants.contains(*element); }
 
+    // The document element's style holds its used writing mode, which may be propagated from the body
+    // (https://drafts.csswg.org/css-writing-modes-3/#principal-flow), so its computed writing mode is kept here.
+    void setDocumentElementComputedWritingMode(StyleWritingMode writingMode) { m_documentElementComputedWritingMode = writingMode; }
+    std::optional<StyleWritingMode> documentElementComputedWritingMode() const { return m_documentElementComputedWritingMode; }
+
     std::optional<size_t> lastSuccessfulPositionOptionIndexFor(const Styleable&);
     void setLastSuccessfulPositionOptionIndexMap(HashMap<WeakStyleable, size_t>&&);
     void forgetLastSuccessfulPositionOptionIndex(const Styleable&);
@@ -136,6 +142,8 @@ private:
     // Stores the last successful position option for each anchor-positioned element.
     // This is recorded when ResizeObserver events are delivered, at Document::updateResizeObservations
     HashMap<WeakStyleable, size_t> m_lastSuccessfulPositionOptionIndexes;
+
+    std::optional<StyleWritingMode> m_documentElementComputedWritingMode;
 
     std::unique_ptr<MatchResultCache> m_matchResultCache;
 

@@ -63,7 +63,7 @@ public:
     static void adjustColumnStylesForPaginationMode(Style::ComputedStyle&, PaginationMode);
     static void propagateToDocumentElementAndInitialContainingBlock(Update&, const Document&);
     static bool bodyOverflowPropagatesToViewport(const Style::ComputedStyle& documentElementStyle, const Style::ComputedStyle& bodyStyle);
-    static std::unique_ptr<Style::ComputedStyle> restoreUsedDocumentElementStyleToComputed(const Style::ComputedStyle&);
+    static std::unique_ptr<Style::ComputedStyle> restoreUsedDocumentElementStyleToComputed(const Style::ComputedStyle&, std::optional<StyleWritingMode> computedWritingMode);
     static bool shouldTreatAutoZIndexAsZero(const Style::ComputedStyle&);
 
     struct AdjustmentForTextAutosizing {
