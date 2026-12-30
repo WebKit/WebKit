@@ -40,10 +40,9 @@ namespace WebCore {
 WTF_MAKE_TZONE_ALLOCATED_IMPL(AudioBasicProcessorNode);
 
 AudioBasicProcessorNode::AudioBasicProcessorNode(BaseAudioContext& context, NodeType type)
-    : AudioNode(context, type)
+    : AudioNode(context, type, { 1 })
 {
     addInput();
-    addOutput(1);
 
     // The subclass must create m_processor.
 }

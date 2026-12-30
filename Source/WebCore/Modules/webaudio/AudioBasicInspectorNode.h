@@ -35,7 +35,7 @@ class AudioBasicInspectorNode : public AudioNode {
     WTF_MAKE_TZONE_ALLOCATED(AudioBasicInspectorNode);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(AudioBasicInspectorNode);
 public:
-    AudioBasicInspectorNode(BaseAudioContext&, NodeType);
+    AudioBasicInspectorNode(BaseAudioContext&, NodeType, const Vector<unsigned>& outputChannelCounts = { });
 
 protected:
     bool m_needAutomaticPull { false }; // When setting to true, AudioBasicInspectorNode will be pulled automatically by AudioContext before the end of each render quantum.

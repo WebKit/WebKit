@@ -133,7 +133,7 @@ ExceptionOr<Ref<AudioWorkletNode>> AudioWorkletNode::create(JSC::JSGlobalObject&
 }
 
 AudioWorkletNode::AudioWorkletNode(BaseAudioContext& context, const String& name, AudioWorkletNodeOptions&& options, Ref<MessagePort>&& port)
-    : AudioNode(context, NodeTypeWorklet)
+    : AudioNode(context, NodeTypeWorklet, options.outputChannelCount ? *options.outputChannelCount : Vector<unsigned>(FillWith { }, options.numberOfOutputs, 1))
     , m_name(name)
     , m_parameters(AudioParamMap::create())
     , m_port(WTF::move(port))
@@ -144,8 +144,6 @@ AudioWorkletNode::AudioWorkletNode(BaseAudioContext& context, const String& name
     ASSERT(isMainThread());
     for (unsigned i = 0; i < options.numberOfInputs; ++i)
         addInput();
-    for (unsigned i = 0; i < options.numberOfOutputs; ++i)
-        addOutput(options.outputChannelCount ? options.outputChannelCount->at(i): 1);
 
     initialize();
     context.audioWorklet().addNode(*this);

@@ -36,8 +36,8 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(AudioBasicInspectorNode);
 
-AudioBasicInspectorNode::AudioBasicInspectorNode(BaseAudioContext& context, NodeType type)
-    : AudioNode(context, type)
+AudioBasicInspectorNode::AudioBasicInspectorNode(BaseAudioContext& context, NodeType type, const Vector<unsigned>& outputChannelCounts)
+    : AudioNode(context, type, outputChannelCounts)
 {
     addInput();
 }

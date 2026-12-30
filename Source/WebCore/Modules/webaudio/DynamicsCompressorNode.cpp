@@ -57,7 +57,7 @@ ExceptionOr<Ref<DynamicsCompressorNode>> DynamicsCompressorNode::create(BaseAudi
 }
 
 DynamicsCompressorNode::DynamicsCompressorNode(BaseAudioContext& context, const DynamicsCompressorOptions& options)
-    : AudioNode(context, NodeTypeDynamicsCompressor)
+    : AudioNode(context, NodeTypeDynamicsCompressor, { defaultNumberOfOutputChannels })
     , m_threshold(AudioParam::create(context, "threshold"_s, options.threshold, -100, 0, AutomationRate::KRate, AutomationRateMode::Fixed))
     , m_knee(AudioParam::create(context, "knee"_s, options.knee, 0, 40, AutomationRate::KRate, AutomationRateMode::Fixed))
     , m_ratio(AudioParam::create(context, "ratio"_s, options.ratio, 1, 20, AutomationRate::KRate, AutomationRateMode::Fixed))
@@ -65,7 +65,6 @@ DynamicsCompressorNode::DynamicsCompressorNode(BaseAudioContext& context, const 
     , m_release(AudioParam::create(context, "release"_s, options.release, 0, 1, AutomationRate::KRate, AutomationRateMode::Fixed))
 {
     addInput();
-    addOutput(defaultNumberOfOutputChannels);
 
     initialize();
 }

@@ -58,14 +58,12 @@ ExceptionOr<Ref<ChannelMergerNode>> ChannelMergerNode::create(BaseAudioContext& 
 }
 
 ChannelMergerNode::ChannelMergerNode(BaseAudioContext& context, unsigned numberOfInputs)
-    : AudioNode(context, NodeTypeChannelMerger)
+    : AudioNode(context, NodeTypeChannelMerger, { numberOfInputs })
 {
     // Create the requested number of inputs.
     for (unsigned i = 0; i < numberOfInputs; ++i)
         addInput();
 
-    addOutput(numberOfInputs);
-    
     initialize();
 
     Locker contextLocker { context.graphLock() };

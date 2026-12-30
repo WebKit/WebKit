@@ -89,8 +89,6 @@ OscillatorNode::OscillatorNode(BaseAudioContext& context, const OscillatorOption
     , m_phaseIncrements(AudioUtilities::renderQuantumSize)
     , m_detuneValues(AudioUtilities::renderQuantumSize)
 {
-    // An oscillator is always mono.
-    addOutput(1);
     initialize();
 }
 

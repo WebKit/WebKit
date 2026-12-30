@@ -55,7 +55,7 @@ Ref<ScriptProcessorNode> ScriptProcessorNode::create(BaseAudioContext& context, 
 }
 
 ScriptProcessorNode::ScriptProcessorNode(BaseAudioContext& context, size_t bufferSize, unsigned numberOfInputChannels, unsigned numberOfOutputChannels)
-    : AudioNode(context, NodeTypeJavaScript)
+    : AudioNode(context, NodeTypeJavaScript, { numberOfOutputChannels })
     , m_bufferSize(bufferSize)
     , m_numberOfInputChannels(numberOfInputChannels)
     , m_numberOfOutputChannels(numberOfOutputChannels)
@@ -69,7 +69,6 @@ ScriptProcessorNode::ScriptProcessorNode(BaseAudioContext& context, size_t buffe
 
     initializeDefaultNodeOptions(numberOfInputChannels, ChannelCountMode::Explicit, ChannelInterpretation::Speakers);
     addInput();
-    addOutput(numberOfOutputChannels);
 
     initialize();
 }

@@ -53,7 +53,6 @@ ConstantSourceNode::ConstantSourceNode(BaseAudioContext& context, float offset)
     , m_offset(AudioParam::create(context, "offset"_s, offset, -FLT_MAX, FLT_MAX, AutomationRate::ARate))
     , m_sampleAccurateValues(AudioUtilities::renderQuantumSize)
 {
-    addOutput(1);
     initialize();
 }
 
