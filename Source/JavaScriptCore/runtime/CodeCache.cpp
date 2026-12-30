@@ -50,7 +50,7 @@ void CodeCacheMap::pruneSlowCase()
     while (m_size > m_capacity || !canPruneQuickly()) {
         MapType::iterator it = m_map.begin();
 
-        writeCodeBlock(it->key, it->value);
+        it->key.source().provider().commitCachedBytecode();
 
         m_size -= it->key.length();
         m_map.remove(it);
@@ -150,13 +150,22 @@ UnlinkedModuleProgramCodeBlock* recursivelyGenerateUnlinkedCodeBlockForModulePro
     return recursivelyGenerateUnlinkedCodeBlock<UnlinkedModuleProgramCodeBlock>(vm, source, lexicallyScopedFeatures, scriptMode, codeGenerationMode, error, evalContextType);
 }
 
+template<typename CellType>
+static void addToCache(CodeCacheMap& cache, VM& vm, const SourceCodeKey& key, CellType& cell)
+{
+    cache.addCache(key, vm, cell);
+    key.source().provider().cacheBytecode([&] {
+        return encodeCodeBlock(vm, key, cell);
+    });
+}
+
 template <class UnlinkedCodeBlockType, class ExecutableType>
 UnlinkedCodeBlockType* CodeCache::getUnlinkedGlobalCodeBlock(VM& vm, ExecutableType* executable, const SourceCode& source, JSParserScriptMode scriptMode, OptionSet<CodeGenerationMode> codeGenerationMode, ParserError& error, EvalContextType evalContextType)
 {
     DerivedContextType derivedContextType = executable->derivedContextType();
     bool isArrowFunctionContext = executable->isArrowFunctionContext();
     SourceCodeKey key(
-        source, nullptr, CacheTypes<UnlinkedCodeBlockType>::codeType, executable->lexicallyScopedFeatures(), scriptMode,
+        source, nullptr, SourceCodeTypeOf<UnlinkedCodeBlockType>::value, executable->lexicallyScopedFeatures(), scriptMode,
         derivedContextType, evalContextType, isArrowFunctionContext, codeGenerationMode,
         std::nullopt);
     UnlinkedCodeBlockType* unlinkedCodeBlock = m_sourceCode.findCacheAndUpdateAge<UnlinkedCodeBlockType>(vm, key);
@@ -171,13 +180,8 @@ UnlinkedCodeBlockType* CodeCache::getUnlinkedGlobalCodeBlock(VM& vm, ExecutableT
 
     unlinkedCodeBlock = generateUnlinkedCodeBlock<UnlinkedCodeBlockType, ExecutableType>(vm, executable, source, scriptMode, codeGenerationMode, error, evalContextType);
 
-    if (unlinkedCodeBlock && Options::useCodeCache()) {
-        m_sourceCode.addCache(key, SourceCodeValue(vm, unlinkedCodeBlock, m_sourceCode.age()));
-
-        key.source().provider().cacheBytecode([&] {
-            return encodeCodeBlock(vm, key, unlinkedCodeBlock);
-        });
-    }
+    if (unlinkedCodeBlock && Options::useCodeCache())
+        addToCache(m_sourceCode, vm, key, *unlinkedCodeBlock);
 
     return unlinkedCodeBlock;
 }
@@ -201,7 +205,7 @@ UnlinkedFunctionExecutable* CodeCache::getUnlinkedGlobalFunctionExecutable(VM& v
 {
     bool isArrowFunctionContext = false;
     SourceCodeKey key(
-        source, name.impl(), SourceCodeType::FunctionType,
+        source, name.impl(), SourceCodeTypeOf<UnlinkedFunctionExecutable>::value,
         lexicallyScopedFeatures,
         JSParserScriptMode::Classic,
         DerivedContextType::None,
@@ -253,7 +257,7 @@ UnlinkedFunctionExecutable* CodeCache::getUnlinkedGlobalFunctionExecutable(VM& v
     functionExecutable->recordParse(program->features(), metadata->lexicallyScopedFeatures(), /* hasCapturedVariables */ false);
 
     if (Options::useCodeCache())
-        m_sourceCode.addCache(key, SourceCodeValue(vm, functionExecutable, m_sourceCode.age()));
+        addToCache(m_sourceCode, vm, key, *functionExecutable);
     return functionExecutable;
 }
 
@@ -265,16 +269,7 @@ void CodeCache::updateCache(const UnlinkedFunctionExecutable* executable, const 
 void CodeCache::write()
 {
     for (auto& it : m_sourceCode)
-        writeCodeBlock(it.key, it.value);
-}
-
-void writeCodeBlock(const SourceCodeKey& key, const SourceCodeValue& value)
-{
-    UnlinkedCodeBlock* codeBlock = dynamicDowncast<UnlinkedCodeBlock>(value.cell.get());
-    if (!codeBlock)
-        return;
-
-    key.source().provider().commitCachedBytecode();
+        it.key.source().provider().commitCachedBytecode();
 }
 
 static SourceCodeKey sourceCodeKeyForSerializedBytecode(VM&, const SourceCode& sourceCode, SourceCodeType codeType, LexicallyScopedFeatures lexicallyScopedFeatures, JSParserScriptMode scriptMode, OptionSet<CodeGenerationMode> codeGenerationMode)
@@ -295,11 +290,6 @@ SourceCodeKey sourceCodeKeyForSerializedModule(VM& vm, const SourceCode& sourceC
 {
     JSParserScriptMode scriptMode = JSParserScriptMode::Module;
     return sourceCodeKeyForSerializedBytecode(vm, sourceCode, SourceCodeType::ModuleType, StrictModeLexicallyScopedFeature, scriptMode, { });
-}
-
-RefPtr<CachedBytecode> serializeBytecode(VM& vm, UnlinkedCodeBlock* codeBlock, const SourceCode& source, SourceCodeType codeType, LexicallyScopedFeatures lexicallyScopedFeatures, JSParserScriptMode scriptMode, FileSystem::FileHandle& fileHandle, BytecodeCacheError& error, OptionSet<CodeGenerationMode> codeGenerationMode)
-{
-    return encodeCodeBlock(vm, sourceCodeKeyForSerializedBytecode(vm, source, codeType, lexicallyScopedFeatures, scriptMode, codeGenerationMode), codeBlock, fileHandle, error);
 }
 
 }

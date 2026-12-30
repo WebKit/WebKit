@@ -39,7 +39,6 @@
 #include "UnlinkedModuleProgramCodeBlock.h"
 #include "UnlinkedProgramCodeBlock.h"
 #include <wtf/ApproximateTime.h>
-#include <wtf/MainThread.h>
 #include <wtf/TZoneMalloc.h>
 
 namespace JSC {
@@ -60,10 +59,38 @@ namespace CodeCacheInternal {
 static constexpr bool verbose = false;
 } // namespace CodeCacheInternal
 
-struct SourceCodeValue {
-    SourceCodeValue()
+template<typename CellType> struct SourceCodeTypeOf;
+
+template<> struct SourceCodeTypeOf<UnlinkedProgramCodeBlock> {
+    static constexpr SourceCodeType value = SourceCodeType::ProgramType;
+};
+
+template<> struct SourceCodeTypeOf<UnlinkedEvalCodeBlock> {
+    static constexpr SourceCodeType value = SourceCodeType::EvalType;
+};
+
+template<> struct SourceCodeTypeOf<UnlinkedModuleProgramCodeBlock> {
+    static constexpr SourceCodeType value = SourceCodeType::ModuleType;
+};
+
+template<> struct SourceCodeTypeOf<UnlinkedFunctionExecutable> {
+    static constexpr SourceCodeType value = SourceCodeType::FunctionType;
+};
+
+// The cell cached under a SourceCodeKey: the UnlinkedCodeBlock of a program, eval or module, or the
+// UnlinkedFunctionExecutable of a global function. The key's SourceCodeType says which, and CodeCacheMap
+// checks it against the cell's type when the cell is added and again when it is asked for.
+class SourceCodeValue {
+public:
+    // Only a hash table's empty buckets hold a value without a cell.
+    explicit SourceCodeValue(WTF::HashTableEmptyValueType)
+        : cell(Strong<JSCell>::HashTableEmptyValue)
+        , age(0)
     {
     }
+
+private:
+    friend class CodeCacheMap;
 
     SourceCodeValue(VM& vm, JSCell* cell, int64_t age)
         : cell(vm, cell)
@@ -74,6 +101,18 @@ struct SourceCodeValue {
     Strong<JSCell> cell;
     int64_t age;
 };
+
+} // namespace JSC
+
+namespace WTF {
+
+template<> struct HashTraits<JSC::SourceCodeValue> : GenericHashTraits<JSC::SourceCodeValue> {
+    static JSC::SourceCodeValue emptyValue() { return JSC::SourceCodeValue(HashTableEmptyValue); }
+};
+
+} // namespace WTF
+
+namespace JSC {
 
 class CodeCacheMap {
 public:
@@ -94,41 +133,31 @@ public:
     iterator begin() { return m_map.begin(); }
     iterator end() { return m_map.end(); }
 
-    template<typename UnlinkedCodeBlockType>
-    UnlinkedCodeBlockType* findCacheAndUpdateAge(VM& vm, const SourceCodeKey& key)
+    template<typename CellType>
+    CellType* findCacheAndUpdateAge(VM& vm, const SourceCodeKey& key)
     {
-        prune();
-
-        iterator findResult = m_map.find(key);
-        if (findResult == m_map.end())
-            return fetchFromDisk<UnlinkedCodeBlockType>(vm, key);
-
-        int64_t age = m_age - findResult->value.age;
-        if (age > m_capacity) {
-            // A requested object is older than the cache's capacity. We can
-            // infer that requested objects are subject to high eviction probability,
-            // so we grow the cache to improve our hit rate.
-            m_capacity += recencyBias * oldObjectSamplingMultiplier * key.length();
-        } else if (age < m_capacity / 2) {
-            // A requested object is much younger than the cache's capacity. We can
-            // infer that requested objects are subject to low eviction probability,
-            // so we shrink the cache to save memory.
-            m_capacity -= recencyBias * key.length();
-            if (m_capacity < m_minCapacity)
-                m_capacity = m_minCapacity;
-        }
-
-        findResult->value.age = m_age;
-        m_age += key.length();
-
-        return uncheckedDowncast<UnlinkedCodeBlockType>(findResult->value.cell.get());
+        if (CellType* cell = findInMemoryAndUpdateAge<CellType>(key))
+            return cell;
+        if (auto decoded = fetchFromDisk<CellType>(vm, key))
+            return decoded->codeBlock;
+        return nullptr;
     }
 
-    AddResult addCache(const SourceCodeKey& key, const SourceCodeValue& value)
+    template<typename CellType>
+    CellType* findInMemoryAndUpdateAge(const SourceCodeKey& key)
     {
+        RELEASE_ASSERT(key.codeType() == SourceCodeTypeOf<CellType>::value);
+        SourceCodeValue* value = findInMemoryAndUpdateAge(key);
+        return value ? uncheckedDowncast<CellType>(value->cell.get()) : nullptr;
+    }
+
+    template<typename CellType>
+    AddResult addCache(const SourceCodeKey& key, VM& vm, CellType& cell)
+    {
+        RELEASE_ASSERT(key.codeType() == SourceCodeTypeOf<CellType>::value);
         prune();
 
-        AddResult addResult = m_map.add(key, value);
+        AddResult addResult = m_map.add(key, SourceCodeValue(vm, &cell, m_age));
         ASSERT(addResult.isNewEntry);
 
         m_size += key.length();
@@ -149,33 +178,46 @@ public:
         m_map.clear();
     }
 
-    int64_t age() { return m_age; }
-
 private:
-    template<typename UnlinkedCodeBlockType>
-    UnlinkedCodeBlockType* fetchFromDiskImpl(VM& vm, const SourceCodeKey& key)
+    SourceCodeValue* findInMemoryAndUpdateAge(const SourceCodeKey& key)
+    {
+        prune();
+
+        iterator findResult = m_map.find(key);
+        if (findResult == m_map.end())
+            return nullptr;
+
+        int64_t age = m_age - findResult->value.age;
+        if (age > m_capacity) {
+            // A requested object is older than the cache's capacity. We can
+            // infer that requested objects are subject to high eviction probability,
+            // so we grow the cache to improve our hit rate.
+            m_capacity += recencyBias * oldObjectSamplingMultiplier * key.length();
+        } else if (age < m_capacity / 2) {
+            // A requested object is much younger than the cache's capacity. We can
+            // infer that requested objects are subject to low eviction probability,
+            // so we shrink the cache to save memory.
+            m_capacity -= recencyBias * key.length();
+            if (m_capacity < m_minCapacity)
+                m_capacity = m_minCapacity;
+        }
+
+        findResult->value.age = m_age;
+        m_age += key.length();
+
+        return &findResult->value;
+    }
+
+    template<typename CellType>
+    std::optional<DecodedCodeBlock<CellType>> fetchFromDisk(VM& vm, const SourceCodeKey& key)
     {
         RefPtr<CachedBytecode> cachedBytecode = key.source().provider().cachedBytecode();
         if (!cachedBytecode || !cachedBytecode->size())
-            return nullptr;
-        return decodeCodeBlock<UnlinkedCodeBlockType>(vm, key, *cachedBytecode);
-    }
-
-    template<typename UnlinkedCodeBlockType>
-    UnlinkedCodeBlockType* fetchFromDisk(VM& vm, const SourceCodeKey& key)
-    {
-        if constexpr (std::is_base_of_v<UnlinkedCodeBlock, UnlinkedCodeBlockType> && !std::is_same_v<UnlinkedCodeBlockType, UnlinkedEvalCodeBlock>) {
-            UnlinkedCodeBlockType* codeBlock = fetchFromDiskImpl<UnlinkedCodeBlockType>(vm, key);
-            if (Options::forceDiskCache()) [[unlikely]] {
-                if (isMainThread())
-                    RELEASE_ASSERT(codeBlock);
-            }
-            return codeBlock;
-        } else {
-            UNUSED_PARAM(vm);
-            UNUSED_PARAM(key);
-            return nullptr;
-        }
+            return std::nullopt;
+        auto decoded = decodeCodeBlock<CellType>(vm, key, *cachedBytecode);
+        if (Options::forceDiskCache()) [[unlikely]]
+            RELEASE_ASSERT(decoded);
+        return decoded;
     }
 
     // This constant factor biases cache capacity toward allowing a minimum
@@ -248,19 +290,16 @@ template <typename T> struct CacheTypes { };
 
 template <> struct CacheTypes<UnlinkedProgramCodeBlock> {
     typedef JSC::ProgramNode RootNode;
-    static constexpr SourceCodeType codeType = SourceCodeType::ProgramType;
     static constexpr SourceParseMode parseMode = SourceParseMode::ProgramMode;
 };
 
 template <> struct CacheTypes<UnlinkedEvalCodeBlock> {
     typedef JSC::EvalNode RootNode;
-    static constexpr SourceCodeType codeType = SourceCodeType::EvalType;
     static constexpr SourceParseMode parseMode = SourceParseMode::ProgramMode;
 };
 
 template <> struct CacheTypes<UnlinkedModuleProgramCodeBlock> {
     typedef JSC::ModuleProgramNode RootNode;
-    static constexpr SourceCodeType codeType = SourceCodeType::ModuleType;
     static constexpr SourceParseMode parseMode = SourceParseMode::ModuleEvaluateMode;
 };
 
@@ -268,8 +307,6 @@ UnlinkedEvalCodeBlock* generateUnlinkedCodeBlockForDirectEval(VM&, DirectEvalExe
 UnlinkedProgramCodeBlock* recursivelyGenerateUnlinkedCodeBlockForProgram(VM&, const SourceCode&, LexicallyScopedFeatures, JSParserScriptMode, OptionSet<CodeGenerationMode>, ParserError&, EvalContextType);
 UnlinkedModuleProgramCodeBlock* recursivelyGenerateUnlinkedCodeBlockForModuleProgram(VM&, const SourceCode&, LexicallyScopedFeatures, JSParserScriptMode, OptionSet<CodeGenerationMode>, ParserError&, EvalContextType);
 
-void writeCodeBlock(const SourceCodeKey&, const SourceCodeValue&);
-RefPtr<CachedBytecode> serializeBytecode(VM&, UnlinkedCodeBlock*, const SourceCode&, SourceCodeType, LexicallyScopedFeatures, JSParserScriptMode, FileSystem::FileHandle&, BytecodeCacheError&, OptionSet<CodeGenerationMode>);
 SourceCodeKey sourceCodeKeyForSerializedProgram(VM&, const SourceCode&);
 SourceCodeKey sourceCodeKeyForSerializedModule(VM&, const SourceCode&);
 

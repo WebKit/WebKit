@@ -38,8 +38,11 @@ class CachedBytecode;
 class SourceCodeKey;
 class SourceProvider;
 class UnlinkedCodeBlock;
+class UnlinkedEvalCodeBlock;
 class UnlinkedFunctionCodeBlock;
 class UnlinkedFunctionExecutable;
+class UnlinkedModuleProgramCodeBlock;
+class UnlinkedProgramCodeBlock;
 
 enum class SourceCodeType;
 
@@ -111,16 +114,22 @@ private:
     const RefPtr<SourceProvider> m_provider;
 };
 
-JS_EXPORT_PRIVATE RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedCodeBlock*);
-JS_EXPORT_PRIVATE RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedCodeBlock*, FileSystem::FileHandle&, BytecodeCacheError&);
-
-UnlinkedCodeBlock* decodeCodeBlockImpl(VM&, const SourceCodeKey&, Ref<CachedBytecode>);
+JS_EXPORT_PRIVATE RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedProgramCodeBlock&);
+JS_EXPORT_PRIVATE RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedProgramCodeBlock&, FileSystem::FileHandle&, BytecodeCacheError&);
+JS_EXPORT_PRIVATE RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedModuleProgramCodeBlock&);
+JS_EXPORT_PRIVATE RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedModuleProgramCodeBlock&, FileSystem::FileHandle&, BytecodeCacheError&);
+RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedEvalCodeBlock&);
+RefPtr<CachedBytecode> encodeCodeBlock(VM&, const SourceCodeKey&, const UnlinkedFunctionExecutable&);
 
 template<typename UnlinkedCodeBlockType>
-UnlinkedCodeBlockType* decodeCodeBlock(VM& vm, const SourceCodeKey& key, Ref<CachedBytecode> cachedBytecode)
-{
-    return uncheckedDowncast<UnlinkedCodeBlockType>(decodeCodeBlockImpl(vm, key, WTF::move(cachedBytecode)));
-}
+struct DecodedCodeBlock {
+    UnlinkedCodeBlockType* codeBlock;
+};
+
+template<typename UnlinkedCodeBlockType>
+std::optional<DecodedCodeBlock<UnlinkedCodeBlockType>> decodeCodeBlock(VM&, const SourceCodeKey&, Ref<CachedBytecode>);
+template<> std::optional<DecodedCodeBlock<UnlinkedEvalCodeBlock>> decodeCodeBlock<UnlinkedEvalCodeBlock>(VM&, const SourceCodeKey&, Ref<CachedBytecode>);
+template<> std::optional<DecodedCodeBlock<UnlinkedFunctionExecutable>> decodeCodeBlock<UnlinkedFunctionExecutable>(VM&, const SourceCodeKey&, Ref<CachedBytecode>);
 
 JS_EXPORT_PRIVATE RefPtr<CachedBytecode> encodeFunctionCodeBlock(VM&, const UnlinkedFunctionCodeBlock*, BytecodeCacheError&);
 

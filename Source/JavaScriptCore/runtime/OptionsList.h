@@ -630,7 +630,7 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, traceBaselineJITExecution, false, Normal, nullptr) \
     v(Unsigned, thresholdForGlobalLexicalBindingEpoch, UINT_MAX, Normal, "Threshold for global lexical binding epoch. If the epoch reaches to this value, CodeBlock metadata for scope operations will be revised globally. It needs to be greater than 1."_s) \
     v(OptionString, diskCachePath, nullptr, Restricted, nullptr) \
-    v(Bool, forceDiskCache, false, Restricted, nullptr) \
+    v(Bool, forceDiskCache, false, Restricted, "Crashes when a program or module is compiled from source although its source provider keeps a bytecode cache, or when that cache fails to decode. For testing the cache."_s) \
     v(Bool, validateAbstractInterpreterState, false, Restricted, nullptr) \
     v(Double, validateAbstractInterpreterStateProbability, 0.5, Normal, nullptr) \
     v(OptionString, dumpJITMemoryPath, nullptr, Restricted, nullptr) \
