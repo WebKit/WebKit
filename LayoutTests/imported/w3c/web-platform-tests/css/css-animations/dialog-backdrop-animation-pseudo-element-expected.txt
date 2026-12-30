@@ -1,0 +1,6 @@
+
+PASS KeyframeEffect.pseudoElement is "::backdrop" for a CSS Animation on a <dialog> ::backdrop
+PASS KeyframeEffect.pseudoElement is "::backdrop" for a script animation targeting a <dialog> ::backdrop
+PASS AnimationEvent.pseudoElement is "::backdrop" for a CSS Animation on a <dialog> ::backdrop
+PASS getAnimations() sorts a <dialog> ::backdrop animation after ::before and before ::after
+

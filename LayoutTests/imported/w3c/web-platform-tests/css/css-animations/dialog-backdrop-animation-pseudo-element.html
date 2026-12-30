@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset=utf-8>
+<title>CSS Animations on a &lt;dialog> ::backdrop report and sort the pseudo-element</title>
+<link rel="help" href="https://drafts.csswg.org/web-animations-1/#dom-keyframeeffect-pseudoelement">
+<link rel="help" href="https://drafts.csswg.org/css-animations-1/#interface-animationevent-attributes">
+<link rel="help" href="https://drafts.csswg.org/css-animations-2/#animation-composite-order">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="support/testcommon.js"></script>
+<style>
+@keyframes anim {
+  from { opacity: 0 }
+}
+</style>
+<div id="log"></div>
+<script>
+"use strict";
+
+test(t => {
+  addStyle(t, { 'dialog[open]::backdrop': 'animation: anim 100s;' });
+  const dialog = addElement(t, 'dialog');
+  dialog.showModal();
+  t.add_cleanup(() => dialog.close());
+
+  const animations = dialog.getAnimations({ subtree: true });
+  assert_equals(animations.length, 1);
+  assert_equals(animations[0].effect.pseudoElement, '::backdrop');
+}, 'KeyframeEffect.pseudoElement is "::backdrop" for a CSS Animation on a <dialog> ::backdrop');
+
+test(t => {
+  const dialog = addElement(t, 'dialog');
+  dialog.showModal();
+  t.add_cleanup(() => dialog.close());
+
+  const animation = dialog.animate({ opacity: [0, 1] }, { duration: 100 * MS_PER_SEC, pseudoElement: '::backdrop' });
+  assert_equals(animation.effect.pseudoElement, '::backdrop');
+}, 'KeyframeEffect.pseudoElement is "::backdrop" for a script animation targeting a <dialog> ::backdrop');
+
+promise_test(async t => {
+  addStyle(t, { 'dialog[open]::backdrop': 'animation: anim 100s;' });
+  const dialog = addElement(t, 'dialog');
+  const eventWatcher = new EventWatcher(t, dialog, 'animationstart');
+  dialog.showModal();
+  t.add_cleanup(() => dialog.close());
+
+  const event = await eventWatcher.wait_for('animationstart');
+  assert_equals(event.pseudoElement, '::backdrop');
+}, 'AnimationEvent.pseudoElement is "::backdrop" for a CSS Animation on a <dialog> ::backdrop');
+
+test(t => {
+  addStyle(t, {
+    'dialog[open]::after': 'content: ""; animation: anim 100s;',
+    'dialog[open]::backdrop': 'animation: anim 100s;',
+    'dialog[open]::before': 'content: ""; animation: anim 100s;',
+    'dialog[open]::marker': 'animation: anim 100s;',
+    '#child': 'animation: anim 100s;',
+  });
+  const dialog = addElement(t, 'dialog');
+  dialog.style.display = 'list-item';
+  const child = document.createElement('div');
+  child.id = 'child';
+  dialog.append(child);
+  dialog.showModal();
+  t.add_cleanup(() => dialog.close());
+
+  const animations = dialog.getAnimations({ subtree: true });
+  assert_equals(animations.length, 5);
+  assert_equals(animations[0].effect.pseudoElement, '::marker');
+  assert_equals(animations[1].effect.pseudoElement, '::before');
+  assert_equals(animations[2].effect.pseudoElement, '::backdrop');
+  assert_equals(animations[3].effect.pseudoElement, '::after');
+  assert_equals(animations[4].effect.target, child);
+}, 'getAnimations() sorts a <dialog> ::backdrop animation after ::before and before ::after');
+</script>
