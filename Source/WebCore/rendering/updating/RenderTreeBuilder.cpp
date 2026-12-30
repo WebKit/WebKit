@@ -153,42 +153,37 @@ static void destroyLineLayoutReferringTo(const RenderObject& renderer)
         container->destroyLineLayout();
 }
 
-NODELETE static void getInlineRun(RenderObject* start, RenderObject* boundary, RenderObject*& inlineRunStart, RenderObject*& inlineRunEnd)
+NODELETE static bool canShareAnonymousBlockWithInlineContent(const RenderObject& renderer)
 {
-    // Beginning at |start| we find the largest contiguous run of inlines that
-    // we can. We denote the run with start and end points, |inlineRunStart|
-    // and |inlineRunEnd|. Note that these two values may be the same if
-    // we encounter only one inline.
-    //
-    // We skip any non-inlines we encounter as long as we haven't found any
-    // inlines yet.
-    //
-    // |boundary| indicates a non-inclusive boundary point. Regardless of whether |boundary|
-    // is inline or not, we will not include it in a run with inlines before it. It's as though we encountered
-    // a non-inline.
+    return (renderer.isInline() || renderer.isFloatingOrOutOfFlowPositioned()) && !renderer.isOutsideListMarker();
+}
 
-    // Start by skipping as many non-inlines as we can.
-    auto* curr = start;
-    bool sawInline;
+NODELETE static void findChildrenForAnonymousBlock(RenderObject* start, RenderObject* boundary, RenderObject*& firstChild, RenderObject*& lastChild)
+{
+    // Beginning at |start|, finds the longest sequence of siblings that go into one anonymous block: inline-level
+    // boxes and the floating and out-of-flow boxes next to them, from |firstChild| to |lastChild|. A sequence without
+    // an inline-level box is skipped.
+    //
+    // |boundary| ends the sequence (non-inclusive), whatever kind of box it is.
+
+    auto* current = start;
+    auto hasInlineChild = false;
     do {
-        while (curr && (!(curr->isInline() || curr->isFloatingOrOutOfFlowPositioned()) || curr->isOutsideListMarker()))
-            curr = curr->nextSibling();
+        // Start by skipping the boxes that can't share an anonymous block with inline content.
+        while (current && !canShareAnonymousBlockWithInlineContent(*current))
+            current = current->nextSibling();
 
-        inlineRunStart = inlineRunEnd = curr;
+        firstChild = current;
+        lastChild = current;
+        if (!current)
+            return;
 
-        if (!curr)
-            return; // No more inline children to be found.
-
-        sawInline = curr->isInline();
-
-        curr = curr->nextSibling();
-        while (curr && (curr->isInline() || curr->isFloatingOrOutOfFlowPositioned()) && !curr->isOutsideListMarker() && (curr != boundary)) {
-            inlineRunEnd = curr;
-            if (curr->isInline())
-                sawInline = true;
-            curr = curr->nextSibling();
+        hasInlineChild = current->isInline();
+        for (current = current->nextSibling(); current && current != boundary && canShareAnonymousBlockWithInlineContent(*current); current = current->nextSibling()) {
+            lastChild = current;
+            hasInlineChild = hasInlineChild || current->isInline();
         }
-    } while (!sawInline);
+    } while (!hasInlineChild);
 }
 
 RenderTreeBuilder::RenderTreeBuilder(RenderView& view)
@@ -791,25 +786,30 @@ void RenderTreeBuilder::createAnonymousWrappersForInlineContent(RenderBlock& par
         blockFlow->invalidateLineLayout(RenderBlockFlow::InvalidationReason::InternalMove);
 
     while (child) {
-        RenderObject* inlineRunStart = nullptr;
-        RenderObject* inlineRunEnd = nullptr;
-        getInlineRun(child, insertionPoint, inlineRunStart, inlineRunEnd);
+        RenderObject* firstChild = nullptr;
+        RenderObject* lastChild = nullptr;
+        findChildrenForAnonymousBlock(child, insertionPoint, firstChild, lastChild);
 
-        if (!inlineRunStart)
+        if (!firstChild)
             break;
 
-        child = inlineRunEnd->nextSibling();
-
-        auto newBlock = Block::createAnonymousBlockWithStyle(protect(parent.document()), protect(parent.style()));
-        CheckedRef block = *newBlock;
-        attachToRenderElementInternal(parent, WTF::move(newBlock), inlineRunStart);
-        moveChildren(parent, block, inlineRunStart, child, RenderTreeBuilder::NormalizeAfterInsertion::No);
+        child = lastChild->nextSibling();
+        moveToAnonymousBlock(parent, *firstChild, *lastChild);
     }
 #ifndef NDEBUG
     for (RenderObject* c = parent.firstChild(); c; c = c->nextSibling())
         ASSERT(!c->isInline() || c->isOutsideListMarker());
 #endif
     parent.repaint();
+}
+
+void RenderTreeBuilder::moveToAnonymousBlock(RenderBlock& parent, RenderObject& firstChild, RenderObject& lastChild)
+{
+    CheckedPtr endChild = lastChild.nextSibling();
+    auto newBlock = Block::createAnonymousBlockWithStyle(protect(parent.document()), protect(parent.style()));
+    CheckedRef block = *newBlock;
+    attachToRenderElementInternal(parent, WTF::move(newBlock), &firstChild);
+    moveChildren(parent, block, &firstChild, endChild.get(), RenderTreeBuilder::NormalizeAfterInsertion::No);
 }
 
 CheckedPtr<RenderObject> RenderTreeBuilder::splitAnonymousBoxesAroundChild(RenderBoxModelObject& parent, RenderObject& originalBeforeChild)
