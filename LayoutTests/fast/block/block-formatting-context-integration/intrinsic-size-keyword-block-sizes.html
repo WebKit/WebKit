@@ -1,0 +1,29 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.box { background: lightblue; padding: 2px; margin: 5px 0; }
+.child { margin: 10px 0; height: 10px; background: blue; }
+.bar { height: 10px; background: blue; }
+</style>
+<div class="root">
+  <div class="box" style="height: min-content"><div class="child"></div></div>
+  <div class="box" style="height: max-content; box-sizing: border-box"><div class="child"></div></div>
+  <div class="box" style="height: fit-content"><div class="child"></div></div>
+  <div class="box" style="height: 50px; max-height: min-content"><div class="child"></div></div>
+  <div class="box" style="height: fit-content; min-height: min-content; max-height: max-content"><div class="child"></div></div>
+</div>
+<div class="root">
+  <div style="height: max-content"><div class="child"></div></div>
+  <div style="height: min-content; margin-bottom: 20px"><div class="child" style="margin-bottom: 30px"></div></div>
+  <div class="bar" style="margin-bottom: 20px"></div>
+  <div style="height: min-content; margin: 15px 0"></div>
+  <div class="bar" style="margin-top: 20px"></div>
+</div>
+<div class="root">
+  <div style="height: 100px"><div class="box" style="height: fit-content; min-height: 40px"><div style="height: 50%; padding: 3px; background: orange"></div></div></div>
+</div>
+<div class="root">
+  <div class="box" style="height: 10px; min-height: min-content"><div class="child"></div></div>
+  <div class="box" style="max-height: 10px; min-height: max-content"><div class="child"></div></div>
+  <div class="box" style="height: max-content; max-height: 20px"><div class="child"></div></div>
+</div>

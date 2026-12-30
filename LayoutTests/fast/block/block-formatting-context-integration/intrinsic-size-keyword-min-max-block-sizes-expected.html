@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<style>
+div { position: absolute; left: 8px; width: 300px; }
+.root { background: lightgray; }
+.bar { height: 10px; background: blue; }
+</style>
+<!-- The percentage resolves against the 40px height without the max-height keyword, which then clamps the box to its 20px content. A
+min-height keyword equal to the content neither separates the block-end margins nor keeps the margins of an empty box from collapsing through it. -->
+<div class="root" style="top: 8px; height: 30px"></div>
+<div style="top: 8px; height: 20px; background: orange"></div>
+<div class="bar" style="top: 28px"></div>
+<div class="root" style="top: 48px; height: 40px"></div>
+<div style="top: 58px; height: 10px; background: lightblue"></div>
+<div class="bar" style="top: 58px; width: 100px"></div>
+<div class="bar" style="top: 78px"></div>
+<div class="root" style="top: 98px; height: 40px"></div>
+<div class="bar" style="top: 98px"></div>
+<div class="bar" style="top: 128px"></div>

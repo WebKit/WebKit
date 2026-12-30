@@ -1,0 +1,18 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.bar { height: 10px; background: blue; }
+</style>
+<div class="root">
+  <div style="height: 40px; max-height: min-content"><div style="height: 50%; background: orange"></div></div>
+  <div class="bar"></div>
+</div>
+<div class="root">
+  <div style="min-height: min-content; background: lightblue"><div class="bar" style="width: 100px; margin: 10px 0"></div></div>
+  <div class="bar"></div>
+</div>
+<div class="root">
+  <div class="bar" style="margin-bottom: 20px"></div>
+  <div style="min-height: min-content; margin: 15px 0"></div>
+  <div class="bar" style="margin-top: 20px"></div>
+</div>

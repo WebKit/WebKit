@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<style>
+div { position: absolute; left: 8px; width: 300px; }
+.root { background: lightgray; }
+.box { background: lightblue; }
+.child { left: 10px; width: 296px; height: 10px; background: blue; }
+.bar { height: 10px; background: blue; }
+</style>
+<!-- Absolutely positioned boxes replace the boxes sized by min-content, max-content and fit-content: the block size of their content. -->
+<div class="root" style="top: 8px; height: 200px"></div>
+<div class="box" style="top: 13px; height: 34px"></div><div class="child" style="top: 25px"></div>
+<div class="box" style="top: 52px; height: 34px"></div><div class="child" style="top: 64px"></div>
+<div class="box" style="top: 91px; height: 34px"></div><div class="child" style="top: 103px"></div>
+<div class="box" style="top: 130px; height: 34px"></div><div class="child" style="top: 142px"></div>
+<div class="box" style="top: 169px; height: 34px"></div><div class="child" style="top: 181px"></div>
+<div class="root" style="top: 218px; height: 110px"></div>
+<div class="bar" style="top: 228px"></div>
+<div class="bar" style="top: 248px"></div>
+<div class="bar" style="top: 288px"></div>
+<div class="bar" style="top: 318px"></div>
+<div class="root" style="top: 338px; height: 105px"></div>
+<div class="box" style="top: 343px; height: 44px"></div><div style="top: 345px; left: 10px; width: 296px; height: 6px; background: orange"></div>
+<div class="root" style="top: 453px; height: 112px"></div>
+<div class="box" style="top: 458px; height: 34px"></div><div class="child" style="top: 470px"></div>
+<div class="box" style="top: 497px; height: 34px"></div><div class="child" style="top: 509px"></div>
+<div class="box" style="top: 536px; height: 24px"></div><div class="child" style="top: 548px"></div>

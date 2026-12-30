@@ -83,7 +83,7 @@ static std::optional<LayoutUnit> borderBoxBlockSizeFor(const SizeType& size, con
             return { };
         },
         [](const auto&) -> std::optional<LayoutUnit> {
-            // The coverage check leaves the sizing keywords, calc-size(), stretch() and fit-content() to render tree layout.
+            // The coverage check leaves the sizing keywords the callers do not resolve, calc-size(), stretch() and fit-content() to render tree layout.
             ASSERT_NOT_REACHED();
             return { };
         });
@@ -129,20 +129,28 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, LayoutUnit
     return { borderBoxInlineSize, marginStart, marginEnd };
 }
 
-LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, LayoutUnit borderAndPaddingBlockSize, LayoutUnit maxContentBlockSize, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
+LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, LayoutUnit borderAndPaddingBlockSize, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
 {
     CheckedRef style = box.style();
-    auto blockSize = borderBoxBlockSizeFor(style->logicalHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()).value_or(maxContentBlockSize + borderAndPaddingBlockSize);
-    if (auto maximumBlockSize = borderBoxBlockSizeFor(style->logicalMaxHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()))
+    auto maxContentBorderBoxBlockSize = maxContentBlockSize.transform([&](auto blockSize) {
+        return blockSize + borderAndPaddingBlockSize;
+    });
+    // For a block container, the min-content block size "is equivalent to the max-content block size", and the fit-content block size is clamped between the two (css-sizing-3 §2.1), so all three keywords resolve to the block size of the content.
+    auto resolve = [&](const auto& size) {
+        return size.isIntrinsic() ? maxContentBorderBoxBlockSize : borderBoxBlockSizeFor(size, style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages());
+    };
+    auto blockSize = resolve(style->logicalHeight(writingMode)).value_or(maxContentBorderBoxBlockSize.value_or(borderAndPaddingBlockSize));
+    if (auto maximumBlockSize = resolve(style->logicalMaxHeight(writingMode)))
         blockSize = std::min(blockSize, *maximumBlockSize);
-    if (auto minimumBlockSize = borderBoxBlockSizeFor(style->logicalMinHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()))
+    if (auto minimumBlockSize = resolve(style->logicalMinHeight(writingMode)))
         blockSize = std::max(blockSize, *minimumBlockSize);
     return blockSize;
 }
 
 bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent& constraints)
 {
-    return blockSize.isAuto() || (blockSize.isPercentOrCalculated() && !constraints.contentBoxBlockSizeForPercentages());
+    // min-content and max-content: "for a box's block size, unless otherwise specified, this is equivalent to its automatic size" (css-sizing-3 §3.2), and so is fit-content for a block container.
+    return blockSize.isAuto() || blockSize.isIntrinsic() || (blockSize.isPercentOrCalculated() && !constraints.contentBoxBlockSizeForPercentages());
 }
 
 std::optional<LayoutUnit> BlockFormattingUtils::definiteContentBoxBlockSize(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
