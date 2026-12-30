@@ -66,10 +66,6 @@ typedef NS_ENUM(NSInteger, WTRequestedTool) {
     WTRequestedToolSmartReply = 101,
 
     WTRequestedToolCompose = 201,
-
-#if HAVE(WT_REQUESTED_TOOL_NONE)
-    WTRequestedToolNone = 999,
-#endif
 };
 
 // MARK: WTContext
@@ -123,9 +119,16 @@ typedef NS_ENUM(NSInteger, WTSessionType) {
 
 @end
 
+typedef NS_ENUM(NSInteger, WTProofreadingSessionType) {
+    WTProofreadingSessionTypeNone,
+    WTProofreadingSessionTypeUserInitiated,
+    WTProofreadingSessionTypeGrammarChecking,
+};
+
 @interface WTSession (Private)
 
 @property (nonatomic) WTCompositionSessionType compositionSessionType;
+@property (nonatomic) WTProofreadingSessionType proofreadingSessionType;
 @property (nonatomic, readonly) WTRequestedTool requestedTool;
 
 @end
