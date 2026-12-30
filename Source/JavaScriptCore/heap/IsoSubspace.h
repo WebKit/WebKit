@@ -60,6 +60,8 @@ public:
 private:
     friend class IsoCellSet;
     friend class GCClient::IsoSubspace;
+
+    void setHasCellSets(bool value) { m_hasCellSets = value; }
     
     void didResizeBits(unsigned newSize) final;
     void didRemoveBlock(unsigned blockIndex) final;

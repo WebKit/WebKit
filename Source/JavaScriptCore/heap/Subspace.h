@@ -98,6 +98,7 @@ public:
     SubspaceKind kind() const { return m_kind; }
     bool isIsoSubspace() const { return kind() == SubspaceKind::IsoSubspace; }
     bool isPreciseOnly() const { return kind() == SubspaceKind::PreciseSubspace; }
+    bool hasCellSets() const { return m_hasCellSets; }
 
 protected:
     Subspace(SubspaceKind, ASCIICString name, Heap&);
@@ -113,6 +114,7 @@ protected:
     SentinelLinkedList<PreciseAllocation, BasicRawSentinelNode<PreciseAllocation>> m_preciseAllocations;
 
     SubspaceKind m_kind;
+    bool m_hasCellSets { false };
     uint8_t m_remainingLowerTierPreciseCount { 0 }; // Lower tier is a precise allocation but we use the term lower to avoid confusion with precise-only.
 
     ASCIICString m_name;

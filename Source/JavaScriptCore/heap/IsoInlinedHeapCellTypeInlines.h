@@ -46,7 +46,7 @@ ALWAYS_INLINE void IsoInlinedHeapCellType<CellType>::DestroyFunc::operator()(VM&
 template<typename CellType>
 inline void IsoInlinedHeapCellType<CellType>::finishSweep(MarkedBlock::Handle& handle, FreeList* freeList) const
 {
-    handle.finishSweepKnowingHeapCellType(freeList, DestroyFunc());
+    handle.finishSweepKnowingHeapCellType<MarkedBlock::Handle::atomsPerCellForCellSize(sizeof(CellType))>(freeList, DestroyFunc());
 }
 
 template<typename CellType>

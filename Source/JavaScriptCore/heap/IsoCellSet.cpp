@@ -38,12 +38,15 @@ IsoCellSet::IsoCellSet(IsoSubspace& subspace)
     m_blocksWithBits.resize(size);
     m_bits.grow(size);
     subspace.m_cellSets.append(this);
+    subspace.setHasCellSets(true);
 }
 
 IsoCellSet::~IsoCellSet()
 {
-    if (isOnList())
+    if (isOnList()) {
         BasicRawSentinelNode<IsoCellSet>::remove();
+        m_subspace.setHasCellSets(!m_subspace.m_cellSets.isEmpty());
+    }
 }
 
 Ref<SharedTask<MarkedBlock::Handle*()>> IsoCellSet::parallelNotEmptyMarkedBlockSource()

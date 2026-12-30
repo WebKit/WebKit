@@ -159,8 +159,8 @@ public:
         void sweep(FreeList*);
         
         // This is to be called by Subspace.
-        template<typename DestroyFunc>
-        void finishSweepKnowingHeapCellType(FreeList*, NOESCAPE const DestroyFunc&);
+        template<unsigned atomsPerCell = 0>
+        void finishSweepKnowingHeapCellType(FreeList*, NOESCAPE const auto&);
         
         void unsweepWithNoNewlyAllocated();
         
@@ -224,6 +224,9 @@ public:
         void* pageStart() const LIFETIME_BOUND { return &m_block->atoms()[0]; }
 
         void dumpState(PrintStream&);
+
+        static constexpr unsigned atomsPerCellForCellSize(size_t cellSize) { return (cellSize + atomSize - 1) / atomSize; }
+        static constexpr unsigned startAtomForAtomsPerCell(unsigned atomsPerCell);
         
     private:
         Handle(Heap&, AlignedMemoryAllocator*, void*);
@@ -239,9 +242,22 @@ public:
         ScribbleMode scribbleMode();
         NewlyAllocatedMode newlyAllocatedMode();
         MarksMode marksMode();
-        
-        template<bool, EmptyMode, SweepMode, SweepDestructionMode, ScribbleMode, NewlyAllocatedMode, MarksMode, typename DestroyFunc>
-        void specializedSweep(FreeList*, EmptyMode, SweepMode, SweepDestructionMode, ScribbleMode, NewlyAllocatedMode, MarksMode, NOESCAPE const DestroyFunc&);
+
+        struct SpecializedSweepData {
+            EmptyMode emptyMode { IsEmpty };
+            SweepMode sweepMode { SweepToFreeList };
+            SweepDestructionMode destructionMode { BlockHasNoDestructors };
+            ScribbleMode scribbleMode { DontScribble };
+            NewlyAllocatedMode newlyAllocatedMode { HasNewlyAllocated };
+            MarksMode marksMode { MarksStale };
+            unsigned atomsPerCell { 0 };
+        };
+
+        template<SweepMode, SweepDestructionMode, unsigned atomsPerCell>
+        ALWAYS_INLINE void dispatchSpecializedSweep(FreeList*, EmptyMode, MarksMode, NOESCAPE const auto&);
+
+        template<bool, SpecializedSweepData>
+        void specializedSweep(FreeList*, EmptyMode, SweepMode, SweepDestructionMode, ScribbleMode, NewlyAllocatedMode, MarksMode, NOESCAPE const auto&);
         
         unsigned m_atomsPerCell { std::numeric_limits<unsigned>::max() };
         unsigned m_startAtom { std::numeric_limits<unsigned>::max() }; // Exact location of the first allocatable atom.

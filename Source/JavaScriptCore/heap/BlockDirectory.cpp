@@ -179,8 +179,10 @@ void BlockDirectory::addBlock(MarkedBlock::Handle* block)
     unsigned index;
     if (m_freeBlockIndices.isEmpty()) {
         index = numBlocks;
-        if (unsigned newCapacity = m_bitsAndBlocks.ensureCapacityFor(index))
-            subspace()->didResizeBits(newCapacity);
+        if (unsigned newCapacity = m_bitsAndBlocks.ensureCapacityFor(index)) {
+            if (subspace()->hasCellSets()) [[unlikely]]
+                subspace()->didResizeBits(newCapacity);
+        }
     } else
         index = m_freeBlockIndices.takeLast();
 
@@ -222,7 +224,8 @@ void BlockDirectory::removeBlock(MarkedBlock::Handle* block, WillDeleteBlock wil
     ASSERT(entry.first == block);
     assertHasExclusiveAccess(slot);
 
-    subspace()->didRemoveBlock(index);
+    if (subspace()->hasCellSets()) [[unlikely]]
+        subspace()->didRemoveBlock(index);
 
     clearBitsForRemovedBlock(slot);
     entry = { nullptr, nullptr };

@@ -433,16 +433,8 @@ void MarkedBlock::Handle::didAddToDirectory(BlockDirectory* directory, unsigned 
     m_directoryChunk = chunk;
     blockHeader().m_subspace = directory->subspace();
     
-    size_t cellSize = directory->cellSize();
-    m_atomsPerCell = (cellSize + atomSize - 1) / atomSize;
-
-    // Discount the payload atoms at the front so that m_startAtom can start on an atom such that
-    // m_atomsPerCell increments from m_startAtom will get us exactly to endAtom when we have filled
-    // up the payload region using bump allocation. This makes simplifies the computation of the
-    // termination condition for iteration later.
-    size_t numberOfUnallocatableAtoms = numberOfPayloadAtoms % m_atomsPerCell;
-    m_startAtom = firstPayloadRegionAtom + numberOfUnallocatableAtoms;
-    ASSERT(m_startAtom < firstPayloadRegionAtom + m_atomsPerCell);
+    m_atomsPerCell = atomsPerCellForCellSize(directory->cellSize());
+    m_startAtom = startAtomForAtomsPerCell(m_atomsPerCell);
 
     m_attributes = directory->attributes();
 
@@ -533,7 +525,8 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
     if (space()->isMarking())
         blockHeader().m_lock.lock();
     
-    subspace()->didBeginSweepingToFreeList(this);
+    if (subspace()->hasCellSets()) [[unlikely]]
+        subspace()->didBeginSweepingToFreeList(this);
     
     if (needsDestruction) {
         subspace()->finishSweep(*this, freeList);
@@ -548,45 +541,13 @@ void MarkedBlock::Handle::sweep(FreeList* freeList)
     NewlyAllocatedMode newlyAllocatedMode = this->newlyAllocatedMode();
     MarksMode marksMode = this->marksMode();
     
-    auto trySpecialized = [&] () -> bool {
-        if (sweepMode != SweepToFreeList)
-            return false;
-        if (scribbleMode != DontScribble)
-            return false;
-        if (newlyAllocatedMode != DoesNotHaveNewlyAllocated)
-            return false;
-        
-        switch (emptyMode) {
-        case IsEmpty:
-            switch (marksMode) {
-            case MarksNotStale:
-                specializedSweep<true, IsEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, IsEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, [] (VM&, JSCell*) { });
-                return true;
-            case MarksStale:
-                specializedSweep<true, IsEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, IsEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, [] (VM&, JSCell*) { });
-                return true;
-            }
-            break;
-        case NotEmpty:
-            switch (marksMode) {
-            case MarksNotStale:
-                specializedSweep<true, NotEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, IsEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, [] (VM&, JSCell*) { });
-                return true;
-            case MarksStale:
-                specializedSweep<true, NotEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, IsEmpty, SweepToFreeList, BlockHasNoDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, [] (VM&, JSCell*) { });
-                return true;
-            }
-            break;
-        }
-        
-        return false;
-    };
-    
-    if (trySpecialized())
+    if (sweepMode == SweepToFreeList && scribbleMode == DontScribble && newlyAllocatedMode == DoesNotHaveNewlyAllocated) {
+        dispatchSpecializedSweep<SweepToFreeList, BlockHasNoDestructors, 0>(freeList, emptyMode, marksMode, [] (VM&, JSCell*) { });
         return;
+    }
 
     // The template arguments don't matter because the first one is false.
-    specializedSweep<false, IsEmpty, SweepOnly, BlockHasNoDestructors, DontScribble, HasNewlyAllocated, MarksStale>(freeList, emptyMode, sweepMode, BlockHasNoDestructors, scribbleMode, newlyAllocatedMode, marksMode, [] (VM&, JSCell*) { });
+    specializedSweep<false, SpecializedSweepData { }>(freeList, emptyMode, sweepMode, BlockHasNoDestructors, scribbleMode, newlyAllocatedMode, marksMode, [] (VM&, JSCell*) { });
 }
 
 NO_RETURN_DUE_TO_CRASH NEVER_INLINE static void crashDueToGarbageCollectorClientDanglingReference_CheckRootsAndBarriers(HeapCell* heapCell, uint64_t cellFirst8Bytes, uint64_t zeroCounts, uint64_t bitfield, uint64_t subspaceHash, VM* blockVM, VM* actualVM)

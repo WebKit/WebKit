@@ -236,17 +236,27 @@ inline bool MarkedBlock::Handle::areMarksStaleForSweep()
 //
 // Only the DoesNotNeedDestruction one should be specialized by MarkedBlock.
 
-template<bool specialize, MarkedBlock::Handle::EmptyMode specializedEmptyMode, MarkedBlock::Handle::SweepMode specializedSweepMode, MarkedBlock::Handle::SweepDestructionMode specializedDestructionMode, MarkedBlock::Handle::ScribbleMode specializedScribbleMode, MarkedBlock::Handle::NewlyAllocatedMode specializedNewlyAllocatedMode, MarkedBlock::Handle::MarksMode specializedMarksMode, typename DestroyFunc>
-void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Handle::EmptyMode emptyMode, MarkedBlock::Handle::SweepMode sweepMode, MarkedBlock::Handle::SweepDestructionMode destructionMode, MarkedBlock::Handle::ScribbleMode scribbleMode, MarkedBlock::Handle::NewlyAllocatedMode newlyAllocatedMode, MarkedBlock::Handle::MarksMode marksMode, NOESCAPE const DestroyFunc& destroyFunc)
+template<bool specialize, MarkedBlock::Handle::SpecializedSweepData specializedSweepData>
+void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Handle::EmptyMode emptyMode, MarkedBlock::Handle::SweepMode sweepMode, MarkedBlock::Handle::SweepDestructionMode destructionMode, MarkedBlock::Handle::ScribbleMode scribbleMode, MarkedBlock::Handle::NewlyAllocatedMode newlyAllocatedMode, MarkedBlock::Handle::MarksMode marksMode, NOESCAPE const auto& destroyFunc)
 {
     constexpr bool verbose = false;
-    if (specialize) {
-        emptyMode = specializedEmptyMode;
-        sweepMode = specializedSweepMode;
-        destructionMode = specializedDestructionMode;
-        scribbleMode = specializedScribbleMode;
-        newlyAllocatedMode = specializedNewlyAllocatedMode;
-        marksMode = specializedMarksMode;
+    size_t atomsPerCell = m_atomsPerCell;
+    size_t startAtom = m_startAtom;
+
+    if constexpr (specialize) {
+        emptyMode = specializedSweepData.emptyMode;
+        sweepMode = specializedSweepData.sweepMode;
+        destructionMode = specializedSweepData.destructionMode;
+        scribbleMode = specializedSweepData.scribbleMode;
+        newlyAllocatedMode = specializedSweepData.newlyAllocatedMode;
+        marksMode = specializedSweepData.marksMode;
+        if constexpr (specializedSweepData.atomsPerCell) {
+            constexpr unsigned specializedStartAtom = startAtomForAtomsPerCell(specializedSweepData.atomsPerCell);
+            RELEASE_ASSERT(atomsPerCell == specializedSweepData.atomsPerCell);
+            RELEASE_ASSERT(startAtom == specializedStartAtom);
+            atomsPerCell = specializedSweepData.atomsPerCell;
+            startAtom = specializedStartAtom;
+        }
     }
 
     RELEASE_ASSERT(!(destructionMode == BlockHasNoDestructors && sweepMode == SweepOnly));
@@ -258,10 +268,10 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
 
     dataLogLnIf(verbose, RawPointer(this), "/", RawPointer(&block), ": MarkedBlock::Handle::specializedSweep!");
 
-    unsigned cellSize = this->cellSize();
+    unsigned cellSize = atomsPerCell * atomSize;
     char* payloadEnd = std::bit_cast<char*>(block.atoms() + numberOfAtoms);
-    char* payloadBegin = std::bit_cast<char*>(block.atoms() + m_startAtom);
-    RELEASE_ASSERT(static_cast<size_t>(payloadEnd - payloadBegin) <= payloadSize, payloadBegin, payloadEnd, &block, cellSize, m_startAtom);
+    char* payloadBegin = std::bit_cast<char*>(block.atoms() + startAtom);
+    RELEASE_ASSERT(static_cast<size_t>(payloadEnd - payloadBegin) <= payloadSize, payloadBegin, payloadEnd, &block, cellSize, startAtom);
 
     VM& vm = this->vm();
     bool isMarking = space()->isMarking();
@@ -382,14 +392,14 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
             }
         };
 
-        unsigned potentiallyFreeCell = m_startAtom;
+        unsigned potentiallyFreeCell = startAtom;
         auto handleLiveCell = [&](unsigned index) {
-            ASSERT(!((index - m_startAtom) % m_atomsPerCell));
+            ASSERT(!((index - startAtom) % atomsPerCell));
             if (potentiallyFreeCell != index) {
                 FreeCell* cell = std::bit_cast<FreeCell*>(&block.atoms()[potentiallyFreeCell]);
                 pushInterval(cell, (index - potentiallyFreeCell) * atomSize);
             }
-            potentiallyFreeCell = index + m_atomsPerCell;
+            potentiallyFreeCell = index + atomsPerCell;
         };
         live.forEachSetBit([&](unsigned index) {
             handleLiveCell(index);
@@ -411,8 +421,21 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
     dataLogLnIf(verbose, "Slowly swept block ", RawPointer(&block), " with cell size ", cellSize, " and attributes ", m_attributes, ": ", pointerDump(freeList), " isMarking: ", isMarking, " sweepMode: ", sweepMode);
 }
 
-template<typename DestroyFunc>
-void MarkedBlock::Handle::finishSweepKnowingHeapCellType(FreeList* freeList, NOESCAPE const DestroyFunc& destroyFunc)
+template<MarkedBlock::Handle::SweepMode sweep, MarkedBlock::Handle::SweepDestructionMode destruction, unsigned atomsPerCell>
+ALWAYS_INLINE void MarkedBlock::Handle::dispatchSpecializedSweep(FreeList* freeList, EmptyMode emptyMode, MarksMode marksMode, NOESCAPE const auto& destroyFunc)
+{
+    auto run = [&]<EmptyMode empty, MarksMode marks>() ALWAYS_INLINE_LAMBDA {
+        constexpr SpecializedSweepData data { empty, sweep, destruction, DontScribble, DoesNotHaveNewlyAllocated, marks, atomsPerCell };
+        specializedSweep<true, data>(freeList, empty, sweep, destruction, DontScribble, DoesNotHaveNewlyAllocated, marks, destroyFunc);
+    };
+    if (emptyMode == IsEmpty)
+        marksMode == MarksNotStale ? run.template operator()<IsEmpty, MarksNotStale>() : run.template operator()<IsEmpty, MarksStale>();
+    else
+        marksMode == MarksNotStale ? run.template operator()<NotEmpty, MarksNotStale>() : run.template operator()<NotEmpty, MarksStale>();
+}
+
+template<unsigned atomsPerCell>
+void MarkedBlock::Handle::finishSweepKnowingHeapCellType(FreeList* freeList, NOESCAPE const auto& destroyFunc)
 {
     SweepMode sweepMode = freeList ? SweepToFreeList : SweepOnly;
     SweepDestructionMode destructionMode = this->sweepDestructionMode();
@@ -421,70 +444,18 @@ void MarkedBlock::Handle::finishSweepKnowingHeapCellType(FreeList* freeList, NOE
     NewlyAllocatedMode newlyAllocatedMode = this->newlyAllocatedMode();
     MarksMode marksMode = this->marksMode();
 
-    auto trySpecialized = [&] () -> bool {
-        if (scribbleMode != DontScribble)
-            return false;
-        if (newlyAllocatedMode != DoesNotHaveNewlyAllocated)
-            return false;
-        if (destructionMode != BlockHasDestructors)
-            return false;
-
-        switch (emptyMode) {
-        case IsEmpty:
-            switch (sweepMode) {
-            case SweepOnly:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-                RELEASE_ASSERT_NOT_REACHED();
-            case SweepToFreeList:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-            }
-            RELEASE_ASSERT_NOT_REACHED();
-        case NotEmpty:
-            switch (sweepMode) {
-            case SweepOnly:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-                RELEASE_ASSERT_NOT_REACHED();
-            case SweepToFreeList:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-            }
+    if (scribbleMode == DontScribble && newlyAllocatedMode == DoesNotHaveNewlyAllocated && destructionMode == BlockHasDestructors) {
+        if (sweepMode == SweepOnly)
+            dispatchSpecializedSweep<SweepOnly, BlockHasDestructors, atomsPerCell>(freeList, emptyMode, marksMode, destroyFunc);
+        else {
+            ASSERT(sweepMode == SweepToFreeList);
+            dispatchSpecializedSweep<SweepToFreeList, BlockHasDestructors, atomsPerCell>(freeList, emptyMode, marksMode, destroyFunc);
         }
-
-        return false;
-    };
-
-    if (trySpecialized())
         return;
+    }
 
     // The template arguments don't matter because the first one is false.
-    specializedSweep<false, IsEmpty, SweepOnly, BlockHasNoDestructors, DontScribble, HasNewlyAllocated, MarksStale>(freeList, emptyMode, sweepMode, destructionMode, scribbleMode, newlyAllocatedMode, marksMode, destroyFunc);
+    specializedSweep<false, SpecializedSweepData { }>(freeList, emptyMode, sweepMode, destructionMode, scribbleMode, newlyAllocatedMode, marksMode, destroyFunc);
 }
 
 inline MarkedBlock::Handle::SweepDestructionMode MarkedBlock::Handle::sweepDestructionMode()
@@ -622,6 +593,15 @@ inline void MarkedBlock::noteMarked()
     header().m_biasedMarkCount = biasedMarkCount;
     if (!biasedMarkCount) [[unlikely]]
         noteMarkedSlow();
+}
+
+constexpr unsigned MarkedBlock::Handle::startAtomForAtomsPerCell(unsigned atomsPerCell)
+{
+    // Skip leading payload atoms so startAtom + N * atomsPerCell lands exactly on endAtom.
+    size_t numberOfUnallocatableAtoms = numberOfPayloadAtoms % atomsPerCell;
+    unsigned startAtom = firstPayloadRegionAtom + numberOfUnallocatableAtoms;
+    ASSERT_UNDER_CONSTEXPR_CONTEXT(startAtom < firstPayloadRegionAtom + atomsPerCell);
+    return startAtom;
 }
 
 } // namespace JSC
