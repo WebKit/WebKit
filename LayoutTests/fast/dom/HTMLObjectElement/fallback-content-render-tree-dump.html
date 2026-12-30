@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- The render tree dump should show the fallback content (a 100x100 box) instead of an empty 300x150 object, and should not assert. -->
+<style>
+object { display: block; }
+object > div { width: 100px; height: 100px; background-color: green; }
+</style>
+<div id="container"></div>
+<script>
+window.testRunner?.waitUntilDone();
+onload = () => {
+    setTimeout(() => {
+        container.innerHTML = '<object type="application/x-no-such-plugin"><div></div></object>';
+        // Lay out, but dump before the timer that updates embedded objects fires.
+        document.body.offsetTop;
+        window.testRunner?.notifyDone();
+    }, 0);
+};
+</script>

@@ -3188,8 +3188,13 @@ auto Document::updateLayout(OptionSet<LayoutOptions> layoutOptions, const Elemen
         }
     }
 
-    if (layoutOptions.contains(LayoutOptions::RunPostLayoutTasksSynchronously) && view())
+    if (layoutOptions.contains(LayoutOptions::RunPostLayoutTasksSynchronously) && view()) {
         protect(view())->flushAnyPendingPostLayoutTasks();
+        // The first layout of an embedded SVG document makes its owner need layout again,
+        // and an <object> that fails to load needs a style update to show its fallback content.
+        if (needsStyleRecalc() || (view() && protect(view())->needsLayout()))
+            result = UpdateLayoutResult::ChangesDone;
+    }
 
     m_ignorePendingStylesheets = oldIgnore;
     return result;

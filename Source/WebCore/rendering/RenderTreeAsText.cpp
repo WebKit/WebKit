@@ -882,8 +882,10 @@ String externalRepresentation(LocalFrame* frame, OptionSet<RenderAsTextFlag> beh
     ASSERT(frame);
     ASSERT(frame->document());
 
-    if (!(behavior.contains(RenderAsTextFlag::DontUpdateLayout)) && frame->view())
-        protect(frame->view())->updateLayoutAndStyleIfNeededRecursive({ LayoutOptions::IgnorePendingStylesheets, LayoutOptions::UpdateCompositingLayers });
+    if (!(behavior.contains(RenderAsTextFlag::DontUpdateLayout)) && frame->view()) {
+        // Subframes get their final size in the post-layout tasks, which can still be waiting for a timer.
+        protect(frame->view())->updateLayoutAndStyleIfNeededRecursive({ LayoutOptions::IgnorePendingStylesheets, LayoutOptions::UpdateCompositingLayers, LayoutOptions::RunPostLayoutTasksSynchronously });
+    }
 
     CheckedPtr renderer = frame->contentRenderer();
     if (!renderer)
