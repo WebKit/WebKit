@@ -610,7 +610,7 @@ inline bool StringView::containsOnlyASCII() const
 }
 
 template<size_t N>
-class StringView::UpconvertedCharactersWithSize {
+class WTF_VIEW_TYPE StringView::UpconvertedCharactersWithSize {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(UpconvertedCharactersWithSize);
 public:
     explicit UpconvertedCharactersWithSize(StringView);

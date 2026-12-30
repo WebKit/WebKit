@@ -65,7 +65,7 @@ public:
     void removeEntriesWithValueKey(MemoryIndex&, const IDBKeyData& valueKey);
     Vector<IDBKeyData> findKeysWithValueKey(const IDBKeyData& valueKey);
 
-    class Iterator {
+    class WTF_VIEW_TYPE Iterator {
         friend class IndexValueStore;
     public:
         Iterator()

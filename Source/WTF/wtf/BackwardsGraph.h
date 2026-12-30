@@ -35,7 +35,7 @@
 namespace WTF {
 
 template<typename Graph>
-class BackwardsGraph {
+class WTF_VIEW_TYPE BackwardsGraph {
     WTF_MAKE_NONCOPYABLE(BackwardsGraph);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(BackwardsGraph);
 public:

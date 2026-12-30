@@ -30,7 +30,7 @@
 
 namespace WebCore::Layout {
 
-class LayoutContainingBlockChainIterator {
+class WTF_VIEW_TYPE LayoutContainingBlockChainIterator {
 public:
     LayoutContainingBlockChainIterator() = default;
     LayoutContainingBlockChainIterator(const ElementBox*);
@@ -44,7 +44,7 @@ private:
     CheckedPtr<const ElementBox> m_current;
 };
 
-class LayoutContainingBlockChainIteratorAdapter {
+class WTF_VIEW_TYPE LayoutContainingBlockChainIteratorAdapter {
 public:
     LayoutContainingBlockChainIteratorAdapter(const ElementBox&, const ElementBox* stayWithin = nullptr);
     auto begin() { return LayoutContainingBlockChainIterator(m_containingBlock.ptr()); }

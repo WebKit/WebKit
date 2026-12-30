@@ -35,7 +35,7 @@ class RenderText;
 struct RenderIteratorEnd { };
 
 template <typename T>
-class RenderIterator {
+class WTF_VIEW_TYPE RenderIterator {
 public:
     RenderIterator(const RenderElement* root, T* current);
 
@@ -60,7 +60,7 @@ private:
 };
 
 template <typename T>
-class RenderConstIterator {
+class WTF_VIEW_TYPE RenderConstIterator {
 public:
     RenderConstIterator(const RenderElement* root, const T* current);
 
@@ -85,7 +85,7 @@ private:
 };
 
 template <typename T>
-class RenderPostOrderIterator {
+class WTF_VIEW_TYPE RenderPostOrderIterator {
 public:
     RenderPostOrderIterator(const RenderElement* root, T* current);
 
@@ -106,7 +106,7 @@ private:
 };
 
 template <typename T>
-class RenderPostOrderConstIterator {
+class WTF_VIEW_TYPE RenderPostOrderConstIterator {
 public:
     RenderPostOrderConstIterator(const RenderElement* root, const T* current);
 

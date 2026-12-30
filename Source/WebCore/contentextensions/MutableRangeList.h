@@ -37,7 +37,7 @@ template <typename CharacterType, typename DataType, unsigned inlineCapacity = 0
 class MutableRangeList {
     typedef MutableRange<CharacterType, DataType> TypedMutableRange;
 public:
-    class ConstIterator {
+    class WTF_VIEW_TYPE ConstIterator {
     public:
         const MutableRangeList& rangeList;
         uint32_t index;

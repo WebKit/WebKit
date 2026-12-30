@@ -46,7 +46,7 @@ public:
     // the appropriate subclass type.
     inline void deref() const;
 
-    class PropertyReference {
+    class WTF_VIEW_TYPE PropertyReference {
     public:
         PropertyReference(const StylePropertyMetadata& metadata, const CSSValue* value)
             : m_metadata(metadata)
@@ -76,7 +76,7 @@ public:
     };
 
     template<typename T>
-    struct Iterator {
+    struct WTF_VIEW_TYPE Iterator {
         using iterator_category = std::forward_iterator_tag;
         using value_type = PropertyReference;
         using difference_type = ptrdiff_t;

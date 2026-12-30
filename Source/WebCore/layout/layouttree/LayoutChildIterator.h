@@ -30,7 +30,7 @@
 namespace WebCore::Layout {
 
 template <typename T>
-class LayoutChildIterator : public LayoutIterator<T> {
+class WTF_VIEW_TYPE LayoutChildIterator : public LayoutIterator<T> {
 public:
     LayoutChildIterator(const ElementBox& parent);
     LayoutChildIterator(const ElementBox& parent, const T* current);
@@ -38,7 +38,7 @@ public:
 };
 
 template <typename T>
-class LayoutChildIteratorAdapter {
+class WTF_VIEW_TYPE LayoutChildIteratorAdapter {
 public:
     LayoutChildIteratorAdapter(const ElementBox& parent);
     LayoutChildIterator<T> begin() const;

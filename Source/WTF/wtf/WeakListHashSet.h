@@ -41,7 +41,7 @@ public:
     using AddResult = typename SetType::AddResult;
 
     template <typename ListHashSetType, typename IteratorType>
-    class WeakListHashSetIteratorBase {
+    class WTF_VIEW_TYPE WeakListHashSetIteratorBase {
     public:
         using iterator_category = std::forward_iterator_tag;
         using value_type = T;

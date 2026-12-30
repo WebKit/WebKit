@@ -36,7 +36,7 @@ template <typename ElementType> ElementChildRange<ElementType> childrenOfType(Co
 template <typename ElementType> ElementChildRange<const ElementType> childrenOfType(const ContainerNode&);
 
 template <typename ElementType>
-class ElementChildIterator : public ElementIterator<ElementType> {
+class WTF_VIEW_TYPE ElementChildIterator : public ElementIterator<ElementType> {
 public:
     ElementChildIterator() = default;
     ElementChildIterator(const ContainerNode& parent, ElementType* current);
@@ -45,7 +45,7 @@ public:
 };
 
 template <typename ElementType>
-class ElementChildRange {
+class WTF_VIEW_TYPE ElementChildRange {
 public:
     ElementChildRange(const ContainerNode& parent);
 

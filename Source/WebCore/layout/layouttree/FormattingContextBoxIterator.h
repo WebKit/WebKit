@@ -29,7 +29,7 @@
 
 namespace WebCore::Layout {
 
-class FormattingContextBoxIterator : public LayoutDescendantIterator<Box> {
+class WTF_VIEW_TYPE FormattingContextBoxIterator : public LayoutDescendantIterator<Box> {
 public:
     FormattingContextBoxIterator(const ElementBox& root)
         : LayoutDescendantIterator<Layout::Box>(root)
@@ -59,7 +59,7 @@ private:
     bool m_isInlineFormattingContext { false };
 };
 
-class FormattingContextBoxIteratorAdapter {
+class WTF_VIEW_TYPE FormattingContextBoxIteratorAdapter {
 public:
     FormattingContextBoxIteratorAdapter(const ElementBox& root)
         : m_root(root)

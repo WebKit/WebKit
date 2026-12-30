@@ -25,7 +25,7 @@
 
 namespace WebCore {
 
-class Latin1TextIterator {
+class WTF_VIEW_TYPE Latin1TextIterator {
 public:
     // The passed in Latin1Character pointer starts at 'currentIndex'. The iterator operates on the range [currentIndex, lastIndex].
     // 'endCharacter' denotes the maximum length of the char16_t array, which might exceed 'lastIndex'.

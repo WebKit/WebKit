@@ -237,7 +237,7 @@ WTF_EXPORT_PRIVATE UBreakIterator* sentenceBreakIterator(StringView);
 
 WTF_EXPORT_PRIVATE bool isWordTextBreak(UBreakIterator*);
 
-class CachedLineBreakIteratorFactory {
+class WTF_VIEW_TYPE CachedLineBreakIteratorFactory {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CachedLineBreakIteratorFactory);
 public:
     class PriorContext {

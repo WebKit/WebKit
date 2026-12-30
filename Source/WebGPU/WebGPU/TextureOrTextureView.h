@@ -36,7 +36,7 @@
 
 namespace WebGPU::Metal {
 
-class TextureOrTextureView {
+class WTF_VIEW_TYPE TextureOrTextureView {
 public:
     TextureOrTextureView(Texture& texture)
         : m_texture(&texture)

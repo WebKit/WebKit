@@ -35,7 +35,7 @@ public:
     unsigned size() const { return m_size; }
     const CSSValue& operator[](unsigned index) const LIFETIME_BOUND;
 
-    struct iterator {
+    struct WTF_VIEW_TYPE iterator {
         using iterator_category = std::forward_iterator_tag;
         using value_type = const CSSValue&;
         using difference_type = ptrdiff_t;

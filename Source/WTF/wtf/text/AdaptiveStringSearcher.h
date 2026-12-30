@@ -134,7 +134,7 @@ private:
 };
 
 template <typename PatternChar, typename SubjectChar>
-class AdaptiveStringSearcher : private AdaptiveStringSearcherBase {
+class WTF_VIEW_TYPE AdaptiveStringSearcher : private AdaptiveStringSearcherBase {
 public:
     AdaptiveStringSearcher(AdaptiveStringSearcherTables& tables, std::span<const PatternChar> pattern)
         : m_tables(tables)

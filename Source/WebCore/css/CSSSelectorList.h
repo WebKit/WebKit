@@ -56,7 +56,7 @@ public:
     const CSSSelector& selectorAt(size_t index) const LIFETIME_BOUND { return m_selectorArray[index]; }
     size_t indexOfSelector(const CSSSelector& selector) const { return m_selectorArray.offsetFromStart(&selector); }
 
-    struct const_iterator {
+    struct WTF_VIEW_TYPE const_iterator {
         friend class CSSSelectorList;
         using value_type = CSSSelector;
         using difference_type = std::ptrdiff_t;

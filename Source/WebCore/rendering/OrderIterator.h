@@ -40,7 +40,7 @@ namespace WebCore {
 class RenderBox;
 class RenderObject;
 
-class OrderIterator {
+class WTF_VIEW_TYPE OrderIterator {
 public:
     friend class OrderIteratorPopulator;
 
@@ -70,7 +70,7 @@ private:
     bool m_hasNonZeroOrder { false };
 };
 
-class OrderIteratorPopulator {
+class WTF_VIEW_TYPE OrderIteratorPopulator {
 public:
     explicit OrderIteratorPopulator(OrderIterator& iterator)
         : m_iterator(iterator)

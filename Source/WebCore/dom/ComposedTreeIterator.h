@@ -35,7 +35,7 @@ namespace WebCore {
 static constexpr size_t defaultInlineCapacity = 8;
 
 template <size_t ContextInlineCapacity = defaultInlineCapacity>
-class ComposedTreeIterator {
+class WTF_VIEW_TYPE ComposedTreeIterator {
 public:
     ComposedTreeIterator();
     enum FirstChildTag { FirstChild };
@@ -152,7 +152,7 @@ inline unsigned ComposedTreeIterator<ContextInlineCapacity>::depth() const
 }
 
 template <size_t ContextInlineCapacity = defaultInlineCapacity>
-class ComposedTreeDescendantAdapter {
+class WTF_VIEW_TYPE ComposedTreeDescendantAdapter {
 public:
     ComposedTreeDescendantAdapter(ContainerNode& parent)
         : m_parent(parent)
@@ -167,9 +167,9 @@ private:
 };
 
 template <size_t ContextInlineCapacity = defaultInlineCapacity>
-class ComposedTreeChildAdapter {
+class WTF_VIEW_TYPE ComposedTreeChildAdapter {
 public:
-    class Iterator : public ComposedTreeIterator<ContextInlineCapacity> {
+    class WTF_VIEW_TYPE Iterator : public ComposedTreeIterator<ContextInlineCapacity> {
     public:
         Iterator() = default;
         explicit Iterator(ContainerNode& root)
