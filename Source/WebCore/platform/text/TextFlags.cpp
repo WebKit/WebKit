@@ -30,17 +30,6 @@
 
 namespace WebCore {
 
-WTF::TextStream& operator<<(WTF::TextStream& ts, TextRenderingMode mode)
-{
-    switch (mode) {
-    case TextRenderingMode::Auto: ts << "auto"_s; break;
-    case TextRenderingMode::OptimizeSpeed: ts << "optimize-speed"_s; break;
-    case TextRenderingMode::OptimizeLegibility: ts << "optimize-legibility"_s; break;
-    case TextRenderingMode::GeometricPrecision: ts << "geometric-precision"_s; break;
-    }
-    return ts;
-}
-
 WTF::TextStream& operator<<(TextStream& ts, FontSmoothingMode mode)
 {
     switch (mode) {
@@ -48,34 +37,6 @@ WTF::TextStream& operator<<(TextStream& ts, FontSmoothingMode mode)
     case FontSmoothingMode::None: ts << "none"_s; break;
     case FontSmoothingMode::Antialiased: ts << "antialiased"_s; break;
     case FontSmoothingMode::SubpixelAntialiased: ts << "subpixel-antialiased"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(TextStream& ts, FontOpticalSizing opticalSizing)
-{
-    switch (opticalSizing) {
-    case FontOpticalSizing::Auto: ts << "auto"_s; break;
-    case FontOpticalSizing::None: ts << "none"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(WTF::TextStream& ts, FontSynthesisLonghandValue value)
-{
-    switch (value) {
-    case FontSynthesisLonghandValue::None: ts << "none"_s; break;
-    case FontSynthesisLonghandValue::Auto: ts << "auto"_s; break;
-    }
-    return ts;
-}
-
-WTF::TextStream& operator<<(WTF::TextStream& ts, FontSynthesisStyleLonghandValue value)
-{
-    switch (value) {
-    case FontSynthesisStyleLonghandValue::None: ts << "none"_s; break;
-    case FontSynthesisStyleLonghandValue::Auto: ts << "auto"_s; break;
-    case FontSynthesisStyleLonghandValue::ObliqueOnly: ts << "oblique-only"_s; break;
     }
     return ts;
 }

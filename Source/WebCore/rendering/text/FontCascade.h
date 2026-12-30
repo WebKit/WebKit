@@ -216,7 +216,7 @@ private:
 
     bool advancedTextRenderingMode() const
     {
-        return m_fontDescription.textRenderingMode() != TextRenderingMode::OptimizeSpeed;
+        return m_fontDescription.textRenderingMode() != Style::TextRendering::OptimizeSpeed;
     }
 
     bool computeEnableKerning() const

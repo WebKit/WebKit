@@ -34,8 +34,10 @@
 #include <WebCore/FontCascadeFonts.h>
 #include <WebCore/FontDescriptionKey.h>
 #include <WebCore/StyleFontKerning.h>
+#include <WebCore/StyleFontSynthesisSmallCaps.h>
 #include <WebCore/StyleFontVariantCaps.h>
 #include <WebCore/StyleFontVariantEmoji.h>
+#include <WebCore/StyleTextRendering.h>
 #include <array>
 #include <wtf/CheckedRef.h>
 #include <wtf/HashMap.h>
@@ -62,11 +64,11 @@ struct FontCascadeCacheKey {
     unsigned fontSelectorVersion { 0 };
     bool hasComplexFontSelector { true };
     Style::FontKerning kerning { Style::FontKerning::Auto };
-    TextRenderingMode textRenderingMode { TextRenderingMode::Auto };
+    Style::TextRendering textRenderingMode { Style::TextRendering::Auto };
     TextSpacingTrim textSpacingTrim { TextSpacingTrim::TrimType::SpaceAll };
     UScriptCode script { USCRIPT_COMMON };
     NonCJKGlyphOrientation nonCJKGlyphOrientation { NonCJKGlyphOrientation::Mixed };
-    FontSynthesisLonghandValue fontSynthesisSmallCaps { FontSynthesisLonghandValue::Auto };
+    Style::FontSynthesisSmallCaps fontSynthesisSmallCaps { Style::FontSynthesisSmallCaps::Auto };
     Style::FontVariantEmoji variantEmoji { Style::FontVariantEmoji::Normal };
     Style::FontVariantCaps variantCaps { Style::FontVariantCaps::Normal };
     Style::FontVariantAlternates variantAlternates { CSS::Keyword::Normal { } };

@@ -34,15 +34,6 @@ class TextStream;
 
 namespace WebCore {
 
-enum class TextRenderingMode : uint8_t {
-    Auto,
-    OptimizeSpeed,
-    OptimizeLegibility,
-    GeometricPrecision
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, TextRenderingMode);
-
 enum class FontSmoothingMode : uint8_t {
     Auto,
     None,
@@ -57,20 +48,6 @@ enum class FontOrientation : bool {
     Vertical
 };
 
-enum class FontSynthesisLonghandValue : uint8_t {
-    None,
-    Auto,
-};
-
-enum class FontSynthesisStyleLonghandValue : uint8_t {
-    None,
-    Auto,
-    ObliqueOnly
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, FontSynthesisLonghandValue);
-WTF::TextStream& operator<<(WTF::TextStream&, FontSynthesisStyleLonghandValue);
-
 enum class FontWidthVariant : uint8_t {
     RegularWidth,
     HalfWidth,
@@ -82,13 +59,6 @@ enum class FontWidthVariant : uint8_t {
 const unsigned FontWidthVariantWidth = 2;
 
 static_assert(!(static_cast<unsigned>(FontWidthVariant::LastFontWidthVariant) >> FontWidthVariantWidth), "FontWidthVariantWidth is correct");
-
-enum class FontOpticalSizing : bool {
-    None,
-    Auto
-};
-
-WTF::TextStream& operator<<(WTF::TextStream&, FontOpticalSizing);
 
 // https://www.microsoft.com/typography/otspec/fvar.htm#VAT
 enum class FontStyleAxis : uint8_t {

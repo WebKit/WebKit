@@ -75,16 +75,16 @@ FontCascadeDescription::FontCascadeDescription()
     , m_keywordSize(0)
     , m_fontSmoothing(std::to_underlying(FontSmoothingMode::Auto))
     , m_hasAuthorSpecifiedNonGenericPrimaryFont(false)
-    , m_textRendering(std::to_underlying(TextRenderingMode::Auto))
-    , m_opticalSizing(std::to_underlying(FontOpticalSizing::Auto))
+    , m_textRendering(std::to_underlying(Style::TextRendering::Auto))
+    , m_opticalSizing(std::to_underlying(Style::FontOpticalSizing::Auto))
     , m_nonCJKGlyphOrientation(std::to_underlying(NonCJKGlyphOrientation::Mixed))
     , m_script(USCRIPT_COMMON)
-    , m_fontSynthesisCaps(std::to_underlying(FontSynthesisLonghandValue::Auto))
+    , m_fontSynthesisCaps(std::to_underlying(Style::FontSynthesisSmallCaps::Auto))
     , m_variantEmoji(std::to_underlying(Style::FontVariantEmoji::Normal))
     , m_orientation(std::to_underlying(FontOrientation::Horizontal))
     , m_widthVariant(std::to_underlying(FontWidthVariant::RegularWidth))
-    , m_fontSynthesisWeight(std::to_underlying(FontSynthesisLonghandValue::Auto))
-    , m_fontSynthesisStyle(std::to_underlying(FontSynthesisStyleLonghandValue::Auto))
+    , m_fontSynthesisWeight(std::to_underlying(Style::FontSynthesisWeight::Auto))
+    , m_fontSynthesisStyle(std::to_underlying(Style::FontSynthesisStyle::Auto))
     , m_shouldAllowUserInstalledFonts(std::to_underlying(AllowUserInstalledFonts::No))
     , m_variantLigatures(CSS::Keyword::Normal { })
     , m_variantNumeric(CSS::Keyword::Normal { })
@@ -168,9 +168,9 @@ void FontCascadeDescription::resolveFontSizeAdjustFromFontIfNeeded(const Font& f
 
 static ResolvedOpticalSizing resolveOpticalSizing(const FontCascadeDescription& description)
 {
-    if (description.opticalSizing() == FontOpticalSizing::None)
+    if (description.opticalSizing() == Style::FontOpticalSizing::None)
         return ResolvedOpticalSizing::None;
-    if (description.textRenderingMode() == TextRenderingMode::OptimizeLegibility)
+    if (description.textRenderingMode() == Style::TextRendering::OptimizeLegibility)
         return ResolvedOpticalSizing::Everything;
     return ResolvedOpticalSizing::JustVariation;
 }
@@ -178,11 +178,11 @@ static ResolvedOpticalSizing resolveOpticalSizing(const FontCascadeDescription& 
 static bool allowsSyntheticOblique(const FontCascadeDescription& description)
 {
     switch (description.fontSynthesisStyle()) {
-    case FontSynthesisStyleLonghandValue::None:
+    case Style::FontSynthesisStyle::None:
         return false;
-    case FontSynthesisStyleLonghandValue::Auto:
+    case Style::FontSynthesisStyle::Auto:
         return true;
-    case FontSynthesisStyleLonghandValue::ObliqueOnly:
+    case Style::FontSynthesisStyle::ObliqueOnly:
         return description.fontStyleAxis() != FontStyleAxis::ital;
     }
     ASSERT_NOT_REACHED();

@@ -661,32 +661,32 @@ static CanvasFontKerning toCanvasFontKerning(Style::FontKerning kerning)
     return CanvasFontKerning::Auto;
 }
 
-static TextRenderingMode toTextRenderingMode(CanvasTextRendering textRendering)
+static Style::TextRendering toTextRenderingMode(CanvasTextRendering textRendering)
 {
     switch (textRendering) {
     case CanvasTextRendering::Auto:
-        return TextRenderingMode::Auto;
+        return Style::TextRendering::Auto;
     case CanvasTextRendering::OptimizeSpeed:
-        return TextRenderingMode::OptimizeSpeed;
+        return Style::TextRendering::OptimizeSpeed;
     case CanvasTextRendering::OptimizeLegibility:
-        return TextRenderingMode::OptimizeLegibility;
+        return Style::TextRendering::OptimizeLegibility;
     case CanvasTextRendering::GeometricPrecision:
-        return TextRenderingMode::GeometricPrecision;
+        return Style::TextRendering::GeometricPrecision;
     }
     ASSERT_NOT_REACHED();
-    return TextRenderingMode::Auto;
+    return Style::TextRendering::Auto;
 }
 
-static CanvasTextRendering toCanvasTextRendering(TextRenderingMode textRenderingMode)
+static CanvasTextRendering toCanvasTextRendering(Style::TextRendering textRenderingMode)
 {
     switch (textRenderingMode) {
-    case TextRenderingMode::Auto:
+    case Style::TextRendering::Auto:
         return CanvasTextRendering::Auto;
-    case TextRenderingMode::OptimizeSpeed:
+    case Style::TextRendering::OptimizeSpeed:
         return CanvasTextRendering::OptimizeSpeed;
-    case TextRenderingMode::OptimizeLegibility:
+    case Style::TextRendering::OptimizeLegibility:
         return CanvasTextRendering::OptimizeLegibility;
-    case TextRenderingMode::GeometricPrecision:
+    case Style::TextRendering::GeometricPrecision:
         return CanvasTextRendering::GeometricPrecision;
     }
     ASSERT_NOT_REACHED();

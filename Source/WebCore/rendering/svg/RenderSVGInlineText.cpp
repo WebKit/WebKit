@@ -247,7 +247,7 @@ void RenderSVGInlineText::computeNewScaledFontForStyle(const RenderObject& rende
         return;
     }
 
-    if (style.fontDescription().textRenderingMode() == TextRenderingMode::GeometricPrecision)
+    if (style.fontDescription().textRenderingMode() == Style::TextRendering::GeometricPrecision)
         scalingFactor = 1;
 
     auto fontDescription = style.fontDescription();
