@@ -269,11 +269,11 @@ Ref<const LayoutShape> LayoutShape::createRasterShape(const Style::Image& styleI
     return createShape();
 }
 
-Ref<const LayoutShape> LayoutShape::createBoxShape(const LayoutRoundedRect& roundedRect, Vector<FloatPoint>&& contour, WritingMode writingMode, float logicalMargin)
+Ref<const LayoutShape> LayoutShape::createBoxShape(const LayoutRoundedRect& roundedRect, Vector<Vector<FloatPoint>>&& contours, bool isBorderShape, WritingMode writingMode, float logicalMargin)
 {
     ASSERT(roundedRect.rect().width() >= 0 && roundedRect.rect().height() >= 0);
 
-    Ref shape = adoptRef(*new BoxLayoutShape(FloatRoundedRect { roundedRect }, WTF::move(contour)));
+    Ref shape = adoptRef(*new BoxLayoutShape(FloatRoundedRect { roundedRect }, WTF::move(contours), isBorderShape));
     shape->m_writingMode = writingMode;
     shape->m_margin = logicalMargin;
 

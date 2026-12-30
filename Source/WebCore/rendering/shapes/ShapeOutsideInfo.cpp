@@ -297,11 +297,13 @@ Ref<const LayoutShape> makeShapeForShapeOutside(const RenderBox& renderer)
         [&](const Style::ShapeOutside::ShapeBox&) {
             auto geometry = computeGeometryForBoxShape(shapeOutside.effectiveCSSBox(), renderer);
             auto shapeRect = geometry.roundedRect();
-            auto contour = geometry.contour();
+            auto contours = geometry.contours(deviceScaleFactor);
 
             auto mapContour = [&](auto&& transformPoint) {
-                for (auto& point : contour)
-                    point = transformPoint(point);
+                for (auto& contour : contours) {
+                    for (auto& point : contour)
+                        point = transformPoint(point);
+                }
             };
             auto mirrorHorizontally = [&](FloatPoint point) {
                 auto bounds = FloatRect { shapeRect.rect() };
@@ -344,11 +346,11 @@ Ref<const LayoutShape> makeShapeForShapeOutside(const RenderBox& renderer)
                     return point + FloatSize { offset };
                 });
             }
-            return LayoutShape::createBoxShape(shapeRect, WTF::move(contour), writingMode, logicalMargin);
+            return LayoutShape::createBoxShape(shapeRect, WTF::move(contours), geometry.borderShape.requiresPathBasedRendering(), writingMode, logicalMargin);
         },
         [&](const CSS::Keyword::None&) {
             ASSERT_NOT_REACHED();
-            return LayoutShape::createBoxShape(LayoutRoundedRect { { } }, { }, writingMode, 0);
+            return LayoutShape::createBoxShape(LayoutRoundedRect { { } }, { }, false, writingMode, 0);
         }
     );
 }

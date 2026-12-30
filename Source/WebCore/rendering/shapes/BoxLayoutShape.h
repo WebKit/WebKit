@@ -45,22 +45,33 @@ struct BoxShapeGeometry {
     Edge edge { Edge::Outer };
 
     NODELETE LayoutRoundedRect roundedRect() const;
-    // Empty when every corner is round, in which case roundedRect() describes the shape.
-    Vector<FloatPoint> contour() const;
+    // No contours when every corner is round, in which case roundedRect() describes the shape.
+    Vector<Vector<FloatPoint>> contours(float deviceScaleFactor) const;
 };
 
 BoxShapeGeometry computeGeometryForBoxShape(CSSBoxType, const RenderBox&);
 
 class BoxLayoutShape final : public LayoutShape {
 public:
-    BoxLayoutShape(const FloatRoundedRect& bounds, Vector<FloatPoint>&& contour = { })
+    BoxLayoutShape(const FloatRoundedRect& bounds, Vector<Vector<FloatPoint>>&& contours = { }, bool isBorderShape = false)
         : m_bounds(bounds)
-        , m_contour(WTF::move(contour))
+        , m_contours(WTF::move(contours))
+        , m_isBorderShape(isBorderShape)
     {
+        // A border-shape can extend outside the border box, so the bounds have to include all the contours.
+        auto unionRect = m_bounds.rect();
+        for (auto& contour : m_contours) {
+            for (auto& point : contour)
+                unionRect.extend(point);
+        }
+        if (unionRect != m_bounds.rect())
+            m_bounds = FloatRoundedRect { unionRect };
     }
 
     LayoutRect shapeMarginLogicalBoundingBox() const override;
     bool isEmpty() const override { return m_bounds.isEmpty(); }
+    // A shape made from a border-shape can extend outside the margin box, and then wrapping follows the whole shape.
+    bool isClippedToMarginBox() const override { return !m_isBorderShape; }
     LineSegment getExcludedInterval(LayoutUnit logicalTop, LayoutUnit logicalHeight) const override;
 
     void buildDisplayPaths(DisplayPaths&) const override;
@@ -69,8 +80,9 @@ private:
     FloatRoundedRect shapeMarginBounds() const;
 
     FloatRoundedRect m_bounds;
-    // Implicitly closed; see Paint::BorderShapePainter::outerShapeAsPolygon().
-    Vector<FloatPoint> m_contour;
+    // Each contour is implicitly closed; see Paint::BorderShapePainter::outerShapeAsPolygons().
+    Vector<Vector<FloatPoint>> m_contours;
+    bool m_isBorderShape { false };
 };
 
 } // namespace WebCore
