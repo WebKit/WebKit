@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Fetch: chunked response that ends without the final chunk</title>
+<script src="/js-test-resources/testharness.js"></script>
+<script src="/js-test-resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+promise_test(async test => {
+    const response = await fetch("resources/nph-incomplete-chunked-response.py");
+    assert_equals(response.status, 200);
+    await promise_rejects_js(test, TypeError, response.text());
+}, "Response.text() rejects when a chunked response ends without the final chunk");
+</script>
+</body>
+</html>

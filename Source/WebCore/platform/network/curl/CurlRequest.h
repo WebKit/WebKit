@@ -129,6 +129,7 @@ private:
 
     NetworkLoadMetrics networkLoadMetrics();
     std::optional<long long> getContentLength();
+    bool isChunkedTransferEncoding() const;
 
     // Callback functions for curl
     static size_t willSendDataCallback(char*, size_t, size_t, void*);

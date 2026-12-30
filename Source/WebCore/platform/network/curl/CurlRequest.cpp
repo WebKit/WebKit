@@ -41,6 +41,7 @@
 #include <wtf/MainThread.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
+#include <wtf/text/StringCommon.h>
 
 namespace WebCore {
 
@@ -455,7 +456,8 @@ void CurlRequest::didCompleteTransfer(CURLcode result)
     // See https://github.com/curl/curl/issues/13036
     bool isConnectionCloseEndOfBody = (result == CURLE_RECV_ERROR || result == CURLE_PARTIAL_FILE)
         && m_response.statusCode >= 200 && m_response.statusCode < 400
-        && !m_response.expectedContentLength;
+        && !m_response.expectedContentLength
+        && !isChunkedTransferEncoding();
 
     bool isProxyAuthenticationRequired = result == CURLE_RECV_ERROR && m_response.httpConnectCode == 407;
     if (needToInvokeDidReceiveResponse() && (result == CURLE_OK || isProxyAuthenticationRequired || isConnectionCloseEndOfBody)) {
@@ -668,6 +670,20 @@ std::optional<long long> CurlRequest::getContentLength()
     }
 
     return std::nullopt;
+}
+
+bool CurlRequest::isChunkedTransferEncoding() const
+{
+    constexpr auto headerName = "transfer-encoding:"_s;
+    for (const auto& header : m_response.headers) {
+        if (!header.startsWithIgnoringASCIICase(headerName))
+            continue;
+        for (auto encoding : StringView(header).substring(headerName.length()).split(',')) {
+            if (equalLettersIgnoringASCIICase(encoding.trim(isASCIIWhitespace<char16_t>), "chunked"_s))
+                return true;
+        }
+    }
+    return false;
 }
 
 size_t CurlRequest::willSendDataCallback(char* ptr, size_t blockSize, size_t numberOfBlocks, void* userData)
