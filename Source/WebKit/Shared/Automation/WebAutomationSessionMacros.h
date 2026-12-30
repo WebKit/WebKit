@@ -57,13 +57,13 @@ do { \
 
 #define SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(errorName, detailsString) \
 do { \
-    return makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString)); \
+    return makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString).releaseImpl()); \
 } while (false)
 
 #define SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(condition, errorName, detailsString) \
 do { \
     if (condition) { \
-        return makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString)); \
+        return makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString).releaseImpl()); \
     } \
 } while (false)
 
@@ -78,7 +78,7 @@ do { \
 #define ASYNC_FAIL_IF_UNEXPECTED_RESULT(expected) \
 do { \
     if (!expected) { \
-        callback(makeUnexpected(expected.error().toProtocolString())); \
+        callback(makeUnexpected(expected.error().toProtocolString().releaseImpl())); \
         return; \
     } \
 } while (false)
@@ -101,14 +101,14 @@ do { \
 
 #define ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(errorName, detailsString) \
 do { \
-    callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString))); \
+    callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString).releaseImpl())); \
     return; \
 } while (false)
 
 #define ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(condition, errorName, detailsString) \
 do { \
     if (condition) { \
-        callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString))); \
+        callback(makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(errorName, detailsString).releaseImpl())); \
         return; \
     } \
 } while (false)

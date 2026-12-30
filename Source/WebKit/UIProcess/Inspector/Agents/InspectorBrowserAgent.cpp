@@ -96,8 +96,8 @@ void InspectorBrowserAgent::extensionsEnabled(HashMap<String, String>&& extensio
     auto extensionsPayload = JSON::ArrayOf<Inspector::Protocol::Browser::Extension>::create();
     for (auto& [id, name] : borrow(extensionIDToName)) {
         auto extensionPayload = Inspector::Protocol::Browser::Extension::create()
-            .setExtensionId(id)
-            .setName(name)
+            .setExtensionId(id.impl())
+            .setName(name.impl())
             .release();
         extensionsPayload->addItem(WTF::move(extensionPayload));
     }
@@ -108,7 +108,7 @@ void InspectorBrowserAgent::extensionsDisabled(HashSet<String>&& extensionIDs)
 {
     ASSERT(enabled());
 
-    auto extensionIdsPayload = JSON::ArrayOf<String>::create();
+    auto extensionIdsPayload = JSON::ArrayOf<RefPtr<StringImpl>>::create();
     for (auto& extensionId : extensionIDs)
         extensionIdsPayload->addItem(extensionId.impl());
     m_frontendDispatcher->extensionsDisabled(WTF::move(extensionIdsPayload));

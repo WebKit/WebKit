@@ -83,15 +83,15 @@ public:
     // CanvasBackendDispatcherHandler
     Inspector::Protocol::ErrorStringOr<void> enable();
     Inspector::Protocol::ErrorStringOr<void> disable();
-    Inspector::Protocol::ErrorStringOr<String> requestContent(const Inspector::Protocol::Canvas::CanvasId&);
-    Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> resolveContext(const Inspector::Protocol::Canvas::CanvasId&, const String& objectGroup);
+    Inspector::Protocol::ErrorStringOr<RefPtr<StringImpl>> requestContent(StringImpl*);
+    Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> resolveContext(StringImpl*, StringImpl* objectGroup);
     Inspector::Protocol::ErrorStringOr<void> setRecordingAutoCaptureFrameCount(int);
-    Inspector::Protocol::ErrorStringOr<void> startRecording(const Inspector::Protocol::Canvas::CanvasId&, std::optional<int>&& frameCount, std::optional<int>&& memoryLimit);
-    Inspector::Protocol::ErrorStringOr<void> stopRecording(const Inspector::Protocol::Canvas::CanvasId&);
-    Inspector::Protocol::ErrorStringOr<String> requestShaderSource(const Inspector::Protocol::Canvas::ProgramId&, Inspector::Protocol::Canvas::ShaderType);
-    void updateShader(const Inspector::Protocol::Canvas::ProgramId&, Inspector::Protocol::Canvas::ShaderType, const String& source, Ref<UpdateShaderCallback>&&);
-    Inspector::Protocol::ErrorStringOr<void> setShaderProgramDisabled(const Inspector::Protocol::Canvas::ProgramId&, bool disabled);
-    void setShaderProgramHighlighted(const Inspector::Protocol::Canvas::ProgramId&, bool highlighted, Ref<SetShaderProgramHighlightedCallback>&&);
+    Inspector::Protocol::ErrorStringOr<void> startRecording(StringImpl*, std::optional<int>&& frameCount, std::optional<int>&& memoryLimit);
+    Inspector::Protocol::ErrorStringOr<void> stopRecording(StringImpl*);
+    Inspector::Protocol::ErrorStringOr<RefPtr<StringImpl>> requestShaderSource(StringImpl*, Inspector::Protocol::Canvas::ShaderType);
+    void updateShader(StringImpl*, Inspector::Protocol::Canvas::ShaderType, StringImpl* source, Ref<UpdateShaderCallback>&&);
+    Inspector::Protocol::ErrorStringOr<void> setShaderProgramDisabled(StringImpl*, bool disabled);
+    void setShaderProgramHighlighted(StringImpl*, bool highlighted, Ref<SetShaderProgramHighlightedCallback>&&);
 
     // CanvasObserver
     void canvasContentsWillChange(CanvasBase&, const FloatRect&) final;
@@ -143,7 +143,7 @@ public:
     void recordActionResult(GPUDevice&, InspectorCanvasProcessedArgument&&);
 #endif // ENABLE(WEBGPU)
 
-    RefPtr<InspectorCanvas> assertInspectorCanvas(Inspector::Protocol::ErrorString&, const String& canvasId);
+    RefPtr<InspectorCanvas> assertInspectorCanvas(Inspector::Protocol::ErrorString&, StringImpl* canvasId);
     NODELETE RefPtr<InspectorCanvas> findInspectorCanvas(const CanvasRenderingContext&);
 #if ENABLE(WEBGPU)
     NODELETE RefPtr<InspectorCanvas> findInspectorCanvas(const GPUDevice&);
@@ -167,7 +167,7 @@ protected:
 
     const UniqueRef<Inspector::CanvasFrontendDispatcher> m_frontendDispatcher;
 
-    MemoryCompactRobinHoodHashMap<String, Ref<InspectorCanvas>> m_identifierToInspectorCanvas;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, Ref<InspectorCanvas>> m_identifierToInspectorCanvas;
     WeakHashSet<InspectorCanvas> m_pendingNodesChange;
     WeakHashSet<InspectorCanvas> m_pendingCSSCanvasClientNodesChange;
 
@@ -192,7 +192,7 @@ private:
     void dispatchCanvasSizeChanged(InspectorCanvas&);
 
     void unbindProgram(InspectorShaderProgram&);
-    RefPtr<InspectorShaderProgram> assertInspectorProgram(Inspector::Protocol::ErrorString&, const String& programId);
+    RefPtr<InspectorShaderProgram> assertInspectorProgram(Inspector::Protocol::ErrorString&, StringImpl* programId);
 #if ENABLE(WEBGL)
     NODELETE RefPtr<InspectorShaderProgram> findInspectorProgram(WebGLProgram&);
 #endif // ENABLE(WEBGL)
@@ -209,7 +209,7 @@ private:
     Vector<String> m_removedCanvasIdentifiers;
     Timer m_canvasDestroyedTimer;
 
-    MemoryCompactRobinHoodHashMap<String, Ref<InspectorShaderProgram>> m_identifierToInspectorProgram;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, Ref<InspectorShaderProgram>> m_identifierToInspectorProgram;
     Vector<String> m_removedProgramIdentifiers;
     Timer m_programDestroyedTimer;
 

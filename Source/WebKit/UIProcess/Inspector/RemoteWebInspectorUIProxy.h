@@ -102,7 +102,7 @@ public:
     void showConsole();
     void showResources();
 
-    void sendMessageToFrontend(const String& message);
+    void sendMessageToFrontend(StringImpl* message);
 
 #if ENABLE(INSPECTOR_EXTENSIONS)
     WebInspectorUIExtensionControllerProxy* extensionController() const LIFETIME_BOUND { return m_extensionController.get(); }

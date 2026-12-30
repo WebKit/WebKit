@@ -120,8 +120,8 @@ public:
     void disableNetworkInstrumentation();
     void getResponseBody(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(std::expected<std::pair<String, bool>, String>&&)>&&);
     void getSerializedCertificate(WebCore::ResourceLoaderIdentifier, CompletionHandler<void(std::expected<String, String>&&)>&&);
-    void loadResource(WebCore::FrameIdentifier, const String& url, CompletionHandler<void(std::expected<std::tuple<String, String, int>, String>&&)>&&);
-    void resolveWebSocket(uint64_t channelID, const String& objectGroup, CompletionHandler<void(std::expected<String, String>&&)>&&);
+    void loadResource(WebCore::FrameIdentifier, RefPtr<StringImpl>&& url, CompletionHandler<void(std::expected<std::tuple<String, String, int>, String>&&)>&&);
+    void resolveWebSocket(uint64_t channelID, RefPtr<StringImpl>&& objectGroup, CompletionHandler<void(std::expected<String, String>&&)>&&);
 
     void setExtraHTTPHeaders(WebCore::HTTPHeaderMap&&);
     void setResourceCachingDisabled(bool);
@@ -134,11 +134,11 @@ public:
     void resumeFromDebugger(WebCore::DebuggerPauseSessionIdentifier);
     void getFrameResourceData(Vector<WebCore::FrameIdentifier>&& frameIDs, CompletionHandler<void(Vector<std::pair<WebCore::FrameIdentifier, Inspector::FrameResourceData>>&&)>&&);
     void getFrameCookies(Vector<WebCore::FrameIdentifier>&& frameIDs, CompletionHandler<void(Vector<WebCore::Cookie>&&)>&&);
-    void getFrameResourceContent(WebCore::FrameIdentifier, const String& url, CompletionHandler<void(String&& content, bool base64Encoded, String&& errorString)>&&);
+    void getFrameResourceContent(WebCore::FrameIdentifier, RefPtr<StringImpl>&& url, CompletionHandler<void(String&& content, bool base64Encoded, String&& errorString)>&&);
 
-    void searchInRequest(WebCore::ResourceLoaderIdentifier, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&&);
-    void searchInFrameResource(WebCore::FrameIdentifier, const String& url, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&&);
-    void searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDs, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&&);
+    void searchInRequest(WebCore::ResourceLoaderIdentifier, RefPtr<StringImpl>&& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&&);
+    void searchInFrameResource(WebCore::FrameIdentifier, RefPtr<StringImpl>&& url, RefPtr<StringImpl>&& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&&);
+    void searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDs, RefPtr<StringImpl>&& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&&);
 
     void snapshotNode(std::optional<WebCore::FrameIdentifier>, int nodeId, CompletionHandler<void(std::expected<String, String>&&)>&&);
     void snapshotNodeToRemoteSnapshot(std::optional<WebCore::FrameIdentifier>, int nodeId, RemoteSnapshotIdentifier, CompletionHandler<void(std::expected<void, String>&&)>&&);

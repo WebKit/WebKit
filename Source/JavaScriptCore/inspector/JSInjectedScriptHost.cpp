@@ -309,22 +309,22 @@ JSValue JSInjectedScriptHost::functionDetails(JSGlobalObject* globalObject, Call
     if (columnNumber)
         columnNumber -= 1;
 
-    String scriptID = String::number(sourceCode->provider()->asID());
+    RefPtr scriptID = String::number(sourceCode->provider()->asID()).releaseImpl();
     JSObject* location = constructEmptyObject(globalObject);
-    location->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, scriptID.releaseImpl()));
+    location->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, WTF::move(scriptID)));
     location->putDirect(vm, Identifiers::lineNumberAtom(), jsNumber(lineNumber));
     location->putDirect(vm, Identifiers::columnNumberAtom(), jsNumber(columnNumber));
 
     JSObject* result = constructEmptyObject(globalObject);
     result->putDirect(vm, Identifiers::locationAtom(), location);
 
-    String name = function->name(vm);
-    if (!name.isEmpty())
-        result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name.releaseImpl()));
+    RefPtr name = function->name(vm);
+    if (!isEmpty(name))
+        result->putDirect(vm, Identifiers::nameAtom(), jsString(vm, WTF::move(name)));
 
-    String displayName = function->displayName(vm);
-    if (!displayName.isEmpty())
-        result->putDirect(vm, Identifiers::displayNameAtom(), jsString(vm, displayName.releaseImpl()));
+    RefPtr displayName = function->displayName(vm);
+    if (!isEmpty(displayName))
+        result->putDirect(vm, Identifiers::displayNameAtom(), jsString(vm, WTF::move(displayName)));
 
     return result;
 }

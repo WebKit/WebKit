@@ -199,7 +199,7 @@ private:
 
 class DOMEditor::SetOuterHTMLAction final : public InspectorHistory::Action {
 public:
-    SetOuterHTMLAction(Node& node, const String& html)
+    SetOuterHTMLAction(Node& node, StringImpl* html)
         : InspectorHistory::Action()
         , m_node(node)
         , m_nextSibling(node.nextSibling())
@@ -245,7 +245,7 @@ private:
 class DOMEditor::InsertAdjacentHTMLAction final : public InspectorHistory::Action {
     WTF_MAKE_NONCOPYABLE(InsertAdjacentHTMLAction);
 public:
-    InsertAdjacentHTMLAction(Element& element, const String& position, const String& html)
+    InsertAdjacentHTMLAction(Element& element, StringImpl* position, StringImpl* html)
         : InspectorHistory::Action()
         , m_element(element)
         , m_position(position)
@@ -284,7 +284,7 @@ private:
 class DOMEditor::ReplaceWholeTextAction final : public InspectorHistory::Action {
     WTF_MAKE_NONCOPYABLE(ReplaceWholeTextAction);
 public:
-    ReplaceWholeTextAction(Text& textNode, const String& text)
+    ReplaceWholeTextAction(Text& textNode, StringImpl* text)
         : InspectorHistory::Action()
         , m_textNode(textNode)
         , m_text(text)
@@ -408,7 +408,7 @@ ExceptionOr<void> DOMEditor::removeAttribute(Element& element, const AtomString&
     return m_history.perform(makeUnique<RemoveAttributeAction>(element, name));
 }
 
-ExceptionOr<void> DOMEditor::setOuterHTML(Node& node, const String& html, Node*& newNode)
+ExceptionOr<void> DOMEditor::setOuterHTML(Node& node, StringImpl* html, Node*& newNode)
 {
     auto action = makeUnique<SetOuterHTMLAction>(node, html);
     auto& rawAction = *action;
@@ -417,12 +417,12 @@ ExceptionOr<void> DOMEditor::setOuterHTML(Node& node, const String& html, Node*&
     });
 }
 
-ExceptionOr<void> DOMEditor::insertAdjacentHTML(Element& element, const String& where, const String& html)
+ExceptionOr<void> DOMEditor::insertAdjacentHTML(Element& element, StringImpl* where, StringImpl* html)
 {
     return m_history.perform(makeUnique<InsertAdjacentHTMLAction>(element, where, html));
 }
 
-ExceptionOr<void> DOMEditor::replaceWholeText(Text& textNode, const String& text)
+ExceptionOr<void> DOMEditor::replaceWholeText(Text& textNode, StringImpl* text)
 {
     return m_history.perform(makeUnique<ReplaceWholeTextAction>(textNode, text));
 }
@@ -465,17 +465,17 @@ bool DOMEditor::removeAttribute(Element& element, const AtomString& name, ErrorS
     return populateErrorString(removeAttribute(element, name), errorString);
 }
 
-bool DOMEditor::setOuterHTML(Node& node, const String& html, Node*& newNode, ErrorString& errorString)
+bool DOMEditor::setOuterHTML(Node& node, StringImpl* html, Node*& newNode, ErrorString& errorString)
 {
     return populateErrorString(setOuterHTML(node, html, newNode), errorString);
 }
 
-bool DOMEditor::insertAdjacentHTML(Element& element, const String& where, const String& html, ErrorString& errorString)
+bool DOMEditor::insertAdjacentHTML(Element& element, StringImpl* where, StringImpl* html, ErrorString& errorString)
 {
     return populateErrorString(insertAdjacentHTML(element, where, html), errorString);
 }
 
-bool DOMEditor::replaceWholeText(Text& textNode, const String& text, ErrorString& errorString)
+bool DOMEditor::replaceWholeText(Text& textNode, StringImpl* text, ErrorString& errorString)
 {
     return populateErrorString(replaceWholeText(textNode, text), errorString);
 }

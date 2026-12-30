@@ -129,7 +129,7 @@ class ObjCFrontendDispatcherImplementationGenerator(ObjCGenerator):
         lines.append('    protocol_jsonMessage->setString("method"_s, "%s.%s"_s);' % (domain.domain_name, event.event_name))
         if event.event_parameters:
             lines.extend(self._generate_event_out_parameters(domain, event))
-        lines.append('    router.sendEvent(protocol_jsonMessage->toJSONString());')
+        lines.append('    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());')
         lines.append('}')
         return self.wrap_with_guard_for_condition(event.condition, '\n'.join(lines))
 

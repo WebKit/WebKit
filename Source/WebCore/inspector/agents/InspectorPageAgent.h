@@ -79,21 +79,21 @@ public:
     Inspector::Protocol::ErrorStringOr<void> enable();
     Inspector::Protocol::ErrorStringOr<void> disable();
     Inspector::Protocol::ErrorStringOr<void> reload(std::optional<bool>&& ignoreCache, std::optional<bool>&& revalidateAllResources);
-    Inspector::Protocol::ErrorStringOr<void> overrideUserAgent(const String&);
+    Inspector::Protocol::ErrorStringOr<void> overrideUserAgent(StringImpl*);
     Inspector::Protocol::ErrorStringOr<void> overrideSetting(Inspector::Protocol::Page::Setting, std::optional<bool>&& value);
     Inspector::Protocol::ErrorStringOr<void> overrideUserPreference(Inspector::Protocol::Page::UserPreferenceName, std::optional<Inspector::Protocol::Page::UserPreferenceValue>&&);
     Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::Page::Cookie>>> getCookies();
     Inspector::Protocol::ErrorStringOr<void> setCookie(Ref<JSON::Object>&&, std::optional<bool>&& shouldPartition);
-    Inspector::Protocol::ErrorStringOr<void> deleteCookie(const String& cookieName, const String& url);
+    Inspector::Protocol::ErrorStringOr<void> deleteCookie(StringImpl* cookieName, StringImpl* url);
     void getResourceTree(Ref<GetResourceTreeCallback>&&);
-    void getResourceContent(const Inspector::Protocol::Network::FrameId&, const String& url, Ref<GetResourceContentCallback>&&);
-    Inspector::Protocol::ErrorStringOr<void> setBootstrapScript(const String& source);
-    void searchInResource(const Inspector::Protocol::Network::FrameId&, const String& url, const String& query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, const Inspector::Protocol::Network::RequestId&, Ref<SearchInResourceCallback>&&);
-    void searchInResources(const String&, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&&);
+    void getResourceContent(StringImpl*, StringImpl* url, Ref<GetResourceContentCallback>&&);
+    Inspector::Protocol::ErrorStringOr<void> setBootstrapScript(StringImpl* source);
+    void searchInResource(StringImpl*, StringImpl* url, StringImpl* query, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, StringImpl*, Ref<SearchInResourceCallback>&&);
+    void searchInResources(StringImpl*, std::optional<bool>&& caseSensitive, std::optional<bool>&& isRegex, Ref<SearchInResourcesCallback>&&);
     Inspector::Protocol::ErrorStringOr<void> setShowRulers(bool);
     Inspector::Protocol::ErrorStringOr<void> setShowPaintRects(bool);
-    Inspector::Protocol::ErrorStringOr<void> setEmulatedMedia(const String&);
-    void snapshotNode(Inspector::Protocol::DOM::NodeId, const String& targetId, Ref<SnapshotNodeCallback>&&);
+    Inspector::Protocol::ErrorStringOr<void> setEmulatedMedia(StringImpl*);
+    void snapshotNode(Inspector::Protocol::DOM::NodeId, StringImpl* targetId, Ref<SnapshotNodeCallback>&&);
     void snapshotRect(int x, int y, int width, int height, Inspector::Protocol::Page::CoordinateSystem, std::optional<double>&& scale, std::optional<Inspector::Protocol::GenericTypes::ImageFormat>&&, std::optional<int>&& quality, Ref<SnapshotRectCallback>&&);
 #if ENABLE(WEB_ARCHIVE) && USE(CF)
     void archive(Ref<ArchiveCallback>&&);
@@ -123,10 +123,10 @@ public:
     void didScroll();
     void didRecalculateStyle();
 
-    Frame* frameForId(const Inspector::Protocol::Network::FrameId&);
+    Frame* frameForId(StringImpl*);
     WEBCORE_EXPORT String frameId(Frame*);
     String loaderId(DocumentLoader*);
-    RefPtr<LocalFrame> assertFrame(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::FrameId&);
+    RefPtr<LocalFrame> assertFrame(Inspector::Protocol::ErrorString&, StringImpl*);
 
     static void evaluateBootstrapScript(LocalFrame&, const String& source);
 
@@ -145,7 +145,7 @@ private:
 
     enum class DisableReason : bool { Command, FrontendTeardown };
     void disableInternal(DisableReason);
-    void setEmulatedMediaInternal(const String&, InspectorBackendClient::EmulatedMediaRelay);
+    void setEmulatedMediaInternal(StringImpl*, InspectorBackendClient::EmulatedMediaRelay);
 
     NODELETE InspectorOverlay& overlay() const;
 

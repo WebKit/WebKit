@@ -179,8 +179,7 @@ Ref<ScriptCallStack> createScriptCallStackFromException(JSC::JSGlobalObject* glo
     VM& vm = globalObject->vm();
     for (size_t i = 0; i < stackTrace.size() && i < maxStackSize; i++) {
         auto lineColumn = stackTrace[i].computeLineAndColumn();
-        String functionName = stackTrace[i].functionName(vm);
-        frames.append(ScriptCallFrame(functionName.releaseImpl(), stackTrace[i].sourceURL(vm), stackTrace[i].sourceID(), lineColumn));
+        frames.append(ScriptCallFrame(stackTrace[i].functionName(vm), stackTrace[i].sourceURL(vm), stackTrace[i].sourceID(), lineColumn));
     }
 
     // Fallback to getting at least the line and sourceURL from the exception object if it has values and the exceptionStack doesn't.

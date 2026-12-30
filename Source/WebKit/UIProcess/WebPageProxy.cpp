@@ -3792,10 +3792,10 @@ RefPtr<WebAutomationSession> WebPageProxy::automationSessionToNotify() const
     return automationSession;
 }
 
-void WebPageProxy::sendMessageToInspectorFrontend(IPC::Connection& connection, const String& targetId, const String& message)
+void WebPageProxy::sendMessageToInspectorFrontend(IPC::Connection& connection, const String& targetId, RefPtr<StringImpl>&& message)
 {
     MESSAGE_CHECK_BASE(!targetId.isNull(), connection);
-    m_inspectorController->sendMessageToInspectorFrontend(targetId, message);
+    m_inspectorController->sendMessageToInspectorFrontend(targetId, message.get());
 }
 
 #if PLATFORM(COCOA)
@@ -23847,7 +23847,7 @@ bool WebPageProxy::shouldAvoidSynchronouslyWaitingToPreventDeadlock() const
     return false;
 }
 
-void WebPageProxy::generateTestReport(const String& message, const String& group)
+void WebPageProxy::generateTestReport(StringImpl* message, StringImpl* group)
 {
     send(Messages::WebPage::GenerateTestReport(message, group));
 }

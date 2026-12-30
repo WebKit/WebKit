@@ -81,8 +81,9 @@ WorkerConsoleClient::~WorkerConsoleClient() = default;
 void WorkerConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* exec, Ref<Inspector::ScriptArguments>&& argumentsMoveIn)
 {
     const Ref arguments = WTF::move(argumentsMoveIn);
-    String messageText;
-    bool messageIsFirstArgument = arguments->getFirstArgumentAsString(messageText);
+    RefPtr<StringImpl> firstArgument;
+    bool messageIsFirstArgument = arguments->getFirstArgumentAsString(firstArgument);
+    String messageText { WTF::move(firstArgument) };
 
     auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, type, level, messageText.impl(), arguments.copyRef(), exec);
     message->setMessageIsFirstArgument(messageIsFirstArgument);

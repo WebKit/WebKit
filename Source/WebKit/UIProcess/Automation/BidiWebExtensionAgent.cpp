@@ -64,7 +64,7 @@ void BidiWebExtensionAgent::sessionWillEnd()
         return;
 
     for (const auto& extensionID : installedExtensionIDs)
-        session->unloadWebExtensionWithIdentifier(extensionID, [](bool) { });
+        session->unloadWebExtensionWithIdentifier(extensionID.get(), [](bool) { });
 #endif
 }
 
@@ -144,18 +144,18 @@ void BidiWebExtensionAgent::install(Ref<JSON::Object>&& extensionData, CommandCa
     }
     }
 
-    session->loadWebExtensionWithOptions(API::AutomationSessionWebExtensionResourceOptionsBase64, base64Resource, [weakThis = WeakPtr { *this }, callback = WTF::move(callback)](const String& extensionID) mutable {
+    session->loadWebExtensionWithOptions(API::AutomationSessionWebExtensionResourceOptionsBase64, base64Resource.impl(), [weakThis = WeakPtr { *this }, callback = WTF::move(callback)](const String& extensionID) mutable {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(extensionID.isEmpty(), InvalidWebExtension, "Failed to install web extension."_s);
 
         if (CheckedPtr protectedThis = weakThis)
-            protectedThis->m_installedExtensionIDs.add(extensionID);
+            protectedThis->m_installedExtensionIDs.add(extensionID.impl());
 
-        callback(extensionID);
+        callback(extensionID.impl());
     });
 #endif
 }
 
-void BidiWebExtensionAgent::uninstall(const Inspector::Protocol::BidiWebExtension::Extension& extension, CommandCallback<void>&& callback)
+void BidiWebExtensionAgent::uninstall(StringImpl* extension, CommandCallback<void>&& callback)
 {
     RefPtr session = m_session;
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session, InternalError);
@@ -164,9 +164,9 @@ void BidiWebExtensionAgent::uninstall(const Inspector::Protocol::BidiWebExtensio
     UNUSED_PARAM(extension);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(NoSuchExtension, "No web extension with that identifier is installed."_s);
 #else
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(extension.isEmpty() || !m_installedExtensionIDs.contains(extension) || !session->canUnloadWebExtension(), NoSuchExtension, "No web extension with that identifier is installed."_s);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(isEmpty(extension) || !m_installedExtensionIDs.contains(extension) || !session->canUnloadWebExtension(), NoSuchExtension, "No web extension with that identifier is installed."_s);
 
-    session->unloadWebExtensionWithIdentifier(extension, [weakThis = WeakPtr { *this }, extension, callback = WTF::move(callback)](bool success) mutable {
+    session->unloadWebExtensionWithIdentifier(extension, [weakThis = WeakPtr { *this }, extension = RefPtr { extension }, callback = WTF::move(callback)](bool success) mutable {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!success, NoSuchExtension, "No web extension with that identifier is installed."_s);
 
         if (CheckedPtr protectedThis = weakThis)

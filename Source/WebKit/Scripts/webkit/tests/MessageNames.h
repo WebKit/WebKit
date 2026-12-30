@@ -64,22 +64,23 @@ enum class ReceiverName : uint8_t {
     , TestWithStreamServerConnectionHandle = 17
     , TestWithStreamSwift = 18
     , TestWithStreamSwiftEnabledBy = 19
-    , TestWithSuperclass = 20
-    , TestWithSuperclassAndWantsAsyncDispatch = 21
-    , TestWithSuperclassAndWantsDispatch = 22
-    , TestWithSwift = 23
-    , TestWithSwiftConditionally = 24
-    , TestWithSwiftConditionallyAndEnabledBy = 25
-    , TestWithSwiftTypes = 26
-    , TestWithSwiftTypesOptIn = 27
-    , TestWithValidator = 28
-    , TestWithWantsAsyncDispatch = 29
-    , TestWithWantsDispatch = 30
-    , TestWithWantsDispatchNoSyncMessages = 31
-    , TestWithoutAttributes = 32
-    , TestWithoutUsingIPCConnection = 33
-    , IPC = 34
-    , Invalid = 35
+    , TestWithStringImpl = 20
+    , TestWithSuperclass = 21
+    , TestWithSuperclassAndWantsAsyncDispatch = 22
+    , TestWithSuperclassAndWantsDispatch = 23
+    , TestWithSwift = 24
+    , TestWithSwiftConditionally = 25
+    , TestWithSwiftConditionallyAndEnabledBy = 26
+    , TestWithSwiftTypes = 27
+    , TestWithSwiftTypesOptIn = 28
+    , TestWithValidator = 29
+    , TestWithWantsAsyncDispatch = 30
+    , TestWithWantsDispatch = 31
+    , TestWithWantsDispatchNoSyncMessages = 32
+    , TestWithoutAttributes = 33
+    , TestWithoutUsingIPCConnection = 34
+    , IPC = 35
+    , Invalid = 36
 };
 
 enum class MessageName : uint16_t {
@@ -157,165 +158,168 @@ enum class MessageName : uint16_t {
 #endif
     TestWithStream_SendString = 52,
     TestWithStream_SendStringAsyncReply = 53,
-    TestWithSuperclassAndWantsAsyncDispatch_LoadURL = 54,
-    TestWithSuperclassAndWantsDispatch_LoadURL = 55,
-    TestWithSuperclass_LoadURL = 56,
+    TestWithStringImpl_TestStringImpl = 54,
+    TestWithStringImpl_TestStringImplWithReplyReply = 55,
+    TestWithSuperclassAndWantsAsyncDispatch_LoadURL = 56,
+    TestWithSuperclassAndWantsDispatch_LoadURL = 57,
+    TestWithSuperclass_LoadURL = 58,
 #if ENABLE(TEST_FEATURE)
-    TestWithSuperclass_TestAsyncMessageAnyThreadReply = 57,
-    TestWithSuperclass_TestAsyncMessageReply = 58,
-    TestWithSuperclass_TestAsyncMessageWithConnectionReply = 59,
-    TestWithSuperclass_TestAsyncMessageWithMultipleArgumentsReply = 60,
-    TestWithSuperclass_TestAsyncMessageWithNoArgumentsReply = 61,
+    TestWithSuperclass_TestAsyncMessageAnyThreadReply = 59,
+    TestWithSuperclass_TestAsyncMessageReply = 60,
+    TestWithSuperclass_TestAsyncMessageWithConnectionReply = 61,
+    TestWithSuperclass_TestAsyncMessageWithMultipleArgumentsReply = 62,
+    TestWithSuperclass_TestAsyncMessageWithNoArgumentsReply = 63,
 #endif
-    TestWithSuperclass_TestMessageWithMessageName = 62,
-    TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessageReply = 63,
-    TestWithSwiftConditionally_TestAsyncMessageReply = 64,
-    TestWithSwiftTypesOptIn_CxxTypedMessageReply = 65,
-    TestWithSwiftTypesOptIn_SwiftTypedMessageReply = 66,
-    TestWithSwiftTypesOptIn_SwiftTypedMessageWithoutReply = 67,
-    TestWithSwiftTypes_MessageWithCxxTypesReply = 68,
-    TestWithSwiftTypes_MessageWithEmptyReplyReply = 69,
-    TestWithSwiftTypes_MessageWithMultipleRepliesReply = 70,
-    TestWithSwiftTypes_MessageWithRefsReply = 71,
-    TestWithSwiftTypes_MessageWithReplyReply = 72,
-    TestWithSwiftTypes_MessageWithoutParameters = 73,
-    TestWithSwiftTypes_MessageWithoutReply = 74,
-    TestWithSwift_TestAsyncMessageReply = 75,
-    TestWithSwift_TestMessageWithAliasedParameter = 76,
-    TestWithSwift_TestMessageWithEmptyReplyReply = 77,
-    TestWithSwift_TestThrowingMessageWithoutReply = 78,
-    TestWithValidator_AlwaysEnabled = 79,
-    TestWithValidator_EnabledIfPassValidation = 80,
-    TestWithValidator_EnabledIfSomeFeatureEnabledAndPassValidation = 81,
-    TestWithValidator_MessageWithReplyReply = 82,
-    TestWithWantsAsyncDispatch_TestMessage = 83,
-    TestWithWantsDispatchNoSyncMessages_TestMessage = 84,
-    TestWithWantsDispatch_TestMessage = 85,
+    TestWithSuperclass_TestMessageWithMessageName = 64,
+    TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessageReply = 65,
+    TestWithSwiftConditionally_TestAsyncMessageReply = 66,
+    TestWithSwiftTypesOptIn_CxxTypedMessageReply = 67,
+    TestWithSwiftTypesOptIn_SwiftTypedMessageReply = 68,
+    TestWithSwiftTypesOptIn_SwiftTypedMessageWithoutReply = 69,
+    TestWithSwiftTypes_MessageWithCxxTypesReply = 70,
+    TestWithSwiftTypes_MessageWithEmptyReplyReply = 71,
+    TestWithSwiftTypes_MessageWithMultipleRepliesReply = 72,
+    TestWithSwiftTypes_MessageWithRefsReply = 73,
+    TestWithSwiftTypes_MessageWithReplyReply = 74,
+    TestWithSwiftTypes_MessageWithoutParameters = 75,
+    TestWithSwiftTypes_MessageWithoutReply = 76,
+    TestWithSwift_TestAsyncMessageReply = 77,
+    TestWithSwift_TestMessageWithAliasedParameter = 78,
+    TestWithSwift_TestMessageWithEmptyReplyReply = 79,
+    TestWithSwift_TestThrowingMessageWithoutReply = 80,
+    TestWithValidator_AlwaysEnabled = 81,
+    TestWithValidator_EnabledIfPassValidation = 82,
+    TestWithValidator_EnabledIfSomeFeatureEnabledAndPassValidation = 83,
+    TestWithValidator_MessageWithReplyReply = 84,
+    TestWithWantsAsyncDispatch_TestMessage = 85,
+    TestWithWantsDispatchNoSyncMessages_TestMessage = 86,
+    TestWithWantsDispatch_TestMessage = 87,
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION && SOME_OTHER_MESSAGE_CONDITION))
-    TestWithoutAttributes_AddEvent = 86,
+    TestWithoutAttributes_AddEvent = 88,
 #endif
-    TestWithoutAttributes_Close = 87,
-    TestWithoutAttributes_CreatePluginReply = 88,
+    TestWithoutAttributes_Close = 89,
+    TestWithoutAttributes_CreatePluginReply = 90,
 #if ENABLE(DEPRECATED_FEATURE)
-    TestWithoutAttributes_DeprecatedOperation = 89,
+    TestWithoutAttributes_DeprecatedOperation = 91,
 #endif
 #if PLATFORM(MAC)
-    TestWithoutAttributes_DidCreateWebProcessConnection = 90,
+    TestWithoutAttributes_DidCreateWebProcessConnection = 92,
 #endif
-    TestWithoutAttributes_DidReceivePolicyDecision = 91,
+    TestWithoutAttributes_DidReceivePolicyDecision = 93,
 #if ENABLE(FEATURE_FOR_TESTING)
-    TestWithoutAttributes_ExperimentalOperation = 92,
+    TestWithoutAttributes_ExperimentalOperation = 94,
 #endif
-    TestWithoutAttributes_GetPluginsReply = 93,
+    TestWithoutAttributes_GetPluginsReply = 95,
 #if PLATFORM(MAC)
-    TestWithoutAttributes_InterpretKeyEventReply = 94,
+    TestWithoutAttributes_InterpretKeyEventReply = 96,
 #endif
 #if ENABLE(TOUCH_EVENTS)
-    TestWithoutAttributes_LoadSomething = 95,
-    TestWithoutAttributes_LoadSomethingElse = 96,
+    TestWithoutAttributes_LoadSomething = 97,
+    TestWithoutAttributes_LoadSomethingElse = 98,
 #endif
-    TestWithoutAttributes_LoadURL = 97,
-    TestWithoutAttributes_OpaqueTypeSecurityAssertionReply = 98,
-    TestWithoutAttributes_PreferencesDidChange = 99,
-    TestWithoutAttributes_RunJavaScriptAlertReply = 100,
-    TestWithoutAttributes_SendDoubleAndFloat = 101,
-    TestWithoutAttributes_SendInts = 102,
-    TestWithoutAttributes_SetVideoLayerID = 103,
-    TestWithoutAttributes_TemplateTest = 104,
-    TestWithoutAttributes_TestParameterAttributes = 105,
+    TestWithoutAttributes_LoadURL = 99,
+    TestWithoutAttributes_OpaqueTypeSecurityAssertionReply = 100,
+    TestWithoutAttributes_PreferencesDidChange = 101,
+    TestWithoutAttributes_RunJavaScriptAlertReply = 102,
+    TestWithoutAttributes_SendDoubleAndFloat = 103,
+    TestWithoutAttributes_SendInts = 104,
+    TestWithoutAttributes_SetVideoLayerID = 105,
+    TestWithoutAttributes_TemplateTest = 106,
+    TestWithoutAttributes_TestParameterAttributes = 107,
 #if (ENABLE(TOUCH_EVENTS) && (NESTED_MESSAGE_CONDITION || SOME_OTHER_MESSAGE_CONDITION))
-    TestWithoutAttributes_TouchEvent = 106,
+    TestWithoutAttributes_TouchEvent = 108,
 #endif
-    TestWithoutUsingIPCConnection_MessageWithArgument = 107,
-    TestWithoutUsingIPCConnection_MessageWithArgumentAndEmptyReply = 108,
-    TestWithoutUsingIPCConnection_MessageWithArgumentAndEmptyReplyReply = 109,
-    TestWithoutUsingIPCConnection_MessageWithArgumentAndReplyWithArgument = 110,
-    TestWithoutUsingIPCConnection_MessageWithArgumentAndReplyWithArgumentReply = 111,
-    TestWithoutUsingIPCConnection_MessageWithoutArgument = 112,
-    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndEmptyReply = 113,
-    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndEmptyReplyReply = 114,
-    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndReplyWithArgument = 115,
-    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndReplyWithArgumentReply = 116,
-    CancelAsyncReply = 117,
-    CancelSyncMessageReply = 118,
+    TestWithoutUsingIPCConnection_MessageWithArgument = 109,
+    TestWithoutUsingIPCConnection_MessageWithArgumentAndEmptyReply = 110,
+    TestWithoutUsingIPCConnection_MessageWithArgumentAndEmptyReplyReply = 111,
+    TestWithoutUsingIPCConnection_MessageWithArgumentAndReplyWithArgument = 112,
+    TestWithoutUsingIPCConnection_MessageWithArgumentAndReplyWithArgumentReply = 113,
+    TestWithoutUsingIPCConnection_MessageWithoutArgument = 114,
+    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndEmptyReply = 115,
+    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndEmptyReplyReply = 116,
+    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndReplyWithArgument = 117,
+    TestWithoutUsingIPCConnection_MessageWithoutArgumentAndReplyWithArgumentReply = 118,
+    CancelAsyncReply = 119,
+    CancelSyncMessageReply = 120,
 #if PLATFORM(COCOA)
-    InitializeConnection = 119,
+    InitializeConnection = 121,
 #endif
-    InitializeStreamClientConnection = 120,
-    LegacySessionState = 121,
-    ProcessOutOfStreamMessage = 122,
-    SetStreamDestinationID = 123,
-    SyncMessageReply = 124,
-    FirstAsyncWithReply = 125,
+    InitializeStreamClientConnection = 122,
+    LegacySessionState = 123,
+    ProcessOutOfStreamMessage = 124,
+    SetStreamDestinationID = 125,
+    SyncMessageReply = 126,
+    FirstAsyncWithReply = 127,
     LastAsyncWithoutReply = FirstAsyncWithReply - 1,
 #if USE(AVFOUNDATION)
-    TestWithCVPixelBuffer_ReceiveCVPixelBuffer = 125,
+    TestWithCVPixelBuffer_ReceiveCVPixelBuffer = 127,
 #endif
-    TestWithImageData_ReceiveImageData = 126,
-    TestWithLegacyReceiver_CreatePlugin = 127,
-    TestWithLegacyReceiver_GetPlugins = 128,
+    TestWithImageData_ReceiveImageData = 128,
+    TestWithLegacyReceiver_CreatePlugin = 129,
+    TestWithLegacyReceiver_GetPlugins = 130,
 #if PLATFORM(MAC)
-    TestWithLegacyReceiver_InterpretKeyEvent = 129,
+    TestWithLegacyReceiver_InterpretKeyEvent = 131,
 #endif
-    TestWithLegacyReceiver_OpaqueTypeSecurityAssertion = 130,
-    TestWithLegacyReceiver_RunJavaScriptAlert = 131,
-    TestWithSemaphore_ReceiveSemaphore = 132,
-    TestWithStream_CallWithIdentifier = 133,
-    TestWithStream_SendStringAsync = 134,
+    TestWithLegacyReceiver_OpaqueTypeSecurityAssertion = 132,
+    TestWithLegacyReceiver_RunJavaScriptAlert = 133,
+    TestWithSemaphore_ReceiveSemaphore = 134,
+    TestWithStream_CallWithIdentifier = 135,
+    TestWithStream_SendStringAsync = 136,
+    TestWithStringImpl_TestStringImplWithReply = 137,
 #if ENABLE(TEST_FEATURE)
-    TestWithSuperclass_TestAsyncMessage = 135,
-    TestWithSuperclass_TestAsyncMessageAnyThread = 136,
-    TestWithSuperclass_TestAsyncMessageWithConnection = 137,
-    TestWithSuperclass_TestAsyncMessageWithMultipleArguments = 138,
-    TestWithSuperclass_TestAsyncMessageWithNoArguments = 139,
+    TestWithSuperclass_TestAsyncMessage = 138,
+    TestWithSuperclass_TestAsyncMessageAnyThread = 139,
+    TestWithSuperclass_TestAsyncMessageWithConnection = 140,
+    TestWithSuperclass_TestAsyncMessageWithMultipleArguments = 141,
+    TestWithSuperclass_TestAsyncMessageWithNoArguments = 142,
 #endif
-    TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessage = 140,
-    TestWithSwiftConditionally_TestAsyncMessage = 141,
-    TestWithSwiftTypesOptIn_CxxTypedMessage = 142,
-    TestWithSwiftTypesOptIn_SwiftTypedMessage = 143,
-    TestWithSwiftTypes_MessageWithCxxTypes = 144,
-    TestWithSwiftTypes_MessageWithEmptyReply = 145,
-    TestWithSwiftTypes_MessageWithMultipleReplies = 146,
-    TestWithSwiftTypes_MessageWithRefs = 147,
-    TestWithSwiftTypes_MessageWithReply = 148,
-    TestWithSwift_TestAsyncMessage = 149,
-    TestWithSwift_TestMessageWithEmptyReply = 150,
-    TestWithValidator_MessageWithReply = 151,
-    TestWithoutAttributes_CreatePlugin = 152,
-    TestWithoutAttributes_GetPlugins = 153,
+    TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessage = 143,
+    TestWithSwiftConditionally_TestAsyncMessage = 144,
+    TestWithSwiftTypesOptIn_CxxTypedMessage = 145,
+    TestWithSwiftTypesOptIn_SwiftTypedMessage = 146,
+    TestWithSwiftTypes_MessageWithCxxTypes = 147,
+    TestWithSwiftTypes_MessageWithEmptyReply = 148,
+    TestWithSwiftTypes_MessageWithMultipleReplies = 149,
+    TestWithSwiftTypes_MessageWithRefs = 150,
+    TestWithSwiftTypes_MessageWithReply = 151,
+    TestWithSwift_TestAsyncMessage = 152,
+    TestWithSwift_TestMessageWithEmptyReply = 153,
+    TestWithValidator_MessageWithReply = 154,
+    TestWithoutAttributes_CreatePlugin = 155,
+    TestWithoutAttributes_GetPlugins = 156,
 #if PLATFORM(MAC)
-    TestWithoutAttributes_InterpretKeyEvent = 154,
+    TestWithoutAttributes_InterpretKeyEvent = 157,
 #endif
-    TestWithoutAttributes_OpaqueTypeSecurityAssertion = 155,
-    TestWithoutAttributes_RunJavaScriptAlert = 156,
-    FirstSynchronous = 157,
+    TestWithoutAttributes_OpaqueTypeSecurityAssertion = 158,
+    TestWithoutAttributes_RunJavaScriptAlert = 159,
+    FirstSynchronous = 160,
     LastAsynchronous = FirstSynchronous - 1,
-    TestWithLegacyReceiver_GetPluginProcessConnection = 157,
-    TestWithLegacyReceiver_TestMultipleAttributes = 158,
-    TestWithStreamSwift_SendStringSync = 159,
+    TestWithLegacyReceiver_GetPluginProcessConnection = 160,
+    TestWithLegacyReceiver_TestMultipleAttributes = 161,
+    TestWithStreamSwift_SendStringSync = 162,
 #if PLATFORM(COCOA)
-    TestWithStream_ReceiveMachSendRight = 160,
-    TestWithStream_SendAndReceiveMachSendRight = 161,
+    TestWithStream_ReceiveMachSendRight = 163,
+    TestWithStream_SendAndReceiveMachSendRight = 164,
 #endif
-    TestWithStream_SendStringSync = 162,
-    TestWithSuperclassAndWantsAsyncDispatch_TestSyncMessage = 163,
-    TestWithSuperclassAndWantsDispatch_TestSyncMessage = 164,
-    TestWithSuperclass_TestSyncMessage = 165,
-    TestWithSuperclass_TestSynchronousMessage = 166,
-    TestWithSwiftConditionallyAndEnabledBy_TestSyncMessage = 167,
-    TestWithSwiftConditionally_TestSyncMessage = 168,
-    TestWithSwiftTypesOptIn_CxxTypedSynchronousMessage = 169,
-    TestWithSwiftTypesOptIn_SwiftTypedSynchronousMessage = 170,
-    TestWithSwiftTypes_SynchronousMessage = 171,
-    TestWithSwiftTypes_SynchronousMessageWithoutParameters = 172,
-    TestWithSwift_TestSyncMessage = 173,
-    TestWithSwift_TestThrowingMessageWithReply = 174,
-    TestWithWantsAsyncDispatch_TestSyncMessage = 175,
-    TestWithWantsDispatch_TestSyncMessage = 176,
-    TestWithoutAttributes_GetPluginProcessConnection = 177,
-    TestWithoutAttributes_TestMultipleAttributes = 178,
-    WrappedAsyncMessageForTesting = 179,
-    Count = 180,
+    TestWithStream_SendStringSync = 165,
+    TestWithSuperclassAndWantsAsyncDispatch_TestSyncMessage = 166,
+    TestWithSuperclassAndWantsDispatch_TestSyncMessage = 167,
+    TestWithSuperclass_TestSyncMessage = 168,
+    TestWithSuperclass_TestSynchronousMessage = 169,
+    TestWithSwiftConditionallyAndEnabledBy_TestSyncMessage = 170,
+    TestWithSwiftConditionally_TestSyncMessage = 171,
+    TestWithSwiftTypesOptIn_CxxTypedSynchronousMessage = 172,
+    TestWithSwiftTypesOptIn_SwiftTypedSynchronousMessage = 173,
+    TestWithSwiftTypes_SynchronousMessage = 174,
+    TestWithSwiftTypes_SynchronousMessageWithoutParameters = 175,
+    TestWithSwift_TestSyncMessage = 176,
+    TestWithSwift_TestThrowingMessageWithReply = 177,
+    TestWithWantsAsyncDispatch_TestSyncMessage = 178,
+    TestWithWantsDispatch_TestSyncMessage = 179,
+    TestWithoutAttributes_GetPluginProcessConnection = 180,
+    TestWithoutAttributes_TestMultipleAttributes = 181,
+    WrappedAsyncMessageForTesting = 182,
+    Count = 183,
     Invalid = Count,
     Last = Count - 1
 };

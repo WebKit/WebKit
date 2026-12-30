@@ -89,9 +89,9 @@ public:
     void setNetworkRequestId(RefPtr<StringImpl>&& requestId) { m_requestId = WTF::move(requestId); }
     // For a message whose image a client sends to the frontend separately, under this identifier.
     // The scope runs when this message is destroyed, so that the client can discard the image.
-    void setScreenshot(const String& identifier, CompletionHandlerCallingScope&& discardScreenshot)
+    void setScreenshot(RefPtr<StringImpl>&& identifier, CompletionHandlerCallingScope&& discardScreenshot)
     {
-        m_screenshotId = identifier;
+        m_screenshotId = WTF::move(identifier);
         m_discardScreenshot = WTF::move(discardScreenshot);
     }
 
@@ -117,7 +117,7 @@ private:
     unsigned m_column { 0 };
     unsigned m_repeatCount { 1 };
     RefPtr<StringImpl> m_requestId;
-    String m_screenshotId;
+    RefPtr<StringImpl> m_screenshotId;
     CompletionHandlerCallingScope m_discardScreenshot;
     WallTime m_timestamp;
     bool m_messageIsFirstArgument { false };

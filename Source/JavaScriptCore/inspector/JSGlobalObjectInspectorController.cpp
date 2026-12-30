@@ -152,7 +152,7 @@ void JSGlobalObjectInspectorController::disconnectFrontend(FrontendChannel& fron
     m_strongVM = nullptr;
 }
 
-void JSGlobalObjectInspectorController::dispatchMessageFromFrontend(const String& message)
+void JSGlobalObjectInspectorController::dispatchMessageFromFrontend(StringView message)
 {
     m_backendDispatcher->dispatch(message);
 }
@@ -192,15 +192,15 @@ void JSGlobalObjectInspectorController::reportAPIException(JSGlobalObject* globa
 
     // FIXME: <http://webkit.org/b/115087> Web Inspector: Should not evaluate JavaScript handling exceptions
     // If this is a custom exception object, call toString on it to try and get a nice string representation for the exception.
-    String errorMessage = exception->value().toWTFString(globalObject);
+    RefPtr errorMessage = exception->value().toWTFString(globalObject);
     scope.clearException();
 
     if (JSGlobalObjectConsoleClient::logToSystemConsole()) {
         if (callStack->size()) {
             const ScriptCallFrame& callFrame = callStack->at(0);
-            ConsoleClient::printConsoleMessage(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.impl(), protect(callFrame.sourceURL()), callFrame.lineNumber(), callFrame.columnNumber());
+            ConsoleClient::printConsoleMessage(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.get(), protect(callFrame.sourceURL()), callFrame.lineNumber(), callFrame.columnNumber());
         } else
-            ConsoleClient::printConsoleMessage(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.impl(), nullptr, 0, 0);
+            ConsoleClient::printConsoleMessage(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.get(), nullptr, 0, 0);
     }
 
     // Globals that opt in, such as web extension pages, report through their own console client instead of this agent.
@@ -211,7 +211,7 @@ void JSGlobalObjectInspectorController::reportAPIException(JSGlobalObject* globa
         return;
     }
 
-    protect(m_consoleAgent)->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Error, errorMessage.releaseImpl(), WTF::move(callStack)));
+    protect(m_consoleAgent)->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Error, WTF::move(errorMessage), WTF::move(callStack)));
 }
 
 CheckedPtr<ConsoleClient> JSGlobalObjectInspectorController::consoleClient() const

@@ -243,7 +243,7 @@ class ObjCGenerator(Generator):
     @staticmethod
     def protocol_type_for_raw_name(raw_name):
         if raw_name == 'string':
-            return 'String'
+            return 'RefPtr<StringImpl>'
         if raw_name == 'integer':
             return 'int'
         if raw_name == 'number':
@@ -373,7 +373,7 @@ class ObjCGenerator(Generator):
             return expression
         enum_suffix = '.createNSString().get()'
         if expression.startswith('toProtocolString(') and expression.endswith(enum_suffix):
-            return '%s.releaseImpl()' % expression[:-len(enum_suffix)]
+            return expression[:-len(enum_suffix)]
         return 'StringImpl::create(%s)' % expression
 
     def objc_protocol_export_expression_for_variable(self, var_type, var_name):
@@ -387,9 +387,9 @@ class ObjCGenerator(Generator):
         if category == ObjCTypeCategory.Array:
             protocol_type = ObjCGenerator.protocol_type_for_type(var_type.element_type)
             objc_class = self.objc_class_for_type(var_type.element_type)
-            if protocol_type == 'JSON::ArrayOf<String>':
+            if protocol_type == 'JSON::ArrayOf<RefPtr<StringImpl>>':
                 return 'toJSONStringArrayArray(%s)' % var_name
-            if protocol_type == 'String' and objc_class == 'NSString':
+            if protocol_type == 'RefPtr<StringImpl>' and objc_class == 'NSString':
                 return 'toJSONStringArray(%s)' % var_name
             if protocol_type == 'int' and objc_class == 'NSNumber':
                 return 'toJSONIntegerArray(%s)' % var_name

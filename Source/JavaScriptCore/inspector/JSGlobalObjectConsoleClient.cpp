@@ -73,16 +73,16 @@ void JSGlobalObjectConsoleClient::messageWithTypeAndLevel(MessageType type, Mess
     if (!m_consoleAgent->developerExtrasEnabled()) [[likely]]
         return;
 
-    String message;
+    RefPtr<StringImpl> message;
     bool messageIsFirstArgument = arguments->getFirstArgumentAsString(message);
 
-    auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, type, level, message.impl(), WTF::move(arguments), globalObject);
+    auto consoleMessage = makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, type, level, message.get(), WTF::move(arguments), globalObject);
     consoleMessage->setMessageIsFirstArgument(messageIsFirstArgument);
     m_consoleAgent->addMessageToConsole(WTF::move(consoleMessage));
 
     if (type == MessageType::Assert) {
         if (CheckedPtr agent = m_debuggerAgent)
-            agent->handleConsoleAssert(message);
+            agent->handleConsoleAssert(message.get());
     }
 }
 
@@ -177,7 +177,7 @@ void JSGlobalObjectConsoleClient::takeHeapSnapshot(JSC::JSGlobalObject*, StringI
         return;
 
     auto [timestamp, snapshotData] = WTF::move(result.value());
-    m_consoleAgent->reportHeapSnapshot(timestamp, snapshotData, title);
+    m_consoleAgent->reportHeapSnapshot(timestamp, WTF::move(snapshotData), title);
 }
 
 void JSGlobalObjectConsoleClient::time(JSGlobalObject* globalObject, StringImpl* label)

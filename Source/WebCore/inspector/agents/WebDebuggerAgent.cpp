@@ -60,15 +60,15 @@ bool WebDebuggerAgent::enabled() const
     return Ref { m_instrumentingAgents.get() }->enabledWebDebuggerAgent() == this && InspectorDebuggerAgent::enabled();
 }
 
-String WebDebuggerAgent::requestIdForScript(JSC::JSGlobalObject* globalObject, const JSC::Debugger::Script& script)
+RefPtr<StringImpl> WebDebuggerAgent::requestIdForScript(JSC::JSGlobalObject* globalObject, const JSC::Debugger::Script& script)
 {
     auto requestId = InspectorDebuggerAgent::requestIdForScript(globalObject, script);
-    if (requestId.isEmpty())
+    if (isEmpty(requestId))
         return requestId;
 
     if (RefPtr context = uncheckedDowncast<JSDOMGlobalObject>(globalObject)->scriptExecutionContext()) {
         if (context->settingsValues().siteIsolationEnabled && !context->isServiceWorkerGlobalScope())
-            return Inspector::IdentifierRegistry::protocolRequestId(context->identifier().processIdentifier(), ResourceLoaderIdentifier(script.requestIdentifier));
+            return Inspector::IdentifierRegistry::protocolRequestId(context->identifier().processIdentifier(), ResourceLoaderIdentifier(script.requestIdentifier)).releaseImpl();
     }
 
     return requestId;

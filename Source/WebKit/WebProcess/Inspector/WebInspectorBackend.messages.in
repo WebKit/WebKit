@@ -88,7 +88,7 @@ messages -> WebInspectorBackend {
     # UIProcess ProxyingPageAgent to serve Page.getResourceContent cross-process under Site
     # Isolation. errorString is non-empty when the frame isn't local here or the resource
     # isn't found. See webkit.org/b/171780776.
-    GetFrameResourceContent(WebCore::FrameIdentifier frameID, String url) -> (String content, bool base64Encoded, String errorString) Async
+    GetFrameResourceContent(WebCore::FrameIdentifier frameID, RefPtr<StringImpl> url) -> (String content, bool base64Encoded, String errorString) Async
 
     # Reply: value = success; unexpected with a non-empty error = real failure; unexpected with an
     # empty error = connection loss (AsyncReplyError), which ProxyingNetworkAgent fails explicitly.
@@ -102,21 +102,21 @@ messages -> WebInspectorBackend {
     # Network.loadResource: load a URL in the given frame's document context on behalf of the inspector,
     # without cross-origin checks. Reply is {content, mimeType, status}, or an unexpected error string
     # (same empty-string == connection-loss convention as GetResponseBody above).
-    LoadResource(WebCore::FrameIdentifier frameID, String url) -> (std::expected<std::tuple<String, String, int>, String> result) Async
+    LoadResource(WebCore::FrameIdentifier frameID, RefPtr<StringImpl> url) -> (std::expected<std::tuple<String, String, int>, String> result) Async
 
     # Network.resolveWebSocket: wrap the WebSocket whose channel has this progress identifier with the injected
     # script of the frame that owns it. Reply is the Runtime.RemoteObject as a JSON string, or an unexpected error
     # string (same empty-string == connection-loss convention as GetResponseBody above).
-    ResolveWebSocket(uint64_t channelID, String objectGroup) -> (std::expected<String, String> result) Async
+    ResolveWebSocket(uint64_t channelID, RefPtr<StringImpl> objectGroup) -> (std::expected<String, String> result) Async
 
     # Page.searchInResource (requestId branch): search one XHR/Fetch body in this process's store.
-    SearchInRequest(WebCore::ResourceLoaderIdentifier resourceID, String query, bool caseSensitive, bool isRegex) -> (Vector<Inspector::SearchMatch> matches, String errorString) Async
+    SearchInRequest(WebCore::ResourceLoaderIdentifier resourceID, RefPtr<StringImpl> query, bool caseSensitive, bool isRegex) -> (Vector<Inspector::SearchMatch> matches, String errorString) Async
 
     # Page.searchInResource (frame+URL branch): search one cached resource in a frame local to this process.
-    SearchInFrameResource(WebCore::FrameIdentifier frameID, String url, String query, bool caseSensitive, bool isRegex) -> (Vector<Inspector::SearchMatch> matches, String errorString) Async
+    SearchInFrameResource(WebCore::FrameIdentifier frameID, RefPtr<StringImpl> url, RefPtr<StringImpl> query, bool caseSensitive, bool isRegex) -> (Vector<Inspector::SearchMatch> matches, String errorString) Async
 
     # Page.searchInResources: search each requested local frame's cached resources plus this process's XHR/Fetch bodies.
-    SearchInFramesAndRequests(Vector<WebCore::FrameIdentifier> frameIDs, String query, bool caseSensitive, bool isRegex) -> (Vector<Inspector::SearchResult> results) Async
+    SearchInFramesAndRequests(Vector<WebCore::FrameIdentifier> frameIDs, RefPtr<StringImpl> query, bool caseSensitive, bool isRegex) -> (Vector<Inspector::SearchResult> results) Async
 
     # Page.snapshotNode from the UIProcess ProxyingPageAgent. frameID is the frame of the frame target whose DOM
     # agent gave out nodeId, or null for the page target. SnapshotNode returns a PNG data URL of this process's

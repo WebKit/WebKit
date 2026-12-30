@@ -381,7 +381,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSStyleShe
     return headers;
 }
 
-Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyleSheetBody>> FrameCSSAgent::getStyleSheet(const Inspector::Protocol::CSS::StyleSheetId& styleSheetId)
+Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyleSheetBody>> FrameCSSAgent::getStyleSheet(StringImpl* styleSheetId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -396,7 +396,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyleSheetBody>> Frame
     return styleSheet.releaseNonNull();
 }
 
-Inspector::CommandResult<String> FrameCSSAgent::getStyleSheetText(const Inspector::Protocol::CSS::StyleSheetId& styleSheetId)
+Inspector::CommandResult<RefPtr<StringImpl>> FrameCSSAgent::getStyleSheetText(StringImpl* styleSheetId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -406,12 +406,12 @@ Inspector::CommandResult<String> FrameCSSAgent::getStyleSheetText(const Inspecto
 
     auto text = inspectorStyleSheet->text();
     if (text.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(text.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(text.releaseException()).releaseImpl());
 
-    return text.releaseReturnValue();
+    return text.releaseReturnValue().releaseImpl();
 }
 
-Inspector::CommandResult<void> FrameCSSAgent::setStyleSheetText(const Inspector::Protocol::CSS::StyleSheetId& styleSheetId, const String& text)
+Inspector::CommandResult<void> FrameCSSAgent::setStyleSheetText(StringImpl* styleSheetId, StringImpl* text)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -425,12 +425,12 @@ Inspector::CommandResult<void> FrameCSSAgent::setStyleSheetText(const Inspector:
 
     auto performResult = domAgent->history()->perform(makeUnique<SetStyleSheetTextAction>(inspectorStyleSheet.get(), text));
     if (performResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()).releaseImpl());
 
     return { };
 }
 
-Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyle>> FrameCSSAgent::setStyleText(Ref<JSON::Object>&& styleIdMoveIn, const String& text)
+Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyle>> FrameCSSAgent::setStyleText(Ref<JSON::Object>&& styleIdMoveIn, StringImpl* text)
 {
     const Ref styleId = WTF::move(styleIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
@@ -438,7 +438,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyle>> FrameCSSAgent:
     InspectorCSSId compoundId { styleId };
     ASSERT(!compoundId.isEmpty());
 
-    RefPtr inspectorStyleSheet = assertStyleSheetForId(errorString, compoundId.styleSheetId());
+    RefPtr inspectorStyleSheet = assertStyleSheetForId(errorString, compoundId.styleSheetId().impl());
     if (!inspectorStyleSheet)
         return makeUnexpected(errorString);
 
@@ -449,12 +449,12 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSStyle>> FrameCSSAgent:
 
     auto performResult = domAgent->history()->perform(makeUnique<SetStyleTextAction>(inspectorStyleSheet.get(), compoundId, text));
     if (performResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()).releaseImpl());
 
     return inspectorStyleSheet->buildObjectForStyle(protect(inspectorStyleSheet->styleForId(compoundId)));
 }
 
-Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::setRuleSelector(Ref<JSON::Object>&& ruleIdMoveIn, const String& selector)
+Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::setRuleSelector(Ref<JSON::Object>&& ruleIdMoveIn, StringImpl* selector)
 {
     const Ref ruleId = WTF::move(ruleIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
@@ -462,7 +462,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::
     InspectorCSSId compoundId { ruleId };
     ASSERT(!compoundId.isEmpty());
 
-    RefPtr inspectorStyleSheet = assertStyleSheetForId(errorString, compoundId.styleSheetId());
+    RefPtr inspectorStyleSheet = assertStyleSheetForId(errorString, compoundId.styleSheetId().impl());
     if (!inspectorStyleSheet)
         return makeUnexpected(errorString);
 
@@ -473,7 +473,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::
 
     auto performResult = domAgent->history()->perform(makeUnique<SetRuleHeaderTextAction>(inspectorStyleSheet.get(), compoundId, selector));
     if (performResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()).releaseImpl());
 
     auto rule = inspectorStyleSheet->buildObjectForRule(protect(inspectorStyleSheet->ruleForId(compoundId)));
     if (!rule)
@@ -482,14 +482,14 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::
     return rule.releaseNonNull();
 }
 
-Inspector::CommandResult<Ref<Inspector::Protocol::CSS::Grouping>> FrameCSSAgent::setGroupingHeaderText(Ref<JSON::Object>&& ruleId, const String& headerText)
+Inspector::CommandResult<Ref<Inspector::Protocol::CSS::Grouping>> FrameCSSAgent::setGroupingHeaderText(Ref<JSON::Object>&& ruleId, StringImpl* headerText)
 {
     Inspector::Protocol::ErrorString errorString;
 
     InspectorCSSId compoundId { WTF::move(ruleId) };
     ASSERT(!compoundId.isEmpty());
 
-    RefPtr inspectorStyleSheet = assertStyleSheetForId(errorString, compoundId.styleSheetId());
+    RefPtr inspectorStyleSheet = assertStyleSheetForId(errorString, compoundId.styleSheetId().impl());
     if (!inspectorStyleSheet)
         return makeUnexpected(errorString);
 
@@ -500,7 +500,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::Grouping>> FrameCSSAgent:
 
     auto performResult = domAgent->history()->perform(makeUnique<SetRuleHeaderTextAction>(inspectorStyleSheet.get(), compoundId, headerText));
     if (performResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()).releaseImpl());
 
     if (auto rule = inspectorStyleSheet->buildObjectForGrouping(protect(inspectorStyleSheet->ruleForId(compoundId))))
         return rule.releaseNonNull();
@@ -509,7 +509,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::Grouping>> FrameCSSAgent:
     return makeUnexpected("Internal error: missing grouping payload"_s);
 }
 
-Inspector::CommandResult<Inspector::Protocol::CSS::StyleSheetId> FrameCSSAgent::createStyleSheet(const Inspector::Protocol::Network::FrameId&)
+Inspector::CommandResult<Inspector::Protocol::CSS::StyleSheetId> FrameCSSAgent::createStyleSheet(StringImpl*)
 {
     RefPtr document = m_inspectedFrame->document();
     if (!document)
@@ -519,10 +519,10 @@ Inspector::CommandResult<Inspector::Protocol::CSS::StyleSheetId> FrameCSSAgent::
     if (!inspectorStyleSheet)
         return makeUnexpected("Could not create stylesheet for document"_s);
 
-    return inspectorStyleSheet->id();
+    return inspectorStyleSheet->id().releaseImpl();
 }
 
-Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::addRule(const Inspector::Protocol::CSS::StyleSheetId& styleSheetId, const String& selector)
+Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::addRule(StringImpl* styleSheetId, StringImpl* selector)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -542,7 +542,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::
         newRuleId = rawAction.newRuleId();
     });
     if (performResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(performResult.releaseException()).releaseImpl());
 
     auto rule = inspectorStyleSheet->buildObjectForRule(protect(inspectorStyleSheet->ruleForId(newRuleId)));
     if (!rule)
@@ -551,7 +551,7 @@ Inspector::CommandResult<Ref<Inspector::Protocol::CSS::CSSRule>> FrameCSSAgent::
     return rule.releaseNonNull();
 }
 
-Inspector::CommandResult<std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JSON::ArrayOf<String> /* colors */>>> FrameCSSAgent::getSupportedCSSProperties()
+Inspector::CommandResult<std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSPropertyInfo>>, Ref<JSON::ArrayOf<RefPtr<StringImpl>> /* colors */>>> FrameCSSAgent::getSupportedCSSProperties()
 {
     RefPtr page = m_inspectedFrame->page();
     if (!page)
@@ -560,7 +560,7 @@ Inspector::CommandResult<std::tuple<Ref<JSON::ArrayOf<Inspector::Protocol::CSS::
     return InspectorCSSAgent::buildSupportedCSSProperties(page->settings());
 }
 
-Inspector::CommandResult<Ref<JSON::ArrayOf<String>>> FrameCSSAgent::getSupportedSystemFontFamilyNames()
+Inspector::CommandResult<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>> FrameCSSAgent::getSupportedSystemFontFamilyNames()
 {
     return InspectorCSSAgent::systemFontFamilyNames();
 }
@@ -582,7 +582,7 @@ Inspector::CommandResult<void> FrameCSSAgent::forcePseudoState(Inspector::Protoc
 
         auto pseudoClass = Inspector::Protocol::Helpers::parseEnumValueFromString<Inspector::Protocol::CSS::ForceablePseudoClass>(pseudoClassString);
         if (!pseudoClass)
-            return makeUnexpected(makeString("Unknown forcedPseudoClass: "_s, pseudoClassString));
+            return makeUnexpected(makeString("Unknown forcedPseudoClass: "_s, pseudoClassString).releaseImpl());
 
         switch (*pseudoClass) {
         case Inspector::Protocol::CSS::ForceablePseudoClass::Active:
@@ -710,7 +710,7 @@ void FrameCSSAgent::characterDataModified(CharacterData& characterData)
         fontDataChanged();
 }
 
-RefPtr<JSON::ArrayOf<String /* Inspector::Protocol::CSS::LayoutFlag */>> FrameCSSAgent::protocolLayoutFlagsForNode(Node& node)
+RefPtr<JSON::ArrayOf<RefPtr<StringImpl> /* Inspector::Protocol::CSS::LayoutFlag */>> FrameCSSAgent::protocolLayoutFlagsForNode(Node& node)
 {
     auto layoutFlags = InspectorCSSAgent::layoutFlagsForNode(node);
     if (!layoutFlags.isEmpty())
@@ -772,7 +772,7 @@ void FrameCSSAgent::styleSheetChanged(InspectorStyleSheet* inspectorStyleSheet)
     if (!inspectorStyleSheet)
         return;
 
-    m_frontendDispatcher->styleSheetChanged(inspectorStyleSheet->id());
+    m_frontendDispatcher->styleSheetChanged(inspectorStyleSheet->id().releaseImpl());
 }
 
 void FrameCSSAgent::didInsertDOMNode(Node& node)
@@ -911,7 +911,7 @@ InspectorStyleSheetForInlineStyle& FrameCSSAgent::asInspectorStyleSheet(StyledEl
     auto id = String::number(m_lastStyleSheetId++);
     Ref identifierRegistry = protect(protect(m_inspectedFrame->page())->inspectorController())->identifierRegistry();
     auto inspectorStyleSheet = InspectorStyleSheetForInlineStyle::create(identifierRegistry, id, element, Inspector::Protocol::CSS::StyleSheetOrigin::Author, this);
-    m_idToInspectorStyleSheet.set(id, inspectorStyleSheet.copyRef());
+    m_idToInspectorStyleSheet.set(id.releaseImpl(), inspectorStyleSheet.copyRef());
     return m_nodeToInspectorStyleSheet.set(&element, WTF::move(inspectorStyleSheet)).iterator->value;
 }
 
@@ -1030,13 +1030,13 @@ InspectorStyleSheet& FrameCSSAgent::bindStyleSheet(CSSStyleSheet* styleSheet)
     auto id = String::number(m_lastStyleSheetId++);
     RefPtr document = styleSheet->ownerDocument();
     Ref inspectorStyleSheet = InspectorStyleSheet::create(protect(m_inspectedFrame->page()->inspectorController().identifierRegistry()), id, styleSheet, detectOrigin(styleSheet, document.get()), InspectorDOMAgent::documentURLString(document.get()), this);
-    m_idToInspectorStyleSheet.set(id, inspectorStyleSheet);
+    m_idToInspectorStyleSheet.set(id.releaseImpl(), inspectorStyleSheet);
     if (m_creatingViaInspectorStyleSheet && document)
         m_documentToInspectorStyleSheet.add(document.releaseNonNull(), Vector<Ref<InspectorStyleSheet>>()).iterator->value.append(inspectorStyleSheet);
     return m_cssStyleSheetToInspectorStyleSheet.set(styleSheet, WTF::move(inspectorStyleSheet)).iterator->value;
 }
 
-InspectorStyleSheet* FrameCSSAgent::assertStyleSheetForId(Inspector::Protocol::ErrorString& errorString, const String& styleSheetId)
+InspectorStyleSheet* FrameCSSAgent::assertStyleSheetForId(Inspector::Protocol::ErrorString& errorString, StringImpl* styleSheetId)
 {
     auto it = m_idToInspectorStyleSheet.find(styleSheetId);
     if (it == m_idToInspectorStyleSheet.end()) {
@@ -1093,12 +1093,12 @@ void FrameCSSAgent::setActiveStyleSheetsForDocument(Document& document, Vector<C
     for (RefPtr cssStyleSheet : removedStyleSheets) {
         previouslyKnownActiveStyleSheets.remove(cssStyleSheet.get());
         RefPtr<InspectorStyleSheet> inspectorStyleSheet = m_cssStyleSheetToInspectorStyleSheet.get(cssStyleSheet.get());
-        if (inspectorStyleSheet && m_idToInspectorStyleSheet.contains(inspectorStyleSheet->id())) {
+        if (inspectorStyleSheet && m_idToInspectorStyleSheet.contains(inspectorStyleSheet->id().impl())) {
             auto id = inspectorStyleSheet->id();
-            m_idToInspectorStyleSheet.remove(id);
+            m_idToInspectorStyleSheet.remove(id.impl());
             m_cssStyleSheetToInspectorStyleSheet.remove(cssStyleSheet.get());
             if (shouldReport)
-                m_frontendDispatcher->styleSheetRemoved(id);
+                m_frontendDispatcher->styleSheetRemoved(id.impl());
         }
     }
 

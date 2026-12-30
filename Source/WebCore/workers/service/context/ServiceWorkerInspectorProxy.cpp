@@ -105,7 +105,7 @@ void ServiceWorkerInspectorProxy::sendMessageFromWorkerToFrontend(String&& messa
     if (!m_channel)
         return;
 
-    m_channel->sendMessageToFrontend(WTF::move(message));
+    m_channel->sendMessageToFrontend(message.impl());
 }
 
 } // namespace WebCore

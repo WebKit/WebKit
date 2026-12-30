@@ -41,7 +41,7 @@ class Node;
 
 class InspectorNodeFinder {
 public:
-    InspectorNodeFinder(const String& query, bool caseSensitive);
+    InspectorNodeFinder(StringImpl* query, bool caseSensitive);
     void performSearch(Node*);
     const ListHashSet<Node*>& results() const LIFETIME_BOUND { return m_results; }
 

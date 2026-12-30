@@ -58,9 +58,9 @@ InjectedScript JSGlobalObjectDebuggerAgent::injectedScriptForEval(Protocol::Erro
     return injectedScriptManager().injectedScriptFor(&globalObject);
 }
 
-void JSGlobalObjectDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* globalObject, const String& message)
+void JSGlobalObjectDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* globalObject, RefPtr<StringImpl>&& message)
 {
-    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Log, message.impl(), createScriptCallStack(globalObject), 0));
+    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::JS, MessageType::Log, MessageLevel::Log, WTF::move(message), createScriptCallStack(globalObject), 0));
 }
 
 } // namespace Inspector

@@ -59,7 +59,7 @@ public:
     BidiDigitalCredentialsAgent(WebAutomationSession&, Inspector::BackendDispatcher&);
     ~BidiDigitalCredentialsAgent() override;
 
-    void setVirtualWalletBehavior(Inspector::Protocol::BidiDigitalCredentials::VirtualWalletAction, const String& optionalContext, std::optional<Inspector::Protocol::BidiDigitalCredentials::DigitalCredentialProtocol>&& optionalProtocol, RefPtr<JSON::Object>&& optionalResponse, Inspector::CommandCallback<void>&&) override;
+    void setVirtualWalletBehavior(Inspector::Protocol::BidiDigitalCredentials::VirtualWalletAction, StringImpl* optionalContext, std::optional<Inspector::Protocol::BidiDigitalCredentials::DigitalCredentialProtocol>&& optionalProtocol, RefPtr<JSON::Object>&& optionalResponse, Inspector::CommandCallback<void>&&) override;
 
     std::optional<VirtualWalletBehavior> behaviorForContext(const String& browsingContextID) const;
 

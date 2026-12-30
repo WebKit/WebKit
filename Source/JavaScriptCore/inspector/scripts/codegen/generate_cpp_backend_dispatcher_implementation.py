@@ -124,7 +124,7 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
         cases = []
 
         first_command_string = "\n".join([
-            '    if (protocol_method == "%s"_s) {' % commands[0].command_name,
+            '    if (equal(protocol_method, "%s"_s)) {' % commands[0].command_name,
             '        %s(protocol_requestId, WTF::move(protocol_parameters));' % commands[0].command_name,
             '        return;',
             '    }',
@@ -133,7 +133,7 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
 
         for command in commands[1:]:
             additional_command_string = "\n".join([
-                '    if (protocol_method == "%s"_s) {' % command.command_name,
+                '    if (equal(protocol_method, "%s"_s)) {' % command.command_name,
                 '        %s(protocol_requestId, WTF::move(protocol_parameters));' % command.command_name,
                 '        return;',
                 '    }',
@@ -157,7 +157,7 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
                 'domainName': domain.domain_name,
                 'commandName': command.command_name
             }
-            cases.append(self.wrap_with_guard_for_condition(command.condition, '        { "%(commandName)s"_s, &%(domainName)sBackendDispatcher::%(commandName)s },' % args))
+            cases.append(self.wrap_with_guard_for_condition(command.condition, '        { "%(commandName)s"_si, &%(domainName)sBackendDispatcher::%(commandName)s },' % args))
 
         switch_args = {
             'domainName': domain.domain_name,
@@ -243,7 +243,7 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
             if _type.is_enum():
                 parameter_name = parameter_name + '_json'
 
-                alternate_dispatcher_method_parameters.append(parameter_name)
+                alternate_dispatcher_method_parameters.append(parameter_name + '.get()')
 
                 enum_args = {
                     'helpersNamespace': self.helpers_namespace(),
@@ -258,20 +258,20 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
                 parameter_enum_resolutions.append('    auto %(enumVariableName)s = Protocol::%(helpersNamespace)s::parseEnumValueFromString<%(enumType)s>(%(stringVariableName)s);' % enum_args)
                 enum_args['enumErrorCode'] = enum_error_code
                 if parameter.is_optional:
-                    parameter_enum_resolutions.append('    if (!%(stringVariableName)s.isEmpty() && !%(enumVariableName)s) {' % enum_args)
-                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeString("Unknown %(parameterKey)s: "_s, %(stringVariableName)s));' % enum_args)
+                    parameter_enum_resolutions.append('    if (!isEmpty(%(stringVariableName)s) && !%(enumVariableName)s) {' % enum_args)
+                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeString("Unknown %(parameterKey)s: "_s, %(stringVariableName)s).releaseImpl());' % enum_args)
                     parameter_enum_resolutions.append('        return;')
                     parameter_enum_resolutions.append('    }')
                     parameter_expression = 'WTF::move(%s)' % variable_name
                 else:
                     parameter_enum_resolutions.append('    if (!%(enumVariableName)s) {' % enum_args)
-                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeString("Unknown %(parameterKey)s: "_s, %(stringVariableName)s));' % enum_args)
+                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeString("Unknown %(parameterKey)s: "_s, %(stringVariableName)s).releaseImpl());' % enum_args)
                     parameter_enum_resolutions.append('        return;')
                     parameter_enum_resolutions.append('    }')
                     parameter_expression = '*' + variable_name
             else:
                 if _type.raw_name() == 'string':
-                    parameter_expression = variable_name
+                    parameter_expression = variable_name + '.get()'
                 elif parameter.is_optional:
                     parameter_expression = 'WTF::move(%s)' % variable_name
                 elif _type.raw_name() in ['boolean', 'integer', 'number']:
@@ -354,8 +354,8 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
                 thunkLines = [
                     '[backendDispatcher = m_backendDispatcher.copyRef(), protocol_requestId](%s<%s> result) {' % (result_type_alias, ", ".join(type_arguments)),
                     '        if (!result) {',
-                    '           ASSERT(!result.error().isEmpty());',
-                    '           backendDispatcher->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, result.error());',
+                    '           ASSERT(!isEmpty(result.error()));',
+                    '           backendDispatcher->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, WTF::move(result.error()));',
                     '           return;',
                     '        }',
                 ]
@@ -411,8 +411,8 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
         else:
             lines.append('    auto result = m_agent->%(commandName)s(%(invocationParameters)s);' % command_args)
             lines.append('    if (!result) {')
-            lines.append('        ASSERT(!result.error().isEmpty());')
-            lines.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());')
+            lines.append('        ASSERT(!isEmpty(result.error()));')
+            lines.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));')
             lines.append('        return;')
             lines.append('    }')
             lines.append('')

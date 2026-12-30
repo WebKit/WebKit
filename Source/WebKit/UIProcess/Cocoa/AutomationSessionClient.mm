@@ -153,36 +153,36 @@ bool AutomationSessionClient::canUnloadWebExtension() const
     return m_delegateMethods.unloadWebExtension;
 }
 
-void AutomationSessionClient::loadWebExtensionWithOptions(WebKit::WebAutomationSession& session, API::AutomationSessionWebExtensionResourceOptions options, const String& resource, CompletionHandler<void(const String&)>&& completionHandler)
+void AutomationSessionClient::loadWebExtensionWithOptions(WebKit::WebAutomationSession& session, API::AutomationSessionWebExtensionResourceOptions options, StringImpl* resource, CompletionHandler<void(const String&)>&& completionHandler)
 {
     if (!m_delegateMethods.loadWebExtensionWithOptions) {
         completionHandler(nullString());
         return;
     }
 
-    [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() loadWebExtensionWithOptions:toAPI(options) resource:resource.createNSString().get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSString *extensionId) mutable {
+    [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() loadWebExtensionWithOptions:toAPI(options) resource:createNSString(resource).get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSString *extensionId) mutable {
         completionHandler(extensionId);
     }).get()];
 }
 
-void AutomationSessionClient::unloadWebExtension(WebKit::WebAutomationSession& session, const String& identifier, CompletionHandler<void(bool)>&& completionHandler)
+void AutomationSessionClient::unloadWebExtension(WebKit::WebAutomationSession& session, StringImpl* identifier, CompletionHandler<void(bool)>&& completionHandler)
 {
     if (!m_delegateMethods.unloadWebExtension) {
         completionHandler(false);
         return;
     }
 
-    [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() unloadWebExtensionWithIdentifier:identifier.createNSString().get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](BOOL success) mutable {
+    [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() unloadWebExtensionWithIdentifier:createNSString(identifier).get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](BOOL success) mutable {
         completionHandler(success);
     }).get()];
 }
 
-RefPtr<WebExtensionContext> AutomationSessionClient::webExtensionContextForIdentifier(WebKit::WebAutomationSession& session, const String& identifier)
+RefPtr<WebExtensionContext> AutomationSessionClient::webExtensionContextForIdentifier(WebKit::WebAutomationSession& session, StringImpl* identifier)
 {
     if (!m_delegateMethods.webExtensionContextForIdentifier)
         return nullptr;
 
-    RetainPtr extensionContext = [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() webExtensionContextForIdentifier:identifier.createNSString().get()];
+    RetainPtr extensionContext = [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() webExtensionContextForIdentifier:createNSString(identifier).get()];
     if (!extensionContext)
         return nullptr;
 
@@ -190,7 +190,7 @@ RefPtr<WebExtensionContext> AutomationSessionClient::webExtensionContextForIdent
 }
 #endif
 
-void AutomationSessionClient::performApplicationCommand(WebAutomationSession& session, WebPageProxy& page, const String& commandName, const String& arguments, CompletionHandler<void(const String&)>&& completionHandler)
+void AutomationSessionClient::performApplicationCommand(WebAutomationSession& session, WebPageProxy& page, StringImpl* commandName, StringImpl* arguments, CompletionHandler<void(const String&)>&& completionHandler)
 {
     if (!m_delegateMethods.performApplicationCommand) {
         completionHandler(nullString());
@@ -198,7 +198,7 @@ void AutomationSessionClient::performApplicationCommand(WebAutomationSession& se
     }
 
     if (auto webView = page.cocoaView()) {
-        [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() performCommandForWebView:webView.get() commandName:commandName.createNSString().get() arguments:arguments.createNSString().get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSString *result) mutable {
+        [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() performCommandForWebView:webView.get() commandName:createNSString(commandName).get() arguments:createNSString(arguments).get() completionHandler:makeBlockPtr([completionHandler = WTF::move(completionHandler)](NSString *result) mutable {
             completionHandler(result);
         }).get()];
     } else
@@ -256,10 +256,10 @@ std::optional<String> AutomationSessionClient::userInputOfCurrentJavaScriptDialo
     return std::nullopt;
 }
 
-void AutomationSessionClient::setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession& session, WebPageProxy& page, const String& value)
+void AutomationSessionClient::setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession& session, WebPageProxy& page, StringImpl* value)
 {
     if (auto webView = page.cocoaView(); webView && m_delegateMethods.setUserInputForCurrentJavaScriptPromptForWebView)
-        [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() setUserInput:value.createNSString().get() forCurrentJavaScriptDialogForWebView:webView.get()];
+        [m_delegate.get() _automationSession:RetainPtr { wrapper(session) }.get() setUserInput:createNSString(value).get() forCurrentJavaScriptDialogForWebView:webView.get()];
 }
 
 NODELETE static std::optional<API::AutomationSessionClient::JavaScriptDialogType> toImpl(_WKAutomationSessionJavaScriptDialogType type)

@@ -85,7 +85,7 @@ private:
 
     // Implementation of WorkerDebuggerProxy.
     // (Only use these functions in the worker context thread.)
-    void postMessageToDebugger(const String&) final;
+    void postMessageToDebugger(StringImpl*) final;
     void setResourceCachingDisabledByWebInspector(bool) final;
 
     // Implementation of WorkerLoaderProxy.

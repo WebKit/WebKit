@@ -933,7 +933,14 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
+
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
 
 
 

@@ -230,7 +230,7 @@ bool SharedWorkerThreadProxy::postTaskForModeToWorkerOrWorkletGlobalScope(Script
     return true;
 }
 
-void SharedWorkerThreadProxy::postMessageToDebugger(const String&)
+void SharedWorkerThreadProxy::postMessageToDebugger(StringImpl*)
 {
 
 }

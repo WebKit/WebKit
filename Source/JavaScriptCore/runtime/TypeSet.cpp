@@ -479,8 +479,8 @@ Ref<Inspector::Protocol::Runtime::StructureDescription> StructureShape::inspecto
     RefPtr<StructureShape> currentShape(this);
 
     while (currentShape) {
-        auto fields = JSON::ArrayOf<String>::create();
-        auto optionalFields = JSON::ArrayOf<String>::create();
+        auto fields = JSON::ArrayOf<RefPtr<StringImpl>>::create();
+        auto optionalFields = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         for (const auto& field : currentShape->m_fields)
             fields->addItem(field.get());
         for (const auto& field : currentShape->m_optionalFields)

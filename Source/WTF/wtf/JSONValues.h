@@ -451,7 +451,7 @@ public:
     }
 
     template<typename V = T, typename S>
-        requires ((std::same_as<String, V> || std::same_as<Value, V>) && (StringImplPointerLike<S> || std::same_as<std::remove_cvref_t<S>, ASCIILiteral>))
+        requires ((std::same_as<String, V> || std::same_as<RefPtr<StringImpl>, V> || std::same_as<Value, V>) && (StringImplPointerLike<S> || std::same_as<std::remove_cvref_t<S>, ASCIILiteral>))
     void addItem(S&& value)
     {
         pushString(std::forward<S>(value));
@@ -500,7 +500,7 @@ public:
     }
 
     template<typename V = T, typename S>
-        requires ((std::same_as<String, V> || std::same_as<Value, V>) && (StringImplPointerLike<S> || std::same_as<std::remove_cvref_t<S>, ASCIILiteral>))
+        requires ((std::same_as<String, V> || std::same_as<RefPtr<StringImpl>, V> || std::same_as<Value, V>) && (StringImplPointerLike<S> || std::same_as<std::remove_cvref_t<S>, ASCIILiteral>))
     void setItem(size_t index, S&& value)
     {
         setString(index, std::forward<S>(value));

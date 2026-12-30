@@ -204,7 +204,7 @@ protected:
 class NetworkBackendDispatcher final : public SupplementalBackendDispatcher {
 public:
     static Ref<NetworkBackendDispatcher> create(BackendDispatcher&, NetworkBackendDispatcherHandler*);
-    void dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_message) final;
+    void dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_message) final;
 private:
 #if COMMAND-MAC
     void loadResource(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parameters);
@@ -281,10 +281,10 @@ NetworkBackendDispatcher::NetworkBackendDispatcher(BackendDispatcher& backendDis
     : SupplementalBackendDispatcher(backendDispatcher)
     , m_agent(agent)
 {
-    m_backendDispatcher->registerDispatcherForDomain("Network"_s, this);
+    m_backendDispatcher->registerDispatcherForDomain("Network"_si, this);
 }
 
-void NetworkBackendDispatcher::dispatch(long protocol_requestId, const String& protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
+void NetworkBackendDispatcher::dispatch(long protocol_requestId, StringImpl* protocol_method, Ref<JSON::Object>&& protocol_messageMoveIn)
 {
     Ref<NetworkBackendDispatcher> protect(*this);
     const auto protocol_message = WTF::move(protocol_messageMoveIn);
@@ -292,13 +292,13 @@ void NetworkBackendDispatcher::dispatch(long protocol_requestId, const String& p
     auto protocol_parameters = protocol_message->getObject("params"_s);
 
 #if COMMAND-MAC
-    if (protocol_method == "loadResource"_s) {
+    if (equal(protocol_method, "loadResource"_s)) {
         loadResource(protocol_requestId, WTF::move(protocol_parameters));
         return;
     }
 #endif // COMMAND-MAC
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network."_s, protocol_method, "' was not found"_s));
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network."_s, protocol_method, "' was not found"_s).releaseImpl());
 }
 
 #if COMMAND-MAC
@@ -313,8 +313,8 @@ void NetworkBackendDispatcher::loadResource(long protocol_requestId, RefPtr<JSON
 
     auto result = m_agent->loadResource();
     if (!result) {
-        ASSERT(!result.error().isEmpty());
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, result.error());
+        ASSERT(!isEmpty(result.error()));
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::ServerError, WTF::move(result.error()));
         return;
     }
 
@@ -438,7 +438,7 @@ void NetworkFrontendDispatcher::resourceLoaded()
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Network.resourceLoaded"_s);
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 #endif // EVENT-MAC
 #endif // DOMAIN-MAC
@@ -544,10 +544,10 @@ public:
         friend class NetworkError;
     public:
 
-        Builder<STATE | MessageSet>& setMessage(const String& in_message)
+        Builder<STATE | MessageSet>& setMessage(RefPtr<StringImpl>&& in_message)
         {
             static_assert(!(STATE & MessageSet), "property message already set");
-            Ref { *m_result }->setString("message"_s, in_message.impl());
+            Ref { *m_result }->setString("message"_s, WTF::move(in_message));
             return castState<MessageSet>();
         }
 
@@ -741,13 +741,13 @@ namespace Inspector {
 void ObjCInspectorNetworkBackendDispatcher::loadResource(long protocol_requestId)
 {
     if (![m_delegate respondsToSelector:@selector(loadResourceWithErrorCallback:successCallback:)]) {
-        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network.loadResource' was not found"_s);
+        backendDispatcher()->reportProtocolError(protocol_requestId, BackendDispatcher::MethodNotFound, "'Network.loadResource' was not found"_si);
         backendDispatcher()->sendPendingErrors();
         return;
     }
 
     id errorCallback = ^(NSString *error) {
-        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, error);
+        backendDispatcher()->sendErrorResponse(protocol_requestId, BackendDispatcher::ServerError, StringImpl::create(error));
     };
 
     id successCallback = ^{
@@ -958,7 +958,7 @@ using namespace Inspector;
 
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Network.resourceLoaded"_s);
-    router.sendEvent(protocol_jsonMessage->toJSONString());
+    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 #endif // EVENT-MAC
 
@@ -1128,7 +1128,14 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
+
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
 
 
 

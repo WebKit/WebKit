@@ -52,14 +52,14 @@ public:
     Inspector::Protocol::ErrorStringOr<void> enable() final;
 
 private:
-    Inspector::Protocol::Network::LoaderId loaderIdentifier(DocumentLoader*);
-    Inspector::Protocol::Network::FrameId frameIdentifier(DocumentLoader*);
+    String loaderIdentifier(DocumentLoader*);
+    String frameIdentifier(DocumentLoader*);
     Vector<Ref<WebSocket>> activeWebSockets() WTF_REQUIRES_LOCK(WebSocket::allActiveWebSocketsLock());
     void setResourceCachingDisabledInternal(bool);
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
     bool setEmulatedConditionsInternal(std::optional<uint64_t> bandwidthBytesPerSecond, Seconds latency);
 #endif
-    ScriptExecutionContext* scriptExecutionContext(Inspector::Protocol::ErrorString&, const Inspector::Protocol::Network::FrameId&);
+    ScriptExecutionContext* scriptExecutionContext(Inspector::Protocol::ErrorString&, StringImpl*);
     void addConsoleMessage(std::unique_ptr<Inspector::ConsoleMessage>&&);
     bool shouldForceBufferingNetworkResourceData() const { return false; }
 

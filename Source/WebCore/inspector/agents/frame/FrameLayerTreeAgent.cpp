@@ -148,14 +148,17 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::LayerTree::Layer
     });
 }
 
-Inspector::CommandResult<Ref<Inspector::Protocol::LayerTree::CompositingReasons>> FrameLayerTreeAgent::reasonsForCompositingLayer(const Inspector::Protocol::LayerTree::LayerId& layerId)
+Inspector::CommandResult<Ref<Inspector::Protocol::LayerTree::CompositingReasons>> FrameLayerTreeAgent::reasonsForCompositingLayer(StringImpl* layerId)
 {
     return m_state.reasonsForCompositingLayer(layerId);
 }
 
-Inspector::CommandResult<String> FrameLayerTreeAgent::requestContent(const Inspector::Protocol::LayerTree::LayerId& layerId)
+Inspector::CommandResult<RefPtr<StringImpl>> FrameLayerTreeAgent::requestContent(StringImpl* layerId)
 {
-    return m_state.requestContent(layerId);
+    auto content = m_state.requestContent(layerId);
+    if (!content)
+        return makeUnexpected(WTF::move(content.error()));
+    return content->releaseImpl();
 }
 
 Inspector::Protocol::DOM::NodeId FrameLayerTreeAgent::idForNode(Node* node)

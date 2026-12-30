@@ -48,9 +48,9 @@ FrameInspectorTarget::FrameInspectorTarget(WebFrame& frame)
 
 FrameInspectorTarget::~FrameInspectorTarget() = default;
 
-String FrameInspectorTarget::identifier() const
+RefPtr<StringImpl> FrameInspectorTarget::identifier() const
 {
-    return toTargetID(m_frame->frameID(), WebCore::Process::identifier());
+    return toTargetID(m_frame->frameID(), WebCore::Process::identifier()).releaseImpl();
 }
 
 void FrameInspectorTarget::connect(Inspector::FrontendChannel::ConnectionType connectionType)
@@ -95,7 +95,7 @@ void FrameInspectorTarget::disconnect()
     m_channel.reset();
 }
 
-void FrameInspectorTarget::sendMessageToTargetBackend(const String& message)
+void FrameInspectorTarget::sendMessageToTargetBackend(StringImpl* message)
 {
     if (!m_channel)
         return;

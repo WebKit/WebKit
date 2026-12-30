@@ -91,13 +91,13 @@ public:
     void disconnectFrontend(Inspector::FrontendChannel&);
     void disconnectAllFrontends();
 
-    void dispatchMessageFromFrontend(const String& message);
+    void dispatchMessageFromFrontend(StringView message);
 
 #if ENABLE(REMOTE_INSPECTOR)
     void setIndicating(bool);
 #endif
 
-    void sendMessageToInspectorFrontend(const String& targetId, const String& message);
+    void sendMessageToInspectorFrontend(const String& targetId, StringImpl* message);
 
     bool shouldPauseLoadingForPage(const ProvisionalPageProxy&) const;
     void setContinueLoadingCallbackForPage(const ProvisionalPageProxy&, WTF::Function<void()>&&);

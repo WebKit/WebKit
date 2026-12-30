@@ -47,12 +47,12 @@ SessionHost::~SessionHost()
 #endif
 }
 
-HashMap<String, Inspector::RemoteInspectorConnectionClient::CallHandler>& SessionHost::dispatchMap()
+HashMap<RefPtr<StringImpl>, Inspector::RemoteInspectorConnectionClient::CallHandler>& SessionHost::dispatchMap()
 {
-    static NeverDestroyed<HashMap<String, CallHandler>> methods = HashMap<String, CallHandler>({
-        {"SetTargetList"_s, static_cast<CallHandler>(&SessionHost::receivedSetTargetList)},
-        {"SendMessageToFrontend"_s, static_cast<CallHandler>(&SessionHost::receivedSendMessageToFrontend)},
-        {"StartAutomationSession_Return"_s, static_cast<CallHandler>(&SessionHost::receivedStartAutomationSessionReturn)},
+    static NeverDestroyed<HashMap<RefPtr<StringImpl>, CallHandler>> methods = HashMap<RefPtr<StringImpl>, CallHandler>({
+        { "SetTargetList"_si, static_cast<CallHandler>(&SessionHost::receivedSetTargetList) },
+        { "SendMessageToFrontend"_si, static_cast<CallHandler>(&SessionHost::receivedSendMessageToFrontend) },
+        { "StartAutomationSession_Return"_si, static_cast<CallHandler>(&SessionHost::receivedStartAutomationSessionReturn) },
     });
 
     return methods;
@@ -246,7 +246,7 @@ void SessionHost::receivedSendMessageToFrontend(const struct Event& event)
         return;
 
     ASSERT(*event.connectionID == m_connectionID && *event.targetID == m_target.id);
-    dispatchMessage(event.message.value());
+    dispatchMessage(event.message->get());
 }
 
 void SessionHost::receivedStartAutomationSessionReturn(const struct Event&)

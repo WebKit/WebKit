@@ -55,7 +55,7 @@ public:
     void didCreatePage(WebPageProxy&);
     void willClosePage(const WebPageProxy&);
 
-    bool isValidUserContext(const String& userContextID) const;
+    bool isValidUserContext(StringImpl* userContextID) const;
     String userContextForPage(const WebPageProxy&) const;
     RefPtr<WebsiteDataStore> dataStoreForUserContext(const String& userContextID);
 
@@ -64,17 +64,17 @@ private:
 
     // Inspector::BidiBrowserBackendDispatcherHandler methods.
     Inspector::CommandResult<void> close() override;
-    Inspector::CommandResult<String> createUserContext() override;
+    Inspector::CommandResult<RefPtr<StringImpl>> createUserContext() override;
     void getClientWindows(Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowser::ClientWindowInfo>>>&&) override;
     Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowser::UserContextInfo>>> getUserContexts() override;
-    void removeUserContext(const String& userContext, Inspector::CommandCallback<void>&&) override;
+    void removeUserContext(StringImpl* userContext, Inspector::CommandCallback<void>&&) override;
 
     std::unique_ptr<BidiUserContext> platformCreateUserContext(String& error);
 
     WeakPtr<WebAutomationSession> m_session;
     const Ref<Inspector::BidiBrowserBackendDispatcher> m_browserDomainDispatcher;
-    HashMap<String, std::unique_ptr<BidiUserContext>> m_userContexts;
-    HashMap<String, std::unique_ptr<BidiUserContextDeletionRecord>> m_userContextsPendingDeletion;
+    HashMap<RefPtr<StringImpl>, std::unique_ptr<BidiUserContext>> m_userContexts;
+    HashMap<RefPtr<StringImpl>, std::unique_ptr<BidiUserContextDeletionRecord>> m_userContextsPendingDeletion;
     RefPtr<WebsiteDataStore> m_defaultUserContextDataStore;
 };
 

@@ -42,7 +42,7 @@ UIProcessForwardingFrontendChannel::UIProcessForwardingFrontendChannel(WebPage& 
 {
 }
 
-void UIProcessForwardingFrontendChannel::sendMessageToFrontend(const String& message)
+void UIProcessForwardingFrontendChannel::sendMessageToFrontend(StringImpl* message)
 {
     Ref { m_page.get() }->send(Messages::WebPageProxy::SendMessageToInspectorFrontend(m_targetId, message));
 }

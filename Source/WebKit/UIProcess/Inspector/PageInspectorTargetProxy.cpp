@@ -92,7 +92,7 @@ void PageInspectorTargetProxy::disconnect()
         protect(page->legacyMainFrameProcess())->send(Messages::WebPage::DisconnectInspector(), page->webPageIDInMainFrameProcess());
 }
 
-void PageInspectorTargetProxy::sendMessageToTargetBackend(const String& message)
+void PageInspectorTargetProxy::sendMessageToTargetBackend(StringImpl* message)
 {
     if (RefPtr provisionalPage = m_provisionalPage.get()) {
         provisionalPage->send(Messages::WebPage::SendMessageToTargetBackend(message));
@@ -116,15 +116,15 @@ bool PageInspectorTargetProxy::isProvisional() const
 
 // Not stored like a frame target's: the page can change process without a new target, as on its first launch.
 // Read it the way connect() picks the process.
-String PageInspectorTargetProxy::processIdentifier() const
+RefPtr<StringImpl> PageInspectorTargetProxy::processIdentifier() const
 {
     if (RefPtr provisionalPage = m_provisionalPage)
-        return String::number(provisionalPage->process().coreProcessIdentifier().toUInt64());
+        return String::number(provisionalPage->process().coreProcessIdentifier().toUInt64()).releaseImpl();
 
     Ref page = m_page;
     if (!page->hasRunningProcess())
-        return { };
-    return String::number(page->legacyMainFrameProcess().coreProcessIdentifier().toUInt64());
+        return nullptr;
+    return String::number(page->legacyMainFrameProcess().coreProcessIdentifier().toUInt64()).releaseImpl();
 }
 
 } // namespace WebKit

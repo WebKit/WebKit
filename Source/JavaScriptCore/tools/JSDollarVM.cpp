@@ -3912,7 +3912,7 @@ public:
     }
 
 private:
-    void sourceParsed(JSGlobalObject*, SourceProvider*, int, const WTF::String&) final
+    void sourceParsed(JSGlobalObject*, SourceProvider*, int, StringImpl*) final
     {
         DollarVMAssertScope assertScope;
     }

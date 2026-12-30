@@ -138,7 +138,7 @@ void ServiceWorkerThreadProxy::postTaskToLoader(ScriptExecutionContext::Task&& t
     });
 }
 
-void ServiceWorkerThreadProxy::postMessageToDebugger(const String& message)
+void ServiceWorkerThreadProxy::postMessageToDebugger(StringImpl* message)
 {
     RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, message = String { message }] mutable {
         // FIXME: Handle terminated case.

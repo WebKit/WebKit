@@ -63,8 +63,8 @@ public:
     explicit WebDriverBidiProcessor(WebAutomationSession&);
     ~WebDriverBidiProcessor() override;
 
-    void processBidiMessage(const String&);
-    void sendBidiMessage(const String&);
+    void processBidiMessage(StringImpl*);
+    void sendBidiMessage(StringImpl*);
 
     void sessionWillEnd();
 
@@ -78,7 +78,7 @@ public:
     // Inspector::FrontendChannel methods. Domain events sent via WebDriverBidi domain notifiers are packaged up
     // by FrontendRouter and are then sent back out-of-process via WebAutomationSession::sendBidiMessage().
     Inspector::FrontendChannel::ConnectionType connectionType() const override { return Inspector::FrontendChannel::ConnectionType::Local; };
-    void sendMessageToFrontend(const String&) override;
+    void sendMessageToFrontend(StringImpl*) override;
 
     // Event entry points called from the owning WebAutomationSession.
     Inspector::BidiBrowsingContextFrontendDispatcher& browsingContextDomainNotifier() const LIFETIME_BOUND { return m_browsingContextDomainNotifier; }

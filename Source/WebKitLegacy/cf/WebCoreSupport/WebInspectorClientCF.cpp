@@ -63,7 +63,7 @@ static void deleteSetting(const String& key)
     CFPreferencesSetAppValue(createKeyForPreferences(key).get(), nullptr, kCFPreferencesCurrentApplication);
 }
 
-void WebInspectorClient::sendMessageToFrontend(const String& message)
+void WebInspectorClient::sendMessageToFrontend(StringImpl* message)
 {
     ASSERT(m_frontendClient);
     protect(protect(m_frontendClient)->frontendAPIDispatcher())->dispatchMessageAsync(message);

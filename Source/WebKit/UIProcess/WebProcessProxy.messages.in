@@ -120,7 +120,7 @@ messages -> WebProcessProxy WantsDispatchMessage {
 #if ENABLE(REMOTE_INSPECTOR) && PLATFORM(COCOA)
     [EnabledBy=ServiceWorkersEnabled] CreateServiceWorkerDebuggable(WebCore::ServiceWorkerIdentifier identifier, IPC::Untrusted<URL> url, enum:bool WebCore::ServiceWorkerIsInspectable isInspectable) -> (bool shouldWaitForAutoInspection) Async
     [EnabledBy=ServiceWorkersEnabled] DeleteServiceWorkerDebuggable(WebCore::ServiceWorkerIdentifier identifier)
-    [EnabledBy=ServiceWorkersEnabled] SendMessageToInspector(WebCore::ServiceWorkerIdentifier identifier, String message)
+    [EnabledBy=ServiceWorkersEnabled] SendMessageToInspector(WebCore::ServiceWorkerIdentifier identifier, RefPtr<StringImpl> message)
 #endif
 
 #if ENABLE(WEBASSEMBLY_DEBUGGER) && ENABLE(REMOTE_INSPECTOR)

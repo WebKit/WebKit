@@ -233,7 +233,7 @@ void WebPageInspectorController::disconnectAllFrontends()
 #endif
 }
 
-void WebPageInspectorController::dispatchMessageFromFrontend(const String& message)
+void WebPageInspectorController::dispatchMessageFromFrontend(StringView message)
 {
     m_backendDispatcher->dispatch(message);
 }
@@ -255,11 +255,15 @@ void WebPageInspectorController::setIndicating(bool indicating)
 
 void WebPageInspectorController::debuggerPauseSessionDidChange(WebCore::DebuggerPauseSessionIdentifier sessionID, bool isPaused, const Vector<String>& stoppingTargetIDs)
 {
-    if (CheckedPtr targetAgent = m_targetAgent)
-        targetAgent->debuggerPauseSessionChanged(String::number(sessionID.toUInt64()), isPaused, stoppingTargetIDs);
+    if (CheckedPtr targetAgent = m_targetAgent) {
+        auto targetIDs = JSON::ArrayOf<RefPtr<StringImpl>>::create();
+        for (auto& targetID : borrow(stoppingTargetIDs))
+            targetIDs->addItem(targetID.impl());
+        targetAgent->debuggerPauseSessionChanged(String::number(sessionID.toUInt64()).releaseImpl(), isPaused, WTF::move(targetIDs));
+    }
 }
 
-void WebPageInspectorController::sendMessageToInspectorFrontend(const String& targetId, const String& message)
+void WebPageInspectorController::sendMessageToInspectorFrontend(const String& targetId, StringImpl* message)
 {
     if (!decltype(m_targets)::isValidKey(targetId))
         return;
@@ -273,7 +277,7 @@ void WebPageInspectorController::sendMessageToInspectorFrontend(const String& ta
         ASSERT_NOT_REACHED_WITH_MESSAGE("Sending a message from an untracked target to the frontend.");
     }
 
-    protect(m_targetAgent)->sendMessageFromTargetToFrontend(targetId, message);
+    protect(m_targetAgent)->sendMessageFromTargetToFrontend(targetId.impl(), message);
 }
 
 bool WebPageInspectorController::shouldPauseLoadingForPage(const ProvisionalPageProxy& provisionalPage) const
@@ -371,7 +375,7 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
     CheckedPtr newPageTarget = m_targets.get(newPageTargetID);
     ASSERT(newPageTarget);
     newPageTarget->didCommitProvisionalTarget();
-    targetAgent->didCommitProvisionalTarget(oldPageTargetID, newPageTargetID);
+    targetAgent->didCommitProvisionalTarget(oldPageTargetID.impl(), newPageTargetID.impl());
 
     // Commit the provisional main frame target.
     bool shouldManageFrameTargets = this->shouldManageFrameTargets();
@@ -386,7 +390,7 @@ void WebPageInspectorController::didCommitProvisionalPage(std::optional<WebCore:
 
         ASSERT(oldMainFrameID);
         String oldMainFrameTargetID = FrameInspectorTarget::toTargetID(*oldMainFrameID, oldProcessID);
-        targetAgent->didCommitProvisionalTarget(oldMainFrameTargetID, mainFrameTargetID);
+        targetAgent->didCommitProvisionalTarget(oldMainFrameTargetID.impl(), mainFrameTargetID.impl());
     }
 
     // A page restored from the back/forward cache commits with its subframes, which can already have provisional frames.
@@ -686,7 +690,7 @@ void WebPageInspectorController::didCommitProvisionalFrame(WebFrameProxy& frame,
     // The target may be gone, for example when the frame's previous process terminated.
     if (CheckedPtr newTarget = m_targets.get(newTargetID)) {
         newTarget->didCommitProvisionalTarget();
-        targetAgent->didCommitProvisionalTarget(oldTargetID, newTargetID);
+        targetAgent->didCommitProvisionalTarget(oldTargetID.impl(), newTargetID.impl());
     }
 
     // A same-process commit has oldTargetID == newTargetID; taking it would destroy what we just committed.
@@ -986,7 +990,7 @@ void WebPageInspectorController::sendTimelineScreenshotRecord(double timestamp, 
     data->setString("imageData"_s, imageData.impl());
 
     auto record = JSON::Object::create();
-    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::Timeline::EventType::Screenshot).impl());
+    record->setString("type"_s, Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::Timeline::EventType::Screenshot));
     record->setDouble("startTime"_s, timestamp);
     record->setObject("data"_s, WTF::move(data));
 
@@ -999,7 +1003,7 @@ void WebPageInspectorController::sendTimelineScreenshotRecord(double timestamp, 
 
     // Resolve the page target now: the main frame may have moved to another process since the page target asked.
     // Under Site Isolation all page and frame targets share one clock, so the time still fits.
-    sendMessageToInspectorFrontend(PageInspectorTarget::toTargetID(protect(m_inspectedPage)->webPageIDInMainFrameProcess()), message->toJSONString());
+    sendMessageToInspectorFrontend(PageInspectorTarget::toTargetID(protect(m_inspectedPage)->webPageIDInMainFrameProcess()), message->toJSONString().impl());
 }
 
 #if PLATFORM(COCOA)
@@ -1070,7 +1074,7 @@ void WebPageInspectorController::sendConsoleScreenshot(const ConsoleScreenshot& 
     message->setString("method"_s, "Console.screenshotCaptured"_s);
     message->setObject("params"_s, WTF::move(params));
 
-    sendMessageToInspectorFrontend(screenshot.targetID, message->toJSONString());
+    sendMessageToInspectorFrontend(screenshot.targetID, message->toJSONString().impl());
 }
 
 void WebPageInspectorController::discardConsoleScreenshot(WebCore::ProcessIdentifier processID, const String& identifier)

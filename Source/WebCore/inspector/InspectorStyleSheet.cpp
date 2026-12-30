@@ -761,14 +761,14 @@ RefPtr<Inspector::Protocol::CSS::Grouping> InspectorStyleSheet::buildObjectForGr
 
     if (RefPtr<CSSRuleSourceData> sourceData = ensureParsedDataReady() ? ruleSourceDataFor(groupingRule) : nullptr) {
         if (auto text = m_parsedStyleSheet->text().substring(sourceData->ruleHeaderRange.start, sourceData->ruleHeaderRange.length()); !text.isEmpty())
-            payload->setText(text);
+            payload->setText(text.impl());
 
         if (auto range = buildSourceRangeObject(sourceData->ruleHeaderRange, lineEndings()))
             payload->setRange(range.releaseNonNull());
     }
 
     if (auto sourceURL = sourceURLForCSSRule(*groupingRule); !sourceURL.isEmpty())
-        payload->setSourceURL(sourceURL);
+        payload->setSourceURL(sourceURL.impl());
 
     return payload;
 }
@@ -792,9 +792,9 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                     auto layerRulePayload = Inspector::Protocol::CSS::Grouping::create()
                         .setType(Inspector::Protocol::CSS::Grouping::Type::LayerImportRule)
                         .release();
-                    layerRulePayload->setText(layerName);
+                    layerRulePayload->setText(layerName.impl());
                     if (!sourceURL.isEmpty())
-                        layerRulePayload->setSourceURL(sourceURL);
+                        layerRulePayload->setSourceURL(sourceURL.impl());
                     groupingsPayload->addItem(WTF::move(layerRulePayload));
                 }
 
@@ -802,9 +802,9 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                     auto mediaRulePayload = Inspector::Protocol::CSS::Grouping::create()
                         .setType(Inspector::Protocol::CSS::Grouping::Type::MediaImportRule)
                         .release();
-                    mediaRulePayload->setText(media->mediaText());
+                    mediaRulePayload->setText(media->mediaText().releaseImpl());
                     if (!sourceURL.isEmpty())
-                        mediaRulePayload->setSourceURL(sourceURL);
+                        mediaRulePayload->setSourceURL(sourceURL.impl());
                     groupingsPayload->addItem(WTF::move(mediaRulePayload));
                 }
             }
@@ -823,7 +823,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                 auto sheetGroupingPayload = Inspector::Protocol::CSS::Grouping::create()
                     .setType(is<HTMLStyleElement>(styleSheet->ownerNode()) ? Inspector::Protocol::CSS::Grouping::Type::MediaStyleNode: Inspector::Protocol::CSS::Grouping::Type::MediaLinkNode)
                     .release();
-                sheetGroupingPayload->setText(media->mediaText());
+                sheetGroupingPayload->setText(media->mediaText().releaseImpl());
 
                 String sourceURL;
                 if (RefPtr ownerDocument = styleSheet->ownerDocument())
@@ -831,7 +831,7 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::Grouping>> InspectorStyleSheet::buil
                 else if (!styleSheet->contents().baseURL().isEmpty())
                     sourceURL = styleSheet->contents().baseURL().string();
                 if (!sourceURL.isEmpty())
-                    sheetGroupingPayload->setSourceURL(sourceURL);
+                    sheetGroupingPayload->setSourceURL(sourceURL.impl());
 
                 groupingsPayload->addItem(WTF::move(sheetGroupingPayload));
             }
@@ -867,8 +867,8 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::buildObjectForStyle()
     if (auto styleId = m_styleId.asProtocolValue<Inspector::Protocol::CSS::CSSStyleId>())
         result->setStyleId(styleId.releaseNonNull());
 
-    result->setWidth(m_style->getPropertyValue("width"_s));
-    result->setHeight(m_style->getPropertyValue("height"_s));
+    result->setWidth(m_style->getPropertyValue("width"_s).releaseImpl());
+    result->setHeight(m_style->getPropertyValue("height"_s).releaseImpl());
 
     if (auto sourceData = extractSourceData()) {
         if (auto range = buildSourceRangeObject(sourceData->ruleBodyRange, protect(m_parentStyleSheet)->lineEndings()))
@@ -884,8 +884,8 @@ Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSComputedStyleProperty>> Inspector
     for (auto& property : collectProperties(true)) {
         const CSSPropertySourceData& propertyEntry = property.sourceData;
         auto entry = Inspector::Protocol::CSS::CSSComputedStyleProperty::create()
-            .setName(propertyEntry.name)
-            .setValue(propertyEntry.value)
+            .setName(propertyEntry.name.impl())
+            .setValue(propertyEntry.value.impl())
             .release();
         result->addItem(WTF::move(entry));
     }
@@ -981,8 +981,8 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties()
         auto status = styleProperty.disabled ? Inspector::Protocol::CSS::CSSPropertyStatus::Disabled : Inspector::Protocol::CSS::CSSPropertyStatus::Active;
 
         auto property = Inspector::Protocol::CSS::CSSProperty::create()
-            .setName(lowercasePropertyName(name))
-            .setValue(propertyEntry.value)
+            .setName(lowercasePropertyName(name).releaseImpl())
+            .setValue(propertyEntry.value.impl())
             .release();
 
         propertiesObject->addItem(property.copyRef());
@@ -996,7 +996,7 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties()
         if (!propertyEntry.parsedOk || !isExposed(propertyId, protect(m_style->settings()).get()))
             property->setParsedOk(false);
         if (styleProperty.hasRawText())
-            property->setText(styleProperty.rawText);
+            property->setText(styleProperty.rawText.impl());
 
         // Default "priority" == "".
         if (propertyEntry.important)
@@ -1068,8 +1068,8 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyle::styleWithProperties()
                     if (!foundShorthands.contains(shorthand)) {
                         foundShorthands.add(shorthand);
                         auto entry = Inspector::Protocol::CSS::ShorthandEntry::create()
-                            .setName(shorthand)
-                            .setValue(shorthandValue(shorthand))
+                            .setName(shorthand.impl())
+                            .setValue(shorthandValue(shorthand).releaseImpl())
                             .release();
                         shorthandEntries->addItem(WTF::move(entry));
                     }
@@ -1405,13 +1405,13 @@ RefPtr<Inspector::Protocol::CSS::CSSStyleSheetBody> InspectorStyleSheet::buildOb
     RefPtr<CSSRuleList> cssRuleList = asCSSRuleList(styleSheet.get());
 
     auto result = Inspector::Protocol::CSS::CSSStyleSheetBody::create()
-        .setStyleSheetId(id())
+        .setStyleSheetId(id().releaseImpl())
         .setRules(buildArrayForRuleList(cssRuleList.get()))
         .release();
 
     auto styleSheetText = text();
     if (!styleSheetText.hasException())
-        result->setText(styleSheetText.releaseReturnValue());
+        result->setText(styleSheetText.releaseReturnValue().releaseImpl());
 
     return result;
 }
@@ -1425,12 +1425,12 @@ RefPtr<Inspector::Protocol::CSS::CSSStyleSheetHeader> InspectorStyleSheet::build
     RefPtr document = styleSheet->ownerDocument();
     RefPtr frame = document ? document->frame() : nullptr;
     return Inspector::Protocol::CSS::CSSStyleSheetHeader::create()
-        .setStyleSheetId(id())
+        .setStyleSheetId(id().releaseImpl())
         .setOrigin(m_origin)
         .setDisabled(styleSheet->disabled())
-        .setSourceURL(finalURL())
-        .setTitle(styleSheet->title())
-        .setFrameId(protect(m_identifierRegistry)->frameId(frame.get()))
+        .setSourceURL(finalURL().releaseImpl())
+        .setTitle(styleSheet->title().releaseImpl())
+        .setFrameId(protect(m_identifierRegistry)->frameId(frame.get()).releaseImpl())
         .setIsInline(styleSheet->isInline() && styleSheet->startPosition() != TextPosition())
         .setStartLine(styleSheet->startPosition().m_line.zeroBasedInt())
         .setStartColumn(styleSheet->startPosition().m_column.zeroBasedInt())
@@ -1440,7 +1440,7 @@ RefPtr<Inspector::Protocol::CSS::CSSStyleSheetHeader> InspectorStyleSheet::build
 static Ref<Inspector::Protocol::CSS::CSSSelector> buildObjectForSelectorHelper(const String& selectorText, const CSSSelector& selector)
 {
     auto inspectorSelector = Inspector::Protocol::CSS::CSSSelector::create()
-        .setText(selectorText)
+        .setText(selectorText.impl())
         .release();
 
     // FIXME: <webkit.org/b/250141> Add support for resolving the specificity of a nested selector.
@@ -1571,7 +1571,7 @@ RefPtr<Inspector::Protocol::CSS::SelectorList> InspectorStyleSheet::buildObjectF
 
     auto result = Inspector::Protocol::CSS::SelectorList::create()
         .setSelectors(selectors.releaseNonNull())
-        .setText(text)
+        .setText(text.impl())
         .release();
     if (sourceData) {
         if (auto range = buildSourceRangeObject(sourceData->ruleHeaderRange, lineEndings(), &endingLine))
@@ -1618,7 +1618,7 @@ RefPtr<Inspector::Protocol::CSS::CSSRule> InspectorStyleSheet::buildObjectForRul
         .release();
 
     if (m_origin == Inspector::Protocol::CSS::StyleSheetOrigin::Author || m_origin == Inspector::Protocol::CSS::StyleSheetOrigin::User)
-        result->setSourceURL(finalURL());
+        result->setSourceURL(finalURL().releaseImpl());
 
     if (canBind()) {
         if (auto ruleId = this->ruleOrStyleId(rule).asProtocolValue<Inspector::Protocol::CSS::CSSRuleId>())
@@ -1660,7 +1660,7 @@ Ref<Inspector::Protocol::CSS::CSSStyle> InspectorStyleSheet::buildObjectForStyle
         auto sheetText = text();
         if (!sheetText.hasException()) {
             auto& bodyRange = sourceData->ruleBodyRange;
-            result->setCssText(sheetText.releaseReturnValue().substring(bodyRange.start, bodyRange.end - bodyRange.start));
+            result->setCssText(sheetText.releaseReturnValue().substring(bodyRange.start, bodyRange.end - bodyRange.start).releaseImpl());
         }
     }
 
@@ -1946,10 +1946,10 @@ bool InspectorStyleSheet::resourceStyleSheetText(String* result) const
     if (!ownerDocument || !ownerDocument->frame())
         return false;
 
-    String error;
+    Inspector::Protocol::ErrorString error;
     bool base64Encoded;
     ResourceUtilities::resourceContent(error, protect(ownerDocument->frame()).get(), URL({ }, m_pageStyleSheet->href().impl()), result, &base64Encoded);
-    return error.isEmpty() && !base64Encoded;
+    return isEmpty(error) && !base64Encoded;
 }
 
 bool InspectorStyleSheet::inlineStyleSheetText(String* result) const

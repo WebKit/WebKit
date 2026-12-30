@@ -101,7 +101,7 @@ public:
     unsigned inspectionLevel() const;
     void didClearWindowObjectInWorld(LocalFrame&, DOMWrapperWorld&);
 
-    WEBCORE_EXPORT void dispatchMessageFromFrontend(const String& message);
+    WEBCORE_EXPORT void dispatchMessageFromFrontend(StringView message);
 
     bool hasLocalFrontend() const;
     bool hasRemoteFrontend() const;

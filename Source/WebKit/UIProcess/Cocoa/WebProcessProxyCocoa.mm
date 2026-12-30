@@ -358,14 +358,14 @@ void WebProcessProxy::deleteServiceWorkerDebuggable(WebCore::ServiceWorkerIdenti
     m_serviceWorkerDebuggableProxies.remove(identifier);
 }
 
-void WebProcessProxy::sendMessageToInspector(WebCore::ServiceWorkerIdentifier identifier, String&& message)
+void WebProcessProxy::sendMessageToInspector(WebCore::ServiceWorkerIdentifier identifier, RefPtr<StringImpl>&& message)
 {
     RELEASE_LOG(Inspector, "WebProcessProxy::sendMessageToInspector");
     if (!shouldEnableRemoteInspector())
         return;
     if (RefPtr serviceWorkerDebuggableProxy = m_serviceWorkerDebuggableProxies.get(identifier)) {
         auto targetID = serviceWorkerDebuggableProxy->targetIdentifier();
-        Inspector::RemoteInspector::singleton().sendMessageToRemote(targetID, WTF::move(message));
+        Inspector::RemoteInspector::singleton().sendMessageToRemote(targetID, message.get());
     }
 }
 #endif

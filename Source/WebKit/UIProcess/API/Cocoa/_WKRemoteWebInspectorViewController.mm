@@ -141,7 +141,7 @@ private:
 
 - (void)sendMessageToFrontend:(NSString *)message
 {
-    m_remoteInspectorProxy->sendMessageToFrontend(message);
+    m_remoteInspectorProxy->sendMessageToFrontend(String { message }.impl());
 }
 
 // MARK: RemoteWebInspectorUIProxyClient methods

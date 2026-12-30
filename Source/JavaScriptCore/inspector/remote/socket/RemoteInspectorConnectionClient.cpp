@@ -90,9 +90,9 @@ std::optional<RemoteInspectorConnectionClient::Event> RemoteInspectorConnectionC
     if (data.isEmpty())
         return std::nullopt;
 
-    String jsonData = String::fromUTF8(data);
+    RefPtr jsonData = String::fromUTF8(data).releaseImpl();
 
-    auto messageValue = JSON::Value::parseJSON(jsonData);
+    auto messageValue = JSON::Value::parseJSON(jsonData.get());
     if (!messageValue)
         return std::nullopt;
 
@@ -119,7 +119,7 @@ std::optional<RemoteInspectorConnectionClient::Event> RemoteInspectorConnectionC
     return event;
 }
 
-std::optional<Vector<Ref<JSON::Object>>> RemoteInspectorConnectionClient::parseTargetListJSON(const String& message)
+std::optional<Vector<Ref<JSON::Object>>> RemoteInspectorConnectionClient::parseTargetListJSON(StringView message)
 {
     auto messageValue = JSON::Value::parseJSON(message);
     if (!messageValue)

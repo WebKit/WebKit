@@ -558,7 +558,7 @@ void WebInspectorBackend::getSerializedCertificate(ResourceLoaderIdentifier reso
     completionHandler(WTF::move(result));
 }
 
-void WebInspectorBackend::resolveWebSocket(uint64_t channelID, const String& objectGroup, CompletionHandler<void(std::expected<String, String>&&)>&& completionHandler)
+void WebInspectorBackend::resolveWebSocket(uint64_t channelID, RefPtr<StringImpl>&& objectGroup, CompletionHandler<void(std::expected<String, String>&&)>&& completionHandler)
 {
     RefPtr page = m_page;
     RefPtr corePage = page ? page->corePage() : nullptr;
@@ -567,9 +567,9 @@ void WebInspectorBackend::resolveWebSocket(uint64_t channelID, const String& obj
         return;
     }
 
-    auto result = Inspector::ResourceUtilities::resolveWebSocketInFrame(*corePage, channelID, objectGroup);
+    auto result = Inspector::ResourceUtilities::resolveWebSocketInFrame(*corePage, channelID, objectGroup.get());
     if (!result) {
-        ASSERT(!result.error().isEmpty());
+        ASSERT(!isEmpty(result.error()));
         completionHandler(makeUnexpected(result.error()));
         return;
     }
@@ -578,7 +578,7 @@ void WebInspectorBackend::resolveWebSocket(uint64_t channelID, const String& obj
     completionHandler(remoteObject->toJSONString());
 }
 
-void WebInspectorBackend::loadResource(WebCore::FrameIdentifier frameID, const String& url, CompletionHandler<void(std::expected<std::tuple<String, String, int>, String>&&)>&& completionHandler)
+void WebInspectorBackend::loadResource(WebCore::FrameIdentifier frameID, RefPtr<StringImpl>&& url, CompletionHandler<void(std::expected<std::tuple<String, String, int>, String>&&)>&& completionHandler)
 {
     // Site Isolation load leg for Network.loadResource: ProxyingNetworkAgent already routed this to
     // the frame's hosting process, so resolve the frame locally and run the load in its document
@@ -602,7 +602,7 @@ void WebInspectorBackend::loadResource(WebCore::FrameIdentifier frameID, const S
         return;
     }
 
-    Inspector::ResourceUtilities::loadResource(*document, url, WTF::move(completionHandler));
+    Inspector::ResourceUtilities::loadResource(*document, String { WTF::move(url) }, WTF::move(completionHandler));
 }
 
 // Convert the JSON protocol matches from ContentSearchUtilities::searchInTextByLines into the plain
@@ -624,7 +624,7 @@ static Vector<Inspector::SearchMatch> convertSearchMatches(JSON::ArrayOf<Inspect
     return result;
 }
 
-void WebInspectorBackend::searchInRequest(WebCore::ResourceLoaderIdentifier resourceID, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&& completionHandler)
+void WebInspectorBackend::searchInRequest(WebCore::ResourceLoaderIdentifier resourceID, RefPtr<StringImpl>&& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&& completionHandler)
 {
     // Mirrors InspectorNetworkAgent::searchInRequest, reading from this process's
     // BackendResourceDataStore (the Site Isolation analog of NetworkResourcesData).
@@ -645,11 +645,11 @@ void WebInspectorBackend::searchInRequest(WebCore::ResourceLoaderIdentifier reso
         return;
     }
 
-    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(resourceData->content().impl(), query.impl(), caseSensitive, isRegex);
+    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(resourceData->content().impl(), query.get(), caseSensitive, isRegex);
     completionHandler(convertSearchMatches(matches.get()), String());
 }
 
-void WebInspectorBackend::searchInFrameResource(WebCore::FrameIdentifier frameID, const String& url, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&& completionHandler)
+void WebInspectorBackend::searchInFrameResource(WebCore::FrameIdentifier frameID, RefPtr<StringImpl>&& url, RefPtr<StringImpl>&& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchMatch>&&, String&& errorString)>&& completionHandler)
 {
     // Mirrors the frame+URL half of InspectorPageAgent::searchInResource: find the resource by URL
     // (main resource vs. cached resource) in this process's copy of the frame, then search its text.
@@ -670,7 +670,7 @@ void WebInspectorBackend::searchInFrameResource(WebCore::FrameIdentifier frameID
         return;
     }
 
-    URL parsedURL({ }, url.impl());
+    URL parsedURL({ }, url.get());
 
     String content;
     bool success = false;
@@ -691,11 +691,11 @@ void WebInspectorBackend::searchInFrameResource(WebCore::FrameIdentifier frameID
         return;
     }
 
-    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(content.impl(), query.impl(), caseSensitive, isRegex);
+    auto matches = Inspector::ContentSearchUtilities::searchInTextByLines(content.impl(), query.get(), caseSensitive, isRegex);
     completionHandler(convertSearchMatches(matches.get()), String());
 }
 
-void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDsMoveIn, const String& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&& completionHandler)
+void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentifier>&& frameIDsMoveIn, RefPtr<StringImpl>&& query, bool caseSensitive, bool isRegex, CompletionHandler<void(Vector<Inspector::SearchResult>&&)>&& completionHandler)
 {
     const auto frameIDs = WTF::move(frameIDsMoveIn);
     // Combines both halves of InspectorPageAgent::searchInResources for the frames this process
@@ -712,7 +712,7 @@ void WebInspectorBackend::searchInFramesAndRequests(Vector<WebCore::FrameIdentif
 
     auto searchType = isRegex ? Inspector::ContentSearchUtilities::SearchType::Regex : Inspector::ContentSearchUtilities::SearchType::ContainsString;
     auto searchCaseSensitive = caseSensitive ? Inspector::ContentSearchUtilities::SearchCaseSensitive::Yes : Inspector::ContentSearchUtilities::SearchCaseSensitive::No;
-    auto regex = Inspector::ContentSearchUtilities::createRegularExpressionForString(query.impl(), searchType, searchCaseSensitive);
+    auto regex = Inspector::ContentSearchUtilities::createRegularExpressionForString(query.get(), searchType, searchCaseSensitive);
 
     for (auto frameID : frameIDs) {
         RefPtr webFrame = WebProcess::singleton().webFrame(frameID);
@@ -1011,7 +1011,7 @@ void WebInspectorBackend::getFrameCookies(Vector<WebCore::FrameIdentifier>&& fra
     completionHandler(copyToVector(cookies));
 }
 
-void WebInspectorBackend::getFrameResourceContent(WebCore::FrameIdentifier frameID, const String& url, CompletionHandler<void(String&& content, bool base64Encoded, String&& errorString)>&& completionHandler)
+void WebInspectorBackend::getFrameResourceContent(WebCore::FrameIdentifier frameID, RefPtr<StringImpl>&& url, CompletionHandler<void(String&& content, bool base64Encoded, String&& errorString)>&& completionHandler)
 {
     // Return the content of a resource hosted by this WebContent process, for the UIProcess
     // ProxyingPageAgent to serve Page.getResourceContent cross-process under Site Isolation.
@@ -1044,7 +1044,7 @@ void WebInspectorBackend::getFrameResourceContent(WebCore::FrameIdentifier frame
     // primitives, the same way searchInFrameResource() does above. Runs on the main thread (same
     // dispatch as getFrameResourceData) because it touches Document / CachedResourceLoader /
     // DocumentLoader.
-    URL parsedURL({ }, url.impl());
+    URL parsedURL({ }, url.get());
     URL loaderURL = loader->url();
 
     String content;

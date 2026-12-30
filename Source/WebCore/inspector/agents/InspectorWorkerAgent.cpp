@@ -85,14 +85,14 @@ Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::disable()
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::setBootstrapScript(const String& source)
+Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::setBootstrapScript(StringImpl* source)
 {
     m_bootstrapScript = source;
 
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::initialized(const String& workerId)
+Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::initialized(StringImpl* workerId)
 {
     RefPtr proxy = m_connectedProxies.get(workerId);
     if (!proxy)
@@ -103,7 +103,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::initialized(const
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::sendMessageToWorker(const String& workerId, const String& message)
+Inspector::Protocol::ErrorStringOr<void> InspectorWorkerAgent::sendMessageToWorker(StringImpl* workerId, StringImpl* message)
 {
     if (!m_enabled)
         return makeUnexpected("Worker domain must be enabled"_s);
@@ -152,12 +152,12 @@ void InspectorWorkerAgent::connectToWorkerInspectorProxy(WorkerInspectorProxy& p
 
     m_connectedProxies.set(proxy.identifier(), proxy);
 
-    m_frontendDispatcher->workerCreated(proxy.identifier(), proxy.url().string(), proxy.name());
+    m_frontendDispatcher->workerCreated(proxy.identifier().impl(), proxy.url().string(), proxy.name().impl());
 }
 
 void InspectorWorkerAgent::disconnectFromWorkerInspectorProxy(WorkerInspectorProxy& proxy)
 {
-    m_frontendDispatcher->workerTerminated(proxy.identifier());
+    m_frontendDispatcher->workerTerminated(proxy.identifier().impl());
 
     m_connectedProxies.remove(proxy.identifier());
 
@@ -186,7 +186,7 @@ void InspectorWorkerAgent::PageChannel::sendMessageFromWorkerToFrontend(WorkerIn
     Locker locker { m_parentAgentLock };
 
     if (CheckedPtr parentAgent = m_parentAgent)
-        parentAgent->frontendDispatcher().dispatchMessageFromWorker(proxy.identifier(), WTF::move(message));
+        parentAgent->frontendDispatcher().dispatchMessageFromWorker(proxy.identifier().impl(), message.releaseImpl());
 }
 
 } // namespace Inspector

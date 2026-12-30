@@ -1872,7 +1872,7 @@ public:
 
     void connectInspector(Inspector::FrontendChannel::ConnectionType);
     void disconnectInspector();
-    void sendMessageToTargetBackend(const String& message);
+    void sendMessageToTargetBackend(RefPtr<StringImpl>&& message);
     void setInspectorShowRulers(bool);
 
     void insertNewlineInQuotedContent();
@@ -2244,7 +2244,7 @@ public:
 
     void flushDeferredDidReceiveMouseEvent();
 
-    void generateTestReport(String&& message, String&& group);
+    void generateTestReport(RefPtr<StringImpl>&& message, RefPtr<StringImpl>&& group);
 
     NODELETE bool isUsingUISideCompositing() const;
 

@@ -1140,7 +1140,7 @@ void InspectorInstrumentation::scriptImportedImpl(InstrumentingAgents& instrumen
 void InspectorInstrumentation::scriptExecutionBlockedByCSPImpl(InstrumentingAgents& instrumentingAgents, const String& directiveText)
 {
     if (CheckedPtr webDebuggerAgent = instrumentingAgents.enabledWebDebuggerAgent())
-        webDebuggerAgent->scriptExecutionBlockedByCSP(directiveText);
+        webDebuggerAgent->scriptExecutionBlockedByCSP(directiveText.impl());
 }
 
 void InspectorInstrumentation::didReceiveScriptResponseImpl(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier)
@@ -1451,7 +1451,7 @@ void InspectorInstrumentation::addMessageToConsoleImpl(InstrumentingAgents& inst
     // FIXME: This should just pass the message on to the debugger agent. JavaScriptCore InspectorDebuggerAgent should know Console MessageTypes.
     if (CheckedPtr webDebuggerAgent = instrumentingAgents.enabledWebDebuggerAgent()) {
         if (isConsoleAssertMessage(source, type))
-            webDebuggerAgent->handleConsoleAssert(messageText);
+            webDebuggerAgent->handleConsoleAssert(messageText.impl());
     }
 }
 
@@ -1461,7 +1461,7 @@ void InspectorInstrumentation::consoleCountImpl(InstrumentingAgents& instrumenti
         return;
 
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->count(state, label);
+        consoleAgent->count(state, label.impl());
 }
 
 void InspectorInstrumentation::consoleCountResetImpl(InstrumentingAgents& instrumentingAgents, JSC::JSGlobalObject* state, const String& label)
@@ -1470,7 +1470,7 @@ void InspectorInstrumentation::consoleCountResetImpl(InstrumentingAgents& instru
         return;
 
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->countReset(state, label);
+        consoleAgent->countReset(state, label.impl());
 }
 
 void InspectorInstrumentation::takeHeapSnapshotImpl(InstrumentingAgents& instrumentingAgents, const String& title)
@@ -1482,7 +1482,7 @@ void InspectorInstrumentation::takeHeapSnapshotImpl(InstrumentingAgents& instrum
 
         auto [timestamp, snapshotData] = WTF::move(result.value());
         if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-            consoleAgent->reportHeapSnapshot(timestamp, snapshotData, title);
+            consoleAgent->reportHeapSnapshot(timestamp, WTF::move(snapshotData), title.impl());
     }
 }
 
@@ -1494,7 +1494,7 @@ void InspectorInstrumentation::startConsoleTimingImpl(InstrumentingAgents& instr
     if (CheckedPtr timelineAgent = instrumentingAgents.trackingTimelineAgent())
         timelineAgent->time(label);
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->startTiming(exec, label);
+        consoleAgent->startTiming(exec, label.impl());
 }
 
 void InspectorInstrumentation::logConsoleTimingImpl(InstrumentingAgents& instrumentingAgents, JSC::JSGlobalObject* exec, const String& label, Ref<Inspector::ScriptArguments>&& arguments)
@@ -1503,7 +1503,7 @@ void InspectorInstrumentation::logConsoleTimingImpl(InstrumentingAgents& instrum
         return;
 
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->logTiming(exec, label, WTF::move(arguments));
+        consoleAgent->logTiming(exec, label.impl(), WTF::move(arguments));
 }
 
 void InspectorInstrumentation::stopConsoleTimingImpl(InstrumentingAgents& instrumentingAgents, JSC::JSGlobalObject* exec, const String& label)
@@ -1512,7 +1512,7 @@ void InspectorInstrumentation::stopConsoleTimingImpl(InstrumentingAgents& instru
         return;
 
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->stopTiming(exec, label);
+        consoleAgent->stopTiming(exec, label.impl());
     if (CheckedPtr timelineAgent = instrumentingAgents.trackingTimelineAgent())
         timelineAgent->timeEnd(label);
 }
@@ -1520,9 +1520,9 @@ void InspectorInstrumentation::stopConsoleTimingImpl(InstrumentingAgents& instru
 void InspectorInstrumentation::consoleTimeStampImpl(InstrumentingAgents& instrumentingAgents, Ref<ScriptArguments>&& arguments)
 {
     if (CheckedPtr timelineAgent = instrumentingAgents.trackingTimelineAgent()) {
-        String message;
+        RefPtr<StringImpl> message;
         Ref { WTF::move(arguments) }->getFirstArgumentAsString(message);
-        timelineAgent->didTimeStamp(message);
+        timelineAgent->didTimeStamp(String { WTF::move(message) });
      }
 }
 

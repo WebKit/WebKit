@@ -68,9 +68,9 @@ public:
     // AnimationBackendDispatcherHandler
     Inspector::Protocol::ErrorStringOr<void> enable();
     Inspector::Protocol::ErrorStringOr<void> disable();
-    Inspector::Protocol::ErrorStringOr<RefPtr<Inspector::Protocol::Animation::Effect>> requestEffect(const Inspector::Protocol::Animation::AnimationId&);
-    Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> requestEffectTarget(const Inspector::Protocol::Animation::AnimationId&);
-    Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> resolveAnimation(const Inspector::Protocol::Animation::AnimationId&, const String& objectGroup);
+    Inspector::Protocol::ErrorStringOr<RefPtr<Inspector::Protocol::Animation::Effect>> requestEffect(StringImpl*);
+    Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::Styleable>> requestEffectTarget(StringImpl*);
+    Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> resolveAnimation(StringImpl*, StringImpl* objectGroup);
     Inspector::Protocol::ErrorStringOr<void> startTracking();
     Inspector::Protocol::ErrorStringOr<void> stopTracking();
 
@@ -95,7 +95,7 @@ protected:
 
 private:
     NODELETE String findAnimationId(WebAnimation&);
-    RefPtr<WebAnimation> assertAnimation(Inspector::Protocol::ErrorString&, const String& animationId);
+    RefPtr<WebAnimation> assertAnimation(Inspector::Protocol::ErrorString&, StringImpl* animationId);
     void bindAnimation(WebAnimation&, RefPtr<Inspector::Protocol::Console::StackTrace> backtrace);
     void animationBindingTimerFired();
     void unbindAnimation(const String& animationId);
@@ -112,17 +112,17 @@ private:
 
     // FIXME <https://webkit.org/b/303593>: Animation should not be destroyed before notifying this agent to unbind it.
     // The value type should be WeakRef or CheckedRef instead.
-    HashMap<Inspector::Protocol::Animation::AnimationId, WeakPtr<WebAnimation, WeakPtrImplWithEventTargetData>> m_animationIdMap;
+    HashMap<RefPtr<StringImpl>, WeakPtr<WebAnimation, WeakPtrImplWithEventTargetData>> m_animationIdMap;
 
     WeakHashMap<WebAnimation, Ref<Inspector::Protocol::Console::StackTrace>, WeakPtrImplWithEventTargetData> m_animationsPendingBinding;
     Timer m_animationBindingTimer;
 
-    Vector<Inspector::Protocol::Animation::AnimationId> m_removedAnimationIds;
+    Vector<String> m_removedAnimationIds;
     Timer m_animationDestroyedTimer;
 
     struct TrackedStyleOriginatedAnimationData {
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(TrackedStyleOriginatedAnimationData);
-        Inspector::Protocol::Animation::AnimationId trackingAnimationId;
+        String trackingAnimationId;
         ComputedEffectTiming lastComputedTiming;
     };
     WeakHashMap<StyleOriginatedAnimation, UniqueRef<TrackedStyleOriginatedAnimationData>, WeakPtrImplWithEventTargetData> m_trackedStyleOriginatedAnimationData;

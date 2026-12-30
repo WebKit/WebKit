@@ -1,5 +1,4 @@
 bytecompiler/NodesCodegen.cpp
-debugger/Debugger.cpp
 dfg/DFGLazyJSValue.cpp
 ftl/FTLCompile.cpp
 ftl/FTLLowerDFGToB3.cpp

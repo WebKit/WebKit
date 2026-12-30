@@ -98,12 +98,12 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOMStorage::Item
     if (!storageArea)
         return makeUnexpected(errorString);
 
-    auto storageItems = JSON::ArrayOf<JSON::ArrayOf<String>>::create();
+    auto storageItems = JSON::ArrayOf<JSON::ArrayOf<RefPtr<StringImpl>>>::create();
     for (unsigned i = 0; i < storageArea->length(); ++i) {
         String key = storageArea->key(i);
         String value = storageArea->item(key);
 
-        auto entry = JSON::ArrayOf<String>::create();
+        auto entry = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         entry->addItem(key.impl());
         entry->addItem(value.impl());
         storageItems->addItem(WTF::move(entry));
@@ -111,7 +111,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOMStorage::Item
     return storageItems;
 }
 
-Inspector::CommandResult<void> FrameDOMStorageAgent::setDOMStorageItem(Ref<JSON::Object>&& storageIdMoveIn, const String& key, const String& value)
+Inspector::CommandResult<void> FrameDOMStorageAgent::setDOMStorageItem(Ref<JSON::Object>&& storageIdMoveIn, StringImpl* key, StringImpl* value)
 {
     const Ref storageId = WTF::move(storageIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
@@ -129,7 +129,7 @@ Inspector::CommandResult<void> FrameDOMStorageAgent::setDOMStorageItem(Ref<JSON:
     return { };
 }
 
-Inspector::CommandResult<void> FrameDOMStorageAgent::removeDOMStorageItem(Ref<JSON::Object>&& storageIdMoveIn, const String& key)
+Inspector::CommandResult<void> FrameDOMStorageAgent::removeDOMStorageItem(Ref<JSON::Object>&& storageIdMoveIn, StringImpl* key)
 {
     const Ref storageId = WTF::move(storageIdMoveIn);
     Inspector::Protocol::ErrorString errorString;
@@ -167,11 +167,11 @@ void FrameDOMStorageAgent::didDispatchDOMStorageEvent(const String& key, const S
     if (key.isNull())
         m_frontendDispatcher->domStorageItemsCleared(WTF::move(id));
     else if (newValue.isNull())
-        m_frontendDispatcher->domStorageItemRemoved(WTF::move(id), key);
+        m_frontendDispatcher->domStorageItemRemoved(WTF::move(id), key.impl());
     else if (oldValue.isNull())
-        m_frontendDispatcher->domStorageItemAdded(WTF::move(id), key, newValue);
+        m_frontendDispatcher->domStorageItemAdded(WTF::move(id), key.impl(), newValue.impl());
     else
-        m_frontendDispatcher->domStorageItemUpdated(WTF::move(id), key, oldValue, newValue);
+        m_frontendDispatcher->domStorageItemUpdated(WTF::move(id), key.impl(), oldValue.impl(), newValue.impl());
 }
 
 RefPtr<StorageArea> FrameDOMStorageAgent::findStorageArea(Inspector::Protocol::ErrorString& errorString, const JSON::Object& storageId, RefPtr<LocalFrame>& targetFrame)

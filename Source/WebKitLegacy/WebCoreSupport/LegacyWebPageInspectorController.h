@@ -59,7 +59,7 @@ public:
     bool hasLocalFrontend() const;
 
     void dispatchMessageFromFrontend(const String& message);
-    void sendMessageToInspectorFrontend(const String& targetID, const String& message);
+    void sendMessageToInspectorFrontend(const String& targetID, StringImpl* message);
 
 private:
     explicit LegacyWebPageInspectorController(WebCore::Page&);

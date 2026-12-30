@@ -359,9 +359,9 @@ class KeyPath;
 
 namespace TestHelpers {
 
-String getEnumConstantValue(int code);
+ASCIILiteral getEnumConstantValue(int code);
 
-template<typename T> String getEnumConstantValue(T enumValue)
+template<typename T> ASCIILiteral getEnumConstantValue(T enumValue)
 {
     return getEnumConstantValue(static_cast<int>(enumValue));
 }
@@ -415,7 +415,7 @@ public:
         Builder<STATE | TypeSet>& setType(Type in_type)
         {
             static_assert(!(STATE & TypeSet), "property type already set");
-            Ref { *m_result }->setString("type"_s, Protocol::TestHelpers::getEnumConstantValue(in_type).releaseImpl());
+            Ref { *m_result }->setString("type"_s, Protocol::TestHelpers::getEnumConstantValue(in_type));
             return castState<TypeSet>();
         }
 
@@ -443,12 +443,12 @@ public:
         return Builder<NoFieldsSet>(adoptRef(*new KeyPath));
     }
 
-    void setString(const String& in_opt_string)
+    void setString(RefPtr<StringImpl>&& in_opt_string)
     {
-        JSON::ObjectBase::setString("string"_s, in_opt_string.impl());
+        JSON::ObjectBase::setString("string"_s, WTF::move(in_opt_string));
     }
 
-    void setArray(Ref<JSON::ArrayOf<String>>&& in_opt_array)
+    void setArray(Ref<JSON::ArrayOf<RefPtr<StringImpl>>>&& in_opt_array)
     {
         JSON::ObjectBase::setArray("array"_s, WTF::move(in_opt_array));
     }
@@ -461,11 +461,11 @@ public:
 namespace TestHelpers {
 
 template<typename ProtocolEnumType>
-std::optional<ProtocolEnumType> parseEnumValueFromString(const String&);
+std::optional<ProtocolEnumType> parseEnumValueFromString(StringView);
 
 // Enums in the 'Runtime' Domain
 template<>
-std::optional<Protocol::Runtime::KeyPath::Type> parseEnumValueFromString<Protocol::Runtime::KeyPath::Type>(const String&);
+std::optional<Protocol::Runtime::KeyPath::Type> parseEnumValueFromString<Protocol::Runtime::KeyPath::Type>(StringView);
 
 } // namespace TestHelpers
 
@@ -521,13 +521,13 @@ static const auto enum_constant_values = WTF::toArray<ASCIILiteral>({
     "array"_s,
 });
 
-String getEnumConstantValue(int code) {
+ASCIILiteral getEnumConstantValue(int code) {
     return enum_constant_values[code];
 }
 
 // Enums in the 'Runtime' Domain
 
-template<> std::optional<Protocol::Runtime::KeyPath::Type> parseEnumValueFromString<Protocol::Runtime::KeyPath::Type>(const String& protocolString)
+template<> std::optional<Protocol::Runtime::KeyPath::Type> parseEnumValueFromString<Protocol::Runtime::KeyPath::Type>(StringView protocolString)
 {
     static const auto constantValues = WTF::toArray<size_t>({
         (size_t)Protocol::Runtime::KeyPath::Type::Null,
@@ -913,9 +913,16 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
 
-inline String toProtocolString(TestProtocolRuntimeKeyPathType value)
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
+
+inline ASCIILiteral toProtocolString(TestProtocolRuntimeKeyPathType value)
 {
     switch(value) {
     case TestProtocolRuntimeKeyPathTypeNull:
@@ -928,7 +935,7 @@ inline String toProtocolString(TestProtocolRuntimeKeyPathType value)
 }
 
 template<>
-inline std::optional<TestProtocolRuntimeKeyPathType> fromProtocolString(const String& value)
+inline std::optional<TestProtocolRuntimeKeyPathType> fromProtocolString(StringView value)
 {
     static constexpr SortedArrayMap map { WTF::toArray<std::pair<ComparableASCIILiteral, TestProtocolRuntimeKeyPathType>>({
         { "array"_s, TestProtocolRuntimeKeyPathTypeArray },

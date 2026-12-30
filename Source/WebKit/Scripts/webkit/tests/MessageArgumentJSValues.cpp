@@ -297,6 +297,12 @@ std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObjec
         return jsValueForDecodedMessage<MessageName::TestWithStreamSwift_SendStringSync>(globalObject, decoder);
     case MessageName::TestWithStreamSwiftEnabledBy_SendString:
         return jsValueForDecodedMessage<MessageName::TestWithStreamSwiftEnabledBy_SendString>(globalObject, decoder);
+    case MessageName::TestWithStringImpl_TestStringImpl:
+        return jsValueForDecodedMessage<MessageName::TestWithStringImpl_TestStringImpl>(globalObject, decoder);
+    case MessageName::TestWithStringImpl_TestStringImplWithReply:
+        return jsValueForDecodedMessage<MessageName::TestWithStringImpl_TestStringImplWithReply>(globalObject, decoder);
+    case MessageName::TestWithStringImpl_TestStringImplWithReplyReply:
+        return jsValueForDecodedMessage<MessageName::TestWithStringImpl_TestStringImplWithReplyReply>(globalObject, decoder);
     case MessageName::TestWithSuperclass_LoadURL:
         return jsValueForDecodedMessage<MessageName::TestWithSuperclass_LoadURL>(globalObject, decoder);
 #if ENABLE(TEST_FEATURE)
@@ -502,6 +508,8 @@ std::optional<JSC::JSValue> jsValueForReplyArguments(JSC::JSGlobalObject* global
 #endif
     case MessageName::TestWithStreamSwift_SendStringSync:
         return jsValueForDecodedMessageReply<MessageName::TestWithStreamSwift_SendStringSync>(globalObject, decoder);
+    case MessageName::TestWithStringImpl_TestStringImplWithReply:
+        return jsValueForDecodedMessageReply<MessageName::TestWithStringImpl_TestStringImplWithReply>(globalObject, decoder);
 #if ENABLE(TEST_FEATURE)
     case MessageName::TestWithSuperclass_TestAsyncMessage:
         return jsValueForDecodedMessageReply<MessageName::TestWithSuperclass_TestAsyncMessage>(globalObject, decoder);

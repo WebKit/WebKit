@@ -553,7 +553,7 @@ private:
     void setAttachedWindowWidth(unsigned) final { }
     void setSheetRect(const FloatRect&) final { }
 
-    void sendMessageToFrontend(const String& message) final;
+    void sendMessageToFrontend(StringImpl* message) final;
     ConnectionType connectionType() const final { return ConnectionType::Local; }
 
     RefPtr<LocalDOMWindow> m_frontendWindow;
@@ -592,7 +592,7 @@ void InspectorStubFrontend::closeWindow()
     m_frontendWindow = nullptr;
 }
 
-void InspectorStubFrontend::sendMessageToFrontend(const String& message)
+void InspectorStubFrontend::sendMessageToFrontend(StringImpl* message)
 {
     frontendAPIDispatcher().dispatchMessageAsync(message);
 }

@@ -280,8 +280,8 @@ public:
     ~DatabaseFrontendDispatcher();
     WTF_MAKE_NONCOPYABLE(DatabaseFrontendDispatcher);
     WTF_MAKE_NONMOVABLE(DatabaseFrontendDispatcher);
-    void didExecuteOptionalParameters(RefPtr<JSON::ArrayOf<String>>&& opt_columnNames, const String& opt_notes, std::optional<double>&& opt_timestamp, RefPtr<JSON::Object>&& opt_values, RefPtr<JSON::Value>&& opt_payload, RefPtr<Protocol::Database::Error>&& opt_sqlError, const String& opt_screenColor, RefPtr<Protocol::Database::ColorList>&& opt_alternateColors, const String& opt_printColor);
-    void didExecuteNoOptionalParameters(Ref<JSON::ArrayOf<String>>&& columnNames, const String& notes, double timestamp, Ref<JSON::Object>&& values, Ref<JSON::Value>&& payload, Ref<Protocol::Database::Error>&& sqlError, const String& screenColor, Ref<Protocol::Database::ColorList>&& alternateColors, const String& printColor);
+    void didExecuteOptionalParameters(RefPtr<JSON::ArrayOf<RefPtr<StringImpl>>>&& opt_columnNames, RefPtr<StringImpl>&& opt_notes, std::optional<double>&& opt_timestamp, RefPtr<JSON::Object>&& opt_values, RefPtr<JSON::Value>&& opt_payload, RefPtr<Protocol::Database::Error>&& opt_sqlError, RefPtr<StringImpl>&& opt_screenColor, RefPtr<Protocol::Database::ColorList>&& opt_alternateColors, RefPtr<StringImpl>&& opt_printColor);
+    void didExecuteNoOptionalParameters(Ref<JSON::ArrayOf<RefPtr<StringImpl>>>&& columnNames, RefPtr<StringImpl>&& notes, double timestamp, Ref<JSON::Object>&& values, Ref<JSON::Value>&& payload, Ref<Protocol::Database::Error>&& sqlError, RefPtr<StringImpl>&& screenColor, Ref<Protocol::Database::ColorList>&& alternateColors, RefPtr<StringImpl>&& printColor);
 private:
     const CheckedRef<FrontendRouter> m_frontendRouter;
 };
@@ -330,7 +330,7 @@ DatabaseFrontendDispatcher::DatabaseFrontendDispatcher(FrontendRouter& frontendR
 
 DatabaseFrontendDispatcher::~DatabaseFrontendDispatcher() = default;
 
-void DatabaseFrontendDispatcher::didExecuteOptionalParameters(RefPtr<JSON::ArrayOf<String>>&& opt_columnNames, const String& opt_notes, std::optional<double>&& opt_timestamp, RefPtr<JSON::Object>&& opt_values, RefPtr<JSON::Value>&& opt_payload, RefPtr<Protocol::Database::Error>&& opt_sqlError, const String& opt_screenColor, RefPtr<Protocol::Database::ColorList>&& opt_alternateColors, const String& opt_printColor)
+void DatabaseFrontendDispatcher::didExecuteOptionalParameters(RefPtr<JSON::ArrayOf<RefPtr<StringImpl>>>&& opt_columnNames, RefPtr<StringImpl>&& opt_notes, std::optional<double>&& opt_timestamp, RefPtr<JSON::Object>&& opt_values, RefPtr<JSON::Value>&& opt_payload, RefPtr<Protocol::Database::Error>&& opt_sqlError, RefPtr<StringImpl>&& opt_screenColor, RefPtr<Protocol::Database::ColorList>&& opt_alternateColors, RefPtr<StringImpl>&& opt_printColor)
 {
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Database.didExecuteOptionalParameters"_s);
@@ -338,7 +338,7 @@ void DatabaseFrontendDispatcher::didExecuteOptionalParameters(RefPtr<JSON::Array
     if (!!opt_columnNames)
         protocol_paramsObject->setArray("columnNames"_s, opt_columnNames.releaseNonNull());
     if (!!opt_notes)
-        protocol_paramsObject->setString("notes"_s, opt_notes.impl());
+        protocol_paramsObject->setString("notes"_s, WTF::move(opt_notes));
     if (!!opt_timestamp)
         protocol_paramsObject->setDouble("timestamp"_s, *opt_timestamp);
     if (!!opt_values)
@@ -348,33 +348,33 @@ void DatabaseFrontendDispatcher::didExecuteOptionalParameters(RefPtr<JSON::Array
     if (!!opt_sqlError)
         protocol_paramsObject->setObject("sqlError"_s, opt_sqlError.releaseNonNull());
     if (!!opt_screenColor)
-        protocol_paramsObject->setString("screenColor"_s, opt_screenColor.impl());
+        protocol_paramsObject->setString("screenColor"_s, WTF::move(opt_screenColor));
     if (!!opt_alternateColors)
         protocol_paramsObject->setArray("alternateColors"_s, opt_alternateColors.releaseNonNull());
     if (!!opt_printColor)
-        protocol_paramsObject->setString("printColor"_s, opt_printColor.impl());
+        protocol_paramsObject->setString("printColor"_s, WTF::move(opt_printColor));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 
-void DatabaseFrontendDispatcher::didExecuteNoOptionalParameters(Ref<JSON::ArrayOf<String>>&& columnNames, const String& notes, double timestamp, Ref<JSON::Object>&& values, Ref<JSON::Value>&& payload, Ref<Protocol::Database::Error>&& sqlError, const String& screenColor, Ref<Protocol::Database::ColorList>&& alternateColors, const String& printColor)
+void DatabaseFrontendDispatcher::didExecuteNoOptionalParameters(Ref<JSON::ArrayOf<RefPtr<StringImpl>>>&& columnNames, RefPtr<StringImpl>&& notes, double timestamp, Ref<JSON::Object>&& values, Ref<JSON::Value>&& payload, Ref<Protocol::Database::Error>&& sqlError, RefPtr<StringImpl>&& screenColor, Ref<Protocol::Database::ColorList>&& alternateColors, RefPtr<StringImpl>&& printColor)
 {
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Database.didExecuteNoOptionalParameters"_s);
     auto protocol_paramsObject = JSON::Object::create();
     protocol_paramsObject->setArray("columnNames"_s, WTF::move(columnNames));
-    protocol_paramsObject->setString("notes"_s, notes.impl());
+    protocol_paramsObject->setString("notes"_s, WTF::move(notes));
     protocol_paramsObject->setDouble("timestamp"_s, timestamp);
     protocol_paramsObject->setObject("values"_s, WTF::move(values));
     protocol_paramsObject->setValue("payload"_s, WTF::move(payload));
     protocol_paramsObject->setObject("sqlError"_s, WTF::move(sqlError));
-    protocol_paramsObject->setString("screenColor"_s, screenColor.impl());
+    protocol_paramsObject->setString("screenColor"_s, WTF::move(screenColor));
     protocol_paramsObject->setArray("alternateColors"_s, WTF::move(alternateColors));
-    protocol_paramsObject->setString("printColor"_s, printColor.impl());
+    protocol_paramsObject->setString("printColor"_s, WTF::move(printColor));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 
 } // namespace Inspector
@@ -436,9 +436,9 @@ class Error;
 // Typedefs.
 namespace Database {
 /* Unique identifier of Database object. */
-using DatabaseId = String;
-using PrimaryColors = String;
-using ColorList = JSON::ArrayOf<String>;
+using DatabaseId = RefPtr<StringImpl>;
+using PrimaryColors = RefPtr<StringImpl>;
+using ColorList = JSON::ArrayOf<RefPtr<StringImpl>>;
 } // Database
 // End of typedefs.
 
@@ -480,10 +480,10 @@ public:
         friend class Error;
     public:
 
-        Builder<STATE | MessageSet>& setMessage(const String& in_message)
+        Builder<STATE | MessageSet>& setMessage(RefPtr<StringImpl>&& in_message)
         {
             static_assert(!(STATE & MessageSet), "property message already set");
-            Ref { *m_result }->setString("message"_s, in_message.impl());
+            Ref { *m_result }->setString("message"_s, WTF::move(in_message));
             return castState<MessageSet>();
         }
 
@@ -855,7 +855,7 @@ using namespace Inspector;
     if (printColor)
         protocol_paramsObject->setString("printColor"_s, StringImpl::create((*printColor)));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
-    router.sendEvent(protocol_jsonMessage->toJSONString());
+    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 
 - (void)didExecuteNoOptionalParametersWithColumnNames:(NSArray/*<NSString>*/ *)columnNames notes:(NSString *)notes timestamp:(double)timestamp values:(RWIProtocolJSONObject *)values payload:(RWIProtocolJSONObject *)payload sqlError:(TestProtocolDatabaseError *)sqlError screenColor:(NSString *)screenColor alternateColors:(NSArray/*<NSString>*/ *)alternateColors printColor:(NSString *)printColor
@@ -884,7 +884,7 @@ using namespace Inspector;
     protocol_paramsObject->setArray("alternateColors"_s, toJSONStringArray(alternateColors));
     protocol_paramsObject->setString("printColor"_s, StringImpl::create(printColor));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
-    router.sendEvent(protocol_jsonMessage->toJSONString());
+    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
 }
 
 @end
@@ -1032,7 +1032,14 @@ __attribute__((visibility ("default")))
 namespace Inspector {
 
 template<typename ObjCEnumType>
-std::optional<ObjCEnumType> fromProtocolString(const String& value);
+std::optional<ObjCEnumType> fromProtocolString(StringView value);
+
+template<typename ObjCEnumType>
+std::optional<ObjCEnumType> fromProtocolString(CFStringRef value)
+{
+    auto string = StringImpl::create(value);
+    return fromProtocolString<ObjCEnumType>(StringView { string.get() });
+}
 
 
 

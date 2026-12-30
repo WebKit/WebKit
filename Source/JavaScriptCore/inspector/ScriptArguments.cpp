@@ -89,7 +89,7 @@ std::optional<RefPtr<StringImpl>> ScriptArguments::getArgumentAtIndexAsString(si
     return argumentAsString(globalObject, argumentAt(argumentIndex));
 }
 
-bool ScriptArguments::getFirstArgumentAsString(String& result) const
+bool ScriptArguments::getFirstArgumentAsString(RefPtr<StringImpl>& result) const
 {
     auto argument = getArgumentAtIndexAsString(0);
     if (!argument)
@@ -99,7 +99,7 @@ bool ScriptArguments::getFirstArgumentAsString(String& result) const
     return true;
 }
 
-Vector<String> ScriptArguments::getArgumentsAsStrings() const
+Vector<RefPtr<StringImpl>> ScriptArguments::getArgumentsAsStrings() const
 {
     auto* globalObject = this->globalObject();
     ASSERT(globalObject);
@@ -107,7 +107,7 @@ Vector<String> ScriptArguments::getArgumentsAsStrings() const
         return { };
 
     return WTF::map(m_arguments, [globalObject](auto& argument) {
-        return String { argumentAsString(globalObject, argument.get()) };
+        return argumentAsString(globalObject, argument.get());
     });
 }
 

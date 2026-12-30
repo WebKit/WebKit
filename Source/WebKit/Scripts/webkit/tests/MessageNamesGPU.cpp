@@ -102,6 +102,8 @@ static constexpr Detail::MessageDescription gpuProcessMessageDescriptions[] {
 #endif
     Detail::MessageDescription { "TestWithStream_SendString", MessageName::TestWithStream_SendString, ReceiverName::TestWithStream, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStream_SendStringAsyncReply", MessageName::TestWithStream_SendStringAsyncReply, ReceiverName::TestWithStream, false, false, true, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStringImpl_TestStringImpl", MessageName::TestWithStringImpl_TestStringImpl, ReceiverName::TestWithStringImpl, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStringImpl_TestStringImplWithReplyReply", MessageName::TestWithStringImpl_TestStringImplWithReplyReply, ReceiverName::TestWithStringImpl, false, false, true, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithSuperclassAndWantsAsyncDispatch_LoadURL", MessageName::TestWithSuperclassAndWantsAsyncDispatch_LoadURL, ReceiverName::TestWithSuperclassAndWantsAsyncDispatch, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithSuperclassAndWantsDispatch_LoadURL", MessageName::TestWithSuperclassAndWantsDispatch_LoadURL, ReceiverName::TestWithSuperclassAndWantsDispatch, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithSuperclass_LoadURL", MessageName::TestWithSuperclass_LoadURL, ReceiverName::TestWithSuperclass, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
@@ -205,6 +207,7 @@ static constexpr Detail::MessageDescription gpuProcessMessageDescriptions[] {
     Detail::MessageDescription { "TestWithSemaphore_ReceiveSemaphore", MessageName::TestWithSemaphore_ReceiveSemaphore, ReceiverName::TestWithSemaphore, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStream_CallWithIdentifier", MessageName::TestWithStream_CallWithIdentifier, ReceiverName::TestWithStream, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithStream_SendStringAsync", MessageName::TestWithStream_SendStringAsync, ReceiverName::TestWithStream, true, false, false, ProcessName::Unknown, ProcessName::Unknown },
+    Detail::MessageDescription { "TestWithStringImpl_TestStringImplWithReply", MessageName::TestWithStringImpl_TestStringImplWithReply, ReceiverName::TestWithStringImpl, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
 #if ENABLE(TEST_FEATURE)
     Detail::MessageDescription { "TestWithSuperclass_TestAsyncMessage", MessageName::TestWithSuperclass_TestAsyncMessage, ReceiverName::TestWithSuperclass, false, false, false, ProcessName::Unknown, ProcessName::Unknown },
     Detail::MessageDescription { "TestWithSuperclass_TestAsyncMessageAnyThread", MessageName::TestWithSuperclass_TestAsyncMessageAnyThread, ReceiverName::TestWithSuperclass, false, false, false, ProcessName::Unknown, ProcessName::Unknown },

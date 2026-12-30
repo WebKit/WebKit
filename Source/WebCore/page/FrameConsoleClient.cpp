@@ -165,7 +165,9 @@ void FrameConsoleClient::addMessage(std::unique_ptr<Inspector::ConsoleMessage>&&
         std::span<const String> additionalArguments;
         Vector<String> messageArgumentsVector;
         if (consoleMessage->type() == MessageType::Image) {
-            messageArgumentsVector = RefPtr { consoleMessage->arguments() }->getArgumentsAsStrings();
+            messageArgumentsVector = WTF::map(RefPtr { consoleMessage->arguments() }->getArgumentsAsStrings(), [](RefPtr<StringImpl>&& argument) {
+                return String { WTF::move(argument) };
+            });
             if (!messageArgumentsVector.isEmpty()) {
                 message = borrow(messageArgumentsVector)->first();
                 additionalArguments = messageArgumentsVector.subspan(1);
@@ -222,8 +224,9 @@ void FrameConsoleClient::addMessage(MessageSource source, MessageLevel level, co
 void FrameConsoleClient::messageWithTypeAndLevel(MessageType type, MessageLevel level, JSC::JSGlobalObject* lexicalGlobalObject, Ref<Inspector::ScriptArguments>&& argumentsMoveIn)
 {
     Ref arguments = WTF::move(argumentsMoveIn);
-    String messageText;
-    bool messageIsFirstArgument = arguments->getFirstArgumentAsString(messageText);
+    RefPtr<StringImpl> firstArgument;
+    bool messageIsFirstArgument = arguments->getFirstArgumentAsString(firstArgument);
+    String messageText { WTF::move(firstArgument) };
 
     auto message = makeUnique<Inspector::ConsoleMessage>(MessageSource::ConsoleAPI, type, level, messageText.impl(), arguments.copyRef(), lexicalGlobalObject);
     message->setMessageIsFirstArgument(messageIsFirstArgument);
@@ -409,7 +412,7 @@ static void takeScreenshotInClient(const LocalFrame& frame, Inspector::ConsoleMe
         return;
 
     String identifier { Inspector::IdentifiersFactory::createIdentifier() };
-    message.setScreenshot(identifier, client->takeConsoleScreenshot(frame.frameID(), identifier, rect));
+    message.setScreenshot(identifier.impl(), client->takeConsoleScreenshot(frame.frameID(), identifier, rect));
 }
 
 // A DOMRect is in the page's coordinates, that is the main frame's document coordinates, from any frame.

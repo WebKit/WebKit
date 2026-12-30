@@ -142,7 +142,7 @@ void InspectorFrontendAPIDispatcher::dispatchCommandWithResultAsync(const String
     evaluateOrQueueExpression(expressionForEvaluatingCommand(command, WTF::move(arguments)), WTF::move(resultHandler));
 }
 
-void InspectorFrontendAPIDispatcher::dispatchMessageAsync(const String& message)
+void InspectorFrontendAPIDispatcher::dispatchMessageAsync(StringImpl* message)
 {
     evaluateOrQueueExpression(makeString("InspectorFrontendAPI.dispatchMessageAsync("_s, message, ')'));
 }

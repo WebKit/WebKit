@@ -68,7 +68,7 @@ BidiDigitalCredentialsAgent::~BidiDigitalCredentialsAgent()
     cancelAllPendingRequests();
 }
 
-void BidiDigitalCredentialsAgent::setVirtualWalletBehavior(Inspector::Protocol::BidiDigitalCredentials::VirtualWalletAction action, const String& optionalContext, std::optional<Inspector::Protocol::BidiDigitalCredentials::DigitalCredentialProtocol>&& optionalProtocol, RefPtr<JSON::Object>&& optionalResponseMoveIn, CommandCallback<void>&& callback)
+void BidiDigitalCredentialsAgent::setVirtualWalletBehavior(Inspector::Protocol::BidiDigitalCredentials::VirtualWalletAction action, StringImpl* optionalContext, std::optional<Inspector::Protocol::BidiDigitalCredentials::DigitalCredentialProtocol>&& optionalProtocol, RefPtr<JSON::Object>&& optionalResponseMoveIn, CommandCallback<void>&& callback)
 {
     const RefPtr optionalResponse = WTF::move(optionalResponseMoveIn);
     RefPtr session = m_session.get();
@@ -77,7 +77,7 @@ void BidiDigitalCredentialsAgent::setVirtualWalletBehavior(Inspector::Protocol::
     using VirtualWalletAction = Inspector::Protocol::BidiDigitalCredentials::VirtualWalletAction;
 
     auto applyBehavior = [&](VirtualWalletBehavior&& behavior) {
-        if (!optionalContext.isEmpty())
+        if (!isEmpty(optionalContext))
             m_browsingContextToWalletBehaviors.set(optionalContext, WTF::move(behavior));
         else
             m_defaultBehavior = WTF::move(behavior);
@@ -101,7 +101,7 @@ void BidiDigitalCredentialsAgent::setVirtualWalletBehavior(Inspector::Protocol::
     case VirtualWalletAction::Clear:
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(optionalProtocol, InvalidParameter, "Only action 'respond' accepts a 'protocol' parameter."_s);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(optionalResponse, InvalidParameter, "Only action 'respond' accepts a 'response' parameter."_s);
-        if (!optionalContext.isEmpty())
+        if (!isEmpty(optionalContext))
             m_browsingContextToWalletBehaviors.remove(optionalContext);
         else
             m_defaultBehavior = std::nullopt;

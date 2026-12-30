@@ -167,12 +167,12 @@ private:
         return webkitWebViewGetCurrentScriptDialogMessage(webView);
     }
 
-    void setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession&, WebPageProxy& page, const String& userInput) override
+    void setUserInputForCurrentJavaScriptPromptOnPage(WebAutomationSession&, WebPageProxy& page, StringImpl* userInput) override
     {
         auto* webView = webkitWebContextGetWebViewForPage(m_session->priv->webContext, &page);
         if (!webView)
             return;
-        webkitWebViewSetCurrentScriptDialogUserInput(webView, userInput);
+        webkitWebViewSetCurrentScriptDialogUserInput(webView, String { userInput });
     }
 
     std::optional<API::AutomationSessionClient::JavaScriptDialogType> typeOfCurrentJavaScriptDialogOnPage(WebAutomationSession&, WebPageProxy& page) override
@@ -354,7 +354,7 @@ static WebKitNetworkProxyMode parseProxyCapabilities(const Inspector::RemoteInsp
         return WEBKIT_NETWORK_PROXY_MODE_NO_PROXY;
 
     if (!proxy.ignoreAddressList.isEmpty()) {
-        auto ignoreAddressListUTF8 = WTF::map(proxy.ignoreAddressList, [](const String& ignoreAddress) {
+        auto ignoreAddressListUTF8 = WTF::map(proxy.ignoreAddressList, [](const RefPtr<StringImpl>& ignoreAddress) {
             return makeUTF8CString(ignoreAddress);
         });
         Vector<const char*> ignoreAddressList(ReserveCapacityTag { }, ignoreAddressListUTF8.size() + 1);

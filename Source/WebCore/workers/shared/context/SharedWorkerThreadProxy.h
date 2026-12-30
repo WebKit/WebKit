@@ -88,7 +88,7 @@ private:
     ScriptExecutionContextIdentifier loaderContextIdentifier() const final;
 
     // WorkerDebuggerProxy.
-    void postMessageToDebugger(const String&) final;
+    void postMessageToDebugger(StringImpl*) final;
     void setResourceCachingDisabledByWebInspector(bool) final;
 
     // WorkerBadgeProxy

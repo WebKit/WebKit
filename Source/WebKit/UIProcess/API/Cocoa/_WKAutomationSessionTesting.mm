@@ -58,10 +58,10 @@ public:
 
     ConnectionType connectionType() const final { return ConnectionType::Local; }
 
-    void sendMessageToFrontend(const String& message) final
+    void sendMessageToFrontend(StringImpl* message) final
     {
         if (m_handler)
-            m_handler(message.createNSString().get());
+            m_handler(createNSString(message).get());
     }
 
 private:

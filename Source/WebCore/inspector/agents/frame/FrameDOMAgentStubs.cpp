@@ -36,7 +36,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::DataBinding
     return makeUnexpected("Not supported for frame targets"_s);
 }
 
-Inspector::CommandResult<String> FrameDOMAgent::getAssociatedDataForNode(int)
+Inspector::CommandResult<RefPtr<StringImpl>> FrameDOMAgent::getAssociatedDataForNode(int)
 {
     return makeUnexpected("Not supported for frame targets"_s);
 }

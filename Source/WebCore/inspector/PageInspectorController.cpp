@@ -432,7 +432,7 @@ void PageInspectorController::show()
 
 void PageInspectorController::evaluateForTestInFrontend(const String& script)
 {
-    CheckedRef { ensureInspectorAgent() }->evaluateForTestInFrontend(script);
+    CheckedRef { ensureInspectorAgent() }->evaluateForTestInFrontend(script.impl());
 }
 
 void PageInspectorController::drawHighlight(GraphicsContext& context) const
@@ -552,7 +552,7 @@ Vector<size_t> PageInspectorController::overlayOwnerFlexLineStarts(const RenderO
     return domAgent->flexibleBoxRendererCachedItemsAtStartOfLine(renderer);
 }
 
-void PageInspectorController::dispatchMessageFromFrontend(const String& message)
+void PageInspectorController::dispatchMessageFromFrontend(StringView message)
 {
     m_backendDispatcher->dispatch(message);
 }

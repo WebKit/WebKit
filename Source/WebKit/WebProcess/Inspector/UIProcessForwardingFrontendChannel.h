@@ -44,7 +44,7 @@ public:
 
 private:
     ConnectionType connectionType() const override { return m_connectionType; }
-    void sendMessageToFrontend(const String& message) override;
+    void sendMessageToFrontend(StringImpl* message) override;
 
     WeakRef<WebPage> m_page;
     String m_targetId;

@@ -1440,7 +1440,7 @@ void WebFrameProxy::takeSnapshotOfNode(JSHandleIdentifier identifier, Completion
 void WebFrameProxy::sendMessageToInspectorFrontend(const String& targetId, const String& message)
 {
     if (RefPtr page = m_page.get())
-        page->inspectorController().sendMessageToInspectorFrontend(targetId, message);
+        page->inspectorController().sendMessageToInspectorFrontend(targetId, message.impl());
 }
 
 void WebFrameProxy::requestTextExtraction(WebCore::TextExtraction::Request&& request, CompletionHandler<void(WebCore::TextExtraction::Result&&)>&& completion)

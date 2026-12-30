@@ -104,7 +104,7 @@ CommandResult<void> BidiNetworkAgent::setCacheBehavior(CacheBehavior cacheBehavi
 
     auto pages = session->pagesForTopLevelBrowsingContexts(*optionalContexts);
     if (!pages)
-        return makeUnexpected(pages.error().toProtocolString());
+        return makeUnexpected(pages.error().toProtocolString().releaseImpl());
 
     for (Ref page : *pages) {
         if (cacheBehavior == m_defaultCacheBehavior)
@@ -213,7 +213,7 @@ BidiNetworkAgent::EventTarget BidiNetworkAgent::eventTargetForRequest(const Requ
 
     RefPtr frame = WebFrameProxy::webFrame(state.frameID);
     if (frame && frame->page() == page.get()) {
-        target.context = session->effectiveHandleForWebFrameProxy(*frame);
+        target.context = session->effectiveHandleForWebFrameProxy(*frame).releaseImpl();
         target.subscriptionScope = session->bidiSubscriptionScopeForFrame(*frame);
         return target;
     }
@@ -235,10 +235,10 @@ Ref<Inspector::Protocol::BidiNetwork::RequestData> BidiNetworkAgent::buildReques
     for (auto& header : state.request.httpHeaderFields()) {
         headersSize += header.key.length() + 2 + header.value.length() + 2;
         headers->addItem(NetworkProtocol::Header::create()
-            .setName(header.key)
+            .setName(header.key.impl())
             .setValue(NetworkProtocol::BytesValue::create()
                 .setType(NetworkProtocol::BytesValueType::String)
-                .setValue(header.value)
+                .setValue(header.value.impl())
                 .release())
             .release());
     }
@@ -269,14 +269,14 @@ Ref<Inspector::Protocol::BidiNetwork::RequestData> BidiNetworkAgent::buildReques
         .release();
 
     auto requestData = NetworkProtocol::RequestData::create()
-        .setRequest(state.requestID)
+        .setRequest(state.requestID.impl())
         .setUrl(state.request.url().string())
-        .setMethod(state.request.httpMethod())
+        .setMethod(state.request.httpMethod().impl())
         .setHeaders(WTF::move(headers))
         .setCookies(WTF::move(cookies))
         .setHeadersSize(static_cast<int>(headersSize))
         .setBodySizeIsNull()
-        .setDestination(destinationString(state.destination))
+        .setDestination(destinationString(state.destination).releaseImpl())
         .setInitiatorTypeIsNull()
         .setTimings(WTF::move(timings))
         .release();
@@ -285,7 +285,7 @@ Ref<Inspector::Protocol::BidiNetwork::RequestData> BidiNetworkAgent::buildReques
         requestData->setBodySize(static_cast<int>(std::min<uint64_t>(*state.bodySize, std::numeric_limits<int>::max())));
 
     if (auto initiatorType = initiatorTypeString(state.destination, state.initiatorType); !initiatorType.isNull())
-        requestData->setInitiatorType(initiatorType);
+        requestData->setInitiatorType(initiatorType.impl());
 
     return requestData;
 }
@@ -301,7 +301,7 @@ void BidiNetworkAgent::emitBeforeRequestSent(const RequestState& state)
     auto& processor = session->bidiProcessor();
     processor.emitEventIfEnabled(BidiEventNames::Network::BeforeRequestSent, target.subscriptionScope, [&] {
         // FIXME: Report the navigation that a navigation request belongs to (webkit.org/b/336213).
-        processor.networkDomainNotifier().beforeRequestSent(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, buildRequestData(state), millisecondsSinceEpoch(state.requestTime), target.userContext, nullptr);
+        processor.networkDomainNotifier().beforeRequestSent(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, buildRequestData(state), millisecondsSinceEpoch(state.requestTime), target.userContext.impl(), nullptr);
     });
 }
 

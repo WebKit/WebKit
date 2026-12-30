@@ -116,7 +116,7 @@ public:
             return nullptr;
 
         return ID::create()
-            .setStyleSheetId(m_styleSheetId)
+            .setStyleSheetId(m_styleSheetId.impl())
             .setOrdinal(m_ordinal)
             .release();
     }

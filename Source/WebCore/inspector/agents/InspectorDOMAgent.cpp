@@ -415,7 +415,7 @@ RefPtr<Document> InspectorDOMAgent::assertDocument(Inspector::Protocol::ErrorStr
     return document;
 }
 
-RefPtr<Frame> InspectorDOMAgent::assertFrame(Inspector::Protocol::ErrorString& errorString, const Inspector::Protocol::Network::FrameId& frameId)
+RefPtr<Frame> InspectorDOMAgent::assertFrame(Inspector::Protocol::ErrorString& errorString, StringImpl* frameId)
 {
     auto parsedFrameId = IdentifierRegistry::parseProtocolFrameId(frameId);
     if (!parsedFrameId) {
@@ -644,7 +644,7 @@ Inspector::CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>>> I
     return assignedNodeIds;
 }
 
-Inspector::Protocol::ErrorStringOr<std::optional<Inspector::Protocol::DOM::NodeId>> InspectorDOMAgent::querySelector(Inspector::Protocol::DOM::NodeId nodeId, const String& selector)
+Inspector::Protocol::ErrorStringOr<std::optional<Inspector::Protocol::DOM::NodeId>> InspectorDOMAgent::querySelector(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* selector)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -657,7 +657,7 @@ Inspector::Protocol::ErrorStringOr<std::optional<Inspector::Protocol::DOM::NodeI
 
     auto queryResult = containerNode->querySelector(selector);
     if (queryResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()).releaseImpl());
 
     RefPtr queryResultNode = queryResult.releaseReturnValue();
     if (!queryResultNode)
@@ -670,7 +670,7 @@ Inspector::Protocol::ErrorStringOr<std::optional<Inspector::Protocol::DOM::NodeI
     return { resultNodeId };
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>>> InspectorDOMAgent::querySelectorAll(Inspector::Protocol::DOM::NodeId nodeId, const String& selector)
+Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>>> InspectorDOMAgent::querySelectorAll(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* selector)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -683,7 +683,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
 
     auto queryResult = containerNode->querySelectorAll(selector);
     if (queryResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(queryResult.releaseException()).releaseImpl());
 
     auto nodes = queryResult.releaseReturnValue();
 
@@ -765,7 +765,7 @@ Inspector::Protocol::DOM::NodeId InspectorDOMAgent::pushNodePathToFrontend(Inspe
         pushChildNodesToFrontend(nodeId);
     }
     auto nodeId = boundNodeId(nodeToPush);
-    if (!nodeId && errorString.isEmpty())
+    if (!nodeId && isEmpty(errorString))
         errorString = "Unable to push node to frontend"_s;
     return nodeId;
 }
@@ -778,7 +778,7 @@ Inspector::Protocol::DOM::NodeId InspectorDOMAgent::boundNodeId(const Node* node
     return m_nodeToId.get(*node);
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributeValue(Inspector::Protocol::DOM::NodeId nodeId, const String& name, const String& value)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributeValue(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* name, StringImpl* value)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -792,7 +792,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributeValue(In
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributesAsText(Inspector::Protocol::DOM::NodeId nodeId, const String& text, const String& name)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributesAsText(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* text, StringImpl* name)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -803,7 +803,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributesAsText(
     Ref parsedElement = createHTMLElement(protect(element->document()), spanTag);
     auto result = parsedElement.get().setInnerHTML(makeString("<span "_s, text, "></span>"_s));
     if (result.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()).releaseImpl());
 
     RefPtr child = parsedElement->firstChild();
     if (!child)
@@ -820,12 +820,12 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributesAsText(
     for (auto& attribute : childElement->attributes()) {
         // Add attribute pair
         auto attributeName = attribute.name().toAtomString();
-        foundOriginalAttribute = foundOriginalAttribute || attributeName == name;
+        foundOriginalAttribute = foundOriginalAttribute || equal(attributeName.impl(), name);
         if (!m_domEditor->setAttribute(*element, attributeName, attribute.value(), errorString))
             return makeUnexpected(errorString);
     }
 
-    if (!foundOriginalAttribute && name.find(deprecatedIsNotSpaceOrNewline) != notFound) {
+    if (!foundOriginalAttribute && StringView(name).find(deprecatedIsNotSpaceOrNewline) != notFound) {
         if (!m_domEditor->removeAttribute(*element, AtomString { name }, errorString))
             return makeUnexpected(errorString);
     }
@@ -833,7 +833,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setAttributesAsText(
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::removeAttribute(Inspector::Protocol::DOM::NodeId nodeId, const String& name)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::removeAttribute(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* name)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -865,7 +865,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::removeNode(Inspector
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::setNodeName(Inspector::Protocol::DOM::NodeId nodeId, const String& tagName)
+Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::setNodeName(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* tagName)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -875,7 +875,7 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
 
     auto createElementResult = protect(oldNode->document())->createElementForBindings(AtomString { tagName });
     if (createElementResult.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(createElementResult.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(createElementResult.releaseException()).releaseImpl());
 
     auto newElement = createElementResult.releaseReturnValue();
 
@@ -903,7 +903,7 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
     return resultNodeId;
 }
 
-Inspector::Protocol::ErrorStringOr<String> InspectorDOMAgent::getOuterHTML(Inspector::Protocol::DOM::NodeId nodeId)
+Inspector::Protocol::ErrorStringOr<RefPtr<StringImpl>> InspectorDOMAgent::getOuterHTML(Inspector::Protocol::DOM::NodeId nodeId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -911,10 +911,10 @@ Inspector::Protocol::ErrorStringOr<String> InspectorDOMAgent::getOuterHTML(Inspe
     if (!node)
         return makeUnexpected(errorString);
 
-    return serializeFragment(*node, SerializedNodes::SubtreeIncludingNode);
+    return serializeFragment(*node, SerializedNodes::SubtreeIncludingNode).releaseImpl();
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setOuterHTML(Inspector::Protocol::DOM::NodeId nodeId, const String& outerHTML)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setOuterHTML(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* outerHTML)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -949,7 +949,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setOuterHTML(Inspect
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::insertAdjacentHTML(Inspector::Protocol::DOM::NodeId nodeId, const String& position, const String& html)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::insertAdjacentHTML(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* position, StringImpl* html)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -967,7 +967,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::insertAdjacentHTML(I
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setNodeValue(Inspector::Protocol::DOM::NodeId nodeId, const String& value)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setNodeValue(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* value)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -985,9 +985,9 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::setNodeValue(Inspect
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<String>>> InspectorDOMAgent::getSupportedEventNames()
+Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>> InspectorDOMAgent::getSupportedEventNames()
 {
-    auto list = JSON::ArrayOf<String>::create();
+    auto list = JSON::ArrayOf<RefPtr<StringImpl>>::create();
 
     for (auto& event : eventNames().allEventNames())
         list->addItem(event.impl());
@@ -1001,7 +1001,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::D
     return makeUnexpected("Not supported"_s);
 }
 
-Inspector::Protocol::ErrorStringOr<String> InspectorDOMAgent::getAssociatedDataForNode(Inspector::Protocol::DOM::NodeId)
+Inspector::Protocol::ErrorStringOr<RefPtr<StringImpl>> InspectorDOMAgent::getAssociatedDataForNode(Inspector::Protocol::DOM::NodeId)
 {
     return makeUnexpected("Not supported"_s);
 }
@@ -1153,7 +1153,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::DOM::AccessibilityPr
     return buildObjectForAccessibilityProperties(*node);
 }
 
-Inspector::Protocol::ErrorStringOr<std::tuple<String /* searchId */, int /* resultCount */>> InspectorDOMAgent::performSearch(const String& query, RefPtr<JSON::Array>&& nodeIdsMoveIn, std::optional<bool>&& caseSensitive)
+Inspector::Protocol::ErrorStringOr<std::tuple<RefPtr<StringImpl> /* searchId */, int /* resultCount */>> InspectorDOMAgent::performSearch(StringImpl* query, RefPtr<JSON::Array>&& nodeIdsMoveIn, std::optional<bool>&& caseSensitive)
 {
     const RefPtr nodeIds = WTF::move(nodeIdsMoveIn);
     Inspector::Protocol::ErrorString errorString;
@@ -1185,10 +1185,10 @@ Inspector::Protocol::ErrorStringOr<std::tuple<String /* searchId */, int /* resu
     for (auto& result : finder.results())
         resultsVector.append(result);
 
-    return { { searchId, resultsVector.size() } };
+    return { { searchId.releaseImpl(), resultsVector.size() } };
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>>> InspectorDOMAgent::getSearchResults(const String& searchId, int fromIndex, int toIndex)
+Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>>> InspectorDOMAgent::getSearchResults(StringImpl* searchId, int fromIndex, int toIndex)
 {
     SearchResults::iterator it = m_searchResults.find(searchId);
     if (it == m_searchResults.end())
@@ -1204,7 +1204,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::N
     return nodeIds;
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::discardSearchResults(const String& searchId)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::discardSearchResults(StringImpl* searchId)
 {
     m_searchResults.remove(searchId);
 
@@ -1420,7 +1420,7 @@ void InspectorDOMAgent::innerHighlightQuad(std::unique_ptr<FloatQuad> quad, RefP
     protect(overlay())->highlightQuad(WTF::move(quad), *highlightConfig);
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightSelector(const String& selectorString, const Inspector::Protocol::Network::FrameId& frameId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightSelector(StringImpl* selectorString, StringImpl* frameId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1523,7 +1523,7 @@ std::optional<Vector<Ref<Node>>> InspectorDOMAgent::nodesMatchingSelectorForHigh
     return nodeList;
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNode(std::optional<Inspector::Protocol::DOM::NodeId>&& nodeId, const Inspector::Protocol::Runtime::RemoteObjectId& objectId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNode(std::optional<Inspector::Protocol::DOM::NodeId>&& nodeId, StringImpl* objectId, Ref<JSON::Object>&& highlightInspectorObject, RefPtr<JSON::Object>&& gridOverlayInspectorObject, RefPtr<JSON::Object>&& flexOverlayInspectorObject, std::optional<bool>&& showRulers)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1600,7 +1600,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightNodeList(Re
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightFrame(const Inspector::Protocol::Network::FrameId& frameId, RefPtr<JSON::Object>&& color, RefPtr<JSON::Object>&& outlineColor)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::highlightFrame(StringImpl* frameId, RefPtr<JSON::Object>&& color, RefPtr<JSON::Object>&& outlineColor)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1721,7 +1721,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::undo()
 {
     auto result = m_history->undo();
     if (result.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()).releaseImpl());
 
     return { };
 }
@@ -1730,7 +1730,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::redo()
 {
     auto result = m_history->redo();
     if (result.hasException())
-        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()));
+        return makeUnexpected(InspectorDOMAgent::toErrorString(result.releaseException()).releaseImpl());
 
     return { };
 }
@@ -1788,7 +1788,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMAgent::clearInspectedNode()
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> InspectorDOMAgent::resolveNode(Inspector::Protocol::DOM::NodeId nodeId, const String& objectGroup)
+Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObject>> InspectorDOMAgent::resolveNode(Inspector::Protocol::DOM::NodeId nodeId, StringImpl* objectGroup)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1803,7 +1803,7 @@ Inspector::Protocol::ErrorStringOr<Ref<Inspector::Protocol::Runtime::RemoteObjec
     return object.releaseNonNull();
 }
 
-Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<String>>> InspectorDOMAgent::getAttributes(Inspector::Protocol::DOM::NodeId nodeId)
+Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<RefPtr<StringImpl>>>> InspectorDOMAgent::getAttributes(Inspector::Protocol::DOM::NodeId nodeId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1814,7 +1814,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<String>>> InspectorDOMAgent
     return buildArrayForElementAttributes(element.get());
 }
 
-Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::requestNode(const Inspector::Protocol::Runtime::RemoteObjectId& objectId)
+Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::requestNode(StringImpl* objectId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1829,7 +1829,7 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
     return nodeId;
 }
 
-Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::requestFrameOwner(const Inspector::Protocol::Network::FrameId& frameId)
+Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::requestFrameOwner(StringImpl* frameId)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -1947,9 +1947,9 @@ Ref<Inspector::Protocol::DOM::Node> InspectorDOMAgent::buildObjectForNode(Node* 
     auto value = Inspector::Protocol::DOM::Node::create()
         .setNodeId(id)
         .setNodeType(std::to_underlying(node->nodeType()))
-        .setNodeName(nodeName)
-        .setLocalName(localName)
-        .setNodeValue(nodeValue)
+        .setNodeName(nodeName.impl())
+        .setLocalName(localName.impl())
+        .setNodeValue(nodeValue.impl())
         .release();
 
     if (node->isContainerNode()) {
@@ -1967,13 +1967,13 @@ Ref<Inspector::Protocol::DOM::Node> InspectorDOMAgent::buildObjectForNode(Node* 
     }
 
     if (RefPtr frameView = protect(node->document())->view())
-        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(&frameView->frame())));
+        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(&frameView->frame())).releaseImpl());
 
     if (RefPtr element = dynamicDowncast<Element>(*node)) {
         value->setAttributes(buildArrayForElementAttributes(element.get()));
         if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*element)) {
             if (RefPtr contentFrame = frameOwner->contentFrame(); contentFrame && protect(frameOwner->document())->settings().siteIsolationEnabled())
-                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame));
+                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame).releaseImpl());
             if (RefPtr document = frameOwner->contentDocument())
                 value->setContentDocument(buildObjectForNode(document.get(), 0));
         }
@@ -1988,7 +1988,7 @@ Ref<Inspector::Protocol::DOM::Node> InspectorDOMAgent::buildObjectForNode(Node* 
             value->setTemplateContent(buildObjectForNode(protect(templateElement->content()).ptr(), 0));
 
         if (is<HTMLStyleElement>(element) || (is<HTMLScriptElement>(element) && !element->hasAttributeWithoutSynchronization(HTMLNames::srcAttr)))
-            value->setContentSecurityPolicyHash(computeContentSecurityPolicySHA256Hash(*element));
+            value->setContentSecurityPolicyHash(computeContentSecurityPolicySHA256Hash(*element).releaseImpl());
 
         auto state = customElementState(*element);
         if (state != Inspector::Protocol::DOM::CustomElementState::Builtin)
@@ -2003,25 +2003,25 @@ Ref<Inspector::Protocol::DOM::Node> InspectorDOMAgent::buildObjectForNode(Node* 
                 value->setPseudoElements(pseudoElements.releaseNonNull());
         }
     } else if (RefPtr document = dynamicDowncast<Document>(*node)) {
-        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(document->frame())));
-        value->setDocumentURL(documentURLString(document.get()));
-        value->setBaseURL(documentBaseURLString(document.get()));
-        value->setXmlVersion(document->xmlVersion());
+        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(document->frame())).releaseImpl());
+        value->setDocumentURL(documentURLString(document.get()).releaseImpl());
+        value->setBaseURL(documentBaseURLString(document.get()).releaseImpl());
+        value->setXmlVersion(document->xmlVersion().releaseImpl());
     } else if (RefPtr doctype = dynamicDowncast<DocumentType>(*node)) {
-        value->setPublicId(doctype->publicId());
-        value->setSystemId(doctype->systemId());
+        value->setPublicId(doctype->publicId().impl());
+        value->setSystemId(doctype->systemId().impl());
     } else if (RefPtr attribute = dynamicDowncast<Attr>(*node)) {
-        value->setName(attribute->name());
-        value->setValue(attribute->value());
+        value->setName(attribute->name().releaseImpl());
+        value->setValue(attribute->value().impl());
     } else if (RefPtr shadowRoot = dynamicDowncast<ShadowRoot>(*node))
         value->setShadowRootType(shadowRootType(shadowRoot->mode()));
 
     return value;
 }
 
-Ref<JSON::ArrayOf<String>> InspectorDOMAgent::buildArrayForElementAttributes(Element* element)
+Ref<JSON::ArrayOf<RefPtr<StringImpl>>> InspectorDOMAgent::buildArrayForElementAttributes(Element* element)
 {
-    auto attributesValue = JSON::ArrayOf<String>::create();
+    auto attributesValue = JSON::ArrayOf<RefPtr<StringImpl>>::create();
     // Go through all attributes and serialize them.
     if (!element->hasAttributes())
         return attributesValue;
@@ -2138,7 +2138,7 @@ Ref<Inspector::Protocol::DOM::EventListener> InspectorDOMAgent::buildObjectForEv
 
     auto value = Inspector::Protocol::DOM::EventListener::create()
         .setEventListenerId(identifier)
-        .setType(eventType)
+        .setType(eventType.impl())
         .setUseCapture(registeredEventListener.useCapture())
         .setIsAttribute(eventListener->isAttribute())
         .release();
@@ -2148,14 +2148,14 @@ Ref<Inspector::Protocol::DOM::EventListener> InspectorDOMAgent::buildObjectForEv
         value->setOnWindow(true);
     if (!scriptID.isNull()) {
         auto location = Inspector::Protocol::Debugger::Location::create()
-            .setScriptId(scriptID)
+            .setScriptId(scriptID.impl())
             .setLineNumber(lineNumber)
             .release();
         location->setColumnNumber(columnNumber);
         value->setLocation(WTF::move(location));
     }
     if (!handlerName.isEmpty())
-        value->setHandlerName(handlerName);
+        value->setHandlerName(handlerName.impl());
     if (registeredEventListener.isPassive())
         value->setPassive(true);
     if (registeredEventListener.isOnce())
@@ -2203,7 +2203,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> InspectorDOMAgent::buildO
     bool hidden = false;
     String label;
     bool liveRegionAtomic = false;
-    RefPtr<JSON::ArrayOf<String>> liveRegionRelevant;
+    RefPtr<JSON::ArrayOf<RefPtr<StringImpl>>> liveRegionRelevant;
     auto liveRegionStatus = Inspector::Protocol::DOM::AccessibilityProperties::LiveRegionStatus::Off;
     RefPtr<Node> mouseEventNode;
     RefPtr<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>> ownedNodeIds;
@@ -2347,7 +2347,7 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> InspectorDOMAgent::buildO
                     String ariaRelevantAdditions = Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::DOM::LiveRegionRelevant::Additions);
                     String ariaRelevantRemovals = Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::DOM::LiveRegionRelevant::Removals);
                     String ariaRelevantText = Inspector::Protocol::Helpers::getEnumConstantValue(Inspector::Protocol::DOM::LiveRegionRelevant::Text);
-                    liveRegionRelevant = JSON::ArrayOf<String>::create();
+                    liveRegionRelevant = JSON::ArrayOf<RefPtr<StringImpl>>::create();
                     SpaceSplitString values(AtomString { ariaRelevantAttrValue }, SpaceSplitString::ShouldFoldCase::Yes);
                     // @aria-relevant="all" is exposed as ["additions","removals","text"], in order.
                     // This order is controlled in WebCore and expected in WebInspectorUI.
@@ -2424,8 +2424,8 @@ Ref<Inspector::Protocol::DOM::AccessibilityProperties> InspectorDOMAgent::buildO
 
     auto value = Inspector::Protocol::DOM::AccessibilityProperties::create()
         .setExists(exists)
-        .setLabel(label)
-        .setRole(role)
+        .setLabel(label.impl())
+        .setRole(role.impl())
         .setNodeId(pushNodePathToFrontend(&node))
         .release();
 
@@ -2626,7 +2626,7 @@ Inspector::Protocol::DOM::NodeId InspectorDOMAgent::pushNodePathForMediaEvent(No
 void InspectorDOMAgent::mediaEventDidFire(Inspector::Protocol::DOM::NodeId nodeId, const String& eventName, RefPtr<JSON::Object>&& data)
 {
     auto timestamp = protect(protect(environment())->executionStopwatch())->elapsedTime().seconds();
-    m_frontendDispatcher->didFireEvent(nodeId, eventName, timestamp, WTF::move(data));
+    m_frontendDispatcher->didFireEvent(nodeId, eventName.impl(), timestamp, WTF::move(data));
 }
 
 void InspectorDOMAgent::powerEfficientPlaybackStateDidChange(Inspector::Protocol::DOM::NodeId nodeId, bool isPowerEfficient)
@@ -2745,7 +2745,7 @@ void InspectorDOMAgent::didModifyDOMAttr(Element& element, const AtomString& nam
     if (!id)
         return;
 
-    m_frontendDispatcher->attributeModified(id, name, value);
+    m_frontendDispatcher->attributeModified(id, name.impl(), value.impl());
 }
 
 void InspectorDOMAgent::didRemoveDOMAttr(Element& element, const AtomString& name)
@@ -2754,7 +2754,7 @@ void InspectorDOMAgent::didRemoveDOMAttr(Element& element, const AtomString& nam
     if (!id)
         return;
 
-    m_frontendDispatcher->attributeRemoved(id, name);
+    m_frontendDispatcher->attributeRemoved(id, name.impl());
 }
 
 void InspectorDOMAgent::styleAttributeInvalidated(const Vector<Element*>& elements)
@@ -2782,7 +2782,7 @@ void InspectorDOMAgent::characterDataModified(CharacterData& characterData)
         didInsertDOMNode(characterData);
         return;
     }
-    m_frontendDispatcher->characterDataModified(id, characterData.data());
+    m_frontendDispatcher->characterDataModified(id, characterData.data().impl());
 }
 
 void InspectorDOMAgent::didInvalidateStyleAttr(Element& element)
@@ -2974,14 +2974,14 @@ Inspector::Protocol::DOM::EventListenerId InspectorDOMAgent::idForEventListener(
     return 0;
 }
 
-RefPtr<Node> InspectorDOMAgent::nodeForPath(const String& path)
+RefPtr<Node> InspectorDOMAgent::nodeForPath(StringView path)
 {
     // The path is of form "1,HTML,2,BODY,1,DIV"
     if (!m_document)
         return nullptr;
 
     RefPtr<Node> node = m_document;
-    auto pathTokens = StringView(path).split(',');
+    auto pathTokens = path.split(',');
     auto it = pathTokens.begin();
     if (it == pathTokens.end())
         return nullptr;
@@ -3015,16 +3015,16 @@ RefPtr<Node> InspectorDOMAgent::nodeForPath(const String& path)
     return node;
 }
 
-Node* InspectorDOMAgent::nodeForObjectId(const Inspector::Protocol::Runtime::RemoteObjectId& objectId)
+Node* InspectorDOMAgent::nodeForObjectId(StringImpl* objectId)
 {
-    auto injectedScript = m_injectedScriptManager->injectedScriptForObjectId(objectId.impl());
+    auto injectedScript = m_injectedScriptManager->injectedScriptForObjectId(objectId);
     if (injectedScript.hasNoValue())
         return nullptr;
 
-    return scriptValueAsNode(injectedScript.findObjectById(objectId.impl()));
+    return scriptValueAsNode(injectedScript.findObjectById(objectId));
 }
 
-Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::pushNodeByPathToFrontend(const String& path)
+Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDOMAgent::pushNodeByPathToFrontend(StringImpl* path)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -3037,7 +3037,7 @@ Inspector::Protocol::ErrorStringOr<Inspector::Protocol::DOM::NodeId> InspectorDO
     return makeUnexpected("Missing node for given path"_s);
 }
 
-RefPtr<Inspector::Protocol::Runtime::RemoteObject> InspectorDOMAgent::resolveNode(Node* node, const String& objectGroup)
+RefPtr<Inspector::Protocol::Runtime::RemoteObject> InspectorDOMAgent::resolveNode(Node* node, StringImpl* objectGroup)
 {
     RefPtr document = &node->document();
     if (RefPtr templateHost = document->templateDocumentHost())
@@ -3051,7 +3051,7 @@ RefPtr<Inspector::Protocol::Runtime::RemoteObject> InspectorDOMAgent::resolveNod
     if (injectedScript.hasNoValue())
         return nullptr;
 
-    return injectedScript.wrapObject(nodeAsScriptValue(globalObject, node), objectGroup.impl());
+    return injectedScript.wrapObject(nodeAsScriptValue(globalObject, node), objectGroup);
 }
 
 Node* InspectorDOMAgent::scriptValueAsNode(JSC::JSValue value)
@@ -3117,7 +3117,7 @@ Ref<Inspector::Protocol::DOM::MediaStats> InspectorDOMAgent::buildMediaStats(HTM
 
     auto sourceType = mediaElement.localizedSourceType();
     if (!sourceType.isEmpty())
-        stats->setSource(sourceType);
+        stats->setSource(sourceType.impl());
 
     RefPtr videoTrack = mediaElement.videoTracks() ? mediaElement.videoTracks()->selectedItem() : nullptr;
     RefPtr audioTrack = mediaElement.audioTracks() ? mediaElement.audioTracks()->firstEnabled() : nullptr;
@@ -3139,16 +3139,16 @@ Ref<Inspector::Protocol::DOM::MediaStats> InspectorDOMAgent::buildMediaStats(HTM
         if (auto fullRange = colorSpace->fullRange())
             colorSpaceJSON->setFullRange(*fullRange);
         if (auto matrix = colorSpace->matrix())
-            colorSpaceJSON->setMatrix(convertEnumerationToString(*matrix));
+            colorSpaceJSON->setMatrix(convertEnumerationToString(*matrix).releaseImpl());
         if (auto primaries = colorSpace->primaries())
-            colorSpaceJSON->setPrimaries(convertEnumerationToString(*primaries));
+            colorSpaceJSON->setPrimaries(convertEnumerationToString(*primaries).releaseImpl());
         if (auto transfer = colorSpace->transfer())
-            colorSpaceJSON->setTransfer(convertEnumerationToString(*transfer));
+            colorSpaceJSON->setTransfer(convertEnumerationToString(*transfer).releaseImpl());
 
         auto videoJSON = Inspector::Protocol::DOM::VideoMediaStats::create()
             .setBitrate(configuration.bitrate())
-            .setCodec(configuration.codec())
-            .setHumanReadableCodecString(humanReadableStringFromCodecString(configuration.codec()))
+            .setCodec(configuration.codec().releaseImpl())
+            .setHumanReadableCodecString(humanReadableStringFromCodecString(configuration.codec()).releaseImpl())
             .setColorSpace(WTF::move(colorSpaceJSON))
             .setFramerate(configuration.framerate())
             .setHeight(configuration.height())
@@ -3178,8 +3178,8 @@ Ref<Inspector::Protocol::DOM::MediaStats> InspectorDOMAgent::buildMediaStats(HTM
         auto& configuration = audioTrack->configuration();
         auto audioJSON = Inspector::Protocol::DOM::AudioMediaStats::create()
             .setBitrate(configuration.bitrate())
-            .setCodec(configuration.codec())
-            .setHumanReadableCodecString(humanReadableStringFromCodecString(configuration.codec()))
+            .setCodec(configuration.codec().releaseImpl())
+            .setHumanReadableCodecString(humanReadableStringFromCodecString(configuration.codec()).releaseImpl())
             .setNumberOfChannels(configuration.numberOfChannels())
             .setSampleRate(configuration.sampleRate())
             .release();

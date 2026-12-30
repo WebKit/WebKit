@@ -47,10 +47,10 @@ using SubscriptionID = Inspector::Protocol::BidiSession::SubscriptionID;
 using UserContext = Inspector::Protocol::BidiBrowser::UserContext;
 
 struct BidiEventSubscription {
-    SubscriptionID id;
+    String id;
     HashSet<AtomString> events;
-    HashSet<BrowsingContext> browsingContextIDs;
-    HashSet<UserContext> userContextIDs;
+    HashSet<String> browsingContextIDs;
+    HashSet<String> userContextIDs;
 
     bool isGlobal() const
     {
@@ -79,9 +79,9 @@ private:
 
     // https://w3c.github.io/webdriver-bidi/#events
     HashSet<AtomString> m_subscribedEventNames;
-    HashMap<SubscriptionID, BidiEventSubscription> m_eventSubscriptions;
+    HashMap<String, BidiEventSubscription> m_eventSubscriptions;
     // https://w3c.github.io/webdriver-bidi/#event-known-subscription-ids
-    HashSet<SubscriptionID> m_knownSubscriptionIDs;
+    HashSet<String> m_knownSubscriptionIDs;
 };
 
 } // namespace WebKit

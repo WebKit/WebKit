@@ -108,12 +108,12 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOMSto
     if (!storageArea)
         return makeUnexpected(errorString);
 
-    auto storageItems = JSON::ArrayOf<JSON::ArrayOf<String>>::create();
+    auto storageItems = JSON::ArrayOf<JSON::ArrayOf<RefPtr<StringImpl>>>::create();
     for (unsigned i = 0; i < storageArea->length(); ++i) {
         String key = storageArea->key(i);
         String value = storageArea->item(key);
 
-        auto entry = JSON::ArrayOf<String>::create();
+        auto entry = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         entry->addItem(key.impl());
         entry->addItem(value.impl());
         storageItems->addItem(WTF::move(entry));
@@ -121,7 +121,7 @@ Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOMSto
     return storageItems;
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMStorageAgent::setDOMStorageItem(Ref<JSON::Object>&& storageId, const String& key, const String& value)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMStorageAgent::setDOMStorageItem(Ref<JSON::Object>&& storageId, StringImpl* key, StringImpl* value)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -138,7 +138,7 @@ Inspector::Protocol::ErrorStringOr<void> InspectorDOMStorageAgent::setDOMStorage
     return { };
 }
 
-Inspector::Protocol::ErrorStringOr<void> InspectorDOMStorageAgent::removeDOMStorageItem(Ref<JSON::Object>&& storageId, const String& key)
+Inspector::Protocol::ErrorStringOr<void> InspectorDOMStorageAgent::removeDOMStorageItem(Ref<JSON::Object>&& storageId, StringImpl* key)
 {
     Inspector::Protocol::ErrorString errorString;
 
@@ -180,7 +180,7 @@ String InspectorDOMStorageAgent::storageId(Storage& storage)
 Ref<Inspector::Protocol::DOMStorage::StorageId> InspectorDOMStorageAgent::storageId(const SecurityOrigin& securityOrigin, bool isLocalStorage)
 {
     return Inspector::Protocol::DOMStorage::StorageId::create()
-        .setSecurityOrigin(securityOrigin.toRawString())
+        .setSecurityOrigin(securityOrigin.toRawString().releaseImpl())
         .setIsLocalStorage(isLocalStorage)
         .release();
 }
@@ -192,11 +192,11 @@ void InspectorDOMStorageAgent::didDispatchDOMStorageEvent(const String& key, con
     if (key.isNull())
         m_frontendDispatcher->domStorageItemsCleared(WTF::move(id));
     else if (newValue.isNull())
-        m_frontendDispatcher->domStorageItemRemoved(WTF::move(id), key);
+        m_frontendDispatcher->domStorageItemRemoved(WTF::move(id), key.impl());
     else if (oldValue.isNull())
-        m_frontendDispatcher->domStorageItemAdded(WTF::move(id), key, newValue);
+        m_frontendDispatcher->domStorageItemAdded(WTF::move(id), key.impl(), newValue.impl());
     else
-        m_frontendDispatcher->domStorageItemUpdated(WTF::move(id), key, oldValue, newValue);
+        m_frontendDispatcher->domStorageItemUpdated(WTF::move(id), key.impl(), oldValue.impl(), newValue.impl());
 }
 
 RefPtr<StorageArea> InspectorDOMStorageAgent::findStorageArea(Inspector::Protocol::ErrorString& errorString, Ref<JSON::Object>&& storageIdMoveIn, RefPtr<LocalFrame>& targetFrame)

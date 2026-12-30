@@ -113,23 +113,23 @@ static InspectorFontMetadata metadataForFont(const Font& font)
 static Ref<Inspector::Protocol::CSS::Font> buildObjectForFont(const InspectorFontMetadata& metadata)
 {
     auto result = Inspector::Protocol::CSS::Font::create()
-        .setDisplayName(metadata.displayName)
+        .setDisplayName(metadata.displayName.impl())
         .release();
 
     if (!metadata.url.isEmpty())
-        result->setUrl(metadata.url);
+        result->setUrl(metadata.url.impl());
 
     auto variationAxes = JSON::ArrayOf<Inspector::Protocol::CSS::FontVariationAxis>::create();
     for (const auto& variationAxis : borrow(metadata.variationAxes)) {
         auto axis = Inspector::Protocol::CSS::FontVariationAxis::create()
-            .setTag(variationAxis.tag())
+            .setTag(variationAxis.tag().impl())
             .setMinimumValue(variationAxis.minimumValue())
             .setMaximumValue(variationAxis.maximumValue())
             .setDefaultValue(variationAxis.defaultValue())
             .release();
 
         if (!variationAxis.name().isEmpty() && variationAxis.name() != variationAxis.tag())
-            axis->setName(variationAxis.name());
+            axis->setName(variationAxis.name().impl());
 
         variationAxes->addItem(WTF::move(axis));
     }

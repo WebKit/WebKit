@@ -94,7 +94,7 @@ class CppProtocolTypesImplementationGenerator(CppGenerator):
         lines.extend(['    "%s"_s,' % enum_value for enum_value in self.assigned_enum_values()])
         lines.append('});')
         lines.append('')
-        lines.append('String getEnumConstantValue(int code) {')
+        lines.append('ASCIILiteral getEnumConstantValue(int code) {')
         lines.append('    return enum_constant_values[code];')
         lines.append('}')
         return ['\n'.join(lines)]
@@ -107,7 +107,7 @@ class CppProtocolTypesImplementationGenerator(CppGenerator):
         def generate_conversion_method_body(enum_type, cpp_protocol_type):
             body_lines = []
             body_lines.extend([
-                'template<> std::optional<%s> parseEnumValueFromString<%s>(const String& protocolString)' % (cpp_protocol_type, cpp_protocol_type),
+                'template<> std::optional<%s> parseEnumValueFromString<%s>(StringView protocolString)' % (cpp_protocol_type, cpp_protocol_type),
                 '{',
                 '    static const auto constantValues = WTF::toArray<size_t>({',
             ])

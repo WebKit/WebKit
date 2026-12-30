@@ -146,7 +146,6 @@ inspector/agents/InspectorAgent.cpp
 inspector/agents/InspectorConsoleAgent.cpp
 inspector/agents/InspectorDebuggerAgent.cpp
 inspector/agents/InspectorScriptProfilerAgent.cpp
-inspector/agents/InspectorTargetAgent.cpp
 inspector/remote/cocoa/RemoteConnectionToTargetCocoa.mm
 interpreter/ShadowChicken.cpp
 jit/BinarySwitch.cpp

@@ -55,14 +55,14 @@ static String stripCharacters(const String& string, const char startCharacter, c
     return string.substring(start, end - start);
 }
 
-InspectorNodeFinder::InspectorNodeFinder(const String& query, bool caseSensitive)
+InspectorNodeFinder::InspectorNodeFinder(StringImpl* query, bool caseSensitive)
     : m_query(query)
     , m_caseSensitive(caseSensitive)
 {
-    m_tagNameQuery = stripCharacters(query, '<', '>', m_startTagFound, m_endTagFound);
+    m_tagNameQuery = stripCharacters(m_query, '<', '>', m_startTagFound, m_endTagFound);
 
     bool startQuoteFound, endQuoteFound;
-    m_attributeQuery = stripCharacters(query, '"', '"', startQuoteFound, endQuoteFound);
+    m_attributeQuery = stripCharacters(m_query, '"', '"', startQuoteFound, endQuoteFound);
     m_exactAttributeMatch = startQuoteFound && endQuoteFound;
 }
 

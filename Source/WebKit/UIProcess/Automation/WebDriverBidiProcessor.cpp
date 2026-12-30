@@ -95,16 +95,16 @@ void WebDriverBidiProcessor::sessionWillEnd()
     m_webExtensionAgent->sessionWillEnd();
 }
 
-void WebDriverBidiProcessor::processBidiMessage(const String& message)
+void WebDriverBidiProcessor::processBidiMessage(StringImpl* message)
 {
     RefPtr session = m_session.get();
     if (!session) {
-        LOG(Automation, "processBidiMessage of length %d not delivered, session is gone!", message.length());
+        LOG(Automation, "processBidiMessage of length %d not delivered, session is gone!", length(message));
         return;
     }
 
-    LOG_WITH_STREAM(Automation, stream << "[s:"_s << session->sessionIdentifier() << "] processBidiMessage of length "_s << message.length());
-    LOG_WITH_STREAM(Automation, stream << message);
+    LOG_WITH_STREAM(Automation, stream << "[s:"_s << session->sessionIdentifier() << "] processBidiMessage of length "_s << length(message));
+    LOG_WITH_STREAM(Automation, stream << StringView { message });
 
     m_backendDispatcher->dispatch(message);
 }
@@ -138,7 +138,7 @@ Inspector::CommandResult<void> WebDriverBidiProcessor::validateSerializationOpti
 {
     for (auto key : { "maxDomDepth"_s, "maxObjectDepth"_s }) {
         if (auto value = serializationOptions.getValue(key); value && !value->isNull() && !integerValue(*value, 0, JSC::maxSafeInteger()))
-            return makeUnexpected(makeString("serializationOptions."_s, key, " must be null or an integer between 0 and 2^53-1"_s));
+            return makeUnexpected(makeString("serializationOptions."_s, key, " must be null or an integer between 0 and 2^53-1"_s).releaseImpl());
     }
 
     RefPtr<JSON::Value> includeShadowTreeValue;
@@ -257,16 +257,16 @@ static std::optional<int> commandIdForUnparsableResponse(StringView message)
     return parseInteger<int>(message.substring(idStart, message.length() - 1 - idStart));
 }
 
-void WebDriverBidiProcessor::sendBidiMessage(const String& message)
+void WebDriverBidiProcessor::sendBidiMessage(StringImpl* message)
 {
     RefPtr session = m_session.get();
     if (!session) {
-        LOG(Automation, "sendBidiMessage of length %d not delivered, session is gone!", message.length());
+        LOG(Automation, "sendBidiMessage of length %d not delivered, session is gone!", length(message));
         return;
     }
 
-    LOG_WITH_STREAM(Automation, stream << "[s:"_s << session->sessionIdentifier() << "] sendBidiMessage of length "_s << message.length());
-    LOG_WITH_STREAM(Automation, stream << message);
+    LOG_WITH_STREAM(Automation, stream << "[s:"_s << session->sessionIdentifier() << "] sendBidiMessage of length "_s << length(message));
+    LOG_WITH_STREAM(Automation, stream << StringView { message });
 
     auto msgValue = JSON::Object::parseJSON(message);
     if (!msgValue) {
@@ -343,7 +343,7 @@ void WebDriverBidiProcessor::emitEventIfEnabled(const String& eventName, const H
 
 // MARK: Inspector::FrontendChannel methods.
 
-void WebDriverBidiProcessor::sendMessageToFrontend(const String& message)
+void WebDriverBidiProcessor::sendMessageToFrontend(StringImpl* message)
 {
     sendBidiMessage(message);
 }

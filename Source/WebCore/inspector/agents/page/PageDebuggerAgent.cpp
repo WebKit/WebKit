@@ -71,9 +71,9 @@ bool PageDebuggerAgent::enabled() const
     return Ref { m_instrumentingAgents.get() }->enabledPageDebuggerAgent() == this && WebDebuggerAgent::enabled();
 }
 
-Inspector::Protocol::ErrorStringOr<std::tuple<Ref<Inspector::Protocol::Runtime::RemoteObject>, std::optional<bool> /* wasThrown */, std::optional<int> /* savedResultIndex */>> PageDebuggerAgent::evaluateOnCallFrame(const Inspector::Protocol::Debugger::CallFrameId& callFrameId, const String& expression, const String& objectGroup, std::optional<bool>&& includeCommandLineAPI, std::optional<bool>&& doNotPauseOnExceptionsAndMuteConsole, std::optional<bool>&& returnByValue, std::optional<bool>&& generatePreview, std::optional<bool>&& saveResult, std::optional<bool>&& emulateUserGesture)
+Inspector::Protocol::ErrorStringOr<std::tuple<Ref<Inspector::Protocol::Runtime::RemoteObject>, std::optional<bool> /* wasThrown */, std::optional<int> /* savedResultIndex */>> PageDebuggerAgent::evaluateOnCallFrame(StringImpl* callFrameId, StringImpl* expression, StringImpl* objectGroup, std::optional<bool>&& includeCommandLineAPI, std::optional<bool>&& doNotPauseOnExceptionsAndMuteConsole, std::optional<bool>&& returnByValue, std::optional<bool>&& generatePreview, std::optional<bool>&& saveResult, std::optional<bool>&& emulateUserGesture)
 {
-    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(callFrameId.impl());
+    auto injectedScript = injectedScriptManager().injectedScriptForObjectId(callFrameId);
     if (injectedScript.hasNoValue())
         return makeUnexpected("Missing injected script for given callFrameId"_s);
 
@@ -95,25 +95,25 @@ void PageDebuggerAgent::internalDisable(bool isBeingDestroyed)
     WebDebuggerAgent::internalDisable(isBeingDestroyed);
 }
 
-String PageDebuggerAgent::sourceMapURLForScript(const JSC::Debugger::Script& script)
+RefPtr<StringImpl> PageDebuggerAgent::sourceMapURLForScript(const JSC::Debugger::Script& script)
 {
     static constexpr auto sourceMapHTTPHeader = "SourceMap"_s;
     static constexpr auto sourceMapHTTPHeaderDeprecated = "X-SourceMap"_s;
 
-    if (!script.url.isEmpty()) {
+    if (!isEmpty(script.url)) {
         RefPtr localMainFrame = m_inspectedPage->localMainFrame();
         if (!localMainFrame)
-            return String();
+            return nullptr;
 
-        RefPtr resource = ResourceUtilities::cachedResource(localMainFrame.get(), URL({ }, script.url.impl()));
+        RefPtr resource = ResourceUtilities::cachedResource(localMainFrame.get(), URL({ }, protect(script.url).get()));
         if (resource) {
             String sourceMapHeader = resource->response().httpHeaderField(StringView { sourceMapHTTPHeader });
             if (!sourceMapHeader.isEmpty())
-                return sourceMapHeader;
+                return sourceMapHeader.releaseImpl();
 
             sourceMapHeader = resource->response().httpHeaderField(StringView { sourceMapHTTPHeaderDeprecated });
             if (!sourceMapHeader.isEmpty())
-                return sourceMapHeader;
+                return sourceMapHeader.releaseImpl();
         }
     }
 
@@ -140,12 +140,12 @@ void PageDebuggerAgent::debuggerDidEvaluate(JSC::Debugger&, JSC::JSGlobalObject*
     m_breakpointActionUserGestureEmulationScopeStack.removeLast();
 }
 
-void PageDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* lexicalGlobalObject, const String& message)
+void PageDebuggerAgent::breakpointActionLog(JSC::JSGlobalObject* lexicalGlobalObject, RefPtr<StringImpl>&& message)
 {
     RefPtr localMainFrame = m_inspectedPage->localMainFrame();
     if (!localMainFrame)
         return;
-    localMainFrame->console().addMessage(MessageSource::JS, MessageLevel::Log, message, createScriptCallStack(lexicalGlobalObject));
+    localMainFrame->console().addMessage(MessageSource::JS, MessageLevel::Log, String { WTF::move(message) }, createScriptCallStack(lexicalGlobalObject));
 }
 
 InjectedScript PageDebuggerAgent::injectedScriptForEval(Inspector::Protocol::ErrorString& errorString, std::optional<Inspector::Protocol::Runtime::ExecutionContextId>&& executionContextId)

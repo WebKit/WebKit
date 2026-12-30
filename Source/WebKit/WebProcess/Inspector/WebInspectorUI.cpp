@@ -444,9 +444,9 @@ void WebInspectorUI::stopElementSelection()
     m_frontendAPIDispatcher->dispatchCommandWithResultAsync("setElementSelectionEnabled"_s, { JSON::Value::create(false) });
 }
 
-void WebInspectorUI::sendMessageToFrontend(const String& message)
+void WebInspectorUI::sendMessageToFrontend(RefPtr<StringImpl>&& message)
 {
-    m_frontendAPIDispatcher->dispatchMessageAsync(message);
+    m_frontendAPIDispatcher->dispatchMessageAsync(message.get());
 }
 
 void WebInspectorUI::evaluateInFrontendForTesting(const String& expression)

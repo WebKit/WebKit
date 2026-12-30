@@ -434,14 +434,14 @@ Ref<Inspector::Protocol::Canvas::ShaderProgram> InspectorShaderProgram::buildObj
 #endif // ENABLE(WEBGL) || ENABLE(WEBGPU)
     auto payload = Inspector::Protocol::Canvas::ShaderProgram::create()
 
-        .setProgramId(m_identifier)
+        .setProgramId(m_identifier.impl())
         .setProgramType(programType)
-        .setCanvasId(m_canvas->identifier())
+        .setCanvasId(m_canvas->identifier().impl())
         .release();
     if (sharesVertexFragmentShader)
         payload->setSharesVertexFragmentShader(true);
     if (!name.isEmpty())
-        payload->setName(name);
+        payload->setName(name.impl());
     return payload;
 }
 

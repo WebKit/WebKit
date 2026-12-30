@@ -69,7 +69,7 @@ public:
     // Called by RemoteWebInspectorUI messages
     void initialize(DebuggableInfoData&&, const String& backendCommandsURL);
     void updateFindString(const String&);
-    void sendMessageToFrontend(const String&);
+    void sendMessageToFrontend(RefPtr<StringImpl>&&);
     void showConsole();
     void showResources();
 

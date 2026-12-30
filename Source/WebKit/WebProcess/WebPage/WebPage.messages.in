@@ -184,7 +184,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
 
     ConnectInspector(Inspector::FrontendChannel::ConnectionType connectionType)
     DisconnectInspector()
-    SendMessageToTargetBackend(String message)
+    SendMessageToTargetBackend(RefPtr<StringImpl> message)
     SetInspectorShowRulers(bool showRulers)
 #if PLATFORM(MAC)
     SetInspectorRulerBarsSuppressed(bool suppressed)
@@ -912,7 +912,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
 
     SetNeedsScrollGeometryUpdates(bool setNeedsScrollGeometryUpdates)
 
-    GenerateTestReport(String message, String group);
+    GenerateTestReport(RefPtr<StringImpl> message, RefPtr<StringImpl> group);
 
 #if ENABLE(ADVANCED_PRIVACY_PROTECTIONS)
     SetLinkDecorationFilteringData(Vector<WebCore::LinkDecorationFilteringData> strings);
