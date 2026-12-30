@@ -83,7 +83,7 @@ public:
     WebCore::ModelPlayerIdentifier identifier() const final;
     bool isPlaceholder() const final;
     bool isWebModelPlayerInstance() const final { return true; }
-    void frameDisplayed();
+    void frameDisplayed(std::optional<uint32_t> displayedBufferIndex);
     void releaseModelResources();
 
 private:
@@ -221,6 +221,8 @@ private:
     void ensureOnMainThreadWithProtectedThis(Function<void(Ref<WebModelPlayer>)>&& task);
     void transitionUpdateLoop(UpdateLoopEvent);
     void startUpdateLoopIfNeeded();
+    void requestRenderForStateChange();
+    std::optional<uint32_t> nextFreeRenderTextureIndex() const;
     void update();
     bool render();
     bool scheduleDisplayUpdate();
@@ -294,6 +296,7 @@ private:
     WeakPtr<WebCore::GraphicsLayer> m_graphicsLayer;
     uint32_t m_renderTextureIndex { 0 };
     uint32_t m_displayTextureIndex { 0 };
+    std::optional<uint32_t> m_committedDisplayTextureIndex;
     uint64_t m_displayBufferGeneration { 0 };
     bool m_hasRenderedFrame { false };
     bool m_isResizingRenderBuffers { false };
@@ -330,6 +333,7 @@ private:
 #endif
 
     UpdateLoopState m_updateLoopState { UpdateLoopState::Idle };
+    bool m_hasPendingStateUpdate { false };
     bool m_needsEntityTransformNotification { false };
     RunLoop::Timer m_unloadModelTimer;
 
