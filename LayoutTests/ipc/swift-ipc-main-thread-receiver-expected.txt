@@ -1,0 +1,18 @@
+
+PASS Echo, EchoLater and EchoSync answer with the value sent
+PASS Ten Records are handled in order and TakeRecorded answers with them
+PASS An Echo with too few bytes gets what the C++ AsyncPing gets for the same bytes
+PASS An EchoSync with no bytes gets the cancelled sync reply that the C++ SyncPing gets for the same bytes
+PASS FailCheck and FailCheckLater are invalid, with the reasons that the testing API reports
+PASS Releasing the tester cancels WaitUntilCancelled, which answers true
+PASS Gated answers when its preference is on and is invalid when it is off
+PASS Two testers each get their own messages, and a released one gets none
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with, and both refuse a point of a kind that does not exist
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with for a point with no label
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with for a point with the null string as its label
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with for a point with the empty string as its label
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with for a point with a Latin-1 label
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with for a point with a UTF-16 label
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with for a point with a UTF-16 label with unpaired surrogates
+PASS ShiftPoint answers with the bytes that the C++ IPCTester's ShiftSwiftIPCTestPoint answers with for a point with a 16-bit label of Latin-1 characters
+

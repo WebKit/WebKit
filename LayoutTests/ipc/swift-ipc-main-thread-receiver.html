@@ -1,0 +1,11 @@
+<!doctype html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<title>Test that a main-thread Swift receiver, created through IPCTester, handles each kind of message.</title>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script src="../resources/ipc.js"></script>
+<script src="resources/swift-ipc-tester.js"></script>
+<body>
+<script>
+swiftIPCTesterTests('SwiftIPCTester', 'IPCTester_CreateSwiftIPCTester', 'IPCTester_ReleaseSwiftIPCTester');
+</script>
+</body>

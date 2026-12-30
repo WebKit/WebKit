@@ -35,6 +35,13 @@ messages -> IPCTester {
     CreateConnectionTester(WebKit::IPCConnectionTesterIdentifier identifier, IPC::ConnectionHandle connection)
     CreateConnectionTesterAndSendAsyncMessages(WebKit::IPCConnectionTesterIdentifier identifier, IPC::ConnectionHandle connection, uint32_t messageCount)
     ReleaseConnectionTester(WebKit::IPCConnectionTesterIdentifier identifier) -> () Synchronous
+#if ENABLE(SWIFT_IPC)
+    CreateSwiftIPCTester(uint64_t identifier, bool allowTestOnlyIPC)
+    ReleaseSwiftIPCTester(uint64_t identifier) -> () Synchronous
+    CreateSwiftIPCWorkQueueTester(uint64_t identifier, bool allowTestOnlyIPC)
+    ReleaseSwiftIPCWorkQueueTester(uint64_t identifier) -> () Synchronous
+    ShiftSwiftIPCTestPoint(struct WebKit::SwiftIPCTestPoint point) -> (struct WebKit::SwiftIPCTestPoint point)
+#endif
 
     SendSameSemaphoreBack(IPC::Semaphore semaphore)
     SendSemaphoreBackAndSignalProtocol(IPC::Semaphore semaphore)

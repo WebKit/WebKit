@@ -1009,6 +1009,12 @@ if (SWIFT_REQUIRED)
     if (NOT WIN32 AND NOT PORT STREQUAL "WPE")
         list(APPEND WebKit_SWIFT_INTEROP_SOURCES UIProcess/ViewGestureController.cpp)
     endif ()
+    if (ENABLE_SWIFT_IPC)
+        list(APPEND WebKit_SWIFT_INTEROP_SOURCES
+            Shared/SwiftIPCBridge.cpp
+            Shared/SwiftMessageReceiver.cpp
+        )
+    endif ()
     if (APPLE)
         list(APPEND WebKit_SWIFT_INTEROP_SOURCES
             UIProcess/API/ios/WKWebViewIOS.mm
@@ -1620,6 +1626,8 @@ if (ENABLE_SWIFT_IPC)
         ${WEBKIT_DIR}/Platform/IPC/Swift/IPCWorkQueue.swift
         ${WEBKIT_DIR}/Platform/IPC/Swift/Interop/IPCWire+WTFString.swift
         ${WEBKIT_DIR}/Shared/SwiftIPCTester.swift
+        ${WEBKIT_DIR}/Shared/SwiftIPCTesterFactory.swift
+        ${WEBKIT_DIR}/Shared/SwiftIPCTransport.swift
         ${WEBKIT_DIR}/Shared/SwiftIPCWorkQueueTester.swift
         ${WebKit_DERIVED_SOURCES_DIR}/GeneratedIPCTypes.swift
         ${WebKit_DERIVED_SOURCES_DIR}/SwiftIPCFeatures.swift

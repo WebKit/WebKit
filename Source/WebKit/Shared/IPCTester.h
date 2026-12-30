@@ -52,6 +52,12 @@ class IPCStreamTester;
 class IPCTesterReceiver;
 struct TestParameter;
 
+#if ENABLE(SWIFT_IPC)
+// A Swift class, declared here because a header cannot include WebKit-Swift.h.
+class SwiftIPCTesterRegistration;
+struct SwiftIPCTestPoint;
+#endif
+
 // Main test interface for initiating various IPC test activities.
 class IPCTester final : public IPC::MessageReceiver, public RefCounted<IPCTester> {
 public:
@@ -75,6 +81,13 @@ private:
     void createConnectionTester(IPC::Connection&, IPCConnectionTesterIdentifier, IPC::Connection::Handle&&);
     void createConnectionTesterAndSendAsyncMessages(IPC::Connection&, IPCConnectionTesterIdentifier, IPC::Connection::Handle&&, uint32_t messageCount);
     void releaseConnectionTester(IPCConnectionTesterIdentifier, CompletionHandler<void()>&&);
+#if ENABLE(SWIFT_IPC)
+    void createSwiftIPCTester(IPC::Connection&, uint64_t identifier, bool allowTestOnlyIPC);
+    void releaseSwiftIPCTester(IPC::Connection&, uint64_t identifier, CompletionHandler<void()>&&);
+    void createSwiftIPCWorkQueueTester(IPC::Connection&, uint64_t identifier, bool allowTestOnlyIPC);
+    void releaseSwiftIPCWorkQueueTester(IPC::Connection&, uint64_t identifier, CompletionHandler<void()>&&);
+    void shiftSwiftIPCTestPoint(SwiftIPCTestPoint&&, CompletionHandler<void(SwiftIPCTestPoint&&)>&&);
+#endif
     void sendSameSemaphoreBack(IPC::Connection&, IPC::Semaphore&&);
     void sendSemaphoreBackAndSignalProtocol(IPC::Connection&, IPC::Semaphore&&);
     void sendSemaphores(Vector<IPC::Semaphore>&&, CompletionHandler<void(uint64_t)>&&);
@@ -102,6 +115,14 @@ private:
 
     using ConnectionTesterMap = HashMap<IPCConnectionTesterIdentifier, IPC::ScopedActiveMessageReceiveQueue<IPCConnectionTester>>;
     ConnectionTesterMap m_connectionTesters;
+
+#if ENABLE(SWIFT_IPC)
+    // By destination ID, which the two kinds may share, being different receivers; dropping a registration removes its tester.
+    using SwiftIPCTesterMap = HashMap<uint64_t, std::unique_ptr<SwiftIPCTesterRegistration>>;
+    void addSwiftIPCTester(IPC::Connection&, SwiftIPCTesterMap&, uint64_t identifier, bool allowTestOnlyIPC, bool onWorkQueue);
+    SwiftIPCTesterMap m_swiftIPCTesters;
+    SwiftIPCTesterMap m_swiftIPCWorkQueueTesters;
+#endif
 
     // Receives the messages that the IPC testing API sends to IPCTesterReceiver in this process, which,
     // unlike WebContent's, can be sent malformed messages without crashing.

@@ -441,6 +441,12 @@ module WebKit_Internal [system] {
         export *
     }
 
+    module SwiftIPCBridge {
+        requires cplusplus20
+        header "../../Shared/SwiftIPCBridge.h"
+        export *
+    }
+
     module TransferString {
         requires cplusplus23
         header "../../Platform/IPC/TransferString.h"

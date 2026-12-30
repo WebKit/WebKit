@@ -56,6 +56,8 @@ Shared/SessionState.cpp
 Shared/SharedStringHashStore.cpp
 Shared/SharedStringHashTableReadOnly.cpp
 Shared/SharedStringHashTable.cpp
+Shared/SwiftIPCBridge.cpp @no-unify
+Shared/SwiftMessageReceiver.cpp @no-unify
 Shared/TextExtractionToStringConversion.cpp
 Shared/TextExtractionURLCache.cpp
 Shared/UserData.cpp
@@ -133,3 +135,6 @@ IPCTesterMessageReceiver.cpp
 IPCTesterReceiverMessageReceiver.cpp
 SwiftIPCTesterMessageReceiver.cpp @no-unify
 SwiftIPCWorkQueueTesterMessageReceiver.cpp @no-unify
+
+// Here and not in WebKitPlatform's lists, as its one caller, SwiftIPCBridge.cpp, is here.
+SwiftIPCFeatures.cpp @no-unify
