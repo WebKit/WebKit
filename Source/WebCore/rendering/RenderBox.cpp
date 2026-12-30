@@ -3232,17 +3232,17 @@ template<typename SizeType> std::optional<LayoutUnit> RenderBox::computeSizingKe
     auto minMaxContent = [&] -> std::optional<LayoutUnit> {
         // FIXME: The CSS sizing spec is considering changing what min-content/max-content should resolve to.
         // If that happens, this code will have to change.
-        if (CheckedPtr renderImage = dynamicDowncast<RenderImage>(this)) {
+        if (CheckedPtr replaced = dynamicDowncast<RenderReplaced>(this)) {
             auto computedFixedLogicalWidth = style().logicalWidth().tryFixed();
-            auto preferredRatio = renderImage->preferredAspectRatioAsSize();
-            if (computedFixedLogicalWidth && !style().aspectRatio().hasRatio() && !preferredRatio.isEmpty()) {
-                return resolveHeightForRatio(
+            auto preferredRatio = replaced->preferredAspectRatioAsSize();
+            if (computedFixedLogicalWidth && !style().aspectRatio().isRatio() && !preferredRatio.isEmpty()) {
+                return adjustIntrinsicLogicalHeightForBoxSizing(resolveHeightForRatio(
                     borderAndPaddingLogicalWidth(),
                     borderAndPaddingLogicalHeight(),
-                    LayoutUnit { computedFixedLogicalWidth->resolveZoom(style().usedZoomForLength()) },
+                    adjustContentBoxLogicalWidthForBoxSizing(*computedFixedLogicalWidth),
                     preferredRatio.transposedSize().aspectRatio(),
                     BoxSizing::ContentBox
-                );
+                ));
             }
             auto heightFromCrossAxisOverrideAndAspectRatio = [&]() -> std::optional<LayoutUnit> {
                 // When the width comes from a flex cross-axis override (e.g. stretch in a
