@@ -349,11 +349,12 @@ InlineLayoutSize RubyFormattingContext::sizeAnnotationBox(const Box& rubyBaseLay
     auto& annotationBoxLogicalGeometry = inlineFormattingContext.geometryForBox(*annotationBox);
     if (hasInterlinearAnnotation(rubyBaseLayoutBox)) {
         // Layout the annotation box again if we decided to change its size.
-        auto newWidth = std::max(rubyBaseMarginBoxLogicalRect.width(), annotationBoxLogicalGeometry.marginBoxWidth());
-        if (newWidth != annotationBoxLogicalGeometry.marginBoxWidth())
-            inlineFormattingContext.integrationUtils().layoutWithFormattingContextForBox(*annotationBox, newWidth);
+        auto marginBoxWidth = std::max(rubyBaseMarginBoxLogicalRect.width(), annotationBoxLogicalGeometry.marginBoxWidth());
+        auto borderBoxWidth = marginBoxWidth - annotationBoxLogicalGeometry.marginStart() - annotationBoxLogicalGeometry.marginEnd();
+        if (marginBoxWidth != annotationBoxLogicalGeometry.marginBoxWidth())
+            inlineFormattingContext.integrationUtils().layoutWithFormattingContextForBox(*annotationBox, borderBoxWidth);
 
-        return { newWidth - annotationBoxLogicalGeometry.horizontalMarginBorderAndPadding(), annotationBoxLogicalGeometry.contentBoxHeight() };
+        return { borderBoxWidth - annotationBoxLogicalGeometry.horizontalBorderAndPadding(), annotationBoxLogicalGeometry.contentBoxHeight() };
     }
 
     return annotationBoxLogicalGeometry.contentBoxSize();
