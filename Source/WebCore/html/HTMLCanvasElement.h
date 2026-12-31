@@ -63,6 +63,7 @@ class OffscreenCanvas;
 class VideoFrame;
 class WebGLRenderingContextBase;
 class WebCoreOpaqueRoot;
+struct CanvasElementImageDefaultSize;
 struct CanvasRenderingContext2DSettings;
 struct ImageBitmapRenderingContextSettings;
 struct UncachedString;
@@ -102,6 +103,7 @@ public:
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
+    ExceptionOr<CanvasElementImageDefaultSize> getElementImageDefaultSize(const CanvasElementImageSource&);
 
     WeakListHashSet<Element, WeakPtrImplWithEventTargetData>& hitTestableDrawableElements() { return m_hitTestableDrawableElements; }
 
@@ -209,6 +211,8 @@ private:
     ScriptExecutionContext* canvasBaseScriptExecutionContext() const final { return HTMLElement::scriptExecutionContext(); }
 
     void didMoveToNewDocument(Document& oldDocument, Document& newDocument) final;
+
+    ExceptionOr<CanvasElementSnapshot> drawableSourceSnapshot(const CanvasElementImageSource&) const final;
 
     bool m_ignoreDidUpdateSizeProperties { false };
 #if ENABLE(WEBGL)

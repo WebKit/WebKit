@@ -26,6 +26,7 @@
 #pragma once
 
 #include <WebCore/CSSParserContext.h>
+#include <WebCore/CanvasElementImage.h>
 #include <WebCore/CanvasNoiseInjection.h>
 #include <WebCore/FloatRect.h>
 #include <WebCore/IntSize.h>
@@ -124,6 +125,8 @@ public:
     // The largest canvas area, in device pixels, that the platform allows.
     NODELETE WEBCORE_EXPORT static size_t maxCanvasArea();
     [[nodiscard]] bool validateArea() const;
+
+    virtual ExceptionOr<CanvasElementSnapshot> drawableSourceSnapshot(const CanvasElementImageSource&) const = 0;
 
     virtual void queueTaskKeepingObjectAlive(TaskSource, Function<void(CanvasBase&)>&&) = 0;
     virtual void dispatchEvent(Event&) = 0;

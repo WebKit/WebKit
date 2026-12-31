@@ -26,30 +26,44 @@
 #include "config.h"
 #include "CanvasElementImage.h"
 
+#include "ElementAncestorIteratorInlines.h"
+#include "HTMLCanvasElement.h"
+
 namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(CanvasElementImage);
 
 Ref<CanvasElementImage> CanvasElementImage::create(CanvasElementSnapshot&& snapshot, Element& element)
 {
-    return adoptRef(*new CanvasElementImage(WTF::move(snapshot), element));
+    ASSERT(element.isCanvasDrawable());
+    RefPtr canvasElement = ancestorsOfType<HTMLCanvasElement>(element).first();
+    return adoptRef(*new CanvasElementImage(WTF::move(snapshot), element.nodeIdentifier(), canvasElement->nodeIdentifier()));
 }
 
-CanvasElementImage::CanvasElementImage(CanvasElementSnapshot&& snapshot, Element& element)
+CanvasElementImage::CanvasElementImage(CanvasElementSnapshot&& snapshot, NodeIdentifier elementIdentifier, NodeIdentifier canavsElementIdentifier)
     : m_snapshot(WTF::move(snapshot))
-    , m_element(element)
+    , m_elementIdentifier(elementIdentifier)
+    , m_canavsElementIdentifier(canavsElementIdentifier)
 {
 }
 
 RefPtr<Element> CanvasElementImage::element() const
 {
-    return m_element.get();
+    ASSERT(isMainThread());
+    return m_elementIdentifier ? dynamicDowncast<Element>(Node::fromIdentifier(*m_elementIdentifier)) : nullptr;
+}
+
+RefPtr<HTMLCanvasElement> CanvasElementImage::canavsElement() const
+{
+    ASSERT(isMainThread());
+    return m_canavsElementIdentifier ? dynamicDowncast<HTMLCanvasElement>(Node::fromIdentifier(*m_canavsElementIdentifier)) : nullptr;
 }
 
 void CanvasElementImage::close()
 {
     m_snapshot = std::nullopt;
-    m_element = nullptr;
+    m_elementIdentifier = std::nullopt;
+    m_canavsElementIdentifier = std::nullopt;
 }
 
 } // namespace WebCore

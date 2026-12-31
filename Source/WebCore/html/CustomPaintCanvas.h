@@ -66,6 +66,8 @@ public:
     void queueTaskKeepingObjectAlive(TaskSource, Function<void(CanvasBase&)>&&) final { };
     void dispatchEvent(Event&) final { }
 
+    ExceptionOr<CanvasElementSnapshot> drawableSourceSnapshot(const CanvasElementImageSource&) const final;
+
     std::unique_ptr<CSSParserContext> createCSSParserContext() const final;
 
     void ref() const final { RefCounted::ref(); }

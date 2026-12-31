@@ -184,9 +184,13 @@ std::optional<CanvasElementSnapshot> RenderHTMLCanvas::canvasDrawableSnapshot(Re
     if (!snapshotRecorder)
         return std::nullopt;
 
+    FloatSize canvasContentSize = replacedContentPaintRect().size();
+    canvasContentSize.scale(1 / style().usedZoom());
+
     return CanvasElementSnapshot {
         .displayList = snapshotRecorder->copyDisplayList(),
-        .size = snapshotRecorder->initialClip().size()
+        .size = snapshotRecorder->initialClip().size(),
+        .canvasContentSize = canvasContentSize
     };
 }
 
