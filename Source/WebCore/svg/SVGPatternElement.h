@@ -51,6 +51,7 @@ public:
     SVGUnitTypes::SVGUnitType patternUnits() const { return m_patternUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
     SVGUnitTypes::SVGUnitType patternContentUnits() const { return m_patternContentUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
     const SVGTransformList& patternTransform() const LIFETIME_BOUND { return m_patternTransform->currentValue(); }
+    std::optional<AffineTransform> usedPatternTransform() const;
 
     SVGAnimatedLength& xAnimated() LIFETIME_BOUND { return m_x; }
     SVGAnimatedLength& yAnimated() LIFETIME_BOUND { return m_y; }

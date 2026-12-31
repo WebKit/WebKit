@@ -56,6 +56,8 @@ public:
     explicit TransformResolver(TransformationMatrix&, const ComputedStyle&);
 
     NODELETE static bool hasTransformRelatedProperty(const ComputedStyle&);
+    static bool affectsTransform(const ComputedStyle&);
+    static bool transformRelatedPropertyChanged(const ComputedStyle& oldStyle, const ComputedStyle& newStyle);
 
     static bool affectedByTransformOrigin(const ComputedStyle&);
     bool affectedByTransformOrigin() const;

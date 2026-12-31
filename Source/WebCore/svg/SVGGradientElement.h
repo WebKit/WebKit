@@ -91,6 +91,7 @@ public:
     SVGSpreadMethodType spreadMethod() const { return m_spreadMethod->currentValue<SVGSpreadMethodType>(); }
     SVGUnitTypes::SVGUnitType gradientUnits() const { return m_gradientUnits->currentValue<SVGUnitTypes::SVGUnitType>(); }
     const SVGTransformList& gradientTransform() const LIFETIME_BOUND { return m_gradientTransform->currentValue(); }
+    std::optional<AffineTransform> usedGradientTransform() const;
 
     SVGAnimatedEnumeration& spreadMethodAnimated() LIFETIME_BOUND { return m_spreadMethod; }
     SVGAnimatedEnumeration& gradientUnitsAnimated() LIFETIME_BOUND { return m_gradientUnits; }

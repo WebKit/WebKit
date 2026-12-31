@@ -26,6 +26,7 @@
 #include "RenderSVGShape.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
+#include "StyleTransformResolver.h"
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -38,6 +39,18 @@ RenderSVGResourceGradient::RenderSVGResourceGradient(Type type, SVGElement& elem
 }
 
 RenderSVGResourceGradient::~RenderSVGResourceGradient() = default;
+
+void RenderSVGResourceGradient::styleDidChange(Style::Difference diff, const Style::ComputedStyle* oldStyle)
+{
+    RenderSVGResourcePaintServer::styleDidChange(diff, oldStyle);
+
+    if (!oldStyle)
+        return;
+
+    CheckedRef newStyle = style();
+    if (Style::TransformResolver::transformRelatedPropertyChanged(*oldStyle, newStyle))
+        invalidateGradient();
+}
 
 GradientColorStops RenderSVGResourceGradient::stopsByApplyingColorFilter(const GradientColorStops& stops, const Style::ComputedStyle& style) const
 {
