@@ -3044,7 +3044,12 @@ RenderBox::LogicalExtentComputedValues RenderBox::computeLogicalHeight(LayoutUni
         auto marginBefore = shouldFlipBeforeAfter ? computedValues.margins.after : computedValues.margins.before;
         auto marginAfter = shouldFlipBeforeAfter ? computedValues.margins.before : computedValues.margins.after;
 
-        hasPerpendicularContainingBlock ? computeInlineDirectionMargins(containingBlock, containingBlockLogicalWidthForContent(), { }, computedValues.extent, marginBefore, marginAfter) : computeBlockDirectionMargins(containingBlock, marginBefore, marginAfter);
+        auto containerLogicalWidthForAutoMargins = [&] -> std::optional<LayoutUnit> {
+            if (!avoidsFloats() || !containingBlock->containsFloats())
+                return { };
+            return containingBlock->availableLogicalWidthForLine(containingBlock->logicalTopForChild(*this), containingBlock->logicalHeightForChild(*this));
+        };
+        hasPerpendicularContainingBlock ? computeInlineDirectionMargins(containingBlock, containingBlockLogicalWidthForContent(), containerLogicalWidthForAutoMargins(), computedValues.extent, marginBefore, marginAfter) : computeBlockDirectionMargins(containingBlock, marginBefore, marginAfter);
         computedValues.margins.before = shouldFlipBeforeAfter ? marginAfter : marginBefore;
         computedValues.margins.after = shouldFlipBeforeAfter ? marginBefore : marginAfter;
     };
