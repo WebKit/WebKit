@@ -1,0 +1,102 @@
+<!doctype html>
+<style>
+  table {
+    border-collapse: collapse;
+    margin: 20px;
+  }
+  tbody {
+    border: 10px solid green;
+  }
+  td {
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    background: lightblue;
+  }
+  .empty td {
+    background: none;
+  }
+  .vertical-lr {
+    writing-mode: vertical-lr;
+  }
+  .vertical-rl {
+    writing-mode: vertical-rl;
+  }
+  .sideways-lr {
+    writing-mode: sideways-lr;
+  }
+  .sideways-rl {
+    writing-mode: sideways-rl;
+  }
+  .vertical td {
+    width: 20px;
+  }
+  .horizontal .empty {
+    height: 50px;
+  }
+  .vertical .empty, .vertical .empty td {
+    width: 50px;
+  }
+</style>
+<p>Each table should have an unbroken green border around it.</p>
+<table class="horizontal">
+  <tbody>
+    <tr><td></td><td></td></tr>
+    <tr class="empty"><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+  </tbody>
+</table>
+<table class="horizontal" dir="rtl">
+  <tbody>
+    <tr><td></td><td></td></tr>
+    <tr class="empty"><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+  </tbody>
+</table>
+<table class="horizontal">
+  <tbody>
+    <tr><td></td></tr>
+    <tr class="empty"><td></td></tr>
+    <tr><td></td></tr>
+  </tbody>
+</table>
+<table class="vertical vertical-lr">
+  <tbody>
+    <tr><td></td><td></td></tr>
+    <tr class="empty"><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+  </tbody>
+</table>
+<table class="vertical vertical-lr" dir="rtl">
+  <tbody>
+    <tr><td></td><td></td></tr>
+    <tr class="empty"><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+  </tbody>
+</table>
+<table class="vertical vertical-rl">
+  <tbody>
+    <tr><td></td><td></td></tr>
+    <tr class="empty"><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+  </tbody>
+</table>
+<table class="vertical sideways-lr">
+  <tbody>
+    <tr><td></td><td></td></tr>
+    <tr class="empty"><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+  </tbody>
+</table>
+<table class="vertical sideways-rl">
+  <tbody>
+    <tr><td></td><td></td></tr>
+    <tr class="empty"><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+    <tr><td></td><td></td></tr>
+  </tbody>
+</table>

@@ -1142,16 +1142,19 @@ LayoutUnit RenderTableSection::offsetLeftForRowGroupBorder(const RenderTableCell
             return cell ? cell->x() + cell->borderBoxWidth() : 0_lu;
         return -outerBorderLeft(table()->writingMode());
     }
+    if (table()->writingMode().isBlockLeftToRight()) {
+        if (!row)
+            return m_rowPos[row] - outerBorderLeft(table()->writingMode());
+        return m_rowPos[row];
+    }
     bool isLastRow = row + 1 == m_grid.size();
     return rowGroupRect.width() - m_rowPos[row + 1] + (isLastRow ? -outerBorderLeft(table()->writingMode()) : 0_lu);
 }
 
 LayoutUnit RenderTableSection::offsetTopForRowGroupBorder(const RenderTableCell* cell, BoxSide borderSide, unsigned row) const
 {
-    bool isLastRow = row + 1 == m_grid.size();
-
     if (table()->writingMode().isHorizontal())
-        return m_rowPos[row] + (!row && borderSide == BoxSide::Right ? -outerBorderTop(table()->writingMode()) : isLastRow && borderSide == BoxSide::Left ? outerBorderTop(table()->writingMode()) : 0_lu);
+        return m_rowPos[row] + (!row && borderSide == BoxSide::Right ? -outerBorderTop(table()->writingMode()) : row && borderSide == BoxSide::Left ? outerBorderTop(table()->writingMode()) : 0_lu);
     if (table()->writingMode().isInlineTopToBottom())
         return (cell ? cell->y() + cell->borderBoxHeight() : 0_lu) + (borderSide == BoxSide::Left ? outerBorderTop(table()->writingMode()) : 0_lu);
     return borderSide == BoxSide::Right ? -outerBorderTop(table()->writingMode()) : 0_lu;
@@ -1176,6 +1179,14 @@ LayoutUnit RenderTableSection::horizontalRowGroupBorderWidth(const RenderTableCe
         return cell ? rowGroupRect.width() - (cell->x() - cell->borderBoxWidth()) : 0_lu;
     }
     bool isLastRow = row + 1 == m_grid.size();
+    if (table()->writingMode().isBlockLeftToRight()) {
+        auto width = m_rowPos[row + 1] - m_rowPos[row];
+        if (!row)
+            width += outerBorderLeft(table()->writingMode());
+        if (isLastRow)
+            width += outerBorderRight(table()->writingMode());
+        return width;
+    }
     return m_rowPos[row + 1] - m_rowPos[row] + (isLastRow ? outerBorderLeft(table()->writingMode()) : !row ? outerBorderRight(table()->writingMode()) : 0_lu);
 }
 
