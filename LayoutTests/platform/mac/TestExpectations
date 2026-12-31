@@ -1875,11 +1875,7 @@ webkit.org/b/245092 webaudio/offlineaudiocontext-gc.html [ Pass Failure ]
 webkit.org/b/245994 imported/w3c/web-platform-tests/streams/readable-byte-streams/construct-byob-request.any.worker.html [ Pass Failure ]
 
 # SVG tests that are broken in the legacy SVG engine, but pass using LBSE.
-svg/transforms/layout-tiny-elements-in-scaled-group.svg [ ImageOnlyFailure ]
-svg/transforms/rotation-origin-in-small-units.svg [ ImageOnlyFailure ]
-svg/transforms/rotation-tiny-element-in-group.svg [ ImageOnlyFailure ]
 svg/transforms/transformed-child-in-container.svg [ Pass ImageOnlyFailure ]
-svg/transforms/translation-tiny-element.svg [ ImageOnlyFailure ]
 
 # Timing out since its import.
 imported/w3c/web-platform-tests/html/user-activation/activation-trigger-pointerevent.html?touch [ Skip ]

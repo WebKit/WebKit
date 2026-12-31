@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<title>Content below large scale transforms is painted where it is visible (reference)</title>
+<style>
+  body { margin: 0; }
+  svg { display: block; }
+</style>
+<svg width="800" height="450">
+  <rect x="400" y="50" width="200" height="50" fill="green"/>
+  <rect x="400" y="200" width="200" height="50" fill="none" stroke="green" stroke-width="10"/>
+  <rect x="400" y="350" width="200" height="50" fill="green"/>
+</svg>

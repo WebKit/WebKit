@@ -284,6 +284,8 @@ void LegacyRenderSVGRoot::paintContents(PaintInfo& paintInfo, const LayoutPoint&
     // Transform from our paint container's coordinate system to our local coords.
     FloatPoint adjustedPaintOffset = roundPointToDevicePixels(paintOffset, documentState().deviceScaleFactor);
     auto transform = AffineTransform::makeTranslation(toFloatSize(adjustedPaintOffset)) * localToBorderBoxTransform();
+    if (!childPaintInfo.rect.isInfinite())
+        childPaintInfo.svgDamageRect = FloatRect { childPaintInfo.rect };
     childPaintInfo.applyTransform(transform);
     if (paintInfo.phase == PaintPhase::EventRegion && childPaintInfo.eventRegionContext())
         protect(childPaintInfo.eventRegionContext())->pushTransform(transform);

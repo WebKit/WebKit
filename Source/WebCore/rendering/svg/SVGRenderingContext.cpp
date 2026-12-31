@@ -91,6 +91,7 @@ SVGRenderingContext::~SVGRenderingContext()
         }
         m_paintInfo->setContext(*m_savedContext);
         m_paintInfo->rect = m_savedPaintRect;
+        m_paintInfo->svgDamageRect = m_savedSVGDamageRect;
         m_filterSourceImage = nullptr;
     }
 
@@ -192,6 +193,7 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
         if (filter && !filter->isIdentity()) {
             m_savedContext = &m_paintInfo->context();
             m_savedPaintRect = m_paintInfo->rect;
+            m_savedSVGDamageRect = m_paintInfo->svgDamageRect;
             // Return with false here may mean that we don't need to draw the content
             // (because it was either drawn before or empty) but we still need to apply the filter.
             m_renderingFlags |= EndFilterLayer;
@@ -206,7 +208,9 @@ void SVGRenderingContext::prepareToRenderSVGContent(RenderElement& renderer, Pai
             // changes, we need to paint the whole filter region. Otherwise, elements not visible
             // at the time of the initial paint (due to scrolling, window size, etc.) will never
             // be drawn.
-            m_paintInfo->rect = IntRect(filter->drawingRegion(renderer));
+            auto drawingRegion = filter->drawingRegion(renderer);
+            m_paintInfo->rect = IntRect(drawingRegion);
+            m_paintInfo->svgDamageRect = drawingRegion;
         }
     }
 
