@@ -57,7 +57,7 @@ private:
 
     String m_functionName;
     const String& m_functionParameters;
-    String m_code;
+    mutable String m_code; // Null when it does not compile.
     URL m_sourceURL;
     TextPosition m_sourcePosition;
     WeakPtr<ContainerNode, WeakPtrImplWithEventTargetData> m_originalNode;
