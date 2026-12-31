@@ -1,0 +1,20 @@
+
+PASS #first rectangle count
+PASS #first rect #0 left
+PASS #first rect #0 top
+PASS #first rect #0 width
+PASS #first rect #0 height
+PASS #first bounding rect left
+PASS #first bounding rect top
+PASS #first bounding rect width
+PASS #first bounding rect height
+PASS #second rectangle count
+PASS #second rect #0 left
+PASS #second rect #0 top
+PASS #second rect #0 width
+PASS #second rect #0 height
+PASS #second bounding rect left
+PASS #second bounding rect top
+PASS #second bounding rect width
+PASS #second bounding rect height
+

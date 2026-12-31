@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>getBoundingClientRect() of a block that contains several column spanners and an empty column set</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-element-getboundingclientrect">
+<link rel="help" href="https://drafts.csswg.org/css-multicol/#column-span">
+<style>
+  body {
+    margin: 0;
+  }
+  .spanner {
+    column-span: all;
+    height: 10px;
+  }
+</style>
+<div style="columns:2; column-gap:0; width:200px;">
+  <div id="container">
+    <div style="height:20px;"></div>
+    <div class="spanner"></div>
+    <div></div>
+    <div class="spanner"></div>
+    <div style="height:40px;"></div>
+    <div class="spanner"></div>
+    <div style="height:40px;"></div>
+  </div>
+</div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  let boundingRect = container.getBoundingClientRect();
+  test(()=> { assert_equals(boundingRect.left, 0); }, "left");
+  test(()=> { assert_equals(boundingRect.top, 0); }, "top");
+  test(()=> { assert_equals(boundingRect.width, 200); }, "width");
+  test(()=> { assert_equals(boundingRect.height, 80); }, "height");
+</script>

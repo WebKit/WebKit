@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<title>Monolithic content in a block in the column set before a column spanner is not split between columns</title>
+<link rel="help" href="https://drafts.csswg.org/css-break/#possible-breaks">
+<link rel="help" href="https://drafts.csswg.org/css-multicol/#column-span">
+<style>
+  body {
+    margin: 0;
+  }
+  .monolithic {
+    contain: size;
+    height: 30px;
+  }
+</style>
+<div style="columns:2; column-gap:0; width:200px;">
+  <div>
+    <div class="monolithic"></div>
+    <div id="second" class="monolithic"></div>
+    <div id="third" class="monolithic"></div>
+  </div>
+  <div style="column-span:all; height:10px;"></div>
+</div>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+  let secondRect = second.getBoundingClientRect();
+  let thirdRect = third.getBoundingClientRect();
+  test(()=> { assert_equals(secondRect.left, 0); }, "Second block left");
+  test(()=> { assert_equals(secondRect.top, 30); }, "Second block top");
+  test(()=> { assert_equals(secondRect.height, 30); }, "Second block height");
+  test(()=> { assert_equals(thirdRect.left, 100); }, "Third block left");
+  test(()=> { assert_equals(thirdRect.top, 0); }, "Third block top");
+  test(()=> { assert_equals(thirdRect.height, 30); }, "Third block height");
+</script>

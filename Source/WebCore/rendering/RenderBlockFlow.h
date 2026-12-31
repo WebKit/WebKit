@@ -348,7 +348,6 @@ public:
     void updateColumnProgressionFromStyle(const Style::ComputedStyle&);
     void updateStylesForColumnChildren(const Style::ComputedStyle* oldStyle);
 
-    bool needsLayoutAfterFragmentRangeChange() const override;
     WEBCORE_EXPORT RenderText* findClosestTextAtAbsolutePoint(const FloatPoint&);
 
     // A page break is required at some offset due to space shortage in the current fragmentainer.

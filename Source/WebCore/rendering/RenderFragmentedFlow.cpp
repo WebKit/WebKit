@@ -474,6 +474,7 @@ void RenderFragmentedFlow::setFragmentRangeForBox(const RenderBox& box, RenderFr
     if (range.startFragment() == startFragment && range.endFragment() == endFragment)
         return;
     clearRenderBoxFragmentInfo(box, startFragment, endFragment, protect(range.startFragment()), protect(range.endFragment()));
+    range.setRange(startFragment, endFragment);
 }
 
 bool RenderFragmentedFlow::hasCachedFragmentRangeForBox(const RenderBox& box) const
