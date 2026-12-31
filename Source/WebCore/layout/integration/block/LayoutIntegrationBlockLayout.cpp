@@ -111,11 +111,10 @@ std::optional<LayoutUnit> BlockLayout::contentBoxBlockSizeForPercentages(const R
 
 static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBlockFlow& root, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages)
 {
-    auto contentBoxInlineStart = root.borderAndPaddingStart();
-    // The vertical scrollbar sits between the border and the padding, so it counts when it is on the inline-start side
-    // (RenderBlockFlow::determineLogicalLeftPositionForChild).
-    if (root.shouldPlaceVerticalScrollbarOnLeft() == root.writingMode().isLogicalLeftInlineStart())
-        contentBoxInlineStart += std::min<LayoutUnit>(root.verticalScrollbarWidth(), std::max(0_lu, root.logicalWidth() - root.borderAndPaddingLogicalWidth()));
+    // Like RenderBlockFlow::determineLogicalLeftPositionForChild, the content box starts after the vertical scrollbar or the scrollbar-gutter: stable both-edges gutter on the left, clamped to the space past the border and padding, and is placed from the left in right-to-left roots too, where its inline size may be floored at zero.
+    auto spaceOnLeft = root.shouldPlaceVerticalScrollbarOnLeft() || root.style().scrollbarGutter().isStableBothEdges() ? std::min<LayoutUnit>(root.verticalScrollbarWidth(), std::max(0_lu, root.logicalWidth() - root.borderAndPaddingLogicalWidth())) : 0_lu;
+    auto contentBoxLogicalLeft = root.borderAndPaddingLogicalLeft() + spaceOnLeft;
+    auto contentBoxInlineStart = root.writingMode().isLogicalLeftInlineStart() ? contentBoxLogicalLeft : root.logicalWidth() - contentBoxLogicalLeft - root.contentBoxLogicalWidth();
     // The root is an independent formatting context, so a stretch block size in its content counts the margins.
     return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages, { .blockStart = false, .blockEnd = false } };
 }

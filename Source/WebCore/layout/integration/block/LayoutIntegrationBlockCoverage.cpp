@@ -94,8 +94,7 @@ static std::optional<BlockAvoidanceReason> rootAvoidanceReason(const RenderBlock
     CheckedRef style = root.style();
     if (layoutContext->textBoxTrim() || style->textBoxTrim() != TextBoxTrim::None)
         return BlockAvoidanceReason::RootIsInTextBoxTrimContext;
-    if (style->specifiesColumns() || root.multiColumnFlow() || !style->alignContent().isNormal() || !style->marginTrim().isNone()
-        || style->scrollbarGutter().isStableBothEdges())
+    if (style->specifiesColumns() || root.multiColumnFlow() || !style->alignContent().isNormal() || !style->marginTrim().isNone())
         return BlockAvoidanceReason::RootHasUnsupportedStyle;
     return { };
 }

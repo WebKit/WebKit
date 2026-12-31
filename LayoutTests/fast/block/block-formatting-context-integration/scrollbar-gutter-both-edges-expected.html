@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<style>
+.root { display: flow-root; overflow: auto; scrollbar-gutter: stable both-edges; width: 300px; background: lightgray; margin-bottom: 10px; }
+.box { width: 100px; height: 20px; background: blue; }
+.auto { height: 20px; background: lightblue; }
+</style>
+<div class="root">
+  <div style="float: left"></div>
+  <div class="box"></div>
+  <div class="auto"></div>
+</div>
+<div class="root" style="direction: rtl">
+  <div style="float: left"></div>
+  <div class="box"></div>
+  <div class="auto"></div>
+</div>
+<div class="root" style="overflow: hidden">
+  <div style="float: left"></div>
+  <div class="box"></div>
+</div>
+<div class="root" style="direction: rtl; width: 20px; padding-left: 50px; margin-left: 100px">
+  <div style="float: left"></div>
+  <div class="box"></div>
+</div>
