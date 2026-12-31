@@ -27,29 +27,25 @@
 #include "FontPalette.h"
 
 #include "FontPaletteMix.h"
-#include <wtf/Borrow.h>
 #include <wtf/Hasher.h>
-#include <wtf/OrderedHashSet.h>
-#include <wtf/text/AtomStringHash.h>
-#include <wtf/text/TextStream.h>
 
 namespace WebCore {
 
 // NOTE: All non-template functions must be implemented in the implementation
-// file due to the use of the incomplete type `FontPaletteMixFunction`.
+// file due to the use of the incomplete type `FontPaletteMix`.
 
 FontPalette::FontPalette(Keyword keyword)
     : m_value { keyword }
 {
 }
 
-FontPalette::FontPalette(AtomString&& ident)
-    : m_value { WTF::move(ident) }
+FontPalette::FontPalette(CustomFontPalette&& palette)
+    : m_value { WTF::move(palette) }
 {
 }
 
-FontPalette::FontPalette(FontPaletteMixFunction&& mix)
-    : m_value { WTF::makeUniqueRef<FontPaletteMixFunction>(WTF::move(mix)) }
+FontPalette::FontPalette(FontPaletteMix&& mix)
+    : m_value { WTF::makeUniqueRef<FontPaletteMix>(WTF::move(mix)) }
 {
 }
 
@@ -77,8 +73,8 @@ FontPalette::Kind FontPalette::copy(const Kind& other)
         [](const auto& value) -> Kind {
             return value;
         },
-        [](const UniqueRef<FontPaletteMixFunction>& function) -> Kind {
-            return makeUniqueRef<FontPaletteMixFunction>(function.get());
+        [](const UniqueRef<FontPaletteMix>& function) -> Kind {
+            return makeUniqueRef<FontPaletteMix>(function.get());
         }
     );
 }
@@ -90,87 +86,19 @@ bool FontPalette::isNormal() const
     return false;
 }
 
-bool FontPalette::isLight() const
-{
-    if (auto* keyword = std::get_if<Keyword>(&m_value))
-        return *keyword == Keyword::Light;
-    return false;
-}
-
-bool FontPalette::isDark() const
-{
-    if (auto* keyword = std::get_if<Keyword>(&m_value))
-        return *keyword == Keyword::Dark;
-    return false;
-}
-
-std::optional<AtomString> FontPalette::ident() const
-{
-    if (auto* ident = std::get_if<AtomString>(&m_value))
-        return std::optional { *ident };
-    return std::nullopt;
-}
-
-static void collectReferencedIdentifiers(const FontPalette& fontPalette, OrderedHashSet<AtomString>& identifiers)
-{
-    WTF::switchOn(fontPalette,
-        [&](const FontPalette::Keyword&) { },
-        [&](const AtomString& ident) {
-            identifiers.add(ident);
-        },
-        [&](const FontPaletteMixFunction& mix) {
-            for (auto& component : borrow(mix.components))
-                collectReferencedIdentifiers(component.palette, identifiers);
-        }
-    );
-}
-
-OrderedHashSet<AtomString> FontPalette::referencedIdentifiers() const
-{
-    OrderedHashSet<AtomString> identifiers;
-    collectReferencedIdentifiers(*this, identifiers);
-    return identifiers;
-}
-
 void add(Hasher& hasher, const FontPalette& fontPalette)
 {
     WTF::switchOn(fontPalette,
         [&](const FontPalette::Keyword& keyword) {
             add(hasher, 1, keyword);
         },
-        [&](const AtomString& ident) {
-            add(hasher, 2, ident);
+        [&](const CustomFontPalette& palette) {
+            add(hasher, 2, palette);
         },
-        [&](const FontPaletteMixFunction& mix) {
+        [&](const FontPaletteMix& mix) {
             add(hasher, 3, mix);
         }
     );
-}
-
-TextStream& operator<<(TextStream& ts, const FontPalette& fontPalette)
-{
-    WTF::switchOn(fontPalette,
-        [&](const FontPalette::Keyword& keyword) {
-            switch (keyword) {
-            case FontPalette::Keyword::Normal:
-                ts << "normal"_s;
-                break;
-            case FontPalette::Keyword::Light:
-                ts << "light"_s;
-                break;
-            case FontPalette::Keyword::Dark:
-                ts << "dark"_s;
-                break;
-            }
-        },
-        [&](const AtomString& ident) {
-            ts << "custom: "_s << ident;
-        },
-        [&](const FontPaletteMixFunction& mix) {
-            ts << mix;
-        }
-    );
-    return ts;
 }
 
 } // namespace WebCore

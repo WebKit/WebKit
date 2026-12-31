@@ -45,7 +45,6 @@
 #include "FontCache.h"
 #include "FontDescription.h"
 #include "FontFace.h"
-#include "FontPaletteValues.h"
 #include "SVGFontFaceElement.h"
 #include "ScriptDisallowedScope.h"
 #include "Settings.h"
@@ -859,7 +858,7 @@ static FontSynthesisValues resolveSynthesisValues(const FontDescription& fontDes
     };
 }
 
-RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, ExternalResourceDownloadPolicy policy, const FontPaletteValues& fontPaletteValues, const FontFeatureSettings& alternatesFeatures)
+RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, ExternalResourceDownloadPolicy policy, const FontFeatureSettings& alternatesFeatures)
 {
     if (computeFailureState())
         return nullptr;
@@ -895,7 +894,6 @@ RefPtr<Font> CSSFontFace::font(const FontDescription& fontDescription, ExternalR
                 WTF::move(features),
                 resolveAxisValues(fontDescription, m_fontSelectionCapabilities),
                 resolveSynthesisValues(fontDescription, m_fontSelectionCapabilities),
-                fontPaletteValues,
                 m_sizeAdjust,
                 m_metricsOverrides,
             };

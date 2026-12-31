@@ -29,44 +29,38 @@
 #include "ColorInterpolationMethod.h"
 #include "FontPalette.h"
 #include "OpenTypeCPAL.h"
-#include <optional>
 #include <span>
 #include <wtf/Vector.h>
 
 namespace WebCore {
 
-class FontPaletteValues;
-
-struct FontPaletteMixFunction {
-    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(FontPaletteMixFunction);
+struct FontPaletteMix {
+    WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(FontPaletteMix);
 
     struct Component {
         FontPalette palette;
-        std::optional<double> percentage;
+        double percentage;
 
         bool operator==(const Component&) const = default;
     };
-    using Components = Vector<Component>;
 
     ColorInterpolationMethod colorInterpolationMethod;
-    Components components;
+    Vector<Component> components;
+    double alphaMultiplier { 1 };
 
-    bool operator==(const FontPaletteMixFunction&) const = default;
+    bool operator==(const FontPaletteMix&) const = default;
 };
 
-// Overload of operator== for UniqueRef<FontPaletteFunction> to make FontPalette::Kind's operator== work.
-inline bool operator==(const UniqueRef<FontPaletteMixFunction>& a, const UniqueRef<FontPaletteMixFunction>& b)
+// Overload of operator== for UniqueRef<FontPaletteMix> to make FontPalette::Kind's operator== work.
+inline bool operator==(const UniqueRef<FontPaletteMix>& a, const UniqueRef<FontPaletteMix>& b)
 {
     return arePointingToEqualData(a, b);
 }
 
-Vector<Color> colorsForPalette(const OpenTypeCPAL&, const FontPalette&, const FontPaletteValues*);
-Vector<Color> mixedPaletteColors(const FontPaletteMixFunction&, const OpenTypeCPAL&, const FontPaletteValues*);
+Vector<Color> colorsForPalette(const OpenTypeCPAL&, const FontPalette&);
+Vector<Color> mixedPaletteColors(const FontPaletteMix&, const OpenTypeCPAL&);
 
-void add(Hasher&, const FontPaletteMixFunction::Component&);
-void add(Hasher&, const FontPaletteMixFunction&);
-
-TextStream& operator<<(TextStream&, const FontPaletteMixFunction::Component&);
-TextStream& operator<<(TextStream&, const FontPaletteMixFunction&);
+void add(Hasher&, const FontPaletteMix::Component&);
+void add(Hasher&, const FontPaletteMix&);
 
 } // namespace WebCore

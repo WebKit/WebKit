@@ -34,7 +34,6 @@
 namespace WebCore {
 
 class FontCreationContext;
-class FontPaletteValues;
 struct FontPalette;
 
 class UnrealizedCoreTextFont {
@@ -72,7 +71,7 @@ private:
     CGFloat getSize() const;
 
     void modifyFromContext(CFMutableDictionaryRef attributes, const FontDescription&, const FontCreationContext&, ApplyTraitsVariations, float weight, float width, float slope, FontStyleAxis, CGFloat size, ResolvedOpticalSizing) const;
-    void addAttributesForFontPalettes(CFMutableDictionaryRef attributes, const FontPalette&, const FontPaletteValues*) const;
+    void addAttributesForFontPalettes(CFMutableDictionaryRef attributes, const FontPalette&) const;
     RetainPtr<CFDataRef> copyColorPaletteTable() const;
 
     using VariationsMap = HashMap<FontTag, float, FourCharacterTagHash, FourCharacterTagHashTraits>;

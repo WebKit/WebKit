@@ -92,7 +92,7 @@ public:
     void setAllowsSyntheticOblique(bool allows) { m_allowsSyntheticOblique = allows; }
     void setResolvedOpticalSizing(ResolvedOpticalSizing type) { m_resolvedOpticalSizing = std::to_underlying(type); }
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts shouldAllowUserInstalledFonts) { m_shouldAllowUserInstalledFonts = std::to_underlying(shouldAllowUserInstalledFonts); }
-    void setFontPalette(const FontPalette& fontPalette) { m_fontPalette = fontPalette; }
+    void setFontPalette(FontPalette&& fontPalette) { m_fontPalette = WTF::move(fontPalette); }
     void setFontSizeAdjust(FontSizeAdjust fontSizeAdjust) { m_sizeAdjust = fontSizeAdjust; }
 
     static AtomString platformResolveGenericFamily(UScriptCode, const AtomString& locale, const AtomString& familyName);

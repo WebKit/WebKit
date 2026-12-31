@@ -55,7 +55,6 @@ class Document;
 class Font;
 class FontDescription;
 class FontFace;
-class FontPaletteValues;
 class MutableStyleProperties;
 class ScriptExecutionContext;
 class StyleProperties;
@@ -139,7 +138,7 @@ public:
 
     void load();
 
-    RefPtr<Font> font(const FontDescription&, ExternalResourceDownloadPolicy, const FontPaletteValues&, const FontFeatureSettings&);
+    RefPtr<Font> font(const FontDescription&, ExternalResourceDownloadPolicy, const FontFeatureSettings&);
 
     static void appendSources(CSSFontFace&, CSSValueList&, ScriptExecutionContext*, bool isInitiatingElementInUserAgentShadowTree);
 

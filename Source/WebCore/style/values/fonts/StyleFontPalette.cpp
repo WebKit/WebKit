@@ -30,6 +30,7 @@
 #include "CSSCustomIdentValue.h"
 #include "CSSFontPaletteValue.h"
 #include "CSSKeywordValue.h"
+#include "CSSNormalizedMixPercentages.h"
 #include "CSSPropertyParserConsumer+Font.h"
 #include "FontPaletteMix.h"
 #include "StyleBuilderChecking.h"
@@ -96,6 +97,27 @@ FontPalette::Kind FontPalette::copy(const Kind& other)
     );
 }
 
+void add(Hasher& hasher, const FontPalette& palette)
+{
+    WTF::switchOn(palette,
+        [&]<CSSValueID Id>(const Constant<Id>&) {
+            add(hasher, Id);
+        },
+        [&](const CustomIdent& identifier) {
+            add(hasher, identifier.value);
+        },
+        [&](const FontPaletteMixFunction& mix) {
+            auto& parameters = mix.value.parameters;
+            add(hasher, parameters.colorInterpolationMethod.value);
+            for (auto& component : parameters.components) {
+                add(hasher, component.palette);
+                if (component.percentage)
+                    add(hasher, component.percentage->value);
+            }
+        }
+    );
+}
+
 // MARK: - Conversion
 
 auto ToStyle<CSS::FontPalette>::operator()(const CSS::FontPalette& value, const BuilderState& state) -> FontPalette
@@ -151,7 +173,7 @@ auto CSSValueConversion<FontPalette>::operator()(BuilderState& state, const CSSV
     return toStyle(fontPaletteValue->fontPalette(), state);
 }
 
-WebCore::FontPalette ToPlatform<FontPalette>::operator()(const FontPalette& value)
+WebCore::FontPalette ToPlatform<FontPalette>::operator()(const FontPalette& value, NOESCAPE const ScopedLambda<const CustomFontPalette*(const AtomString&)>& lookup)
 {
     return WTF::switchOn(value,
         [](CSS::Keyword::Normal) -> WebCore::FontPalette {
@@ -163,18 +185,25 @@ WebCore::FontPalette ToPlatform<FontPalette>::operator()(const FontPalette& valu
         [](CSS::Keyword::Dark) -> WebCore::FontPalette {
             return WebCore::FontPalette::Keyword::Dark;
         },
-        [](const CustomIdent& identifier) -> WebCore::FontPalette {
-            return AtomString { identifier.value };
+        [&](const CustomIdent& identifier) -> WebCore::FontPalette {
+            if (auto* customPalette = lookup(identifier.value))
+                return CustomFontPalette { *customPalette };
+            return WebCore::FontPalette::Keyword::Normal;
         },
-        [](const FontPaletteMixFunction& mix) -> WebCore::FontPalette {
-            return WebCore::FontPaletteMixFunction {
-                .colorInterpolationMethod = mix.value.parameters.colorInterpolationMethod.value,
-                .components = WTF::map(mix.value.parameters.components, [](auto& component) {
-                    return WebCore::FontPaletteMixFunction::Component {
-                        .palette = toPlatform(component.palette),
-                        .percentage = component.percentage ? std::optional<double> { component.percentage->value } : std::nullopt,
+        [&](const FontPaletteMixFunction& mix) -> WebCore::FontPalette {
+            auto& parameters = mix.value.parameters;
+            auto normalized = CSS::normalizedMixPercentages<CSS::ForceNormalization::Yes>(parameters.components);
+
+            size_t index = 0;
+            return FontPaletteMix {
+                .colorInterpolationMethod = parameters.colorInterpolationMethod.value,
+                .components = WTF::map(parameters.components, [&](auto& component) {
+                    return FontPaletteMix::Component {
+                        .palette = toPlatform(component.palette, lookup),
+                        .percentage = normalized.percentages[index++],
                     };
                 }),
+                .alphaMultiplier = 1.0 - (normalized.leftover / 100.0),
             };
         }
     );

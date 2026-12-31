@@ -27,7 +27,7 @@
 #include <WebCore/CompiledSelector.h>
 #include <WebCore/ContainerQuery.h>
 #include <WebCore/FontFeatureValues.h>
-#include <WebCore/FontPaletteValues.h>
+#include <WebCore/FontPalette.h>
 #include <WebCore/MediaQuery.h>
 #include <WebCore/StyleRuleType.h>
 #include <map>
@@ -225,24 +225,24 @@ private:
 
 class StyleRuleFontPaletteValues final : public StyleRuleBase {
 public:
-    NODELETE static Ref<StyleRuleFontPaletteValues> create(const AtomString& name, Vector<AtomString>&& fontFamilies, std::optional<FontPaletteIndex> basePalette, Vector<FontPaletteValues::OverriddenColor>&&);
+    NODELETE static Ref<StyleRuleFontPaletteValues> create(const AtomString& name, Vector<AtomString>&& fontFamilies, std::optional<FontPaletteIndex> basePalette, Vector<CustomFontPalette::OverriddenColor>&&);
 
     const AtomString& name() const LIFETIME_BOUND { return m_name; }
     const Vector<AtomString>& fontFamilies() const LIFETIME_BOUND { return m_fontFamilies; }
     std::optional<FontPaletteIndex> basePalette() const { return m_basePalette; }
-    const Vector<FontPaletteValues::OverriddenColor>& overrideColors() const LIFETIME_BOUND { return m_overrideColors; }
-    FontPaletteValues::CustomPalette customPalette() const { return { m_name, m_basePalette, m_overrideColors }; }
+    const Vector<CustomFontPalette::OverriddenColor>& overrideColors() const LIFETIME_BOUND { return m_overrideColors; }
+    CustomFontPalette customPalette() const { return { m_basePalette, m_overrideColors }; }
 
     Ref<StyleRuleFontPaletteValues> copy() const { return adoptRef(*new StyleRuleFontPaletteValues(*this)); }
 
 private:
-    StyleRuleFontPaletteValues(const AtomString& name, Vector<AtomString>&& fontFamilies, std::optional<FontPaletteIndex> basePalette, Vector<FontPaletteValues::OverriddenColor>&& overrideColors);
+    StyleRuleFontPaletteValues(const AtomString& name, Vector<AtomString>&& fontFamilies, std::optional<FontPaletteIndex> basePalette, Vector<CustomFontPalette::OverriddenColor>&& overrideColors);
     StyleRuleFontPaletteValues(const StyleRuleFontPaletteValues&) = default;
 
     AtomString m_name;
     Vector<AtomString> m_fontFamilies;
     std::optional<FontPaletteIndex> m_basePalette;
-    Vector<FontPaletteValues::OverriddenColor> m_overrideColors;
+    Vector<CustomFontPalette::OverriddenColor> m_overrideColors;
 };
 
 class StyleRuleFontFeatureValuesBlock final : public StyleRuleBase {
