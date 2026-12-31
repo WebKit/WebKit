@@ -428,7 +428,7 @@ public:
     {
     }
 
-    operator bool() const
+    operator bool() const // NOLINT: This class is effectively a wrapper around bool& so implicit conversion is expected.
     {
         return !!(*m_word & m_mask);
     }

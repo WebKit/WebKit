@@ -81,7 +81,7 @@ private:
         DrawingBuffer& operator=(DrawingBuffer&&);
         ~DrawingBuffer();
 
-        operator bool() const { return !!m_dmabuf; }
+        explicit operator bool() const { return !!m_dmabuf; }
 
         DMABufBuffer* dmabuf() const LIFETIME_BOUND { return m_dmabuf.get(); }
         EGLImageKHR image() const LIFETIME_BOUND { return m_image; }

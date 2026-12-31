@@ -50,7 +50,7 @@ struct FontPaletteIndex {
     {
     }
 
-    operator bool() const
+    explicit operator bool() const
     {
         return type != Type::Integer || integer;
     }
@@ -114,7 +114,7 @@ public:
         return nullptr;
     }
 
-    operator bool() const
+    explicit operator bool() const
     {
         return !m_customPalettes.isEmpty();
     }

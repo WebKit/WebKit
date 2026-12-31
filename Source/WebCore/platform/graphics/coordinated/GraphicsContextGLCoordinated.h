@@ -64,7 +64,7 @@ private:
         DrawingBuffer& operator=(DrawingBuffer&&);
         ~DrawingBuffer();
 
-        operator bool() const { return !!m_texture; }
+        explicit operator bool() const { return !!m_texture; }
 
         GCGLuint texture() const { return m_texture; }
         CoordinatedWebGLTextureWrapper* textureWrapper() LIFETIME_BOUND { return m_textureWrapper.get(); }

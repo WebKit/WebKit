@@ -38,7 +38,7 @@ public:
     NODELETE WEBCORE_EXPORT CachedResource* get() const;
     
     bool operator!() const { return !m_resource; }
-    operator bool() const { return !!m_resource; }
+    explicit operator bool() const { return !!m_resource; }
 
 protected:
     NODELETE WEBCORE_EXPORT CachedResourceHandleBase();

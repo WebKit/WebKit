@@ -53,7 +53,7 @@ public:
     const String& messageForSerialization() const LIFETIME_BOUND { return m_message; }
 
     bool isNull() const { return !m_code; }
-    operator bool() const { return !isNull(); }
+    explicit operator bool() const { return !isNull(); }
 
 private:
     std::optional<ExceptionCode> m_code;
@@ -61,3 +61,5 @@ private:
 };
 
 } // namespace WebCore
+
+template<> inline constexpr bool WTF::isCrossThreadShareable<WebCore::IDBError> = true;

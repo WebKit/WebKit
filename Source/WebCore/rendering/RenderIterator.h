@@ -42,7 +42,7 @@ public:
     T& operator*();
     T* operator->();
 
-    operator bool() const { return !!m_current; }
+    explicit operator bool() const { return !!m_current; }
 
     bool operator==(const RenderIterator&) const;
     bool operator==(RenderIteratorEnd) const { return !m_current; }
@@ -67,7 +67,7 @@ public:
     const T& operator*() const;
     const T* operator->() const;
 
-    operator bool() const { return !!m_current; }
+    explicit operator bool() const { return !!m_current; }
 
     bool operator==(const RenderConstIterator& other) const;
     bool operator==(RenderIteratorEnd) const { return !m_current; }
@@ -92,7 +92,7 @@ public:
     T& operator*();
     T* operator->();
 
-    operator bool() const { return !!m_current; }
+    explicit operator bool() const { return !!m_current; }
 
     bool operator==(const RenderPostOrderIterator&) const;
     bool operator==(RenderIteratorEnd) const { return !m_current; }
@@ -113,7 +113,7 @@ public:
     const T& operator*() const;
     const T* operator->() const;
 
-    operator bool() const { return !!m_current; }
+    explicit operator bool() const { return !!m_current; }
 
     bool operator==(const RenderPostOrderConstIterator& other) const;
     bool operator==(RenderIteratorEnd) const { return !m_current; }

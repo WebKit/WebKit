@@ -304,6 +304,8 @@ template<> inline constexpr bool isCrossThreadShareable<ContinuousApproximateTim
 template<> inline constexpr bool isCrossThreadShareable<ContinuousTime> = true;
 template<> inline constexpr bool isCrossThreadShareable<ReducedResolutionSeconds> = true;
 template<> inline constexpr bool isCrossThreadShareable<UnbarrieredMonotonicTime> = true;
+template<> inline constexpr bool isCrossThreadShareable<UUID> = true;
+template<typename T> inline constexpr bool isCrossThreadShareable<MonotonicObjectIdentifier<T>> = true;
 
 template<typename T> requires isCrossThreadShareable<T>
 struct CrossThreadCopierBase<false, false, T> {

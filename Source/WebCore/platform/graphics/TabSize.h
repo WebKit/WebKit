@@ -61,7 +61,7 @@ struct TabSize {
         return m_value;
     }
 
-    operator bool() const { return value(); }
+    explicit operator bool() const { return value(); }
 
     friend bool operator==(const TabSize&, const TabSize&) = default;
 
