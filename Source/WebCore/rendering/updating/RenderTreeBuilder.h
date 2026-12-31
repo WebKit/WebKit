@@ -104,6 +104,8 @@ private:
 
     CheckedPtr<RenderObject> splitAnonymousBoxesAroundChild(RenderBoxModelObject& parent, RenderObject& originalBeforeChild);
     void createAnonymousWrappersForInlineContent(RenderBlock& parent, RenderObject* insertionPoint = nullptr);
+    // Moves the siblings from |firstChild| to |lastChild| into a new anonymous block in front of them.
+    void moveToAnonymousBlock(RenderBlock& parent, RenderObject& firstChild, RenderObject& lastChild);
     void removeAnonymousWrappersForInlineChildrenIfNeeded(RenderElement& parent);
 
     void reportVisuallyNonEmptyContent(const RenderElement& parent, const RenderObject& child);
