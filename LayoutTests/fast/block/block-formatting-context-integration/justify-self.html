@@ -1,0 +1,32 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.box { width: 100px; height: 20px; background: blue; }
+.fit { height: 20px; background: lightblue; }
+.child { width: 50px; height: 10px; background: blue; }
+</style>
+<div class="root">
+  <div class="box" style="justify-self: center"></div>
+  <div class="box" style="justify-self: end"></div>
+  <div class="box" style="justify-self: right"></div>
+  <div class="box" style="justify-self: center; margin-left: 20px; margin-right: 60px"></div>
+  <div class="fit" style="justify-self: center"><div class="child"></div></div>
+  <div class="box" style="justify-self: center; margin-left: auto; width: 350px"></div>
+  <div class="box" style="justify-self: safe end; width: 350px"></div>
+  <div style="justify-items: center"><div class="box"></div></div>
+  <div class="box" style="justify-self: center; width: auto; height: 20px; aspect-ratio: 2"></div>
+</div>
+<div class="root" style="margin-left: 40px">
+  <div class="box" style="justify-self: center; width: 340px"></div>
+</div>
+<div class="root" style="text-align: -webkit-center">
+  <div class="box" style="justify-self: start"></div>
+</div>
+<div class="root" style="direction: rtl">
+  <div class="box" style="justify-self: end"></div>
+  <div class="box" style="justify-self: left"></div>
+  <div class="box" style="justify-self: center; margin-right: 20px"></div>
+</div>
+<div class="root">
+  <div class="fit" style="justify-self: start; width: calc-size(auto, size + 10px)"><div class="child"></div></div>
+</div>

@@ -188,6 +188,11 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
     auto stretchFunctionBorderBoxInlineSize = [&](const auto& argument) {
         return std::max(Style::evaluate<LayoutUnit>(argument, containingBlockInlineSize, style->usedZoomForLength()) - marginStart - marginEnd, borderAndPaddingInlineSize);
     };
+    auto isAlignedByJustifySelf = BlockFormattingUtils::isAlignedByJustifySelf(box, containingBlockStyle);
+    // "The automatic size of a block-level box whose justify-self is not normal is equivalent to fit-content" (css-align-3 §6.1.1).
+    auto autoBorderBoxInlineSize = [&] {
+        return isAlignedByJustifySelf ? fitContentBorderBoxInlineSize(stretchFitInlineSize) : aspectRatioBorderBoxInlineSize.value_or(stretchFitInlineSize);
+    };
     auto resolve = [&](const auto& size) -> std::optional<LayoutUnit> {
         using SizeType = std::remove_cvref_t<decltype(size)>;
         return size.switchOnUsingNumeric(
@@ -201,7 +206,7 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
                     if constexpr (!std::same_as<SizeType, Style::MaximumSize>) {
                         // An auto basis is the auto inline size, the one a preferred aspect ratio gives too, zero for the min inline size.
                         if (size.isAuto())
-                            return std::same_as<SizeType, Style::MinimumSize> ? borderAndPaddingInlineSize : aspectRatioBorderBoxInlineSize.value_or(stretchFitInlineSize);
+                            return std::same_as<SizeType, Style::MinimumSize> ? borderAndPaddingInlineSize : autoBorderBoxInlineSize();
                     }
                     return *sizingKeywordBorderBoxInlineSize(size);
                 }();
@@ -218,7 +223,11 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
             });
     };
     auto& inlineSize = style->logicalWidth(writingMode);
-    auto borderBoxInlineSize = resolve(inlineSize).value_or(aspectRatioBorderBoxInlineSize.value_or(stretchFitInlineSize));
+    auto borderBoxInlineSize = [&] {
+        if (auto resolvedInlineSize = resolve(inlineSize))
+            return *resolvedInlineSize;
+        return autoBorderBoxInlineSize();
+    }();
     auto maximumInlineSize = resolve(style->logicalMaxWidth(writingMode));
     auto minimumInlineSize = resolve(style->logicalMinWidth(writingMode));
     if (style->aspectRatio().hasRatio()) {
@@ -249,7 +258,7 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
         borderBoxInlineSize = std::max(borderBoxInlineSize, *minimumInlineSize);
 
     // The legacy -webkit-center, -webkit-left and -webkit-right values of text-align align a box without auto margins the way auto margins would, and -webkit-center centers the margin box without moving it past the start of the containing block.
-    auto textAlign = containingBlockStyle.textAlign();
+    auto textAlign = isAlignedByJustifySelf ? Style::TextAlign::Start : containingBlockStyle.textAlign();
     if (!usedMarginStart.isAuto() && !usedMarginEnd.isAuto() && textAlign == Style::TextAlign::WebKitCenter) {
         auto centeredMarginBoxStart = std::max(0_lu, (containingBlockInlineSize - borderBoxInlineSize - marginStart - marginEnd) / 2);
         marginEnd = containingBlockInlineSize - borderBoxInlineSize - centeredMarginBoxStart - marginStart + marginEnd;
@@ -264,15 +273,39 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
         else if (usedMarginStart.isAuto() || pushesToEnd)
             marginStart = containingBlockInlineSize - borderBoxInlineSize - marginEnd;
     }
-    if (containingBlockInlineSize && ignoresInlineEndMarginWhenOverConstrained(containingBlockStyle))
+    // With justify-self, "the rules for “over-constrained” computations in section 10.3.3 are ignored in favor of alignment" (css-align-3 §6.1.1).
+    if (containingBlockInlineSize && !isAlignedByJustifySelf && ignoresInlineEndMarginWhenOverConstrained(containingBlockStyle))
         marginEnd = containingBlockInlineSize - borderBoxInlineSize - marginStart;
     return { borderBoxInlineSize, marginStart, marginEnd };
 }
 
-bool BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(const RenderBox& box, WritingMode writingMode)
+bool BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(const RenderBox& box, const Style::ComputedStyle& containingBlockStyle)
 {
+    auto writingMode = containingBlockStyle.writingMode();
     CheckedRef style = box.style();
-    return style->logicalWidth(writingMode).isIntrinsic() || style->logicalMinWidth(writingMode).isIntrinsic() || style->logicalMaxWidth(writingMode).isIntrinsic();
+    auto& inlineSize = style->logicalWidth(writingMode);
+    return inlineSize.isIntrinsic() || style->logicalMinWidth(writingMode).isIntrinsic() || style->logicalMaxWidth(writingMode).isIntrinsic() || (inlineSize.isAuto() && isAlignedByJustifySelf(box, containingBlockStyle));
+}
+
+// "Anonymous block boxes always behave as normal" (css-align-3 §6.1.1), and so do the stretch and legacy values in block layout.
+bool BlockFormattingUtils::isAlignedByJustifySelf(const RenderBox& box, const Style::ComputedStyle& containingBlockStyle)
+{
+    return !box.isAnonymous() && !box.style().justifySelf().resolve(&containingBlockStyle).isNormalStretchOrLegacy();
+}
+
+// The alignment subject is "The block's margin box" (css-align-3 §6.1.1), which auto margins already place.
+LayoutUnit BlockFormattingUtils::justifySelfOffset(const RenderBox& box, const BoxGeometry& geometry, LayoutUnit containingBlockInlineSize, const Style::ComputedStyle& containingBlockStyle)
+{
+    auto writingMode = containingBlockStyle.writingMode();
+    auto usedStyle = UsedStyle { box };
+    if (!isAlignedByJustifySelf(box, containingBlockStyle) || usedStyle.marginStart(writingMode, containingBlockInlineSize).isAuto() || usedStyle.marginEnd(writingMode, containingBlockInlineSize).isAuto())
+        return { };
+    CheckedRef style = box.style();
+    auto justifySelf = style->justifySelf().resolve(&containingBlockStyle);
+    auto freeSpace = containingBlockInlineSize - geometry.borderBoxWidth() - geometry.marginStart() - geometry.marginEnd();
+    if (justifySelf.overflow() == OverflowAlignment::Safe)
+        freeSpace = std::max(0_lu, freeSpace);
+    return StyleSelfAlignmentData::adjustmentFromStartEdge(freeSpace, justifySelf.position(), LogicalBoxAxis::Inline, writingMode, box.writingMode());
 }
 
 IntrinsicWidthConstraints BlockFormattingUtils::intrinsicInlineSizeContributions(const RenderBox& box, IntrinsicWidthConstraints intrinsicInlineSizes, const BoxGeometry& geometry, WritingMode writingMode)

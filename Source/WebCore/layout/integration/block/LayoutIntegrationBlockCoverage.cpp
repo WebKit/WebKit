@@ -118,7 +118,11 @@ static bool mayHaveAspectRatioAutomaticMinimumInlineSize(const RenderBox& box)
 static bool needsIntrinsicInlineSizes(const RenderBlockFlow& root, const RenderElement& box)
 {
     for (CheckedPtr<const RenderElement> ancestor = &box; ancestor && ancestor != &root; ancestor = ancestor->parent()) {
-        if (CheckedPtr ancestorBox = dynamicDowncast<RenderBox>(*ancestor); ancestorBox && (Layout::BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(*ancestorBox, root.writingMode()) || mayHaveAspectRatioAutomaticMinimumInlineSize(*ancestorBox)))
+        CheckedPtr ancestorBox = dynamicDowncast<RenderBox>(*ancestor);
+        if (!ancestorBox)
+            continue;
+        CheckedRef containingBlockStyle = ancestorBox->parent()->style();
+        if (Layout::BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(*ancestorBox, containingBlockStyle.get()) || mayHaveAspectRatioAutomaticMinimumInlineSize(*ancestorBox))
             return true;
     }
     return false;
@@ -198,9 +202,6 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
     // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
     if (style->clear() != Clear::None || !style->marginTrim().isNone() || blockContainer->hasLineIfEmpty())
-        return BlockAvoidanceReason::ContentHasUnsupportedStyle;
-    CheckedRef parentStyle = blockContainer->parent()->style();
-    if (!style->justifySelf().resolve(parentStyle.ptr()).isNormalStretchOrLegacy())
         return BlockAvoidanceReason::ContentHasUnsupportedStyle;
     return { };
 }

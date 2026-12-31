@@ -53,7 +53,9 @@ public:
     };
     // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4) and the ones a preferred aspect ratio transfers from min/max-height, or the inline size the ratio gives a definite block size. Needs the intrinsic inline sizes when inlineSizeUsesIntrinsicSizing(), and for the automatic minimum inline size when isInlineAxisRatioDependent().
     static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, const Style::ComputedStyle& containingBlockStyle, std::optional<IntrinsicWidthConstraints> intrinsicInlineSizes);
-    static bool inlineSizeUsesIntrinsicSizing(const RenderBox&, WritingMode);
+    static bool inlineSizeUsesIntrinsicSizing(const RenderBox&, const Style::ComputedStyle& containingBlockStyle);
+    static bool isAlignedByJustifySelf(const RenderBox&, const Style::ComputedStyle& containingBlockStyle);
+    static LayoutUnit justifySelfOffset(const RenderBox&, const BoxGeometry&, LayoutUnit containingBlockInlineSize, const Style::ComputedStyle& containingBlockStyle);
     // The outer min-content and max-content contributions of a box (css-sizing-3 §5.2) from its intrinsic inline sizes and the border and padding of the geometry, where percentages are cyclic (§5.2.1).
     static IntrinsicWidthConstraints intrinsicInlineSizeContributions(const RenderBox&, IntrinsicWidthConstraints intrinsicInlineSizes, const BoxGeometry&, WritingMode);
     // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7), or the block size a preferred aspect ratio gives the inline size. The geometry has the border, padding and inline size. Without the max-content block size, before the content is laid out, min-content, max-content and fit-content minimum and maximum block sizes and the automatic minimum of an aspect ratio do not apply.

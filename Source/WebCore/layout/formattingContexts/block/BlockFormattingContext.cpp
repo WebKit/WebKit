@@ -112,7 +112,7 @@ BoxState BlockFormattingContext::computeBoxState(const RenderBlockFlow& box, con
     auto horizontalConstraints = constraints.horizontal();
     auto geometry = computeBorderAndPadding(box, horizontalConstraints.logicalWidth);
     computeInlineSizeAndMargins(box, constraints, parentStyle, geometry);
-    geometry.setLeft(horizontalConstraints.logicalLeft + geometry.marginStart());
+    geometry.setLeft(horizontalConstraints.logicalLeft + geometry.marginStart() + BlockFormattingUtils::justifySelfOffset(box, geometry, horizontalConstraints.logicalWidth, parentStyle));
     return {
         .box = box,
         .geometry = geometry,
@@ -263,7 +263,7 @@ void BlockFormattingContext::computeInlineSizeAndMargins(const RenderBox& box, c
     geometry.setVerticalMargin({ usedStyle.marginBefore(writingMode, containingBlockInlineSize).valueOrZero(), usedStyle.marginAfter(writingMode, containingBlockInlineSize).valueOrZero() });
     auto intrinsicInlineSizes = std::optional<IntrinsicWidthConstraints> { };
     auto hasAspectRatioAutomaticMinimumInlineSize = BlockFormattingUtils::isInlineAxisRatioDependent(box, constraints, writingMode) && box.style().logicalMinWidth(writingMode).isAuto();
-    if (BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(box, writingMode) || hasAspectRatioAutomaticMinimumInlineSize)
+    if (BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(box, parentStyle) || hasAspectRatioAutomaticMinimumInlineSize)
         intrinsicInlineSizes = computeIntrinsicInlineSizes(downcast<RenderBlockFlow>(box));
     auto [borderBoxInlineSize, marginStart, marginEnd] = BlockFormattingUtils::inlineSizeAndMargins(box, geometry, constraints, parentStyle, intrinsicInlineSizes);
     geometry.setContentBoxWidth(borderBoxInlineSize - geometry.horizontalBorderAndPadding());
