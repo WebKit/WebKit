@@ -326,6 +326,10 @@ private:
 
 public:
     WTF_EXPORT_PRIVATE static void destroy(StringImpl*);
+#if ENABLE(SWIFT_STRING_STORAGE)
+    // Gives StringStorage.swift the functions that allocate and destroy a string. Called by WTF::initialize().
+    static void installFunctionsForSwift();
+#endif
 
     WTF_EXPORT_PRIVATE static Ref<StringImpl> create(std::span<const char16_t>);
     WTF_EXPORT_PRIVATE static Ref<StringImpl> create(std::span<const Latin1Character>);

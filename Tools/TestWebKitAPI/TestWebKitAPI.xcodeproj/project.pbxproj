@@ -571,6 +571,7 @@
 		07AA229F303BD11300B7274D /* Exceptions for "Tests" folder in "TestWTF" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				WTF/cocoa/StringStorageTests.swift,
 				WTF/cocoa/SwiftCxxInteropTests.swift,
 			);
 			target = 7C83DF951D0A5AE400FEBCF3 /* TestWTF */;
