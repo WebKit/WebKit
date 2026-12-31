@@ -33,11 +33,15 @@
 #include "ErrorInstanceInlines.h"
 #include "FunctionCodeBlock.h"
 #include "FunctionExecutable.h"
+#include "GetterSetter.h"
 #include "GlobalObjectMethodTable.h"
+#include "JSAPIWrapperObject.h"
 #include "JSAsyncFunctionGenerator.h"
 #include "JSCInlines.h"
+#include "JSCallbackObject.h"
 #include "JSFunction.h"
 #include "JSFunctionWithFields.h"
+#include "JSGlobalProxy.h"
 #include "JSMicrotask.h"
 #include "JSPromiseCombinatorsContext.h"
 #include "JSPromiseCombinatorsGlobalContext.h"
@@ -182,6 +186,134 @@ void JSPromise::resolve(JSGlobalObject* globalObject, VM& vm, JSValue value)
         setFlags(flags() | isFirstResolvingFunctionCalledFlag);
         resolvePromise(globalObject, vm, value);
     }
+}
+
+// https://tc39.es/proposal-thenable-curtailment/#sec-hosthasinternalmethodswhichcanrunusercode
+static bool hostObjectHasImpureLookupInternalMethods(JSObject* object)
+{
+    // A global proxy forwards [[GetOwnProperty]] and [[GetPrototypeOf]] to its target.
+    if (auto* globalProxy = dynamicDowncast<JSGlobalProxy>(object))
+        object = globalProxy->target();
+
+    // Lookups on C API objects call the embedder's property callbacks.
+    if (!object->structure()->typeInfo().overridesGetOwnPropertySlot())
+        return false;
+    if (object->inherits<JSCallbackObject<JSNonFinalObject>>() || object->inherits<JSCallbackObject<JSGlobalObject>>())
+        return true;
+#if JSC_OBJC_API_ENABLED || defined(JSC_GLIB_API_ENABLED)
+    if (object->inherits<JSCallbackObject<JSAPIWrapperObject>>())
+        return true;
+#endif
+#if defined(JSC_GLIB_API_ENABLED)
+    if (object->inherits<JSCallbackObject<JSAPIWrapperGlobalObject>>())
+        return true;
+#endif
+    return false;
+}
+
+// PropertyAccessCouldRunUserCode(o, "then", get)
+// https://tc39.es/proposal-thenable-curtailment/#sec-has-property-which-could-run-user-code
+static bool thenAccessCouldRunUserCode(JSGlobalObject* globalObject, VM& vm, JSObject* object)
+{
+    // 1. Assert: The following steps do not run user code.
+    auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+    DisallowVMEntry disallowVMEntry(vm);
+    while (true) {
+        // 2. If o has the [[GetPrototypeOf]] and [[GetOwnProperty]] internal methods of a Proxy exotic object, return true.
+        // 3. If o has the [[GetPrototypeOf]] and [[GetOwnProperty]] internal methods of a module namespace exotic object, return true.
+        switch (object->type()) {
+        case ProxyObjectType:
+        case ModuleNamespaceObjectType:
+            return true;
+        default:
+            break;
+        }
+
+        // 4. If HostObjectHasImpureLookupInternalMethods(o) is true, return true.
+        if (hostObjectHasImpureLookupInternalMethods(object))
+            return true;
+
+        // 5. Let desc be ! o.[[GetOwnProperty]](propertyKey).
+        // A host object whose lookup cannot be answered without side effects taints a VMInquiry slot.
+        PropertySlot slot(object, PropertySlot::InternalMethodType::VMInquiry, &vm);
+        bool hasProperty = object->methodTable()->getOwnPropertySlot(object, globalObject, Identifiers::thenAtom(), slot);
+        if (scope.exception()) [[unlikely]] {
+            scope.clearExceptionExceptTermination();
+            return true;
+        }
+        if (slot.isTaintedByOpaqueObject())
+            return true;
+
+        // 6. If desc is not undefined, then
+        //    a. If IsAccessorDescriptor(desc) is true, then
+        //       i. If kind is either any or get, and desc.[[Get]] is not undefined, return true.
+        //    b. Return false.
+        if (hasProperty) {
+            if (slot.isValue())
+                return false;
+            if (slot.isAccessor() && slot.getterSetter()->isGetterNull())
+                return false;
+            // A custom value or accessor is read by native code that might run user code.
+            return true;
+        }
+
+        // 7. Let proto be ! o.[[GetPrototypeOf]]().
+        JSValue prototype = object->getPrototype(globalObject);
+        if (scope.exception()) [[unlikely]] {
+            scope.clearExceptionExceptTermination();
+            return true;
+        }
+
+        // 8. If proto is null, return false.
+        if (!prototype.isObject())
+            return false;
+
+        // 9. Return PropertyAccessCouldRunUserCode(proto, propertyKey, kind).
+        object = asObject(prototype);
+    }
+}
+
+// https://tc39.es/proposal-thenable-curtailment/#sec-requires-deferred-promise-resolution
+static bool requiresDeferredPromiseResolution(JSGlobalObject* globalObject, VM& vm, JSValue value)
+{
+    // 1. If value is not an Object, return false.
+    if (!value.isObject())
+        return false;
+
+    // 2. If PropertyAccessCouldRunUserCode(value, "then", get) is true, return true.
+    // 3. Return false.
+    JSObject* object = asObject(value);
+    if (isDefinitelyNonThenable(object, globalObject))
+        return false;
+    return thenAccessCouldRunUserCode(globalObject, vm, object);
+}
+
+// https://tc39.es/proposal-thenable-curtailment/#sec-safe-promise-resolve
+void JSPromise::safeResolve(JSGlobalObject* globalObject, VM& vm, JSValue resolution)
+{
+    ASSERT(!resolution.inherits<Exception>());
+
+    // 1. Assert: promiseCapability.[[Resolve]] was created by CreateResolvingFunctions.
+    // Once either resolving function has been called, every Call(promiseCapability.[[Resolve]], ...) below does nothing.
+    if (isFirstResolvingFunctionCalled())
+        return;
+    setFlags(flags() | isFirstResolvingFunctionCalledFlag);
+
+    // 2. If RequiresDeferredPromiseResolution(resolution) is false, then
+    //    a. Return ? Call(promiseCapability.[[Resolve]], undefined, << resolution >>).
+    if (!requiresDeferredPromiseResolution(globalObject, vm, resolution))
+        return resolvePromise(globalObject, vm, resolution);
+
+    // 3. Let promise be promiseCapability.[[Promise]].
+    // 4. Let deferredSteps be a new Abstract Closure that captures promise and resolution and performs
+    //    ? PerformPromiseResolution(promise, resolution, deferred).
+    // 5. Let deferredThen be CreateBuiltinFunction(deferredSteps, 0, "", << >>).
+    // 6. Let wrapper be OrdinaryObjectCreate(null).
+    // 7. Perform ! CreateDataPropertyOrThrow(wrapper, "then", deferredThen).
+    // 8. Return ? Call(promiseCapability.[[Resolve]], undefined, << wrapper >>).
+    // Resolving with wrapper only queues a job that calls deferredThen. Nothing else can observe wrapper or
+    // deferredThen, so that job runs deferredSteps directly.
+    globalObject->queueMicrotask(vm, InternalMicrotask::PromiseSafeResolveJob, 0, this, resolution, jsUndefined());
 }
 
 void JSPromise::reject(VM& vm, JSValue value)
@@ -537,6 +669,8 @@ bool isDefinitelyNonThenable(JSObject* object, JSGlobalObject* globalObject)
     while (current) {
         if (current->hasSpecialProperties()
             || current->typeInfo().getOwnPropertySlotIsImpureForPropertyAbsence()
+            || current->typeInfo().getOwnPropertySlotIsImpure()
+            || current->typeInfo().prohibitsPropertyCaching()
             || current->typeInfo().overridesGetPrototype()
             || !current->hasMonoProto()) {
             result = false;
