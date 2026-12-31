@@ -317,8 +317,17 @@ void BidiBrowserAgent::removeUserContext(StringImpl* userContextID, CommandCallb
 #if !USE(GLIB)
 std::unique_ptr<BidiUserContext> BidiBrowserAgent::platformCreateUserContext(String& error)
 {
-    error = "User context creation is not implemented for this platform yet."_s;
-    return nullptr;
+    // A user context is an ephemeral data store, so that cookies and storage are not shared with other user contexts.
+    // It uses the automation session's process pool, so that its pages are found with the session's other pages.
+    RefPtr session = m_session;
+    RefPtr processPool = session ? session->processPool() : nullptr;
+    if (!processPool) {
+        error = "The automation session has no process pool."_s;
+        return nullptr;
+    }
+
+    Ref dataStore = WebsiteDataStore::createNonPersistent();
+    return makeUnique<BidiUserContext>(dataStore.get(), *processPool);
 }
 #endif
 
