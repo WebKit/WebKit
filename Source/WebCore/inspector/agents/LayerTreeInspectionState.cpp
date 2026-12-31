@@ -171,7 +171,7 @@ Ref<Inspector::Protocol::LayerTree::Layer> LayerTreeInspectionState::buildObject
 
     // Basic set of properties.
     auto layerObject = Inspector::Protocol::LayerTree::Layer::create()
-        .setLayerId(bind(renderLayer).releaseImpl())
+        .setLayerId(bind(renderLayer))
         .setNodeId(nodeIdProvider(node.get()))
         .setBounds(buildObjectForIntRect(rectInScope(renderLayer->renderer(), renderer->absoluteBoundingBoxRect(), m_scope, rootView)))
         .setMemory(backing->backingStoreMemoryEstimate())
@@ -195,7 +195,7 @@ Ref<Inspector::Protocol::LayerTree::Layer> LayerTreeInspectionState::buildObject
         if (isReflection)
             renderer = renderer->parent();
         layerObject->setIsGeneratedContent(true);
-        layerObject->setPseudoElementId(bindPseudoElement(RefPtr { downcast<PseudoElement>(renderer->element()) }.get()).releaseImpl());
+        layerObject->setPseudoElementId(bindPseudoElement(RefPtr { downcast<PseudoElement>(renderer->element()) }.get()));
         if (renderer->isBeforeContent())
             layerObject->setPseudoElement("before"_s);
         else if (renderer->isAfterContent())
@@ -359,13 +359,13 @@ Inspector::CommandResult<String> LayerTreeInspectionState::requestContent(String
     return encodeDataURL(WTF::move(imageBuffer), "image/png"_s);
 }
 
-String LayerTreeInspectionState::bind(const RenderLayer* layer)
+RefPtr<StringImpl> LayerTreeInspectionState::bind(const RenderLayer* layer)
 {
     if (!layer)
-        return emptyString();
+        return StringImpl::emptySingleton();
     return m_documentLayerToIdMap.ensure(layer, [this, layer] {
-        auto identifier = generateInspectorObjectIdentifierString();
-        m_idToLayer.set(identifier.impl(), InlineWeakPtr { layer });
+        RefPtr identifier = generateInspectorObjectIdentifierString();
+        m_idToLayer.set(identifier, InlineWeakPtr { layer });
         return identifier;
     }).iterator->value;
 }
@@ -374,27 +374,27 @@ void LayerTreeInspectionState::removeDestroyedLayers()
 {
     // RenderLayer::clearBacking doesn't report layers destroyed with the render tree.
     m_documentLayerToIdMap.removeIf([&](auto& entry) {
-        if (m_idToLayer.get(entry.value.impl()))
+        if (m_idToLayer.get(entry.value))
             return false;
-        m_idToLayer.remove(entry.value.impl());
+        m_idToLayer.remove(entry.value);
         return true;
     });
 }
 
 void LayerTreeInspectionState::unbind(const RenderLayer* layer)
 {
-    auto identifier = m_documentLayerToIdMap.take(layer);
-    if (identifier.isNull())
+    RefPtr identifier = m_documentLayerToIdMap.take(layer);
+    if (!identifier)
         return;
-    m_idToLayer.remove(identifier.impl());
+    m_idToLayer.remove(identifier);
 }
 
-String LayerTreeInspectionState::bindPseudoElement(PseudoElement* pseudoElement)
+RefPtr<StringImpl> LayerTreeInspectionState::bindPseudoElement(PseudoElement* pseudoElement)
 {
     if (!pseudoElement)
-        return emptyString();
+        return StringImpl::emptySingleton();
     return m_pseudoElementToIdMap.ensure(*pseudoElement, [this, pseudoElement] {
-        auto identifier = generateInspectorObjectIdentifierString();
+        RefPtr identifier = generateInspectorObjectIdentifierString();
         m_idToPseudoElement.set(identifier, pseudoElement);
         return identifier;
     }).iterator->value;
@@ -404,8 +404,8 @@ void LayerTreeInspectionState::unbindPseudoElement(PseudoElement* pseudoElement)
 {
     if (!pseudoElement)
         return;
-    auto identifier = m_pseudoElementToIdMap.take(*pseudoElement);
-    if (identifier.isNull())
+    RefPtr identifier = m_pseudoElementToIdMap.take(*pseudoElement);
+    if (!identifier)
         return;
     m_idToPseudoElement.remove(identifier);
 }

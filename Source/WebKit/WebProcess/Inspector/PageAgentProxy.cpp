@@ -177,7 +177,7 @@ void PageAgentProxy::frameNavigated(LocalFrame& frame)
     if (!connection)
         return;
     connection->send(
-        Messages::ProxyingPageAgent::FrameNavigated(frameID, url, mimeType, securityOrigin, parentFrameID, name, loaderId),
+        Messages::ProxyingPageAgent::FrameNavigated(frameID, url, mimeType, securityOrigin, parentFrameID, name, WTF::move(loaderId)),
         m_page->identifier());
 }
 

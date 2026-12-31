@@ -78,7 +78,7 @@ private:
     void muteConsole();
     void unmuteConsole();
     void reportExecutionContextCreation();
-    void notifyContextCreated(const String&, JSC::JSGlobalObject*, const DOMWrapperWorld&, SecurityOrigin* = nullptr);
+    void notifyContextCreated(StringImpl* frameId, JSC::JSGlobalObject*, const DOMWrapperWorld&, SecurityOrigin* = nullptr);
 
     const UniqueRef<Inspector::RuntimeFrontendDispatcher> m_frontendDispatcher;
     const Ref<Inspector::RuntimeBackendDispatcher> m_backendDispatcher;

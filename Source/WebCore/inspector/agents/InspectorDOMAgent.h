@@ -302,7 +302,7 @@ private:
     HashSet<Inspector::Protocol::DOM::NodeId> m_childrenRequested;
     Inspector::Protocol::DOM::NodeId m_lastNodeId { 1 };
     RefPtr<Document> m_document;
-    using SearchResults = HashMap<String, Vector<RefPtr<Node>>>;
+    using SearchResults = HashMap<RefPtr<StringImpl>, Vector<RefPtr<Node>>>;
     SearchResults m_searchResults;
     const std::unique_ptr<RevalidateStyleAttributeTask> m_revalidateStyleAttrTask;
     RefPtr<Node> m_nodeToFocus;

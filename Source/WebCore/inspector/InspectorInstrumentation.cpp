@@ -1052,7 +1052,7 @@ void InspectorInstrumentation::didLoadResourceFromMemoryCacheImpl(InstrumentingA
         networkProxy->didLoadResourceFromMemoryCache(loader, *cachedResource, url);
 }
 
-static String networkRequestId(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier)
+static RefPtr<StringImpl> networkRequestId(InstrumentingAgents& instrumentingAgents, ResourceLoaderIdentifier identifier)
 {
     if (CheckedPtr networkAgent = instrumentingAgents.enabledNetworkAgent())
         return networkAgent->requestIdentifier(identifier);
@@ -1108,7 +1108,7 @@ void InspectorInstrumentation::didFailLoadingImpl(InstrumentingAgents& instrumen
     if (CheckedPtr networkProxy = instrumentingAgents.enabledNetworkProxy())
         networkProxy->didFailLoading(identifier, loader, error, loadWillContinueInAnotherProcess);
     if (CheckedPtr consoleAgent = instrumentingAgents.webConsoleAgent())
-        consoleAgent->didFailLoading(requestId, error); // This should come AFTER resource notification, front-end relies on this.
+        consoleAgent->didFailLoading(WTF::move(requestId), error); // This should come AFTER resource notification, front-end relies on this.
 }
 
 void InspectorInstrumentation::didReceiveMainResourceErrorImpl(InstrumentingAgents& instrumentingAgents, LocalFrame& frame)

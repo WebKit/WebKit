@@ -107,7 +107,7 @@ private:
     const UniqueRef<Inspector::WorkerFrontendDispatcher> m_frontendDispatcher;
     const Ref<Inspector::WorkerBackendDispatcher> m_backendDispatcher;
 
-    MemoryCompactRobinHoodHashMap<String, WeakPtr<WorkerInspectorProxy>> m_connectedProxies;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, WeakPtr<WorkerInspectorProxy>> m_connectedProxies;
     String m_bootstrapScript;
     bool m_enabled { false };
 };

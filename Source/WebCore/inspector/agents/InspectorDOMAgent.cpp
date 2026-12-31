@@ -1179,13 +1179,13 @@ Inspector::Protocol::ErrorStringOr<std::tuple<RefPtr<StringImpl> /* searchId */,
         finder.performSearch(protect(m_document).get());
     }
 
-    auto searchId = generateInspectorObjectIdentifierString();
+    RefPtr searchId = generateInspectorObjectIdentifierString();
 
     auto& resultsVector = m_searchResults.add(searchId, Vector<RefPtr<Node>>()).iterator->value;
     for (auto& result : finder.results())
         resultsVector.append(result);
 
-    return { { searchId.releaseImpl(), resultsVector.size() } };
+    return { { WTF::move(searchId), resultsVector.size() } };
 }
 
 Inspector::Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Inspector::Protocol::DOM::NodeId>>> InspectorDOMAgent::getSearchResults(StringImpl* searchId, int fromIndex, int toIndex)
@@ -1967,13 +1967,13 @@ Ref<Inspector::Protocol::DOM::Node> InspectorDOMAgent::buildObjectForNode(Node* 
     }
 
     if (RefPtr frameView = protect(node->document())->view())
-        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(&frameView->frame())).releaseImpl());
+        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(&frameView->frame())));
 
     if (RefPtr element = dynamicDowncast<Element>(*node)) {
         value->setAttributes(buildArrayForElementAttributes(element.get()));
         if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*element)) {
             if (RefPtr contentFrame = frameOwner->contentFrame(); contentFrame && protect(frameOwner->document())->settings().siteIsolationEnabled())
-                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame).releaseImpl());
+                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame));
             if (RefPtr document = frameOwner->contentDocument())
                 value->setContentDocument(buildObjectForNode(document.get(), 0));
         }
@@ -2003,7 +2003,7 @@ Ref<Inspector::Protocol::DOM::Node> InspectorDOMAgent::buildObjectForNode(Node* 
                 value->setPseudoElements(pseudoElements.releaseNonNull());
         }
     } else if (RefPtr document = dynamicDowncast<Document>(*node)) {
-        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(document->frame())).releaseImpl());
+        value->setFrameId(protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(document->frame())));
         value->setDocumentURL(documentURLString(document.get()).releaseImpl());
         value->setBaseURL(documentBaseURLString(document.get()).releaseImpl());
         value->setXmlVersion(document->xmlVersion().releaseImpl());

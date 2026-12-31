@@ -109,7 +109,7 @@ void PageRuntimeAgent::didClearWindowObjectInWorld(LocalFrame& frame, DOMWrapper
         return;
 
     auto frameId = protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(&frame);
-    if (frameId.isEmpty())
+    if (isEmpty(frameId))
         return;
 
     SetForScope ignoreDidClearWindowObject(m_ignoreDidClearWindowObject, true);
@@ -179,7 +179,7 @@ void PageRuntimeAgent::reportExecutionContextCreation()
     });
 }
 
-void PageRuntimeAgent::notifyContextCreated(const String& frameId, JSC::JSGlobalObject* globalObject, const DOMWrapperWorld& world, SecurityOrigin* securityOrigin)
+void PageRuntimeAgent::notifyContextCreated(StringImpl* frameId, JSC::JSGlobalObject* globalObject, const DOMWrapperWorld& world, SecurityOrigin* securityOrigin)
 {
     auto injectedScript = injectedScriptManager().injectedScriptFor(globalObject);
     if (injectedScript.hasNoValue())
@@ -193,7 +193,7 @@ void PageRuntimeAgent::notifyContextCreated(const String& frameId, JSC::JSGlobal
         .setId(injectedScriptManager().injectedScriptIdFor(globalObject))
         .setType(toProtocol(world.type()))
         .setName(name.impl())
-        .setFrameId(frameId.impl())
+        .setFrameId(frameId)
         .release());
 }
 

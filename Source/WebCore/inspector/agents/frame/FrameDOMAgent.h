@@ -296,7 +296,7 @@ private:
     Timer m_destroyedNodesTimer;
     Timer m_focusNodeTimer;
 
-    using SearchResults = HashMap<String, Vector<RefPtr<Node>>>;
+    using SearchResults = HashMap<RefPtr<StringImpl>, Vector<RefPtr<Node>>>;
     SearchResults m_searchResults;
 
     HashMap<Inspector::Protocol::DOM::EventListenerId, InspectorEventListener> m_eventListenerEntries;

@@ -458,7 +458,7 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
         // FIXME: <https://webkit.org/b/298980> Skip if child frame has its own FrameDOMAgent.
         if (RefPtr frameOwner = dynamicDowncast<HTMLFrameOwnerElement>(*element)) {
             if (RefPtr contentFrame = frameOwner->contentFrame())
-                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame).releaseImpl());
+                value->setContentFrameId(IdentifierRegistry::protocolFrameId(*contentFrame));
             if (RefPtr document = frameOwner->contentDocument())
                 value->setContentDocument(buildObjectForNode(document.get(), 0));
         }
@@ -492,7 +492,7 @@ Ref<Inspector::Protocol::DOM::Node> FrameDOMAgent::buildObjectForNode(Node* node
         value->setBaseURL(InspectorDOMAgent::documentBaseURLString(document.get()).releaseImpl());
         value->setXmlVersion(document->xmlVersion().releaseImpl());
         if (RefPtr frame = document->frame())
-            value->setFrameId(IdentifierRegistry::protocolFrameId(*frame).releaseImpl());
+            value->setFrameId(IdentifierRegistry::protocolFrameId(*frame));
     } else if (RefPtr doctype = dynamicDowncast<DocumentType>(*node)) {
         value->setPublicId(doctype->publicId().impl());
         value->setSystemId(doctype->systemId().impl());
@@ -1157,13 +1157,13 @@ Inspector::CommandResultOf<RefPtr<StringImpl>, int> FrameDOMAgent::performSearch
     } else
         finder.performSearch(protect(m_document).get());
 
-    auto searchId = generateInspectorObjectIdentifierString();
+    RefPtr searchId = generateInspectorObjectIdentifierString();
 
     auto& resultsVector = m_searchResults.add(searchId, Vector<RefPtr<Node>>()).iterator->value;
     for (auto& result : finder.results())
         resultsVector.append(result);
 
-    return { { searchId.releaseImpl(), resultsVector.size() } };
+    return { { WTF::move(searchId), resultsVector.size() } };
 }
 
 Inspector::CommandResult<Ref<JSON::ArrayOf<int>>> FrameDOMAgent::getSearchResults(StringImpl* searchId, int fromIndex, int toIndex)

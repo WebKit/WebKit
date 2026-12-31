@@ -52,8 +52,8 @@ public:
     Inspector::Protocol::ErrorStringOr<void> enable() final;
 
 private:
-    String loaderIdentifier(DocumentLoader*);
-    String frameIdentifier(DocumentLoader*);
+    RefPtr<StringImpl> loaderIdentifier(DocumentLoader*);
+    RefPtr<StringImpl> frameIdentifier(DocumentLoader*);
     Vector<Ref<WebSocket>> activeWebSockets() WTF_REQUIRES_LOCK(WebSocket::allActiveWebSocketsLock());
     void setResourceCachingDisabledInternal(bool);
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)

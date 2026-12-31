@@ -526,7 +526,7 @@ void FrameNetworkAgentProxy::mainFrameNavigated(DocumentLoader& loader)
 }
 
 // Must match the requestId that ProxyingNetworkAgent mints from qualifyResourceID() for this load's events.
-String FrameNetworkAgentProxy::requestIdentifier(ResourceLoaderIdentifier resourceID) const
+RefPtr<StringImpl> FrameNetworkAgentProxy::requestIdentifier(ResourceLoaderIdentifier resourceID) const
 {
     return IdentifierRegistry::protocolRequestId(Process::identifier(), resourceID);
 }

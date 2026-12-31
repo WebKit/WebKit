@@ -69,20 +69,20 @@ private:
 
     Ref<Inspector::Protocol::LayerTree::Layer> buildObjectForLayer(RenderLayer*, const LocalFrameView& rootView, NOESCAPE const NodeIdProvider&);
 
-    String bind(const RenderLayer*);
+    RefPtr<StringImpl> bind(const RenderLayer*);
     void unbind(const RenderLayer*);
     void removeDestroyedLayers();
 
-    String bindPseudoElement(PseudoElement*);
+    RefPtr<StringImpl> bindPseudoElement(PseudoElement*);
     void unbindPseudoElement(PseudoElement*);
 
     const LayerTreeInspectionScope m_scope;
 
-    HashMap<const RenderLayer*, String> m_documentLayerToIdMap;
+    HashMap<const RenderLayer*, RefPtr<StringImpl>> m_documentLayerToIdMap;
     HashMap<RefPtr<StringImpl>, InlineWeakPtr<const RenderLayer>> m_idToLayer;
 
-    WeakHashMap<PseudoElement, String, WeakPtrImplWithEventTargetData> m_pseudoElementToIdMap;
-    HashMap<String, WeakPtr<PseudoElement, WeakPtrImplWithEventTargetData>> m_idToPseudoElement;
+    WeakHashMap<PseudoElement, RefPtr<StringImpl>, WeakPtrImplWithEventTargetData> m_pseudoElementToIdMap;
+    HashMap<RefPtr<StringImpl>, WeakPtr<PseudoElement, WeakPtrImplWithEventTargetData>> m_idToPseudoElement;
 };
 
 } // namespace WebCore

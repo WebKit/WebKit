@@ -175,7 +175,7 @@ private:
     struct RecordingOptions {
         std::optional<long> frameCount;
         std::optional<long> memoryLimit;
-        std::optional<String> name;
+        std::optional<RefPtr<StringImpl>> name;
     };
     void startRecording(InspectorCanvas&, Inspector::Protocol::Recording::Initiator, RecordingOptions&& = { });
     void consoleStartRecordingCanvas(InspectorCanvas&, JSC::JSGlobalObject&, JSC::JSObject* options);
@@ -206,14 +206,14 @@ private:
 
     const CheckedRef<Inspector::InjectedScriptManager> m_injectedScriptManager;
 
-    Vector<String> m_removedCanvasIdentifiers;
+    Vector<RefPtr<StringImpl>> m_removedCanvasIdentifiers;
     Timer m_canvasDestroyedTimer;
 
     MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, Ref<InspectorShaderProgram>> m_identifierToInspectorProgram;
-    Vector<String> m_removedProgramIdentifiers;
+    Vector<RefPtr<StringImpl>> m_removedProgramIdentifiers;
     Timer m_programDestroyedTimer;
 
-    MemoryCompactRobinHoodHashSet<String> m_recordingCanvasIdentifiers;
+    MemoryCompactRobinHoodHashSet<RefPtr<StringImpl>> m_recordingCanvasIdentifiers;
 
     std::optional<size_t> m_recordingAutoCaptureFrameCount;
 };

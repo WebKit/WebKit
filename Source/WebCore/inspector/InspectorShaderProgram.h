@@ -59,7 +59,7 @@ public:
     NODELETE static Ref<InspectorShaderProgram> create(GPURenderPipeline&, InspectorCanvas&);
 #endif // ENABLE(WEBGPU)
 
-    const String& identifier() const LIFETIME_BOUND { return m_identifier; }
+    StringImpl* identifier() const LIFETIME_BOUND { return m_identifier; }
     InspectorCanvas& canvas() const { return m_canvas; }
 
 #if ENABLE(WEBGL)
@@ -97,7 +97,7 @@ private:
     RefPtr<::WebGPU::RenderPipeline> renderPipelineForHighlighting(unsigned canvasColorAttachmentMask);
 #endif // ENABLE(WEBGPU)
 
-    String m_identifier;
+    RefPtr<StringImpl> m_identifier;
     WeakRef<InspectorCanvas> m_canvas;
 #if ENABLE(WEBGL) && ENABLE(WEBGPU)
     Variant<WeakRef<WebGLProgram>, WeakRef<GPUComputePipeline>, WeakRef<GPURenderPipeline>> m_program;

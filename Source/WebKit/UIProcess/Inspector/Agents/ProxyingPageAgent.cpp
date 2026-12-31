@@ -102,7 +102,7 @@ void ProxyingPageAgent::removeAllRegisteredReceivers()
 // carry only a FrameIdentifier; the hosting process can differ from the identifier's
 // creating process after a process swap. Falls back to the identifier-derived process
 // when the frame is no longer in the tree (e.g. already detached). See webkit.org/b/310164.
-static String protocolFrameIdForFrameID(FrameIdentifier frameID)
+static RefPtr<StringImpl> protocolFrameIdForFrameID(FrameIdentifier frameID)
 {
     if (RefPtr frame = WebFrameProxy::webFrame(frameID))
         return IdentifierRegistry::protocolFrameId(frameID, frame->process().coreProcessIdentifier());
@@ -132,7 +132,7 @@ void ProxyingPageAgent::frameNavigated(IPC::Connection& connection, FrameIdentif
     m_cachedFrameDocumentInfo.set(frameID, CachedFrameDocumentInfo { process->coreProcessIdentifier(), url, mimeType, securityOrigin, loaderId });
 
     auto frameObject = Protocol::Page::Frame::create()
-        .setId(protocolFrameIdForFrameID(frameID).releaseImpl())
+        .setId(protocolFrameIdForFrameID(frameID))
         .setLoaderId(loaderId.impl())
         .setUrl(url.string())
         .setMimeType(mimeType.impl())
@@ -140,7 +140,7 @@ void ProxyingPageAgent::frameNavigated(IPC::Connection& connection, FrameIdentif
         .release();
 
     if (parentFrameID)
-        frameObject->setParentId(protocolFrameIdForFrameID(*parentFrameID).releaseImpl());
+        frameObject->setParentId(protocolFrameIdForFrameID(*parentFrameID));
 
     // The event's name is empty for a cross-origin child: it fires in the child's own
     // process where the owning <iframe> element is remote (frame.ownerElement() is null).
@@ -158,12 +158,12 @@ void ProxyingPageAgent::frameNavigated(IPC::Connection& connection, FrameIdentif
 
 void ProxyingPageAgent::domContentEventFired(double timestamp, FrameIdentifier frameID)
 {
-    m_frontendDispatcher->domContentEventFired(timestamp, protocolFrameIdForFrameID(frameID).releaseImpl());
+    m_frontendDispatcher->domContentEventFired(timestamp, protocolFrameIdForFrameID(frameID));
 }
 
 void ProxyingPageAgent::loadEventFired(double timestamp, FrameIdentifier frameID)
 {
-    m_frontendDispatcher->loadEventFired(timestamp, protocolFrameIdForFrameID(frameID).releaseImpl());
+    m_frontendDispatcher->loadEventFired(timestamp, protocolFrameIdForFrameID(frameID));
 }
 
 void ProxyingPageAgent::frameDetached(FrameIdentifier)
@@ -181,11 +181,11 @@ void ProxyingPageAgent::frameCreated(WebFrameProxy& frame)
     if (!m_enabled)
         return;
 
-    String parentFrameId;
+    RefPtr<StringImpl> parentFrameId;
     if (RefPtr parentFrame = frame.parentFrame())
         parentFrameId = protocolFrameIdForFrameID(parentFrame->frameID());
 
-    m_frontendDispatcher->frameAttached(protocolFrameIdForFrameID(frame.frameID()).releaseImpl(), parentFrameId.impl());
+    m_frontendDispatcher->frameAttached(protocolFrameIdForFrameID(frame.frameID()), WTF::move(parentFrameId));
 }
 
 void ProxyingPageAgent::provisionalFrameCreated(WebFrameProxy& frame, ProcessIdentifier processID)
@@ -197,7 +197,7 @@ void ProxyingPageAgent::provisionalFrameCreated(WebFrameProxy& frame, ProcessIde
     if (!parentFrame)
         return;
 
-    m_frontendDispatcher->frameAttached(IdentifierRegistry::protocolFrameId(frame.frameID(), processID).releaseImpl(), protocolFrameIdForFrameID(parentFrame->frameID()).releaseImpl());
+    m_frontendDispatcher->frameAttached(IdentifierRegistry::protocolFrameId(frame.frameID(), processID), protocolFrameIdForFrameID(parentFrame->frameID()));
 }
 
 void ProxyingPageAgent::navigatedWithinDocument(IPC::Connection& connection, FrameIdentifier frameID, IPC::Untrusted<URL>&& untrustedURL, IPC::Untrusted<URL>&& untrustedBaseURL)
@@ -220,7 +220,7 @@ void ProxyingPageAgent::navigatedWithinDocument(IPC::Connection& connection, Fra
             it->value.url = url;
     }
 
-    m_frontendDispatcher->navigatedWithinDocument(protocolFrameIdForFrameID(frameID).releaseImpl(), url.string(), baseURL.string());
+    m_frontendDispatcher->navigatedWithinDocument(protocolFrameIdForFrameID(frameID), url.string(), baseURL.string());
 }
 
 void ProxyingPageAgent::frameDestroyed(FrameIdentifier frameID)
@@ -233,7 +233,7 @@ void ProxyingPageAgent::frameDestroyed(FrameIdentifier frameID)
         return;
 
     // The protocol ID is computed while the frame is still in the registry, matching the ID used by frameNavigated.
-    m_frontendDispatcher->frameDetached(protocolFrameIdForFrameID(frameID).releaseImpl());
+    m_frontendDispatcher->frameDetached(protocolFrameIdForFrameID(frameID));
 }
 
 void ProxyingPageAgent::frameSwappedOutOfProcess(FrameIdentifier frameID, ProcessIdentifier oldProcessID)
@@ -250,7 +250,7 @@ void ProxyingPageAgent::frameSwappedOutOfProcess(FrameIdentifier frameID, Proces
     if (!m_enabled)
         return;
 
-    m_frontendDispatcher->frameDetached(IdentifierRegistry::protocolFrameId(frameID, oldProcessID).releaseImpl());
+    m_frontendDispatcher->frameDetached(IdentifierRegistry::protocolFrameId(frameID, oldProcessID));
 }
 
 void ProxyingPageAgent::provisionalFrameDiscarded(FrameIdentifier frameID, ProcessIdentifier processID)
@@ -258,7 +258,7 @@ void ProxyingPageAgent::provisionalFrameDiscarded(FrameIdentifier frameID, Proce
     if (!unregisterFrame(frameID, IsProvisionalFrame::Yes))
         return;
 
-    m_frontendDispatcher->frameDetached(IdentifierRegistry::protocolFrameId(frameID, processID).releaseImpl());
+    m_frontendDispatcher->frameDetached(IdentifierRegistry::protocolFrameId(frameID, processID));
 }
 
 // MARK: - Frontend lifecycle
@@ -537,7 +537,7 @@ CommandResult<void> ProxyingPageAgent::disable()
 
 // MARK: - Stubbed command handlers
 
-Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const WebFrameProxy& frame, const String* parentProtocolId, const HashMap<FrameIdentifier, FrameResourceData>& resourcesByFrame) const
+Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const WebFrameProxy& frame, StringImpl* parentProtocolId, const HashMap<FrameIdentifier, FrameResourceData>& resourcesByFrame) const
 {
     auto processID = protect(frame.process())->coreProcessIdentifier();
     auto protocolId = IdentifierRegistry::protocolFrameId(frame.frameID(), processID);
@@ -583,7 +583,7 @@ Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const W
     }
 
     auto frameObject = Protocol::Page::Frame::create()
-        .setId(protocolId.impl())
+        .setId(protocolId.copyRef())
         .setLoaderId(loaderId.impl())
         .setUrl(url.string())
         .setMimeType((mimeType.isEmpty() ? "text/html"_s : mimeType).releaseImpl())
@@ -591,7 +591,7 @@ Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const W
         .release();
 
     if (parentProtocolId)
-        frameObject->setParentId(parentProtocolId->impl());
+        frameObject->setParentId(parentProtocolId);
     if (!name.isEmpty())
         frameObject->setName(name.impl());
 
@@ -603,7 +603,7 @@ Ref<Protocol::Page::FrameResourceTree> ProxyingPageAgent::buildFrameTree(const W
     if (!frame.childFrames().isEmpty()) {
         auto childrenArray = JSON::ArrayOf<Protocol::Page::FrameResourceTree>::create();
         for (Ref child : frame.childFrames())
-            childrenArray->addItem(buildFrameTree(child, &protocolId, resourcesByFrame));
+            childrenArray->addItem(buildFrameTree(child, protocolId, resourcesByFrame));
         result->setChildFrames(WTF::move(childrenArray));
     }
 
@@ -945,11 +945,11 @@ void ProxyingPageAgent::searchInResources(StringImpl* text, std::optional<bool>&
                     continue;
                 auto item = Protocol::Page::SearchResult::create()
                     .setUrl(r.url.impl())
-                    .setFrameId(IdentifierRegistry::protocolFrameId(*r.frameID, processID).releaseImpl())
+                    .setFrameId(IdentifierRegistry::protocolFrameId(*r.frameID, processID))
                     .setMatchesCount(r.matchesCount)
                     .release();
                 if (r.resourceID)
-                    item->setRequestId(IdentifierRegistry::protocolRequestId(processID, *r.resourceID).releaseImpl());
+                    item->setRequestId(IdentifierRegistry::protocolRequestId(processID, *r.resourceID));
                 array->addItem(WTF::move(item));
             }
         }
