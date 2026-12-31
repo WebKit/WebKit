@@ -66,13 +66,6 @@ enum class BlockAvoidanceReason : uint8_t {
     ContentHasUnsupportedStyle
 };
 
-// The -webkit-left, -webkit-right and -webkit-center values of text-align move block-level children too (RenderBox::computeInlineDirectionMargins).
-static bool alignsBlockLevelChildren(const Style::ComputedStyle& style)
-{
-    auto textAlign = style.textAlign();
-    return textAlign == Style::TextAlign::WebKitLeft || textAlign == Style::TextAlign::WebKitRight || textAlign == Style::TextAlign::WebKitCenter;
-}
-
 static std::optional<BlockAvoidanceReason> rootAvoidanceReason(const RenderBlockFlow& root)
 {
     if (!root.pageSettings().blockFormattingContextIntegrationEnabled)
@@ -102,7 +95,7 @@ static std::optional<BlockAvoidanceReason> rootAvoidanceReason(const RenderBlock
     if (layoutContext->textBoxTrim() || style->textBoxTrim() != TextBoxTrim::None)
         return BlockAvoidanceReason::RootIsInTextBoxTrimContext;
     if (style->specifiesColumns() || root.multiColumnFlow() || !style->alignContent().isNormal() || !style->marginTrim().isNone()
-        || style->scrollbarGutter().isStableBothEdges() || alignsBlockLevelChildren(style.get()))
+        || style->scrollbarGutter().isStableBothEdges())
         return BlockAvoidanceReason::RootHasUnsupportedStyle;
     return { };
 }
@@ -204,7 +197,7 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         || !hasSupportedAspectRatio() || !hasSupportedStretchBlockSize() || blockContainer->shouldApplySizeContainment())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
     // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
-    if (style->clear() != Clear::None || !style->marginTrim().isNone() || alignsBlockLevelChildren(style.get()) || blockContainer->hasLineIfEmpty())
+    if (style->clear() != Clear::None || !style->marginTrim().isNone() || blockContainer->hasLineIfEmpty())
         return BlockAvoidanceReason::ContentHasUnsupportedStyle;
     CheckedRef parentStyle = blockContainer->parent()->style();
     if (!style->justifySelf().resolve(parentStyle.ptr()).isNormalStretchOrLegacy())

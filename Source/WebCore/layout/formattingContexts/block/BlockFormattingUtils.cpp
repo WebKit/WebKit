@@ -248,13 +248,20 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
     if (minimumInlineSize)
         borderBoxInlineSize = std::max(borderBoxInlineSize, *minimumInlineSize);
 
-    if (borderBoxInlineSize < containingBlockInlineSize) {
+    // The legacy -webkit-center, -webkit-left and -webkit-right values of text-align align a box without auto margins the way auto margins would, and -webkit-center centers the margin box without moving it past the start of the containing block.
+    auto textAlign = containingBlockStyle.textAlign();
+    if (!usedMarginStart.isAuto() && !usedMarginEnd.isAuto() && textAlign == Style::TextAlign::WebKitCenter) {
+        auto centeredMarginBoxStart = std::max(0_lu, (containingBlockInlineSize - borderBoxInlineSize - marginStart - marginEnd) / 2);
+        marginEnd = containingBlockInlineSize - borderBoxInlineSize - centeredMarginBoxStart - marginStart + marginEnd;
+        marginStart += centeredMarginBoxStart;
+    } else if (borderBoxInlineSize < containingBlockInlineSize) {
+        auto pushesToEnd = textAlign == (writingMode.isBidiLTR() ? Style::TextAlign::WebKitRight : Style::TextAlign::WebKitLeft);
         if (usedMarginStart.isAuto() && usedMarginEnd.isAuto()) {
             marginStart = std::max(0_lu, (containingBlockInlineSize - borderBoxInlineSize) / 2);
             marginEnd = containingBlockInlineSize - borderBoxInlineSize - marginStart;
         } else if (usedMarginEnd.isAuto())
             marginEnd = containingBlockInlineSize - borderBoxInlineSize - marginStart;
-        else if (usedMarginStart.isAuto())
+        else if (usedMarginStart.isAuto() || pushesToEnd)
             marginStart = containingBlockInlineSize - borderBoxInlineSize - marginEnd;
     }
     if (containingBlockInlineSize && ignoresInlineEndMarginWhenOverConstrained(containingBlockStyle))
