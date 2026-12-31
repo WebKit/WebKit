@@ -1772,8 +1772,7 @@ void InspectorStyleSheet::pageStyleSheetDidMutate(StyleSheetMutation mutation)
         return;
 
     bool ruleIdsWereCurrent = m_pageRuleOrderMutationCountWhenRuleIdsWereGivenOut == m_pageRuleOrderMutationCount;
-    if (mutation != StyleSheetMutation::DeclarationOrMedia)
-        ++m_pageRuleMutationCount;
+    ++m_pageRuleMutationCount;
     if (mutation == StyleSheetMutation::Other)
         ++m_pageRuleOrderMutationCount;
     m_flatRules.clear();

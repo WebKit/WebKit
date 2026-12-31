@@ -46,6 +46,8 @@
 </style>
 <style id="append-add-sheet">.append-add-a { color: red; }</style>
 <style id="append-sheet-text">.st-a { color: red; }</style>
+<style id="decl-sheet">.d-a { color: red; } .d-b { color: red; }</style>
+<style id="redo-sheet">.r-a { color: red; } .r-b { color: red; }</style>
 <script>
 function sheet(id) {
     return document.getElementById(id).sheet;
@@ -307,9 +309,7 @@ function test()
             await target.DOMAgent.markUndoableState();
             await target.CSSAgent.setStyleSheetText(styleSheet.id, ".k-a { color: blue; } .k-b { color: blue; }");
             await target.DOMAgent.markUndoableState();
-            await nodeStyles.refresh();
 
-            await evaluateInPage(`sheet("k-sheet").cssRules[0].style.setProperty("margin-left", "1px")`);
             InspectorTest.expectTrue(await succeeds(target.DOMAgent.undo()), "Undo of the whole-sheet text edit should work.");
 
             let changes = countContentDidChange(styleSheet);
@@ -318,6 +318,47 @@ function test()
             let {text} = await target.CSSAgent.getStyleSheetText(styleSheet.id);
             InspectorTest.expectThat(text.includes(".k-z { order: 1; }"), "The style sheet text should have the new rule.");
             changes.remove();
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.DeclarationChangeRejectsUndoSetStyleSheetText",
+        description: "Undoing a whole-sheet text edit should fail after a page rule.style change so it does not drop the change.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".d-a");
+            let styleSheet = authorRules(nodeStyles)[0].ownerStyleSheet;
+
+            await target.DOMAgent.markUndoableState();
+            await target.CSSAgent.setStyleSheetText(styleSheet.id, ".d-a { color: blue; } .d-b { color: blue; }");
+            await target.DOMAgent.markUndoableState();
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("decl-sheet")`), ".d-a { color: blue; } .d-b { color: blue; }", "The style sheet should have the new text.");
+
+            await evaluateInPage(`sheet("decl-sheet").cssRules[0].style.setProperty("margin-left", "1px")`);
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("decl-sheet")`), ".d-a { color: blue; margin-left: 1px; } .d-b { color: blue; }", "The page change should be in the style sheet.");
+
+            InspectorTest.expectFalse(await succeeds(target.DOMAgent.undo()), "Undo of the whole-sheet text edit should fail.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("decl-sheet")`), ".d-a { color: blue; margin-left: 1px; } .d-b { color: blue; }", "The page change should still be in the style sheet.");
+        },
+    });
+
+    suite.addTestCase({
+        name: "CSS.ModifyWithCSSOMAfterInspection.DeclarationChangeRejectsRedoSetStyleSheetText",
+        description: "Redoing a whole-sheet text edit should fail after a page rule.style change so it does not drop the change.",
+        async test() {
+            let target = WI.assumingMainTarget();
+            let nodeStyles = await stylesForSelector(".r-a");
+            let styleSheet = authorRules(nodeStyles)[0].ownerStyleSheet;
+
+            await target.DOMAgent.markUndoableState();
+            await target.CSSAgent.setStyleSheetText(styleSheet.id, ".r-a { color: blue; } .r-b { color: blue; }");
+            await target.DOMAgent.markUndoableState();
+            InspectorTest.expectTrue(await succeeds(target.DOMAgent.undo()), "Undo of the whole-sheet text edit should work.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("redo-sheet")`), ".r-a { color: red; } .r-b { color: red; }", "Undo should restore the original text.");
+
+            await evaluateInPage(`sheet("redo-sheet").cssRules[0].style.setProperty("margin-left", "1px")`);
+            InspectorTest.expectFalse(await succeeds(target.DOMAgent.redo()), "Redo of the whole-sheet text edit should fail.");
+            InspectorTest.expectEqual(await evaluateInPage(`sheetText("redo-sheet")`), ".r-a { color: red; margin-left: 1px; } .r-b { color: red; }", "The page change should still be in the style sheet.");
         },
     });
 
@@ -528,5 +569,7 @@ function test()
 <div id="append-target" class="append-media append-a append-b append-b2" data-test="before"></div>
 <div class="append-add-a"></div>
 <div class="st-a"></div>
+<div class="d-a d-b"></div>
+<div class="r-a r-b"></div>
 </body>
 </html>

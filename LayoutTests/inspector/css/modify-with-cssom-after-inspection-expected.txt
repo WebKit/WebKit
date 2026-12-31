@@ -64,6 +64,18 @@ PASS: Undo of the whole-sheet text edit should work.
 PASS: insertRule() after the undo should notify.
 PASS: The style sheet text should have the new rule.
 
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.DeclarationChangeRejectsUndoSetStyleSheetText
+PASS: The style sheet should have the new text.
+PASS: The page change should be in the style sheet.
+PASS: Undo of the whole-sheet text edit should fail.
+PASS: The page change should still be in the style sheet.
+
+-- Running test case: CSS.ModifyWithCSSOMAfterInspection.DeclarationChangeRejectsRedoSetStyleSheetText
+PASS: Undo of the whole-sheet text edit should work.
+PASS: Undo should restore the original text.
+PASS: Redo of the whole-sheet text edit should fail.
+PASS: The page change should still be in the style sheet.
+
 -- Running test case: CSS.ModifyWithCSSOMAfterInspection.AppendKeepsRuleIdsAndUndo
 PASS: setStyleText with an old rule id should work after an append.
 PASS: setRuleSelector with an old rule id should work after an append.
