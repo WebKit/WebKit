@@ -610,7 +610,7 @@ Vector<Protected<JSValueRef>> toVector<Protected<JSValueRef>>(JSContextRef conte
     return result;
 }
 
-static RefPtr<JSON::Value> toJSONArray(JSContextRef context, JSValueRef value)
+static RefPtr<JSON::Value> toJSONArray(JSContextRef context, JSValueRef value, NullValuePolicy nullPolicy = NullValuePolicy::NotAllowed)
 {
     ASSERT(context);
 
@@ -621,19 +621,21 @@ static RefPtr<JSON::Value> toJSONArray(JSContextRef context, JSValueRef value)
     if (!object)
         return nullptr;
 
-    size_t length = JSValueToInt32(context, JSObjectGetProperty(context, object, toJSString("length"_s).get(), nullptr), nullptr);
+    int32_t length = JSValueToInt32(context, JSObjectGetProperty(context, object, toJSString("length"_s).get(), nullptr), nullptr);
     Ref result = JSON::Array::create();
 
-    for (size_t i = 0; i < length; ++i) {
-        JSValueRef itemValue = JSObjectGetPropertyAtIndex(context, object, i, nullptr);
-        RefPtr jsonValue = fromJSValue(context, itemValue);
-        result->pushValue(jsonValue ? jsonValue.releaseNonNull() : JSON::Value::null());
+    if (length > 0) {
+        for (size_t i = 0; i < static_cast<size_t>(length); ++i) {
+            JSValueRef itemValue = JSObjectGetPropertyAtIndex(context, object, i, nullptr);
+            RefPtr jsonValue = fromJSValue(context, itemValue, nullPolicy);
+            result->pushValue(jsonValue ? jsonValue.releaseNonNull() : JSON::Value::null());
+        }
     }
 
     return result;
 }
 
-RefPtr<JSON::Value> fromJSValue(JSContextRef context, JSValueRef value, NullValuePolicy nullPolicy, ValuePolicy valuePolicy)
+RefPtr<JSON::Value> fromJSValue(JSContextRef context, JSValueRef value, NullValuePolicy nullPolicy)
 {
     switch (JSValueGetType(context, value)) {
     case kJSTypeBoolean:
@@ -644,8 +646,8 @@ RefPtr<JSON::Value> fromJSValue(JSContextRef context, JSValueRef value, NullValu
         return JSON::Value::create(toString(context, value).releaseImpl());
     case kJSTypeObject:
         if (JSValueIsArray(context, value))
-            return toJSONArray(context, value);
-        return toJSONValue(context, value, nullPolicy, valuePolicy);
+            return toJSONArray(context, value, nullPolicy);
+        return toJSONValue(context, value, nullPolicy);
     case kJSTypeNull:
         return JSON::Value::null();
     case kJSTypeUndefined:
@@ -656,7 +658,7 @@ RefPtr<JSON::Value> fromJSValue(JSContextRef context, JSValueRef value, NullValu
     return JSON::Value::null();
 }
 
-RefPtr<JSON::Value> toJSONValue(JSContextRef context, JSValueRef value, NullValuePolicy nullPolicy, ValuePolicy valuePolicy)
+RefPtr<JSON::Value> toJSONValue(JSContextRef context, JSValueRef value, NullValuePolicy nullPolicy)
 {
     ASSERT(context);
 
@@ -687,21 +689,11 @@ RefPtr<JSON::Value> toJSONValue(JSContextRef context, JSValueRef value, NullValu
             continue;
 
         auto key = toString(propertyName.get());
-        auto itemValue = fromJSValue(context, item);
+        auto itemValue = fromJSValue(context, item, nullPolicy);
         if (!itemValue)
             continue;
 
-        if (valuePolicy == ValuePolicy::StopAtTopLevel) {
-            if (itemValue)
-                result->setValue(key.impl(), itemValue.releaseNonNull()); // FIXME: stringify
-            continue;
-        }
-
-        if (isDictionary(context, item)) {
-            if (RefPtr itemDictionary = toJSONValue(context, item, nullPolicy))
-                result->setValue(key.impl(), itemDictionary.releaseNonNull());
-        } else
-            result->setValue(key.impl(), itemValue.releaseNonNull());
+        result->setValue(key.impl(), itemValue.releaseNonNull());
     }
 
     JSPropertyNameArrayRelease(propertyNames);

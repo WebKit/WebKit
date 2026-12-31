@@ -494,6 +494,19 @@ struct WKWebExtensionAPIStorageTests {
     }
 
     @Test
+    func getKeepsNullsInNestedDefaultValues() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                const defaults = { object: { key: null }, array: [ { key: null } ] }
+                const result = await browser.storage.local.get(defaults)
+                browser.test.assertDeepEq(result, defaults, 'Nulls in nested default values should be kept')
+
+                browser.test.notifyPass()
+                """
+        )
+    }
+
+    @Test
     func getDoesNotAliasEmptyArrays() async throws {
         try await loadAndRun(
             backgroundScript: """
@@ -1406,6 +1419,27 @@ struct WKWebExtensionAPIStorageTests {
         try await manager.loadAndRun()
     }
     #endif
+
+    @Test
+    func deeplyNestedDefaultObjectDoesNotHang() async throws {
+        try await loadAndRun(
+            backgroundScript: """
+                let deep = { leaf: 'ok' }
+                for (let i = 0; i < 30; ++i)
+                  deep = { nested: deep }
+
+                const result = await browser.storage.local.get({ deep })
+
+                let cursor = result.deep
+                for (let i = 0; i < 30; ++i)
+                  cursor = cursor?.nested
+
+                browser.test.assertEq(cursor?.leaf, 'ok', 'Deeply nested default object should round-trip intact')
+
+                browser.test.notifyPass()
+                """
+        )
+    }
 }
 
 #endif // ENABLE_WK_WEB_EXTENSIONS

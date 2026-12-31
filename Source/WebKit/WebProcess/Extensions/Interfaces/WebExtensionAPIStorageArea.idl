@@ -39,7 +39,7 @@ dictionary WebExtensionStorageChange {
     UseCPPAPI
 ] interface WebExtensionAPIStorageArea {
 
-    [RaisesStringException] void get([Optional, JSONObject=StopAtTopLevel, DOMString] any items, [Optional, CallbackHandler] function callback);
+    [RaisesStringException] void get([Optional, JSONObject=NullAllowed, DOMString] any items, [Optional, CallbackHandler] function callback);
     [RaisesStringException] void getKeys([Optional, CallbackHandler] function callback);
     [RaisesStringException] void getBytesInUse([Optional, JSONObject, DOMString] any keys, [Optional, CallbackHandler] function callback);
     [RaisesStringException, NeedsScriptContext] void set(any items, [Optional, CallbackHandler] function callback);

@@ -701,10 +701,10 @@ JSValueRef JSWebExtensionAPITestCPP::getItems(JSContextRef context, JSObjectRef,
             return JSValueMakeUndefined(context);
         }
 
-        items = fromJSValue(context, arguments[0], NullValuePolicy::Allowed, ValuePolicy::StopAtTopLevel);
+        items = fromJSValue(context, arguments[0], NullValuePolicy::Allowed);
         callback = toJSCallbackHandler(context, arguments[1], protect(impl->runtime()));
     } else if (argumentCount == 1 && !((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) {
-        items = fromJSValue(context, arguments[0], NullValuePolicy::Allowed, ValuePolicy::StopAtTopLevel);
+        items = fromJSValue(context, arguments[0], NullValuePolicy::Allowed);
     } else if (argumentCount == 1) {
         if (!((JSValueIsObject(context, arguments[0]) && JSObjectIsFunction(context, JSValueToObject(context, arguments[0], nullptr))) || JSValueIsNull(context, arguments[0]) || JSValueIsUndefined(context, arguments[0]))) [[unlikely]] {
             *exception = toJSError(context, "testCPP.getItems()"_s, "callback"_s, "a function is expected"_s);

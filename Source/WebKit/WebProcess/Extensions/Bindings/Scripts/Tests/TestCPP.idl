@@ -43,7 +43,7 @@
     void getAll([Optional, CallbackHandler] function callback);
     void clear([Optional] DOMString name, [Optional, CallbackHandler] function callback);
 
-    [RaisesStringException] void getItems([Optional, JSONObject=StopAtTopLevel, DOMString] any items, [Optional, CallbackHandler] function callback);
+    [RaisesStringException] void getItems([Optional, JSONObject=NullAllowed, DOMString] any items, [Optional, CallbackHandler] function callback);
     [RaisesStringException] void getBytesInUse([Optional, JSONObject, DOMString] any keys, [Optional, CallbackHandler] function callback);
     [RaisesStringException, NeedsScriptContext] void set(any items, [Optional, CallbackHandler] function callback);
     [RaisesStringException, Dynamic] void setAccessLevel([JSONValue] any accessOptions, [Optional, CallbackHandler] function callback);

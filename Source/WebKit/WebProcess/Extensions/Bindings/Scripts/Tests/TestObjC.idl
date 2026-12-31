@@ -36,7 +36,7 @@
     [RaisesException] void enable([Optional, NSObject=NullAllowed] any details, [Optional, CallbackHandler] function callback);
     [RaisesException] void registerScripts([NSArray=NSDictionary] array scripts, [Optional, CallbackHandler] function callback);
     [RaisesStringException, ImplementedAs=createItem] void create([Optional] DOMString name, [JSONValue] any info, [Optional, CallbackHandler] function callback);
-    [RaisesStringException] void get([Optional, JSONObject=StopAtTopLevel, DOMString] any items, [Optional, CallbackHandler] function callback);
+    [RaisesStringException] void get([Optional, JSONObject=NullAllowed, DOMString] any items, [Optional, CallbackHandler] function callback);
     [JSONValue] any getManifest();
     [RaisesException, NeedsFrame] void postMessage([Serialization=Message] any message);
     DOMString getMessage([CannotBeEmpty] DOMString name, [Optional, ValuesAllowed] any substitutions);
