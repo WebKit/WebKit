@@ -1050,6 +1050,38 @@
                 "parser": "[ <number> <custom-ident> <length>? ]@(type=CSSCustomType)"
             }
         },
+        "test-match-all-ordered-with-optional-default": {
+            "animation-type": "discrete",
+            "initial": "0",
+            "codegen-properties": {
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> [ auto | none ]?@(default=auto) ]"
+            }
+        },
+        "test-match-all-ordered-alternatives": {
+            "animation-type": "discrete",
+            "initial": "0",
+            "codegen-properties": {
+                "computed": {
+                    "skip": true
+                },
+                "builder": {
+                    "skip": true
+                },
+                "extractor": {
+                    "skip": true
+                },
+                "parser": "[ <number> <length> ] | [ [ <number> ] ]@(no-single-item-opt)"
+            }
+        },
         "test-match-all-any-order": {
             "animation-type": "discrete",
             "initial": "0 foo 1px",

@@ -51,6 +51,8 @@ test_invalid_value('animation-trigger',
                     '  --abc play --bcd play', '--abc play --bcd play');
 test_invalid_value('animation-trigger', '--aBc play --abc play');
 test_invalid_value('animation-trigger', '--aBc play --abc play --aBc play');
+test_invalid_value('animation-trigger', '--abc play --bcd');
+test_invalid_value('animation-trigger', '--abc play --bcd, --cde play');
 // Invalid
 test_invalid_value('animation-trigger', 'none none');
 test_invalid_value('animation-trigger', 'none none, none', 'none, none');

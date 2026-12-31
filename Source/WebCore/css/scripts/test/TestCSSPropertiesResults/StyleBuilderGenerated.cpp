@@ -726,6 +726,8 @@ void BuilderGenerated::applyProperty(CSSPropertyID id, BuilderState& builderStat
         break;
     case CSSPropertyID::TestMatchAllOrdered:
         break;
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
+        break;
     case CSSPropertyID::TestMatchAllOrderedWithCustomType:
         break;
     case CSSPropertyID::TestMatchAllOrderedWithOptional:
@@ -737,6 +739,8 @@ void BuilderGenerated::applyProperty(CSSPropertyID id, BuilderState& builderStat
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequired:
         break;
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType:
+        break;
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
         break;
     case CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt:
         break;

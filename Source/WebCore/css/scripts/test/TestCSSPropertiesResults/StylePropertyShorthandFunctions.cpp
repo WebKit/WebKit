@@ -75,12 +75,14 @@ StylePropertyShorthand allShorthand()
         CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderAndCustomType,
         CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderNoSingleItemOpt,
         CSSPropertyID::TestMatchAllOrdered,
+        CSSPropertyID::TestMatchAllOrderedAlternatives,
         CSSPropertyID::TestMatchAllOrderedWithCustomType,
         CSSPropertyID::TestMatchAllOrderedWithOptional,
         CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomType,
         CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomTypeAndNoSingleItemOpt,
         CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequired,
         CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType,
+        CSSPropertyID::TestMatchAllOrderedWithOptionalDefault,
         CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt,
         CSSPropertyID::TestMatchAllOrderedWithOptionalSingleItemOpt,
         CSSPropertyID::TestMatchOne,
@@ -255,12 +257,14 @@ StylePropertyShorthandVector matchingShorthandsForLonghand(CSSPropertyID id)
     case CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderAndCustomType:
     case CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderNoSingleItemOpt:
     case CSSPropertyID::TestMatchAllOrdered:
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
     case CSSPropertyID::TestMatchAllOrderedWithCustomType:
     case CSSPropertyID::TestMatchAllOrderedWithOptional:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomType:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomTypeAndNoSingleItemOpt:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequired:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType:
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalSingleItemOpt:
     case CSSPropertyID::TestMatchOne:

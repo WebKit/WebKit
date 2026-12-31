@@ -61,7 +61,7 @@ const std::array<CSSPropertyID, 31> computedPropertyIDs {
     CSSPropertyID::TestSettingsOne,
 };
 
-static constexpr std::array<StringImpl::StaticStringImpl, 129> propertyNameData = {{
+static constexpr std::array<StringImpl::StaticStringImpl, 131> propertyNameData = {{
     StringImpl::StaticStringImpl("test-top-priority", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-high-priority", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-medium-priority", StringImpl::StringAtom),
@@ -129,12 +129,14 @@ static constexpr std::array<StringImpl::StaticStringImpl, 129> propertyNameData 
     StringImpl::StaticStringImpl("test-match-all-any-order-with-preserve-order-and-custom-type", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-any-order-with-preserve-order-no-single-item-opt", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-match-all-ordered-alternatives", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-custom-type", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-optional", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-optional-and-custom-type", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-optional-and-custom-type-and-no-single-item-opt", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-optional-and-multiple-required", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-optional-and-multiple-required-and-custom-type", StringImpl::StringAtom),
+    StringImpl::StaticStringImpl("test-match-all-ordered-with-optional-default", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-optional-no-single-item-opt", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-all-ordered-with-optional-single-item-opt", StringImpl::StringAtom),
     StringImpl::StaticStringImpl("test-match-one", StringImpl::StringAtom),
@@ -280,12 +282,14 @@ test-match-all-any-order-with-preserve-order, CSSPropertyID::TestMatchAllAnyOrde
 test-match-all-any-order-with-preserve-order-and-custom-type, CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderAndCustomType
 test-match-all-any-order-with-preserve-order-no-single-item-opt, CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderNoSingleItemOpt
 test-match-all-ordered, CSSPropertyID::TestMatchAllOrdered
+test-match-all-ordered-alternatives, CSSPropertyID::TestMatchAllOrderedAlternatives
 test-match-all-ordered-with-custom-type, CSSPropertyID::TestMatchAllOrderedWithCustomType
 test-match-all-ordered-with-optional, CSSPropertyID::TestMatchAllOrderedWithOptional
 test-match-all-ordered-with-optional-and-custom-type, CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomType
 test-match-all-ordered-with-optional-and-custom-type-and-no-single-item-opt, CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomTypeAndNoSingleItemOpt
 test-match-all-ordered-with-optional-and-multiple-required, CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequired
 test-match-all-ordered-with-optional-and-multiple-required-and-custom-type, CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType
+test-match-all-ordered-with-optional-default, CSSPropertyID::TestMatchAllOrderedWithOptionalDefault
 test-match-all-ordered-with-optional-no-single-item-opt, CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt
 test-match-all-ordered-with-optional-single-item-opt, CSSPropertyID::TestMatchAllOrderedWithOptionalSingleItemOpt
 test-match-one, CSSPropertyID::TestMatchOne
@@ -539,12 +543,14 @@ constexpr bool isInheritedPropertyTable[cssPropertyIDEnumValueCount] = {
     false, // CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderAndCustomType
     false, // CSSPropertyID::TestMatchAllAnyOrderWithPreserveOrderNoSingleItemOpt
     false, // CSSPropertyID::TestMatchAllOrdered
+    false, // CSSPropertyID::TestMatchAllOrderedAlternatives
     false, // CSSPropertyID::TestMatchAllOrderedWithCustomType
     false, // CSSPropertyID::TestMatchAllOrderedWithOptional
     false, // CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomType
     false, // CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomTypeAndNoSingleItemOpt
     false, // CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequired
     false, // CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType
+    false, // CSSPropertyID::TestMatchAllOrderedWithOptionalDefault
     false, // CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt
     false, // CSSPropertyID::TestMatchAllOrderedWithOptionalSingleItemOpt
     false, // CSSPropertyID::TestMatchOne
@@ -677,8 +683,10 @@ bool CSSProperty::allowsNumberOrIntegerInput(CSSPropertyID id)
     case CSSPropertyID::TestMatchAllAnyOrderWithOptionalSingleItemOpt:
     case CSSPropertyID::TestMatchAllAnyOrderWithOptionalWithPreserveOrder:
     case CSSPropertyID::TestMatchAllAnyOrderWithOptionalWithPreserveOrderNoSingleItemOpt:
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomType:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndCustomTypeAndNoSingleItemOpt:
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt:
     case CSSPropertyID::TestMatchAllOrderedWithOptionalSingleItemOpt:
     case CSSPropertyID::TestMatchOne:
@@ -1088,6 +1096,8 @@ OptionSet<CSSPropertyValueType> CSSProperty::valueTypesForProperty(CSSPropertyID
         return { CSSPropertyValueType::Calc };
     case CSSPropertyID::TestMatchAllOrdered:
         return { CSSPropertyValueType::Calc };
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
+        return { CSSPropertyValueType::Calc };
     case CSSPropertyID::TestMatchAllOrderedWithCustomType:
         return { CSSPropertyValueType::Calc };
     case CSSPropertyID::TestMatchAllOrderedWithOptional:
@@ -1099,6 +1109,8 @@ OptionSet<CSSPropertyValueType> CSSProperty::valueTypesForProperty(CSSPropertyID
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequired:
         return { CSSPropertyValueType::Calc };
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType:
+        return { CSSPropertyValueType::Calc };
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
         return { CSSPropertyValueType::Calc };
     case CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt:
         return { CSSPropertyValueType::Calc };

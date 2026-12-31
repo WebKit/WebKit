@@ -468,6 +468,9 @@ RefPtr<CSSValue> ExtractorGenerated::extractValue(ExtractorState& extractorState
     case CSSPropertyID::TestMatchAllOrdered:
         // Skipped - Not computable
         return nullptr;
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
+        // Skipped - Not computable
+        return nullptr;
     case CSSPropertyID::TestMatchAllOrderedWithCustomType:
         // Skipped - Not computable
         return nullptr;
@@ -484,6 +487,9 @@ RefPtr<CSSValue> ExtractorGenerated::extractValue(ExtractorState& extractorState
         // Skipped - Not computable
         return nullptr;
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType:
+        // Skipped - Not computable
+        return nullptr;
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
         // Skipped - Not computable
         return nullptr;
     case CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt:
@@ -854,6 +860,9 @@ void ExtractorGenerated::extractValueSerialization(ExtractorState& extractorStat
     case CSSPropertyID::TestMatchAllOrdered:
         // Skipped - Not computable
         return;
+    case CSSPropertyID::TestMatchAllOrderedAlternatives:
+        // Skipped - Not computable
+        return;
     case CSSPropertyID::TestMatchAllOrderedWithCustomType:
         // Skipped - Not computable
         return;
@@ -870,6 +879,9 @@ void ExtractorGenerated::extractValueSerialization(ExtractorState& extractorStat
         // Skipped - Not computable
         return;
     case CSSPropertyID::TestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType:
+        // Skipped - Not computable
+        return;
+    case CSSPropertyID::TestMatchAllOrderedWithOptionalDefault:
         // Skipped - Not computable
         return;
     case CSSPropertyID::TestMatchAllOrderedWithOptionalNoSingleItemOpt:
