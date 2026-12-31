@@ -1232,4 +1232,25 @@ struct WTFStringConversionTests {
     #endif
 }
 
+// MARK: - WTF::ASCIILiteral conversions
+
+struct WTFASCIILiteralConversionTests {
+    @Test(arguments: ["", "a", "hello"] as [StaticString])
+    func holdsTheCharactersOfAStaticString(_ string: StaticString) {
+        let literal = WTF.ASCIILiteral(string)
+
+        #expect(!literal.isNull())
+        #expect(literal.length() == string.utf8CodeUnitCount)
+        #expect(literal.codeUnitAt(literal.length()) == 0, "the characters should be null-terminated")
+        #expect(Swift.String(WTF.String(literal)) == string.description)
+    }
+
+    @Test
+    func namesAWorkQueue() {
+        let queue = WTF.WorkQueue.create(WTF.ASCIILiteral("WTFASCIILiteralConversionTests")).get()
+
+        #expect(queue.dispatchQueue()?.label == "WTFASCIILiteralConversionTests")
+    }
+}
+
 #endif // compiler(>=6.4)

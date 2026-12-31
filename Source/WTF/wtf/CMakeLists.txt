@@ -893,6 +893,7 @@ if (SWIFT_REQUIRED)
         ${WTF_DIR}/wtf/WTFFunction+Extras.swift
         ${WTF_DIR}/wtf/WTFVector+Extras.swift
         ${WTF_DIR}/wtf/wtf.swift
+        ${WTF_DIR}/wtf/text/ASCIILiteral+Extras.swift
         ${WTF_DIR}/wtf/text/WTFString+Extras.swift
     )
     if (APPLE)
