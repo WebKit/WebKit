@@ -27,6 +27,7 @@
 
 #include <WebCore/BoundaryPoint.h>
 #include <WebCore/CharacterData.h>
+#include <wtf/Markable.h>
 
 namespace WebCore {
 
@@ -51,7 +52,7 @@ public:
 
 private:
     Ref<Node> m_container;
-    unsigned m_offset { 0 };
+    mutable Markable<unsigned, IntegralMarkableTraits<unsigned, std::numeric_limits<unsigned>::max()>> m_offset { 0 };
     RefPtr<Node> m_childBefore;
 };
 
@@ -74,7 +75,11 @@ inline Node* RangeBoundaryPoint::childBefore() const
 
 inline unsigned RangeBoundaryPoint::offset() const
 {
-    return m_offset;
+    if (!m_offset) {
+        ASSERT(m_childBefore);
+        m_offset = m_childBefore->computeNodeIndex() + 1;
+    }
+    return *m_offset;
 }
 
 inline void RangeBoundaryPoint::setOffset(unsigned offset)
@@ -89,16 +94,16 @@ inline void RangeBoundaryPoint::setToBeforeNode(Node& child)
 {
     ASSERT(child.parentNode());
     m_container = *child.parentNode();
-    m_offset = child.computeNodeIndex();
     m_childBefore = child.previousSibling();
+    invalidateOffset();
 }
 
 inline void RangeBoundaryPoint::setToAfterNode(Ref<Node>&& child)
 {
     ASSERT(child->parentNode());
     m_container = *child->parentNode();
-    m_offset = child->computeNodeIndex() + 1;
     m_childBefore = WTF::move(child);
+    m_offset = std::nullopt;
 }
 
 inline void RangeBoundaryPoint::setToBeforeContents(Ref<Node>&& container)
@@ -110,20 +115,30 @@ inline void RangeBoundaryPoint::setToBeforeContents(Ref<Node>&& container)
 
 inline void RangeBoundaryPoint::childBeforeWillBeRemoved()
 {
-    ASSERT(m_offset);
+    ASSERT(!m_offset || *m_offset);
     ASSERT(m_childBefore);
-    --m_offset;
     m_childBefore = m_childBefore->previousSibling();
+    if (!m_childBefore)
+        m_offset = 0;
+    else if (m_offset)
+        --*m_offset;
 }
 
 inline void RangeBoundaryPoint::invalidateOffset()
 {
-    m_offset = m_childBefore ? m_childBefore->computeNodeIndex() + 1 : 0;
+    if (m_childBefore)
+        m_offset = std::nullopt;
+    else
+        m_offset = 0;
 }
 
 inline bool operator==(const RangeBoundaryPoint& a, const RangeBoundaryPoint& b)
 {
-    return &a.container() == &b.container() && a.offset() == b.offset();
+    if (&a.container() != &b.container())
+        return false;
+    if (a.childBefore() || b.childBefore())
+        return a.childBefore() == b.childBefore();
+    return a.offset() == b.offset();
 }
 
 inline BoundaryPoint makeBoundaryPoint(const RangeBoundaryPoint& point)

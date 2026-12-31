@@ -366,12 +366,12 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
         CustomElementReactionStack customElementsReactionHoldingTank(protect(commonRoot->document())->globalObject());
 
         // Since mutation events can modify the range during the process, the boundary points need to be saved.
-        RangeBoundaryPoint originalStart(m_start);
-        RangeBoundaryPoint originalEnd(m_end);
+        BoundaryPoint originalStart = makeBoundaryPoint(m_start);
+        BoundaryPoint originalEnd = makeBoundaryPoint(m_end);
 
         // what is the highest node that partially selects the start / end of the range?
-        RefPtr partialStart = highestAncestorUnderCommonRoot(&originalStart.container(), commonRoot.get());
-        RefPtr partialEnd = highestAncestorUnderCommonRoot(&originalEnd.container(), commonRoot.get());
+        RefPtr partialStart = highestAncestorUnderCommonRoot(originalStart.container.ptr(), commonRoot.get());
+        RefPtr partialEnd = highestAncestorUnderCommonRoot(originalEnd.container.ptr(), commonRoot.get());
 
         // Start and end containers are different.
         // There are three possibilities here:
@@ -394,28 +394,28 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
         // after any DOM mutation event, at various stages below. See webkit bug 60350.
 
         RefPtr<Node> leftContents;
-        if (&originalStart.container() != commonRoot && commonRoot->contains(originalStart.container())) {
-            auto firstResult = processContentsBetweenOffsets(action, nullptr, protect(originalStart.container()).ptr(), originalStart.offset(), originalStart.container().length());
-            auto secondResult = processAncestorsAndTheirSiblings(action, protect(originalStart.container()).ptr(), ProcessContentsForward, WTF::move(firstResult), commonRoot.get());
+        if (originalStart.container.ptr() != commonRoot && commonRoot->contains(originalStart.container)) {
+            auto firstResult = processContentsBetweenOffsets(action, nullptr, originalStart.container.ptr(), originalStart.offset, originalStart.container->length());
+            auto secondResult = processAncestorsAndTheirSiblings(action, originalStart.container.ptr(), ProcessContentsForward, WTF::move(firstResult), commonRoot.get());
             // FIXME: A bit peculiar that we silently ignore the exception here, but we do have at least some regression tests that rely on this behavior.
             if (!secondResult.hasException())
                 leftContents = secondResult.releaseReturnValue();
         }
 
         RefPtr<Node> rightContents;
-        if (&originalEnd.container() != commonRoot && commonRoot->contains(originalEnd.container())) {
-            auto firstResult = processContentsBetweenOffsets(action, nullptr, protect(originalEnd.container()).ptr(), 0, originalEnd.offset());
-            auto secondResult = processAncestorsAndTheirSiblings(action, protect(originalEnd.container()).ptr(), ProcessContentsBackward, WTF::move(firstResult), commonRoot.get());
+        if (originalEnd.container.ptr() != commonRoot && commonRoot->contains(originalEnd.container)) {
+            auto firstResult = processContentsBetweenOffsets(action, nullptr, originalEnd.container.ptr(), 0, originalEnd.offset);
+            auto secondResult = processAncestorsAndTheirSiblings(action, originalEnd.container.ptr(), ProcessContentsBackward, WTF::move(firstResult), commonRoot.get());
             // FIXME: A bit peculiar that we silently ignore the exception here, but we do have at least some regression tests that rely on this behavior.
             if (!secondResult.hasException())
                 rightContents = secondResult.releaseReturnValue();
         }
 
         // delete all children of commonRoot between the start and end container
-        RefPtr processStart = childOfCommonRootBeforeOffset(&originalStart.container(), originalStart.offset(), commonRoot.get());
-        if (processStart && &originalStart.container() != commonRoot) // processStart contains nodes before m_start.
+        RefPtr processStart = childOfCommonRootBeforeOffset(originalStart.container.ptr(), originalStart.offset, commonRoot.get());
+        if (processStart && originalStart.container.ptr() != commonRoot) // processStart contains nodes before m_start.
             processStart = processStart->nextSibling();
-        RefPtr processEnd = childOfCommonRootBeforeOffset(&originalEnd.container(), originalEnd.offset(), commonRoot.get());
+        RefPtr processEnd = childOfCommonRootBeforeOffset(originalEnd.container.ptr(), originalEnd.offset, commonRoot.get());
 
         // Collapse the range, making sure that the result is not within a node that was partially selected.
         if (action == Extract || action == Delete) {
@@ -443,7 +443,7 @@ ExceptionOr<RefPtr<DocumentFragment>> Range::processContents(ActionType action)
         // If the original end container was disconnected from the common root (e.g. by a mutation
         // event during left contents processing), processEnd will be null and the loop below would
         // extract all remaining siblings, including nodes beyond the original range.
-        if (processStart && (processEnd || commonRoot->contains(originalEnd.container()))) {
+        if (processStart && (processEnd || commonRoot->contains(originalEnd.container))) {
             Vector<Ref<Node>> nodes;
             for (RefPtr node = processStart.get(); node && node != processEnd; node = node->nextSibling())
                 nodes.append(*node);
