@@ -135,11 +135,11 @@ inline void BuilderState::setFontDescriptionFeatureSettings(FontFeatureSettings&
 
 inline void BuilderState::setFontDescriptionFontPalette(FontPalette&& fontPalette)
 {
-    if (m_style->fontDescription().fontPalette() == fontPalette.platform())
+    if (m_style->fontDescription().fontPalette() == fontPalette)
         return;
 
     m_fontDirty = true;
-    m_style->mutableFontDescriptionWithoutUpdate().setFontPalette(fontPalette.platform());
+    m_style->mutableFontDescriptionWithoutUpdate().setFontPalette(WTF::move(fontPalette));
 }
 
 inline void BuilderState::setFontDescriptionFontSizeAdjust(FontSizeAdjust fontSizeAdjust)

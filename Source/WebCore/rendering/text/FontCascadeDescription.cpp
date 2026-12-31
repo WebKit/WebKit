@@ -48,7 +48,7 @@ struct SameSizeAsFontCascadeDescription {
     Vector<void*> vector;
     Vector<void*> vector2;
     Style::FontVariantAlternates alternates;
-    FontPalette palette;
+    Style::FontPalette palette;
     FontSizeAdjust sizeAdjust;
     FontSelectionRequest fontSelectionRequest;
     float size;
@@ -65,7 +65,7 @@ static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDesc
 FontCascadeDescription::FontCascadeDescription()
     : m_families(RefCountedFixedVector<FontFamily>::create(1))
     , m_variantAlternates(CSS::Keyword::Normal { })
-    , m_fontPalette(FontPalette::Keyword::Normal)
+    , m_fontPalette(CSS::Keyword::Normal { })
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
     , m_variantPosition(std::to_underlying(Style::FontVariantPosition::Normal))
     , m_variantCaps(std::to_underlying(Style::FontVariantCaps::Normal))
@@ -203,7 +203,7 @@ FontDescription resolveFontDescription(const FontCascadeDescription& description
     result.setAllowsSyntheticOblique(allowsSyntheticOblique(description));
     result.setResolvedOpticalSizing(resolveOpticalSizing(description));
     result.setShouldAllowUserInstalledFonts(description.shouldAllowUserInstalledFonts());
-    result.setFontPalette(description.fontPalette());
+    result.setFontPalette(Style::toPlatform(description.fontPalette()));
     result.setFontSizeAdjust(description.fontSizeAdjust());
     return result;
 }

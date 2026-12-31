@@ -29,6 +29,7 @@
 #include <WebCore/FontDescription.h>
 #include <WebCore/StyleFontKerning.h>
 #include <WebCore/StyleFontOpticalSizing.h>
+#include <WebCore/StyleFontPalette.h>
 #include <WebCore/StyleFontSynthesisSmallCaps.h>
 #include <WebCore/StyleFontSynthesisStyle.h>
 #include <WebCore/StyleFontSynthesisWeight.h>
@@ -103,7 +104,7 @@ public:
     TextAutospace textAutospace() const { return m_textAutospace; }
     const FontFeatureSettings& featureSettings() const LIFETIME_BOUND { return m_featureSettings; }
     const FontVariationSettings& variationSettings() const LIFETIME_BOUND { return m_variationSettings; }
-    const FontPalette& fontPalette() const LIFETIME_BOUND { return m_fontPalette; }
+    const Style::FontPalette& fontPalette() const LIFETIME_BOUND { return m_fontPalette; }
     FontSizeAdjust fontSizeAdjust() const { return m_sizeAdjust; }
     AllowUserInstalledFonts shouldAllowUserInstalledFonts() const { return static_cast<AllowUserInstalledFonts>(m_shouldAllowUserInstalledFonts); }
     Style::FontVariantPosition variantPosition() const { return static_cast<Style::FontVariantPosition>(m_variantPosition); }
@@ -164,7 +165,7 @@ public:
     void setTextAutospace(TextAutospace v) { m_textAutospace = v; }
     void setFeatureSettings(FontFeatureSettings&& settings) { m_featureSettings = WTF::move(settings); }
     void setVariationSettings(FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
-    void setFontPalette(const FontPalette& palette) { m_fontPalette = palette; }
+    void setFontPalette(Style::FontPalette&& palette) { m_fontPalette = WTF::move(palette); }
     void setFontSizeAdjust(FontSizeAdjust adjustment) { m_sizeAdjust = adjustment; }
     void setShouldAllowUserInstalledFonts(AllowUserInstalledFonts policy) { m_shouldAllowUserInstalledFonts = std::to_underlying(policy); }
     void setVariantPosition(Style::FontVariantPosition variant) { m_variantPosition = std::to_underlying(variant); }
@@ -225,7 +226,7 @@ private:
     FontFeatureSettings m_featureSettings;
     FontVariationSettings m_variationSettings;
     Style::FontVariantAlternates m_variantAlternates;
-    FontPalette m_fontPalette;
+    Style::FontPalette m_fontPalette;
     FontSizeAdjust m_sizeAdjust;
     FontSelectionRequest m_fontSelectionRequest;
     float m_usedSize { 0 }; // Size adjusted for the minimum font size and the zoom factor.
