@@ -98,21 +98,58 @@ static bool ignoresInlineEndMarginWhenOverConstrained(const Style::ComputedStyle
     return !isScrollContainer(containingBlockStyle.overflowX()) && !isScrollContainer(containingBlockStyle.overflowY());
 }
 
-auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, LayoutUnit borderAndPaddingInlineSize, LayoutUnit containingBlockInlineSize, const Style::ComputedStyle& containingBlockStyle) -> InlineSizeAndMargins
+static LayoutUnit blockSizeFromAspectRatio(const Style::ComputedStyle& style, LayoutUnit borderBoxInlineSize, LayoutUnit borderAndPaddingInlineSize, LayoutUnit borderAndPaddingBlockSize)
+{
+    auto ratio = style.logicalAspectRatio();
+    if (style.boxSizingForAspectRatio() == BoxSizing::BorderBox)
+        return std::max(borderAndPaddingBlockSize, LayoutUnit(borderBoxInlineSize / ratio));
+    return LayoutUnit((borderBoxInlineSize - borderAndPaddingInlineSize) / ratio) + borderAndPaddingBlockSize;
+}
+
+static LayoutUnit inlineSizeFromAspectRatio(const Style::ComputedStyle& style, LayoutUnit borderBoxBlockSize, LayoutUnit borderAndPaddingInlineSize, LayoutUnit borderAndPaddingBlockSize)
+{
+    auto ratio = style.logicalAspectRatio();
+    if (style.boxSizingForAspectRatio() == BoxSizing::BorderBox)
+        return std::max(borderAndPaddingInlineSize, LayoutUnit(borderBoxBlockSize * ratio));
+    return LayoutUnit((borderBoxBlockSize - borderAndPaddingBlockSize) * ratio) + borderAndPaddingInlineSize;
+}
+
+auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints, const Style::ComputedStyle& containingBlockStyle) -> InlineSizeAndMargins
 {
     auto writingMode = containingBlockStyle.writingMode();
+    auto containingBlockInlineSize = constraints.horizontal().logicalWidth;
     CheckedRef style = box.style();
     auto usedStyle = UsedStyle { box };
     auto usedMarginStart = usedStyle.marginStart(writingMode, containingBlockInlineSize);
     auto usedMarginEnd = usedStyle.marginEnd(writingMode, containingBlockInlineSize);
     auto marginStart = usedMarginStart.valueOrZero();
     auto marginEnd = usedMarginEnd.valueOrZero();
+    auto borderAndPaddingInlineSize = geometry.horizontalBorderAndPadding();
 
     // An auto inline size is the stretch-fit inline size, auto margins as zero (css-sizing-3 §4.2).
-    auto borderBoxInlineSize = borderBoxInlineSizeFor(style->logicalWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize).value_or(std::max(borderAndPaddingInlineSize, containingBlockInlineSize - marginStart - marginEnd));
-    if (auto maximumInlineSize = borderBoxInlineSizeFor(style->logicalMaxWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize))
+    auto& inlineSize = style->logicalWidth(writingMode);
+    auto borderBoxInlineSize = borderBoxInlineSizeFor(inlineSize, style.get(), borderAndPaddingInlineSize, containingBlockInlineSize).value_or(std::max(borderAndPaddingInlineSize, containingBlockInlineSize - marginStart - marginEnd));
+    auto maximumInlineSize = borderBoxInlineSizeFor(style->logicalMaxWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize);
+    auto minimumInlineSize = borderBoxInlineSizeFor(style->logicalMinWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize);
+    // "Sizing constraints in either axis (the origin axis) are transferred through the preferred aspect ratio and applied to any indefinite minimum, maximum, or preferred size in the other axis" (css-sizing-4 §4.4), which an auto inline size and its auto min and max inline sizes are.
+    if (style->aspectRatio().hasRatio() && inlineSize.isAuto()) {
+        auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
+        auto transferredMinimumInlineSize = std::optional<LayoutUnit> { };
+        // "First, any definite minimum size is converted and transferred from the origin to destination axis. This transferred minimum is capped by any definite preferred or maximum size in the destination axis."
+        if (auto minimumBlockSize = borderBoxBlockSizeFor(style->logicalMinHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()))
+            transferredMinimumInlineSize = std::min(inlineSizeFromAspectRatio(style.get(), *minimumBlockSize, borderAndPaddingInlineSize, borderAndPaddingBlockSize), maximumInlineSize.value_or(LayoutUnit::max()));
+        auto transferredMaximumInlineSize = std::optional<LayoutUnit> { };
+        // "Then, any definite maximum size is converted and transferred from the origin to destination. This transferred maximum is floored by any definite preferred or minimum size in the destination axis as well as by the transferred minimum, if any."
+        if (auto maximumBlockSize = borderBoxBlockSizeFor(style->logicalMaxHeight(writingMode), style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()))
+            transferredMaximumInlineSize = std::max({ inlineSizeFromAspectRatio(style.get(), *maximumBlockSize, borderAndPaddingInlineSize, borderAndPaddingBlockSize), minimumInlineSize.value_or(0_lu), transferredMinimumInlineSize.value_or(0_lu) });
+        if (!minimumInlineSize)
+            minimumInlineSize = transferredMinimumInlineSize;
+        if (!maximumInlineSize)
+            maximumInlineSize = transferredMaximumInlineSize;
+    }
+    if (maximumInlineSize)
         borderBoxInlineSize = std::min(borderBoxInlineSize, *maximumInlineSize);
-    if (auto minimumInlineSize = borderBoxInlineSizeFor(style->logicalMinWidth(writingMode), style.get(), borderAndPaddingInlineSize, containingBlockInlineSize))
+    if (minimumInlineSize)
         borderBoxInlineSize = std::max(borderBoxInlineSize, *minimumInlineSize);
 
     if (borderBoxInlineSize < containingBlockInlineSize) {
@@ -129,9 +166,10 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, LayoutUnit
     return { borderBoxInlineSize, marginStart, marginEnd };
 }
 
-LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, LayoutUnit borderAndPaddingBlockSize, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
+LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const BoxGeometry& geometry, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
 {
     CheckedRef style = box.style();
+    auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
     auto maxContentBorderBoxBlockSize = maxContentBlockSize.transform([&](auto blockSize) {
         return blockSize + borderAndPaddingBlockSize;
     });
@@ -139,10 +177,18 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, Layout
     auto resolve = [&](const auto& size) {
         return size.isIntrinsic() ? maxContentBorderBoxBlockSize : borderBoxBlockSizeFor(size, style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages());
     };
+    auto maximumBlockSize = resolve(style->logicalMaxHeight(writingMode));
+    auto minimumBlockSize = resolve(style->logicalMinHeight(writingMode));
     auto blockSize = resolve(style->logicalHeight(writingMode)).value_or(maxContentBorderBoxBlockSize.value_or(borderAndPaddingBlockSize));
-    if (auto maximumBlockSize = resolve(style->logicalMaxHeight(writingMode)))
+    if (isBlockAxisRatioDependent(box, constraints, writingMode)) {
+        blockSize = blockSizeFromAspectRatio(style.get(), geometry.borderBoxWidth(), geometry.horizontalBorderAndPadding(), borderAndPaddingBlockSize);
+        // "the automatic minimum size in the ratio-dependent axis of a box with a preferred aspect ratio that is neither a replaced element, nor a scroll container in that axis, is its min-content size capped by its maximum size" (css-sizing-4 §4.3)
+        if (style->logicalMinHeight(writingMode).isAuto() && maxContentBorderBoxBlockSize)
+            minimumBlockSize = std::min(*maxContentBorderBoxBlockSize, maximumBlockSize.value_or(LayoutUnit::max()));
+    }
+    if (maximumBlockSize)
         blockSize = std::min(blockSize, *maximumBlockSize);
-    if (auto minimumBlockSize = resolve(style->logicalMinHeight(writingMode)))
+    if (minimumBlockSize)
         blockSize = std::max(blockSize, *minimumBlockSize);
     return blockSize;
 }
@@ -153,16 +199,23 @@ bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& bl
     return blockSize.isAuto() || blockSize.isIntrinsic() || (blockSize.isPercentOrCalculated() && !constraints.contentBoxBlockSizeForPercentages());
 }
 
+// "The axis in which the preferred size calculation depends on this aspect ratio is called the ratio-dependent axis" (https://www.w3.org/TR/css-sizing-4/#ratio-dependent-axis): the block axis, with a block size that behaves as auto.
+bool BlockFormattingUtils::isBlockAxisRatioDependent(const RenderBox& box, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
+{
+    CheckedRef style = box.style();
+    return style->aspectRatio().hasRatio() && blockSizeBehavesAsAuto(style->logicalHeight(writingMode), constraints);
+}
+
 std::optional<LayoutUnit> BlockFormattingUtils::definiteContentBoxBlockSize(const RenderBox& box, const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
 {
     // "Anonymous block boxes are ignored when resolving percentage values that would refer to it: the closest non-anonymous ancestor box is
     // used instead." (CSS 2.2 §9.2.1.1)
     if (box.isAnonymousBlock())
         return constraints.contentBoxBlockSize();
-    if (blockSizeBehavesAsAuto(box.style().logicalHeight(writingMode), constraints))
+    // A block size that behaves as auto is indefinite, unless the block axis is the ratio-dependent axis, whose size "is definite if its input sizes are also definite" (css-sizing-4 §4.2), as the inline size is.
+    if (blockSizeBehavesAsAuto(box.style().logicalHeight(writingMode), constraints) && !isBlockAxisRatioDependent(box, constraints, writingMode))
         return { };
-    auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
-    return std::max(0_lu, borderBoxBlockSize(box, borderAndPaddingBlockSize, { }, constraints, writingMode) - borderAndPaddingBlockSize);
+    return std::max(0_lu, borderBoxBlockSize(box, geometry, { }, constraints, writingMode) - geometry.verticalBorderAndPadding());
 }
 
 }

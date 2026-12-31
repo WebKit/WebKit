@@ -1,0 +1,15 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; }
+.ratio { aspect-ratio: 10; background: lightblue; }
+.child { background: blue; }
+.bar { height: 10px; background: green; }
+</style>
+<div class="root">
+  <div class="ratio"><div class="child" style="height: 50px; margin-bottom: 20px"></div></div>
+  <div class="bar"></div>
+  <div class="ratio" style="aspect-ratio: 1; width: 0; margin: 20px 0"></div>
+  <div class="bar"></div>
+  <div class="ratio" style="aspect-ratio: 2; width: 200px; padding: 10px"><div class="child" style="height: 100%"></div></div>
+  <div class="ratio" style="aspect-ratio: 2; width: 200px; max-height: 50px"><div class="child" style="height: 100%"></div></div>
+</div>

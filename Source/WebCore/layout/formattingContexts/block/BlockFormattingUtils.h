@@ -50,11 +50,12 @@ public:
         LayoutUnit marginStart;
         LayoutUnit marginEnd;
     };
-    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4).
-    static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, LayoutUnit borderAndPaddingInlineSize, LayoutUnit containingBlockInlineSize, const Style::ComputedStyle& containingBlockStyle);
-    // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7). Without the max-content block size, before the content is laid out, min-content, max-content and fit-content minimum and maximum block sizes do not apply.
-    static LayoutUnit borderBoxBlockSize(const RenderBox&, LayoutUnit borderAndPaddingBlockSize, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent&, WritingMode);
+    // CSS 2.2 §10.3.3 (block-level, non-replaced elements in normal flow) with min/max-width (§10.4) and the ones a preferred aspect ratio transfers from min/max-height.
+    static InlineSizeAndMargins inlineSizeAndMargins(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, const Style::ComputedStyle& containingBlockStyle);
+    // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7), or the block size a preferred aspect ratio gives the inline size. The geometry has the border, padding and inline size. Without the max-content block size, before the content is laid out, min-content, max-content and fit-content minimum and maximum block sizes and the automatic minimum of an aspect ratio do not apply.
+    static LayoutUnit borderBoxBlockSize(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent&, WritingMode);
     static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent&);
+    static bool isBlockAxisRatioDependent(const RenderBox&, const ConstraintsForBlockContent&, WritingMode);
     static std::optional<LayoutUnit> definiteContentBoxBlockSize(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, WritingMode);
 };
 

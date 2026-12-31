@@ -1,0 +1,26 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.ratio { aspect-ratio: 4 / 1; background: lightblue; margin: 5px 0; }
+.child { height: 20px; background: blue; }
+</style>
+<div class="root">
+  <div class="ratio"></div>
+  <div class="ratio" style="aspect-ratio: 2; width: 50%; padding: 5px; border: 3px solid black"></div>
+  <div class="ratio" style="box-sizing: border-box; padding: 10px"></div>
+  <div class="ratio" style="aspect-ratio: auto 4 / 1; box-sizing: border-box; padding: 10px"></div>
+  <div class="ratio" style="aspect-ratio: 10 / 1"><div class="child" style="height: 50px"></div></div>
+  <div class="ratio" style="aspect-ratio: 10 / 1; min-height: 0"><div class="child" style="height: 30px"></div></div>
+  <div class="ratio" style="aspect-ratio: 10 / 1; max-height: 40px"><div class="child" style="height: 44px"></div></div>
+  <div class="ratio" style="aspect-ratio: 10 / 1; height: min-content"><div class="child"></div></div>
+</div>
+<div class="root" style="position: absolute; top: 8px; left: 290px">
+  <div class="ratio" style="margin-top: 10px"><div class="child" style="height: 10px; margin: 20px 0 30px"></div></div>
+  <div class="ratio"><div class="child" style="height: 40%"></div></div>
+  <div class="ratio" style="width: 100px; margin: 15px 0"></div>
+</div>
+<script>
+document.body.offsetHeight;
+for (const root of document.querySelectorAll(".root"))
+    root.style.width = "260px";
+</script>

@@ -1,0 +1,19 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.ratio { aspect-ratio: 2; background: lightblue; margin: 5px 0; }
+</style>
+<div class="root" style="height: 280px">
+  <div class="ratio" style="max-height: 20px"></div>
+  <div class="ratio" style="max-height: 10%"></div>
+  <div class="ratio" style="aspect-ratio: 10; min-height: 31px"></div>
+  <div class="ratio" style="min-height: 40px; max-width: 60px"></div>
+  <div class="ratio" style="max-height: 15px; min-width: 50px"></div>
+  <div class="ratio" style="width: 100px; max-height: 15px"></div>
+  <div class="ratio" style="box-sizing: border-box; padding: 4px; max-height: 20px"></div>
+  <div class="ratio" style="padding: 4px; max-height: 20px"></div>
+  <div class="ratio" style="max-height: 20px; margin-inline: auto"></div>
+</div>
+<div class="root">
+  <div class="ratio" style="aspect-ratio: 10; max-height: 10%"></div>
+</div>

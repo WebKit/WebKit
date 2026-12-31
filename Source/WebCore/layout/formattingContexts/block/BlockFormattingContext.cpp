@@ -128,9 +128,9 @@ ConstraintsForBlockContent BlockFormattingContext::computeConstraintsForContent(
     auto writingMode = root().writingMode();
     auto contentBoxBlockSize = BlockFormattingUtils::definiteContentBoxBlockSize(box, geometry, constraints, writingMode);
     auto contentBoxBlockSizeForPercentages = contentBoxBlockSize;
-    // Quirks mode: the percentage block sizes of its children look past an auto block size.
-    if (!contentBoxBlockSize && box->documentState().inQuirksMode())
-        contentBoxBlockSizeForPercentages = BlockQuirks::contentBoxBlockSizeForPercentages(box, geometry, constraints, writingMode);
+    // Quirks mode: "If element has a computed value of the height property that is not auto, then return element." (Quirks Mode Standard §3.5), so the percentage block sizes of its children look past an auto block size, also one that a preferred aspect ratio gives.
+    if (box->documentState().inQuirksMode() && box->style().logicalHeight(writingMode).isAuto())
+        contentBoxBlockSizeForPercentages = BlockQuirks::contentBoxBlockSizeForPercentages(box, geometry, constraints);
     return { { { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() }, geometry.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages };
 }
 
@@ -185,7 +185,9 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
 
     CheckedRef style = box->style();
     auto writingMode = root().writingMode();
-    auto blockEndMarginCollapsesWithChildren = !geometry.borderAndPaddingAfter() && BlockFormattingUtils::blockSizeBehavesAsAuto(style->logicalHeight(writingMode), parent.constraintsForContent);
+    // "For the purpose of margin collapsing, if the block axis is the ratio-dependent axis, it is not considered to have a computed block-size of auto." (css-sizing-4 §4.2.1)
+    auto blockEndMarginCollapsesWithChildren = !geometry.borderAndPaddingAfter() && BlockFormattingUtils::blockSizeBehavesAsAuto(style->logicalHeight(writingMode), parent.constraintsForContent)
+        && !BlockFormattingUtils::isBlockAxisRatioDependent(box, parent.constraintsForContent, writingMode);
     // "the bottom edge of the bottom (possibly collapsed) margin of its last in-flow child, if the child's bottom margin does not collapse
     // with the element's bottom margin", "the bottom border edge of the last in-flow child whose top margin doesn't collapse with the
     // element's bottom margin" (CSS 2.2 §10.6.3). Negative margins may pull that above the content box top.
@@ -253,7 +255,7 @@ void BlockFormattingContext::computeInlineSizeAndMargins(const RenderBox& box, c
     // Percentages "refer to width of containing block" (CSS 2.2 §8.3). "If 'margin-top', or 'margin-bottom' are auto, their used value is 0."
     // (CSS 2.2 §10.6.3)
     geometry.setVerticalMargin({ usedStyle.marginBefore(writingMode, containingBlockInlineSize).valueOrZero(), usedStyle.marginAfter(writingMode, containingBlockInlineSize).valueOrZero() });
-    auto [borderBoxInlineSize, marginStart, marginEnd] = BlockFormattingUtils::inlineSizeAndMargins(box, geometry.horizontalBorderAndPadding(), containingBlockInlineSize, parentStyle);
+    auto [borderBoxInlineSize, marginStart, marginEnd] = BlockFormattingUtils::inlineSizeAndMargins(box, geometry, constraints, parentStyle);
     geometry.setContentBoxWidth(borderBoxInlineSize - geometry.horizontalBorderAndPadding());
     // Unlike border and padding, the inline-start and inline-end margins follow the direction of the containing block.
     geometry.setHorizontalMargin({ marginStart, marginEnd });
@@ -261,9 +263,8 @@ void BlockFormattingContext::computeInlineSizeAndMargins(const RenderBox& box, c
 
 void BlockFormattingContext::computeBlockSize(const RenderBox& box, LayoutUnit maxContentBlockSize, const ConstraintsForBlockContent& constraints, BoxGeometry& geometry) const
 {
-    auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
-    auto blockSize = BlockFormattingUtils::borderBoxBlockSize(box, borderAndPaddingBlockSize, maxContentBlockSize, constraints, root().writingMode());
-    geometry.setContentBoxHeight(blockSize - borderAndPaddingBlockSize);
+    auto blockSize = BlockFormattingUtils::borderBoxBlockSize(box, geometry, maxContentBlockSize, constraints, root().writingMode());
+    geometry.setContentBoxHeight(blockSize - geometry.verticalBorderAndPadding());
 }
 
 }
