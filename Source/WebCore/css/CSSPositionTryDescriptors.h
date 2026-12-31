@@ -124,9 +124,7 @@ public:
 private:
     CSSPositionTryDescriptors(MutableStyleProperties&, CSSPositionTryRule&);
 
-    // Override this to invalidate all remembered last-successful position options
-    // when property value changes.
-    ExceptionOr<void> setPropertyInternal(CSSPropertyID, const String& value, IsImportant) override;
+    void didMutate(MutationType) final;
 
     NODELETE StyleRuleType ruleType() const final;
 };
