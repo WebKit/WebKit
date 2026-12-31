@@ -106,6 +106,7 @@ struct LineRun {
     GlyphOverflow glyphOverflow() const { return m_glyphOverflow; }
 
     inline TextDirection inlineDirection() const;
+    TextDirection textDirection() const { return m_bidiLevel % 2 ? TextDirection::RTL : TextDirection::LTR; }
     NODELETE bool hasTextCombine() const;
     InlineLayoutUnit textSpacingAdjustment() const { return m_textSpacingAdjustment; }
 

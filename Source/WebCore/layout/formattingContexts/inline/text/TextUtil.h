@@ -77,13 +77,13 @@ public:
 
     using FallbackFontList = SingleThreadWeakHashSet<const Font>;
     enum class IncludeHyphen : bool { No, Yes };
-    static FallbackFontList fallbackFontsForText(StringView, const Style::ComputedStyle&, IncludeHyphen);
+    static FallbackFontList fallbackFontsForText(StringView, const Style::ComputedStyle&, TextDirection, IncludeHyphen);
 
     struct EnclosingAscentDescent {
         InlineLayoutUnit ascent { 0.f };
         InlineLayoutUnit descent { 0.f };
     };
-    static EnclosingAscentDescent enclosingGlyphBoundsForText(StringView, const Style::ComputedStyle&, TextAnalysis);
+    static EnclosingAscentDescent enclosingGlyphBoundsForText(StringView, const Style::ComputedStyle&, TextDirection);
 
     struct WordBreakLeft {
         size_t length { 0 };

@@ -43,9 +43,9 @@
 
 namespace WebCore {
 
-ShapedText ComplexTextBuilder::build(const FontCascade& fontCascade, const TextRun& run, WritingDirection writingDirection, ForTextEmphasis forTextEmphasis, GlyphOverflow* glyphOverflow)
+ShapedText ComplexTextBuilder::build(const FontCascade& fontCascade, const TextRun& run, TextShaping::Direction shapingDirection, ForTextEmphasis forTextEmphasis, GlyphOverflow* glyphOverflow)
 {
-    return buildFromGlyphRuns(fontCascade, run, shape(fontCascade, run, writingDirection).span(), forTextEmphasis, glyphOverflow);
+    return buildFromGlyphRuns(fontCascade, run, shape(fontCascade, run, shapingDirection).span(), forTextEmphasis, glyphOverflow);
 }
 
 // Uses the primary font's missing glyph, like the simple path, for runs with no font or a last-resort font.
@@ -94,7 +94,7 @@ static RefPtr<const Font> fontInFallbackList(const FontCascade& fontCascade, cha
     }
 }
 
-ShapedGlyphRuns ComplexTextBuilder::shape(const FontCascade& fontCascade, const TextRun& run, WritingDirection writingDirection)
+ShapedGlyphRuns ComplexTextBuilder::shape(const FontCascade& fontCascade, const TextRun& run, TextShaping::Direction shapingDirection)
 {
     if (!run.length() || !fontCascade.size())
         return { };
@@ -102,7 +102,7 @@ ShapedGlyphRuns ComplexTextBuilder::shape(const FontCascade& fontCascade, const 
     TextShaper shaper { fontCascade.platformFontDescription(), {
         .direction = run.direction(),
         .directionalOverride = run.directionalOverride(),
-        .mayUseNaturalWritingDirection = writingDirection == WritingDirection::Natural,
+        .mayUseNaturalWritingDirection = shapingDirection == TextShaping::Direction::Natural,
         .enableKerning = fontCascade.enableKerning(),
     } };
 

@@ -30,7 +30,6 @@
 namespace WebCore {
 
 enum class FontCascadeCustomFontNotReadyAction : bool { DoNotPaintIfFontNotReady, UseFallbackIfFontNotReady };
-enum class FontCascadeCodePath : uint8_t { Simple, Complex, SimpleWithGlyphOverflow };
 
 enum class DirectionalOverride : bool { No, Yes };
 

@@ -25,7 +25,6 @@
 #include "FontCascade.h"
 
 #include "CSSFontSelector.h"
-#include "ComplexTextBuilder.h"
 #include "ControlCharacterDisplay.h"
 #include "FloatRect.h"
 #include "FontCache.h"
@@ -35,9 +34,8 @@
 #include "GlyphBuffer.h"
 #include "GraphicsContext.h"
 #include "LayoutRect.h"
-#include "SimpleTextBuilder.h"
-#include "SurrogatePairAwareTextIterator.h"
 #include "TextRun.h"
+#include "TextShaping.h"
 #include <unicode/uchar.h>
 #include <wtf/MainThread.h>
 #include <wtf/MathExtras.h>
@@ -63,7 +61,6 @@ TextShapingContext::TextShapingContext(const FontCascade& fontCascade)
 {
 }
 
-Markable<FontCascade::CodePath> FontCascade::s_forcedCodePath = std::nullopt;
 
 static std::atomic<unsigned> lastFontCascadeGeneration { 0 };
 
@@ -238,7 +235,7 @@ float FontCascade::width(StringView text, const TextRun::Parameters& parameters,
 {
     if (!analysis.canUseSimplifiedMeasuring()) {
         TextRun run { text, parameters };
-        return cachedWidth(minimumCodePathForCharacters(run, analysis), run, glyphOverflow);
+        return cachedWidth(run, analysis, glyphOverflow);
     }
 
     // FIXME: Compute the glyph overflow.
@@ -251,7 +248,7 @@ float FontCascade::width(StringView text, const TextRun::Parameters& parameters,
 
 float FontCascade::width(const TextRun& run, GlyphOverflow* glyphOverflow) const
 {
-    return cachedWidth(minimumCodePathForCharacters(run), run, glyphOverflow);
+    return cachedWidth(run, { }, glyphOverflow);
 }
 
 bool FontCascade::widthsDependOnlyOnTextAndFonts(TextAnalysis analysis) const
@@ -259,14 +256,15 @@ bool FontCascade::widthsDependOnlyOnTextAndFonts(TextAnalysis analysis) const
     return !letterSpacing() && !wordSpacing() && !analysis.mayUseFallbackFonts();
 }
 
-float FontCascade::cachedWidth(CodePath minimumCodePath, const TextRun& run, GlyphOverflow* glyphOverflow) const
+float FontCascade::cachedWidth(const TextRun& run, TextAnalysis analysis, GlyphOverflow* glyphOverflow) const
 {
     if (!run.length())
         return 0;
 
-    if (minimumCodePath != CodePath::Complex) {
-        // The simple path can optimize the case where glyph overflow is not observable.
-        if (minimumCodePath != CodePath::SimpleWithGlyphOverflow && (glyphOverflow && !glyphOverflow->computeBounds))
+    if (glyphOverflow && !glyphOverflow->computeBounds) {
+        if (analysis.mayHaveGlyphOverflow())
+            analysis = TextAnalysis::analyzeExcludingFontSpecificChecks(run.text());
+        if (!analysis.mayHaveGlyphOverflow())
             glyphOverflow = nullptr;
     }
 
@@ -282,7 +280,7 @@ float FontCascade::cachedWidth(CodePath minimumCodePath, const TextRun& run, Gly
         }
     }
 
-    float result = width(codePathForPrimaryFont(minimumCodePath), run, glyphOverflow);
+    float result = TextShaping::shape(*this, run, analysis, TextShaping::Direction::Natural, ForTextEmphasis::No, glyphOverflow).totalWidth();
 
     if (cacheEntry) {
         cacheEntry->width = result;
@@ -292,18 +290,11 @@ float FontCascade::cachedWidth(CodePath minimumCodePath, const TextRun& run, Gly
     return result;
 }
 
-float FontCascade::width(CodePath codePathToUse, const TextRun& run, GlyphOverflow* glyphOverflow) const
-{
-    if (codePathToUse == CodePath::Complex)
-        return ComplexTextBuilder::build(*this, run, ComplexTextBuilder::WritingDirection::Natural, ForTextEmphasis::No, glyphOverflow).width;
-    return SimpleTextBuilder::build(*this, run, ForTextEmphasis::No, glyphOverflow).totalWidth();
-}
-
 float FontCascade::widthForTextUsingSimplifiedMeasuring(StringView text, TextDirection textDirection, DirectionalOverride directionalOverride) const
 {
     if (text.isEmpty())
         return 0;
-    ASSERT(minimumCodePathForCharacters(TextRun(text)) != CodePath::Complex);
+    ASSERT(!TextAnalysis::analyzeExcludingFontSpecificChecks(text).mayHaveMultiCodePointClusters());
     CheckedPtr cacheEntry = fonts()->glyphGeometryCache().add(text, GlyphGeometryCacheEntry { }, textDirection, directionalOverride);
     if (cacheEntry && cacheEntry->width)
         return *cacheEntry->width;
@@ -319,9 +310,9 @@ NEVER_INLINE float FontCascade::widthForSimpleTextSlow(StringView text, TextDire
             .direction = textDirection,
             .directionalOverride = directionalOverride == DirectionalOverride::Yes,
         } };
-        result = width(CodePath::Complex, run);
+        result = TextShaping::shape(*this, run, { }, TextShaping::Direction::Natural, ForTextEmphasis::No).totalWidth();
     } else {
-        // Like SimpleTextBuilder, the simple path shapes by direction alone.
+        // The glyphs are shaped by direction alone.
         GlyphBuffer glyphBuffer;
         Ref font = primaryFont();
 
@@ -429,35 +420,12 @@ RefPtr<const Font> FontCascade::fontForCombiningCharacterSequence(StringView str
     return protect(m_fonts)->fontForCombiningCharacterSequence(stringView, m_fontDescription, protect(fontSelector()), matchedPrecomposedCharacter);
 }
 
-std::optional<char32_t> FontCascade::capitalForSynthesizedSmallCaps(char32_t character) const
-{
-    return protect(m_fonts)->capitalForSynthesizedSmallCaps(character, m_fontDescription, protect(fontSelector()));
-}
-
 TextAnalysis FontCascade::analyze(StringView text) const
 {
-    auto analysis = analyzeExcludingFontSpecificChecks(text);
-    if (analysis.hasOnlySimpleCharacters() && canUseSimplifiedTextMeasuring(text))
+    auto analysis = TextAnalysis::analyzeExcludingFontSpecificChecks(text);
+    if (!analysis.mayHaveMultiCodePointClusters() && canUseSimplifiedTextMeasuring(text))
         analysis.m_facts.add(TextAnalysis::Fact::CanUseSimplifiedMeasuring);
     return analysis;
-}
-
-TextAnalysis FontCascade::analyzeExcludingFontSpecificChecks(StringView text)
-{
-    EnumSet<TextAnalysis::Fact> facts;
-    switch (text.is8Bit() ? CodePath::Simple : characterRangeCodePath(text.span16())) {
-    case CodePath::Simple:
-        facts.add(TextAnalysis::Fact::HasOnlySimpleCharacters);
-        break;
-    case CodePath::SimpleWithGlyphOverflow:
-        facts.add(TextAnalysis::Fact::CanMeasureVerticalBoundsByCharacter);
-        break;
-    case CodePath::Complex:
-        break;
-    }
-    if (!text.contains(tabCharacter))
-        facts.add(TextAnalysis::Fact::HasNoTabs);
-    return TextAnalysis { facts };
 }
 
 bool FontCascade::canUseSimplifiedTextMeasuring(StringView text) const
@@ -470,9 +438,6 @@ bool FontCascade::canUseSimplifiedTextMeasuring(StringView text) const
     if (fontVariantCaps == Style::FontVariantCaps::Small || fontVariantCaps == Style::FontVariantCaps::AllSmall || fontVariantCaps == Style::FontVariantCaps::Petite || fontVariantCaps == Style::FontVariantCaps::AllPetite)
         return false;
 #endif
-
-    if (s_forcedCodePath && *s_forcedCodePath != CodePath::Simple)
-        return false;
 
     Ref primaryFont = this->primaryFont();
     auto canUseSimplifiedMeasuring = [&](auto characters) {
@@ -607,7 +572,7 @@ void FontCascade::adjustSelectionRectForText(const TextRun& run, TextAnalysis an
 {
     unsigned destination = to.value_or(run.length());
 
-    if (analysis.canUseSimplifiedMeasuring() && canTakeFixedPitchFastContentMeasuring() && minimumCodePathForCharacters(run, analysis) != CodePath::Complex)
+    if (analysis.canUseSimplifiedMeasuring() && canTakeFixedPitchFastContentMeasuring())
         return adjustSelectionRectForSimpleTextWithFixedPitch(run, selectionRect, from, destination);
 
     auto shapedText = layoutText(run, 0, run.length());
@@ -630,281 +595,6 @@ bool FontCascade::primaryFontCanApplyTransforms() const
         .synthesizesSmallCaps = fontDescription().variantCaps() != Style::FontVariantCaps::Normal,
         .emojiPresentation = fontDescription().variantEmoji() == Style::FontVariantEmoji::Emoji,
     });
-}
-
-void FontCascade::setForcedCodePath(Markable<CodePath> p)
-{
-    s_forcedCodePath = p;
-}
-
-FontCascade::CodePath FontCascade::codePathForShaping(const TextRun& run) const
-{
-    if (s_forcedCodePath)
-        return *s_forcedCodePath;
-
-    return codePathForPrimaryFont(minimumCodePathForCharacters(run));
-}
-
-FontCascade::CodePath FontCascade::codePathForPrimaryFont(CodePath minimumCodePath) const
-{
-    if (s_forcedCodePath || minimumCodePath == CodePath::Complex || primaryFontCanApplyTransforms())
-        return minimumCodePath;
-    return CodePath::Complex;
-}
-
-FontCascade::CodePath FontCascade::minimumCodePathForCharacters(const TextRun& run, TextAnalysis analysis) const
-{
-    if (s_forcedCodePath)
-        return *s_forcedCodePath;
-
-    // FIXME: https://bugs.webkit.org/show_bug.cgi?id=150791: @font-face features should also cause this to be complex.
-
-    if (run.is8Bit() || analysis.hasOnlySimpleCharacters())
-        return CodePath::Simple;
-
-    // Start from 0 since drawing and highlighting also measure the characters before run->from.
-    return characterRangeCodePath(run.span16());
-}
-
-FontCascade::CodePath FontCascade::characterRangeCodePath(std::span<const char16_t> span)
-{
-    // FIXME: Should use a UnicodeSet in ports where ICU is used. Note that we 
-    // can't simply use UnicodeCharacter Property/class because some characters
-    // are not 'combining', but still need to go to the complex path.
-    // Alternatively, we may as well consider binary search over a sorted
-    // list of ranges.
-    CodePath result = CodePath::Simple;
-    bool previousCharacterIsEmojiGroupCandidate = false;
-    size_t size = span.size();
-    for (size_t i = 0; i < size; ++i) {
-        auto c = span[i];
-        if (c == zeroWidthJoiner && previousCharacterIsEmojiGroupCandidate)
-            return CodePath::Complex;
-        
-        previousCharacterIsEmojiGroupCandidate = false;
-        if (c < 0x2E5) // U+02E5 through U+02E9 (Modifier Letters : Tone letters)  
-            continue;
-        if (c <= 0x2E9) 
-            return CodePath::Complex;
-
-        if (c < 0x300) // U+0300 through U+036F Combining diacritical marks
-            continue;
-        if (c <= 0x36F)
-            return CodePath::Complex;
-
-        if (c < 0x0591 || c == 0x05BE) // U+0591 through U+05CF excluding U+05BE Hebrew combining marks, Hebrew punctuation Paseq, Sof Pasuq and Nun Hafukha
-            continue;
-        if (c <= 0x05CF)
-            return CodePath::Complex;
-
-        // U+0600 through U+109F Arabic, Syriac, Thaana, NKo, Samaritan, Mandaic,
-        // Devanagari, Bengali, Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, 
-        // Malayalam, Sinhala, Thai, Lao, Tibetan, Myanmar
-        if (c < 0x0600) 
-            continue;
-        if (c <= 0x109F)
-            return CodePath::Complex;
-
-        // U+1100 through U+11FF Hangul Jamo (only Ancient Korean should be left here if you precompose;
-        // Modern Korean will be precomposed as a result of step A)
-        if (c < 0x1100)
-            continue;
-        if (c <= 0x11FF)
-            return CodePath::Complex;
-
-        if (c < 0x135D) // U+135D through U+135F Ethiopic combining marks
-            continue;
-        if (c <= 0x135F)
-            return CodePath::Complex;
-
-        if (c < 0x1700) // U+1780 through U+18AF Tagalog, Hanunoo, Buhid, Taghanwa,Khmer, Mongolian
-            continue;
-        if (c <= 0x18AF)
-            return CodePath::Complex;
-
-        if (c < 0x1900) // U+1900 through U+194F Limbu (Unicode 4.0)
-            continue;
-        if (c <= 0x194F)
-            return CodePath::Complex;
-
-        if (c < 0x1980) // U+1980 through U+19DF New Tai Lue
-            continue;
-        if (c <= 0x19DF)
-            return CodePath::Complex;
-
-        if (c < 0x1A00) // U+1A00 through U+1CFF Buginese, Tai Tham, Balinese, Batak, Lepcha, Vedic
-            continue;
-        if (c <= 0x1CFF)
-            return CodePath::Complex;
-
-        if (c < 0x1DC0) // U+1DC0 through U+1DFF Comining diacritical mark supplement
-            continue;
-        if (c <= 0x1DFF)
-            return CodePath::Complex;
-
-        // U+1E00 through U+2000 characters with diacritics and stacked diacritics
-        if (c <= 0x2000) {
-            result = CodePath::SimpleWithGlyphOverflow;
-            continue;
-        }
-
-        if (c < 0x20D0) // U+20D0 through U+20FF Combining marks for symbols
-            continue;
-        if (c <= 0x20FF)
-            return CodePath::Complex;
-
-        if (c < 0x26F9)
-            continue;
-        if (c < 0x26FA)
-            return CodePath::Complex;
-
-        if (c < 0x2CEF) // U+2CEF through U+2CF1 Combining marks for Coptic
-            continue;
-        if (c <= 0x2CF1)
-            return CodePath::Complex;
-
-        if (c < 0x302A) // U+302A through U+302F Ideographic and Hangul Tone marks
-            continue;
-        if (c <= 0x302F)
-            return CodePath::Complex;
-
-        if (c < 0x3099)
-            continue;
-        if (c < 0x309D)
-            return CodePath::Complex; // KATAKANA-HIRAGANA (SEMI-)VOICED SOUND MARKS require character composition
-
-        if (c < 0xA67C) // U+A67C through U+A67D Combining marks for old Cyrillic
-            continue;
-        if (c <= 0xA67D)
-            return CodePath::Complex;
-
-        if (c < 0xA6F0) // U+A6F0 through U+A6F1 Combining mark for Bamum
-            continue;
-        if (c <= 0xA6F1)
-            return CodePath::Complex;
-
-        // U+A800 through U+ABFF Nagri, Phags-pa, Saurashtra, Devanagari Extended,
-        // Hangul Jamo Ext. A, Javanese, Myanmar Extended A, Tai Viet, Meetei Mayek,
-        if (c < 0xA800) 
-            continue;
-        if (c <= 0xABFF)
-            return CodePath::Complex;
-
-        if (c < 0xD7B0) // U+D7B0 through U+D7FF Hangul Jamo Ext. B
-            continue;
-        if (c <= 0xD7FF)
-            return CodePath::Complex;
-
-        if (c <= 0xDBFF) {
-            // High surrogate
-
-            if (i + 1 == size)
-                continue;
-
-            char16_t next = span[++i];
-            if (!U16_IS_TRAIL(next))
-                continue;
-
-            char32_t supplementaryCharacter = U16_GET_SUPPLEMENTARY(c, next);
-
-            if (supplementaryCharacter < 0x10A00)
-                continue;
-            if (supplementaryCharacter < 0x10A60) // Kharoshthi
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11000)
-                continue;
-            if (supplementaryCharacter < 0x11080) // Brahmi
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x110D0) // Kaithi
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11100)
-                continue;
-            if (supplementaryCharacter < 0x11150) // Chakma
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11180) // Mahajani
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x111E0) // Sharada
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11200)
-                continue;
-            if (supplementaryCharacter < 0x11250) // Khojki
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x112B0)
-                continue;
-            if (supplementaryCharacter < 0x11300) // Khudawadi
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11380) // Grantha
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11400)
-                continue;
-            if (supplementaryCharacter < 0x11480) // Newa
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x114E0) // Tirhuta
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11580)
-                continue;
-            if (supplementaryCharacter < 0x11600) // Siddham
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11660) // Modi
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11680)
-                continue;
-            if (supplementaryCharacter < 0x116D0) // Takri
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11700)
-                continue;
-            if (supplementaryCharacter < 0x11C00) // Ahom, Dogra, Dives Akuru, Nandinagari, Zanabazar Square, Soyombo, Warang Citi, Pau Cin Hau
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11C70) // Bhaiksuki
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x11CC0) // Marchen
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x16B00)
-                continue;
-            if (supplementaryCharacter < 0x16B90) // Pahawh Hmong
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x1E900)
-                continue;
-            if (supplementaryCharacter < 0x1E960) // Adlam
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0x1F1E6) // U+1F1E6 through U+1F1FF Regional Indicator Symbols
-                continue;
-            if (supplementaryCharacter <= 0x1F1FF)
-                return CodePath::Complex;
-
-            if (isEmojiFitzpatrickModifier(supplementaryCharacter))
-                return CodePath::Complex;
-            if (isEmojiGroupCandidate(supplementaryCharacter)) {
-                previousCharacterIsEmojiGroupCandidate = true;
-                continue;
-            }
-
-            if (supplementaryCharacter < 0xE0000)
-                continue;
-            if (supplementaryCharacter < 0xE0080) // Tags
-                return CodePath::Complex;
-            if (supplementaryCharacter < 0xE0100) // U+E0100 through U+E01EF Unicode variation selectors.
-                continue;
-            if (supplementaryCharacter <= 0xE01EF)
-                return CodePath::Complex;
-
-            // FIXME: Check for Brahmi (U+11000 block), Kaithi (U+11080 block) and other complex scripts
-            // in plane 1 or higher.
-
-            continue;
-        }
-
-        if (c < 0xFE00) // U+FE00 through U+FE0F Unicode variation selectors
-            continue;
-        if (c <= 0xFE0F)
-            return CodePath::Complex;
-
-        if (c < 0xFE20) // U+FE20 through U+FE2F Combining half marks
-            continue;
-        if (c <= 0xFE2F)
-            return CodePath::Complex;
-    }
-    return result;
 }
 
 // https://www.w3.org/TR/css-text-decor-3/#text-emphasis-style-property
@@ -1004,36 +694,12 @@ float FontCascade::emphasisMarkHeight(const AtomString& mark) const
 
 ShapedText FontCascade::layoutTextWithoutCache(const TextRun& run, ForTextEmphasis forTextEmphasis) const
 {
-    if (codePathForShaping(run) == CodePath::Complex)
-        return ComplexTextBuilder::build(*this, run, ComplexTextBuilder::WritingDirection::Run, forTextEmphasis);
-    return SimpleTextBuilder::build(*this, run, forTextEmphasis);
+    return TextShaping::shape(*this, run, { }, TextShaping::Direction::Run, forTextEmphasis);
 }
 
-std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run, TextAnalysis analysis) const
+std::pair<float, float> FontCascade::verticalGlyphBounds(const TextRun& run) const
 {
-    if (!analysis.canMeasureVerticalBoundsByCharacter())
-        return layoutText(run, 0, run.length()).verticalGlyphBounds();
-
-    std::optional<float> top;
-    std::optional<float> bottom;
-    bool isSmallCaps = fontDescription().variantCaps() == Style::FontVariantCaps::Small;
-    Ref primaryFont = this->primaryFont();
-
-    char32_t character = 0;
-    unsigned clusterLength = 0;
-    SurrogatePairAwareTextIterator textIterator { run.span16(), 0, run.length() };
-    while (textIterator.consume(character, clusterLength)) {
-        if (isSmallCaps)
-            character = capitalForSynthesizedSmallCaps(character).value_or(character);
-
-        auto glyphData = glyphDataForCharacter(character, run.rtl());
-        Ref font = glyphData.font ? Ref { *glyphData.font } : primaryFont;
-        auto bounds = font->boundsForGlyph(glyphData.glyph);
-        top = std::min(top.value_or(bounds.y()), bounds.y());
-        bottom = std::max(bottom.value_or(bounds.maxY()), bounds.maxY());
-        textIterator.advance(clusterLength);
-    }
-    return { top.value_or(0), bottom.value_or(0) };
+    return layoutText(run, 0, run.length()).verticalGlyphBounds();
 }
 
 Vector<float> FontCascade::glyphAdvancesByCharacter(const TextRun& run) const

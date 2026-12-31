@@ -137,18 +137,14 @@ public:
     // MARK: Text Analysis
 
     WEBCORE_EXPORT TextAnalysis analyze(StringView) const;
-    WEBCORE_EXPORT static TextAnalysis analyzeExcludingFontSpecificChecks(StringView);
     WEBCORE_EXPORT bool widthsDependOnlyOnTextAndFonts(TextAnalysis) const;
 
     // MARK: Shaping
 
     WEBCORE_EXPORT ShapedText layoutText(const TextRun&, unsigned from, unsigned to, ForTextEmphasis = ForTextEmphasis::No) const;
 
-    using CodePath = FontCascadeCodePath;
-    WEBCORE_EXPORT CodePath codePathForShaping(const TextRun&) const;
-    WEBCORE_EXPORT static CodePath characterRangeCodePath(std::span<const char16_t>);
-    // Useful for debugging the different font rendering code paths.
-    NODELETE WEBCORE_EXPORT static void setForcedCodePath(Markable<CodePath>);
+    // Whether kerning and ligatures can be applied by the primary font itself, without the platform's shaper.
+    bool primaryFontCanApplyTransforms() const;
 
     // MARK: Measurement
 
@@ -164,7 +160,7 @@ public:
     SubrangeWidths subrangeWidths(const TextRun&, unsigned from, unsigned to) const;
 
     Vector<float> glyphAdvancesByCharacter(const TextRun&) const;
-    std::pair<float, float> verticalGlyphBounds(const TextRun&, TextAnalysis) const;
+    std::pair<float, float> verticalGlyphBounds(const TextRun&) const;
 
     inline float widthOfSpaceString(TextAnalysis = { }) const; // Defined in FontCascadeInlines.h
     WEBCORE_EXPORT std::optional<float> zeroWidth() const;
@@ -193,19 +189,12 @@ private:
 
     ShapedText layoutTextWithoutCache(const TextRun&, ForTextEmphasis = ForTextEmphasis::No) const;
     void adjustSelectionRectForSimpleTextWithFixedPitch(const TextRun&, LayoutRect& selectionRect, unsigned from, unsigned to) const;
-    float width(CodePath, const TextRun&, GlyphOverflow* = nullptr) const;
-    float cachedWidth(CodePath minimumCodePath, const TextRun&, GlyphOverflow*) const;
+    float cachedWidth(const TextRun&, TextAnalysis, GlyphOverflow*) const;
     float widthForTextUsingSimplifiedMeasuring(StringView, TextDirection, DirectionalOverride) const;
     float widthForSimpleTextWithFixedPitch(StringView text, bool whitespaceIsCollapsed) const;
     float widthForSimpleTextSlow(StringView text, TextDirection, DirectionalOverride, GlyphGeometryCacheEntry*) const;
-    // The primary font or the range can still require the complex path.
-    CodePath minimumCodePathForCharacters(const TextRun&, TextAnalysis = { }) const;
-    CodePath codePathForPrimaryFont(CodePath minimumCodePath) const;
-    bool primaryFontCanApplyTransforms() const;
     bool canUseSimplifiedTextMeasuring(StringView) const;
     bool canUseSimplifiedTextMeasuring(char32_t, const Font& primaryFont) const;
-
-    std::optional<char32_t> capitalForSynthesizedSmallCaps(char32_t) const;
 
     WEBCORE_EXPORT const Font& primaryFontSlow() const;
     const Font* fontForEmphasisMark(const AtomString&) const;
@@ -240,7 +229,6 @@ private:
         constexpr bool operator==(const Spacing&) const = default;
     };
 
-    static Markable<CodePath> s_forcedCodePath;
     static constexpr unsigned bitsPerCharacterInCanUseSimplifiedTextMeasuringForAutoVariantCache = 2;
 
     mutable FontCascadeDescription m_fontDescription;
