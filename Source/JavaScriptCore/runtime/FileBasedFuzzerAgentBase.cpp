@@ -40,9 +40,9 @@ FileBasedFuzzerAgentBase::FileBasedFuzzerAgentBase(VM&)
 
 RefPtr<StringImpl> FileBasedFuzzerAgentBase::createLookupKey(StringImpl* sourceFilename, OpcodeID opcodeId, int startLocation, int endLocation)
 {
-    return makeString(sourceFilename, '|',
+    return makeStringImpl(sourceFilename, '|',
         opcodeNames[opcodeAliasForLookupKey(opcodeId)],
-        '|', startLocation, '|', endLocation).releaseImpl();
+        '|', startLocation, '|', endLocation);
 }
 
 OpcodeID FileBasedFuzzerAgentBase::opcodeAliasForLookupKey(const OpcodeID& opcodeId)

@@ -220,7 +220,7 @@ void EntryPlan::compileFunctions()
     if (!areWasmToWasmStubsCompiled) {
         if (!generateWasmToWasmStubs()) [[unlikely]] {
             Locker locker { m_lock };
-            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
+            fail(makeStringImpl("Out of executable memory at stub generation"_s));
             return;
         }
     }
@@ -228,7 +228,7 @@ void EntryPlan::compileFunctions()
     if (!areWasmToJSStubsCompiled) {
         if (!generateWasmToJSStubs()) [[unlikely]] {
             Locker locker { m_lock };
-            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
+            fail(makeStringImpl("Out of executable memory at stub generation"_s));
             return;
         }
     }
@@ -258,7 +258,7 @@ void EntryPlan::complete()
 bool EntryPlan::failIfMixedExceptionHandlingProposals()
 {
     if (m_moduleInformation->hasMixedExceptionProposals()) {
-        fail(makeString("Module uses both legacy exceptions and try_table"_s).releaseImpl());
+        fail(makeStringImpl("Module uses both legacy exceptions and try_table"_s));
         return true;
     }
     return false;
@@ -291,14 +291,14 @@ void EntryPlan::generateStubsIfNecessary()
 {
     if (!std::exchange(m_areWasmToWasmStubsCompiled, true)) {
         if (!generateWasmToWasmStubs()) [[unlikely]] {
-            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
+            fail(makeStringImpl("Out of executable memory at stub generation"_s));
             return;
         }
     }
 
     if (!std::exchange(m_areWasmToJSStubsCompiled, true)) {
         if (!generateWasmToJSStubs()) [[unlikely]] {
-            fail(makeString("Out of executable memory at stub generation"_s).releaseImpl());
+            fail(makeStringImpl("Out of executable memory at stub generation"_s));
             return;
         }
     }

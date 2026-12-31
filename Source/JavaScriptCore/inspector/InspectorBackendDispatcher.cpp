@@ -181,7 +181,7 @@ void BackendDispatcher::dispatch(StringView message)
                 return;
             }
 
-            reportProtocolError(MethodNotFound, makeString('\'', domain, "' domain was not found"_s).releaseImpl());
+            reportProtocolError(MethodNotFound, makeStringImpl('\'', domain, "' domain was not found"_s));
             sendPendingErrors();
             return;
         }
@@ -223,7 +223,7 @@ void BackendDispatcher::sendResponse(long requestId, Ref<JSON::Object>&& result,
     Ref<JSON::Object> responseMessage = JSON::Object::create();
     responseMessage->setObject("result"_s, WTF::move(result));
     responseMessage->setInteger("id"_s, requestId);
-    m_frontendRouter->sendResponse(responseMessage->toJSONString().releaseImpl());
+    m_frontendRouter->sendResponse(responseMessage->toJSONStringImpl());
 }
 
 static RefPtr<StringImpl> errorMessageForRequest(std::optional<long> requestId, const Vector<std::tuple<BackendDispatcher::CommonErrorCode, RefPtr<StringImpl>>>& errors)
@@ -272,7 +272,7 @@ static RefPtr<StringImpl> errorMessageForRequest(std::optional<long> requestId, 
         message->setValue("id"_s, JSON::Value::null());
     }
 
-    return message->toJSONString().releaseImpl();
+    return message->toJSONStringImpl();
 }
 
 void BackendDispatcher::sendPendingErrors()
@@ -315,21 +315,21 @@ T BackendDispatcher::getPropertyValue(JSON::Object* params, StringView name, boo
 
     if (!params) {
         if (required)
-            reportProtocolError(BackendDispatcher::InvalidParams, makeString("'params' object must contain required parameter '"_s, name, "' with type '"_s, typeName, "'."_s).releaseImpl());
+            reportProtocolError(BackendDispatcher::InvalidParams, makeStringImpl("'params' object must contain required parameter '"_s, name, "' with type '"_s, typeName, "'."_s));
         return result;
     }
 
     auto findResult = params->find(name);
     if (findResult == params->end()) {
         if (required)
-            reportProtocolError(BackendDispatcher::InvalidParams, makeString("Parameter '"_s, name, "' with type '"_s, typeName, "' was not found."_s).releaseImpl());
+            reportProtocolError(BackendDispatcher::InvalidParams, makeStringImpl("Parameter '"_s, name, "' with type '"_s, typeName, "' was not found."_s));
         return result;
     }
 
     result = converter(protect(findResult->value).get());
 
     if (!result)
-        reportProtocolError(BackendDispatcher::InvalidParams, makeString("Parameter '"_s, name, "' has wrong type. It must be '"_s, typeName, "'."_s).releaseImpl());
+        reportProtocolError(BackendDispatcher::InvalidParams, makeStringImpl("Parameter '"_s, name, "' has wrong type. It must be '"_s, typeName, "'."_s));
 
     return result;
 }

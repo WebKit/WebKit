@@ -468,9 +468,9 @@ void testAllSpecialOps()
 #undef TEST_SPECIAL_OP
 
     TEST_ASSERT(opsTested == TOTAL_SPECIAL_OPS,
-        makeString("Tested all "_s, TOTAL_SPECIAL_OPS, " special ops"_s));
+        makeStringImpl("Tested all "_s, TOTAL_SPECIAL_OPS, " special ops"_s));
     TEST_ASSERT(opsSucceeded == TOTAL_SPECIAL_OPS,
-        makeString("All "_s, TOTAL_SPECIAL_OPS, " special ops completed"_s));
+        makeStringImpl("All "_s, TOTAL_SPECIAL_OPS, " special ops completed"_s));
 
     dataLogLn("  Successfully tested: ", opsSucceeded, " / ", opsTested, " special ops");
     dataLogLn("All special ops coverage testing completed");

@@ -280,7 +280,7 @@ void DomainBackendDispatcher::dispatch(long protocol_requestId, StringImpl* prot
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Domain."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'Domain."_s, protocol_method, "' was not found"_s));
 }
 
 void DomainBackendDispatcher::Command(long protocol_requestId, RefPtr<JSON::Object>&&)
@@ -411,7 +411,7 @@ void DomainFrontendDispatcher::Event()
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Domain.Event"_s);
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 } // namespace Inspector
@@ -819,7 +819,7 @@ using namespace Inspector;
 
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Domain.Event"_s);
-    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    router.sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 @end

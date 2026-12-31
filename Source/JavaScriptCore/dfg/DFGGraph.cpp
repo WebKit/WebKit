@@ -2363,7 +2363,7 @@ void Graph::appendIonGraphPass(ASCIILiteral passName)
         return;
 
     auto pass = JSON::Object::create();
-    pass->setString("name"_s, makeString("DFG: "_s, passName).releaseImpl());
+    pass->setString("name"_s, makeStringImpl("DFG: "_s, passName));
     {
         auto ionGraph = JSON::Object::create();
         auto ionBlocks = JSON::Array::create();

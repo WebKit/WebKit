@@ -299,7 +299,7 @@ std::expected<typename Parser<LexerType>::ParseInnerResult, RefPtr<StringImpl>> 
                 return IterationStatus::Continue;
             if (scope->lexicalVariables().contains(impl))
                 return IterationStatus::Continue;
-            errorMessage = makeString("Cannot reference undeclared private names: \""_s, StringView(impl), '"').releaseImpl();
+            errorMessage = makeStringImpl("Cannot reference undeclared private names: \""_s, StringView(impl), '"');
             return IterationStatus::Done;
         });
         if (errorMessage)

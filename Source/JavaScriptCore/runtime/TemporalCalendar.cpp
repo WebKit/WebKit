@@ -57,7 +57,7 @@ std::optional<CalendarID> isBuiltinCalendar(StringView string)
 
 void throwInvalidCalendarIdentifier(JSGlobalObject* globalObject, ThrowScope& scope, StringView identifier)
 {
-    throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, identifier), "' is not a valid calendar identifier"_s).impl());
+    throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(100, identifier), "' is not a valid calendar identifier"_s));
 }
 
 // CanonicalizeCalendar ( id )
@@ -378,7 +378,7 @@ ZonedDateTimeFields readZonedDateTimeFieldsFromObject(JSGlobalObject* globalObje
             RETURN_IF_EXCEPTION(scope, result);
             auto parsed = ISO8601::parseUTCOffset(offsetStr);
             if (!parsed) [[unlikely]] {
-                throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, offsetStr), "' is not a valid UTC offset string"_s).impl());
+                throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(100, offsetStr), "' is not a valid UTC offset string"_s));
                 return result;
             }
             result.offsetNs = *parsed;

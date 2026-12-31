@@ -5403,8 +5403,8 @@ RefPtr<StringImpl> JSBigInt::toStringGeneric(VM& vm, JSGlobalObject* nullOrGloba
 
     if (length == 1 && radix == 10) {
         if (sign)
-            return makeString('-', x->digit(0)).releaseImpl();
-        return makeString(x->digit(0)).releaseImpl();
+            return makeStringImpl('-', x->digit(0));
+        return makeStringImpl(x->digit(0));
     }
 
     uint8_t maxBitsPerChar = maxBitsPerCharTable[radix];

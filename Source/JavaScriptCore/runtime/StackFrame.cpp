@@ -173,8 +173,8 @@ RefPtr<StringImpl> StackFrame::sourceURL(VM& vm, AllowURLOverride allowOverride)
         [](const WasmFrameData& wasmFrame) -> RefPtr<StringImpl> {
             RefPtr moduleName = wasmFrame.functionIndexOrName.moduleName();
             if (isEmpty(moduleName))
-                return makeString("wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
-            return makeString(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
+                return makeStringImpl("wasm-function["_s, wasmFrame.functionIndex, ']');
+            return makeStringImpl(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']');
         }
     );
 }
@@ -197,8 +197,8 @@ RefPtr<StringImpl> StackFrame::sourceURLStripped(VM& vm) const
         [](const WasmFrameData& wasmFrame) -> RefPtr<StringImpl> {
             RefPtr moduleName = wasmFrame.functionIndexOrName.moduleName();
             if (isEmpty(moduleName))
-                return makeString("wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
-            return makeString(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']').releaseImpl();
+                return makeStringImpl("wasm-function["_s, wasmFrame.functionIndex, ']');
+            return makeStringImpl(moduleName, ":wasm-function["_s, wasmFrame.functionIndex, ']');
         }
     );
 }
@@ -231,7 +231,7 @@ RefPtr<StringImpl> StackFrame::functionName(VM& vm) const
                 return StringImpl::emptySingleton();
 
             if (jsFrame.m_isAsyncFrame)
-                return makeString("async "_s, name).releaseImpl();
+                return makeStringImpl("async "_s, name);
 
             return name;
         },

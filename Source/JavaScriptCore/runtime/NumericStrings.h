@@ -82,7 +82,7 @@ public:
         if (d == entry.key && entry.value)
             return entry.value;
         entry.key = d;
-        entry.value = String::number(d).releaseImpl();
+        entry.value = StringImpl::fromNumber(d);
         entry.jsString = nullptr;
         return entry.value;
     }
@@ -95,7 +95,7 @@ public:
         if (i == entry.key && entry.value)
             return entry.value;
         entry.key = i;
-        entry.value = String::number(i).releaseImpl();
+        entry.value = StringImpl::fromNumber(i);
         entry.jsString = nullptr;
         return entry.value;
     }
@@ -108,7 +108,7 @@ public:
         if (i == entry.key && entry.value)
             return entry.value;
         entry.key = i;
-        entry.value = String::number(i).releaseImpl();
+        entry.value = StringImpl::fromNumber(i);
         return entry.value;
     }
 
@@ -161,7 +161,7 @@ private:
     {
         ASSERT(i < cacheSize);
         if (!m_smallIntCache[i].value)
-            m_smallIntCache[i].value = String::number(i).releaseImpl();
+            m_smallIntCache[i].value = StringImpl::fromNumber(i);
         return m_smallIntCache[i];
     }
 

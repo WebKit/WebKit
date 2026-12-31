@@ -122,7 +122,7 @@ DEFINE_VISIT_CHILDREN(Symbol);
 
 std::expected<RefPtr<StringImpl>, ErrorTypeWithExtension> Symbol::tryGetDescriptiveString() const
 {
-    RefPtr description = tryMakeString("Symbol("_s, StringView(m_privateName.uid()), ')').releaseImpl();
+    RefPtr description = tryMakeStringImpl("Symbol("_s, StringView(m_privateName.uid()), ')');
     if (!description)
         return makeUnexpected(ErrorTypeWithExtension::OutOfMemoryError);
     return description;

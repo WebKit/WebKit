@@ -233,7 +233,7 @@ public:
     [[nodiscard]] NEVER_INLINE UnexpectedResult fail(Args... args) const
     {
         using namespace FailureHelper; // See ADL comment in WasmParser.h.
-        return UnexpectedResult(makeString("WebAssembly.Module failed compiling: "_s, makeString(args)...).releaseImpl());
+        return UnexpectedResult(makeStringImpl("WebAssembly.Module failed compiling: "_s, makeString(args)...));
     }
 #define WASM_COMPILE_FAIL_IF(condition, ...) do { \
         if (condition) [[unlikely]]                  \
@@ -3055,7 +3055,7 @@ std::expected<void, RefPtr<StringImpl>> parseAndInitializeIPIntCallee(IPIntCalle
     FunctionParser<IPIntGenerator> parser(generator, function.data, signature.get(), info);
     auto parseResult = parser.parse();
     if (!parseResult) [[unlikely]] {
-        RefPtr<StringImpl> message = makeString(parseResult.error(), ", in function at index "_s, functionIndex.rawIndex()).releaseImpl();
+        RefPtr<StringImpl> message = makeStringImpl(parseResult.error(), ", in function at index "_s, functionIndex.rawIndex());
         if (parser.hasAllocatorFailure())
             return makeUnexpected(WTF::move(message));
         return makeUnexpected(callee.recordParseFailure(WTF::move(message)));
@@ -3064,7 +3064,7 @@ std::expected<void, RefPtr<StringImpl>> parseAndInitializeIPIntCallee(IPIntCalle
     auto& metadata = generator.finalize();
 
     if (metadata.usesSIMD() && !Options::useBBQJIT() && !Options::useWasmIPIntSIMD())
-        return makeUnexpected(callee.recordParseFailure(makeString("JIT is disabled, but the entrypoint for "_s, functionIndex.rawIndex(), " requires JIT"_s).releaseImpl()));
+        return makeUnexpected(callee.recordParseFailure(makeStringImpl("JIT is disabled, but the entrypoint for "_s, functionIndex.rawIndex(), " requires JIT"_s)));
 
     bool usesLegacy = metadata.usesLegacyExceptions();
     bool usesModern = metadata.usesModernExceptions();
@@ -3074,7 +3074,7 @@ std::expected<void, RefPtr<StringImpl>> parseAndInitializeIPIntCallee(IPIntCalle
         break;
     case ExceptionProposalMode::LazyCall:
         if (!info.claimExceptionProposal(usesLegacy, usesModern)) [[unlikely]]
-            return makeUnexpected(callee.recordParseFailure(makeString("Module uses both legacy exceptions and try_table, in function at index "_s, functionIndex.rawIndex()).releaseImpl()));
+            return makeUnexpected(callee.recordParseFailure(makeStringImpl("Module uses both legacy exceptions and try_table, in function at index "_s, functionIndex.rawIndex())));
         break;
     case ExceptionProposalMode::SpeculativeInlining:
         if (!info.allowsSpeculativeExceptionProposal(usesLegacy, usesModern))

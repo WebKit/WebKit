@@ -112,7 +112,7 @@ void JSGlobalObjectConsoleClient::profile(JSC::JSGlobalObject*, StringImpl* titl
         for (auto& existingTitle : m_profiles) {
             if (equal(existingTitle, title)) {
                 // FIXME: Send an enum to the frontend for localization?
-                RefPtr<StringImpl> warning = isEmpty(title) ? "Unnamed Profile already exists"_si : makeString("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title), "\" already exists"_s).releaseImpl();
+                RefPtr<StringImpl> warning = isEmpty(title) ? "Unnamed Profile already exists"_si : makeStringImpl("Profile \""_s, ScriptArguments::truncateStringForConsoleMessage(title), "\" already exists"_s);
                 m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Profile, MessageLevel::Warning, WTF::move(warning)));
                 return;
             }
@@ -140,7 +140,7 @@ void JSGlobalObjectConsoleClient::profileEnd(JSC::JSGlobalObject*, StringImpl* t
     }
 
     // FIXME: Send an enum to the frontend for localization?
-    RefPtr<StringImpl> warning = isEmpty(title) ? "No profiles exist"_si : makeString("Profile \""_s, title, "\" does not exist"_s).releaseImpl();
+    RefPtr<StringImpl> warning = isEmpty(title) ? "No profiles exist"_si : makeStringImpl("Profile \""_s, title, "\" does not exist"_s);
     m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::ProfileEnd, MessageLevel::Warning, WTF::move(warning)));
 }
 
@@ -238,8 +238,8 @@ void JSGlobalObjectConsoleClient::screenshot(JSGlobalObject*, Ref<ScriptArgument
 
 void JSGlobalObjectConsoleClient::warnUnimplemented(ASCIILiteral method)
 {
-    auto message = makeString(method, " is currently ignored in JavaScript context inspection."_s);
-    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Log, MessageLevel::Warning, message.releaseImpl()));
+    RefPtr message = makeStringImpl(method, " is currently ignored in JavaScript context inspection."_s);
+    m_consoleAgent->addMessageToConsole(makeUnique<ConsoleMessage>(MessageSource::ConsoleAPI, MessageType::Log, MessageLevel::Warning, WTF::move(message)));
 }
 
 } // namespace Inspector

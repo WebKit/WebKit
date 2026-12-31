@@ -63,7 +63,7 @@ public:
         constexpr size_t maxMessageLength = 10000;
         if (length(message) <= maxMessageLength)
             return message;
-        return makeString(StringView(message).left(maxMessageLength), "..."_s).releaseImpl();
+        return makeStringImpl(StringView(message).left(maxMessageLength), "..."_s);
     }
 
 private:

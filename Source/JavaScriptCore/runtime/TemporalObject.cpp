@@ -168,8 +168,8 @@ NODELETE static StringView singularUnit(StringView unit)
 RefPtr<StringImpl> ellipsizeAt(unsigned maxLength, StringView string)
 {
     if (string.length() <= maxLength)
-        return string.toString().releaseImpl();
-    return makeString(string.left(maxLength - 1), horizontalEllipsis).releaseImpl();
+        return string.toStringImpl();
+    return makeStringImpl(string.left(maxLength - 1), horizontalEllipsis);
 }
 
 PropertyName temporalUnitPluralPropertyName(TemporalUnit unit)
@@ -242,7 +242,7 @@ Variant<TemporalAuto, std::optional<TemporalUnit>> temporalUnitValued(JSGlobalOb
     if (!unit) {
         if (defaultValue == TemporalUnitDefault::Required) [[unlikely]] {
             StringView keyName { key.publicName() };
-            throwRangeError(globalObject, scope, makeString('\'', keyName, "' option is required"_s).impl());
+            throwRangeError(globalObject, scope, makeStringImpl('\'', keyName, "' option is required"_s));
             return std::nullopt;
         }
         return std::nullopt;
@@ -279,7 +279,7 @@ void validateTemporalUnitValue(JSGlobalObject* globalObject, Variant<TemporalAut
     // Step 3: Let category be the "Category" column for value in the units table.
     //         If there is no such row (e.g. ~auto~), throw a RangeError exception.
     if (std::holds_alternative<TemporalAuto>(unit)) [[unlikely]] {
-        throwRangeError(globalObject, scope, makeString(valueName, " cannot be \"auto\""_s).impl());
+        throwRangeError(globalObject, scope, makeStringImpl(valueName, " cannot be \"auto\""_s));
         return;
     }
     TemporalUnit actualUnit = std::get<std::optional<TemporalUnit>>(unit).value();
@@ -290,7 +290,7 @@ void validateTemporalUnitValue(JSGlobalObject* globalObject, Variant<TemporalAut
     if (actualUnit > TemporalUnit::Day && ((unitGroup == UnitGroup::Time) || (unitGroup == UnitGroup::DateTime)))
         return;
     // Step 6: Throw a RangeError exception.
-    throwRangeError(globalObject, scope, makeString(valueName, " is a disallowed unit"_s).impl());
+    throwRangeError(globalObject, scope, makeStringImpl(valueName, " is a disallowed unit"_s));
 }
 
 void validateTemporalRoundingIncrement(JSGlobalObject* globalObject, double increment, std::optional<double> dividend, Inclusivity isInclusive)
@@ -412,7 +412,7 @@ std::optional<unsigned> temporalFractionalSecondDigits(JSGlobalObject* globalObj
     if (value.isNumber()) {
         double doubleValue = std::floor(value.asNumber());
         if (!(doubleValue >= 0 && doubleValue <= 9)) [[unlikely]] {
-            throwRangeError(globalObject, scope, makeString("fractionalSecondDigits must be 'auto' or 0 through 9, not "_s, doubleValue).impl());
+            throwRangeError(globalObject, scope, makeStringImpl("fractionalSecondDigits must be 'auto' or 0 through 9, not "_s, doubleValue));
             return std::nullopt;
         }
 
@@ -423,7 +423,7 @@ std::optional<unsigned> temporalFractionalSecondDigits(JSGlobalObject* globalObj
     RETURN_IF_EXCEPTION(scope, std::nullopt);
 
     if (stringValue != "auto"_s) [[unlikely]]
-        throwRangeError(globalObject, scope, makeString("fractionalSecondDigits must be 'auto' or 0 through 9, not "_s, ellipsizeAt(100, stringValue)).impl());
+        throwRangeError(globalObject, scope, makeStringImpl("fractionalSecondDigits must be 'auto' or 0 through 9, not "_s, ellipsizeAt(100, stringValue)));
 
     return std::nullopt;
 }
@@ -481,12 +481,12 @@ void formatSecondsStringFraction(StringBuilder& builder, unsigned fraction, std:
 {
     auto [precisionType, precisionValue] = precision;
     if ((precisionType == Precision::Auto && fraction) || (precisionType == Precision::Fixed && precisionValue)) {
-        auto padded = makeString('.', pad('0', 9, fraction));
+        RefPtr padded = makeStringImpl('.', pad('0', 9, fraction));
         if (precisionType == Precision::Fixed)
-            builder.append(StringView(padded).left(padded.length() - (9 - precisionValue)));
+            builder.append(StringView(padded).left(padded->length() - (9 - precisionValue)));
         else {
-            auto lengthWithoutTrailingZeroes = padded.length();
-            while (padded[lengthWithoutTrailingZeroes - 1] == '0')
+            auto lengthWithoutTrailingZeroes = padded->length();
+            while ((*padded)[lengthWithoutTrailingZeroes - 1] == '0')
                 lengthWithoutTrailingZeroes--;
             builder.append(StringView(padded).left(lengthWithoutTrailingZeroes));
         }
@@ -525,7 +525,7 @@ static double doubleNumberOption(JSGlobalObject* globalObject, JSObject* options
 
     if (std::isnan(doubleValue)) [[unlikely]] {
         StringView propertyName { property.publicName() };
-        throwRangeError(globalObject, scope, makeString(propertyName, " is NaN"_s).impl());
+        throwRangeError(globalObject, scope, makeStringImpl(propertyName, " is NaN"_s));
         return 0;
     }
 
@@ -741,7 +741,7 @@ std::optional<TimeZone> toTemporalTimeZoneIdentifier(JSGlobalObject* globalObjec
     RETURN_IF_EXCEPTION(scope, std::nullopt);
 
     auto throwInvalidTimeZoneIdentifier = [&] {
-        throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, tzString), "' is not a valid time zone identifier"_s).impl());
+        throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(100, tzString), "' is not a valid time zone identifier"_s));
         return std::nullopt;
     };
 

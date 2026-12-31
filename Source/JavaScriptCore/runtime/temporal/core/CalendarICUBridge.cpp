@@ -59,7 +59,7 @@ CalendarID calendarIDFromString(StringView identifier)
 // buildICULocale — internal: maps BCP47 calendar ID to ICU locale string
 static UTF8CString buildICULocale(StringView calendarId)
 {
-    RefPtr<StringImpl> bcp47 = calendarId.toString().releaseImpl();
+    RefPtr<StringImpl> bcp47 = calendarId.toStringImpl();
     auto mapped = mapBCP47ToICUCalendarKeyword(bcp47);
     auto icuKeyword = mapped ? mapped : bcp47;
     return makeUTF8CString("und@calendar="_s, icuKeyword);
@@ -442,10 +442,10 @@ static RefPtr<StringImpl> getMonthCode(UCalendar* cal, CalendarID calendarId, UE
         // Slot 5 only occurs in leap years, so reaching it here already implies leap.
         if (ucalMonth >= 6) {
             int32_t codeNum = ucalMonth;
-            return makeString("M"_s, codeNum < 10 ? "0"_s : ""_s, codeNum).releaseImpl();
+            return makeStringImpl("M"_s, codeNum < 10 ? "0"_s : ""_s, codeNum);
         }
         if (ucalMonth < 5)
-            return makeString("M0"_s, ucalMonth + 1).releaseImpl();
+            return makeStringImpl("M0"_s, ucalMonth + 1);
         return "M05L"_si;
     }
 
@@ -455,8 +455,8 @@ static RefPtr<StringImpl> getMonthCode(UCalendar* cal, CalendarID calendarId, UE
     if (U_FAILURE(status)) [[unlikely]]
         return nullptr;
     if (isLeap)
-        return makeString("M"_s, month < 10 ? "0"_s : ""_s, month, "L"_s).releaseImpl();
-    return makeString("M"_s, month < 10 ? "0"_s : ""_s, month).releaseImpl();
+        return makeStringImpl("M"_s, month < 10 ? "0"_s : ""_s, month, "L"_s);
+    return makeStringImpl("M"_s, month < 10 ? "0"_s : ""_s, month);
 }
 
 static RefPtr<StringImpl> getMonthCode(UCalendar* cal, CalendarID calendarId)
@@ -1627,7 +1627,7 @@ static std::optional<bool> yearContainsMonthCodeInternal(UCalendar* cal, Calenda
     UErrorCode status = U_ZERO_ERROR;
     if (!positionCalendarToYearStart(cal, calendarId, year, status)) [[unlikely]]
         return std::nullopt;
-    RefPtr<StringImpl> mcStr = makeString("M"_s, monthCode.monthNumber < 10 ? "0"_s : ""_s, monthCode.monthNumber, "L"_s).releaseImpl();
+    RefPtr<StringImpl> mcStr = makeStringImpl("M"_s, monthCode.monthNumber < 10 ? "0"_s : ""_s, monthCode.monthNumber, "L"_s);
     auto probe = setCalendarToMonthCode(cal, calendarId, mcStr);
     if (!probe) [[unlikely]]
         return std::nullopt;
@@ -2737,8 +2737,8 @@ TemporalResult<ISO8601::PlainDate> nonISOCalendarDateToISO(CalendarID calendarId
                     if (!setCalendarToLunisolarYearStart(cal, calendarId, year, status)) [[unlikely]]
                         return makeUnexpected(rangeError(icuCalendarArithmeticFailed));
 
-                    RefPtr<StringImpl> targetCode = makeString("M"_s, monthCode->monthNumber < 10 ? "0"_s : ""_s,
-                        monthCode->monthNumber, monthCode->isLeapMonth ? "L"_s : ""_s).releaseImpl();
+                    RefPtr<StringImpl> targetCode = makeStringImpl("M"_s, monthCode->monthNumber < 10 ? "0"_s : ""_s,
+                        monthCode->monthNumber, monthCode->isLeapMonth ? "L"_s : ""_s);
                     found = searchYearForMonthCode(cal, calendarId, targetCode);
                     if (found && memoUsable) {
                         Locker locker { lunisolarMemoLock };

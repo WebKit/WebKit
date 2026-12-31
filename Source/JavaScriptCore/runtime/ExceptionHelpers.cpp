@@ -51,11 +51,11 @@ JSObject* createUndefinedVariableError(JSGlobalObject* globalObject, const Ident
 {
     RefPtr<StringImpl> message;
     if (ident.isPrivateName()) {
-        message = tryMakeString("Can't find private variable: PrivateSymbol."_s, ident.string()).releaseImpl();
+        message = tryMakeStringImpl("Can't find private variable: PrivateSymbol."_s, ident.string());
         if (!message) [[unlikely]]
             message = "Can't find private variable"_s;
     } else {
-        message = tryMakeString("Can't find variable: "_s, ident.string()).releaseImpl();
+        message = tryMakeStringImpl("Can't find variable: "_s, ident.string());
         if (!message) [[unlikely]]
             message = "Can't find variable"_s;
     }
@@ -68,7 +68,7 @@ RefPtr<StringImpl> errorDescriptionForValue(JSGlobalObject* globalObject, JSValu
         auto string = asString(v)->value(globalObject);
         if (!string)
             return RefPtr<StringImpl> { string };
-        return tryMakeString('"', string->get(), '"').releaseImpl();
+        return tryMakeStringImpl('"', string->get(), '"');
     }
 
     if (v.isSymbol()) {
@@ -97,7 +97,7 @@ NODELETE static StringView clampErrorMessage(StringImpl* originalMessage LIFETIM
 
 static RefPtr<StringImpl> defaultApproximateSourceError(StringImpl* originalMessage, StringView sourceText)
 {
-    return makeString(clampErrorMessage(originalMessage), " (near '..."_s, sourceText, "...')"_s).releaseImpl();
+    return makeStringImpl(clampErrorMessage(originalMessage), " (near '..."_s, sourceText, "...')"_s);
 }
 
 RefPtr<StringImpl> defaultSourceAppender(StringImpl* originalMessage, StringView sourceText, RuntimeType, ErrorInstance::SourceTextWhereErrorOccurred occurrence)
@@ -106,7 +106,7 @@ RefPtr<StringImpl> defaultSourceAppender(StringImpl* originalMessage, StringView
         return defaultApproximateSourceError(originalMessage, sourceText);
 
     ASSERT(occurrence == ErrorInstance::SourceTextWhereErrorOccurred::FoundExactSource);
-    return makeString(clampErrorMessage(originalMessage), " (evaluating '"_s, sourceText, "')"_s).releaseImpl();
+    return makeStringImpl(clampErrorMessage(originalMessage), " (evaluating '"_s, sourceText, "')"_s);
 }
 
 NODELETE static StringView functionCallBase(StringView sourceText)
@@ -196,7 +196,7 @@ RefPtr<StringImpl> notAFunctionSourceAppender(StringImpl* originalMessage, Strin
     if (builder.hasOverflowed())
         return "object is not a function."_s;
 
-    return WTF::move(builder).toString().releaseImpl();
+    return builder.releaseStringImpl();
 }
 
 static RefPtr<StringImpl> invalidParameterInSourceAppender(StringImpl* originalMessage, StringView sourceText, RuntimeType type, ErrorInstance::SourceTextWhereErrorOccurred occurrence)
@@ -215,11 +215,11 @@ static RefPtr<StringImpl> invalidParameterInSourceAppender(StringImpl* originalM
         return originalMessage;
     }
     if (sourceText.find("in"_s) != inIndex)
-        return makeString(originalMessage, " (evaluating '"_s, sourceText, "')"_s).releaseImpl();
+        return makeStringImpl(originalMessage, " (evaluating '"_s, sourceText, "')"_s);
 
     static constexpr unsigned inLength = 2;
     auto rightHandSide = sourceText.substring(inIndex + inLength).trim(deprecatedIsSpaceOrNewline);
-    return makeString(rightHandSide, " is not an Object. (evaluating '"_s, sourceText, "')"_s).releaseImpl();
+    return makeStringImpl(rightHandSide, " is not an Object. (evaluating '"_s, sourceText, "')"_s);
 }
 
 inline RefPtr<StringImpl> invalidParameterInstanceofSourceAppender(StringView content, StringImpl* originalMessage, StringView sourceText, RuntimeType, ErrorInstance::SourceTextWhereErrorOccurred occurrence)
@@ -234,11 +234,11 @@ inline RefPtr<StringImpl> invalidParameterInstanceofSourceAppender(StringView co
         return originalMessage;
 
     if (sourceText.find("instanceof"_s) != instanceofIndex)
-        return makeString(originalMessage, " (evaluating '"_s, sourceText, "')"_s).releaseImpl();
+        return makeStringImpl(originalMessage, " (evaluating '"_s, sourceText, "')"_s);
 
     static constexpr unsigned instanceofLength = 10;
     auto rightHandSide = sourceText.substring(instanceofIndex + instanceofLength).trim(deprecatedIsSpaceOrNewline);
-    return makeString(rightHandSide, content, ". (evaluating '"_s, sourceText, "')"_s).releaseImpl();
+    return makeStringImpl(rightHandSide, content, ". (evaluating '"_s, sourceText, "')"_s);
 }
 
 static RefPtr<StringImpl> invalidParameterInstanceofNotFunctionSourceAppender(StringImpl* originalMessage, StringView sourceText, RuntimeType runtimeType, ErrorInstance::SourceTextWhereErrorOccurred occurrence)
@@ -258,7 +258,7 @@ static RefPtr<StringImpl> invalidPrototypeSourceAppender(StringImpl* originalMes
 
     auto extendsIndex = sourceText.reverseFind("extends"_s);
     if (extendsIndex == notFound || sourceText.find("extends"_s) != extendsIndex)
-        return makeString(originalMessage, " (evaluating '"_s, sourceText, "')"_s).releaseImpl();
+        return makeStringImpl(originalMessage, " (evaluating '"_s, sourceText, "')"_s);
 
     return "The value of the superclass's prototype property is not an object or null."_s;
 }
@@ -270,7 +270,7 @@ RefPtr<StringImpl> constructErrorMessage(JSGlobalObject* globalObject, JSValue v
     RETURN_IF_EXCEPTION(scope, { });
     if (!valueDescription)
         return valueDescription;
-    return tryMakeString(valueDescription, ' ', message).releaseImpl();
+    return tryMakeStringImpl(valueDescription, ' ', message);
 }
 
 JSObject* createError(JSGlobalObject* globalObject, JSValue value, StringView message, ErrorInstance::SourceAppender appender)
@@ -335,7 +335,7 @@ JSObject* createInvalidPrototypeError(JSGlobalObject* globalObject, JSValue valu
 
 JSObject* createErrorForDuplicateGlobalVariableDeclaration(JSGlobalObject* globalObject, UniquedStringImpl* key)
 {
-    RefPtr<StringImpl> message = tryMakeString("Can't create duplicate variable: '"_s, StringView(key), '\'').releaseImpl();
+    RefPtr<StringImpl> message = tryMakeStringImpl("Can't create duplicate variable: '"_s, StringView(key), '\'');
     if (!message) [[unlikely]]
         message = "Can't create duplicate variable"_s;
     return createSyntaxError(globalObject, message);
@@ -343,7 +343,7 @@ JSObject* createErrorForDuplicateGlobalVariableDeclaration(JSGlobalObject* globa
 
 JSObject* createErrorForInvalidGlobalFunctionDeclaration(JSGlobalObject* globalObject, const Identifier& ident)
 {
-    RefPtr<StringImpl> message = tryMakeString("Can't declare global function '"_s, ident.string(), "': property must be either configurable or both writable and enumerable"_s).releaseImpl();
+    RefPtr<StringImpl> message = tryMakeStringImpl("Can't declare global function '"_s, ident.string(), "': property must be either configurable or both writable and enumerable"_s);
     if (!message) [[unlikely]]
         message = "Can't declare global function: property must be either configurable or both writable and enumerable"_s;
     return createTypeError(globalObject, message);
@@ -351,7 +351,7 @@ JSObject* createErrorForInvalidGlobalFunctionDeclaration(JSGlobalObject* globalO
 
 JSObject* createErrorForInvalidGlobalVarDeclaration(JSGlobalObject* globalObject, const Identifier& ident)
 {
-    RefPtr<StringImpl> message = tryMakeString("Can't declare global variable '"_s, ident.string(), "': global object must be extensible"_s).releaseImpl();
+    RefPtr<StringImpl> message = tryMakeStringImpl("Can't declare global variable '"_s, ident.string(), "': global object must be extensible"_s);
     if (!message) [[unlikely]]
         message = "Can't declare global variable: global object must be extensible"_s;
     return createTypeError(globalObject, message);
@@ -359,7 +359,7 @@ JSObject* createErrorForInvalidGlobalVarDeclaration(JSGlobalObject* globalObject
 
 JSObject* createTDZError(JSGlobalObject* globalObject, StringView ident)
 {
-    RefPtr<StringImpl> message = tryMakeString("Cannot access '"_s, ident, "' before initialization."_s).releaseImpl();
+    RefPtr<StringImpl> message = tryMakeStringImpl("Cannot access '"_s, ident, "' before initialization."_s);
     if (!message) [[unlikely]]
         return createTDZError(globalObject);
     return createReferenceError(globalObject, message);

@@ -582,6 +582,14 @@ String Value::toJSONString(KeyOrder order) const
     return result.toString();
 }
 
+RefPtr<StringImpl> Value::toJSONStringImpl(KeyOrder order) const
+{
+    StringBuilder result;
+    result.reserveCapacity(512);
+    writeJSON(result, order);
+    return result.releaseStringImpl();
+}
+
 std::optional<bool> Value::asBoolean() const
 {
     if (auto* boolean = std::get_if<bool>(&m_value))

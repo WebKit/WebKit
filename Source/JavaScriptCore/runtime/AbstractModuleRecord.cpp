@@ -903,7 +903,7 @@ JSModuleNamespaceObject* AbstractModuleRecord::getModuleNamespace(JSGlobalObject
         RETURN_IF_EXCEPTION(scope, nullptr);
         switch (resolution.type) {
         case Resolution::Type::NotFound:
-            throwSyntaxError(globalObject, scope, makeString("Exported binding name '"_s, StringView(name.get()), "' is not found."_s).impl());
+            throwSyntaxError(globalObject, scope, makeStringImpl("Exported binding name '"_s, StringView(name.get()), "' is not found."_s));
             return nullptr;
 
         case Resolution::Type::Error:
@@ -1402,7 +1402,7 @@ static RefPtr<StringImpl> printableName(const RefPtr<UniquedStringImpl>& uid)
 {
     if (uid->isSymbol())
         return uid.get();
-    return WTF::makeString('\'', StringView(uid.get()), '\'').releaseImpl();
+    return makeStringImpl('\'', StringView(uid.get()), '\'');
 }
 
 static RefPtr<StringImpl> printableName(const Identifier& ident)

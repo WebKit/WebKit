@@ -118,7 +118,7 @@ void WebAssemblyBuiltinSet::finalizeCreation()
         m_builtinsByName.add(builtinName, &builtin);
 
         // Create a simulated wasm name section entry for the builtin
-        m_nameSection->functionNames[i] = makeString(m_qualifiedName, '.', builtinName).releaseImpl();
+        m_nameSection->functionNames[i] = makeStringImpl(m_qualifiedName, '.', builtinName);
         builtin.m_wasmName = &m_nameSection->functionNames[i];
         builtin.m_nameSection = m_nameSection.ptr();
         // Effectively leaked, which is okay because builtins live forever
@@ -594,7 +594,7 @@ DEFINE_BUILTIN_IMPLEMENTATION(jsstring, fromCodePoint, JSGlobalObject* globalObj
     auto codePoint = static_cast<char32_t>(arg);
     if (codePoint > 0x10ffff) [[unlikely]]
         THROW_ILLEGAL_ARGUMENT_EXCEPTION;
-    JSValue result = JSValue(jsString(globalObject->vm(), makeString(codePoint).releaseImpl()));
+    JSValue result = JSValue(jsString(globalObject->vm(), makeStringImpl(codePoint)));
     RELEASE_AND_RETURN(scope, JSValue::encode(result));
 }
 

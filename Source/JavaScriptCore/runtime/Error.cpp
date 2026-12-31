@@ -295,17 +295,17 @@ JSObject* createTypeErrorCopy(JSGlobalObject* globalObject, JSValue error)
 
 RefPtr<StringImpl> makeDOMAttributeGetterTypeErrorMessage(StringView interfaceName, StringImpl* attributeName)
 {
-    return makeString("The "_s, interfaceName, '.', attributeName, " getter can only be used on instances of "_s, interfaceName).releaseImpl();
+    return makeStringImpl("The "_s, interfaceName, '.', attributeName, " getter can only be used on instances of "_s, interfaceName);
 }
 
 RefPtr<StringImpl> makeDOMAttributeSetterTypeErrorMessage(StringView interfaceName, StringImpl* attributeName)
 {
-    return makeString("The "_s, interfaceName, '.', attributeName, " setter can only be used on instances of "_s, interfaceName).releaseImpl();
+    return makeStringImpl("The "_s, interfaceName, '.', attributeName, " setter can only be used on instances of "_s, interfaceName);
 }
 
 Exception* throwConstructorCannotBeCalledAsFunctionTypeError(JSGlobalObject* globalObject, ThrowScope& scope, ASCIILiteral constructorName)
 {
-    return throwTypeError(globalObject, scope, makeString("calling "_s, constructorName, " constructor without new is invalid"_s).impl());
+    return throwTypeError(globalObject, scope, makeStringImpl("calling "_s, constructorName, " constructor without new is invalid"_s));
 }
 
 Exception* throwTypeError(JSGlobalObject* globalObject, ThrowScope& scope)
@@ -404,7 +404,7 @@ JSObject* createOutOfMemoryError(JSGlobalObject* globalObject, StringImpl* messa
 {
     if (isEmpty(message))
         return createOutOfMemoryError(globalObject);
-    auto* error = createRangeError(globalObject, makeString("Out of memory: "_s, message).impl(), nullptr);
+    auto* error = createRangeError(globalObject, makeStringImpl("Out of memory: "_s, message), nullptr);
     uncheckedDowncast<ErrorInstance>(error)->setOutOfMemoryError();
     return error;
 }

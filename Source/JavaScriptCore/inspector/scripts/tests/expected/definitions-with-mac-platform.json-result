@@ -298,7 +298,7 @@ void NetworkBackendDispatcher::dispatch(long protocol_requestId, StringImpl* pro
     }
 #endif // COMMAND-MAC
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'Network."_s, protocol_method, "' was not found"_s));
 }
 
 #if COMMAND-MAC
@@ -438,7 +438,7 @@ void NetworkFrontendDispatcher::resourceLoaded()
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Network.resourceLoaded"_s);
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 #endif // EVENT-MAC
 #endif // DOMAIN-MAC
@@ -958,7 +958,7 @@ using namespace Inspector;
 
     auto protocol_jsonMessage = JSON::Object::create();
     protocol_jsonMessage->setString("method"_s, "Network.resourceLoaded"_s);
-    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    router.sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 #endif // EVENT-MAC
 

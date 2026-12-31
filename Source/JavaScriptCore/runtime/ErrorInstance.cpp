@@ -284,7 +284,7 @@ RefPtr<StringImpl> ErrorInstance::sanitizedToString(JSGlobalObject* globalObject
     RefPtr<StringImpl> messageString = sanitizedMessageString(globalObject);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    return makeString(nameString, isEmpty(nameString) || isEmpty(messageString) ? ""_s : ": "_s, messageString).releaseImpl();
+    return makeStringImpl(nameString, isEmpty(nameString) || isEmpty(messageString) ? ""_s : ": "_s, messageString);
 }
 
 RefPtr<StringImpl> ErrorInstance::tryGetMessageForDebugging()

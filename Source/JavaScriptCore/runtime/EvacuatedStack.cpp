@@ -188,7 +188,7 @@ void StackSlicerBase::setErrorMessageWithCompilationMode(ASCIILiteral messagePre
 {
     StringPrintStream modeDescription;
     modeDescription.print(mode);
-    m_errorMessage = makeString(messagePrefix, modeDescription.toString()).releaseImpl();
+    m_errorMessage = makeStringImpl(messagePrefix, modeDescription.toString());
 }
 
 void StackSlicerBase::commitPendingSliceWithAdditionalFrame(CallFrame* callFrame)

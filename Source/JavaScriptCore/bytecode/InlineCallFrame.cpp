@@ -58,7 +58,7 @@ UTF8CString InlineCallFrame::inferredName() const
 
 RefPtr<StringImpl> InlineCallFrame::inferredNameWithHash() const
 {
-    return makeString(inferredName(), "#"_s, hash()).releaseImpl();
+    return makeStringImpl(inferredName(), "#"_s, hash());
 }
 
 void InlineCallFrame::dumpBriefFunctionInformation(PrintStream& out) const

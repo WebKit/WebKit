@@ -133,7 +133,7 @@ protected:
     {
         if (!vector.tryReserveCapacity(size)) [[unlikely]] {
             Locker locker { m_lock };
-            fail(WTF::makeString("Failed allocating enough space for "_s, size, what).releaseImpl());
+            fail(makeStringImpl("Failed allocating enough space for "_s, size, what));
             return false;
         }
         return true;

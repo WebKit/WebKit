@@ -132,7 +132,7 @@ private:
 
 ${dispatchCases}
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'${domainExposedAs}."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'${domainExposedAs}."_s, protocol_method, "' was not found"_s));
 }""")
 
     BackendDispatcherImplementationLargeSwitch = (
@@ -151,7 +151,7 @@ ${dispatchCases}
 
     auto findResult = dispatchMap->find(protocol_method);
     if (findResult == dispatchMap->end()) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'${domainExposedAs}."_s, protocol_method, "' was not found"_s).releaseImpl());
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'${domainExposedAs}."_s, protocol_method, "' was not found"_s));
         return;
     }
 

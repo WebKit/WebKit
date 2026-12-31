@@ -457,7 +457,7 @@ void HeapSnapshotBuilder::dumpToStream(PrintStream& out, KeepEdges keepEdges)
         if (json.hasOverflowed()) [[unlikely]]
             m_hasOverflowed = true;
         else
-            out.print(makeUTF8CString(json.toString()));
+            out.print(makeUTF8CString(StringView { json }));
     };
 
     auto appendNodeJSON = [&] (const HeapSnapshotNode& node) {

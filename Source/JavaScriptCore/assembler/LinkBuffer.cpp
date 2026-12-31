@@ -536,7 +536,7 @@ void LinkBuffer::linkComments(MacroAssembler& assembler)
             return string;
         });
         if (!addResult.isNewEntry)
-            addResult.iterator->value = makeString(addResult.iterator->value, "\n; "_s, string).releaseImpl();
+            addResult.iterator->value = makeStringImpl(addResult.iterator->value, "\n; "_s, string);
     }
 
     AssemblyCommentRegistry::singleton().registerCodeRange(m_executableMemory->start().untaggedPtr(), m_executableMemory->end().untaggedPtr(), WTF::move(map));

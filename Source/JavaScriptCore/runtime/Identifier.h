@@ -123,6 +123,7 @@ public:
     static Identifier fromString(VM&, AtomStringImpl*);
     static Identifier fromString(VM&, Ref<AtomStringImpl>&&);
     static Identifier fromString(VM&, SymbolImpl*);
+    template<WTF::StringImplClass T> static Identifier fromString(VM&, const RefPtr<T>&);
 
     NODELETE static Identifier fromUid(UniquedStringImpl* uid);
     NODELETE static Identifier fromUid(VM&, UniquedStringImpl* uid);

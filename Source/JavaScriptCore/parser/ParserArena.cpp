@@ -115,8 +115,8 @@ UniquedStringImpl* IdentifierArena::makeBigIntDecimalIdentifier(VM& vm, UniquedS
 
 UniquedStringImpl* IdentifierArena::makePrivateIdentifier(ASCIILiteral prefix, unsigned identifier)
 {
-    auto symbolName = makeString(prefix, identifier);
-    Ref<RegisteredSymbolImpl> symbol = SymbolRegistry::privateSymbolForKey(*symbolName.impl());
+    RefPtr symbolName = makeStringImpl(prefix, identifier);
+    Ref<RegisteredSymbolImpl> symbol = SymbolRegistry::privateSymbolForKey(*symbolName);
     SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* ptr = static_cast<UniquedStringImpl*>(&symbol.get());
     m_identifiers.append(Ref<UniquedStringImpl> { *ptr });
     return ptr;

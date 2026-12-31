@@ -63,13 +63,13 @@ RefPtr<StringImpl> makeString(const IndexOrName& ion)
 {
     if (ion.isEmpty() || !ion.nameSection()) {
         if (ion.isIndex())
-            return makeString("wasm-stub["_s, ion.index(), "]"_s).releaseImpl();
+            return makeStringImpl("wasm-stub["_s, ion.index(), "]"_s);
         return "wasm-stub"_si;
     }
     RefPtr moduleName = ion.moduleName();
     if (ion.isIndex())
-        return makeString(moduleName, ".wasm-function["_s, ion.index(), ']').releaseImpl();
-    return makeString(moduleName, ".wasm-function["_s, protect(ion.name()), ']').releaseImpl();
+        return makeStringImpl(moduleName, ".wasm-function["_s, ion.index(), ']');
+    return makeStringImpl(moduleName, ".wasm-function["_s, protect(ion.name()), ']');
 }
 
 } // namespace JSC::Wasm

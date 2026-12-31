@@ -301,7 +301,7 @@ static RegExp* parseRegExpLine(VM& vm, char* line, int lineLength, const char** 
         return nullptr;
     }
 
-    RegExp* r = RegExp::create(vm, pattern.toString().impl(), flags.value());
+    RegExp* r = RegExp::create(vm, pattern.releaseStringImpl(), flags.value());
     if (!r->isValid()) {
         *regexpError = r->errorMessage();
         return nullptr;

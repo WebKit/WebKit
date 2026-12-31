@@ -113,7 +113,7 @@ static ALWAYS_INLINE EncodedJSValue throwVMToThisNumberError(JSGlobalObject* glo
 {
     auto typeString = jsTypeStringForValue(globalObject, thisValue)->value(globalObject);
     scope.assertNoException();
-    return throwVMTypeError(globalObject, scope, WTF::makeString("thisNumberValue called on incompatible "_s, typeString->get()).impl());
+    return throwVMTypeError(globalObject, scope, makeStringImpl("thisNumberValue called on incompatible "_s, typeString->get()));
 }
 
 // The largest finite floating point number is 1.mantissa * 2^(0x7fe-0x3ff).
@@ -379,7 +379,7 @@ RefPtr<StringImpl> toStringWithRadix(double doubleValue, int32_t radix)
         return toStringWithRadixInternal(integerValue, radix);
 
     if (radix == 10 || !std::isfinite(doubleValue))
-        return String::number(doubleValue).releaseImpl();
+        return StringImpl::fromNumber(doubleValue);
 
     RadixBuffer buffer;
     return StringImpl::fromLatin1(toStringWithRadixInternal(buffer, doubleValue, radix));
@@ -405,7 +405,7 @@ JSC_DEFINE_HOST_FUNCTION(numberProtoFuncToExponential, (JSGlobalObject* globalOb
 
     // Handle NaN and Infinity.
     if (!std::isfinite(x))
-        return JSValue::encode(jsNontrivialString(vm, String::number(x).releaseImpl()));
+        return JSValue::encode(jsNontrivialString(vm, StringImpl::fromNumber(x)));
 
     if (decimalPlacesDouble < 0 || decimalPlacesDouble > 100)
         return throwVMRangeError(globalObject, scope, "toExponential() argument must be between 0 and 100"_s);
@@ -414,13 +414,13 @@ JSC_DEFINE_HOST_FUNCTION(numberProtoFuncToExponential, (JSGlobalObject* globalOb
     // Round if the argument is not undefined, always format as exponential.
     NumberToStringBuffer buffer;
     if (arg.isUndefined())
-        return JSValue::encode(jsString(vm, String::fromLatin1(WTF::numberToShortestExponentialString(x, buffer)).releaseImpl()));
+        return JSValue::encode(jsString(vm, StringImpl::fromLatin1(WTF::numberToShortestExponentialString(x, buffer))));
 
     DoubleConversionStringBuilder builder { std::span<char> { buffer } };
     builder.Reset();
     const DoubleToStringConverter& converter = DoubleToStringConverter::EcmaScriptConverter();
     converter.ToExponential(x, decimalPlaces, &builder);
-    return JSValue::encode(jsString(vm, String::fromLatin1(builder.Finalize()).releaseImpl()));
+    return JSValue::encode(jsString(vm, StringImpl::fromLatin1(builder.Finalize())));
 }
 
 // toFixed converts a number to a string, always formatting as an a decimal fraction.
@@ -446,13 +446,13 @@ JSC_DEFINE_HOST_FUNCTION(numberProtoFuncToFixed, (JSGlobalObject* globalObject, 
     // This also covers Ininity, and structure the check so that NaN
     // values are also handled by numberToString
     if (!(std::abs(x) < 1e+21))
-        return JSValue::encode(jsString(vm, String::number(x).releaseImpl()));
+        return JSValue::encode(jsString(vm, StringImpl::fromNumber(x)));
 
     // The check above will return false for NaN or Infinity, these will be
     // handled by numberToString.
     ASSERT(std::isfinite(x));
 
-    return JSValue::encode(jsString(vm, String::numberToStringFixedWidth(x, decimalPlaces).releaseImpl()));
+    return JSValue::encode(jsString(vm, StringImpl::numberToStringFixedWidth(x, decimalPlaces)));
 }
 
 // toPrecision converts a number to a string, taking an argument specifying a
@@ -474,7 +474,7 @@ JSC_DEFINE_HOST_FUNCTION(numberProtoFuncToPrecision, (JSGlobalObject* globalObje
     JSValue arg = callFrame->argument(0);
     // To precision called with no argument is treated as ToString.
     if (arg.isUndefined())
-        return JSValue::encode(jsString(vm, String::number(x).releaseImpl()));
+        return JSValue::encode(jsString(vm, StringImpl::fromNumber(x)));
 
     // Perform ToInteger on the argument before remaining steps.
     double significantFiguresDouble = arg.toIntegerOrInfinity(globalObject);
@@ -482,13 +482,13 @@ JSC_DEFINE_HOST_FUNCTION(numberProtoFuncToPrecision, (JSGlobalObject* globalObje
 
     // Handle NaN and Infinity.
     if (!std::isfinite(x))
-        return JSValue::encode(jsNontrivialString(vm, String::number(x).releaseImpl()));
+        return JSValue::encode(jsNontrivialString(vm, StringImpl::fromNumber(x)));
 
     if (significantFiguresDouble < 1 || significantFiguresDouble > 100)
         return throwVMRangeError(globalObject, scope, "toPrecision() argument must be between 1 and 100"_s);
     int significantFigures = static_cast<int>(significantFiguresDouble);
 
-    return JSValue::encode(jsString(vm, String::numberToStringFixedPrecision(x, significantFigures, TrailingZerosPolicy::Keep).releaseImpl()));
+    return JSValue::encode(jsString(vm, StringImpl::numberToStringFixedPrecision(x, significantFigures, TrailingZerosPolicy::Keep)));
 }
 
 JSString* NumericStrings::addJSString(VM& vm, int i)
@@ -503,7 +503,7 @@ JSString* NumericStrings::addJSString(VM& vm, int i)
     auto& entry = lookup(i);
     if (i != entry.key || !entry.value) {
         entry.key = i;
-        entry.value = String::number(i).releaseImpl();
+        entry.value = StringImpl::fromNumber(i);
     } else {
         if (entry.jsString)
             return entry.jsString;
@@ -519,7 +519,7 @@ JSString* NumericStrings::addJSString(VM& vm, double value)
     auto& entry = lookup(value);
     if (value != entry.key || !entry.value) {
         entry.key = value;
-        entry.value = String::number(value).releaseImpl();
+        entry.value = StringImpl::fromNumber(value);
     } else {
         if (entry.jsString)
             return entry.jsString;
@@ -569,10 +569,10 @@ static ALWAYS_INLINE JSString* numberToStringInternal(VM& vm, double doubleValue
         return vm.numericStrings.addJSString(vm, doubleValue);
 
     if (!std::isfinite(doubleValue))
-        return jsNontrivialString(vm, String::number(doubleValue).releaseImpl());
+        return jsNontrivialString(vm, StringImpl::fromNumber(doubleValue));
 
     RadixBuffer buffer;
-    return jsString(vm, String::fromLatin1(toStringWithRadixInternal(buffer, doubleValue, radix)).releaseImpl());
+    return jsString(vm, StringImpl::fromLatin1(toStringWithRadixInternal(buffer, doubleValue, radix)));
 }
 
 JSString* int32ToString(VM& vm, int32_t value, int32_t radix)
@@ -603,7 +603,7 @@ JSString* int52ToString(VM& vm, int64_t value, int32_t radix)
     char* startOfResultString = decimalPoint;
     *decimalPoint = '\0';
 
-    return jsNontrivialString(vm, String::fromLatin1(int52ToStringWithRadix(startOfResultString, value, radix)).releaseImpl());
+    return jsNontrivialString(vm, StringImpl::fromLatin1(int52ToStringWithRadix(startOfResultString, value, radix)));
 }
 
 JSString* numberToString(VM& vm, double doubleValue, int32_t radix)

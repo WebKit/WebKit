@@ -65,7 +65,7 @@ template<typename Derived>
 concept StructuredCloneSerializerHandler = requires(Derived& d, JSObject* obj, SerializationReturnCode& code, ArrayBuffer& buffer) {
     { d.dumpDerivedTerminal(obj, code) } -> std::same_as<bool>;
     // Optional hooks with defaults:
-    { d.agentClusterID() } -> std::same_as<String>;
+    { d.agentClusterID() } -> std::same_as<RefPtr<StringImpl>>;
     { d.allowsSharedMemorySerialization() } -> std::same_as<bool>;
     { d.allowsWasmModuleSerialization() } -> std::same_as<bool>;
     { d.toJSArrayBuffer(buffer) } -> std::same_as<JSValue>;
@@ -125,7 +125,7 @@ protected:
     // Derived can override any of these; the defaults below are used when Derived doesn't provide its own.
 
 public:
-    String agentClusterID() { return emptyString(); }
+    RefPtr<StringImpl> agentClusterID() { return StringImpl::emptySingleton(); }
     bool allowsSharedMemorySerialization() { return true; }
     bool allowsWasmModuleSerialization() { return true; }
     JSValue toJSArrayBuffer(ArrayBuffer& arrayBuffer)
@@ -281,25 +281,25 @@ protected:
             fail();
     }
 
-    void write(const String& str)
+    void write(StringImpl* str)
     {
-        if (str.isNull())
+        if (!str)
             write(uncheckedDowncast<AtomStringImpl>(*StringImpl::emptySingleton()));
         else
-            write(*AtomStringImpl::add(str.impl()));
+            write(*AtomStringImpl::add(str));
     }
 
-    void writeNullableString(const String& str)
+    void writeNullableString(StringImpl* str)
     {
-        bool isNull = str.isNull();
+        bool isNull = !str;
         write(isNull);
         if (!isNull)
-            write(*AtomStringImpl::add(str.impl()));
+            write(*AtomStringImpl::add(str));
     }
 
-    void dumpString(const String& string)
+    void dumpString(StringImpl* string)
     {
-        if (string.isEmpty())
+        if (isEmpty(string))
             write(EmptyStringTag);
         else {
             write(StringTag);
@@ -307,9 +307,9 @@ protected:
         }
     }
 
-    void dumpStringObject(const String& string)
+    void dumpStringObject(StringImpl* string)
     {
-        if (string.isEmpty()) {
+        if (isEmpty(string)) {
             appendObjectPoolTag(EmptyStringObjectTag);
             write(EmptyStringObjectTag);
         } else {
@@ -472,8 +472,8 @@ protected:
         }
         if (auto* regExp = dynamicDowncast<RegExpObject>(obj)) {
             write(RegExpTag);
-            write(String { regExp->regExp()->pattern() });
-            write(String { JSC::Yarr::flagsString(regExp->regExp()->flags()).span() });
+            write(protect(regExp->regExp()->pattern()).get());
+            write(StringImpl::createOrNull(JSC::Yarr::flagsString(regExp->regExp()->flags()).span()).get());
             return true;
         }
         if (auto* booleanObject = dynamicDowncast<BooleanObject>(obj)) {

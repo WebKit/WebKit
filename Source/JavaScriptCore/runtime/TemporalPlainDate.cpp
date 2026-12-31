@@ -92,7 +92,7 @@ RefPtr<StringImpl> TemporalPlainDate::toString() const
     auto base = ISO8601::temporalDateToString(m_plainDate);
     if (TemporalCore::calendarIsISO(m_calendarID))
         return base;
-    return makeString(base, "[u-ca="_s, TemporalCore::calendarIDToString(m_calendarID), ']').releaseImpl();
+    return makeStringImpl(base, "[u-ca="_s, TemporalCore::calendarIDToString(m_calendarID), ']');
 }
 
 // IsValidISODate + CreateISODateRecord

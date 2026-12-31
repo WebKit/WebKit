@@ -213,15 +213,15 @@ void JITPlan::beginSignpostImpl()
     switch (m_stage) {
     case JITPlanStage::Preparing:
         WTFBeginSignpost(id, JSCJITPlanQueued, "%" PUBLIC_LOG_STRING, m_signpostMessage);
-        detalString = makeString("JSCJITPlanQueued:"_s, m_signpostMessage).releaseImpl();
+        detalString = makeStringImpl("JSCJITPlanQueued:"_s, m_signpostMessage);
         break;
     case JITPlanStage::Compiling:
         WTFBeginSignpost(id, JSCJITCompiler, "%" PUBLIC_LOG_STRING, m_signpostMessage);
-        detalString = makeString("JSCJITCompiler:"_s, m_signpostMessage).releaseImpl();
+        detalString = makeStringImpl("JSCJITCompiler:"_s, m_signpostMessage);
         break;
     case JITPlanStage::Ready:
         WTFBeginSignpost(id, JSCJITPlanReady, "%" PUBLIC_LOG_STRING, m_signpostMessage);
-        detalString = makeString("JSCJITPlanReady:"_s, m_signpostMessage).releaseImpl();
+        detalString = makeStringImpl("JSCJITPlanReady:"_s, m_signpostMessage);
         break;
     case JITPlanStage::Canceled:
         RELEASE_ASSERT_NOT_REACHED();
@@ -242,15 +242,15 @@ void JITPlan::endSignpostImpl(JITPlan::SignpostDetail detail)
     switch (m_stage) {
     case JITPlanStage::Preparing:
         WTFEndSignpost(id, JSCJITPlanQueued, "%" PUBLIC_LOG_STRING " %" PUBLIC_LOG_STRING, m_signpostMessage, detailStr.characters());
-        detalString = makeString("JSCJITPlanQueued:"_s, m_signpostMessage, " "_s, detailStr).releaseImpl();
+        detalString = makeStringImpl("JSCJITPlanQueued:"_s, m_signpostMessage, " "_s, detailStr);
         break;
     case JITPlanStage::Compiling:
         WTFEndSignpost(id, JSCJITCompiler, "%" PUBLIC_LOG_STRING " %" PUBLIC_LOG_STRING, m_signpostMessage, detailStr.characters());
-        detalString = makeString("JSCJITCompiler:"_s, m_signpostMessage, " "_s, detailStr).releaseImpl();
+        detalString = makeStringImpl("JSCJITCompiler:"_s, m_signpostMessage, " "_s, detailStr);
         break;
     case JITPlanStage::Ready:
         WTFEndSignpost(id, JSCJITPlanReady, "%" PUBLIC_LOG_STRING " %" PUBLIC_LOG_STRING, m_signpostMessage, detailStr.characters());
-        detalString = makeString("JSCJITPlanReady:"_s, m_signpostMessage, " "_s, detailStr).releaseImpl();
+        detalString = makeStringImpl("JSCJITPlanReady:"_s, m_signpostMessage, " "_s, detailStr);
         break;
     case JITPlanStage::Canceled:
         RELEASE_ASSERT_NOT_REACHED();

@@ -385,7 +385,7 @@ GUniquePtr<char*> jscContextJSArrayToGStrv(JSCContext* context, JSValueRef jsArr
 
         auto jsValueItem = jscContextGetOrCreateValue(context, jsItem);
         if (!jsc_value_is_string(jsValueItem.get())) {
-            *exception = toRef(JSC::createTypeError(globalObject, makeString("invalid js type for GStrv: item "_s, i, " is not a string"_s).impl()));
+            *exception = toRef(JSC::createTypeError(globalObject, makeStringImpl("invalid js type for GStrv: item "_s, i, " is not a string"_s)));
             return nullptr;
         }
         strv[i] = jsc_value_to_string(jsValueItem.get());
@@ -465,7 +465,7 @@ JSValueRef jscContextGValueToJSValue(JSCContext* context, const GValue* value, J
         break;
     }
 
-    *exception = toRef(JSC::createTypeError(globalObject, makeString("unsupported type "_s, unsafeSpan(g_type_name(G_VALUE_TYPE(value)))).impl()));
+    *exception = toRef(JSC::createTypeError(globalObject, makeStringImpl("unsupported type "_s, unsafeSpan(g_type_name(G_VALUE_TYPE(value))))));
     return JSValueMakeUndefined(priv->jsContext.get());
 }
 
@@ -585,7 +585,7 @@ void jscContextJSValueToGValue(JSCContext* context, JSValueRef jsValue, GType ty
     case G_TYPE_INTERFACE:
     case G_TYPE_VARIANT:
     default:
-        *exception = toRef(JSC::createTypeError(globalObject, makeString("unsupported type "_s, unsafeSpan(g_type_name(G_VALUE_TYPE(value)))).impl()));
+        *exception = toRef(JSC::createTypeError(globalObject, makeStringImpl("unsupported type "_s, unsafeSpan(g_type_name(G_VALUE_TYPE(value))))));
         break;
     }
 }
@@ -977,7 +977,7 @@ JSCCheckSyntaxResult jsc_context_check_syntax(JSCContext* context, const char* c
     Ref vm = globalObject->vm();
     JSC::JSLockHolder locker(vm);
 
-    URL sourceURL = uri ? URL(String::fromLatin1(uri).releaseImpl()) : URL();
+    URL sourceURL = uri ? URL(StringImpl::fromLatin1(uri)) : URL();
     JSC::SourceCode source = JSC::makeSource((length < 0 ? String::fromUTF8(code) : String::fromUTF8(unsafeMakeSpan(code, length))).releaseImpl(), JSC::SourceOrigin { sourceURL }, JSC::SourceTaintedOrigin::Untainted,
         sourceURL.string() , TextPosition(OrdinalNumber::fromOneBasedInt(lineNumber), OrdinalNumber()));
     bool success = false;

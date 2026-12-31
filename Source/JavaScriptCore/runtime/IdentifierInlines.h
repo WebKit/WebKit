@@ -161,6 +161,11 @@ inline Identifier Identifier::fromString(VM&, SymbolImpl* symbolImpl)
     return Identifier(static_cast<StringImpl*>(symbolImpl));
 }
 
+template<WTF::StringImplClass T> inline Identifier Identifier::fromString(VM& vm, const RefPtr<T>& string)
+{
+    return fromString(vm, string.get());
+}
+
 inline JSValue identifierToJSValue(VM& vm, const Identifier& identifier)
 {
     if (identifier.isSymbol())

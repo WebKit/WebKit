@@ -2195,13 +2195,13 @@ private:
                 }
 
                 if (foundEquals) {
-                    auto result = unicodeMatchPropertyValue(unicodePropertyName.get(), expressionBuilder.toString().impl());
+                    auto result = unicodeMatchPropertyValue(unicodePropertyName.get(), expressionBuilder.releaseStringImpl());
                     if (!result)
                         m_errorCode = ErrorCode::InvalidUnicodePropertyExpression;
                     return result;
                 }
 
-                auto result = unicodeMatchProperty(expressionBuilder.toString().impl(), m_compileMode);
+                auto result = unicodeMatchProperty(expressionBuilder.releaseStringImpl(), m_compileMode);
                 if (!result)
                     m_errorCode = ErrorCode::InvalidUnicodePropertyExpression;
                 return result;

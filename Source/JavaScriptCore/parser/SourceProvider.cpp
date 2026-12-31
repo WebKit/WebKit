@@ -122,7 +122,7 @@ UTF8CString SourceProvider::sourceCodeDumpFilePath(const UTF8CString& dumpDirect
     if (localPath)
         m_sourceCodeDumpFilePath = FileSystem::fileSystemRepresentation(localPath.get());
     else {
-        auto baseName = makeString("source-"_s, asID(), '-', WTF::getCurrentProcessID());
+        RefPtr baseName = makeStringImpl("source-"_s, asID(), '-', WTF::getCurrentProcessID());
         RefPtr<StringImpl> filePath;
         FileSystem::FileHandle handle;
         if (dumpDirectory.isNull()) {
@@ -130,7 +130,7 @@ UTF8CString SourceProvider::sourceCodeDumpFilePath(const UTF8CString& dumpDirect
             filePath = WTF::move(result.first);
             handle = WTF::move(result.second);
         } else {
-            filePath = makeString(dumpDirectory, FileSystem::pathSeparator, baseName, ".js"_s).releaseImpl();
+            filePath = makeStringImpl(dumpDirectory, FileSystem::pathSeparator, baseName, ".js"_s);
             handle = FileSystem::openFile(filePath.get(), FileSystem::FileOpenMode::Truncate);
         }
         if (handle) {

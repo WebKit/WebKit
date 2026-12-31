@@ -348,7 +348,7 @@ void Network1BackendDispatcher::dispatch(long protocol_requestId, StringImpl* pr
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network1."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'Network1."_s, protocol_method, "' was not found"_s));
 }
 
 void Network1BackendDispatcher::loadResource1(long protocol_requestId, RefPtr<JSON::Object>&&)
@@ -404,7 +404,7 @@ void Network3BackendDispatcher::dispatch(long protocol_requestId, StringImpl* pr
 
     auto findResult = dispatchMap->find(protocol_method);
     if (findResult == dispatchMap->end()) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Network3."_s, protocol_method, "' was not found"_s).releaseImpl());
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'Network3."_s, protocol_method, "' was not found"_s));
         return;
     }
 

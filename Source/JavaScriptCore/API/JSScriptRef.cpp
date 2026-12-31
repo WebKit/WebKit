@@ -70,7 +70,7 @@ public:
             else
                 truncated = truncated.substring(0, pos);
         }
-        return truncated.toString().releaseImpl();
+        return truncated.toStringImpl();
     }
 
     VM& vm() const { return m_vm; }

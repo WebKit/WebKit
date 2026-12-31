@@ -47,9 +47,9 @@ public:
     // Create a File using the 'new File' constructor.
     static ExceptionOr<Ref<File>> create(ScriptExecutionContext&, Vector<BlobPartVariant>&&, const String& filename, const PropertyBag&);
 
-    static Ref<File> deserialize(ScriptExecutionContext* context, const String& path, const URL& srcURL, const String& type, const String& name, const std::optional<int64_t>& lastModified = std::nullopt)
+    static Ref<File> deserialize(ScriptExecutionContext* context, const String& path, const URL& srcURL, const String& type, String name, const std::optional<int64_t>& lastModified = std::nullopt)
     {
-        auto file = adoptRef(*new File(deserializationContructor, context, path, srcURL, type, name, lastModified));
+        Ref file = adoptRef(*new File(deserializationContructor, context, path, srcURL, type, WTF::move(name), lastModified));
         file->suspendIfNeeded();
         return file;
     }
@@ -95,7 +95,7 @@ private:
     File(ScriptExecutionContext*, URL&&, String&& type, String&& path, String&& name, const std::optional<FileSystem::PlatformFileID>&);
     File(ScriptExecutionContext*, const Blob&, const String& name);
     File(ScriptExecutionContext*, const File&, const String& name);
-    File(DeserializationContructor, ScriptExecutionContext*, const String& path, const URL& srcURL, const String& type, const String& name, const std::optional<int64_t>& lastModified);
+    File(DeserializationContructor, ScriptExecutionContext*, const String& path, const URL& srcURL, const String& type, String name, const std::optional<int64_t>& lastModified);
 
     bool isFile() const final { return true; }
 

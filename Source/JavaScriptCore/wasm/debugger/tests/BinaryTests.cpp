@@ -149,8 +149,8 @@ void testAllBinaryOps()
 
 #undef TEST_BINARY_OP
 
-    TEST_ASSERT(opsTested == TOTAL_BINARY_OPS, makeString("Tested all "_s, TOTAL_BINARY_OPS, " binary ops"_s));
-    TEST_ASSERT(opsSucceeded == TOTAL_BINARY_OPS, makeString("All "_s, TOTAL_BINARY_OPS, " binary ops passed strict validation"_s));
+    TEST_ASSERT(opsTested == TOTAL_BINARY_OPS, makeStringImpl("Tested all "_s, TOTAL_BINARY_OPS, " binary ops"_s));
+    TEST_ASSERT(opsSucceeded == TOTAL_BINARY_OPS, makeStringImpl("All "_s, TOTAL_BINARY_OPS, " binary ops passed strict validation"_s));
 
     dataLogLn("  Successfully tested with strict mapping validation: ", opsSucceeded, " / ", opsTested, " binary ops");
     dataLogLn("All binary ops coverage testing completed");

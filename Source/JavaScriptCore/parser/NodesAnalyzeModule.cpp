@@ -46,7 +46,7 @@ static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, RefPtr
     for (auto& attribute : attributesList->attributes()) {
         SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* key = std::get<0>(attribute);
         if (key != Identifiers::typeAtom().impl())
-            return makeUnexpected(std::tuple { ErrorType::SyntaxError, makeString("Import attribute \""_s, StringView { key }, "\" is not supported"_s).releaseImpl() });
+            return makeUnexpected(std::tuple { ErrorType::SyntaxError, makeStringImpl("Import attribute \""_s, StringView { key }, "\" is not supported"_s) });
     }
 
     for (auto& attribute : attributesList->attributes()) {
@@ -61,7 +61,7 @@ static std::expected<RefPtr<ScriptFetchParameters>, std::tuple<ErrorType, RefPtr
                 type = std::nullopt;
 
             if (!type)
-                return makeUnexpected(std::tuple { ErrorType::TypeError, makeString("Import attribute type \""_s, StringView { value }, "\" is not valid"_s).releaseImpl() });
+                return makeUnexpected(std::tuple { ErrorType::TypeError, makeStringImpl("Import attribute type \""_s, StringView { value }, "\" is not valid"_s) });
         }
     }
 

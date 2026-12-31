@@ -155,9 +155,9 @@ inline double JSFunction::originalLength(VM& vm)
 template<typename... StringTypes>
 ALWAYS_INLINE RefPtr<StringImpl> makeNameWithOutOfMemoryCheck(JSGlobalObject* globalObject, ThrowScope& throwScope, ASCIILiteral messagePrefix, StringTypes... strings)
 {
-    RefPtr<StringImpl> name = tryMakeString(strings...).releaseImpl();
+    RefPtr<StringImpl> name = tryMakeStringImpl(strings...);
     if (!name) [[unlikely]] {
-        throwOutOfMemoryError(globalObject, throwScope, makeString(messagePrefix, "name is too long"_s).impl());
+        throwOutOfMemoryError(globalObject, throwScope, makeStringImpl(messagePrefix, "name is too long"_s));
         return nullptr;
     }
     return name;

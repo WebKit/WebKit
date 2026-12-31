@@ -237,7 +237,7 @@ void SymbolTable::collectDebuggerInfo(CodeBlock* codeBlock)
     auto& rareData = ensureRareData();
     if (rareData.m_inferredName)
         return;
-    rareData.m_inferredName = String::fromUTF8(codeBlock->inferredName().span()).releaseImpl();
+    rareData.m_inferredName = StringImpl::fromUTF8(codeBlock->inferredName().span());
     ScriptExecutable* executable = codeBlock->ownerExecutable();
     if (!executable->isHostFunction()) {
         rareData.m_debuggerSourceID = executable->sourceID();

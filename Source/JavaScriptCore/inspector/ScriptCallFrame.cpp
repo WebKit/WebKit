@@ -73,7 +73,7 @@ Ref<Protocol::Console::CallFrame> ScriptCallFrame::buildInspectorObject() const
     return Protocol::Console::CallFrame::create()
         .setFunctionName(m_functionName.get())
         .setUrl(m_scriptName.get())
-        .setScriptId(String::number(m_sourceID).releaseImpl())
+        .setScriptId(StringImpl::fromNumber(m_sourceID))
         .setLineNumber(m_lineColumn.line)
         .setColumnNumber(m_lineColumn.column)
         .release();

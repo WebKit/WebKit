@@ -44,7 +44,7 @@ static RefPtr<StringImpl>& identifierPrefix()
 
 static RefPtr<StringImpl> addPrefixToIdentifier(unsigned long identifier)
 {
-    return makeString(identifierPrefix(), '.', identifier).releaseImpl();
+    return makeStringImpl(identifierPrefix(), '.', identifier);
 }
 
 void IdentifiersFactory::setIdentifierPrefix(RefPtr<StringImpl>&& prefix)

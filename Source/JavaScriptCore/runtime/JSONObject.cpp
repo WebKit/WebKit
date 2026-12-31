@@ -485,7 +485,7 @@ inline void Stringifier::indent()
     // Use a single shared string, m_repeatedGap, so we don't keep allocating new ones as we indent and unindent.
     unsigned newSize = m_indent.length() + length(m_gap);
     if (newSize > length(m_repeatedGap))
-        m_repeatedGap = makeString(m_repeatedGap, m_gap).releaseImpl();
+        m_repeatedGap = makeStringImpl(m_repeatedGap, m_gap);
     ASSERT(newSize <= length(m_repeatedGap));
     m_indent = StringView { m_repeatedGap.get() }.left(newSize);
 }
@@ -1083,7 +1083,7 @@ void FastStringifier<CharType, bufferMode>::recordFastPropertyEnumerationFailure
     else if (hasIndexedProperties(structure.indexingType()))
         recordFailure("hasIndexedProperties"_s);
     else if (structure.hasAnyKindOfGetterSetterProperties())
-        recordFailure(makeString("getter/setter: "_s, firstGetterSetterPropertyName(object)).releaseImpl());
+        recordFailure(makeStringImpl("getter/setter: "_s, firstGetterSetterPropertyName(object)));
     else if (structure.hasReadOnlyOrGetterSetterPropertiesExcludingProto())
         recordFailure("hasReadOnlyOrGetterSetterPropertiesExcludingProto"_s);
     else if (structure.isUncacheableDictionary())
@@ -2575,7 +2575,7 @@ NEVER_INLINE JSValue Walker::walk(JSValue unfiltered)
             }
             case ArrayEndVisitMember: {
                 JSObject* array = asObject(markedStack.last());
-                JSValue filteredValue = callReviver(array, jsString(vm, String::number(indexStack.last()).releaseImpl()), outValue, outValueRange);
+                JSValue filteredValue = callReviver(array, jsString(vm, StringImpl::fromNumber(indexStack.last())), outValue, outValueRange);
                 RETURN_IF_EXCEPTION(scope, { });
                 if (filteredValue.isUndefined())
                     array->methodTable()->deletePropertyByIndex(array, m_globalObject, indexStack.last());
@@ -2858,13 +2858,13 @@ JSC_DEFINE_HOST_FUNCTION(jsonProtoFuncRawJSON, (JSGlobalObject* globalObject, Ca
 
     char16_t firstCharacter = view->codeUnitAt(0);
     if (isJSONWhitespace(firstCharacter)) [[unlikely]] {
-        throwSyntaxError(globalObject, scope, makeString("JSON.rawJSON cannot accept string starting with '"_s, firstCharacter, "'"_s).impl());
+        throwSyntaxError(globalObject, scope, makeStringImpl("JSON.rawJSON cannot accept string starting with '"_s, firstCharacter, "'"_s));
         return { };
     }
 
     char16_t lastCharacter = view->codeUnitAt(view->length() - 1);
     if (isJSONWhitespace(lastCharacter)) [[unlikely]] {
-        throwSyntaxError(globalObject, scope, makeString("JSON.rawJSON cannot accept string ending with '"_s, lastCharacter, "'"_s).impl());
+        throwSyntaxError(globalObject, scope, makeStringImpl("JSON.rawJSON cannot accept string ending with '"_s, lastCharacter, "'"_s));
         return { };
     }
 

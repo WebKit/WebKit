@@ -34,7 +34,7 @@ void reifyStaticAccessor(VM& vm, const HashTableValue& value, JSObject& thisObje
         if (value.attributes() & PropertyAttribute::Builtin)
             getter = JSFunction::create(vm, globalObject, value.builtinAccessorGetterGenerator()(vm), globalObject);
         else {
-            RefPtr<StringImpl> getterName = tryMakeString("get "_s, propertyName.publicName()).releaseImpl();
+            RefPtr<StringImpl> getterName = tryMakeStringImpl("get "_s, propertyName.publicName());
             if (!getterName)
                 return;
             getter = JSFunction::create(vm, globalObject, 0, getterName.get(), value.accessorGetter(), ImplementationVisibility::Public);

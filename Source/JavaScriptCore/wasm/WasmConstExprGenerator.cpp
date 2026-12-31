@@ -328,7 +328,7 @@ private:
     // names the same byte position the module parser would have reported.
     [[nodiscard]] NEVER_INLINE UnexpectedResult failedToAllocate(ASCIILiteral kind, size_t offset) const
     {
-        return UnexpectedResult(makeString("WebAssembly.Module doesn't parse at byte "_s, m_offsetInSource + offset, ": Failed to allocate new "_s, kind).releaseImpl());
+        return UnexpectedResult(makeStringImpl("WebAssembly.Module doesn't parse at byte "_s, m_offsetInSource + offset, ": Failed to allocate new "_s, kind));
     }
 
     ConstExprValue loadGlobal(uint32_t index)
@@ -511,7 +511,7 @@ protected:
     {
         using namespace FailureHelper; // See ADL comment in WasmParser.h.
         size_t offset = m_offsetInSource + m_parser->offset();
-        return UnexpectedResult(makeString("WebAssembly.Module doesn't parse at byte "_s, offset, ": "_s, makeString(args)...).releaseImpl());
+        return UnexpectedResult(makeStringImpl("WebAssembly.Module doesn't parse at byte "_s, offset, ": "_s, makeString(args)...));
     }
 #define WASM_COMPILE_FAIL_IF(condition, ...) do { \
         if (condition) [[unlikely]]                  \

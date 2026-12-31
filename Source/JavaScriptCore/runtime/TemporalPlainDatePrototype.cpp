@@ -516,11 +516,11 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainDatePrototypeFuncToString, (JSGlobalObject
     if (equal(calOpt, "never"_s))
         result = base;
     else if (equal(calOpt, "always"_s))
-        result = makeString(base, "[u-ca="_s, calId, ']').releaseImpl();
+        result = makeStringImpl(base, "[u-ca="_s, calId, ']');
     else if (equal(calOpt, "critical"_s))
-        result = makeString(base, "[!u-ca="_s, calId, ']').releaseImpl();
+        result = makeStringImpl(base, "[!u-ca="_s, calId, ']');
     else if (plainDate->calendarID() != iso8601CalendarID())
-        result = makeString(base, "[u-ca="_s, calId, ']').releaseImpl();
+        result = makeStringImpl(base, "[u-ca="_s, calId, ']');
     else
         result = base;
     RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, WTF::move(result))));

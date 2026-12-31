@@ -1653,7 +1653,7 @@ public:
     void encode(Encoder& encoder, const StringSourceProvider& sourceProvider)
     {
         Base::encode(encoder, sourceProvider);
-        m_source.encode(encoder, sourceProvider.source().toString().impl());
+        m_source.encode(encoder, sourceProvider.source().toStringImpl());
     }
 
     StringSourceProvider* decode(Decoder& decoder, SourceProviderSourceType sourceType) const

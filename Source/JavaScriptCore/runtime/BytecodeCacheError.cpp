@@ -49,7 +49,7 @@ bool BytecodeCacheError::WriteError::isValid() const
 
 RefPtr<StringImpl> BytecodeCacheError::WriteError::message() const
 {
-    return makeString("Could not write the full cache file to disk. Only wrote "_s, m_written, " of the expected "_s, m_expected, " bytes."_s).releaseImpl();
+    return makeStringImpl("Could not write the full cache file to disk. Only wrote "_s, m_written, " of the expected "_s, m_expected, " bytes."_s);
 }
 
 BytecodeCacheError& BytecodeCacheError::operator=(const ParserError& error)

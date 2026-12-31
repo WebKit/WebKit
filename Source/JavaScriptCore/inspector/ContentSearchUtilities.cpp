@@ -94,7 +94,7 @@ static Vector<std::pair<size_t, RefPtr<StringImpl>>> getRegularExpressionMatches
 
         int matchLength;
         if (regex.match(line, 0, &matchLength) != -1)
-            result.append({ lineNumber, line.toString().releaseImpl() });
+            result.append({ lineNumber, line.toStringImpl() });
 
         start = nextStart;
     }
@@ -158,7 +158,7 @@ RegularExpression createRegularExpressionForString(StringImpl* string, SearchTyp
         pattern = string;
         break;
     case SearchType::ExactString:
-        pattern = makeString('^', escapeStringForRegularExpressionSource(string), '$').releaseImpl();
+        pattern = makeStringImpl('^', escapeStringForRegularExpressionSource(string), '$');
         break;
     case SearchType::ContainsString:
         pattern = escapeStringForRegularExpressionSource(string);

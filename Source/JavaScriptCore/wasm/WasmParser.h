@@ -105,7 +105,7 @@ protected:
     [[nodiscard]] NEVER_INLINE UnexpectedResult fail(std::span<const uint8_t> pc, Args... args) const
     {
         using namespace FailureHelper; // See ADL comment in namespace above.
-        return UnexpectedResult(makeString("WebAssembly.Module doesn't parse at byte "_s, offsetFromPC(pc), ": "_s, makeString(args)...).releaseImpl());
+        return UnexpectedResult(makeStringImpl("WebAssembly.Module doesn't parse at byte "_s, offsetFromPC(pc), ": "_s, makeString(args)...));
     }
 
 #define WASM_PARSER_FAIL_IF(condition, ...) do { \

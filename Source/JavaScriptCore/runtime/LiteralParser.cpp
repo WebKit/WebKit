@@ -880,7 +880,7 @@ ALWAYS_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lex(Literal
             return tokenType;
         }
     }
-    m_lexErrorMessage = makeString("Unrecognized token '"_s, span(*m_ptr), '\'').releaseImpl();
+    m_lexErrorMessage = makeStringImpl("Unrecognized token '"_s, span(*m_ptr), '\'');
     if constexpr (reviverMode == JSONReviverMode::Enabled)
         m_currentTokenEnd = m_ptr;
     return TokError;
@@ -1339,11 +1339,11 @@ NEVER_INLINE TokenType LiteralParser<CharType, reviverMode>::Lexer::lexStringErr
     }
     const CharType* escaped = ptr + 1;
     if (*escaped != 'u')
-        m_lexErrorMessage = makeString("Invalid escape character "_s, span(*escaped)).releaseImpl();
+        m_lexErrorMessage = makeStringImpl("Invalid escape character "_s, span(*escaped));
     else if (m_end - escaped < 5)
         m_lexErrorMessage = "\\u must be followed by 4 hex digits"_si;
     else
-        m_lexErrorMessage = makeString("\"\\"_s, std::span { escaped, 5 }, "\" is not a valid unicode escape"_s).releaseImpl();
+        m_lexErrorMessage = makeStringImpl("\"\\"_s, std::span { escaped, 5 }, "\" is not a valid unicode escape"_s);
     return TokError;
 }
 
@@ -1527,7 +1527,7 @@ ALWAYS_INLINE JSValue LiteralParser<CharType, reviverMode>::parsePrimitiveValue(
 
         auto tryMakeErrorString = [&](unsigned length) -> RefPtr<StringImpl> {
             bool addEllipsis = length != token->stringOrIdentifierLength;
-            return tryMakeString("Unexpected identifier \""_s, std::span { token->identifierStart, length }, addEllipsis ? "..."_s : ""_s, '"').releaseImpl();
+            return tryMakeStringImpl("Unexpected identifier \""_s, std::span { token->identifierStart, length }, addEllipsis ? "..."_s : ""_s, '"');
         };
 
         constexpr unsigned maxLength = 200;

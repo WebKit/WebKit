@@ -74,7 +74,7 @@ struct StopReasonInfo {
 // Reference: https://sourceware.org/gdb/current/onlinedocs/gdb/Stop-Reply-Packets.html
 static RefPtr<StringImpl> signalStopString(int signo)
 {
-    return makeString('T', hex(signo, 2, WTF::Uppercase)).releaseImpl();
+    return makeStringImpl('T', hex(signo, 2, WTF::Uppercase));
 }
 
 // Maps DebugState::Reason to GDB RSP T-packet signal and reason suffix.
@@ -790,7 +790,7 @@ static RefPtr<StringImpl> getThreadName(const DebugState& state, uint64_t vmId)
         RELEASE_ASSERT(state.isStoppedAtSystemCall());
         stateName = "system-call"_s;
     }
-    return makeString(stateName, " tid:0x"_s, hex(vmId, Lowercase)).releaseImpl();
+    return makeStringImpl(stateName, " tid:0x"_s, hex(vmId, Lowercase));
 }
 
 struct ThreadInfo {
@@ -896,7 +896,7 @@ void ExecutionHandler::sendStopReplyForThread(AbstractLocker& locker, uint64_t v
                     description.append(", "_s);
                 description.append(ids[i]);
             }
-            for (UChar c : StringView(description.toString()).codeUnits())
+            for (UChar c : StringView(description).codeUnits())
                 reply.append(hex(static_cast<uint8_t>(c), 2, Lowercase));
             reply.append(';');
         }
@@ -910,8 +910,8 @@ void ExecutionHandler::sendStopReplyForThread(AbstractLocker& locker, uint64_t v
         reply.append(';');
     }
 
-    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger] Sending stop reply: target thread="_s, hex(vmId), ", total threads="_s, allThreads.size(), ", packet="_s, reply.toString());
-    sendReplyImpl(locker, reply.toString());
+    dataLogLnIf(Options::verboseWasmDebugger(), "[Debugger] Sending stop reply: target thread="_s, hex(vmId), ", total threads="_s, allThreads.size(), ", packet="_s, StringView { reply });
+    sendReplyImpl(locker, reply);
 }
 
 void ExecutionHandler::sendReply(StringView reply)
@@ -926,7 +926,7 @@ void ExecutionHandler::sendReplyImpl(AbstractLocker&, StringView reply) WTF_REQU
     for (auto character : reply.codeUnits())
         checksum += character;
 
-    RefPtr<StringImpl> packet = makeString('$', reply, '#', hex(checksum, 2, Lowercase)).releaseImpl();
+    RefPtr<StringImpl> packet = makeStringImpl('$', reply, '#', hex(checksum, 2, Lowercase));
 
 #if ENABLE(REMOTE_INSPECTOR)
     if (m_debugServer.isRWIMode()) {

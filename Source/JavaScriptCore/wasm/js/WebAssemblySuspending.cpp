@@ -175,8 +175,8 @@ void* runWebAssemblySuspendingFunction(JSGlobalObject* globalObject, CallFrame* 
         return { };
     }
     if (outcome == SlicingOutcome::Error) {
-        auto errorString = makeString("JSPI stack scan failed: "_s, errorMessage);
-        throwException(globalObject, scope, createJSWebAssemblySuspendError(globalObject, vm, errorString.impl()));
+        RefPtr errorString = makeStringImpl("JSPI stack scan failed: "_s, errorMessage);
+        throwException(globalObject, scope, createJSWebAssemblySuspendError(globalObject, vm, errorString.get()));
         return { };
     }
     ASSERT(outcome == SlicingOutcome::Success);

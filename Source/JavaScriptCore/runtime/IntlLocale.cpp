@@ -560,7 +560,7 @@ StringImpl* IntlLocale::maximal()
             if (!m_maximal)
                 m_maximal = baseName();
             if (m_nonUnicodeExtensions)
-                m_maximal = makeString(m_maximal, m_nonUnicodeExtensions).releaseImpl();
+                m_maximal = makeStringImpl(m_maximal, m_nonUnicodeExtensions);
         }
     }
     return m_maximal.get();
@@ -624,7 +624,7 @@ StringImpl* IntlLocale::minimal()
             if (!m_minimal)
                 m_minimal = baseName();
             if (m_nonUnicodeExtensions)
-                m_minimal = makeString(m_minimal, m_nonUnicodeExtensions).releaseImpl();
+                m_minimal = makeStringImpl(m_minimal, m_nonUnicodeExtensions);
         }
     }
     return m_minimal.get();
@@ -643,7 +643,7 @@ StringImpl* IntlLocale::toString()
             if (!m_fullString)
                 m_fullString = baseName();
             if (m_nonUnicodeExtensions)
-                m_fullString = makeString(m_fullString, m_nonUnicodeExtensions).releaseImpl();
+                m_fullString = makeStringImpl(m_fullString, m_nonUnicodeExtensions);
         }
     }
     return m_fullString.get();

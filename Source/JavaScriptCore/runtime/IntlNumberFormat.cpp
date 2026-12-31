@@ -410,7 +410,7 @@ void IntlNumberFormat::initializeNumberFormat(JSGlobalObject* globalObject, JSVa
     m_signDisplay = intlOption<SignDisplay>(globalObject, options, Identifiers::signDisplayAtom(), { { "auto"_s, SignDisplay::Auto }, { "never"_s, SignDisplay::Never }, { "always"_s, SignDisplay::Always }, { "exceptZero"_s, SignDisplay::ExceptZero }, { "negative"_s, SignDisplay::Negative } }, "signDisplay must be either \"auto\", \"never\", \"always\", \"exceptZero\", or \"negative\""_s, SignDisplay::Auto);
     RETURN_IF_EXCEPTION(scope, void());
 
-    auto dataLocaleWithExtensions = !m_numberingSystem ? makeASCIICString(m_dataLocale) : makeASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
+    auto dataLocaleWithExtensions = !m_numberingSystem ? makeASCIICString(m_dataLocale) : makeASCIICString(makeStringImpl(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
     dataLogLnIf(IntlNumberFormatInternal::verbose, "dataLocaleWithExtensions:(", dataLocaleWithExtensions , ")");
 
     // Options are obtained. Configure formatter here.

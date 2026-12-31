@@ -672,13 +672,13 @@ void TestAPI::markedJSValueArrayAndGC()
         JSC::JSLockHolder locker(globalObject->vm());
         JSC::MarkedVector<JSValueRef> values(count);
         for (unsigned index = 0; index < count; ++index) {
-            JSValueRef string = JSValueMakeString(context, APIString(makeString("Prefix"_s, index).impl()));
+            JSValueRef string = JSValueMakeString(context, APIString(makeStringImpl("Prefix"_s, index)));
             values.append(string);
         }
         JSSynchronousGarbageCollectForDebugging(context);
         bool ok = true;
         for (unsigned index = 0; index < count; ++index) {
-            JSValueRef string = JSValueMakeString(context, APIString(makeString("Prefix"_s, index).impl()));
+            JSValueRef string = JSValueMakeString(context, APIString(makeStringImpl("Prefix"_s, index)));
             if (!JSValueIsStrictEqual(context, values[index], string))
                 ok = false;
         }
@@ -1375,7 +1375,7 @@ void TestAPI::sourceProfiler()
             sourceFromPayload(*payload),
             ++profileCounter,
             payload->globalObject,
-            payload->sourceCode ? payload->sourceCode->view().toString().releaseImpl() : nullptr,
+            payload->sourceCode ? payload->sourceCode->view().toStringImpl() : nullptr,
             !!payload->sourceCode,
         });
     };

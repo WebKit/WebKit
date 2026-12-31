@@ -140,10 +140,14 @@ public:
     bool containsOnlyASCII() const;
 
     String toString() const;
+    RefPtr<StringImpl> toStringImpl() const; // Same as toString(), for code that holds strings as RefPtr<StringImpl>.
     // SWIFT_UNSAFE because what the WithoutCopying functions return doesn't keep the characters alive.
     SWIFT_UNSAFE String toStringWithoutCopying() const;
     AtomString toAtomString() const;
     AtomString toExistingAtomString() const;
+    // Same as toAtomString() and toExistingAtomString(), for code that holds strings as RefPtr<AtomStringImpl>.
+    RefPtr<AtomStringImpl> toAtomStringImpl() const;
+    RefPtr<AtomStringImpl> toExistingAtomStringImpl() const;
 
 #if USE(CF)
     // These functions convert null strings to empty strings.
@@ -783,6 +787,13 @@ inline String StringView::toString() const
     return span16();
 }
 
+inline RefPtr<StringImpl> StringView::toStringImpl() const
+{
+    if (is8Bit())
+        return StringImpl::createOrNull(span8());
+    return StringImpl::createOrNull(span16());
+}
+
 inline AtomString StringView::toAtomString() const
 {
     if (is8Bit())
@@ -791,6 +802,20 @@ inline AtomString StringView::toAtomString() const
 }
 
 inline AtomString StringView::toExistingAtomString() const
+{
+    if (is8Bit())
+        return AtomStringImpl::lookUp(span8());
+    return AtomStringImpl::lookUp(span16());
+}
+
+inline RefPtr<AtomStringImpl> StringView::toAtomStringImpl() const
+{
+    if (is8Bit())
+        return AtomStringImpl::add(span8());
+    return AtomStringImpl::add(span16());
+}
+
+inline RefPtr<AtomStringImpl> StringView::toExistingAtomStringImpl() const
 {
     if (is8Bit())
         return AtomStringImpl::lookUp(span8());

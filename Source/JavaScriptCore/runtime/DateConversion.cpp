@@ -110,7 +110,7 @@ RefPtr<StringImpl> formatDateTime(PlainGregorianDateTime t, DateTimeFormat forma
     auto result = std::span<const Latin1Character> { buffer }.first(buffer.size() - destination.size());
     if (isEmpty(timeZoneName))
         return StringImpl::create(result);
-    return makeString(result, " ("_s, timeZoneName, ')').releaseImpl();
+    return makeStringImpl(result, " ("_s, timeZoneName, ')');
 }
 
 } // namespace JSC

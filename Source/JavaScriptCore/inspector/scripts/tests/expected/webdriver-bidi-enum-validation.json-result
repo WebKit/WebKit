@@ -286,7 +286,7 @@ void CommandDomainBackendDispatcher::dispatch(long protocol_requestId, StringImp
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'CommandDomain."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'CommandDomain."_s, protocol_method, "' was not found"_s));
 }
 
 void CommandDomainBackendDispatcher::command(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
@@ -310,13 +310,13 @@ void CommandDomainBackendDispatcher::command(long protocol_requestId, RefPtr<JSO
 
     auto in_enumRequired = Protocol::TestHelpers::parseEnumValueFromString<Protocol::TypeDomain::Enum>(in_enumRequired_json);
     if (!in_enumRequired) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown enumRequired: "_s, in_enumRequired_json).releaseImpl());
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeStringImpl("Unknown enumRequired: "_s, in_enumRequired_json));
         return;
     }
 
     auto in_opt_enumOptional = Protocol::TestHelpers::parseEnumValueFromString<Protocol::TypeDomain::Enum>(in_opt_enumOptional_json);
     if (!isEmpty(in_opt_enumOptional_json) && !in_opt_enumOptional) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown enumOptional: "_s, in_opt_enumOptional_json).releaseImpl());
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeStringImpl("Unknown enumOptional: "_s, in_opt_enumOptional_json));
         return;
     }
 

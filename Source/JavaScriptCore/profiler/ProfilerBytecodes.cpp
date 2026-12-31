@@ -63,7 +63,7 @@ Ref<JSON::Value> Bytecodes::toJSON(Dumper& dumper) const
     if (Options::abbreviateSourceCodeForProfiler()) {
         unsigned size = Options::abbreviateSourceCodeForProfiler();
         if (length(sourceCode) > size)
-            sourceCode = makeString(StringView(sourceCode.get()).left(size - 1), horizontalEllipsis).releaseImpl();
+            sourceCode = makeStringImpl(StringView(sourceCode.get()).left(size - 1), horizontalEllipsis);
     }
     result->setString(dumper.keys().m_sourceCode.get(), WTF::move(sourceCode));
     result->setString(dumper.keys().m_hash.get(), StringImpl::fromUTF8(toUTF8CString(m_hash).span()));

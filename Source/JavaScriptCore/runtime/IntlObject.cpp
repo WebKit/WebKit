@@ -678,7 +678,7 @@ unsigned intlDefaultNumberOption(JSGlobalObject* globalObject, JSValue value, Pr
         RETURN_IF_EXCEPTION(scope, 0);
 
         if (!(doubleValue >= minimum && doubleValue <= maximum)) {
-            throwException(globalObject, scope, createRangeError(globalObject, makeString(property.publicName(), " is out of range"_s).impl()));
+            throwException(globalObject, scope, createRangeError(globalObject, makeStringImpl(property.publicName(), " is out of range"_s)));
             return 0;
         }
         return static_cast<unsigned>(doubleValue);
@@ -797,7 +797,7 @@ Vector<RefPtr<StringImpl>> canonicalizeLocaleList(JSGlobalObject* globalObject, 
                 }
             }
 
-            RefPtr<StringImpl> errorMessage = tryMakeString("invalid language tag: "_s, tag).releaseImpl();
+            RefPtr<StringImpl> errorMessage = tryMakeStringImpl("invalid language tag: "_s, tag);
             if (!errorMessage) [[unlikely]] {
                 throwException(globalObject, scope, createOutOfMemoryError(globalObject));
                 return { };
@@ -1041,11 +1041,11 @@ ResolvedLocale resolveLocale(JSGlobalObject* globalObject, const LocaleSet& avai
                 });
                 if (dataPos != notFound) {
                     value = keyLocaleData[dataPos];
-                    supportedExtensionAddition = makeString('-', keyString, '-', value).releaseImpl();
+                    supportedExtensionAddition = makeStringImpl('-', keyString, '-', value);
                 }
             } else if (keyLocaleData.contains("true"_s)) {
                 value = "true"_si;
-                supportedExtensionAddition = makeString('-', keyString).releaseImpl();
+                supportedExtensionAddition = makeStringImpl('-', keyString);
             }
         }
 
@@ -1063,7 +1063,7 @@ ResolvedLocale resolveLocale(JSGlobalObject* globalObject, const LocaleSet& avai
 
     if (supportedExtension.length() > 2) {
         StringView foundLocaleView(foundLocale);
-        foundLocale = makeString(foundLocaleView.left(matcherResult.extensionIndex), StringView { supportedExtension }, foundLocaleView.substring(matcherResult.extensionIndex)).releaseImpl();
+        foundLocale = makeStringImpl(foundLocaleView.left(matcherResult.extensionIndex), StringView { supportedExtension }, foundLocaleView.substring(matcherResult.extensionIndex));
     }
 
     resolved.locale = WTF::move(foundLocale);
@@ -2170,7 +2170,7 @@ RefPtr<StringImpl> TimeZone::toICUString() const
         offset = -offset;
     constexpr int64_t nsPerMinute = 1000LL * 1000 * 1000 * 60;
     int64_t totalMinutes = offset / nsPerMinute;
-    return makeString("GMT"_s, negative ? '-' : '+', pad('0', 2, totalMinutes / 60), pad('0', 2, totalMinutes % 60)).releaseImpl();
+    return makeStringImpl("GMT"_s, negative ? '-' : '+', pad('0', 2, totalMinutes / 60), pad('0', 2, totalMinutes % 60));
 }
 
 TimeZoneID utcTimeZoneIDStorage { std::numeric_limits<TimeZoneID>::max() };

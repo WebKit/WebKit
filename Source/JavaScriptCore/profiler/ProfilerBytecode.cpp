@@ -39,8 +39,8 @@ Ref<JSON::Value> Bytecode::toJSON(Dumper& dumper) const
 {
     auto result = JSON::Object::create();
     result->setDouble(dumper.keys().m_bytecodeIndex.get(), m_bytecodeIndex);
-    result->setString(dumper.keys().m_opcode.get(), String::fromUTF8(opcodeNames[m_opcodeID]).releaseImpl());
-    result->setString(dumper.keys().m_description.get(), String::fromUTF8(m_description.span()).releaseImpl());
+    result->setString(dumper.keys().m_opcode.get(), StringImpl::fromUTF8(opcodeNames[m_opcodeID]));
+    result->setString(dumper.keys().m_description.get(), StringImpl::fromUTF8(m_description.span()));
     return result;
 }
 

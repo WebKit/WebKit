@@ -108,7 +108,7 @@ inline uint64_t JSValue::toIndex(JSGlobalObject* globalObject, ASCIILiteral erro
     if (isInt32()) {
         int32_t integer = asInt32();
         if (integer < 0) [[unlikely]] {
-            throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " cannot be negative"_s).impl()));
+            throwException(globalObject, scope, createRangeError(globalObject, makeStringImpl(errorName, " cannot be negative"_s)));
             return 0;
         }
         return integer;
@@ -117,12 +117,12 @@ inline uint64_t JSValue::toIndex(JSGlobalObject* globalObject, ASCIILiteral erro
     double d = toIntegerOrInfinity(globalObject);
     RETURN_IF_EXCEPTION(scope, 0);
     if (d < 0) [[unlikely]] {
-        throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " cannot be negative"_s).impl()));
+        throwException(globalObject, scope, createRangeError(globalObject, makeStringImpl(errorName, " cannot be negative"_s)));
         return 0;
     }
 
     if (d > maxSafeInteger()) [[unlikely]] {
-        throwException(globalObject, scope, createRangeError(globalObject, makeString(errorName, " larger than (2 ** 53) - 1"_s).impl()));
+        throwException(globalObject, scope, createRangeError(globalObject, makeStringImpl(errorName, " larger than (2 ** 53) - 1"_s)));
         return 0;
     }
 

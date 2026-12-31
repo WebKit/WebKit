@@ -309,7 +309,7 @@ void DatabaseBackendDispatcher::dispatch(long protocol_requestId, StringImpl* pr
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'legacyDatabase."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'legacyDatabase."_s, protocol_method, "' was not found"_s));
 }
 
 void DatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
@@ -604,7 +604,7 @@ void DatabaseFrontendDispatcher::didEncounterError(RefPtr<Protocol::Database::Er
         protocol_paramsObject->setObject("sqlError"_s, opt_sqlError.releaseNonNull());
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 } // namespace Inspector
@@ -1337,7 +1337,7 @@ using namespace Inspector;
     if (sqlError)
         protocol_paramsObject->setObject("sqlError"_s, [(*sqlError) toJSONObject]);
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
-    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    router.sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 @end

@@ -357,8 +357,8 @@ static void testContinueRunsOnlyContinueThread()
         return;
     }
 
-    RefPtr<StringImpl> runnerThread = makeString(hex(runner->identifier().toUInt64(), Lowercase)).releaseImpl();
-    debugServer->handlePacket(makeString("Hc"_s, runnerThread));
+    RefPtr<StringImpl> runnerThread = makeStringImpl(hex(runner->identifier().toUInt64(), Lowercase));
+    debugServer->handlePacket(makeStringImpl("Hc"_s, runnerThread));
     CHECK(startsWith(lastReply(), "$OK#"_s), "Hc should be answered OK, got ", lastReply());
 
     // An Hc naming no stopped VM is refused; the debuggee is unchanged.
@@ -379,7 +379,7 @@ static void testContinueRunsOnlyContinueThread()
     waitForConditionAndCheck("The runner did not stop"_s, [&] {
         return startsWith(lastReply(), "$T"_s);
     });
-    CHECK(startsWith(lastReply(), makeString("$T05thread:"_s, runnerThread, ';')), "The stop should be the runner's, got ", lastReply());
+    CHECK(startsWith(lastReply(), makeStringImpl("$T05thread:"_s, runnerThread, ';')), "The stop should be the runner's, got ", lastReply());
     validateStop();
     CHECK(executionHandler->debuggeeVM() == runner, "The runner should be the debuggee after its stop");
     for (auto& [vm, record] : stopRecords)
@@ -402,7 +402,7 @@ static void testContinueRunsOnlyContinueThread()
     });
     executionHandler->breakpointManager()->clearAllBreakpoints();
     VM* loneRunner = executionHandler->debuggeeVM();
-    debugServer->handlePacket(makeString("Hc"_s, hex(loneRunner->identifier().toUInt64(), Lowercase)));
+    debugServer->handlePacket(makeStringImpl("Hc"_s, hex(loneRunner->identifier().toUInt64(), Lowercase)));
     debugServer->handlePacket("c"_s);
     CHECK(VMManager::info().worldMode == VMManager::Mode::RunOne, "'c' after Hc should run the debuggee alone");
 

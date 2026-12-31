@@ -368,9 +368,9 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
                 const bool isBuiltinImport = !isStringConstantImport && moduleInformation.findEnabledBuiltin(import);
                 if (!isStringConstantImport && !isBuiltinImport) {
                     if (import.module->startsWith("wasm-js:"_s))
-                        return exception(createJSWebAssemblyLinkError(globalObject, vm, makeString("Import module '"_s, StringView(moduleName.impl()), "' is reserved"_s).impl()));
+                        return exception(createJSWebAssemblyLinkError(globalObject, vm, makeStringImpl("Import module '"_s, StringView(moduleName.impl()), "' is reserved"_s)));
                     if (isReservedESMName(import.field))
-                        return exception(createJSWebAssemblyLinkError(globalObject, vm, makeString("Import name '"_s, StringView(fieldName.impl()), "' is reserved"_s).impl()));
+                        return exception(createJSWebAssemblyLinkError(globalObject, vm, makeStringImpl("Import name '"_s, StringView(fieldName.impl()), "' is reserved"_s)));
                 } else
                     skipRequestedModule = true;
             }
@@ -394,7 +394,7 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
     if (fromModuleLoader) {
         for (auto& exp : moduleInformation.exports) {
             if (isReservedESMName(exp.field))
-                return exception(createJSWebAssemblyLinkError(globalObject, vm, makeString("Export name '"_s, exp.field, "' is reserved"_s).impl()));
+                return exception(createJSWebAssemblyLinkError(globalObject, vm, makeStringImpl("Export name '"_s, exp.field, "' is reserved"_s)));
         }
     }
 
@@ -542,7 +542,7 @@ JSValue JSWebAssemblyInstance::ensureFunctionWrapper(FunctionSpaceIndex function
         auto wasmCallee = calleeGroup->wasmCalleeFromFunctionIndexSpace(functionIndexSpace);
         ASSERT(wasmCallee);
         Ref rtt = m_module->rttFromFunctionIndexSpace(functionIndexSpace);
-        WebAssemblyFunction* function = WebAssemblyFunction::create(vm, globalObject, globalObject->webAssemblyFunctionStructure(), rtt->argumentCount(), makeString(functionIndexSpace.rawIndex()).impl(), this, *wasmCallee, calleeGroup->entrypointFromFunctionIndexSpace(functionIndexSpace), WTF::move(rtt));
+        WebAssemblyFunction* function = WebAssemblyFunction::create(vm, globalObject, globalObject->webAssemblyFunctionStructure(), rtt->argumentCount(), makeStringImpl(functionIndexSpace.rawIndex()), this, *wasmCallee, calleeGroup->entrypointFromFunctionIndexSpace(functionIndexSpace), WTF::move(rtt));
         wrapper = function;
     }
 

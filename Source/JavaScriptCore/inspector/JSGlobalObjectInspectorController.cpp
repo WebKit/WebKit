@@ -171,7 +171,7 @@ void JSGlobalObjectInspectorController::appendAPIBacktrace(ScriptCallStack& call
     for (int i = 0; i < size; ++i) {
         auto demangled = StackTraceSymbolResolver::demangle(stack[i]);
         if (demangled)
-            callStack.append(ScriptCallFrame(String::fromLatin1(demangled->demangledName() ? demangled->demangledName() : demangled->mangledName()).releaseImpl(), "[native code]"_si, noSourceID, { }));
+            callStack.append(ScriptCallFrame(StringImpl::fromLatin1(demangled->demangledName() ? demangled->demangledName() : demangled->mangledName()), "[native code]"_si, noSourceID, { }));
         else
             callStack.append(ScriptCallFrame("?"_si, "[native code]"_si, noSourceID, { }));
     }

@@ -235,7 +235,7 @@ void IntlDurationFormat::initializeDurationFormat(JSGlobalObject* globalObject, 
 
     m_numberingSystem = resolved.extensions[static_cast<unsigned>(RelevantExtensionKey::Nu)];
     m_dataLocale = resolved.dataLocale;
-    m_dataLocaleWithExtensions = !m_numberingSystem ? makeASCIICString(m_dataLocale) : makeASCIICString(makeString(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
+    m_dataLocaleWithExtensions = !m_numberingSystem ? makeASCIICString(m_dataLocale) : makeASCIICString(makeStringImpl(m_dataLocale, "-u-nu-"_s, m_numberingSystem));
 
     m_style = intlOption<Style>(globalObject, options, Identifiers::styleAtom(), { { "long"_s, Style::Long }, { "short"_s, Style::Short }, { "narrow"_s, Style::Narrow }, { "digital"_s, Style::Digital } }, "style must be either \"long\", \"short\", \"narrow\", or \"digital\""_s, Style::Short);
     RETURN_IF_EXCEPTION(scope, void());
@@ -395,7 +395,7 @@ static RefPtr<StringImpl> buildDecimalFormat(TemporalUnit unit, Int128 ns)
     else if (unit == TemporalUnit::Millisecond)
         exponent = "E-6"_s;
 
-    return makeString(int128ToString(ns), exponent).releaseImpl();
+    return makeStringImpl(int128ToString(ns), exponent);
 }
 
 static void partitionDurationFormatPattern(JSGlobalObject* globalObject, const IntlDurationFormat* durationFormat, ISO8601::Duration duration, NOESCAPE const Invocable<void(bool, TemporalUnit, StringView, UFormattedNumber*)> auto& elementFunctor, NOESCAPE const Invocable<void(bool, TemporalUnit, StringImpl*)> auto& literalFunctor)
@@ -719,7 +719,7 @@ JSValue IntlDurationFormat::formatToParts(JSGlobalObject* globalObject, ISO8601:
         }
         if (!followsLiteral)
             groupedElements.constructAndAppend();
-        groupedElements.last().append({ ElementType::Element, valueSignBit, unit, string.toString().releaseImpl(), WTF::move(fieldIterator) });
+        groupedElements.last().append({ ElementType::Element, valueSignBit, unit, string.toStringImpl(), WTF::move(fieldIterator) });
         followsLiteral = false;
     };
     auto appendLiteral = [&](bool valueSignBit, TemporalUnit unit, StringImpl* separator) {

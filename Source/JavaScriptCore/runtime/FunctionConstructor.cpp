@@ -92,15 +92,15 @@ static RefPtr<StringImpl> stringifyFunction(JSGlobalObject* globalObject, const 
     RefPtr<StringImpl> program;
     functionConstructorParametersEndPosition = std::nullopt;
     if (args.isEmpty())
-        program = makeString(prefix, functionName.impl(), "(\n) {\n\n}"_s).releaseImpl();
+        program = makeStringImpl(prefix, functionName.impl(), "(\n) {\n\n}"_s);
     else if (args.size() == 1) {
         JSValue arg0 = args.at(0);
         if (arg0.isString()) [[likely]]
-            program = tryMakeString(prefix, functionName.string(), "(\n) {\n"_s, asString(arg0), "\n}"_s).releaseImpl();
+            program = tryMakeStringImpl(prefix, functionName.string(), "(\n) {\n"_s, asString(arg0), "\n}"_s);
         else {
             auto body = arg0.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
-            program = tryMakeString(prefix, functionName.string(), "(\n) {\n"_s, body, "\n}"_s).releaseImpl();
+            program = tryMakeStringImpl(prefix, functionName.string(), "(\n) {\n"_s, body, "\n}"_s);
         }
 
         if (!program) [[unlikely]] {
@@ -114,14 +114,14 @@ static RefPtr<StringImpl> stringifyFunction(JSGlobalObject* globalObject, const 
         size_t arg0Length = 0;
         if (arg0.isString() && arg1.isString()) [[likely]] {
             arg0Length = asString(arg0)->length();
-            program = tryMakeString(prefix, functionName.string(), "("_s, asString(arg0), "\n) {\n"_s, asString(arg1), "\n}"_s).releaseImpl();
+            program = tryMakeStringImpl(prefix, functionName.string(), "("_s, asString(arg0), "\n) {\n"_s, asString(arg1), "\n}"_s);
         } else {
             RefPtr<StringImpl> arg = arg0.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
             RefPtr<StringImpl> body = arg1.toWTFString(globalObject);
             RETURN_IF_EXCEPTION(scope, { });
             arg0Length = length(arg);
-            program = tryMakeString(prefix, functionName.string(), "("_s, arg, "\n) {\n"_s, body, "\n}"_s).releaseImpl();
+            program = tryMakeStringImpl(prefix, functionName.string(), "("_s, arg, "\n) {\n"_s, body, "\n}"_s);
         }
 
         if (!program) [[unlikely]] {

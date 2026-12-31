@@ -16,7 +16,7 @@
 
 namespace WTF {
 
-void StringBuilder::appendQuotedJSONString(const String& string)
+void StringBuilder::appendQuotedJSONString(StringView string)
 {
     if (hasOverflowed())
         return;

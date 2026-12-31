@@ -178,7 +178,7 @@ static std::optional<ZDTEpochArgs> toEpochArgsFromString(JSGlobalObject* globalO
     //   discharges Step 5.d's "Assert: annotation is not empty".
     auto parsed = ISO8601::parseISODateTime(string, ISO8601::TemporalProduction::DateTimeZoned);
     if (!parsed) [[unlikely]] {
-        throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, string), "' is not a valid Temporal.ZonedDateTime string"_s).impl());
+        throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(100, string), "' is not a valid Temporal.ZonedDateTime string"_s));
         return std::nullopt;
     }
     auto [plainDateOpt, plainTimeOptional, tzRecordOptional, calendarOptional, matched, isShortForm] = WTF::move(*parsed);
@@ -190,7 +190,7 @@ static std::optional<ZDTEpochArgs> toEpochArgsFromString(JSGlobalObject* globalO
     //   timeZone = ? ToTemporalTimeZoneIdentifier(annotation).
     auto timeZoneOpt = timeZoneFromRecord(tzRecord);
     if (!timeZoneOpt) [[unlikely]] {
-        throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(100, string), "' contains an invalid time zone identifier"_s).impl());
+        throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(100, string), "' contains an invalid time zone identifier"_s));
         return std::nullopt;
     }
     TimeZone timeZone = *timeZoneOpt;

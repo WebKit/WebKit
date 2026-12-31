@@ -65,11 +65,11 @@ RefPtr<StringImpl> instantToString(ISO8601::ExactTime exactTime, std::optional<i
     }
     // 5.2-5.3. month and day strings.
     // 5.5. Let timeString be FormatTimeString(...).
-    builder.append(makeString(pad('0', yearLength, std::abs(gregorianDateTime.year())),
+    builder.append(pad('0', yearLength, std::abs(gregorianDateTime.year())),
         '-', pad('0', 2, gregorianDateTime.month() + 1),
         '-', pad('0', 2, gregorianDateTime.monthDay()),
         'T', pad('0', 2, gregorianDateTime.hour()),
-        ':', pad('0', 2, gregorianDateTime.minute())));
+        ':', pad('0', 2, gregorianDateTime.minute()));
 
     // 5.4. subSecondNanoseconds = nanosecondsFraction() (sub-second ns of the instant).
     // NOTE: negative for pre-epoch instants; correction maps to the [0, nsPerSecond) range.

@@ -418,13 +418,13 @@ RefPtr<JSON::Object> BidiRemoteValueSerializer::serialize(JSC::JSValue value, st
         return serializeWindow(uncheckedDowncast<WebCore::JSWindowProxy>(object));
     if (type == "date"_s) {
         // The built-in Date.prototype.toISOString(), rather than the property's current value.
-        auto isoString = uncheckedDowncast<JSC::DateInstance>(object).toISOString(m_vm.dateCache);
-        if (isoString.isNull()) {
+        RefPtr isoString = uncheckedDowncast<JSC::DateInstance>(object).toISOString(m_vm.dateCache);
+        if (!isoString) {
             JSC::throwException(&m_globalObject, scope, JSC::createRangeError(&m_globalObject, "Invalid Date"_s));
             return nullptr;
         }
         auto result = remoteValue(type);
-        result->setString("value"_s, isoString.releaseImpl());
+        result->setString("value"_s, WTF::move(isoString));
         return result;
     }
 

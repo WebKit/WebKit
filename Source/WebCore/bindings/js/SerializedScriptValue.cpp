@@ -1135,8 +1135,8 @@ private:
 
         RefPtr quotaExceededError = dynamicDowncast<QuotaExceededError>(exception);
         write(quotaExceededError ? QuotaExceededErrorTag : DOMExceptionTag);
-        write(exception->message());
-        write(exception->name());
+        write(exception->message().impl());
+        write(exception->name().impl());
         write(errorInformation->line);
         write(errorInformation->column);
         writeNullableString(errorInformation->sourceURL);
@@ -1149,9 +1149,9 @@ private:
     }
 
 public:
-    String agentClusterID()
+    RefPtr<StringImpl> agentClusterID()
     {
-        return agentClusterIDFromGlobalObject(*m_lexicalGlobalObject);
+        return agentClusterIDFromGlobalObject(*m_lexicalGlobalObject).releaseImpl();
     }
 
     bool allowsSharedMemorySerialization()
@@ -1196,8 +1196,8 @@ public:
         if (RefPtr blob = JSBlob::toWrapped(vm, obj)) {
             write(BlobTag);
             m_blobHandles.append(blob->handle());
-            write(String { blob->url().string() });
-            write(blob->type());
+            write(blob->url().string());
+            write(blob->type().impl());
             static_assert(sizeof(uint64_t) == sizeof(decltype(blob->size())));
             uint64_t size = blob->size();
             write(size);
@@ -1258,13 +1258,13 @@ public:
         if (RefPtr rtcCertificate = JSRTCCertificate::toWrapped(vm, obj)) {
             write(RTCCertificateTag);
             write(rtcCertificate->expires());
-            write(rtcCertificate->pemCertificate());
-            write(rtcCertificate->origin().toString());
-            write(rtcCertificate->pemPrivateKey());
+            write(rtcCertificate->pemCertificate().impl());
+            write(rtcCertificate->origin().toString().impl());
+            write(rtcCertificate->pemPrivateKey().impl());
             write(static_cast<unsigned>(rtcCertificate->getFingerprints().size()));
             for (const auto& fingerprint : rtcCertificate->getFingerprints()) {
-                write(fingerprint.algorithm);
-                write(fingerprint.value);
+                write(fingerprint.algorithm.impl());
+                write(fingerprint.value.impl());
             }
             return true;
         }
@@ -1382,10 +1382,10 @@ public:
             }
             write(FileSystemHandleTag);
             write(std::to_underlying(handle.kind()));
-            write(handle.name());
+            write(handle.name().impl());
             write(std::span<const uint8_t> { handle.globalIdentifier().span() });
             ASSERT(!context->securityOrigin()->isOpaque());
-            write(protect(context->securityOrigin())->toString());
+            write(protect(context->securityOrigin())->toString().impl());
             if (RefPtr connection = fileSystemStorageConnectionForContext(*context)) {
                 auto origin = clientOriginForContext(*context);
                 m_fileSystemHandleKeepAlives.append({ WTF::move(origin), handle.globalIdentifier(), connection.releaseNonNull() });
@@ -1457,10 +1457,10 @@ private:
     void write(const File& file)
     {
         m_blobHandles.append(file.handle());
-        write(file.path());
-        write(String { file.url().string() });
-        write(file.type());
-        write(file.name());
+        write(file.path().impl());
+        write(file.url().string());
+        write(file.type().impl());
+        write(file.name().impl());
         if (m_forStorage == SerializationForStorage::No)
             write(static_cast<double>(file.lastModifiedOverride().value_or(-1)));
         else {
@@ -1748,7 +1748,7 @@ private:
         case CryptoKeyClass::EC:
             write(CryptoKeyClassSubtag::EC);
             write(key->algorithmIdentifier());
-            write(downcast<CryptoKeyEC>(*key).namedCurveString());
+            write(downcast<CryptoKeyEC>(*key).namedCurveString().impl());
             switch (key->type()) {
             case CryptoKey::Type::Public: {
                 write(CryptoKeyAsymmetricTypeSubtag::Public);
@@ -1859,7 +1859,7 @@ public:
             return String();
         bool is8Bit = length & StringDataIs8BitFlag;
         length &= ~StringDataIs8BitFlag;
-        String str;
+        RefPtr<StringImpl> str;
         if (!readString(span, str, length, is8Bit, shouldAtomize))
             return String();
         return str;
@@ -2199,7 +2199,7 @@ private:
         if (!m_canCreateDOMObject)
             return true;
 
-        file = File::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), filePath, URL { url->string().impl() }, type->string(), name->string(), optionalLastModified);
+        file = File::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), filePath, URL { protect(url->string()) }, type->string(), name->string(), optionalLastModified);
         return true;
     }
 
@@ -3019,7 +3019,7 @@ private:
         if (!m_canCreateDOMObject)
             return JSC::constructEmptyObject(m_lexicalGlobalObject, m_globalObject->objectPrototype());
 
-        auto rtcCertificate = RTCCertificate::create(SecurityOrigin::createFromString(origin->string()), expires, WTF::move(fingerprints), certificate->takeString(), keyedMaterial->takeString());
+        auto rtcCertificate = RTCCertificate::create(SecurityOrigin::create(URL { protect(origin->string()) }), expires, WTF::move(fingerprints), certificate->takeString(), keyedMaterial->takeString());
         return toJSNewlyCreated(m_lexicalGlobalObject, downcast<JSDOMGlobalObject>(m_globalObject), WTF::move(rtcCertificate));
     }
 
@@ -3316,8 +3316,8 @@ private:
 
         uint32_t line = 0;
         uint32_t column = 0;
-        String sourceURL;
-        String stack;
+        RefPtr<StringImpl> sourceURL;
+        RefPtr<StringImpl> stack;
         bool hasErrorInformation = m_majorVersion >= 16;
         if (hasErrorInformation) {
             if (!read(line) || !read(column) || !readNullableString(sourceURL) || !readNullableString(stack))
@@ -3342,7 +3342,7 @@ private:
         // it with the serialized one so the clone reports the same stack as the original did.
         if (hasErrorInformation) {
             if (auto* errorInstance = dynamicDowncast<JSC::ErrorInstance>(result.getObject()))
-                errorInstance->setErrorInfoForEmbedderError(JSC::LineColumn { line, column }, sourceURL.releaseImpl(), stack.releaseImpl());
+                errorInstance->setErrorInfoForEmbedderError(JSC::LineColumn { line, column }, WTF::move(sourceURL), WTF::move(stack));
         }
         return result;
     }
@@ -3391,7 +3391,7 @@ private:
             return JSValue();
         }
 
-        if (protect(context->securityOrigin())->toString() != origin->string()) {
+        if (!equal(protect(context->securityOrigin())->toString().impl(), origin->string())) {
             fail();
             return JSValue();
         }
@@ -3414,9 +3414,9 @@ private:
     }
 
 public:
-    String agentClusterID()
+    RefPtr<StringImpl> agentClusterID()
     {
-        return agentClusterIDFromGlobalObject(*m_globalObject);
+        return agentClusterIDFromGlobalObject(*m_globalObject).releaseImpl();
     }
 
     JSValue toJSArrayBuffer(Ref<ArrayBuffer>&& arrayBuffer)
@@ -3435,7 +3435,7 @@ public:
     {
         if (isTagRestrictedToSameAgentCluster(tag)) {
             CachedStringRef restrictedAgentClusterID;
-            if (!readStringData(restrictedAgentClusterID) || !m_isDOMGlobalObject || restrictedAgentClusterID->string() != agentClusterID()) {
+            if (!readStringData(restrictedAgentClusterID) || !m_isDOMGlobalObject || !equal(restrictedAgentClusterID->string(), agentClusterID().get())) {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
                 return JSValue();
@@ -3542,7 +3542,7 @@ public:
                 return JSValue();
             if (!m_canCreateDOMObject)
                 return jsNull();
-            return getJSValue(Blob::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), URL { url->string().impl() }, type->string(), size, memoryCost, blobFilePathForBlobURL(url->string())).get());
+            return getJSValue(Blob::deserialize(protect(executionContext(m_lexicalGlobalObject)).get(), URL { protect(url->string()) }, type->string(), size, memoryCost, blobFilePathForBlobURL(url->string())).get());
         }
         case MessagePortReferenceTag: {
             uint32_t index;
@@ -3713,11 +3713,11 @@ private:
     Vector<RefPtr<MediaStreamTrackHandle>> m_mediaStreamTrackHandles;
 #endif
 
-    NODELETE String blobFilePathForBlobURL(const String& blobURL)
+    NODELETE String blobFilePathForBlobURL(StringImpl* blobURL)
     {
         size_t i = 0;
         for (; i < m_blobURLs.size(); ++i) {
-            if (m_blobURLs[i] == blobURL)
+            if (equal(m_blobURLs[i].impl(), blobURL))
                 break;
         }
 

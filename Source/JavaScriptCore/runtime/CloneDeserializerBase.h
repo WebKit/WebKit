@@ -72,7 +72,7 @@ concept StructuredCloneDeserializerHandler = requires(Derived& d, SerializationT
     { d.readDerivedTerminal(t) } -> std::same_as<JSValue>;
     { d.isTagExposed(t) } -> std::same_as<bool>;
     // Optional hooks with defaults:
-    { d.agentClusterID() } -> std::same_as<String>;
+    { d.agentClusterID() } -> std::same_as<RefPtr<StringImpl>>;
     { d.toJSArrayBuffer(WTF::move(buffer)) } -> std::same_as<JSValue>;
 };
 
@@ -90,17 +90,18 @@ template<typename T> inline bool readLittleEndian(std::span<const uint8_t>& span
 
 class CachedString {
 public:
-    CachedString(String&& string)
+    CachedString(RefPtr<StringImpl>&& string)
         : m_string(WTF::move(string))
     {
     }
 
     JSValue jsString(CloneBase&);
-    const String& string() const LIFETIME_BOUND { return m_string; }
-    String takeString() { return WTF::move(m_string); }
+    StringImpl* string() const LIFETIME_BOUND { return m_string.get(); }
+    RefPtr<StringImpl> takeString() { return WTF::move(m_string); }
+    Identifier identifier(VM& vm) const { return Identifier::fromString(vm, m_string); }
 
 private:
-    String m_string;
+    RefPtr<StringImpl> m_string;
     JSValue m_jsString;
 };
 
@@ -139,7 +140,7 @@ protected:
     // Derived can override any of these; the defaults below are used when Derived doesn't provide its own.
 
 public:
-    String agentClusterID() { return emptyString(); }
+    RefPtr<StringImpl> agentClusterID() { return StringImpl::emptySingleton(); }
     JSValue toJSArrayBuffer(Ref<ArrayBuffer>&& arrayBuffer)
     {
         VM& vm = m_lexicalGlobalObject->vm();
@@ -266,7 +267,7 @@ protected:
         return readConstantPoolIndex(m_constantPool);
     }
 
-    static bool readString(std::span<const uint8_t>& span, String& str, unsigned length, bool is8Bit, ShouldAtomize shouldAtomize)
+    static bool readString(std::span<const uint8_t>& span, RefPtr<StringImpl>& str, unsigned length, bool is8Bit, ShouldAtomize shouldAtomize)
     {
         if (length >= std::numeric_limits<int32_t>::max() / sizeof(char16_t))
             return false;
@@ -277,7 +278,7 @@ protected:
             if (shouldAtomize == ShouldAtomize::Yes)
                 str = AtomStringImpl::add(byteCast<Latin1Character>(consumeSpan(span, length)));
             else
-                str = String(byteCast<Latin1Character>(consumeSpan(span, length)));
+                str = StringImpl::createOrNull(byteCast<Latin1Character>(consumeSpan(span, length)));
             return true;
         }
 
@@ -289,7 +290,7 @@ protected:
         if (shouldAtomize == ShouldAtomize::Yes)
             str = AtomStringImpl::add(spanReinterpretCast<const char16_t>(stringSpan));
         else
-            str = String(spanReinterpretCast<const char16_t>(stringSpan));
+            str = StringImpl::createOrNull(spanReinterpretCast<const char16_t>(stringSpan));
         return true;
     }
 
@@ -326,13 +327,13 @@ protected:
                 fail();
                 return false;
             }
-            m_constantPool.append(String { m_sideChannels.sharedStrings->at(m_constantPool.size()).get() });
+            m_constantPool.append(RefPtr<StringImpl> { m_sideChannels.sharedStrings->at(m_constantPool.size()).get() });
             cachedString = CachedStringRef(&m_constantPool, m_constantPool.size() - 1);
             return true;
         }
         bool is8Bit = length & StringDataIs8BitFlag;
         length &= ~StringDataIs8BitFlag;
-        String str;
+        RefPtr<StringImpl> str;
         if (!readString(m_data, str, length, is8Bit, shouldAtomize)) [[unlikely]] {
             SERIALIZE_TRACE("FAIL deserialize");
             fail();
@@ -343,7 +344,7 @@ protected:
         return true;
     }
 
-    bool readNullableString(String& nullableString, ShouldAtomize shouldAtomize = ShouldAtomize::No)
+    bool readNullableString(RefPtr<StringImpl>& nullableString, ShouldAtomize shouldAtomize = ShouldAtomize::No)
     {
         bool isNull;
         if (!read(isNull))
@@ -600,7 +601,7 @@ protected:
             if (!reFlags.has_value())
                 return JSValue();
             VM& vm = m_lexicalGlobalObject->vm();
-            RegExp* regExp = RegExp::create(vm, pattern->string().impl(), reFlags.value());
+            RegExp* regExp = RegExp::create(vm, protect(pattern->string()).get(), reFlags.value());
             if (!regExp->isValid()) [[unlikely]] {
                 // Re-parsing a pattern that was valid when it was serialized can still fail.
                 // For example, Yarr's offset setup reports TooManyDisjunctions when it runs out of native stack.
@@ -660,7 +661,7 @@ protected:
                 fail();
                 return JSValue();
             }
-            String message;
+            RefPtr<StringImpl> message;
             if (!readNullableString(message)) [[unlikely]] {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
@@ -678,32 +679,32 @@ protected:
                 fail();
                 return JSValue();
             }
-            String sourceURL;
+            RefPtr<StringImpl> sourceURL;
             if (!readNullableString(sourceURL)) [[unlikely]] {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
                 return JSValue();
             }
-            String stackString;
+            RefPtr<StringImpl> stackString;
             if (!readNullableString(stackString)) [[unlikely]] {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
                 return JSValue();
             }
-            String causeString;
+            RefPtr<StringImpl> causeString;
             if (!readNullableString(causeString)) [[unlikely]] {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
                 return JSValue();
             }
-            return ErrorInstance::create(m_lexicalGlobalObject, message.releaseImpl(), toErrorType(serializedErrorType), { line, column }, sourceURL.releaseImpl(), stackString.releaseImpl(), causeString.releaseImpl());
+            return ErrorInstance::create(m_lexicalGlobalObject, WTF::move(message), toErrorType(serializedErrorType), { line, column }, WTF::move(sourceURL), WTF::move(stackString), WTF::move(causeString));
         }
 #if ENABLE(WEBASSEMBLY)
         case WasmModuleTag: {
             // https://webassembly.github.io/spec/web-api/index.html#serialization
             CachedStringRef agentClusterID;
             bool agentClusterIDSuccessfullyRead = readStringData(agentClusterID);
-            if (!agentClusterIDSuccessfullyRead || agentClusterID->string() != static_cast<Derived*>(this)->agentClusterID()) [[unlikely]] {
+            if (!agentClusterIDSuccessfullyRead || !equal(agentClusterID->string(), static_cast<Derived*>(this)->agentClusterID().get())) [[unlikely]] {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
                 return JSValue();
@@ -720,7 +721,7 @@ protected:
         case WasmMemoryTag: {
             CachedStringRef agentClusterID;
             bool agentClusterIDSuccessfullyRead = readStringData(agentClusterID);
-            if (!agentClusterIDSuccessfullyRead || agentClusterID->string() != static_cast<Derived*>(this)->agentClusterID()) [[unlikely]] {
+            if (!agentClusterIDSuccessfullyRead || !equal(agentClusterID->string(), static_cast<Derived*>(this)->agentClusterID().get())) [[unlikely]] {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
                 return JSValue();
@@ -818,7 +819,7 @@ protected:
             bool agentClusterIDSuccessfullyRead = readStringData(agentClusterID);
             uint32_t index = UINT_MAX;
             bool indexSuccessfullyRead = read(index);
-            if (!agentClusterIDSuccessfullyRead || agentClusterID->string() != static_cast<Derived*>(this)->agentClusterID()
+            if (!agentClusterIDSuccessfullyRead || !equal(agentClusterID->string(), static_cast<Derived*>(this)->agentClusterID().get())
                 || !indexSuccessfullyRead || !m_sideChannels.sharedBuffers || index >= m_sideChannels.sharedBuffers->size()) [[unlikely]] {
                 SERIALIZE_TRACE("FAIL deserialize");
                 fail();
@@ -937,7 +938,7 @@ protected:
             return VisitNamedMemberResult::Break;
         }
 
-        Identifier identifier = Identifier::fromString(vm, cachedString->string().impl());
+        Identifier identifier = cachedString->identifier(vm);
         if constexpr (endState == WalkerState::ArrayEndVisitNamedMember)
             RELEASE_ASSERT(identifier != Identifiers::lengthAtom());
 
@@ -1201,7 +1202,7 @@ inline JSValue CachedString::jsString(CloneBase& deserializer)
 {
     if (!m_jsString) {
         auto& vm = deserializer.m_lexicalGlobalObject->vm();
-        m_jsString = JSC::jsString(vm, m_string.impl());
+        m_jsString = JSC::jsString(vm, m_string);
         deserializer.m_keepAliveBuffer.appendWithCrashOnOverflow(m_jsString);
     }
     return m_jsString;

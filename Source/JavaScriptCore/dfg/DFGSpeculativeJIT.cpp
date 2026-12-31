@@ -704,7 +704,7 @@ void SpeculativeJIT::runSlowPathGenerators(PCToCodeOriginMapBuilder& pcToCodeOri
     auto markSlowPathIfNeeded = [&] (Node* node) {
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpDFGJITSizeStatistics()) [[unlikely]] {
-            RefPtr<StringImpl> id = makeString("DFG_slow_"_s, m_graph.opName(node->op())).releaseImpl();
+            RefPtr<StringImpl> id = makeStringImpl("DFG_slow_"_s, m_graph.opName(node->op()));
             sizeMarker = vm().jitSizeStatistics->markStart(WTF::move(id), *this);
         }
         return sizeMarker;
@@ -2225,7 +2225,7 @@ void SpeculativeJIT::compileCurrentBlock()
 
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpDFGJITSizeStatistics()) [[unlikely]] {
-            RefPtr<StringImpl> id = makeString("DFG_fast_"_s, m_graph.opName(m_currentNode->op())).releaseImpl();
+            RefPtr<StringImpl> id = makeStringImpl("DFG_fast_"_s, m_graph.opName(m_currentNode->op()));
             sizeMarker = vm().jitSizeStatistics->markStart(WTF::move(id), *this);
         }
 

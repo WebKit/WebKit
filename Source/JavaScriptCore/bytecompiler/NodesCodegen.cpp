@@ -6137,7 +6137,7 @@ void ObjectPatternNode::toString(StringBuilder& builder) const
     builder.append('{');
     for (size_t i = 0; i < m_targetPatterns.size(); i++) {
         if (m_targetPatterns[i].wasString)
-            builder.appendQuotedJSONString(String(m_targetPatterns[i].propertyName));
+            builder.appendQuotedJSONString(m_targetPatterns[i].propertyName);
         else
             builder.append(StringView { m_targetPatterns[i].propertyName });
         builder.append(':');

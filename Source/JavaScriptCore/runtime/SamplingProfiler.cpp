@@ -1011,7 +1011,7 @@ static RefPtr<StringImpl> descriptionForLocation(SamplingProfiler::StackFrame::C
     else
         jitType = JITCode::typeName(location.jitType);
 
-    return makeString('#', codeBlockHash, ':', jitType, ':', bytecodeIndex).releaseImpl();
+    return makeStringImpl('#', codeBlockHash, ':', jitType, ':', bytecodeIndex);
 }
 
 struct Tiers {
@@ -1115,7 +1115,7 @@ Ref<JSON::Value> SamplingProfiler::stackTracesAsJSON()
 
         if (std::optional<std::pair<StackFrame::CodeLocation, CodeBlock*>> machineLocation = stackFrame.machineLocation) {
             auto inliner = JSON::Object::create();
-            inliner->setString("name"_s, String::fromUTF8(machineLocation->second->inferredName().span()).releaseImpl());
+            inliner->setString("name"_s, StringImpl::fromUTF8(machineLocation->second->inferredName().span()));
             inliner->setString("location"_s, descriptionForLocation(machineLocation->first, std::nullopt, BytecodeIndex()));
             inliner->setDouble("line"_s, machineLocation->first.lineColumn.line);
             inliner->setDouble("column"_s, machineLocation->first.lineColumn.column);
@@ -1234,7 +1234,7 @@ void SamplingProfiler::reportTopFunctions(PrintStream& out)
             if (sourceID != internalSourceID)
                 sourceID = aggregatedExternalSourceID;
         }
-        RefPtr<StringImpl> frameDescription = makeString(frame.displayName(m_vm), '#', hash, ':', sourceID).releaseImpl();
+        RefPtr<StringImpl> frameDescription = makeStringImpl(frame.displayName(m_vm), '#', hash, ':', sourceID);
         functionCounts.add(frameDescription, 0).iterator->value++;
         totalSamples++;
     }
@@ -1307,10 +1307,10 @@ void SamplingProfiler::reportTopBytecodes(PrintStream& out)
             continue;
 
         StackFrame& frame = stackTrace.frames.first();
-        RefPtr<StringImpl> frameDescription = makeString(frame.displayName(m_vm), descriptionForLocation(frame.semanticLocation, frame.wasmCompilationMode, frame.wasmOffset)).releaseImpl();
+        RefPtr<StringImpl> frameDescription = makeStringImpl(frame.displayName(m_vm), descriptionForLocation(frame.semanticLocation, frame.wasmCompilationMode, frame.wasmOffset));
         if (std::optional<std::pair<StackFrame::CodeLocation, CodeBlock*>> machineLocation = frame.machineLocation) {
-            frameDescription = makeString(frameDescription, " <-- "_s,
-                machineLocation->second->inferredName(), descriptionForLocation(machineLocation->first, std::nullopt, BytecodeIndex())).releaseImpl();
+            frameDescription = makeStringImpl(frameDescription, " <-- "_s,
+                machineLocation->second->inferredName(), descriptionForLocation(machineLocation->first, std::nullopt, BytecodeIndex()));
         }
         bytecodeCounts.add(frameDescription, 0).iterator->value++;
 

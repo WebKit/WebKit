@@ -1644,7 +1644,7 @@ JSValue Interpreter::executeEval(EvalExecutable* eval, JSValue thisValue, JSScop
                 JSValue resolvedScope = JSScope::resolveScopeForHoistingFuncDeclInEval(globalObject, scope, ident);
                 RETURN_IF_EXCEPTION(throwScope, throwScope.exception());
                 if (resolvedScope.isUndefined())
-                    return throwSyntaxError(globalObject, throwScope, makeString("Can't create duplicate variable in eval: '"_s, StringView(ident.impl()), '\'').impl());
+                    return throwSyntaxError(globalObject, throwScope, makeStringImpl("Can't create duplicate variable in eval: '"_s, StringView(ident.impl()), '\''));
             }
 
             for (auto& slot : functionDecls) {
@@ -1652,7 +1652,7 @@ JSValue Interpreter::executeEval(EvalExecutable* eval, JSValue thisValue, JSScop
                 JSValue resolvedScope = JSScope::resolveScopeForHoistingFuncDeclInEval(globalObject, scope, function->name());
                 RETURN_IF_EXCEPTION(throwScope, throwScope.exception());
                 if (resolvedScope.isUndefined())
-                    return throwSyntaxError(globalObject, throwScope, makeString("Can't create duplicate variable in eval: '"_s, StringView(function->name().impl()), '\'').impl());
+                    return throwSyntaxError(globalObject, throwScope, makeStringImpl("Can't create duplicate variable in eval: '"_s, StringView(function->name().impl()), '\''));
             }
         }
 

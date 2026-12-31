@@ -466,10 +466,10 @@ RefPtr<StringImpl> StackVisitor::Frame::toString() const
     auto separator = !isEmpty(sourceURL) && !isEmpty(functionName) ? "@"_s : ""_s;
 
     if (isEmpty(sourceURL) || !hasLineAndColumnInfo())
-        return makeString(functionName, separator, sourceURL).releaseImpl();
+        return makeStringImpl(functionName, separator, sourceURL);
 
     auto lineColumn = computeLineAndColumn();
-    return makeString(functionName, separator, sourceURL, ':', lineColumn.line, ':', lineColumn.column).releaseImpl();
+    return makeStringImpl(functionName, separator, sourceURL, ':', lineColumn.line, ':', lineColumn.column);
 }
 
 SourceID StackVisitor::Frame::sourceID()

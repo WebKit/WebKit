@@ -33,12 +33,32 @@
 
 namespace JSC {
 
+// Like WTF::StringViewWithUnderlyingString, but holds the underlying string as a RefPtr<StringImpl>.
+struct StringViewWithUnderlyingStringImpl {
+    StringViewWithUnderlyingStringImpl() = default;
+
+    StringViewWithUnderlyingStringImpl(StringView passedView, StringImpl* passedUnderlyingString)
+        : underlyingString(passedUnderlyingString)
+        , view(passedView)
+    { }
+
+    RefPtr<StringImpl> toStringImpl() const
+    {
+        if (view.length() == length(underlyingString)) [[likely]]
+            return underlyingString;
+        return view.toStringImpl();
+    }
+
+    RefPtr<StringImpl> underlyingString;
+    StringView view;
+};
+
 class JSStringJoiner {
     WTF_FORBID_HEAP_ALLOCATION;
 public:
 
     struct Entry {
-        NO_UNIQUE_ADDRESS StringViewWithUnderlyingString m_view;
+        NO_UNIQUE_ADDRESS StringViewWithUnderlyingStringImpl m_view;
         NO_UNIQUE_ADDRESS uint16_t m_additional { 0 };
     };
     using Entries = Vector<Entry, 16>;
@@ -57,7 +77,7 @@ public:
 
 private:
     bool appendWithoutSideEffects(JSGlobalObject*, JSValue);
-    void append(JSString*, StringViewWithUnderlyingString&&);
+    void append(JSString*, StringViewWithUnderlyingStringImpl&&);
     void append8Bit(StringImpl*);
     unsigned joinedLength(JSGlobalObject*) const;
     JSString* joinImpl(JSGlobalObject*);
@@ -93,12 +113,12 @@ inline JSString* JSStringJoiner::join(JSGlobalObject* globalObject)
         ASSERT(!m_hasOverflowed);
         if (m_lastString)
             return m_lastString;
-        return jsString(globalObject->vm(), m_strings[0].m_view.toString().releaseImpl());
+        return jsString(globalObject->vm(), m_strings[0].m_view.toStringImpl());
     }
     return joinImpl(globalObject);
 }
 
-ALWAYS_INLINE void JSStringJoiner::append(JSString* jsString, StringViewWithUnderlyingString&& string)
+ALWAYS_INLINE void JSStringJoiner::append(JSString* jsString, StringViewWithUnderlyingStringImpl&& string)
 {
     ++m_stringsCount;
     if (m_lastString == jsString) {
@@ -153,7 +173,7 @@ ALWAYS_INLINE bool JSStringJoiner::appendWithoutSideEffects(JSGlobalObject* glob
             // Since getting the view didn't OOM, we know that the underlying String exists and isn't
             // a rope. Thus, `tryGetValue` on the owner JSString will succeed. Since jsString could be
             // a substring we make sure to get the owner's String not jsString's.
-            append(jsString, StringViewWithUnderlyingString(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()->get()));
+            append(jsString, StringViewWithUnderlyingStringImpl(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()->get()));
             return true;
         }
         return false;
@@ -196,7 +216,7 @@ ALWAYS_INLINE bool JSStringJoiner::append(JSGlobalObject* globalObject, JSValue 
         auto view = jsString->view(globalObject);
         RETURN_IF_EXCEPTION(scope, false);
         scope.release();
-        append(jsString, StringViewWithUnderlyingString(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()->get()));
+        append(jsString, StringViewWithUnderlyingStringImpl(view, uncheckedDowncast<JSString>(view.owner)->tryGetValue()->get()));
         return false;
     }
     return true;

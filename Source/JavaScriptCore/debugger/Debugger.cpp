@@ -395,7 +395,7 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, SourceProvider* source
 
     if (errorLine != -1) {
         RefPtr sourceURL = sourceProvider->sourceURL();
-        RefPtr data = sourceProvider->source().toString().releaseImpl();
+        RefPtr data = sourceProvider->source().toStringImpl();
         auto firstLine = sourceProvider->startPosition().m_line.oneBasedInt();
         dispatchFunctionToObservers([&] (Observer& observer) {
             observer.failedToParseSource(sourceURL.get(), data.get(), firstLine, errorLine, errorMessage);
@@ -407,7 +407,7 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, SourceProvider* source
     Debugger::Script script;
     script.sourceProvider = sourceProvider;
     script.url = sourceProvider->sourceURL();
-    script.source = sourceProvider->source().toString().releaseImpl();
+    script.source = sourceProvider->source().toStringImpl();
     script.startLine = sourceProvider->startPosition().m_line.zeroBasedInt();
     script.startColumn = sourceProvider->startPosition().m_column.zeroBasedInt();
     script.isContentScript = isContentScript(globalObject);
@@ -450,11 +450,11 @@ void Debugger::sourceParsed(JSGlobalObject* globalObject, JSWebAssemblyModule* m
     if (isEmpty(url)) {
         static std::atomic<uint64_t> nextWasmURLIdentifier { 0 };
         auto identifier = ++nextWasmURLIdentifier;
-        URL resolvedURL(baseURL, makeString(identifier, ".wasm"_s).releaseImpl());
+        URL resolvedURL(baseURL, makeStringImpl(identifier, ".wasm"_s));
         if (resolvedURL.isValid())
             url = resolvedURL.string();
         else
-            url = makeString("webassembly:///"_s, identifier, ".wasm"_s).releaseImpl();
+            url = makeStringImpl("webassembly:///"_s, identifier, ".wasm"_s);
     }
 
     Ref sourceProvider = StringSourceProvider::create(StringImpl::emptySingleton(), SourceOrigin { baseURL }, WTF::move(url), SourceTaintedOrigin::Untainted, TextPosition(), SourceProviderSourceType::WebAssembly);

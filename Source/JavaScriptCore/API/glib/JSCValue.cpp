@@ -502,7 +502,7 @@ JSCValue* jsc_value_new_array(JSCContext* context, GType firstItemType, ...)
         G_VALUE_COLLECT_INIT(&item, itemType, args, G_VALUE_NOCOPY_CONTENTS, &error.outPtr());
         WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
         if (error) {
-            exception = toRef(JSC::createTypeError(globalObject, makeString("failed to collect array item: "_s, unsafeSpan(error.get())).impl()));
+            exception = toRef(JSC::createTypeError(globalObject, makeStringImpl("failed to collect array item: "_s, unsafeSpan(error.get()))));
             jscContextHandleExceptionIfNeeded(context, exception);
             jsArray = nullptr;
             break;
@@ -906,7 +906,7 @@ static GRefPtr<JSCValue> jscValueCallFunction(JSCValue* value, JSObjectRef funct
         G_VALUE_COLLECT_INIT(&parameter, parameterType, args, G_VALUE_NOCOPY_CONTENTS, &error.outPtr());
         WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
         if (error) {
-            exception = toRef(JSC::createTypeError(globalObject, makeString("failed to collect function paramater: "_s, unsafeSpan(error.get())).impl()));
+            exception = toRef(JSC::createTypeError(globalObject, makeStringImpl("failed to collect function paramater: "_s, unsafeSpan(error.get()))));
             jscContextHandleExceptionIfNeeded(priv->context.get(), exception);
             return adoptGRef(jsc_value_new_undefined(priv->context.get()));
         }
@@ -2085,7 +2085,7 @@ JSCValue* jsc_value_new_from_json(JSCContext* context, const char* json)
 
     JSValueRef exception = nullptr;
     JSC::JSValue jsValue;
-    RefPtr<StringImpl> jsonString = String::fromUTF8(json).releaseImpl();
+    RefPtr<StringImpl> jsonString = StringImpl::fromUTF8(json);
     if (is8Bit(jsonString)) {
         JSC::LiteralParser<Latin1Character, JSC::JSONReviverMode::Disabled> jsonParser(globalObject, span8(jsonString), JSC::StrictJSON);
         jsValue = jsonParser.tryLiteralParse();

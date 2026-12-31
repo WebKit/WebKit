@@ -401,11 +401,11 @@ RefPtr<StringImpl> JSValue::toWTFStringForConsole(JSGlobalObject* globalObject) 
     auto result = string->value(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
     if (isString())
-        return tryMakeString('"', result->get(), '"').releaseImpl();
+        return tryMakeStringImpl('"', result->get(), '"');
     if (is<JSArray>(*this))
-        return tryMakeString('[', result->get(), ']').releaseImpl();
+        return tryMakeStringImpl('[', result->get(), ']');
     if (is<JSBigInt>(*this))
-        return tryMakeString(result->get(), 'n').releaseImpl();
+        return tryMakeStringImpl(result->get(), 'n');
     return RefPtr<StringImpl> { result };
 }
 

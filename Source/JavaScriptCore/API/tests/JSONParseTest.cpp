@@ -47,7 +47,7 @@ int testJSONParse()
     
     JSValue v0 = JSONParse(globalObject, ""_s);
     JSValue v1 = JSONParse(globalObject, "#$%^"_s);
-    JSValue v2 = JSONParse(globalObject, nullString());
+    JSValue v2 = JSONParse(globalObject, StringView { });
     char16_t emptyChar16Array[1] = { '\0' };
     unsigned zeroLength = 0;
     JSValue v3 = JSONParse(globalObject, StringImpl::create({ emptyChar16Array, zeroLength }).ptr());

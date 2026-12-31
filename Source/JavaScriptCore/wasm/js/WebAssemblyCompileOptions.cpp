@@ -71,7 +71,7 @@ std::optional<WebAssemblyCompileOptions> WebAssemblyCompileOptions::tryCreate(JS
                 if (nextValue.isString()) {
                     auto contents = asString(nextValue)->value(globalObject);
                     RETURN_IF_EXCEPTION(scope, void());
-                    options.m_qualifiedBuiltinSetNames.append(makeString("wasm:"_s, StringView(contents)).releaseImpl());
+                    options.m_qualifiedBuiltinSetNames.append(makeStringImpl("wasm:"_s, StringView(contents)));
                 } else
                     sawBadEntries = true;
             });
@@ -117,7 +117,7 @@ NODELETE static bool namesInclude(StringImpl* expected, const Vector<RefPtr<Stri
 
 static RefPtr<StringImpl> makeQualifiedName(const Wasm::Import& import)
 {
-    return makeString(import.module, ":"_s, import.field).releaseImpl();
+    return makeStringImpl(import.module, ":"_s, import.field);
 }
 
 /**
@@ -128,10 +128,10 @@ static RefPtr<StringImpl> makeQualifiedName(const Wasm::Import& import)
 static std::optional<RefPtr<StringImpl>> validateImportedStringConstant(const Wasm::Import& import, const Wasm::ModuleInformation& moduleInformation)
 {
     if (import.kind != Wasm::ExternalKind::Global)
-        return makeString("imported string constant "_s, makeQualifiedName(import), " is not a global"_s).releaseImpl();
+        return makeStringImpl("imported string constant "_s, makeQualifiedName(import), " is not a global"_s);
     const Wasm::GlobalInformation& global = moduleInformation.globals[import.kindIndex];
     if (global.mutability != Wasm::Immutable || !Wasm::isExternref(global.type))
-        return makeString("imported string constant "_s, makeQualifiedName(import), " is not an immutable external reference"_s).releaseImpl();
+        return makeStringImpl("imported string constant "_s, makeQualifiedName(import), " is not an immutable external reference"_s);
     return std::nullopt;
 }
 
@@ -185,7 +185,7 @@ std::optional<RefPtr<StringImpl>> WebAssemblyCompileOptions::validateBuiltinsAnd
                 return errorMessage;
         } else {
             if (!validateImportForBuiltinSetNames(import, moduleInfo.get()))
-                return makeString("builtin import "_s, makeQualifiedName(import), " has an unexpected signature"_s).releaseImpl();
+                return makeStringImpl("builtin import "_s, makeQualifiedName(import), " has an unexpected signature"_s);
         }
     }
     return std::nullopt;

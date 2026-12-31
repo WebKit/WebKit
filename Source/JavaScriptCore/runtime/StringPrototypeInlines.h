@@ -500,11 +500,11 @@ ALWAYS_INLINE RefPtr<StringImpl> tryMakeReplacedString(StringImpl* string, Strin
             substituteBackreferencesSlow(builder, replacement, string, ovector, nullptr, dollarPos);
             if (builder.hasOverflowed()) [[unlikely]]
                 return { };
-            if (auto result = tryMakeString(StringView(string).substring(0, matchStart), StringView { builder }, StringView(string).substring(matchEnd, length(string) - matchEnd)); !result.isNull()) [[likely]]
-                return result.releaseImpl();
+            if (RefPtr result = tryMakeStringImpl(StringView(string).substring(0, matchStart), StringView { builder }, StringView(string).substring(matchEnd, length(string) - matchEnd))) [[likely]]
+                return result;
         }
     }
-    return tryMakeString(StringView(string).substring(0, matchStart), replacement, StringView(string).substring(matchEnd, length(string) - matchEnd)).releaseImpl();
+    return tryMakeStringImpl(StringView(string).substring(0, matchStart), replacement, StringView(string).substring(matchEnd, length(string) - matchEnd));
 }
 
 enum class StringReplaceUseTable : bool { No, Yes };
@@ -622,7 +622,7 @@ ALWAYS_INLINE JSString* stringReplaceAllStringString(JSGlobalObject* globalObjec
         return nullptr;
     }
 
-    return jsString(vm, WTF::move(resultBuilder).toString().releaseImpl());
+    return jsString(vm, resultBuilder.releaseStringImpl());
 }
 
 enum class StringReplaceMode : bool { Single, Global };
@@ -1795,14 +1795,14 @@ ALWAYS_INLINE JSString* replaceAllWithStringUsingRegExpSearch(VM& vm, JSGlobalOb
         RETURN_IF_EXCEPTION(scope, nullptr);
         RefPtr<StringImpl> left = substringSharingImpl(resolved, 0, firstMatch.start);
         RefPtr<StringImpl> right = substringSharingImpl(resolved, firstMatch.end);
-        RELEASE_AND_RETURN(scope, jsString(globalObject, left, replacement.toString().impl(), right));
+        RELEASE_AND_RETURN(scope, jsString(globalObject, left, replacement.releaseStringImpl(), right));
     }
 
     if (static_cast<unsigned>(lastIndex) < sourceLen)
         resultBuilder.append(StringView { source }.substring(lastIndex));
     if (resultBuilder.hasOverflowed()) [[unlikely]]
         OUT_OF_MEMORY(globalObject, scope);
-    RELEASE_AND_RETURN(scope, jsString(vm, WTF::move(resultBuilder).toString().releaseImpl()));
+    RELEASE_AND_RETURN(scope, jsString(vm, resultBuilder.releaseStringImpl()));
 }
 
 ALWAYS_INLINE JSString* replaceOneWithStringUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSString* string, StringView source, RegExp* regExp, StringImpl* replacementString)
@@ -1834,20 +1834,20 @@ ALWAYS_INLINE JSString* replaceOneWithStringUsingRegExpSearch(VM& vm, JSGlobalOb
 
     size_t dollarPos = find(replacementString, '$');
     if (dollarPos == WTF::notFound) [[likely]] {
-        auto concatenated = tryMakeString(before, StringView { replacementString }, after);
+        RefPtr concatenated = tryMakeStringImpl(before, StringView { replacementString }, after);
         if (!concatenated) [[unlikely]]
             OUT_OF_MEMORY(globalObject, scope);
-        RELEASE_AND_RETURN(scope, jsString(vm, concatenated.releaseImpl()));
+        RELEASE_AND_RETURN(scope, jsString(vm, WTF::move(concatenated)));
     }
 
     StringBuilder replacement(OverflowPolicy::RecordOverflow);
     substituteBackreferencesSlow(replacement, replacementString, source, ovector, regExp, dollarPos);
     if (replacement.hasOverflowed()) [[unlikely]]
         OUT_OF_MEMORY(globalObject, scope);
-    auto concatenated = tryMakeString(before, StringView { replacement }, after);
+    RefPtr concatenated = tryMakeStringImpl(before, StringView { replacement }, after);
     if (!concatenated) [[unlikely]]
         OUT_OF_MEMORY(globalObject, scope);
-    RELEASE_AND_RETURN(scope, jsString(vm, concatenated.releaseImpl()));
+    RELEASE_AND_RETURN(scope, jsString(vm, WTF::move(concatenated)));
 }
 
 inline bool checkObjectCoercible(JSValue thisValue)

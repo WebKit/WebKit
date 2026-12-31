@@ -1089,7 +1089,7 @@ void Navigation::abortOngoingNavigation(NavigateEvent& event)
         if (auto result = extractErrorInformationFromErrorInstance(globalObject, *errorInstance))
             errorInformation = WTF::move(*result);
         // Default to document url if extractErrorInformationFromErrorInstance was not able to determine sourceURL.
-        if (errorInformation.sourceURL.isEmpty())
+        if (isEmpty(errorInformation.sourceURL))
             errorInformation.sourceURL = scriptExecutionContext->url().string();
     }
 
@@ -1098,7 +1098,7 @@ void Navigation::abortOngoingNavigation(NavigateEvent& event)
 
     m_ongoingNavigateEvent = nullptr;
 
-    dispatchEvent(ErrorEvent::create(*globalObject, eventNames().navigateerrorEvent, exception.message(), errorInformation.sourceURL, errorInformation.line, errorInformation.column, { globalObject->vm(), domException }));
+    dispatchEvent(ErrorEvent::create(*globalObject, eventNames().navigateerrorEvent, exception.message(), String { WTF::move(errorInformation.sourceURL) }, errorInformation.line, errorInformation.column, { globalObject->vm(), domException }));
 
     if (RefPtr ongoingAPIMethodTracker = m_methodTrackers.ongoing())
         rejectFinishedPromise(ongoingAPIMethodTracker.get(), exception, domException);
@@ -1348,7 +1348,7 @@ std::optional<NavigateEventDispatchResult> Navigation::handleSameDocumentNavigat
         }
 
         auto* navGlobalObject = protect(protectedThis->scriptExecutionContext())->globalObject();
-        protectedThis->dispatchEvent(ErrorEvent::create(*navGlobalObject, eventNames().navigateerrorEvent, errorMessage, errorInformation.sourceURL, errorInformation.line, errorInformation.column, { navGlobalObject->vm(), result }));
+        protectedThis->dispatchEvent(ErrorEvent::create(*navGlobalObject, eventNames().navigateerrorEvent, errorMessage, String { WTF::move(errorInformation.sourceURL) }, errorInformation.line, errorInformation.column, { navGlobalObject->vm(), result }));
 
         if (apiMethodTracker) {
             apiMethodTracker->rejectFinished(result);
@@ -1429,7 +1429,7 @@ void Navigation::runNavigatePrecommitHandlers(NavigateEvent& event, NavigationAP
         }
 
         auto* navGlobalObject = protect(protectedThis->scriptExecutionContext())->globalObject();
-        protectedThis->dispatchEvent(ErrorEvent::create(*navGlobalObject, eventNames().navigateerrorEvent, errorMessage, errorInformation.sourceURL, errorInformation.line, errorInformation.column, { navGlobalObject->vm(), result }));
+        protectedThis->dispatchEvent(ErrorEvent::create(*navGlobalObject, eventNames().navigateerrorEvent, errorMessage, String { WTF::move(errorInformation.sourceURL) }, errorInformation.line, errorInformation.column, { navGlobalObject->vm(), result }));
 
         if (apiMethodTracker) {
             apiMethodTracker->rejectFinished(result);

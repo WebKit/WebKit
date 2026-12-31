@@ -73,7 +73,7 @@ public:
     void append(const StringBuilder&);
 
     void appendSubstring(const String&, unsigned offset, unsigned length = String::MaxLength);
-    WTF_EXPORT_PRIVATE void appendQuotedJSONString(const String&);
+    WTF_EXPORT_PRIVATE void appendQuotedJSONString(StringView);
 
     const String& toString() & LIFETIME_BOUND;
     String toString() && { toString(); auto string = WTF::move(m_string); clear(); return string; }

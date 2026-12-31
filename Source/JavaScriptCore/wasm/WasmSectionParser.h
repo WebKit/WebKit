@@ -61,7 +61,7 @@ private:
         if (ASSERT_ENABLED && Options::crashOnFailedWasmValidate()) [[unlikely]]
             CRASH();
 
-        return UnexpectedResult(makeString("WebAssembly.Module doesn't parse at byte "_s, m_offset + m_offsetInSource, ": "_s, makeString(args)...).releaseImpl());
+        return UnexpectedResult(makeStringImpl("WebAssembly.Module doesn't parse at byte "_s, m_offset + m_offsetInSource, ": "_s, makeString(args)...));
     }
 
     [[nodiscard]] PartialResult parseGlobalType(GlobalInformation&);

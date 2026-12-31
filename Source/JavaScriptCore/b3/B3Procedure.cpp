@@ -533,7 +533,7 @@ void Procedure::setIonGraphPasses(Ref<JSON::Array>&& array)
 void Procedure::appendIonGraphPass(ASCIILiteral passName)
 {
     auto pass = JSON::Object::create();
-    pass->setString("name"_s, makeString("B3: "_s, passName).releaseImpl());
+    pass->setString("name"_s, makeStringImpl("B3: "_s, passName));
     {
         auto ionGraph = JSON::Object::create();
         auto ionBlocks = JSON::Array::create();

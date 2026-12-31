@@ -1049,7 +1049,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalZonedDateTimePrototypeFuncToLocaleString, (JSGl
         RETURN_IF_EXCEPTION(scope, { });
         size_t pos = find(str, "UTC"_s);
         if (pos != WTF::notFound)
-            return JSValue::encode(jsString(vm, (makeString(substring(str, 0, pos), "GMT"_s, substring(str, pos + 3))).releaseImpl()));
+            return JSValue::encode(jsString(vm, makeStringImpl(substring(str, 0, pos), "GMT"_s, substring(str, pos + 3))));
     }
     return JSValue::encode(formatted);
 }

@@ -51,7 +51,7 @@ public:
 
     double internalNumber() const { return m_internalNumber; }
     // https://tc39.es/ecma262/#sec-date.prototype.toisostring, or a null string for a time value that isn't finite.
-    JS_EXPORT_PRIVATE String toISOString(DateCache&) const;
+    JS_EXPORT_PRIVATE RefPtr<StringImpl> toISOString(DateCache&) const;
     void setInternalNumber(double value)
     {
         // Marked stale rather than cleared: a cleared payload means this instance has never

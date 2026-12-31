@@ -116,6 +116,7 @@ public:
     static std::optional<Ref<Value>> optionalParseJSON(StringView);
 
     String toJSONString(KeyOrder = KeyOrder::Insertion) const;
+    RefPtr<StringImpl> toJSONStringImpl(KeyOrder = KeyOrder::Insertion) const; // Same as toJSONString().
 
     void dump(PrintStream&) const;
 

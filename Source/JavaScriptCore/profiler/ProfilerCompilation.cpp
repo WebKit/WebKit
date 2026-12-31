@@ -115,7 +115,7 @@ Ref<JSON::Value> Compilation::toJSON(Dumper& dumper) const
 {
     auto result = JSON::Object::create();
     result->setDouble(dumper.keys().m_bytecodesID.get(), m_bytecodes->id());
-    result->setString(dumper.keys().m_compilationKind.get(), String::fromUTF8(toUTF8CString(m_kind).span()).releaseImpl());
+    result->setString(dumper.keys().m_compilationKind.get(), StringImpl::fromUTF8(toUTF8CString(m_kind).span()));
 
     auto profiledBytecodes = JSON::Array::create();
     for (const auto& bytecode : m_profiledBytecodes)
@@ -149,11 +149,11 @@ Ref<JSON::Value> Compilation::toJSON(Dumper& dumper) const
     result->setDouble(dumper.keys().m_numInlinedGetByIds.get(), m_numInlinedGetByIds);
     result->setDouble(dumper.keys().m_numInlinedPutByIds.get(), m_numInlinedPutByIds);
     result->setDouble(dumper.keys().m_numInlinedCalls.get(), m_numInlinedCalls);
-    result->setString(dumper.keys().m_jettisonReason.get(), String::fromUTF8(toUTF8CString(m_jettisonReason).span()).releaseImpl());
+    result->setString(dumper.keys().m_jettisonReason.get(), StringImpl::fromUTF8(toUTF8CString(m_jettisonReason).span()));
     if (!m_additionalJettisonReason.isNull())
-        result->setString(dumper.keys().m_additionalJettisonReason.get(), String::fromUTF8(m_additionalJettisonReason.span()).releaseImpl());
+        result->setString(dumper.keys().m_additionalJettisonReason.get(), StringImpl::fromUTF8(m_additionalJettisonReason.span()));
 
-    result->setString(dumper.keys().m_uid.get(), makeString(m_uid).releaseImpl());
+    result->setString(dumper.keys().m_uid.get(), makeStringImpl(m_uid));
 
     return result;
 }

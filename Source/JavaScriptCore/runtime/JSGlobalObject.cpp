@@ -508,7 +508,7 @@ JSC_DEFINE_HOST_FUNCTION(dumpAndClearSamplingProfilerSamples, (JSGlobalObject* g
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     JSValue argument = callFrame->argument(0);
-    auto filenamePrefix = emptyString();
+    RefPtr<StringImpl> filenamePrefix = StringImpl::emptySingleton();
     if (!argument.isUndefinedOrNull()) {
         filenamePrefix = argument.toWTFString(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
@@ -518,9 +518,9 @@ JSC_DEFINE_HOST_FUNCTION(dumpAndClearSamplingProfilerSamples, (JSGlobalObject* g
     if (!json) [[unlikely]]
         return JSValue::encode(jsUndefined());
 
-    auto jsonData = json->toJSONString();
+    RefPtr jsonData = json->toJSONStringImpl();
     {
-        auto [tempFilePath, fileHandle] = FileSystem::openTemporaryFile(filenamePrefix);
+        auto [tempFilePath, fileHandle] = FileSystem::openTemporaryFile(filenamePrefix.get());
         if (!fileHandle) {
             dataLogLn("Dumping sampling profiler samples failed to open temporary file");
             return JSValue::encode(jsUndefined());
@@ -1137,8 +1137,8 @@ void JSGlobalObject::init(VM& vm)
     // We have to manually set this here because we make it a prototype without transition below.
     m_objectPrototype.get()->didBecomePrototype(vm);
     GetterSetter* protoAccessor = GetterSetter::create(vm, this,
-        JSFunction::create(vm, this, 0, makeString("get "_s, Identifiers::underscoreProtoAtom().impl()).impl(), globalFuncProtoGetter, ImplementationVisibility::Public, UnderscoreProtoIntrinsic),
-        JSFunction::create(vm, this, 0, makeString("set "_s, Identifiers::underscoreProtoAtom().impl()).impl(), globalFuncProtoSetter, ImplementationVisibility::Public));
+        JSFunction::create(vm, this, 0, makeStringImpl("get "_s, Identifiers::underscoreProtoAtom().impl()), globalFuncProtoGetter, ImplementationVisibility::Public, UnderscoreProtoIntrinsic),
+        JSFunction::create(vm, this, 0, makeStringImpl("set "_s, Identifiers::underscoreProtoAtom().impl()), globalFuncProtoSetter, ImplementationVisibility::Public));
     m_objectPrototype->putDirectNonIndexAccessorWithoutTransition(vm, Identifiers::underscoreProtoAtom(), protoAccessor, PropertyAttribute::Accessor | PropertyAttribute::DontEnum);
     m_functionPrototype->structure()->setPrototypeWithoutTransition(vm, m_objectPrototype.get());
     m_objectStructureForObjectConstructor.set(vm, this, m_structureCache.emptyObjectStructureForPrototype(this, m_objectPrototype.get(), JSFinalObject::defaultInlineCapacity));

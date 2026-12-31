@@ -369,6 +369,15 @@ public:
     static RefPtr<StringImpl> fromLatin1(const char*);
     static RefPtr<StringImpl> fromLatin1(std::span<const char>);
 
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(int);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(unsigned);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(long);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(unsigned long);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(long long);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(unsigned long long);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(float);
+    WTF_EXPORT_PRIVATE static RefPtr<StringImpl> fromNumber(double);
+
     // Returns null if the input data contains invalid UTF-8 sequences.
     static RefPtr<StringImpl> fromUTF8(std::span<const char8_t> characters) { return create(characters); }
     static RefPtr<StringImpl> fromUTF8(std::span<const Latin1Character> characters) { return create(byteCast<char8_t>(characters)); }

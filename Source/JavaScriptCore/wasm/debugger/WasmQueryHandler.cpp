@@ -104,7 +104,7 @@ void QueryHandler::handleProcessInfo()
     // WebAssembly Context: Provide WASM process info with simulated PID and WASI target
     // This helps LLDB understand the WebAssembly execution environment
     RefPtr<StringImpl> tripleHex = stringToHex("wasm32-webkit-wasi"_s);
-    RefPtr<StringImpl> processInfo = makeString(
+    RefPtr<StringImpl> processInfo = makeStringImpl(
         "pid:1;"_s, // Process ID (simulated for WASM debugging)
         "parent-pid:1;"_s, // Parent process ID (simulated)
         "vendor:webkit;"_s, // WebKit/JavaScriptCore (identifies JSC's WASM debugger)
@@ -113,7 +113,7 @@ void QueryHandler::handleProcessInfo()
         "triple:"_s, tripleHex, ";"_s, // Target triple: wasm32-webkit-wasi (hex encoded)
         "endian:little;"_s, // Little-endian byte order
         "ptrsize:4;"_s // 32-bit pointers
-    ).releaseImpl();
+    );
     m_debugServer.sendReply(processInfo);
 }
 
@@ -126,14 +126,14 @@ void QueryHandler::handleHostInfo()
     // WebAssembly Context: Provide host info for WASM execution environment
     // This tells LLDB about the WebAssembly runtime characteristics
     RefPtr<StringImpl> tripleHex = stringToHex("wasm32-webkit-wasi"_s);
-    RefPtr<StringImpl> hostInfo = makeString(
+    RefPtr<StringImpl> hostInfo = makeStringImpl(
         "vendor:webkit;"_s, // WebKit/JavaScriptCore (identifies JSC's WASM debugger)
         "ostype:wasi;"_s, // WASI (WebAssembly System Interface)
         "arch:wasm32;"_s, // WebAssembly 32-bit architecture
         "triple:"_s, tripleHex, ";"_s, // Target triple: wasm32-webkit-wasi-wasm (hex encoded)
         "endian:little;"_s, // Little-endian byte order
         "ptrsize:4;"_s // 32-bit pointers
-    ).releaseImpl();
+    );
     m_debugServer.sendReply(hostInfo);
 }
 
@@ -155,7 +155,7 @@ void QueryHandler::handleRegisterInfo(StringView packet)
 
     if (!regNum) {
         // PC register definition for WebAssembly debugging
-        RefPtr<StringImpl> registerInfo = makeString(
+        RefPtr<StringImpl> registerInfo = makeStringImpl(
             "name:pc;"_s, // Program Counter register name
             "alt-name:pc;"_s, // Alternative name (same as primary)
             "bitsize:64;"_s, // 64-bit register size
@@ -166,7 +166,7 @@ void QueryHandler::handleRegisterInfo(StringView packet)
             "gcc:16;"_s, // GCC compiler register number
             "dwarf:16;"_s, // DWARF debug info register number
             "generic:pc;"_s // Generic register type (program counter)
-        ).releaseImpl();
+        );
         m_debugServer.sendReply(registerInfo);
     } else {
         // Only PC register is supported - return error for all others
@@ -241,11 +241,11 @@ void QueryHandler::handleSupported()
 
     // WebAssembly Context: We support qXfer:libraries:read+ to let LLDB discover WASM modules
     // This allows LLDB to see loaded WebAssembly modules as "libraries" for debugging
-    RefPtr<StringImpl> supportedFeatures = makeString(
+    RefPtr<StringImpl> supportedFeatures = makeStringImpl(
         "qXfer:libraries:read+;"_s, // Support library list transfer for WASM modules
         "qWasmInstance+;"_s, // A Wasm query may name the module instance it is about (see [19])
         "PacketSize=1000;"_s // Maximum packet size for data transfer
-    ).releaseImpl();
+    );
     m_debugServer.sendReply(supportedFeatures);
 }
 

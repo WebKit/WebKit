@@ -1177,7 +1177,7 @@ void dumpJITMemory(const void* dst, const void* src, size_t size)
         {
             if (fd == -1) {
                 RefPtr<StringImpl> path = StringImpl::create(unsafeSpan(Options::dumpJITMemoryPath()));
-                path = makeStringByReplacingAll(path, "%pid"_s, String::number(getCurrentProcessID()));
+                path = makeStringByReplacingAll(path, "%pid"_s, StringImpl::fromNumber(getCurrentProcessID()));
                 fd = posixOpen(FileSystem::fileSystemRepresentation(path.get()), O_CREAT | O_TRUNC | O_APPEND | O_WRONLY | O_EXLOCK | O_NONBLOCK, 0666);
                 RELEASE_ASSERT(fd != -1);
             }

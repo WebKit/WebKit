@@ -536,7 +536,7 @@ RefPtr<StringImpl> Lexer<T>::invalidCharacterMessage() const
     case 96:
         return "Invalid character: '`'"_si;
     default:
-        return makeString("Invalid character '\\u"_s, hex(m_current, 4, Lowercase), '\'').releaseImpl();
+        return makeStringImpl("Invalid character '\\u"_s, hex(m_current, 4, Lowercase), '\'');
     }
 }
 
@@ -1016,7 +1016,7 @@ template <bool shouldCreateIdentifier> ALWAYS_INLINE JSTokenType Lexer<Latin1Cha
             SUPPRESS_UNCOUNTED_LOCAL ident = makeIdentifier(identifierSpan);
             if (m_parsingBuiltinFunction) {
                 if (!isSafeBuiltinIdentifier(ident)) {
-                    m_lexErrorMessage = makeString("The use of '"_s, StringView { ident }, "' is disallowed in builtin functions."_s).releaseImpl();
+                    m_lexErrorMessage = makeStringImpl("The use of '"_s, StringView { ident }, "' is disallowed in builtin functions."_s);
                     return ERRORTOK;
                 }
             }
@@ -3161,7 +3161,7 @@ JSTokenType Lexer<T>::scanRegExp(JSToken* tokenRecord, char16_t patternPrefix)
             JSTokenType token = UNTERMINATED_REGEXP_LITERAL_ERRORTOK;
             fillTokenInfo(tokenRecord, currentPosition());
             m_error = true;
-            m_lexErrorMessage = makeString("Unterminated regular expression literal '"_s, getToken(*tokenRecord), '\'').releaseImpl();
+            m_lexErrorMessage = makeStringImpl("Unterminated regular expression literal '"_s, getToken(*tokenRecord), '\'');
             return token;
         }
 
@@ -3213,7 +3213,7 @@ JSTokenType Lexer<T>::scanRegExp(JSToken* tokenRecord, char16_t patternPrefix)
         RefPtr<StringImpl> codePoint = StringImpl::fromCodePoint(currentCodePoint());
         if (!codePoint)
             codePoint = "`invalid unicode character`"_si;
-        m_lexErrorMessage = makeString("Invalid non-latin character in RexExp literal's flags '"_s, getToken(*tokenRecord), codePoint, '\'').releaseImpl();
+        m_lexErrorMessage = makeStringImpl("Invalid non-latin character in RexExp literal's flags '"_s, getToken(*tokenRecord), codePoint, '\'');
         return token;
     }
 

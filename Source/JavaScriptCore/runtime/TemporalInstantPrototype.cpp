@@ -134,7 +134,7 @@ static TemporalInstant* addDurationToInstant(JSGlobalObject* globalObject, Tempo
     for (TemporalUnit unit : disallowedAdditionUnits) {
         if (duration[unit]) [[unlikely]] {
             StringView unitName { temporalUnitPluralPropertyName(unit).publicName() };
-            throwRangeError(globalObject, scope, makeString("Adding "_s, unitName, " not supported by Temporal.Instant. Try Temporal.ZonedDateTime instead"_s).impl());
+            throwRangeError(globalObject, scope, makeStringImpl("Adding "_s, unitName, " not supported by Temporal.Instant. Try Temporal.ZonedDateTime instead"_s));
             return nullptr;
         }
     }

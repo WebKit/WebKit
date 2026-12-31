@@ -136,7 +136,7 @@ static JSValue encode(JSGlobalObject* globalObject, const WTF::BitSet<256>& doNo
 
     if (builder.hasOverflowed()) [[unlikely]]
         return throwOutOfMemoryError(globalObject, scope);
-    return jsString(vm, WTF::move(builder).toString().releaseImpl());
+    return jsString(vm, builder.releaseStringImpl());
 }
 
 static JSValue encode(JSGlobalObject* globalObject, JSValue argument, const WTF::BitSet<256>& doNotEscape)
@@ -220,7 +220,7 @@ static JSValue decode(JSGlobalObject* globalObject, std::span<const CharType> ch
     }
     if (builder.hasOverflowed()) [[unlikely]]
         return throwOutOfMemoryError(globalObject, scope);
-    RELEASE_AND_RETURN(scope, jsString(vm, WTF::move(builder).toString().releaseImpl()));
+    RELEASE_AND_RETURN(scope, jsString(vm, builder.releaseStringImpl()));
 }
 
 static JSValue decode(JSGlobalObject* globalObject, JSValue argument, const WTF::BitSet<256>& doNotUnescape, bool strict)
@@ -712,7 +712,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncEscape, (JSGlobalObject* globalObject, CallFr
             throwOutOfMemoryError(globalObject, scope);
             return { };
         }
-        return jsString(vm, WTF::move(builder).toString().releaseImpl());
+        return jsString(vm, builder.releaseStringImpl());
     }));
 }
 
@@ -775,7 +775,7 @@ JSC_DEFINE_HOST_FUNCTION(globalFuncUnescape, (JSGlobalObject* globalObject, Call
             throwOutOfMemoryError(globalObject, scope);
             return { };
         }
-        return jsString(vm, WTF::move(builder).toString().releaseImpl());
+        return jsString(vm, builder.releaseStringImpl());
     }));
 }
 

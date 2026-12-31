@@ -819,7 +819,7 @@ RefPtr<StringImpl> RegExp::escapedPattern() const
 
 RefPtr<StringImpl> RegExp::toSourceString() const
 {
-    return makeString('/', escapedPattern(), '/', Yarr::flagsString(flags()).span()).releaseImpl();
+    return makeStringImpl('/', escapedPattern(), '/', Yarr::flagsString(flags()).span());
 }
 
 } // namespace JSC

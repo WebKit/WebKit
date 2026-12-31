@@ -197,9 +197,9 @@ RefPtr<StringImpl> ModuleManager::generateLibrariesXML() const
         RefPtr<StringImpl> libraryName = moduleInfo.declaredName();
         if (isEmpty(libraryName)) {
             // No name to qualify: the base address already names the instance uniquely.
-            libraryName = makeString("0x"_s, moduleBaseAddress.hex(), ".wasm"_s).releaseImpl();
+            libraryName = makeStringImpl("0x"_s, moduleBaseAddress.hex(), ".wasm"_s);
         } else
-            libraryName = makeString(libraryName, '@', instanceId).releaseImpl();
+            libraryName = makeStringImpl(libraryName, '@', instanceId);
 
         xml.append("  <library name=\""_s);
         appendXMLEscaped(xml, libraryName);

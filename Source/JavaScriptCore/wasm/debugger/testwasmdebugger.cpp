@@ -116,11 +116,11 @@ static void testWASMVirtualAddressEncoding()
         uint32_t decodedOffset = encoded.offset();
 
         TEST_ASSERT(decodedType == test.type,
-            makeString("Address encoding/decoding type mismatch for "_s, test.description));
+            makeStringImpl("Address encoding/decoding type mismatch for "_s, test.description));
         TEST_ASSERT(decodedId == test.instanceId,
-            makeString("Address encoding/decoding ID mismatch for "_s, test.description));
+            makeStringImpl("Address encoding/decoding ID mismatch for "_s, test.description));
         TEST_ASSERT(decodedOffset == test.offset,
-            makeString("Address encoding/decoding offset mismatch for "_s, test.description));
+            makeStringImpl("Address encoding/decoding offset mismatch for "_s, test.description));
     }
 
     dataLogLn("VirtualAddress encoding/decoding tests completed");
@@ -177,10 +177,10 @@ static void testWASMVirtualAddressLLDBEnumeration()
 
         if (test.shouldBeValid) {
             TEST_ASSERT(isValidType,
-                makeString("Address "_s, test.description, " (0x"_s, hex(test.address, Lowercase), ") should decode to valid type"_s));
+                makeStringImpl("Address "_s, test.description, " (0x"_s, hex(test.address, Lowercase), ") should decode to valid type"_s));
         } else {
             TEST_ASSERT(!isValidType,
-                makeString("Address "_s, test.description, " (0x"_s, hex(test.address, Lowercase), ") should not decode to valid type"_s));
+                makeStringImpl("Address "_s, test.description, " (0x"_s, hex(test.address, Lowercase), ") should not decode to valid type"_s));
         }
     }
 
@@ -284,7 +284,7 @@ static void testWASMVirtualAddressOperators()
 
     // Test hex() method consistency
     RefPtr<StringImpl> hexStr = addr.hex();
-    RefPtr<StringImpl> expectedHex = makeString(WTF::hex(expectedValue, WTF::Lowercase)).releaseImpl();
+    RefPtr<StringImpl> expectedHex = makeStringImpl(WTF::hex(expectedValue, WTF::Lowercase));
     TEST_ASSERT(equal(hexStr.get(), expectedHex.get()), "hex() method should match expected format");
 
     dataLogLn("VirtualAddress operators tests completed");

@@ -598,7 +598,7 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, FunctionNode* functionNode, Unlinke
             if (constructorName.isEmpty())
                 emitThrowTypeError("Cannot call a constructor without |new|"_s);
             else {
-                RefPtr errorMessageStr = tryMakeString("Cannot call a constructor "_s, constructorName, " without |new|"_s).releaseImpl();
+                RefPtr errorMessageStr = tryMakeStringImpl("Cannot call a constructor "_s, constructorName, " without |new|"_s);
                 if (!errorMessageStr)
                     emitThrowTypeError("Cannot call a constructor without |new|"_s);
                 else
@@ -614,7 +614,7 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, FunctionNode* functionNode, Unlinke
             if (constructorName.isEmpty())
                 emitThrowTypeError("Cannot call a class constructor without |new|"_s);
             else {
-                RefPtr errorMessageStr = tryMakeString("Cannot call a class constructor "_s, constructorName, " without |new|"_s).releaseImpl();
+                RefPtr errorMessageStr = tryMakeStringImpl("Cannot call a class constructor "_s, constructorName, " without |new|"_s);
                 if (!errorMessageStr)
                     emitThrowTypeError("Cannot call a class constructor without |new|"_s);
                 else
@@ -4192,7 +4192,7 @@ RegisterID* BytecodeGenerator::emitReturn(RegisterID* src)
                 if (className.isEmpty())
                     emitThrowTypeError("Cannot return a non-object type in the constructor of a derived class."_s);
                 else {
-                    RefPtr errorMessageStr = tryMakeString("Cannot return a non-object type in the constructor of a derived class "_s, className, "."_s).releaseImpl();
+                    RefPtr errorMessageStr = tryMakeStringImpl("Cannot return a non-object type in the constructor of a derived class "_s, className, "."_s);
                     if (!errorMessageStr) [[unlikely]]
                         emitThrowTypeError("Cannot return a non-object type in the constructor of a derived class."_s);
                     else
@@ -5896,7 +5896,7 @@ void BytecodeGenerator::emitRequireObjectCoercibleForDestructuring(RegisterID* v
     OpJnundefinedOrNull::emit(this, value, target->bind(m_writer));
 
     if (propertyName) {
-        RefPtr errorMessageStr = tryMakeString("Cannot destructure property '"_s, StringView { propertyName }, "' from null or undefined value"_s).releaseImpl();
+        RefPtr errorMessageStr = tryMakeStringImpl("Cannot destructure property '"_s, StringView { propertyName }, "' from null or undefined value"_s);
         if (!errorMessageStr) [[unlikely]]
             emitThrowTypeError("Cannot destructure null or undefined value"_s);
         else

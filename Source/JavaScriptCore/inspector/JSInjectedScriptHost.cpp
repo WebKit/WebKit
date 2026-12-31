@@ -309,7 +309,7 @@ JSValue JSInjectedScriptHost::functionDetails(JSGlobalObject* globalObject, Call
     if (columnNumber)
         columnNumber -= 1;
 
-    RefPtr scriptID = String::number(sourceCode->provider()->asID()).releaseImpl();
+    RefPtr scriptID = StringImpl::fromNumber(sourceCode->provider()->asID());
     JSObject* location = constructEmptyObject(globalObject);
     location->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, WTF::move(scriptID)));
     location->putDirect(vm, Identifiers::lineNumberAtom(), jsNumber(lineNumber));
@@ -1394,7 +1394,7 @@ public:
         Function<void(JSCell*)> visit = [&] (auto* from) {
             auto isFirstVisit = visited.add(from).isNewEntry;
 
-            out.print(makeString(indent));
+            out.print(makeStringImpl(indent));
 
             out.print("[ "_s);
             if (from == m_target)

@@ -143,9 +143,9 @@ public:
     RefPtr<StringImpl> getErrorMessage()
     { 
         if (!isEmpty(m_lexer.getErrorMessage()))
-            return makeString("JSON Parse error: "_s, protect(m_lexer.getErrorMessage())).releaseImpl();
+            return makeStringImpl("JSON Parse error: "_s, protect(m_lexer.getErrorMessage()));
         if (!isEmpty(m_parseErrorMessage))
-            return makeString("JSON Parse error: "_s, m_parseErrorMessage).releaseImpl();
+            return makeStringImpl("JSON Parse error: "_s, m_parseErrorMessage);
         return "JSON Parse error: Unable to parse JSON string"_si;
     }
     

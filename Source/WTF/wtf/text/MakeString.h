@@ -69,14 +69,14 @@ RefPtr<StringImpl> tryMakeStringImplFromAdaptersInternal(unsigned length, bool a
 }
 
 template<typename... StringTypeAdapters>
-String tryMakeStringFromAdapters(StringTypeAdapters&&... adapters)
+RefPtr<StringImpl> tryMakeStringImplFromAdapters(StringTypeAdapters&&... adapters)
 {
     static_assert(String::MaxLength == std::numeric_limits<int32_t>::max());
 
     if constexpr (makeStringSlowPathRequired<StringTypeAdapters...>) {
         StringBuilder builder;
         builder.appendFromAdapters(std::forward<StringTypeAdapters>(adapters)...);
-        return builder.toString();
+        return builder.releaseStringImpl();
     } else {
         CheckedInt32 sum;
         if constexpr (sizeof...(adapters) >= 2)
@@ -85,11 +85,17 @@ String tryMakeStringFromAdapters(StringTypeAdapters&&... adapters)
             sum = std::get<0>(std::tie(adapters...)).length();
 
         if (sum.hasOverflowed())
-            return String();
+            return nullptr;
 
         bool areAllAdapters8Bit = are8Bit(adapters...);
         return tryMakeStringImplFromAdaptersInternal(sum, areAllAdapters8Bit, adapters...);
     }
+}
+
+template<typename... StringTypeAdapters>
+String tryMakeStringFromAdapters(StringTypeAdapters&&... adapters)
+{
+    return tryMakeStringImplFromAdapters(std::forward<StringTypeAdapters>(adapters)...);
 }
 
 template<StringTypeAdaptable... StringTypes>
@@ -102,6 +108,22 @@ template<StringTypeAdaptable... StringTypes>
 String makeString(StringTypes... strings)
 {
     auto result = tryMakeString(strings...);
+    if (!result)
+        CRASH();
+    return result;
+}
+
+// Like tryMakeString() and makeString(), for code that holds strings as RefPtr<StringImpl>.
+template<StringTypeAdaptable... StringTypes>
+RefPtr<StringImpl> tryMakeStringImpl(const StringTypes& ...strings)
+{
+    return tryMakeStringImplFromAdapters(StringTypeAdapter<StringTypes>(strings)...);
+}
+
+template<StringTypeAdaptable... StringTypes>
+RefPtr<StringImpl> makeStringImpl(StringTypes... strings)
+{
+    auto result = tryMakeStringImpl(strings...);
     if (!result)
         CRASH();
     return result;
@@ -247,10 +269,12 @@ struct SerializeUsingMakeString {
 using WTF::makeAtomString;
 using WTF::makeString;
 using WTF::makeStringByInserting;
+using WTF::makeStringImpl;
 using WTF::makeUTF8CString;
 using WTF::makeUTF8CStringWithConversionMode;
 using WTF::tryMakeAtomString;
 using WTF::tryMakeString;
+using WTF::tryMakeStringImpl;
 using WTF::tryMakeUTF8CString;
 using WTF::tryMakeUTF8CStringWithConversionMode;
 using WTF::SerializeUsingMakeString;

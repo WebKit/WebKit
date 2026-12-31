@@ -141,7 +141,7 @@ TemporalPlainYearMonth* TemporalPlainYearMonth::from(JSGlobalObject* globalObjec
         // Step 4: result = ? ParseISODateTime(item, « TemporalYearMonthString »).
         auto dateTime = ISO8601::parseISODateTime(string, ISO8601::TemporalProduction::YearMonth);
         if (!dateTime) [[unlikely]] {
-            RefPtr<StringImpl> message = tryMakeString("Temporal.PlainYearMonth.from: invalid year-month string "_s, string).releaseImpl();
+            RefPtr<StringImpl> message = tryMakeStringImpl("Temporal.PlainYearMonth.from: invalid year-month string "_s, string);
             throwRangeError(globalObject, scope, message ? message : "Temporal.PlainYearMonth.from: invalid year-month string"_si);
             return { };
         }

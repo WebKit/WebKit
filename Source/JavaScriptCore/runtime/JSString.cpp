@@ -179,7 +179,7 @@ GCOwnedDataScope<AtomStringImpl*> JSRopeString::resolveRopeToAtomString(JSGlobal
             atomString = AtomStringImpl::add(std::span<const char16_t> { buffer }.first(length()));
         }
     } else
-        atomString = StringView { substringBase()->valueInternal() }.substring(substringOffset(), length()).toAtomString().releaseImpl();
+        atomString = StringView { substringBase()->valueInternal() }.substring(substringOffset(), length()).toAtomStringImpl();
 
     size_t sizeToReport = atomString->hasOneRef() ? atomString->cost() : 0;
     convertToNonRope(RefPtr<StringImpl> { WTF::move(atomString) });
@@ -220,7 +220,7 @@ GCOwnedDataScope<AtomStringImpl*> JSRopeString::resolveRopeToExistingAtomString(
             existingAtomString = AtomStringImpl::lookUp(std::span { buffer }.first(length()));
         }
     } else
-        existingAtomString = StringView { substringBase()->valueInternal() }.substring(substringOffset(), length()).toExistingAtomString().releaseImpl();
+        existingAtomString = StringView { substringBase()->valueInternal() }.substring(substringOffset(), length()).toExistingAtomStringImpl();
 
     if (existingAtomString)
         convertToNonRope(existingAtomString.get());

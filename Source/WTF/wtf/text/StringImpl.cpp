@@ -33,6 +33,7 @@
 #include <wtf/text/AtomString.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/ExternalStringImpl.h>
+#include <wtf/text/IntegerToStringConversion.h>
 #include <wtf/text/ParsingUtilities.h>
 #include <wtf/text/StringBuffer.h>
 #include <wtf/text/StringView.h>
@@ -1730,6 +1731,54 @@ SUPPRESS_NODELETE bool equalIgnoringNullity(std::span<const char16_t> a, StringI
         return true;
     }
     return equal(a, b->span16());
+}
+
+template<> struct IntegerToStringConversionTrait<StringImpl> {
+    using ReturnType = RefPtr<StringImpl>;
+    using AdditionalArgumentType = void;
+    static ReturnType flush(std::span<const Latin1Character> characters, void*) { return StringImpl::create(characters); }
+};
+
+RefPtr<StringImpl> StringImpl::fromNumber(int number)
+{
+    return numberToStringSigned<StringImpl>(number);
+}
+
+RefPtr<StringImpl> StringImpl::fromNumber(unsigned number)
+{
+    return numberToStringUnsigned<StringImpl>(number);
+}
+
+RefPtr<StringImpl> StringImpl::fromNumber(long number)
+{
+    return numberToStringSigned<StringImpl>(number);
+}
+
+RefPtr<StringImpl> StringImpl::fromNumber(unsigned long number)
+{
+    return numberToStringUnsigned<StringImpl>(number);
+}
+
+RefPtr<StringImpl> StringImpl::fromNumber(long long number)
+{
+    return numberToStringSigned<StringImpl>(number);
+}
+
+RefPtr<StringImpl> StringImpl::fromNumber(unsigned long long number)
+{
+    return numberToStringUnsigned<StringImpl>(number);
+}
+
+RefPtr<StringImpl> StringImpl::fromNumber(float number)
+{
+    NumberToStringBuffer buffer;
+    return create(numberToStringAndSize(number, buffer));
+}
+
+RefPtr<StringImpl> StringImpl::fromNumber(double number)
+{
+    NumberToStringBuffer buffer;
+    return create(numberToStringAndSize(number, buffer));
 }
 
 } // namespace WTF

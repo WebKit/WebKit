@@ -78,7 +78,7 @@ void BytecodeSequence::addSequenceProperties(Dumper& dumper, JSON::Object& resul
 {
     Ref jsonHeader = JSON::Array::create();
     for (auto& header : m_header)
-        jsonHeader->pushString(String::fromUTF8(header.span()).releaseImpl());
+        jsonHeader->pushString(StringImpl::fromUTF8(header.span()));
     result.setValue(dumper.keys().m_header.get(), WTF::move(jsonHeader));
 
     Ref jsonSequence = JSON::Array::create();

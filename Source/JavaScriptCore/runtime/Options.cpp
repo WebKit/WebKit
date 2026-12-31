@@ -421,7 +421,7 @@ bool Options::overrideAliasedOptionWithHeuristic(const char* name)
     if (!stringValue)
         return false;
 
-    auto aliasedOption = makeString(unsafeSpan(&name[4]), '=', unsafeSpan(stringValue));
+    RefPtr aliasedOption = makeStringImpl(unsafeSpan(&name[4]), '=', unsafeSpan(stringValue));
     if (Options::setOption(makeUTF8CString(aliasedOption).legacyCStringPointer()))
         return true;
 
@@ -841,7 +841,7 @@ void Options::executeDumpOptions()
 
     StringBuilder builder;
     dumpAllOptions(builder, level, title, nullptr, "   "_s, "\n"_s, DumpDefaults);
-    dataLog(builder.toString());
+    dataLog(StringView { builder });
 }
 
 
@@ -1374,15 +1374,15 @@ bool Options::setAliasedOption(const char* arg, bool verify)
 #define FOR_EACH_OPTION(aliasedName_, unaliasedName_, equivalence) \
     if (strlen(#aliasedName_) == static_cast<size_t>(equalStr - arg)    \
         && !strncasecmp(arg, #aliasedName_, equalStr - arg)) {          \
-        auto unaliasedOption = String::fromLatin1(#unaliasedName_);     \
+        RefPtr unaliasedOption = StringImpl::fromLatin1(#unaliasedName_); \
         if (equivalence == SameOption)                                  \
-            unaliasedOption = makeString(unaliasedOption, unsafeSpan(equalStr)); \
+            unaliasedOption = makeStringImpl(unaliasedOption, unsafeSpan(equalStr)); \
         else {                                                          \
             ASSERT(equivalence == InvertedOption);                      \
             auto invertedValueStr = invertBoolOptionValue(equalStr + 1); \
             if (invertedValueStr.isNull())                                      \
                 return false;                                           \
-            unaliasedOption = makeString(unaliasedOption, '=', invertedValueStr); \
+            unaliasedOption = makeStringImpl(unaliasedOption, '=', invertedValueStr); \
         }                                                               \
         return setOptionWithoutAlias(makeUTF8CString(unaliasedOption).legacyCStringPointer(), verify);    \
     }
@@ -1432,7 +1432,7 @@ void Options::dumpAllOptions(DumpLevel level, ASCIILiteral title)
 {
     StringBuilder builder;
     dumpAllOptions(builder, level, title, { }, "   "_s, "\n"_s, DumpDefaults);
-    dataLog(builder.toString());
+    dataLog(StringView { builder });
 }
 
 void Options::dumpOption(StringBuilder& builder, DumpLevel level, Options::ID id,

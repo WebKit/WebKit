@@ -187,7 +187,7 @@ bool IntlDateTimeFormat::calendarMatchesICU(StringView temporalId, StringImpl* i
             return "islamic-civil"_si;
         return id;
     };
-    return equal(normalize(temporalId.toString().impl()), normalize(icuCalId));
+    return equal(normalize(temporalId.toStringImpl()), normalize(icuCalId));
 }
 
 Vector<RefPtr<StringImpl>> IntlDateTimeFormat::localeData(StringImpl* locale, RelevantExtensionKey key)
@@ -846,7 +846,7 @@ void IntlDateTimeFormat::initializeDateTimeFormat(JSGlobalObject* globalObject, 
         if (impl->m_numberingSystem)
             localeBuilder.append("-nu-"_s, impl->m_numberingSystem);
     }
-    impl->m_dataLocaleWithExtensions = makeASCIICString(localeBuilder.toString());
+    impl->m_dataLocaleWithExtensions = makeASCIICString(StringView { localeBuilder });
     const ASCIICString& dataLocaleWithExtensions = impl->m_dataLocaleWithExtensions;
 
     JSValue tzValue = jsUndefined();
@@ -876,7 +876,7 @@ void IntlDateTimeFormat::initializeDateTimeFormat(JSGlobalObject* globalObject, 
             tz = TimeZone::fromID(resolved->id);
             tzForResolvedOptions = resolved->identifier;
         } else {
-            RefPtr<StringImpl> message = tryMakeString("invalid time zone: "_s, originalTz).releaseImpl();
+            RefPtr<StringImpl> message = tryMakeStringImpl("invalid time zone: "_s, originalTz);
             if (!message)
                 message = "invalid time zone"_si;
             throwRangeError(globalObject, scope, message.get());
@@ -1460,11 +1460,11 @@ static RefPtr<StringImpl> flippedEraOverrideYear(UDateFormat* format, double val
         return nullptr;
     int32_t flipped = 1 - fields->year;
     if (!yearIsTwoDigit)
-        return String::number(flipped).releaseImpl();
+        return StringImpl::fromNumber(flipped);
     int32_t twoDigit = ((flipped % 100) + 100) % 100;
-    RefPtr<StringImpl> digits = String::number(twoDigit).releaseImpl();
+    RefPtr<StringImpl> digits = StringImpl::fromNumber(twoDigit);
     if (length(digits) < 2)
-        return makeString('0', digits).releaseImpl();
+        return makeStringImpl('0', digits);
     return digits;
 }
 
@@ -1510,7 +1510,7 @@ static JSValue formatWithEraOverride(JSGlobalObject* globalObject, UDateFormat* 
         if (resultView.isEmpty() || !WTF::isUnicodeWhitespace(resultView[resultView.length() - 1]))
             builder.append(' ');
         builder.append(eraOverride.text);
-        return jsString(vm, builder.toString().impl());
+        return jsString(vm, builder.releaseStringImpl());
     }
 
     // Replace the era field, and the year field too when needsYearFlip (see struct above).
@@ -1539,7 +1539,7 @@ static JSValue formatWithEraOverride(JSGlobalObject* globalObject, UDateFormat* 
         cursor = span.end;
     }
     builder.append(resultView.substring(cursor, resultView.length() - cursor));
-    return jsString(vm, builder.toString().impl());
+    return jsString(vm, builder.releaseStringImpl());
 }
 
 // https://tc39.es/proposal-temporal/#sec-formatdatetime
@@ -1766,7 +1766,7 @@ UDateIntervalFormat* IntlDateTimeFormat::createDateIntervalFormatIfNecessary(JSG
         if (m_impl->m_hourCycle != HourCycle::None)
             localeBuilder.append("-hc-"_s, hourCycleString(m_impl->m_hourCycle));
     }
-    auto dataLocaleWithExtensions = makeASCIICString(localeBuilder.toString());
+    auto dataLocaleWithExtensions = makeASCIICString(StringView { localeBuilder });
 
     UErrorCode status = U_ZERO_ERROR;
     RefPtr<StringImpl> timeZoneForICU = m_impl->m_timeZone.toICUString();
@@ -2651,7 +2651,7 @@ IntlDateTimeFormat::createTemporalIntervalFormat(UDateFormat* tempFormat, Tempor
     localeBuilder.append(m_impl->m_dataLocale, "-u-ca-"_s, ensureCalendar(), "-nu-"_s, ensureNumberingSystem());
     if (m_impl->m_hourCycle != HourCycle::None)
         localeBuilder.append("-hc-"_s, hourCycleString(m_impl->m_hourCycle));
-    auto localeWithExt = makeASCIICString(localeBuilder.toString());
+    auto localeWithExt = makeASCIICString(StringView { localeBuilder });
 
     return std::unique_ptr<UDateIntervalFormat, UDateIntervalFormatDeleter>(
         udtitvfmt_open(localeWithExt.data(), tempSkeleton.span().data(), tempSkeleton.size(),

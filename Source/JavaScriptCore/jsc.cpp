@@ -1072,7 +1072,7 @@ static URL currentWorkingDirectory()
 
     // Add a trailing slash if needed so the URL resolves to a directory and not a file.
     if ((*directoryString)[directoryString->length() - 1] != pathSeparator())
-        directoryString = makeString(directoryString, pathSeparator()).releaseImpl();
+        directoryString = makeStringImpl(directoryString, pathSeparator());
 
     return URL::fileURLWithFileSystemPath(directoryString.get());
 }
@@ -1135,7 +1135,7 @@ JSPromise* GlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObject, 
 
     if (!referrer.protocolIsFile()) [[unlikely]] {
         auto* promise = JSPromise::create(vm, globalObject->promiseStructure());
-        promise->reject(vm, createError(globalObject, makeString("Could not resolve the referrer's path '"_s, protect(referrer.string()), "', while trying to resolve module '"_s, specifier->get(), "'."_s).impl()));
+        promise->reject(vm, createError(globalObject, makeStringImpl("Could not resolve the referrer's path '"_s, protect(referrer.string()), "', while trying to resolve module '"_s, specifier->get(), "'."_s)));
         return promise;
     }
 
@@ -1166,18 +1166,18 @@ Identifier GlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSMod
 
         bool specifierIsAbsolute = isAbsolutePath(specifier.get());
         if (!specifierIsAbsolute && !isDottedRelativePath(specifier.get())) {
-            throwTypeError(globalObject, scope, makeString("Module specifier, '"_s, specifier, "' is not absolute and does not start with \"./\" or \"../\". Referenced from: "_s, directoryURL.fileSystemPath()).impl());
+            throwTypeError(globalObject, scope, makeStringImpl("Module specifier, '"_s, specifier, "' is not absolute and does not start with \"./\" or \"../\". Referenced from: "_s, directoryURL.fileSystemPath()));
             return { };
         }
 
         if (!directoryURL.protocolIsFile()) {
-            throwException(globalObject, scope, createError(globalObject, makeString("Could not resolve the referrer's path: "_s, protect(directoryURL.string())).impl()));
+            throwException(globalObject, scope, createError(globalObject, makeStringImpl("Could not resolve the referrer's path: "_s, protect(directoryURL.string()))));
             return { };
         }
 
         auto resolvedURL = specifierIsAbsolute ? URL::fileURLWithFileSystemPath(specifier.get()) : URL(directoryURL, specifier.get());
         if (!resolvedURL.isValid()) {
-            throwException(globalObject, scope, createError(globalObject, makeString("Resolved module url is not valid: "_s, protect(resolvedURL.string())).impl()));
+            throwException(globalObject, scope, createError(globalObject, makeStringImpl("Resolved module url is not valid: "_s, protect(resolvedURL.string()))));
             return { };
         }
         ASSERT(resolvedURL.protocolIsFile());
@@ -1388,7 +1388,7 @@ private:
             return { };
         RefPtr<StringImpl> cachePath = StringImpl::create(unsafeSpan(Options::diskCachePath()));
         RefPtr<StringImpl> filename = FileSystem::encodeForFileName(FileSystem::lastComponentOfPathIgnoringTrailingSlash(sourceOrigin().url().fileSystemPath().get()));
-        return FileSystem::pathByAppendingComponent(cachePath.get(), makeString(source().hash(), '-', filename, ".bytecode-cache"_s));
+        return FileSystem::pathByAppendingComponent(cachePath.get(), makeStringImpl(source().hash(), '-', filename, ".bytecode-cache"_s));
     }
 
     void loadBytecode() const
@@ -1502,7 +1502,7 @@ JSPromise* GlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JSModul
 
     Vector<uint8_t> buffer;
     if (!fetchModuleFromLocalFileSystem(moduleURL, buffer))
-        RELEASE_AND_RETURN(scope, rejectWithError(createError(globalObject, makeString("Could not open file '"_s, moduleKey, "'."_s).impl())));
+        RELEASE_AND_RETURN(scope, rejectWithError(createError(globalObject, makeStringImpl("Could not open file '"_s, moduleKey, "'."_s))));
 
     if (attributes) {
         switch (attributes->type()) {
@@ -1817,7 +1817,7 @@ public:
 
     IterationStatus operator()(StackVisitor& visitor) const
     {
-        m_trace.append(makeString("    "_s, visitor->index(), "   "_s, visitor->toString(), '\n'));
+        m_trace.append("    "_s, visitor->index(), "   "_s, visitor->toString(), '\n');
         return IterationStatus::Continue;
     }
 
@@ -1833,7 +1833,7 @@ JSC_DEFINE_HOST_FUNCTION(functionJSCStack, (JSGlobalObject* globalObject, CallFr
 
     FunctionJSCStackFunctor functor(trace);
     StackVisitor::visit(callFrame, vm, functor);
-    SAFE_FPRINTF(stderr, "%s", trace.toString());
+    SAFE_FPRINTF(stderr, "%s", StringView { trace });
     return JSValue::encode(jsUndefined());
 }
 
@@ -2130,7 +2130,7 @@ static URL computeFilePath(VM& vm, JSGlobalObject* globalObject, CallFrame* call
     if (callerRelative) {
         path = URL(callFrame->callerSourceOrigin(vm).url(), fileName.get());
         if (!path.protocolIsFile()) {
-            throwException(globalObject, scope, createURIError(globalObject, makeString("caller relative URL path is not a local file: "_s, protect(path.string())).impl()));
+            throwException(globalObject, scope, createURIError(globalObject, makeStringImpl("caller relative URL path is not a local file: "_s, protect(path.string()))));
             return URL();
         }
     } else
@@ -2193,14 +2193,14 @@ JSC_DEFINE_HOST_FUNCTION(functionWorkerImportScripts, (JSGlobalObject* globalObj
         RETURN_IF_EXCEPTION(scope, { });
         URL url(base, urlString.get());
         if (!url.protocolIsFile())
-            return throwVMError(globalObject, scope, createURIError(globalObject, makeString("importScripts URL is not a local file: "_s, protect(url.string())).impl()));
+            return throwVMError(globalObject, scope, createURIError(globalObject, makeStringImpl("importScripts URL is not a local file: "_s, protect(url.string()))));
         urls.append(WTF::move(url));
     }
 
     for (auto& url : urls) {
         Vector<char> script;
         if (!fetchScriptFromLocalFileSystem(url.fileSystemPath(), script))
-            return throwVMError(globalObject, scope, createError(globalObject, makeString("Could not open file: "_s, url.fileSystemPath()).impl()));
+            return throwVMError(globalObject, scope, createError(globalObject, makeStringImpl("Could not open file: "_s, url.fileSystemPath())));
 
         NakedPtr<Exception> evaluationException;
         evaluate(globalObject, jscSource(script, SourceOrigin { url }, url.fileSystemPath()), JSValue(), evaluationException);
@@ -2241,7 +2241,7 @@ JSC_DEFINE_HOST_FUNCTION(functionReadFile, (JSGlobalObject* globalObject, CallFr
 
     RefPtr<Uint8Array> content = fillBufferWithContentsOfFile(filePath.fileSystemPath());
     if (!content)
-        return throwVMError(globalObject, scope, makeString("Could not open file: "_s, filePath.fileSystemPath()).impl());
+        return throwVMError(globalObject, scope, makeStringImpl("Could not open file: "_s, filePath.fileSystemPath()));
 
     if (!isBinary)
         return JSValue::encode(jsString(vm, StringImpl::fromUTF8WithLatin1Fallback(content->span())));
@@ -2447,7 +2447,7 @@ JSC_DEFINE_HOST_FUNCTION(functionOpenFile, (JSGlobalObject* globalObject, CallFr
 
     FILE* descriptor = posixFopen(FileSystem::fileSystemRepresentation(filePath.fileSystemPath().get()), "r"_s);
     if (!descriptor)
-        return throwVMException(globalObject, scope, createURIError(globalObject, makeString("Could not open file at "_s, protect(filePath.string()), " fopen had error: "_s, safeStrerror(errno)).impl()));
+        return throwVMException(globalObject, scope, createURIError(globalObject, makeStringImpl("Could not open file at "_s, protect(filePath.string()), " fopen had error: "_s, safeStrerror(errno))));
 
     RELEASE_AND_RETURN(scope, JSValue::encode(JSFileDescriptor::create(vm, globalObject, WTF::move(descriptor))));
 }
@@ -2803,7 +2803,7 @@ static void runWorker(StringImpl* source, const URL& sourceURL, bool isModule, R
                 if (!scriptSource) {
                     Vector<char> buffer;
                     if (!fetchScriptFromLocalFileSystem(sourceURL.fileSystemPath(), buffer)) {
-                        checkResult(true, createError(globalObject, makeString("Could not open file: "_s, sourceURL.fileSystemPath()).impl()));
+                        checkResult(true, createError(globalObject, makeStringImpl("Could not open file: "_s, sourceURL.fileSystemPath())));
                         return;
                     }
                     scriptSource = stringFromUTF(buffer);
@@ -2871,7 +2871,7 @@ void startWorkerThread(JSGlobalObject* globalObject, WorkerScript&& script, Ref<
             // critical path when many workers start at once.
             RefPtr<StringImpl> path = sourceURL.fileSystemPath();
             if (!FileSystem::fileExists(path.get()))
-                throwException(globalObject, scope, createError(globalObject, makeString("Could not open file: "_s, path).impl()));
+                throwException(globalObject, scope, createError(globalObject, makeStringImpl("Could not open file: "_s, path)));
         });
     RETURN_IF_EXCEPTION(scope, void());
 
@@ -3481,8 +3481,8 @@ JSC_DEFINE_HOST_FUNCTION(functionSamplingProfilerStackTraces, (JSGlobalObject* g
         return JSValue::encode(throwException(globalObject, scope, createError(globalObject, "Sampling profiler was never started"_s)));
 
     auto json = vm.samplingProfiler()->stackTracesAsJSON();
-    auto jsonString = json->toJSONString();
-    EncodedJSValue result = JSValue::encode(JSONParse(globalObject, WTF::move(jsonString)));
+    RefPtr jsonString = json->toJSONStringImpl();
+    EncodedJSValue result = JSValue::encode(JSONParse(globalObject, jsonString.get()));
     scope.releaseAssertNoException();
     return result;
 }
@@ -4068,7 +4068,7 @@ static void runWithOptions(GlobalObject* globalObject, CommandLine& options, boo
 
             if (isModule) {
                 // If necessary, prepend "./" so the module loader doesn't think this is a bare-name specifier.
-                fileName = isAbsolutePath(fileName.get()) || isDottedRelativePath(fileName.get()) ? fileName : makeString('.', pathSeparator(), fileName).releaseImpl();
+                fileName = isAbsolutePath(fileName.get()) || isDottedRelativePath(fileName.get()) ? fileName : makeStringImpl('.', pathSeparator(), fileName);
                 promise = loadAndEvaluateModule(globalObject, fileName.get(), nullptr, nullptr);
                 RETURN_IF_EXCEPTION(scope, void());
             } else {
@@ -4164,7 +4164,7 @@ static void runInteractive(GlobalObject* globalObject)
             shouldQuit = !line;
             if (!line)
                 break;
-            source = makeString(source, byteCast<char8_t>(unsafeSpan(line.get())), '\n').releaseImpl();
+            source = makeStringImpl(source, byteCast<char8_t>(unsafeSpan(line.get())), '\n');
             checkSyntax(vm, jscSource(RefPtr { source }, sourceOrigin), error);
             if (!*line)
                 break;

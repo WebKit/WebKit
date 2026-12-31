@@ -41,7 +41,7 @@ public:
     static Ref<DOMException> create(const Exception&);
 
     // For DOM bindings.
-    NODELETE static Ref<DOMException> create(const String& message, const String& name);
+    static Ref<DOMException> create(String message, String name);
 
     virtual ~DOMException() { }
 
@@ -66,7 +66,7 @@ public:
     Type type() const { return m_type; }
 
 protected:
-    DOMException(LegacyCode, const String& name, const String& message, Type = Type::Default);
+    DOMException(LegacyCode, String name, String message, Type = Type::Default);
 
 private:
     const Type m_type;

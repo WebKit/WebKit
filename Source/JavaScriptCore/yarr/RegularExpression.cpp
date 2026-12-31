@@ -66,7 +66,7 @@ private:
             auto syntaxCheckFlags = flagsString(flags);
             if (checkSyntax(patternString, StringView { syntaxCheckFlags.span() }) != ErrorCode::NoError)
                 return nullptr;
-            auto anchoredPattern = makeString("^(?:"_s, patternString, ")$"_s);
+            RefPtr anchoredPattern = makeStringImpl("^(?:"_s, patternString, ")$"_s);
             return compile(anchoredPattern, flags, MatchMode::Partial);
         }
 

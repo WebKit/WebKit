@@ -2731,7 +2731,7 @@ static void testNonISOCalendarDateToISO()
 
     auto fromEra = [&](CalendarID calendarId, StringView era, int32_t eraYear, uint8_t month, uint8_t day, std::optional<MC> monthCode, TemporalOverflow overflow) {
         CalendarFieldsIn fields;
-        fields.era = era.toString().releaseImpl();
+        fields.era = era.toStringImpl();
         fields.eraYear = eraYear;
         fields.month = month;
         fields.day = day;

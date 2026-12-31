@@ -161,7 +161,7 @@ RefPtr<StringImpl> TypeSet::displayName() const
         if (doesTypeConformTo(TypeObject))
             return ctorName;
         if (doesTypeConformTo(TypeObject | TypeNull | TypeUndefined))
-            return makeString(ctorName, '?').releaseImpl();
+            return makeStringImpl(ctorName, '?');
     }
 
     // The order of these checks are important. For example, if a value is only a function, it conforms to TypeFunction, but it also conforms to TypeFunction | TypeNull.

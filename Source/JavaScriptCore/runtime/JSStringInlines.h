@@ -344,7 +344,7 @@ inline JSValue jsMakeNontrivialString(JSGlobalObject* globalObject, StringType&&
 {
     VM& vm = getVM(globalObject);
     auto scope = DECLARE_THROW_SCOPE(vm);
-    RefPtr<StringImpl> result = tryMakeString(std::forward<StringType>(string), std::forward<StringTypes>(strings)...).releaseImpl();
+    RefPtr<StringImpl> result = tryMakeStringImpl(std::forward<StringType>(string), std::forward<StringTypes>(strings)...);
     if (!result) [[unlikely]]
         return throwOutOfMemoryError(globalObject, scope);
     ASSERT(length(result) <= JSString::MaxLength);

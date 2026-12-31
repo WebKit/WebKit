@@ -111,7 +111,7 @@ RefPtr<StringImpl> ModuleInformation::declaredName() const
         // so we strip the URL scheme and store only "host/path" to avoid mangling.
         URL url { RefPtr { this->sourceURL } };
         if (url.isValid() && !url.host().isEmpty())
-            result.append(makeString(url.host(), url.path()));
+            result.append(url.host(), url.path());
         else
             result.append(this->sourceURL);
     }

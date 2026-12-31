@@ -307,7 +307,7 @@ void DatabaseBackendDispatcher::dispatch(long protocol_requestId, StringImpl* pr
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Database."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'Database."_s, protocol_method, "' was not found"_s));
 }
 
 void DatabaseBackendDispatcher::executeSQLSyncOptionalReturnValues(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)

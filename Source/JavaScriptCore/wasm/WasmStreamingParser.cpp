@@ -75,7 +75,7 @@ template <typename ...Args>
 [[nodiscard]] NEVER_INLINE auto StreamingParser::fail(Args... args) -> State
 {
     using namespace FailureHelper; // See ADL comment in namespace above.
-    m_errorMessage = makeString("WebAssembly.Module doesn't parse at byte "_s, m_offset, ": "_s, makeString(args)...).releaseImpl();
+    m_errorMessage = makeStringImpl("WebAssembly.Module doesn't parse at byte "_s, m_offset, ": "_s, makeString(args)...);
     dataLogLnIf(WasmStreamingParserInternal::verbose, m_errorMessage);
     return State::FatalError;
 }
@@ -87,7 +87,7 @@ static void dumpWasmSource(const Vector<uint8_t>& source)
     const char8_t* file = Options::dumpWasmSourceFileName();
     if (!file)
         return;
-    auto fileHandle = FileSystem::openFile(WTF::makeString(unsafeSpan(file), (count++), ".wasm"_s).impl(),
+    auto fileHandle = FileSystem::openFile(makeStringImpl(unsafeSpan(file), (count++), ".wasm"_s),
         FileSystem::FileOpenMode::Truncate,
         FileSystem::FileAccessPermission::All,
         { },
@@ -96,7 +96,7 @@ static void dumpWasmSource(const Vector<uint8_t>& source)
         dataLogLn("Error dumping wasm");
         return;
     }
-    dataLogLn("Dumping ", source.size(), " wasm source bytes to ", WTF::makeString(unsafeSpan(file), (count - 1), ".wasm"_s));
+    dataLogLn("Dumping ", source.size(), " wasm source bytes to ", makeStringImpl(unsafeSpan(file), (count - 1), ".wasm"_s));
     fileHandle.write(source.span());
 }
 #endif

@@ -259,13 +259,13 @@ class CppBackendDispatcherImplementationGenerator(CppGenerator):
                 enum_args['enumErrorCode'] = enum_error_code
                 if parameter.is_optional:
                     parameter_enum_resolutions.append('    if (!isEmpty(%(stringVariableName)s) && !%(enumVariableName)s) {' % enum_args)
-                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeString("Unknown %(parameterKey)s: "_s, %(stringVariableName)s).releaseImpl());' % enum_args)
+                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeStringImpl("Unknown %(parameterKey)s: "_s, %(stringVariableName)s));' % enum_args)
                     parameter_enum_resolutions.append('        return;')
                     parameter_enum_resolutions.append('    }')
                     parameter_expression = 'WTF::move(%s)' % variable_name
                 else:
                     parameter_enum_resolutions.append('    if (!%(enumVariableName)s) {' % enum_args)
-                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeString("Unknown %(parameterKey)s: "_s, %(stringVariableName)s).releaseImpl());' % enum_args)
+                    parameter_enum_resolutions.append('        m_backendDispatcher->reportProtocolError(BackendDispatcher::%(enumErrorCode)s, makeStringImpl("Unknown %(parameterKey)s: "_s, %(stringVariableName)s));' % enum_args)
                     parameter_enum_resolutions.append('        return;')
                     parameter_enum_resolutions.append('    }')
                     parameter_expression = '*' + variable_name

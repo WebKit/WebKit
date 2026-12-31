@@ -48,7 +48,7 @@ static void mergeModuleSpecifierMaps(ImportMap::SpecifierMap& oldMap, const Impo
         if (!iter.isNewEntry) {
             // 2.1.1. The user agent may report the removed rule as a warning to the
             // developer console.
-            reporter.reportWarning(makeString("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with an existing rule."_s).releaseImpl());
+            reporter.reportWarning(makeStringImpl("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with an existing rule."_s));
             // 2.1.2. Continue.
             continue;
         }
@@ -192,12 +192,12 @@ static ImportMap::SpecifierMap sortAndNormalizeSpecifierMap(Ref<JSON::Object> im
         if (RefPtr valueAsString = value->asString()) [[likely]] {
             URL addressURL = parseURLLikeModuleSpecifier(valueAsString.get(), baseURL);
             if (!addressURL.isValid()) [[unlikely]] {
-                reporter.reportWarning(makeString("value in specifier map cannot be parsed as URL "_s, valueAsString).releaseImpl());
+                reporter.reportWarning(makeStringImpl("value in specifier map cannot be parsed as URL "_s, valueAsString));
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
             }
             if (endsWith(key, '/') && !endsWith(addressURL.string(), '/')) [[unlikely]] {
-                reporter.reportWarning(makeString("address "_s, protect(addressURL.string()), " does not end with '/' while key "_s, key, " ends with '/'"_s).releaseImpl());
+                reporter.reportWarning(makeStringImpl("address "_s, protect(addressURL.string()), " does not end with '/' while key "_s, key, " ends with '/'"_s));
                 normalized.set(normalizedSpecifierKey, URL { });
                 continue;
             }
@@ -257,7 +257,7 @@ std::optional<Ref<ImportMap>> ImportMap::parseImportMapString(const SourceCode& 
             URL scopePrefixURL { baseURL, key.get() }; // Do not use parseURLLikeModuleSpecifier since we should accept non relative path.
             dataLogLnIf(ImportMapInternal::verbose, "scope key ", key, " and URL ", scopePrefixURL);
             if (!scopePrefixURL.isValid()) [[unlikely]] {
-                reporter.reportWarning(makeString("scope key"_s, key, " was not parsable"_s).releaseImpl());
+                reporter.reportWarning(makeStringImpl("scope key"_s, key, " was not parsable"_s));
                 continue;
             }
 
@@ -347,7 +347,7 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
             auto& currentResolvedSet = iter->value;
             scopeImports.removeIf([&](const auto& pair) {
                 if (currentResolvedSet.find(pair.key) != currentResolvedSet.end()) {
-                    reporter.reportWarning(makeString("An import map scope rule for specifier '"_s, pair.key, "' was removed, as it conflicted with already resolved module specifiers."_s).releaseImpl());
+                    reporter.reportWarning(makeStringImpl("An import map scope rule for specifier '"_s, pair.key, "' was removed, as it conflicted with already resolved module specifiers."_s));
                     // 3.1.2.1.1. The user agent may report the removed rule as a warning to
                     // the developer console.
                     // 3.1.2.1.2. Remove scopeImports[specifier].
@@ -382,7 +382,7 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
         if (!iter.isNewEntry) {
             // 4.1.1. The user agent may report the removed rule as a warning to the
             // developer console.
-            reporter.reportWarning(makeString("An import map integrity rule for url '"_s, protect(url.string()), "' was removed, as it conflicted with already defined integrity rules."_s).releaseImpl());
+            reporter.reportWarning(makeStringImpl("An import map integrity rule for url '"_s, protect(url.string()), "' was removed, as it conflicted with already defined integrity rules."_s));
             // 4.1.2 Continue.
             continue;
         }
@@ -403,7 +403,7 @@ void ImportMap::mergeExistingAndNewImportMaps(Ref<ImportMap>&& newImportMapMoveI
             continue;
         // 5.1. The user agent may report the removed rule as a warning to the
         // developer console.
-        reporter.reportWarning(makeString("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with already resolved module specifiers."_s).releaseImpl());
+        reporter.reportWarning(makeStringImpl("An import map rule for specifier '"_s, specifier, "' was removed, as it conflicted with already resolved module specifiers."_s));
         // 5.2. Remove newImportMapImports[specifier].
         newImportMapImports.remove(iter);
     }

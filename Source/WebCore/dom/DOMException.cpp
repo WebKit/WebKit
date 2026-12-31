@@ -81,7 +81,7 @@ auto DOMException::description(ExceptionCode ec) -> const Description&
     return emptyDescription;
 }
 
-NODELETE static DOMException::LegacyCode legacyCodeFromName(const String& name)
+NODELETE static DOMException::LegacyCode legacyCodeFromName(StringView name)
 {
     for (auto& description : descriptions) {
         if (description.name == name)
@@ -96,9 +96,10 @@ Ref<DOMException> DOMException::create(ExceptionCode ec, const String& message)
     return adoptRef(*new DOMException(description.legacyCode, description.name, !message.isEmpty() ? message : description.message));
 }
 
-Ref<DOMException> DOMException::create(const String& message, const String& name)
+Ref<DOMException> DOMException::create(String message, String name)
 {
-    return adoptRef(*new DOMException(legacyCodeFromName(name), name, message));
+    auto legacyCode = legacyCodeFromName(name);
+    return adoptRef(*new DOMException(legacyCode, WTF::move(name), WTF::move(message)));
 }
 
 Ref<DOMException> DOMException::create(const Exception& exception)
@@ -107,11 +108,11 @@ Ref<DOMException> DOMException::create(const Exception& exception)
     return adoptRef(*new DOMException(description.legacyCode, description.name, exception.message().isEmpty() ? description.message : exception.message()));
 }
 
-DOMException::DOMException(LegacyCode legacyCode, const String& name, const String& message, Type type)
+DOMException::DOMException(LegacyCode legacyCode, String name, String message, Type type)
     : m_type(type)
     , m_legacyCode(legacyCode)
-    , m_name(name)
-    , m_message(message)
+    , m_name(WTF::move(name))
+    , m_message(WTF::move(message))
 {
 }
 

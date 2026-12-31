@@ -1346,7 +1346,7 @@ JSValue stringMatchSlow(JSGlobalObject* globalObject, JSString* thisString, JSVa
     if (callData.type == CallData::Type::None) [[unlikely]] {
         auto description = errorDescriptionForValue(globalObject, matcher);
         RETURN_IF_EXCEPTION(scope, { });
-        throwTypeError(globalObject, scope, makeString(description, " is not a function"_s).impl());
+        throwTypeError(globalObject, scope, makeStringImpl(description, " is not a function"_s));
         return { };
     }
     auto args = WTF::toArray<EncodedJSValue>({
@@ -1389,7 +1389,7 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncMatch, (JSGlobalObject* globalObject, Ca
             if (callData.type == CallData::Type::None) [[unlikely]] {
                 auto description = errorDescriptionForValue(globalObject, matcher);
                 RETURN_IF_EXCEPTION(scope, { });
-                return throwVMTypeError(globalObject, scope, makeString(description, " is not a function"_s).impl());
+                return throwVMTypeError(globalObject, scope, makeStringImpl(description, " is not a function"_s));
             }
             auto args = WTF::toArray<EncodedJSValue>({
                 JSValue::encode(thisValue),
@@ -1421,7 +1421,7 @@ JSValue stringSearchSlow(JSGlobalObject* globalObject, JSString* thisString, JSV
     if (callData.type == CallData::Type::None) [[unlikely]] {
         auto description = errorDescriptionForValue(globalObject, searcher);
         RETURN_IF_EXCEPTION(scope, { });
-        throwTypeError(globalObject, scope, makeString(description, " is not a function"_s).impl());
+        throwTypeError(globalObject, scope, makeStringImpl(description, " is not a function"_s));
         return { };
     }
     auto args = WTF::toArray<EncodedJSValue>({
@@ -1471,7 +1471,7 @@ JSValue stringMatchAllSlow(JSGlobalObject* globalObject, JSString* thisString, J
     if (callData.type == CallData::Type::None) [[unlikely]] {
         auto description = errorDescriptionForValue(globalObject, matchAllMethod);
         RETURN_IF_EXCEPTION(scope, { });
-        throwTypeError(globalObject, scope, makeString(description, " is not a function"_s).impl());
+        throwTypeError(globalObject, scope, makeStringImpl(description, " is not a function"_s));
         return { };
     }
     auto args = WTF::toArray<EncodedJSValue>({
@@ -1511,7 +1511,7 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncSearch, (JSGlobalObject* globalObject, C
             if (callData.type == CallData::Type::None) [[unlikely]] {
                 auto description = errorDescriptionForValue(globalObject, searcher);
                 RETURN_IF_EXCEPTION(scope, { });
-                return throwVMTypeError(globalObject, scope, makeString(description, " is not a function"_s).impl());
+                return throwVMTypeError(globalObject, scope, makeStringImpl(description, " is not a function"_s));
             }
             auto args = WTF::toArray<EncodedJSValue>({
                 JSValue::encode(thisValue),
@@ -1592,7 +1592,7 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncMatchAll, (JSGlobalObject* globalObject,
             if (callData.type == CallData::Type::None) [[unlikely]] {
                 auto description = errorDescriptionForValue(globalObject, matcher);
                 RETURN_IF_EXCEPTION(scope, { });
-                return throwVMTypeError(globalObject, scope, makeString(description, " is not a function"_s).impl());
+                return throwVMTypeError(globalObject, scope, makeStringImpl(description, " is not a function"_s));
             }
             auto args = WTF::toArray<EncodedJSValue>({
                 JSValue::encode(thisValue),
@@ -1844,7 +1844,7 @@ static EncodedJSValue toLocaleCase(JSGlobalObject* globalObject, CallFrame* call
     auto convertCase = mode == CaseConversionMode::Lower ? u_strToLower : u_strToUpper;
     auto status = callBufferProducingFunction(convertCase, buffer, view->upconvertedCharacters().get(), view->length(), makeUTF8CString(locale).legacyCStringPointer());
     if (U_FAILURE(status))
-        return throwVMTypeError(globalObject, scope, String::fromLatin1(u_errorName(status)).impl());
+        return throwVMTypeError(globalObject, scope, StringImpl::fromLatin1(u_errorName(status)));
 
     // 18. Return L.
     RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, StringImpl::create(borrow(buffer)->span()))));
@@ -2728,7 +2728,7 @@ static JSString* createHTML(JSGlobalObject* globalObject, JSValue thisValue, ASC
         throwOutOfMemoryError(globalObject, scope);
         return nullptr;
     }
-    RELEASE_AND_RETURN(scope, jsString(vm, WTF::move(result).toString().releaseImpl()));
+    RELEASE_AND_RETURN(scope, jsString(vm, result.releaseStringImpl()));
 }
 
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncAnchor, (JSGlobalObject* globalObject, CallFrame* callFrame))

@@ -123,14 +123,14 @@ void FunctionOverrides::reinstallOverrides()
 static void initializeOverrideInfo(const SourceCode& origCode, StringImpl* newBody, FunctionOverrides::OverrideInfo& info)
 {
     FunctionOverridesAssertScope assertScope;
-    RefPtr<StringImpl> origProviderStr = origCode.provider()->source().toString().releaseImpl();
+    RefPtr<StringImpl> origProviderStr = origCode.provider()->source().toStringImpl();
     unsigned origStart = origCode.startOffset();
     unsigned origFunctionStart = reverseFind(origProviderStr, "function"_s, origStart);
     unsigned origBraceStart = find(origProviderStr, '{', origStart);
     unsigned headerLength = origBraceStart - origFunctionStart;
     auto origHeaderView = StringView(origProviderStr.get()).substring(origFunctionStart, headerLength);
 
-    RefPtr<StringImpl> newProviderString = makeString(origHeaderView, newBody).releaseImpl();
+    RefPtr<StringImpl> newProviderString = makeStringImpl(origHeaderView, newBody);
 
     auto overridden = "<overridden>"_s;
     URL url({ }, overridden);
@@ -150,7 +150,7 @@ bool FunctionOverrides::initializeOverrideFor(const SourceCode& origCode, Functi
     RELEASE_ASSERT(Options::functionOverrides());
     FunctionOverrides& overrides = FunctionOverrides::overrides();
 
-    RefPtr<StringImpl> sourceString = origCode.view().toString().releaseImpl();
+    RefPtr<StringImpl> sourceString = origCode.view().toStringImpl();
     size_t sourceBodyStart = find(sourceString, '{');
     if (sourceBodyStart == notFound)
         return false;
@@ -217,7 +217,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     if (hasDisallowedCharacters(delimiterStart, delimiterLength))
         FAIL_WITH_ERROR(SYNTAX_ERROR, ("Delimiter '", delimiter, "' cannot have '{', '}', or whitespace:\n", line, "\n"));
 
-    auto terminatorCString = makeLatin1CString(makeString('}', delimiter));
+    auto terminatorCString = makeLatin1CString(makeStringImpl('}', delimiter));
     const char* terminator = byteCast<char>(terminatorCString.data());
     line = delimiterEnd; // Start from the {.
 
@@ -239,7 +239,7 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
     } while ((line = fgets(buffer, bufferSize, file)));
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 
-    FAIL_WITH_ERROR(SYNTAX_ERROR, ("'", keyword, "' clause end delimiter '", delimiter, "' not found:\n", builder.toString(), "\n", "Are you missing a '}' before the delimiter?\n"));
+    FAIL_WITH_ERROR(SYNTAX_ERROR, ("'", keyword, "' clause end delimiter '", delimiter, "' not found:\n", StringView { builder }, "\n", "Are you missing a '}' before the delimiter?\n"));
 }
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 

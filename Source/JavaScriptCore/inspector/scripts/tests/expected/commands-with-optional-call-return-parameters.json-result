@@ -287,7 +287,7 @@ void DatabaseBackendDispatcher::dispatch(long protocol_requestId, StringImpl* pr
         return;
     }
 
-    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeString("'Database."_s, protocol_method, "' was not found"_s).releaseImpl());
+    m_backendDispatcher->reportProtocolError(BackendDispatcher::MethodNotFound, makeStringImpl("'Database."_s, protocol_method, "' was not found"_s));
 }
 
 void DatabaseBackendDispatcher::executeAllOptionalParameters(long protocol_requestId, RefPtr<JSON::Object>&& protocol_parametersMoveIn)
@@ -317,7 +317,7 @@ void DatabaseBackendDispatcher::executeAllOptionalParameters(long protocol_reque
 
     auto in_opt_screenColor = Protocol::TestHelpers::parseEnumValueFromString<Protocol::Database::PrimaryColors>(in_opt_screenColor_json);
     if (!isEmpty(in_opt_screenColor_json) && !in_opt_screenColor) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown screenColor: "_s, in_opt_screenColor_json).releaseImpl());
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeStringImpl("Unknown screenColor: "_s, in_opt_screenColor_json));
         return;
     }
 
@@ -381,7 +381,7 @@ void DatabaseBackendDispatcher::executeNoOptionalParameters(long protocol_reques
 
     auto in_screenColor = Protocol::TestHelpers::parseEnumValueFromString<Protocol::Database::PrimaryColors>(in_screenColor_json);
     if (!in_screenColor) {
-        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeString("Unknown screenColor: "_s, in_screenColor_json).releaseImpl());
+        m_backendDispatcher->reportProtocolError(BackendDispatcher::InvalidParams, makeStringImpl("Unknown screenColor: "_s, in_screenColor_json));
         return;
     }
 

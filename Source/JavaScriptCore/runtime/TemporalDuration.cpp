@@ -200,7 +200,7 @@ ISO8601::Duration TemporalDuration::toTemporalDurationRecord(JSGlobalObject* glo
     auto parsed = ISO8601::parseDuration(string);
     if (!parsed) [[unlikely]] {
         // 3090: 308 digits * 10 fields + 10 designators
-        throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(3090, string), "' is not a valid Duration string"_s).impl());
+        throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(3090, string), "' is not a valid Duration string"_s));
         return { };
     }
 
@@ -341,7 +341,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
         RETURN_IF_EXCEPTION(scope, { });
         auto parsed = ISO8601::parseISODateTime(string, { ISO8601::TemporalProduction::DateTimeZoned, ISO8601::TemporalProduction::DateTimeUnzoned });
         if (!parsed) [[unlikely]] {
-            throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' is not a valid date or ZonedDateTime string"_s).impl());
+            throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(200, string), "' is not a valid date or ZonedDateTime string"_s));
             return { };
         }
         auto& [parsedDateOpt, parsedTimeOpt, parsedTzOpt, parsedCalOpt, matched, isShortForm] = *parsed;
@@ -354,7 +354,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
             // Step 6.f.i: timeZone = ? ToTemporalTimeZoneIdentifier(annotation).
             auto timeZoneOpt = timeZoneFromRecord(tzRecord);
             if (!timeZoneOpt) [[unlikely]] {
-                throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' contains an invalid time zone identifier"_s).impl());
+                throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(200, string), "' contains an invalid time zone identifier"_s));
                 return { };
             }
             parts.timeZone = *timeZoneOpt;
@@ -386,7 +386,7 @@ static RelativeToRecord getTemporalRelativeToOption(JSGlobalObject* globalObject
         // CreateTemporalDate Step 1. Step 5.f already made the identical check via CalendarDateFromFields Step 3, so only a step 6 string can reach the throw.
         if (!ISO8601::isDateTimeWithinLimits(parts.isoDate.year(), parts.isoDate.month(), parts.isoDate.day(), 12, 0, 0, 0, 0, 0)) [[unlikely]] {
             ASSERT(string);
-            throwRangeError(globalObject, scope, makeString("'"_s, ellipsizeAt(200, string), "' is outside the representable range for a relativeTo parameter"_s).impl());
+            throwRangeError(globalObject, scope, makeStringImpl("'"_s, ellipsizeAt(200, string), "' is outside the representable range for a relativeTo parameter"_s));
             return { };
         }
         return RelativeToRecord { nullptr, PlainRelativeTo { parts.isoDate, parts.calendarId } };

@@ -95,7 +95,7 @@ void MemoryHandler::read(StringView packet)
         dataLogLnIf(Options::verboseWasmDebugger(), "[MemoryHandler] Rejecting non-WASM address for security: ", address);
 
     if (success)
-        m_debugServer.sendReply(data.toString());
+        m_debugServer.sendReply(data);
     else
         m_debugServer.sendErrorReply(ProtocolError::InvalidAddress);
 }
@@ -209,7 +209,7 @@ void MemoryHandler::handleWasmMemoryRegionInfo(VirtualAddress address, uint32_t 
         size_t memorySize = instance->memory(0)->memory().size();
         if (offset < memorySize) {
             // Address is within WASM memory - return the memory region
-            RefPtr<StringImpl> name = makeString("wasm_memory_"_s, instanceId).releaseImpl();
+            RefPtr<StringImpl> name = makeStringImpl("wasm_memory_"_s, instanceId);
             sendMemoryRegionReply(VirtualAddress::createMemory(instanceId).value(), memorySize, "rw"_s, name);
             return;
         }
@@ -239,7 +239,7 @@ void MemoryHandler::handleWasmModuleRegionInfo(VirtualAddress address, uint32_t 
         const auto& source = instance->moduleInformation().debugInfo->source;
         if (offset < source.size()) {
             // Address is within module bounds - return info for the entire WASM module region
-            RefPtr<StringImpl> name = makeString("wasm_module_"_s, instanceId).releaseImpl();
+            RefPtr<StringImpl> name = makeStringImpl("wasm_module_"_s, instanceId);
             sendMemoryRegionReply(VirtualAddress::createModule(instanceId).value(), source.size(), "rx"_s, name, "module"_s);
             return;
         }
@@ -264,33 +264,33 @@ void MemoryHandler::handleWasmModuleRegionInfo(VirtualAddress address, uint32_t 
 
 void MemoryHandler::sendMemoryRegionReply(uint64_t start, uint64_t size, StringView permissions, StringView name)
 {
-    RefPtr<StringImpl> response = makeString(
+    RefPtr<StringImpl> response = makeStringImpl(
         "start:"_s, hex(start, Lowercase),
         ";size:"_s, hex(size, Lowercase),
         ";permissions:"_s, permissions,
         ";name:"_s, stringToHex(name),
-        ";"_s).releaseImpl();
+        ";"_s);
     m_debugServer.sendReply(response);
 }
 
 void MemoryHandler::sendMemoryRegionReply(uint64_t start, uint64_t size, StringView permissions, StringView name, StringView type)
 {
-    RefPtr<StringImpl> response = makeString(
+    RefPtr<StringImpl> response = makeStringImpl(
         "start:"_s, hex(start, Lowercase),
         ";size:"_s, hex(size, Lowercase),
         ";permissions:"_s, permissions,
         ";name:"_s, stringToHex(name),
         ";type:"_s, type,
-        ";"_s).releaseImpl();
+        ";"_s);
     m_debugServer.sendReply(response);
 }
 
 void MemoryHandler::sendUnmappedRegionReply(uint64_t start, uint64_t size)
 {
-    RefPtr<StringImpl> response = makeString(
+    RefPtr<StringImpl> response = makeStringImpl(
         "start:"_s, hex(start, Lowercase),
         ";size:"_s, hex(size, Lowercase),
-        ";permissions:;name:;"_s).releaseImpl();
+        ";permissions:;name:;"_s);
     m_debugServer.sendReply(response);
 }
 

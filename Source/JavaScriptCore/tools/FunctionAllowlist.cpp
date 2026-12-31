@@ -94,11 +94,11 @@ bool FunctionAllowlist::contains(CodeBlock* codeBlock) const
     if (m_entries.contains(name))
         return true;
 
-    RefPtr<StringImpl> hash = makeString(codeBlock->hash()).releaseImpl();
+    RefPtr<StringImpl> hash = makeStringImpl(codeBlock->hash());
     if (m_entries.contains(hash))
         return true;
 
-    return m_entries.contains(makeString(name, '#', hash).releaseImpl());
+    return m_entries.contains(makeStringImpl(name, '#', hash));
 }
 
 bool FunctionAllowlist::shouldDumpWasmFunction(uint32_t index) const
@@ -115,7 +115,7 @@ bool FunctionAllowlist::containsWasmFunction(uint32_t index) const
 
     if (m_entries.isEmpty())
         return false;
-    return m_entries.contains(String::number(index).releaseImpl());
+    return m_entries.contains(StringImpl::fromNumber(index));
 }
 
 } // namespace JSC

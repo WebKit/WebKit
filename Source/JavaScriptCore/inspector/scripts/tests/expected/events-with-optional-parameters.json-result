@@ -355,7 +355,7 @@ void DatabaseFrontendDispatcher::didExecuteOptionalParameters(RefPtr<JSON::Array
         protocol_paramsObject->setString("printColor"_s, WTF::move(opt_printColor));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 void DatabaseFrontendDispatcher::didExecuteNoOptionalParameters(Ref<JSON::ArrayOf<RefPtr<StringImpl>>>&& columnNames, RefPtr<StringImpl>&& notes, double timestamp, Ref<JSON::Object>&& values, Ref<JSON::Value>&& payload, Ref<Protocol::Database::Error>&& sqlError, RefPtr<StringImpl>&& screenColor, Ref<Protocol::Database::ColorList>&& alternateColors, RefPtr<StringImpl>&& printColor)
@@ -374,7 +374,7 @@ void DatabaseFrontendDispatcher::didExecuteNoOptionalParameters(Ref<JSON::ArrayO
     protocol_paramsObject->setString("printColor"_s, WTF::move(printColor));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
 
-    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    m_frontendRouter->sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 } // namespace Inspector
@@ -855,7 +855,7 @@ using namespace Inspector;
     if (printColor)
         protocol_paramsObject->setString("printColor"_s, StringImpl::create((*printColor)));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
-    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    router.sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 - (void)didExecuteNoOptionalParametersWithColumnNames:(NSArray/*<NSString>*/ *)columnNames notes:(NSString *)notes timestamp:(double)timestamp values:(RWIProtocolJSONObject *)values payload:(RWIProtocolJSONObject *)payload sqlError:(TestProtocolDatabaseError *)sqlError screenColor:(NSString *)screenColor alternateColors:(NSArray/*<NSString>*/ *)alternateColors printColor:(NSString *)printColor
@@ -884,7 +884,7 @@ using namespace Inspector;
     protocol_paramsObject->setArray("alternateColors"_s, toJSONStringArray(alternateColors));
     protocol_paramsObject->setString("printColor"_s, StringImpl::create(printColor));
     protocol_jsonMessage->setObject("params"_s, WTF::move(protocol_paramsObject));
-    router.sendEvent(protocol_jsonMessage->toJSONString().releaseImpl());
+    router.sendEvent(protocol_jsonMessage->toJSONStringImpl());
 }
 
 @end

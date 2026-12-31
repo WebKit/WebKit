@@ -608,9 +608,9 @@ private:
                     if (!value)
                         return nullptr;
                     if (value.isInt32())
-                        return String::number(value.asInt32()).releaseImpl();
+                        return StringImpl::fromNumber(value.asInt32());
                     if (value.isNumber())
-                        return String::number(value.asNumber()).releaseImpl();
+                        return StringImpl::fromNumber(value.asNumber());
                     if (value.isBoolean())
                         return value.asBoolean() ? "true"_si : "false"_si;
                     if (value.isNull())
@@ -632,7 +632,7 @@ private:
                 StringBuilder builder;
                 builder.append(leftString);
                 builder.append(rightString);
-                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString().impl()));
+                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.releaseStringImpl()));
                 m_changed = true;
                 break;
             }
@@ -663,7 +663,7 @@ private:
                     builder.append(string1);
                     builder.append(string2);
                     if (!builder.hasOverflowed()) [[likely]] {
-                        auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString().impl()));
+                        auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.releaseStringImpl()));
                         m_node->child2().setNode(constant);
                         m_node->child3() = Edge();
                         m_changed = true;
@@ -694,7 +694,7 @@ private:
             builder.append(string1);
             if (!m_node->child3()) {
                 if (!builder.hasOverflowed()) [[likely]] {
-                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString().impl()));
+                    convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.releaseStringImpl()));
                     m_changed = true;
                 }
                 break;
@@ -703,7 +703,7 @@ private:
             RefPtr<StringImpl> string2 = m_node->child3()->tryGetString();
             if (!string2 || builder.length() + string2->length() > LazyJSValue::ginormousStringLength) {
                 if (!builder.hasOverflowed()) [[likely]] {
-                    auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.toString().impl()));
+                    auto* constant = insertLazyJSConstant(m_node->origin, LazyJSValue::newString(m_graph, builder.releaseStringImpl()));
                     m_node->child1().setNode(constant);
                     m_node->child2() = m_node->child3();
                     m_node->child3() = Edge();
@@ -714,7 +714,7 @@ private:
 
             builder.append(string2);
             if (!builder.hasOverflowed()) [[likely]] {
-                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.toString().impl()));
+                convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, builder.releaseStringImpl()));
                 m_changed = true;
             }
             break;
@@ -732,9 +732,9 @@ private:
                     if (value) {
                         RefPtr<StringImpl> result;
                         if (value.isInt32())
-                            result = String::number(value.asInt32()).releaseImpl();
+                            result = StringImpl::fromNumber(value.asInt32());
                         else if (value.isNumber())
-                            result = String::number(value.asNumber()).releaseImpl();
+                            result = StringImpl::fromNumber(value.asNumber());
 
                         if (result) {
                             convertToLazyJSValue(m_node, LazyJSValue::newString(m_graph, result.get()));
@@ -1471,7 +1471,7 @@ private:
             if (isUnchanged)
                 m_node->convertToIdentityOn(stringNode);
             else
-                m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, builder.toString().impl()));
+                m_node->convertToLazyJSConstant(m_graph, LazyJSValue::newString(m_graph, builder.releaseStringImpl()));
 
             m_node->origin = origin;
             break;

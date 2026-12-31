@@ -468,7 +468,7 @@ void ConfigFile::parse()
 
         if (!jscOptionsBuilder.isEmpty()) {
             JSC::Config::enableRestrictedOptions();
-            Options::setOptions(makeUTF8CString(jscOptionsBuilder.toString()).legacyCStringPointer());
+            Options::setOptions(makeUTF8CString(StringView { jscOptionsBuilder }).legacyCStringPointer());
         }
     } else
         WTF::dataLogF("Error in JSC Config file on or near line %u, parsing '%s'\n", scanner.lineNumber(), scanner.currentBuffer());

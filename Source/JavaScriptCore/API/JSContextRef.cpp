@@ -511,11 +511,11 @@ JSStringRef JSContextGroupTakeSamplesFromSamplingProfiler(JSContextGroupRef grou
     if (!json) [[unlikely]]
         return nullptr;
 
-    auto jsonData = json->toJSONString();
+    RefPtr jsonData = json->toJSONStringImpl();
     if (!jsonData) [[unlikely]]
         return nullptr;
 
-    return OpaqueJSString::tryCreate(jsonData.releaseImpl()).leakRef();
+    return OpaqueJSString::tryCreate(WTF::move(jsonData)).leakRef();
 #else
     return nullptr;
 #endif

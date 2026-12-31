@@ -223,7 +223,7 @@ int testExecutionTimeLimit()
         {
             Seconds timeAfterWatchdogShouldHaveFired = 300_ms + tierAdjustment;
 
-            RefPtr script = createJSString(makeString(
+            RefPtr script = createJSString(makeStringImpl(
                 "function foo() {"
                     "var startTime = currentCPUTime();"
                     "while (true) {"
@@ -232,7 +232,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ).releaseImpl());
+            ));
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
             auto startTime = CPUTime::forCurrentThread();
@@ -263,7 +263,7 @@ int testExecutionTimeLimit()
         {
             Seconds timeAfterWatchdogShouldHaveFired = 300_ms + tierAdjustment;
 
-            RefPtr script = createJSString(makeString(
+            RefPtr script = createJSString(makeStringImpl(
                 "var startTime = currentCPUTime();"
                 "function recurse(i) {"
                     "'use strict';"
@@ -272,7 +272,7 @@ int testExecutionTimeLimit()
                     "}"
                 "return recurse(i + 1); }"
                 "recurse(0);"_s
-            ).releaseImpl());
+            ));
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
             auto startTime = CPUTime::forCurrentThread();
@@ -303,7 +303,7 @@ int testExecutionTimeLimit()
         {
             Seconds timeAfterWatchdogShouldHaveFired = 300_ms + tierAdjustment;
             
-            RefPtr script = createJSString(makeString(
+            RefPtr script = createJSString(makeStringImpl(
                 "function foo() {"
                     "var startTime = currentCPUTime();"
                     "try {"
@@ -314,7 +314,7 @@ int testExecutionTimeLimit()
                     "} catch(e) { }"
                 "}"
                 "foo();"_s
-            ).releaseImpl());
+            ));
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
 
@@ -346,7 +346,7 @@ int testExecutionTimeLimit()
         {
             Seconds timeAfterWatchdogShouldHaveFired = 300_ms + tierAdjustment;
             
-            RefPtr script = createJSString(makeString(
+            RefPtr script = createJSString(makeStringImpl(
                 "function foo() {"
                     "var startTime = currentCPUTime();"
                     "while (true) {"
@@ -355,7 +355,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ).releaseImpl());
+            ));
             exception = nullptr;
             shouldTerminateCallbackWasCalled = false;
 
@@ -387,7 +387,7 @@ int testExecutionTimeLimit()
         {
             Seconds timeAfterWatchdogShouldHaveFired = 300_ms + tierAdjustment;
             
-            RefPtr script = createJSString(makeString(
+            RefPtr script = createJSString(makeStringImpl(
                 "function foo() {"
                     "var startTime = currentCPUTime();"
                     "while (true) {"
@@ -396,7 +396,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ).releaseImpl());
+            ));
             exception = nullptr;
             cancelTerminateCallbackWasCalled = false;
 
@@ -428,7 +428,7 @@ int testExecutionTimeLimit()
             Seconds timeAfterExtendedDeadline = 600_ms + tierAdjustment;
             Seconds maxBusyLoopTime = 750_ms + tierAdjustment;
 
-            RefPtr script = createJSString(makeString(
+            RefPtr script = createJSString(makeStringImpl(
                 "function foo() {"
                     "var startTime = currentCPUTime();"
                     "while (true) {"
@@ -437,7 +437,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ).releaseImpl());
+            ));
             exception = nullptr;
             extendTerminateCallbackCalled = 0;
 
@@ -473,7 +473,7 @@ int testExecutionTimeLimit()
         {
             Seconds timeAfterWatchdogShouldHaveFired = 300_ms + tierAdjustment;
 
-            RefPtr script = createJSString(makeString(
+            RefPtr script = createJSString(makeStringImpl(
                 "function foo() {"
                     "var startTime = currentCPUTime();"
                     "while (true) {"
@@ -482,7 +482,7 @@ int testExecutionTimeLimit()
                     "}"
                 "}"
                 "foo();"_s
-            ).releaseImpl());
+            ));
             exception = nullptr;
             dispatchTerminateCallbackCalled = false;
 
@@ -531,7 +531,7 @@ int testExecutionTimeLimit()
 
         JSGlobalContextRelease(context);
 
-        Options::setOptions(makeUTF8CString(savedOptionsBuilder.toString()).legacyCStringPointer());
+        Options::setOptions(makeUTF8CString(StringView { savedOptionsBuilder }).legacyCStringPointer());
     }
     
     return failed;

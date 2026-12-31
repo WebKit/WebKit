@@ -346,10 +346,10 @@ JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToISOString, (JSGlobalObject* globalObject
         return throwVMTypeError(globalObject, scope);
 
     Integrity::auditStructureID(thisDateObj->structureID());
-    auto string = thisDateObj->toISOString(vm.dateCache);
-    if (string.isNull())
+    RefPtr string = thisDateObj->toISOString(vm.dateCache);
+    if (!string)
         return throwVMError(globalObject, scope, createRangeError(globalObject, "Invalid Date"_s));
-    return JSValue::encode(jsNontrivialString(vm, string.releaseImpl()));
+    return JSValue::encode(jsNontrivialString(vm, WTF::move(string)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(dateProtoFuncToDateString, (JSGlobalObject* globalObject, CallFrame* callFrame))

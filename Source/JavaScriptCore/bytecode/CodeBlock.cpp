@@ -126,7 +126,7 @@ UTF8CString CodeBlock::inferredName() const
 
 RefPtr<StringImpl> CodeBlock::inferredNameWithHash() const
 {
-    return makeString(inferredName(), "#"_s, hash()).releaseImpl();
+    return makeStringImpl(inferredName(), "#"_s, hash());
 }
 
 bool CodeBlock::hasHash() const

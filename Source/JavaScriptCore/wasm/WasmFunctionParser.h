@@ -1137,9 +1137,9 @@ void FunctionParser<Context>::willParseOpcodeInstrumented(OpType op, std::span<c
         auto computeExtOpString = [&]<typename ExtOpEnum> {
             uint32_t extOpBits;
             if (peekVarUInt32(pcAfterOpcode, extOpBits))
-                extOpString = makeString("::"_s, makeString(static_cast<ExtOpEnum>(extOpBits))).releaseImpl();
+                extOpString = makeStringImpl("::"_s, makeString(static_cast<ExtOpEnum>(extOpBits)));
             else
-                extOpString = makeString(" with invalid extension: "_s, extOpBits).releaseImpl();
+                extOpString = makeStringImpl(" with invalid extension: "_s, extOpBits);
         };
 
 #define HANDLE_EXT_OP_PREFIX(name, id, b3, hasExtra, ExtOpEnumType) \
@@ -4767,12 +4767,12 @@ auto FunctionParser<Context>::parseBrTableBody(std::span<const uint8_t>& pc) -> 
         uint32_t target;
         if (!parseVarUInt32(pc, target)) [[unlikely]] {
             if (!errorMessage)
-                errorMessage = WTF::makeString("can't get "_s, i, "th target for br_table"_s).releaseImpl();
+                errorMessage = makeStringImpl("can't get "_s, i, "th target for br_table"_s);
             return nullptr;
         }
         if (target >= m_controlStack.size()) [[unlikely]] {
             if (!errorMessage)
-                errorMessage = WTF::makeString("br_table's "_s, i, "th target "_s, target, " exceeds control stack size "_s, m_controlStack.size()).releaseImpl();
+                errorMessage = makeStringImpl("br_table's "_s, i, "th target "_s, target, " exceeds control stack size "_s, m_controlStack.size());
             return nullptr;
         }
         size_t targetIndex = m_controlStack.size() - 1 - target;

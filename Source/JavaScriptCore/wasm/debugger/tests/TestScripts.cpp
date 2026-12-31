@@ -137,7 +137,7 @@ static RefPtr<StringImpl> wasmBytesToJSArray(std::span<const uint8_t> bytes)
     for (size_t i = 0; i < bytes.size(); ++i) {
         if (i > 0)
             result.append(',');
-        result.append(String::number(bytes[i]));
+        result.append(StringImpl::fromNumber(bytes[i]));
     }
     return result.releaseStringImpl();
 }
@@ -146,7 +146,7 @@ static RefPtr<StringImpl> wasmBytesToJSArray(std::span<const uint8_t> bytes)
 // Each VM runs a different function from the same module.
 StringImpl* multiVMSameModuleDifferentFunction()
 {
-    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeStringImpl(R"script(
             // WASM module with 5 different functions
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
@@ -180,7 +180,7 @@ StringImpl* multiVMSameModuleDifferentFunction()
             // Main thread also runs func1 in loop until $.shouldExit() returns true
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s).releaseImpl());
+        )script"_s));
 
     return cachedScript->get();
 }
@@ -189,7 +189,7 @@ StringImpl* multiVMSameModuleDifferentFunction()
 // All VMs run the same function (func1) from the same module.
 StringImpl* multiVMSameModuleSameFunction()
 {
-    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeStringImpl(R"script(
             // WASM module with 5 functions, but all VMs will run func1
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
@@ -222,7 +222,7 @@ StringImpl* multiVMSameModuleSameFunction()
             // Main thread also runs func1 in loop until $.shouldExit() returns true
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s).releaseImpl());
+        )script"_s));
 
     return cachedScript->get();
 }
@@ -231,7 +231,7 @@ StringImpl* multiVMSameModuleSameFunction()
 // Each worker holds two live instances of its module, so a module lookup can be ambiguous.
 StringImpl* multiVMMultipleInstancesPerModule()
 {
-    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeStringImpl(R"script(
             const wasm = new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
             R"script(]);
@@ -264,7 +264,7 @@ StringImpl* multiVMMultipleInstancesPerModule()
             // Main thread also runs func1 in loop until $.shouldExit() returns true
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s).releaseImpl());
+        )script"_s));
 
     return cachedScript->get();
 }
@@ -273,7 +273,7 @@ StringImpl* multiVMMultipleInstancesPerModule()
 // returns, so its ~VM() blocks while the instance is still alive.
 StringImpl* multiVMWorkerDestroyedWithInstance()
 {
-    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeString(R"script(
+    static NeverDestroyed<RefPtr<StringImpl>> cachedScript(makeStringImpl(R"script(
             const instance = new WebAssembly.Instance(new WebAssembly.Module(new Uint8Array([)script"_s,
                 wasmBytesToJSArray(wasmMultiFunctionModuleBytes),
             R"script(])), { });
@@ -287,7 +287,7 @@ StringImpl* multiVMWorkerDestroyedWithInstance()
 
             while (!$.shouldExit())
                 instance.exports.func1();
-        )script"_s).releaseImpl());
+        )script"_s));
 
     return cachedScript->get();
 }

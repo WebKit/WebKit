@@ -512,7 +512,7 @@ JSPromise* JSModuleLoader::importModule(JSGlobalObject* globalObject, JSString* 
     RETURN_IF_EXCEPTION(scope, promise->rejectWithCaughtException(vm, scope));
 
     scope.release();
-    promise->reject(vm, createError(globalObject, makeString("Could not import the module '"_s, moduleNameString->get(), "'."_s).impl()));
+    promise->reject(vm, createError(globalObject, makeStringImpl("Could not import the module '"_s, moduleNameString->get(), "'."_s)));
     return promise;
 }
 
@@ -561,7 +561,7 @@ JSPromise* JSModuleLoader::fetch(JSGlobalObject* globalObject, JSValue key, Stri
     RETURN_IF_EXCEPTION(scope, promise->rejectWithCaughtException(vm, scope));
 
     scope.release();
-    promise->reject(vm, createError(globalObject, makeString("Could not open the module '"_s, moduleKey, "'."_s).impl()));
+    promise->reject(vm, createError(globalObject, makeStringImpl("Could not open the module '"_s, moduleKey, "'."_s)));
     return promise;
 }
 

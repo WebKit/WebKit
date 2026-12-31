@@ -135,7 +135,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(InspectorDebuggerAgent::ProtocolBreakpoint);
 // create objects in the same group.
 static RefPtr<StringImpl> objectGroupForBreakpointAction(JSC::BreakpointActionID id)
 {
-    return makeString("breakpoint-action-"_s, id).releaseImpl();
+    return makeStringImpl("breakpoint-action-"_s, id);
 }
 
 NODELETE static JSC::Debugger::BlackboxRange blackboxRange(const JSC::Debugger::Script& script)
@@ -173,7 +173,7 @@ static std::optional<JSC::Breakpoint::Action::Type> breakpointActionTypeForStrin
 {
     auto type = Protocol::Helpers::parseEnumValueFromString<Protocol::Debugger::BreakpointAction::Type>(typeString);
     if (!type) {
-        errorString = makeString("Unknown breakpoint action type: "_s, typeString).releaseImpl();
+        errorString = makeStringImpl("Unknown breakpoint action type: "_s, typeString);
         return std::nullopt;
     }
 
@@ -266,7 +266,7 @@ std::optional<InspectorDebuggerAgent::ProtocolBreakpoint> InspectorDebuggerAgent
 InspectorDebuggerAgent::ProtocolBreakpoint::ProtocolBreakpoint() = default;
 
 InspectorDebuggerAgent::ProtocolBreakpoint::ProtocolBreakpoint(JSC::SourceID sourceID, unsigned lineNumber, unsigned columnNumber, RefPtr<StringImpl>&& condition, JSC::Breakpoint::ActionsVector&& actions, bool autoContinue, size_t ignoreCount)
-    : m_id(makeString(sourceID, ':', lineNumber, ':', columnNumber).releaseImpl())
+    : m_id(makeStringImpl(sourceID, ':', lineNumber, ':', columnNumber))
 #if ASSERT_ENABLED
     , m_sourceID(sourceID)
 #endif
@@ -280,7 +280,7 @@ InspectorDebuggerAgent::ProtocolBreakpoint::ProtocolBreakpoint(JSC::SourceID sou
 }
 
 InspectorDebuggerAgent::ProtocolBreakpoint::ProtocolBreakpoint(RefPtr<StringImpl>&& url, bool isRegex, unsigned lineNumber, unsigned columnNumber, RefPtr<StringImpl>&& condition, JSC::Breakpoint::ActionsVector&& actions, bool autoContinue, size_t ignoreCount)
-    : m_id(makeString(isRegex ? "/"_s : ""_s, url, isRegex ? "/"_s : ""_s, ':', lineNumber, ':', columnNumber).releaseImpl())
+    : m_id(makeStringImpl(isRegex ? "/"_s : ""_s, url, isRegex ? "/"_s : ""_s, ':', lineNumber, ':', columnNumber))
     , m_url(WTF::move(url))
     , m_isRegex(isRegex)
     , m_lineNumber(lineNumber)
@@ -621,7 +621,7 @@ static Ref<Protocol::Debugger::Location> buildDebuggerLocation(const JSC::Breakp
     ASSERT(debuggerBreakpoint.isResolved());
 
     auto location = Protocol::Debugger::Location::create()
-        .setScriptId(String::number(debuggerBreakpoint.sourceID()).releaseImpl())
+        .setScriptId(StringImpl::fromNumber(debuggerBreakpoint.sourceID()))
         .setLineNumber(debuggerBreakpoint.lineNumber())
         .release();
     location->setColumnNumber(debuggerBreakpoint.columnNumber());
@@ -1252,7 +1252,7 @@ Protocol::ErrorStringOr<Ref<JSON::ArrayOf<Protocol::Debugger::Location>>> Inspec
     auto protocolLocations = JSON::ArrayOf<Protocol::Debugger::Location>::create();
     m_debugger.forEachBreakpointLocation(startSourceID, protect(scriptIterator->value.sourceProvider).get(), startLineNumber, startColumnNumber, endLineNumber, endColumnNumber, [&](int lineNumber, int columnNumber) {
         auto protocolLocation = Protocol::Debugger::Location::create()
-            .setScriptId(String::number(startSourceID).releaseImpl())
+            .setScriptId(StringImpl::fromNumber(startSourceID))
             .setLineNumber(lineNumber)
             .release();
         protocolLocation->setColumnNumber(columnNumber);
@@ -1444,7 +1444,7 @@ Protocol::ErrorStringOr<void> InspectorDebuggerAgent::setPauseOnExceptions(Strin
         if (!uncaughtExceptionsBreakpoint)
             return makeUnexpected(errorString);
     } else if (!equal(stateString, "none"_s))
-        return makeUnexpected(makeString("Unknown state: "_s, stateString).releaseImpl());
+        return makeUnexpected(makeStringImpl("Unknown state: "_s, stateString));
 
     m_debugger.setPauseOnAllExceptionsBreakpoint(WTF::move(allExceptionsBreakpoint));
     m_debugger.setPauseOnUncaughtExceptionsBreakpoint(WTF::move(uncaughtExceptionsBreakpoint));
@@ -1919,7 +1919,7 @@ JSC::JSObject* InspectorDebuggerAgent::debuggerScopeExtensionObject(JSC::Debugge
 
 void InspectorDebuggerAgent::didParseSource(JSC::JSGlobalObject* globalObject, JSC::SourceID sourceID, const JSC::Debugger::Script& script)
 {
-    RefPtr scriptIDStr = String::number(sourceID).releaseImpl();
+    RefPtr scriptIDStr = StringImpl::fromNumber(sourceID);
     bool hasSourceURL = !isEmpty(script.sourceURL);
     RefPtr sourceURL = script.sourceURL;
     RefPtr sourceMappingURL = sourceMapURLForScript(script);

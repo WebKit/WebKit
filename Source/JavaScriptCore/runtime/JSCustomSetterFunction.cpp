@@ -59,10 +59,10 @@ JSCustomSetterFunction* JSCustomSetterFunction::create(VM& vm, JSGlobalObject* g
     function->finishCreation(vm);
     // ECMAScript-style "set foo" name is exposed via the JSFunction's `name` property; keep the
     // raw NativeExecutable name unprefixed so toString() renders as `function foo() { [native code] }`.
-    auto name = makeString("set "_s, propertyName.publicName());
+    RefPtr name = makeStringImpl("set "_s, propertyName.publicName());
     FunctionRareData* rareData = function->ensureRareData(vm);
     rareData->setHasReifiedName();
-    function->putDirect(vm, Identifiers::nameAtom(), jsString(vm, name.releaseImpl()), PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
+    function->putDirect(vm, Identifiers::nameAtom(), jsString(vm, WTF::move(name)), PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum);
     return function;
 }
 

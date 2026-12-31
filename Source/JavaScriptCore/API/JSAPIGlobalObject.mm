@@ -95,7 +95,7 @@ static std::expected<URL, RefPtr<StringImpl>> computeValidImportSpecifier(const 
         return absoluteURL;
 
     if (!startsWith(specifier, '/') && !startsWith(specifier, "./"_s) && !startsWith(specifier, "../"_s))
-        return makeUnexpected(makeString("Module specifier: "_s, specifier, " does not start with \"/\", \"./\", or \"../\". Referenced from: "_s, protect(base.string())).releaseImpl());
+        return makeUnexpected(makeStringImpl("Module specifier: "_s, specifier, " does not start with \"/\", \"./\", or \"../\". Referenced from: "_s, protect(base.string())));
 
     if (startsWith(specifier, '/')) {
         absoluteURL = URL(URL("file://"_s), specifier);
@@ -107,12 +107,12 @@ static std::expected<URL, RefPtr<StringImpl>> computeValidImportSpecifier(const 
         return makeUnexpected("Could not determine the base URL for loading."_si);
 
     if (!base.isValid())
-        return makeUnexpected(makeString("Referrering script's url is not valid: "_s, protect(base.string())).releaseImpl());
+        return makeUnexpected(makeStringImpl("Referrering script's url is not valid: "_s, protect(base.string())));
 
     absoluteURL = URL(base, specifier);
     if (absoluteURL.isValid())
         return absoluteURL;
-    return makeUnexpected(makeString("Could not form valid URL from identifier and base. Tried:"_s, protect(absoluteURL.string())).releaseImpl());
+    return makeUnexpected(makeStringImpl("Could not form valid URL from identifier and base. Tried:"_s, protect(absoluteURL.string())));
 }
 
 Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSModuleLoader*, JSValue key, JSValue referrer, RefPtr<ScriptFetcher>, bool)
@@ -203,7 +203,7 @@ JSPromise* JSAPIGlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JS
         NSURL *sourceURL = [jsScript.get() sourceURL];
         RefPtr oldModuleKey = AtomStringImpl::add([sourceURL absoluteString]);
         if (Identifier::fromString(vm, oldModuleKey.get()) != moduleKey) [[unlikely]]
-            return rejectPromise(makeString("The same JSScript was provided for two different identifiers, previously: "_s, oldModuleKey, " and now: "_s, moduleKey.impl()).releaseImpl());
+            return rejectPromise(makeStringImpl("The same JSScript was provided for two different identifiers, previously: "_s, oldModuleKey, " and now: "_s, moduleKey.impl()));
 
         promise->resolve(globalObject, vm, source);
         return encodedJSUndefined();

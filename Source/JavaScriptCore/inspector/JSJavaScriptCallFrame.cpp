@@ -115,7 +115,7 @@ static JSValue valueForScopeLocation(JSGlobalObject* globalObject, const Debugge
     ASSERT(location.line && location.column);
     VM& vm = globalObject->vm();
     JSObject* result = constructEmptyObject(globalObject);
-    result->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, String::number(location.sourceID).releaseImpl()));
+    result->putDirect(vm, Identifiers::scriptIdAtom(), jsString(vm, StringImpl::fromNumber(location.sourceID)));
     result->putDirect(vm, Identifiers::lineNumberAtom(), jsNumber(location.line - 1));
     result->putDirect(vm, Identifiers::columnNumberAtom(), jsNumber(location.column - 1));
     return result;

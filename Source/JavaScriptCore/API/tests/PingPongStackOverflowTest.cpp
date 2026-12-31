@@ -59,7 +59,7 @@ static bool PingPongStackOverflowObject_hasInstance(JSContextRef context, JSObje
         for (int i = 1; i < 35000; i++)
             builder.append(", ["_s, i, ']');
         builder.append(");"_s);
-        JSStringRef script = JSStringCreateWithUTF8CString(makeUTF8CString(builder.toString()).legacyCStringPointer());
+        JSStringRef script = JSStringCreateWithUTF8CString(makeUTF8CString(StringView { builder }).legacyCStringPointer());
         result = JSEvaluateScript(context, script, nullptr, nullptr, 1, exception);
         JSStringRelease(script);
     }

@@ -285,7 +285,7 @@ void LOLJIT::privateCompileMainPass()
 
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpBaselineJITSizeStatistics()) [[unlikely]] {
-            RefPtr<StringImpl> id = makeString("Baseline_fast_"_s, opcodeNames[opcodeID]).releaseImpl();
+            RefPtr<StringImpl> id = makeStringImpl("Baseline_fast_"_s, opcodeNames[opcodeID]);
             sizeMarker = m_vm->jitSizeStatistics->markStart(WTF::move(id), *this);
         }
 
@@ -612,7 +612,7 @@ void LOLJIT::privateCompileSlowCases()
 
         std::optional<JITSizeStatistics::Marker> sizeMarker;
         if (Options::dumpBaselineJITSizeStatistics()) [[unlikely]] {
-            RefPtr<StringImpl> id = makeString("Baseline_slow_"_s, opcodeNames[opcodeID]).releaseImpl();
+            RefPtr<StringImpl> id = makeStringImpl("Baseline_slow_"_s, opcodeNames[opcodeID]);
             sizeMarker = m_vm->jitSizeStatistics->markStart(WTF::move(id), *this);
         }
 

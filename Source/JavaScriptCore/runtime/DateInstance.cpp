@@ -72,14 +72,14 @@ PlainGregorianDateTime DateInstance::calculateGregorianDateTimeUTC(DateCache& ca
     return m_cachedGregorianDateTimeUTC;
 }
 
-String DateInstance::toISOString(DateCache& cache) const
+RefPtr<StringImpl> DateInstance::toISOString(DateCache& cache) const
 {
     if (!std::isfinite(m_internalNumber))
         return { };
 
     auto gregorianDateTime = gregorianDateTimeUTC(cache);
     if (!gregorianDateTime)
-        return "Invalid Date"_s;
+        return "Invalid Date"_si;
 
     // https://tc39.es/ecma262/#sec-date-time-string-format
 
@@ -96,7 +96,7 @@ String DateInstance::toISOString(DateCache& cache) const
     int second = gregorianDateTime.second();
 
     if (year < 0 || year > 9999) [[unlikely]]
-        return makeString(year < 0 ? '-' : '+', pad('0', 6, std::abs(year)), '-', pad('0', 2, month), '-', pad('0', 2, day), 'T', pad('0', 2, hour), ':', pad('0', 2, minute), ':', pad('0', 2, second), '.', pad('0', 3, ms), 'Z');
+        return makeStringImpl(year < 0 ? '-' : '+', pad('0', 6, std::abs(year)), '-', pad('0', 2, month), '-', pad('0', 2, day), 'T', pad('0', 2, hour), ':', pad('0', 2, minute), ':', pad('0', 2, second), '.', pad('0', 3, ms), 'Z');
 
     // Directly build a string in the form of "YYYY-MM-DDTHH:mm:ss.sssZ".
     constexpr size_t length = 24;
@@ -118,7 +118,7 @@ String DateInstance::toISOString(DateCache& cache) const
     result[20] = '0' + ms / 100;
     WTF::writeDecimalDigitPair(result.subspan<21, 2>(), ms % 100);
     result[23] = 'Z';
-    return String { WTF::move(impl) };
+    return impl;
 }
 
 } // namespace JSC

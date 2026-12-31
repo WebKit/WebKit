@@ -98,7 +98,7 @@ void BBQPlan::work()
     // flushed once afterward, so skip LinkBuffer's finalize instruction-cache flush.
     LinkBuffer linkBuffer(*context.wasmEntrypointJIT, callee.ptr(), LinkBuffer::Profile::WasmBBQ, JITCompilationCanFail, LinkBuffer::CacheFlushOnFinalize::No);
     if (linkBuffer.didFailToAllocate()) [[unlikely]] {
-        fail(makeString("Out of executable memory while tiering up function at index "_s, m_functionIndex.rawIndex()).releaseImpl(), CompilationError::OutOfMemory);
+        fail(makeStringImpl("Out of executable memory while tiering up function at index "_s, m_functionIndex.rawIndex()), CompilationError::OutOfMemory);
         return;
     }
 
@@ -163,7 +163,7 @@ std::unique_ptr<InternalFunction> BBQPlan::compileFunction(FunctionCodeIndex fun
     endCompilerSignpost(callee);
 
     if (!parseAndCompileResult) [[unlikely]] {
-        fail(makeString(parseAndCompileResult.error(), ", in function at index "_s, functionIndex.rawIndex()).releaseImpl(), CompilationError::Parse); // FIXME: make this an Expected.
+        fail(makeStringImpl(parseAndCompileResult.error(), ", in function at index "_s, functionIndex.rawIndex()), CompilationError::Parse); // FIXME: make this an Expected.
         return nullptr;
     }
 

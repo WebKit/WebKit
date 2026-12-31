@@ -1189,7 +1189,7 @@ JSValue regExpSplitSlow(JSGlobalObject* globalObject, JSObject* thisObject, JSSt
 
     // 8. If flags contains "y", let newFlags be flags.
     // 9. Else, let newFlags be the string-concatenation of flags and "y".
-    RefPtr<StringImpl> newFlags = contains(flags, 'y') ? flags : tryMakeString(flags, 'y').releaseImpl();
+    RefPtr<StringImpl> newFlags = contains(flags, 'y') ? flags : tryMakeStringImpl(flags, 'y');
     if (!newFlags) [[unlikely]] {
         throwOutOfMemoryError(globalObject, scope);
         return { };

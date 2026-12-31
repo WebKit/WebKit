@@ -212,14 +212,14 @@ void IntlCollator::initializeCollator(JSGlobalObject* globalObject, JSValue loca
         if (!collation)
             dataLocaleWithExtensions = makeASCIICString(resolved.dataLocale);
         else
-            dataLocaleWithExtensions = makeASCIICString(makeString(resolved.dataLocale, "-u-co-"_s, m_collation));
+            dataLocaleWithExtensions = makeASCIICString(makeStringImpl(resolved.dataLocale, "-u-co-"_s, m_collation));
         break;
     case Usage::Search:
         // searchLocaleData filters out "co" unicode extension. However, we need to pass "co" to ICU when Usage::Search is specified.
         // So we need to pass "co" unicode extension through locale. Since the other relevant extensions are handled via ucol_setAttribute,
         // we can just use dataLocale
         // Since searchLocaleData filters out "co" unicode extension, "collation" option is just ignored.
-        dataLocaleWithExtensions = makeASCIICString(makeString(resolved.dataLocale, "-u-co-search"_s));
+        dataLocaleWithExtensions = makeASCIICString(makeStringImpl(resolved.dataLocale, "-u-co-search"_s));
         break;
     }
     dataLogLnIf(IntlCollatorInternal::verbose, "locale:(", resolved.locale, "),dataLocaleWithExtensions:(", dataLocaleWithExtensions, ")");
@@ -452,7 +452,7 @@ void IntlCollator::checkICULocaleInvariants(const LocaleSet& locales)
                         ASSERT(U_SUCCESS(status));
                         auto resultJSC = compareASCIIWithUCADUCET(span(*xstring), span(*ystring));
                         if (resultJSC && resultICU != resultJSC.value()) {
-                            dataLogLn("BAD ", locale, " ", makeString(hex(x)), "(", StringView { span(*xstring) }, ") <=> ", makeString(hex(y)), "(", StringView { span(*ystring) }, ") ICU:(", static_cast<int32_t>(resultICU), "),JSC:(", static_cast<int32_t>(resultJSC.value()), ")");
+                            dataLogLn("BAD ", locale, " ", makeStringImpl(hex(x)), "(", StringView { span(*xstring) }, ") <=> ", makeStringImpl(hex(y)), "(", StringView { span(*ystring) }, ") ICU:(", static_cast<int32_t>(resultICU), "),JSC:(", static_cast<int32_t>(resultJSC.value()), ")");
                             allAreGood = false;
                         }
                     }

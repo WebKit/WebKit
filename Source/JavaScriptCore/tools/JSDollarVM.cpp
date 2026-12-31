@@ -3594,10 +3594,10 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateEmptyFunctionWithName, (JSGlobalObject* g
     JSLockHolder lock(vm);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    const String name = callFrame->argument(0).toWTFString(globalObject);
+    RefPtr name = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
 
-    RELEASE_AND_RETURN(scope, JSValue::encode(JSFunction::create(vm, globalObject, 1, name.impl(), functionCreateEmptyFunctionWithName, ImplementationVisibility::Public)));
+    RELEASE_AND_RETURN(scope, JSValue::encode(JSFunction::create(vm, globalObject, 1, name.get(), functionCreateEmptyFunctionWithName, ImplementationVisibility::Public)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionSetImpureGetterDelegate, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -4418,9 +4418,9 @@ JSC_DEFINE_HOST_FUNCTION(functionGetConcurrently, (JSGlobalObject* globalObject,
     RETURN_IF_EXCEPTION(scope, { });
     if (!obj)
         return JSValue::encode(jsNull());
-    String property = callFrame->argument(1).toWTFString(globalObject);
+    RefPtr property = callFrame->argument(1).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    auto name = PropertyName(Identifier::fromString(vm, property.impl()));
+    auto name = PropertyName(Identifier::fromString(vm, property.get()));
     auto offset = obj->structure()->getConcurrently(name.uid());
     if (offset != invalidOffset)
         ASSERT(JSValue::encode(obj->getDirect(offset)));

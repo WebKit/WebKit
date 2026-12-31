@@ -210,7 +210,7 @@ void InspectorRuntimeAgent::callFunctionOn(InjectedScript& injectedScript, Strin
         muteConsole();
     }
 
-    injectedScript.callFunctionOn(objectId, functionDeclaration, arguments ? arguments->toJSONString().releaseImpl() : nullptr, returnByValue.value_or(false), generatePreview.value_or(false), awaitPromise.value_or(false), [callback = WTF::move(callback)](Protocol::ErrorString& errorString, RefPtr<Protocol::Runtime::RemoteObject>&& result, std::optional<bool>&& wasThrown, std::optional<int>&& savedResultIndex) {
+    injectedScript.callFunctionOn(objectId, functionDeclaration, arguments ? arguments->toJSONStringImpl() : nullptr, returnByValue.value_or(false), generatePreview.value_or(false), awaitPromise.value_or(false), [callback = WTF::move(callback)](Protocol::ErrorString& errorString, RefPtr<Protocol::Runtime::RemoteObject>&& result, std::optional<bool>&& wasThrown, std::optional<int>&& savedResultIndex) {
         UNUSED_PARAM(savedResultIndex);
         if (!result)
             callback->sendFailure(RefPtr { errorString });
@@ -378,7 +378,7 @@ Protocol::ErrorStringOr<std::optional<int> /* saveResultIndex */> InspectorRunti
 
     std::optional<int> savedResultIndex;
 
-    injectedScript.saveResult(errorString, callArgument->toJSONString().impl(), savedResultIndex);
+    injectedScript.saveResult(errorString, callArgument->toJSONStringImpl(), savedResultIndex);
 
     if (!savedResultIndex)
         return makeUnexpected(errorString);
