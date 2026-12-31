@@ -89,6 +89,7 @@ Modules/ShapeDetection/Implementation/Cocoa/FaceDetectorImplementation.mm @nonAR
 Modules/ShapeDetection/Implementation/Cocoa/TextDetectorImplementation.mm @nonARC
 Modules/ShapeDetection/Implementation/Cocoa/VisionUtilities.mm @nonARC
 Modules/airplay/WebMediaSessionManager.mm @nonARC
+Modules/airplay/WebMediaSessionManagerMac.cpp
 Modules/applepay/ApplePayCouponCodeChangedEvent.cpp
 Modules/applepay/ApplePayCancelEvent.cpp
 Modules/applepay/ApplePayContactField.cpp
@@ -212,6 +213,9 @@ editing/mac/TextUndoInsertionMarkupMac.mm @nonARC
 fileapi/FileCocoa.mm @nonARC
 history/cocoa/HistoryItemCocoa.mm @nonARC
 html/HTMLMediaElementCocoa.mm @nonARC
+html/PlaybackSessionModelMediaElement.mm @nonARC
+html/VideoPresentationModelVideoElement.mm @nonARC
+html/WebVideoFullscreenControllerAVKit.mm @nonARC @no-unify
 html/canvas/GPUCanvasContextCocoa.mm @nonARC
 html/shadow/YouTubeEmbedShadowElement.cpp
 inspector/LegacyWebSocketInspectorInstrumentation.cpp
@@ -247,6 +251,7 @@ page/ios/EventHandlerIOS.mm @nonARC
 page/ios/FrameIOS.mm @nonARC
 page/ios/WebEventRegion.mm @nonARC
 page/mac/CorrectionIndicator.mm @nonARC
+page/mac/DataDetectorHighlight.mm @nonARC
 page/mac/EventHandlerMac.mm @nonARC
 page/mac/ImageOverlayControllerMac.mm @nonARC
 page/mac/ServicesOverlayController.mm @nonARC
@@ -335,7 +340,6 @@ platform/cocoa/PlatformResourceCocoa.mm @nonARC
 platform/cocoa/PlatformSpeechSynthesizerCocoa.mm @nonARC @no-unify-when(bundle<=8)
 platform/cocoa/PlaybackSessionInterfaceAVKitLegacy.mm @nonARC @no-unify
 platform/cocoa/PlaybackSessionInterfaceCocoa.mm @nonARC @no-unify
-platform/cocoa/PlaybackSessionModelMediaElement.mm @nonARC
 platform/cocoa/PowerSourceNotifier.mm @nonARC
 platform/cocoa/PublicSuffixStoreCocoa.mm @nonARC
 platform/cocoa/RemoteCommandListenerCocoa.mm @nonARC
@@ -351,7 +355,6 @@ platform/cocoa/TextRecognitionResultCocoa.mm @nonARC
 platform/cocoa/ThemeCocoa.mm @nonARC
 platform/cocoa/ThermalMitigationNotifier.mm @nonARC
 platform/cocoa/UserAgentCocoa.mm @nonARC
-platform/cocoa/VideoPresentationModelVideoElement.mm @nonARC
 platform/cocoa/VideoPresentationInterfaceCocoa.mm @nonARC
 platform/cocoa/VideoPresentationLayerProvider.mm @nonARC
 platform/cocoa/VideoToolboxSoftLink.cpp
@@ -387,7 +390,6 @@ platform/graphics/avfoundation/MediaPlayerPrivateAVFoundation.cpp
 platform/graphics/avfoundation/MediaSelectionGroupAVFObjC.mm @nonARC
 platform/graphics/avfoundation/SampleBufferDisplayLayer.cpp
 platform/graphics/avfoundation/WebAVSampleBufferListener.mm @nonARC @no-unify-when(bundle<=8)
-platform/graphics/avfoundation/WebMediaSessionManagerMac.cpp
 platform/graphics/avfoundation/objc/AVAssetMIMETypeCache.mm @nonARC
 platform/graphics/avfoundation/objc/AVAssetTrackUtilities.mm @nonARC @no-unify-when(bundle<=8)
 platform/graphics/avfoundation/objc/AVOutputDeviceMenuControllerTargetPicker.mm @nonARC @no-unify-when(bundle<=8)
@@ -629,7 +631,6 @@ platform/ios/WebCoreMotionManager.mm @nonARC
 platform/ios/WebEvent.mm @nonARC @no-unify
 platform/ios/WebItemProviderPasteboard.mm @nonARC @no-unify
 platform/ios/WebSQLiteDatabaseTrackerClient.mm @nonARC
-platform/ios/WebVideoFullscreenControllerAVKit.mm @nonARC @no-unify
 platform/ios/WidgetIOS.mm @nonARC
 platform/ios/wak/FloatingPointEnvironment.cpp
 platform/ios/wak/WAKScrollView.mm @nonARC
@@ -641,7 +642,6 @@ platform/ios/wak/WebCoreThread.mm @nonARC
 platform/ios/wak/WebCoreThreadRun.cpp
 platform/ios/wak/WebCoreThreadSystemInterface.cpp
 platform/mac/CursorMac.mm @nonARC @no-unify-when(bundle<=8)
-platform/mac/DataDetectorHighlight.mm @nonARC
 platform/mac/HIDDevice.cpp
 platform/mac/HIDElement.cpp
 platform/mac/KeyEventMac.mm @nonARC @no-unify-when(bundle<=8)

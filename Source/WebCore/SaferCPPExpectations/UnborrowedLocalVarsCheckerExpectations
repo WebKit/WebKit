@@ -106,6 +106,7 @@ html/ImageBitmap.cpp
 html/LazyLoadElementObserver.cpp
 html/MediaController.cpp
 html/MediaFragmentURIParser.cpp
+html/PlaybackSessionModelMediaElement.mm
 html/URLRegistry.cpp
 html/URLSearchParams.cpp
 html/canvas/WebGL2RenderingContext.cpp
@@ -176,7 +177,6 @@ platform/audio/cocoa/FFTFrameCocoa.cpp
 [ iOS ] platform/audio/ios/AudioSessionIOS.mm
 [ macOS ] platform/audio/mac/SharedRoutingArbitrator.mm
 platform/cocoa/PasteboardCocoa.mm
-platform/cocoa/PlaybackSessionModelMediaElement.mm
 platform/cocoa/SharedBufferCocoa.mm
 platform/encryptedmedia/CDMPrivate.cpp
 platform/encryptedmedia/CDMProxy.cpp

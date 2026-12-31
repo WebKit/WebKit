@@ -63,6 +63,8 @@ Modules/webaudio/MediaStreamAudioSourceCocoa.cpp
 Modules/webauthn/AuthenticationExtensionsClientInputs.cpp
 Modules/webauthn/AuthenticationExtensionsClientOutputs.cpp
 
+editing/DictationCaretAnimator.cpp
+editing/OpacityCaretAnimator.cpp
 editing/TextListParser.cpp
 
 editing/mac/UniversalAccessZoom.mm @nonARC
@@ -78,8 +80,6 @@ page/ViewportConfiguration.cpp
 page/WebKitNamespace.cpp
 
 platform/CPUMonitor.cpp
-platform/DictationCaretAnimator.cpp
-platform/OpacityCaretAnimator.cpp
 
 platform/audio/cocoa/AudioSessionCocoa.mm @nonARC
 
