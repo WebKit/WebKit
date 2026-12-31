@@ -98,6 +98,7 @@
 #include "RenderLayer.h"
 #include "RenderLayerModelObject.h"
 #include "RenderLayerScrollableArea.h"
+#include "RenderListBox.h"
 #include "RenderObjectInlines.h"
 #include "RenderSVGInlineText.h"
 #include "RenderView.h"
@@ -3935,6 +3936,23 @@ static ScrollableContainer findLargeScrollableContainer(LocalFrame& frame)
     return best;
 }
 
+static String scrollableContainerDescription(Element& element, Vector<String>& stringsToValidate)
+{
+    StringBuilder description;
+    auto tagName = element.tagName().convertToASCIILowercase();
+    description.append(tagName);
+
+    if (auto label = normalizedLabelText(element); !label.isEmpty()) {
+        description.append(makeString(" labeled "_s, wrapWithDoubleQuotes(label)));
+        stringsToValidate.append(WTF::move(label));
+    } else if (auto role = normalizeText(element.attributeWithoutSynchronization(HTMLNames::roleAttr)); !role.isEmpty() && role != tagName) {
+        description.append(makeString(" with role "_s, wrapWithDoubleQuotes(role)));
+        stringsToValidate.append(WTF::move(role));
+    }
+
+    return description.toString();
+}
+
 static std::optional<std::pair<String, ScrollableContainer>> redirectToLargeScrollableContainerIfNeeded(LocalFrame& frame, bool identifierProvided, ScrollableArea* scroller, Vector<String>& stringsToValidate)
 {
     if (identifierProvided)
@@ -3951,19 +3969,37 @@ static std::optional<std::pair<String, ScrollableContainer>> redirectToLargeScro
     if (!element || !scrollableArea)
         return { };
 
-    StringBuilder description;
-    auto tagName = protect(element)->tagName().convertToASCIILowercase();
-    description.append(tagName);
+    auto description = scrollableContainerDescription(*protect(element), stringsToValidate);
+    return { { WTF::move(description), { WTF::move(element), WTF::move(scrollableArea) } } };
+}
 
-    if (auto label = normalizedLabelText(*protect(element)); !label.isEmpty()) {
-        description.append(makeString(" labeled "_s, wrapWithDoubleQuotes(label)));
-        stringsToValidate.append(WTF::move(label));
-    } else if (auto role = normalizeText(element->attributeWithoutSynchronization(HTMLNames::roleAttr)); !role.isEmpty() && role != tagName) {
-        description.append(makeString(" with role "_s, wrapWithDoubleQuotes(role)));
-        stringsToValidate.append(WTF::move(role));
+static RefPtr<Element> elementOwningScrollableArea(ScrollableArea& scroller)
+{
+    if (CheckedPtr layerScrollableArea = dynamicDowncast<RenderLayerScrollableArea>(scroller))
+        return layerScrollableArea->layer().renderer().element();
+
+    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(scroller))
+        return &listBox->selectElement();
+
+    return nullptr;
+}
+
+static ScrollableArea* enclosingScrollableAreaExcludingSelf(LocalFrame& frame, ScrollableArea& scroller)
+{
+    if (CheckedPtr layerScrollableArea = dynamicDowncast<RenderLayerScrollableArea>(scroller)) {
+        CheckedPtr enclosingLayer = protect(layerScrollableArea->layer())->enclosingScrollableLayer(IncludeSelfOrNot::ExcludeSelf, CrossFrameBoundaries::No);
+        if (enclosingLayer && !enclosingLayer->isRenderViewLayer())
+            return enclosingLayer->scrollableArea();
+
+        return frame.view();
     }
 
-    return { { description.toString(), { WTF::move(element), WTF::move(scrollableArea) } } };
+    if (CheckedPtr listBox = dynamicDowncast<RenderListBox>(scroller)) {
+        RefPtr selectElementParent = protect(listBox->selectElement())->parentNode();
+        return CheckedRef { frame.eventHandler() }->enclosingScrollableArea(selectElementParent);
+    }
+
+    return nullptr;
 }
 
 static void scrollBy(LocalFrame& frame, std::optional<NodeIdentifier>&& identifier, FloatSize scrollDelta, Vector<String>& stringsToValidate, CompletionHandler<void(bool, String&&)>&& completion)
@@ -3984,12 +4020,38 @@ static void scrollBy(LocalFrame& frame, std::optional<NodeIdentifier>&& identifi
         weakScroller = WTF::move(fallbackResult->second.scrollableArea);
     }
 
-    addBoxShadowIfNeeded(*foundNode, "#34c759"_s);
     CheckedPtr scroller = weakScroller;
-    scroller->scrollToOffsetWithoutAnimation(FloatPoint { scroller->scrollOffset() } + scrollDelta);
+    bool scrolledEnclosingScroller = false;
+    while (true) {
+        auto currentOffset = scroller->scrollOffset();
+        auto targetOffset = (FloatPoint { currentOffset } + scrollDelta).constrainedBetween(scroller->minimumScrollOffset(), scroller->maximumScrollOffset());
+        if (roundedIntPoint(targetOffset) != currentOffset) {
+            scroller->scrollToOffsetWithoutAnimation(targetOffset);
+            break;
+        }
+
+        CheckedPtr enclosingScroller = enclosingScrollableAreaExcludingSelf(frame, *scroller);
+        if (!enclosingScroller) {
+            scrolledEnclosingScroller = false;
+            break;
+        }
+
+        scroller = WTF::move(enclosingScroller);
+        scrolledEnclosingScroller = true;
+    }
+
+    RefPtr scrolledElement = scrolledEnclosingScroller ? elementOwningScrollableArea(*scroller) : nullptr;
+    addBoxShadowIfNeeded(scrolledElement ? *scrolledElement : *foundNode, "#34c759"_s);
 
     String summary;
-    if (!fallbackDescription.isEmpty())
+    if (scrolledEnclosingScroller) {
+        auto scrolledContainerDescription = [&] -> String {
+            if (scrolledElement)
+                return scrollableContainerDescription(*scrolledElement, stringsToValidate);
+            return frame.isMainFrame() ? "page"_s : "frame"_s;
+        }();
+        summary = makeString("Scrolled enclosing "_s, WTF::move(scrolledContainerDescription), " (target cannot scroll further)"_s);
+    } else if (!fallbackDescription.isEmpty())
         summary = makeString("Scrolled within "_s, WTF::move(fallbackDescription), " (root frame is unscrollable)"_s);
 
     completion(true, WTF::move(summary));

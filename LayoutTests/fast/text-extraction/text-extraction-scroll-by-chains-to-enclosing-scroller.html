@@ -1,0 +1,97 @@
+<!-- webkit-test-runner [ useFlexibleViewport=true textExtractionEnabled=true AsyncOverflowScrollingEnabled=true CSSScrollAnchoringEnabled=false ] -->
+<!DOCTYPE html>
+<html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8">
+<head>
+    <script src="../../resources/js-test.js"></script>
+    <script src="../../resources/ui-helper.js"></script>
+    <style>
+        .feed {
+            overflow: scroll;
+            scrollbar-width: none;
+            width: 300px;
+            height: 300px;
+            border: 1px solid tomato;
+        }
+
+        .carousel {
+            overflow-x: scroll;
+            overflow-y: hidden;
+            scrollbar-width: none;
+            width: 200px;
+            height: 100px;
+            white-space: nowrap;
+            border: 1px solid blue;
+        }
+
+        .wide {
+            width: 1000px;
+            height: 50px;
+        }
+
+        .tall {
+            height: 2000px;
+        }
+    </style>
+</head>
+<body>
+    <div class="feed" aria-label="Feed">
+        <div class="carousel" aria-label="Carousel">
+            <div class="wide">Carousel item</div>
+        </div>
+        <div class="tall"></div>
+    </div>
+    <script>
+    jsTestIsAsync = true;
+    description("Tests that scrolling by a delta in a scroller that cannot scroll further in that direction scrolls the nearest enclosing scroller that can.");
+
+    async function scrollCarouselBy(x, y) {
+        const result = await UIHelper.performTextExtractionInteractionResult("scroll", {
+            nodeIdentifier: UIHelper.nodeIdentifierFromDebugText(debugText, "Carousel"),
+            scrollDelta: { x, y },
+        });
+        await UIHelper.ensureVisibleContentRectUpdate();
+        await UIHelper.ensurePresentationUpdate();
+        return result;
+    }
+
+    addEventListener("load", async () => {
+        feed = document.querySelector(".feed");
+        carousel = document.querySelector(".carousel");
+
+        if (!window.testRunner)
+            return;
+
+        debugText = await UIHelper.requestDebugText({
+            nodeIdentifierInclusion: "interactive",
+            includeAccessibilityAttributes: true,
+        });
+
+        horizontalResult = await scrollCarouselBy(100, 0);
+        shouldBeEqualToString("horizontalResult.error", "");
+        shouldBeFalse("horizontalResult.summary.includes('enclosing')");
+        shouldBe("carousel.scrollLeft", "100");
+        shouldBe("feed.scrollTop", "0");
+
+        verticalResult = await scrollCarouselBy(0, 150);
+        shouldBeEqualToString("verticalResult.error", "");
+        shouldBeEqualToString("verticalResult.summary", "Scrolled enclosing div labeled “Feed” (target cannot scroll further)");
+        shouldBe("carousel.scrollLeft", "100");
+        shouldBe("feed.scrollTop", "150");
+
+        carousel.scrollLeft = carousel.scrollWidth;
+        feed.scrollTop = feed.scrollHeight;
+        document.body.style.height = "4000px";
+        await UIHelper.ensurePresentationUpdate();
+
+        pageResult = await scrollCarouselBy(0, 200);
+        shouldBeEqualToString("pageResult.error", "");
+        shouldBeEqualToString("pageResult.summary", "Scrolled enclosing page (target cannot scroll further)");
+        shouldBe("document.scrollingElement.scrollTop", "200");
+
+        finishJSTest();
+    });
+    </script>
+</body>
+</html>
