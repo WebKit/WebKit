@@ -30,6 +30,7 @@
 
 #include "Blob.h"
 #include "BlobCallback.h"
+#include "CanvasElementImageDefaultSize.h"
 #include "CanvasGradient.h"
 #include "CanvasPaintEvent.h"
 #include "CanvasPattern.h"
@@ -314,6 +315,24 @@ ExceptionOr<Ref<Element>> HTMLCanvasElement::canvasDrawableElement(const CanvasE
     );
 }
 
+ExceptionOr<CanvasElementSnapshot> HTMLCanvasElement::drawableSourceSnapshot(const CanvasElementImageSource& source) const
+{
+    return WTF::switchOn(source,
+        [&](const Ref<Element>& element) -> ExceptionOr<CanvasElementSnapshot> {
+            if (auto snapshot = canvasDrawableSnapshot(element))
+                return WTF::move(*snapshot);
+            return Exception { ExceptionCode::InvalidStateError, "Element is not canvas drawable."_s };
+        },
+        [&](const Ref<CanvasElementImage>& elementImage) -> ExceptionOr<CanvasElementSnapshot> {
+            if (elementImage->canavsElement() != this)
+                return Exception { ExceptionCode::InvalidStateError, "ElementImage was captured from a different canvas."_s };
+            if (auto snapshot = elementImage->snapshot())
+                return WTF::move(*snapshot);
+            return Exception { ExceptionCode::InvalidStateError, "ElementImage is closed."_s };
+        }
+    );
+}
+
 FloatSize HTMLCanvasElement::paintOffset() const
 {
     CheckedPtr canvasRenderer = dynamicDowncast<RenderHTMLCanvas>(renderer());
@@ -437,6 +456,17 @@ ExceptionOr<Ref<DOMMatrix>> HTMLCanvasElement::getElementTransform(const Element
         return DOMMatrix::create(WTF::move(*canvasTransform), canvasTransform->isAffine() ? DOMMatrixReadOnly::Is2D::Yes : DOMMatrixReadOnly::Is2D::No);
 
     return DOMMatrix::create(TransformationMatrix::identity, DOMMatrixReadOnly::Is2D::Yes);
+}
+
+ExceptionOr<CanvasElementImageDefaultSize> HTMLCanvasElement::getElementImageDefaultSize(const CanvasElementImageSource& source)
+{
+    auto snapshotResult = drawableSourceSnapshot(source);
+    if (snapshotResult.hasException())
+        return snapshotResult.releaseException();
+
+    auto snapshot = snapshotResult.releaseReturnValue();
+    auto defaultSize = snapshot.size * snapshot.paintScaleFactor(size());
+    return CanvasElementImageDefaultSize { defaultSize.width(), defaultSize.height() };
 }
 
 void HTMLCanvasElement::setSizeForControllingContext(IntSize newSize)

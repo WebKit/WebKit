@@ -69,6 +69,7 @@ class WebGLRenderingContextBase;
 
 template<typename> class ExceptionOr;
 
+struct CanvasElementImageDefaultSize;
 struct UpdateElementGeometryOptions;
 
 using OffscreenRenderingContext = Variant<
@@ -147,6 +148,7 @@ public:
 
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
+    ExceptionOr<CanvasElementImageDefaultSize> getElementImageDefaultSize(const CanvasElementImageSource&);
 
     CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
 
@@ -192,6 +194,8 @@ private:
     ScriptExecutionContext* scriptExecutionContext() const final;
     ScriptExecutionContext* canvasBaseScriptExecutionContext() const final;
 
+    ExceptionOr<CanvasElementSnapshot> drawableSourceSnapshot(const CanvasElementImageSource&) const final;
+
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::OffscreenCanvas; }
     void refEventTarget() final { RefCounted::ref(); }
     void derefEventTarget() final { RefCounted::deref(); }
@@ -202,6 +206,7 @@ private:
 
     std::unique_ptr<CanvasRenderingContext> m_context;
     RefPtr<PlaceholderRenderingContextSource> m_placeholderSource;
+    std::optional<NodeIdentifier> m_placeholderCanvasIdentifier;
     AtomString m_inheritedLanguage;
     TextDirection m_inheritedDirection { TextDirection::LTR };
     bool m_detached { false };

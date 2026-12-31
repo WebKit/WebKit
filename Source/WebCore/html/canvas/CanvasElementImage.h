@@ -39,24 +39,37 @@ class Element;
 struct CanvasElementSnapshot {
     Ref<const DisplayList::DisplayList> displayList;
     FloatSize size;
+    FloatSize canvasContentSize;
+
+    FloatSize paintScaleFactor(const FloatSize& canvasSize) const
+    {
+        if (canvasContentSize.isEmpty() || canvasSize.isEmpty())
+            return { 1, 1 };
+        return canvasSize / canvasContentSize;
+    }
 };
 
 class CanvasElementImage final : public ScriptWrappable, public RefCounted<CanvasElementImage> {
     WTF_MAKE_TZONE_ALLOCATED(CanvasElementImage);
 public:
-    NODELETE static Ref<CanvasElementImage> create(CanvasElementSnapshot&&, Element&);
+    static Ref<CanvasElementImage> create(CanvasElementSnapshot&&, Element&);
 
-    const std::optional<CanvasElementSnapshot>& snapshot() const LIFETIME_BOUND { return m_snapshot; }
     FloatSize size() const { return m_snapshot ? m_snapshot->size : FloatSize(); }
     RefPtr<Element> element() const;
+    RefPtr<HTMLCanvasElement> canavsElement() const;
+
+    std::optional<CanvasElementSnapshot> snapshot() const LIFETIME_BOUND { return m_snapshot; }
+    std::optional<NodeIdentifier> elementIdentifier() const { return m_elementIdentifier; }
+    std::optional<NodeIdentifier> canavsElementIdentifier() const { return m_canavsElementIdentifier; }
 
     void close();
 
 private:
-    CanvasElementImage(CanvasElementSnapshot&&, Element&);
+    CanvasElementImage(CanvasElementSnapshot&&, NodeIdentifier elementIdentifier, NodeIdentifier canavsElementIdentifier);
 
     std::optional<CanvasElementSnapshot> m_snapshot;
-    WeakPtr<Element, WeakPtrImplWithEventTargetData> m_element;
+    std::optional<NodeIdentifier> m_elementIdentifier;
+    std::optional<NodeIdentifier> m_canavsElementIdentifier;
 };
 
 using CanvasElementImageSource = Variant<Ref<Element>, Ref<CanvasElementImage>>;
