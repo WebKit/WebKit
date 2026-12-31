@@ -1,0 +1,4 @@
+
+PASS Computing the time until the next tick for an animation playing backwards through its start delay.
+PASS Computing the time until the next tick for an animation playing forwards through its end delay.
+

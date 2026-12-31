@@ -442,7 +442,7 @@ void AnimationTimelinesController::scheduleNextTick()
             continue;
 
         for (Ref animation : timeline->relevantAnimations()) {
-            if (!animation->isRelevant())
+            if (!animation->isRelevant() && !animation->needsTick())
                 continue;
 
             // Get the time until the next tick for this animation. This does not
