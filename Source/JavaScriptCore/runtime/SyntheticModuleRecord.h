@@ -53,7 +53,7 @@ public:
     }
 
     static Structure* createStructure(VM&, JSGlobalObject*, JSValue);
-    static SyntheticModuleRecord* create(JSGlobalObject*, VM&, Structure*, const Identifier& moduleKey, SourceProviderSourceType);
+    static SyntheticModuleRecord* create(JSGlobalObject*, VM&, Structure*, const Identifier& moduleKey, SourceProviderSourceType, Ref<const UnlinkedModuleRecord>&&);
 
     static SyntheticModuleRecord* tryCreateDefaultExportSyntheticModule(JSGlobalObject*, const Identifier& moduleKey, JSValue, SourceProviderSourceType);
 
@@ -64,7 +64,7 @@ public:
     NODELETE JS_EXPORT_PRIVATE JSValue evaluate(JSGlobalObject*);
 
 private:
-    SyntheticModuleRecord(VM&, Structure*, const Identifier& moduleKey, SourceProviderSourceType);
+    SyntheticModuleRecord(VM&, Structure*, const Identifier& moduleKey, SourceProviderSourceType, Ref<const UnlinkedModuleRecord>&&);
 
     static SyntheticModuleRecord* tryCreateWithExportNamesAndValues(JSGlobalObject*, const Identifier& moduleKey, const Vector<Identifier, 4>& exportNames, ArgList exportValues, SourceProviderSourceType);
 

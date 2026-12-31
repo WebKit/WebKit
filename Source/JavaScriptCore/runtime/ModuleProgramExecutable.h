@@ -29,8 +29,10 @@
 
 namespace JSC {
 
+class JSModuleRecord;
 class SymbolTable;
 class UnlinkedModuleProgramCodeBlock;
+class UnlinkedModuleRecord;
 
 class ModuleProgramExecutable final : public GlobalExecutable {
     friend class LLIntOffsetsExtractor;
@@ -44,7 +46,7 @@ public:
         return vm.moduleProgramExecutableSpace<mode>();
     }
 
-    static ModuleProgramExecutable* tryCreate(JSGlobalObject*, const SourceCode&);
+    static ModuleProgramExecutable* tryCreate(JSGlobalObject*, const JSModuleRecord&);
 
     static void destroy(JSCell*);
 
@@ -74,6 +76,7 @@ public:
     bool isAsync() const { return features() & AwaitFeature; }
 
     SymbolTable* moduleEnvironmentSymbolTable() LIFETIME_BOUND { return m_moduleEnvironmentSymbolTable.get(); }
+    const UnlinkedModuleRecord& unlinkedModuleRecord() const { return m_unlinkedModuleRecord; }
 
     TemplateObjectMap& ensureTemplateObjectMap(VM&);
 
@@ -81,8 +84,9 @@ private:
     friend class ExecutableBase;
     friend class ScriptExecutable;
 
-    ModuleProgramExecutable(JSGlobalObject*, const SourceCode&);
+    ModuleProgramExecutable(JSGlobalObject*, const JSModuleRecord&);
 
+    const Ref<const UnlinkedModuleRecord> m_unlinkedModuleRecord;
     WriteBarrier<SymbolTable> m_moduleEnvironmentSymbolTable;
     std::unique_ptr<TemplateObjectMap> m_templateObjectMap;
 };

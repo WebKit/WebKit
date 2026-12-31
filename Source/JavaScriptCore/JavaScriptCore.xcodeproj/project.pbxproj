@@ -577,6 +577,7 @@
 		0FE050281AA9095600D33B33 /* ScopedArguments.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FE0501F1AA9095600D33B33 /* ScopedArguments.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0FE050291AA9095600D33B33 /* ScopedArgumentsTable.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FE050201AA9095600D33B33 /* ScopedArgumentsTable.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0FE0502B1AA9095600D33B33 /* ScopeOffset.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FE050221AA9095600D33B33 /* ScopeOffset.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		9678720D40B94352B5A11780 /* UnlinkedModuleRecord.h in Headers */ = {isa = PBXBuildFile; fileRef = 798DFD886FA34273B2A3D9B1 /* UnlinkedModuleRecord.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0FE0502D1AA9095600D33B33 /* VarOffset.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FE050241AA9095600D33B33 /* VarOffset.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0FE0E4AE1C24C94A002E17B6 /* AirTmpWidth.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FE0E4AC1C24C94A002E17B6 /* AirTmpWidth.h */; };
 		0FE228ED1436AB2700196C48 /* Options.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FE228EB1436AB2300196C48 /* Options.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -3808,6 +3809,8 @@
 		0FE050201AA9095600D33B33 /* ScopedArgumentsTable.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ScopedArgumentsTable.h; sourceTree = "<group>"; };
 		0FE050211AA9095600D33B33 /* ScopeOffset.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ScopeOffset.cpp; sourceTree = "<group>"; };
 		0FE050221AA9095600D33B33 /* ScopeOffset.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ScopeOffset.h; sourceTree = "<group>"; };
+		A22AFE148301471DBCBC0AF3 /* UnlinkedModuleRecord.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UnlinkedModuleRecord.cpp; sourceTree = "<group>"; };
+		798DFD886FA34273B2A3D9B1 /* UnlinkedModuleRecord.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UnlinkedModuleRecord.h; sourceTree = "<group>"; };
 		0FE050231AA9095600D33B33 /* VarOffset.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = VarOffset.cpp; sourceTree = "<group>"; };
 		0FE050241AA9095600D33B33 /* VarOffset.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = VarOffset.h; sourceTree = "<group>"; };
 		0FE0502E1AAA806900D33B33 /* ScopedArgumentsTable.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = ScopedArgumentsTable.cpp; sourceTree = "<group>"; };
@@ -10023,6 +10026,8 @@
 				A7A8AF3317ADB5F3005AB174 /* Uint32Array.h */,
 				A7A8AF3017ADB5F3005AB174 /* Uint8Array.h */,
 				A7A8AF3117ADB5F3005AB174 /* Uint8ClampedArray.h */,
+				A22AFE148301471DBCBC0AF3 /* UnlinkedModuleRecord.cpp */,
+				798DFD886FA34273B2A3D9B1 /* UnlinkedModuleRecord.h */,
 				0FE050231AA9095600D33B33 /* VarOffset.cpp */,
 				0FE050241AA9095600D33B33 /* VarOffset.h */,
 				E18E3A570DF9278C00D90B34 /* VM.cpp */,
@@ -13187,6 +13192,7 @@
 				146C384B2177ACDF0079F6D9 /* UnlinkedMetadataTable.h in Headers */,
 				14AD91251DCA9FA40014F9FE /* UnlinkedModuleProgramCodeBlock.h in Headers */,
 				278D26012A70CE88007F5BC3 /* UnlinkedModuleProgramCodeBlockInlines.h in Headers */,
+				9678720D40B94352B5A11780 /* UnlinkedModuleRecord.h in Headers */,
 				14AD91261DCA9FA40014F9FE /* UnlinkedProgramCodeBlock.h in Headers */,
 				278D25FF2A70CE88007F5BC3 /* UnlinkedProgramCodeBlockInlines.h in Headers */,
 				14AB66761DECF40900A56C26 /* UnlinkedSourceCode.h in Headers */,

@@ -31,7 +31,7 @@
 #include <JavaScriptCore/ModuleMap.h>
 #include <JavaScriptCore/ScriptFetchParameters.h>
 #include <JavaScriptCore/ScriptFetcher.h>
-#include <wtf/OrderedHashMap.h>
+#include <JavaScriptCore/UnlinkedModuleRecord.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/RefPtr.h>
 
@@ -87,68 +87,15 @@ public:
         } };
     }
 
-    // https://tc39.github.io/ecma262/#sec-source-text-module-records
-    struct ExportEntry {
-        enum class Type {
-            Local,
-            Indirect,
-            Namespace,
-        };
-
-        NODELETE static ExportEntry createLocal(const Identifier& exportName, const Identifier& localName);
-        NODELETE static ExportEntry createIndirect(const Identifier& exportName, const Identifier& importName, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType);
-        NODELETE static ExportEntry createNamespace(const Identifier& exportName, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType);
-
-        Type type;
-        ScriptFetchParameters::Type moduleRequestType { ScriptFetchParameters::Type::JavaScript };
-        Identifier exportName;
-        Identifier moduleName;
-        Identifier importName;
-        Identifier localName;
-    };
-
-    enum class ModulePhase : uint8_t { Evaluation, Defer };
-
-    enum class ImportEntryType { Single, Namespace };
-    struct ImportEntry {
-        ImportEntryType type;
-        ModulePhase phase { ModulePhase::Evaluation };
-        ScriptFetchParameters::Type moduleRequestType { ScriptFetchParameters::Type::JavaScript };
-        Identifier moduleRequest;
-        Identifier importName;
-        Identifier localName;
-    };
-
-    using StarExportEntry = std::pair<RefPtr<UniquedStringImpl>, ScriptFetchParameters::Type>;
-
-    struct StarExportEntryHash {
-        static unsigned hash(const StarExportEntry& entry)
-        {
-            unsigned identifierHash = entry.first ? entry.first->existingSymbolAwareHash() : 0;
-            unsigned enumHash(entry.second);
-            return WTF::pairIntHash(identifierHash, enumHash);
-        }
-
-        static bool equal(const StarExportEntry& a, const StarExportEntry& b)
-        {
-            return a == b;
-        }
-
-        static constexpr bool safeToCompareToEmptyOrDeleted = false;
-    };
-    using StarExportEntries = OrderedHashSet<StarExportEntry, StarExportEntryHash>;
-
-    using ImportEntries = OrderedHashMap<RefPtr<UniquedStringImpl>, ImportEntry, IdentifierRepHash, HashTraits<RefPtr<UniquedStringImpl>>>;
-    using ExportEntries = OrderedHashMap<RefPtr<UniquedStringImpl>, ExportEntry, IdentifierRepHash, HashTraits<RefPtr<UniquedStringImpl>>>;
-
-    struct ModuleRequest {
-        Identifier m_specifier;
-        RefPtr<ScriptFetchParameters> m_attributes;
-        ModulePhase m_phase { ModulePhase::Evaluation };
-
-        ScriptFetchParameters::Type type(ScriptFetchParameters::Type fallback = ScriptFetchParameters::Type::JavaScript) const;
-        bool operator==(const ModuleRequest&) const;
-    };
+    using ExportEntry = UnlinkedModuleRecord::ExportEntry;
+    using ModulePhase = UnlinkedModuleRecord::ModulePhase;
+    using ImportEntryType = UnlinkedModuleRecord::ImportEntryType;
+    using ImportEntry = UnlinkedModuleRecord::ImportEntry;
+    using StarExportEntry = UnlinkedModuleRecord::StarExportEntry;
+    using StarExportEntries = UnlinkedModuleRecord::StarExportEntries;
+    using ImportEntries = UnlinkedModuleRecord::ImportEntries;
+    using ExportEntries = UnlinkedModuleRecord::ExportEntries;
+    using ModuleRequest = UnlinkedModuleRecord::ModuleRequest;
 
     struct LoadedModuleRequest : ModuleRequest {
         LoadedModuleRequest() = default;
@@ -158,13 +105,10 @@ public:
 
     DECLARE_EXPORT_INFO;
 
-    void appendRequestedModule(const Identifier&, RefPtr<ScriptFetchParameters>&&, ModulePhase = ModulePhase::Evaluation);
-    void addStarExportEntry(const Identifier&, ScriptFetchParameters::Type);
-    void addImportEntry(const ImportEntry&);
-    void addExportEntry(const ExportEntry&);
+    const UnlinkedModuleRecord& unlinkedModuleRecord() const { return m_unlinkedModuleRecord; }
 
-    std::optional<ImportEntry> tryGetImportEntry(UniquedStringImpl* localName);
-    std::optional<ExportEntry> tryGetExportEntry(UniquedStringImpl* exportName);
+    std::optional<ImportEntry> tryGetImportEntry(UniquedStringImpl* localName) const { return m_unlinkedModuleRecord->tryGetImportEntry(localName); }
+    std::optional<ExportEntry> tryGetExportEntry(UniquedStringImpl* exportName) const { return m_unlinkedModuleRecord->tryGetExportEntry(exportName); }
 
     class AsyncEvaluationOrder {
     public:
@@ -189,17 +133,17 @@ public:
 
     const Identifier& moduleKey() const LIFETIME_BOUND { return m_moduleKey; }
     ScriptFetchParameters::Type moduleType() const;
-    const Vector<ModuleRequest>& requestedModules() const LIFETIME_BOUND { return m_requestedModules; }
+    const Vector<ModuleRequest>& requestedModules() const LIFETIME_BOUND { return m_unlinkedModuleRecord->requestedModules(); }
     ModuleMap<LoadedModuleRequest>& loadedModules() LIFETIME_BOUND { return m_loadedModules; }
     const ModuleMap<LoadedModuleRequest>& loadedModules() const LIFETIME_BOUND { return m_loadedModules; }
-    const ExportEntries& exportEntries() const LIFETIME_BOUND { return m_exportEntries; }
-    const ImportEntries& importEntries() const LIFETIME_BOUND { return m_importEntries; }
-    const StarExportEntries& starExportEntries() const LIFETIME_BOUND { return m_starExportEntries; }
+    const ExportEntries& exportEntries() const LIFETIME_BOUND { return m_unlinkedModuleRecord->exportEntries(); }
+    const ImportEntries& importEntries() const LIFETIME_BOUND { return m_unlinkedModuleRecord->importEntries(); }
+    const StarExportEntries& starExportEntries() const LIFETIME_BOUND { return m_unlinkedModuleRecord->starExportEntries(); }
     const Vector<WriteBarrier<AbstractModuleRecord>>& asyncParentModules() const LIFETIME_BOUND { return m_asyncParentModules; }
     CyclicModuleRecord* cycleRoot() const { return m_cycleRoot.get(); }
     AsyncEvaluationOrder asyncEvaluationOrder() const { return m_asyncEvaluationOrder; }
     std::optional<int> pendingAsyncDependencies() const { return m_pendingAsyncDependencies; }
-    bool hasTLA() const { return m_hasTLA; }
+    bool hasTLA() const { return m_unlinkedModuleRecord->hasTLA(); }
 
     JSPromise* topLevelCapability() const { return m_topLevelCapability.get(); }
     void setCycleRoot(VM&, CyclicModuleRecord*);
@@ -208,7 +152,6 @@ public:
 
     void appendAsyncParentModule(VM&, AbstractModuleRecord*);
     void setTopLevelCapability(VM&, JSPromise*);
-    void setHasTLA(bool);
 
     void dump();
 
@@ -265,7 +208,7 @@ public:
     JSPromise* evaluate(JSGlobalObject*);
 
 protected:
-    AbstractModuleRecord(VM&, Structure*, Identifier, SourceProviderSourceType);
+    AbstractModuleRecord(VM&, Structure*, Identifier, SourceProviderSourceType, Ref<const UnlinkedModuleRecord>&&);
     void finishCreation(JSGlobalObject*, VM&);
 
     void setModuleEnvironment(JSGlobalObject*, JSModuleEnvironment*);
@@ -279,18 +222,7 @@ private:
     // The loader resolves the given module name to the module key. The module key is the unique value to represent this module.
     Identifier m_moduleKey;
 
-    // Map localName -> ImportEntry.
-    ImportEntries m_importEntries;
-
-    // Map exportName -> ExportEntry.
-    ExportEntries m_exportEntries;
-
-    // Save the occurrence order since resolveExport requires it.
-    StarExportEntries m_starExportEntries;
-
-    // Save the occurrence order since the module loader loads and runs the modules in this order.
-    // http://www.ecma-international.org/ecma-262/6.0/#sec-moduleevaluation
-    Vector<ModuleRequest> m_requestedModules;
+    const Ref<const UnlinkedModuleRecord> m_unlinkedModuleRecord;
 
     WriteBarrier<JSModuleNamespaceObject> m_moduleNamespaceObject;
     WriteBarrier<JSModuleNamespaceObject> m_deferredNamespaceObject;
@@ -319,7 +251,6 @@ protected:
 
     std::optional<int> m_pendingAsyncDependencies;
 
-    bool m_hasTLA { false };
     SourceProviderSourceType m_sourceType;
 };
 

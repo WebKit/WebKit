@@ -66,9 +66,10 @@ auto AbstractModuleRecord::AsyncEvaluationOrder::order(int64_t order) -> AsyncEv
     return *this;
 }
 
-AbstractModuleRecord::AbstractModuleRecord(VM& vm, Structure* structure, Identifier moduleKey, SourceProviderSourceType sourceType)
+AbstractModuleRecord::AbstractModuleRecord(VM& vm, Structure* structure, Identifier moduleKey, SourceProviderSourceType sourceType, Ref<const UnlinkedModuleRecord>&& unlinkedModuleRecord)
     : Base(vm, structure)
     , m_moduleKey(WTF::move(moduleKey))
+    , m_unlinkedModuleRecord(WTF::move(unlinkedModuleRecord))
     , m_sourceType(sourceType)
 {
 }
@@ -104,87 +105,10 @@ void AbstractModuleRecord::visitChildrenImpl(JSCell* cell, Visitor& visitor)
 
 DEFINE_VISIT_CHILDREN(AbstractModuleRecord);
 
-ScriptFetchParameters::Type AbstractModuleRecord::ModuleRequest::type(ScriptFetchParameters::Type fallback) const
-{
-    if (m_attributes)
-        return m_attributes->type();
-    return fallback;
-}
-
 AbstractModuleRecord::LoadedModuleRequest::LoadedModuleRequest(VM& vm, ModuleRequest moduleRequest, AbstractModuleRecord* loadedModule, JSCell* owner)
     : ModuleRequest(WTF::move(moduleRequest))
     , m_module(vm, owner, loadedModule)
 {
-}
-
-bool AbstractModuleRecord::ModuleRequest::operator==(const ModuleRequest& other) const
-{
-    if (this == &other)
-        return true;
-
-    if (m_specifier != other.m_specifier)
-        return false;
-
-    if (!!m_attributes != !!other.m_attributes)
-        return false;
-
-    if (m_attributes)
-        return m_attributes->type() == other.m_attributes->type();
-
-    return true;
-}
-
-void AbstractModuleRecord::appendRequestedModule(const Identifier& moduleName, RefPtr<ScriptFetchParameters>&& attributes, ModulePhase phase)
-{
-    m_requestedModules.append({ moduleName, WTF::move(attributes), phase });
-}
-
-void AbstractModuleRecord::addStarExportEntry(const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType)
-{
-    m_starExportEntries.add({ moduleName.impl(), moduleRequestType });
-}
-
-void AbstractModuleRecord::addImportEntry(const ImportEntry& entry)
-{
-    bool isNewEntry = m_importEntries.add(entry.localName.impl(), entry).isNewEntry;
-    ASSERT_UNUSED(isNewEntry, isNewEntry); // This is guaranteed by the parser.
-}
-
-void AbstractModuleRecord::addExportEntry(const ExportEntry& entry)
-{
-    bool isNewEntry = m_exportEntries.add(entry.exportName.impl(), entry).isNewEntry;
-    ASSERT_UNUSED(isNewEntry, isNewEntry); // This is guaranteed by the parser.
-}
-
-auto AbstractModuleRecord::tryGetImportEntry(UniquedStringImpl* localName) -> std::optional<ImportEntry>
-{
-    const auto iterator = m_importEntries.find(localName);
-    if (iterator == m_importEntries.end())
-        return std::nullopt;
-    return std::optional<ImportEntry>(iterator->value);
-}
-
-auto AbstractModuleRecord::tryGetExportEntry(UniquedStringImpl* exportName) -> std::optional<ExportEntry>
-{
-    const auto iterator = m_exportEntries.find(exportName);
-    if (iterator == m_exportEntries.end())
-        return std::nullopt;
-    return std::optional<ExportEntry>(iterator->value);
-}
-
-auto AbstractModuleRecord::ExportEntry::createLocal(const Identifier& exportName, const Identifier& localName) -> ExportEntry
-{
-    return ExportEntry { Type::Local, ScriptFetchParameters::Type::JavaScript, exportName, Identifier(), Identifier(), localName };
-}
-
-auto AbstractModuleRecord::ExportEntry::createIndirect(const Identifier& exportName, const Identifier& importName, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType) -> ExportEntry
-{
-    return ExportEntry { Type::Indirect, moduleRequestType, exportName, moduleName, importName, Identifier() };
-}
-
-auto AbstractModuleRecord::ExportEntry::createNamespace(const Identifier& exportName, const Identifier& moduleName, ScriptFetchParameters::Type moduleRequestType) -> ExportEntry
-{
-    return ExportEntry { Type::Namespace, moduleRequestType, exportName, moduleName, Identifier(), Identifier() };
 }
 
 auto AbstractModuleRecord::Resolution::notFound() -> Resolution
@@ -1441,11 +1365,6 @@ void AbstractModuleRecord::setTopLevelCapability(VM& vm, JSPromise* promise)
     m_topLevelCapability.set(vm, this, promise);
 }
 
-void AbstractModuleRecord::setHasTLA(bool has)
-{
-    m_hasTLA = has;
-}
-
 void AbstractModuleRecord::appendAsyncParentModule(VM& vm, AbstractModuleRecord* parentModule)
 {
     Locker locker { cellLock() };
@@ -1455,36 +1374,7 @@ void AbstractModuleRecord::appendAsyncParentModule(VM& vm, AbstractModuleRecord*
 void AbstractModuleRecord::dump()
 {
     dataLog("\nAnalyzing ModuleRecord key(", printableName(m_moduleKey), ")\n");
-
-    dataLog("    Dependencies: ", m_requestedModules.size(), " modules\n");
-    for (const auto& request : m_requestedModules)
-        dataLogLn("      module(", printableName(request.m_specifier), "),attributes(", RawPointer(request.m_attributes.get()), ")");
-
-    dataLog("    Import: ", m_importEntries.size(), " entries\n");
-    for (const auto& pair : m_importEntries) {
-        const ImportEntry& importEntry = pair.value;
-        dataLog("      import(", printableName(importEntry.importName), "), local(", printableName(importEntry.localName), "), module(", printableName(importEntry.moduleRequest), ")\n");
-    }
-
-    dataLog("    Export: ", m_exportEntries.size(), " entries\n");
-    for (const auto& pair : m_exportEntries) {
-        const ExportEntry& exportEntry = pair.value;
-        switch (exportEntry.type) {
-        case ExportEntry::Type::Local:
-            dataLog("      [Local] ", "export(", printableName(exportEntry.exportName), "), local(", printableName(exportEntry.localName), ")\n");
-            break;
-
-        case ExportEntry::Type::Indirect:
-            dataLog("      [Indirect] ", "export(", printableName(exportEntry.exportName), "), import(", printableName(exportEntry.importName), "), module(", printableName(exportEntry.moduleName), ")\n");
-            break;
-
-        case ExportEntry::Type::Namespace:
-            dataLog("      [Namespace] ", "export(", printableName(exportEntry.exportName), "), module(", printableName(exportEntry.moduleName), ")\n");
-            break;
-        }
-    }
-    for (const auto& starExportEntry : m_starExportEntries)
-        dataLog("      [Star] module(", printableName(starExportEntry.first), ")\n");
+    m_unlinkedModuleRecord->dump();
 }
 
 } // namespace JSC

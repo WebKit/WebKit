@@ -1163,9 +1163,7 @@ JSPromise* JSModuleLoader::makeModule(JSGlobalObject* globalObject, const Identi
     }
     ASSERT(moduleProgramNode);
 
-    ModuleAnalyzer moduleAnalyzer(globalObject, moduleKey, sourceCode, moduleProgramNode->features());
-    RETURN_IF_EXCEPTION(scope, nullptr);
-
+    ModuleAnalyzer moduleAnalyzer(vm, moduleProgramNode->features());
     auto result = moduleAnalyzer.analyze(*moduleProgramNode);
     if (!result) {
         auto [errorType, message] = WTF::move(result.error());
@@ -1174,8 +1172,12 @@ JSPromise* JSModuleLoader::makeModule(JSGlobalObject* globalObject, const Identi
         promise->reject(vm, errorInstance);
         RELEASE_AND_RETURN(scope, promise);
     }
+    Ref<const UnlinkedModuleRecord> unlinkedModuleRecord = WTF::move(result.value());
 
-    promise->fulfill(vm, result.value());
+    auto* moduleRecord = JSModuleRecord::create(globalObject, vm, globalObject->moduleRecordStructure(), moduleKey, sourceCode, WTF::move(unlinkedModuleRecord));
+    if (Options::dumpModuleRecord()) [[unlikely]]
+        moduleRecord->dump();
+    promise->fulfill(vm, moduleRecord);
     RELEASE_AND_RETURN(scope, promise);
 }
 

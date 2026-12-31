@@ -48,8 +48,8 @@ namespace JSC {
 
 const ClassInfo CyclicModuleRecord::s_info = { "CyclicModuleRecord"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(CyclicModuleRecord) };
 
-CyclicModuleRecord::CyclicModuleRecord(VM& vm, Structure* structure, const Identifier& moduleKey, SourceProviderSourceType sourceType)
-    : Base(vm, structure, moduleKey, sourceType)
+CyclicModuleRecord::CyclicModuleRecord(VM& vm, Structure* structure, const Identifier& moduleKey, SourceProviderSourceType sourceType, Ref<const UnlinkedModuleRecord>&& unlinkedModuleRecord)
+    : Base(vm, structure, moduleKey, sourceType, WTF::move(unlinkedModuleRecord))
 {
 }
 

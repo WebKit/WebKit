@@ -26,30 +26,26 @@
 #pragma once
 
 #include "ErrorType.h"
-#include "JSModuleRecord.h"
 #include "ModuleMap.h"
 #include "Nodes.h"
+#include "UnlinkedModuleRecord.h"
 #include <wtf/EnumeratedArray.h>
 
 namespace JSC {
-
-class JSModuleRecord;
-class SourceCode;
-class ScriptFetchParameters;
 
 class ModuleAnalyzer {
     WTF_MAKE_NONCOPYABLE(ModuleAnalyzer);
     WTF_FORBID_HEAP_ALLOCATION;
 public:
-    ModuleAnalyzer(JSGlobalObject*, const Identifier& moduleKey, const SourceCode&, CodeFeatures);
+    ModuleAnalyzer(VM&, CodeFeatures);
 
-    std::expected<JSModuleRecord*, std::tuple<ErrorType, RefPtr<StringImpl>>> analyze(ModuleProgramNode&);
+    std::expected<Ref<const UnlinkedModuleRecord>, std::tuple<ErrorType, RefPtr<StringImpl>>> analyze(ModuleProgramNode&);
 
     VM& vm() { return m_vm; }
 
-    JSModuleRecord* moduleRecord() { return m_moduleRecord; }
+    UnlinkedModuleRecord& moduleRecord() { return m_moduleRecord; }
 
-    void appendRequestedModule(const Identifier&, RefPtr<ScriptFetchParameters>&&, AbstractModuleRecord::ModulePhase = AbstractModuleRecord::ModulePhase::Evaluation);
+    void appendRequestedModule(const Identifier&, RefPtr<ScriptFetchParameters>&&, UnlinkedModuleRecord::ModulePhase = UnlinkedModuleRecord::ModulePhase::Evaluation);
 
     void fail(std::tuple<ErrorType, RefPtr<StringImpl>>&& errorMessage) { m_errorMessage = errorMessage; }
 
@@ -57,8 +53,8 @@ private:
     void exportVariable(ModuleProgramNode&, const RefPtr<UniquedStringImpl>&, const VariableEnvironmentEntry&);
 
     VM& m_vm;
-    JSModuleRecord* m_moduleRecord;
-    EnumeratedArray<AbstractModuleRecord::ModulePhase, HashSet<ModuleMapKey, ModuleMapHash>, AbstractModuleRecord::ModulePhase::Defer> m_requestedModules;
+    const Ref<UnlinkedModuleRecord> m_moduleRecord;
+    EnumeratedArray<UnlinkedModuleRecord::ModulePhase, HashSet<ModuleMapKey, ModuleMapHash>, UnlinkedModuleRecord::ModulePhase::Defer> m_requestedModules;
     std::tuple<ErrorType, RefPtr<StringImpl>> m_errorMessage;
 };
 

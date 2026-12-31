@@ -35,17 +35,17 @@
 
 namespace JSC {
 
-ModuleAnalyzer::ModuleAnalyzer(JSGlobalObject* globalObject, const Identifier& moduleKey, const SourceCode& sourceCode, CodeFeatures features)
-    : m_vm(globalObject->vm())
-    , m_moduleRecord(JSModuleRecord::create(globalObject, m_vm, globalObject->moduleRecordStructure(), moduleKey, sourceCode, features))
+ModuleAnalyzer::ModuleAnalyzer(VM& vm, CodeFeatures features)
+    : m_vm(vm)
+    , m_moduleRecord(UnlinkedModuleRecord::create(features))
 {
 }
 
-void ModuleAnalyzer::appendRequestedModule(const Identifier& specifier, RefPtr<ScriptFetchParameters>&& attributes, AbstractModuleRecord::ModulePhase phase)
+void ModuleAnalyzer::appendRequestedModule(const Identifier& specifier, RefPtr<ScriptFetchParameters>&& attributes, UnlinkedModuleRecord::ModulePhase phase)
 {
     ModuleMapKey key { specifier.impl(), attributes ? attributes->type() : ScriptFetchParameters::Type::JavaScript };
     if (m_requestedModules[phase].add(key).isNewEntry)
-        moduleRecord()->appendRequestedModule(specifier, WTF::move(attributes), phase);
+        moduleRecord().appendRequestedModule(specifier, WTF::move(attributes), phase);
 }
 
 void ModuleAnalyzer::exportVariable(ModuleProgramNode& moduleProgramNode, const RefPtr<UniquedStringImpl>& localName, const VariableEnvironmentEntry& variable)
@@ -70,13 +70,13 @@ void ModuleAnalyzer::exportVariable(ModuleProgramNode& moduleProgramNode, const 
     // Exported module local variable.
     if (!variable.isImported()) {
         for (auto& exportName : moduleProgramNode.moduleScopeData().exportedBindings().get(localName.get()))
-            moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createLocal(Identifier::fromUid(m_vm, exportName.get()), Identifier::fromUid(m_vm, localName.get())));
+            moduleRecord().addExportEntry(UnlinkedModuleRecord::ExportEntry::createLocal(Identifier::fromUid(m_vm, exportName.get()), Identifier::fromUid(m_vm, localName.get())));
         return;
     }
 
-    std::optional<JSModuleRecord::ImportEntry> optionalImportEntry = moduleRecord()->tryGetImportEntry(localName.get());
+    std::optional<UnlinkedModuleRecord::ImportEntry> optionalImportEntry = moduleRecord().tryGetImportEntry(localName.get());
     ASSERT(optionalImportEntry);
-    const JSModuleRecord::ImportEntry& importEntry = *optionalImportEntry;
+    const UnlinkedModuleRecord::ImportEntry& importEntry = *optionalImportEntry;
 
     if (variable.isImportedNamespace()) {
         // Exported namespace binding.
@@ -85,10 +85,10 @@ void ModuleAnalyzer::exportVariable(ModuleProgramNode& moduleProgramNode, const 
         //
         // Sec 15.2.1.16.1 step 11-a-ii-2-b https://tc39.github.io/ecma262/#sec-parsemodule
         for (auto& exportName : moduleProgramNode.moduleScopeData().exportedBindings().get(localName.get())) {
-            if (importEntry.phase == AbstractModuleRecord::ModulePhase::Defer)
-                moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createLocal(Identifier::fromUid(m_vm, exportName.get()), Identifier::fromUid(m_vm, localName.get())));
+            if (importEntry.phase == UnlinkedModuleRecord::ModulePhase::Defer)
+                moduleRecord().addExportEntry(UnlinkedModuleRecord::ExportEntry::createLocal(Identifier::fromUid(m_vm, exportName.get()), Identifier::fromUid(m_vm, localName.get())));
             else
-                moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createNamespace(Identifier::fromUid(m_vm, exportName.get()), importEntry.moduleRequest, importEntry.moduleRequestType));
+                moduleRecord().addExportEntry(UnlinkedModuleRecord::ExportEntry::createNamespace(Identifier::fromUid(m_vm, exportName.get()), importEntry.moduleRequest, importEntry.moduleRequestType));
         }
         return;
     }
@@ -97,12 +97,12 @@ void ModuleAnalyzer::exportVariable(ModuleProgramNode& moduleProgramNode, const 
     // import a from "mod"
     // export { a }
     for (auto& exportName : moduleProgramNode.moduleScopeData().exportedBindings().get(localName.get()))
-        moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createIndirect(Identifier::fromUid(m_vm, exportName.get()), importEntry.importName, importEntry.moduleRequest, importEntry.moduleRequestType));
+        moduleRecord().addExportEntry(UnlinkedModuleRecord::ExportEntry::createIndirect(Identifier::fromUid(m_vm, exportName.get()), importEntry.importName, importEntry.moduleRequest, importEntry.moduleRequestType));
 }
 
 
 
-std::expected<JSModuleRecord*, std::tuple<ErrorType, RefPtr<StringImpl>>> ModuleAnalyzer::analyze(ModuleProgramNode& moduleProgramNode)
+std::expected<Ref<const UnlinkedModuleRecord>, std::tuple<ErrorType, RefPtr<StringImpl>>> ModuleAnalyzer::analyze(ModuleProgramNode& moduleProgramNode)
 {
     // Traverse the module AST and collect
     // * Import entries
@@ -153,11 +153,7 @@ std::expected<JSModuleRecord*, std::tuple<ErrorType, RefPtr<StringImpl>>> Module
         exportVariable(moduleProgramNode, pair.key, pair.value);
 
     m_moduleRecord->setHasTLA(moduleProgramNode.usesAwait());
-
-    if (Options::dumpModuleRecord()) [[unlikely]]
-        m_moduleRecord->dump();
-
-    return m_moduleRecord;
+    return m_moduleRecord.copyRef();
 }
 
 } // namespace JSC
