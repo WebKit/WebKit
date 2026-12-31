@@ -132,6 +132,15 @@ public:
     void setPositionForScrolling(const FloatPoint&);
     FloatPoint effectivePositionForScrolling() const WTF_REQUIRES_LOCK(m_lock);
     void setTopLeftPositionForScrolling(const FloatPoint&);
+    // This layer's position or bounds origin is the scroll position of a frame or a scrollable box.
+    void setIsScroller();
+    // The scrolling thread places this layer to keep a fixed or sticky box where it is.
+    void setIsViewportConstrained();
+    void setStickyOffsetForScrolling(const FloatSize&);
+    // For a layer that repeats another scroller's offset.
+    void setFollowedScroller(CoordinatedPlatformLayer*);
+    // Called on the root layer, once this frame's tiles have been taken.
+    void holdScrollingToPaintedArea();
     FloatPoint topLeftPositionForScrolling();
     void setBoundsOrigin(const FloatPoint&) WTF_REQUIRES_LOCK(m_lock);
     void setBoundsOriginForScrolling(const FloatPoint&);
@@ -569,6 +578,11 @@ private:
         std::optional<FloatPoint> committedBoundsOrigin WTF_GUARDED_BY_LOCK(lock);
         std::optional<FloatPoint> currentBoundsOrigin WTF_GUARDED_BY_LOCK(lock);
         bool didNotifyPositionChange WTF_GUARDED_BY_LOCK(lock) { false };
+        bool isScroller WTF_GUARDED_BY_LOCK(lock) { false };
+        bool boundsOriginIsScrolled WTF_GUARDED_BY_LOCK(lock) { false };
+        bool isViewportConstrained WTF_GUARDED_BY_LOCK(lock) { false };
+        std::optional<FloatSize> stickyOffset WTF_GUARDED_BY_LOCK(lock);
+        RefPtr<CoordinatedPlatformLayer> followedScroller WTF_GUARDED_BY_LOCK(lock);
 
 #if !USE(TEXTURE_MAPPER)
         uint64_t sequence WTF_GUARDED_BY_LOCK(lock) { 0 };

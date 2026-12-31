@@ -124,6 +124,10 @@ static bool shouldReleaseBuffer(CoordinatedPlatformLayerBuffer* buffer)
 void CoordinatedPlatformLayer::invalidateTarget()
 {
     ASSERT(!isMainThread());
+    {
+        Locker locker { m_scrollingPosition.lock };
+        m_scrollingPosition.followedScroller = nullptr;
+    }
     if (m_target && !shouldReleaseBuffer(m_target->contentsBuffer())) {
         Locker locker { m_videoContents.lock };
         if (!m_videoContents.buffer.has_value())
@@ -218,6 +222,38 @@ FloatPoint CoordinatedPlatformLayer::effectivePositionForScrolling() const
     return m_position;
 }
 
+void CoordinatedPlatformLayer::setIsScroller()
+{
+    Locker locker { m_scrollingPosition.lock };
+    m_scrollingPosition.isScroller = true;
+}
+
+void CoordinatedPlatformLayer::setIsViewportConstrained()
+{
+    Locker locker { m_scrollingPosition.lock };
+    m_scrollingPosition.isViewportConstrained = true;
+}
+
+void CoordinatedPlatformLayer::setStickyOffsetForScrolling(const FloatSize& offset)
+{
+    Locker locker { m_scrollingPosition.lock };
+    m_scrollingPosition.stickyOffset = offset;
+}
+
+void CoordinatedPlatformLayer::setFollowedScroller(CoordinatedPlatformLayer* scroller)
+{
+    Locker locker { m_scrollingPosition.lock };
+    m_scrollingPosition.followedScroller = scroller;
+}
+
+void CoordinatedPlatformLayer::holdScrollingToPaintedArea()
+{
+    ASSERT(!isMainThread());
+#if USE(SKIA)
+    ensureTarget().holdScrollingToPaintedArea();
+#endif
+}
+
 void CoordinatedPlatformLayer::setTopLeftPositionForScrolling(const FloatPoint& position)
 {
     FloatPoint newPosition;
@@ -253,6 +289,7 @@ void CoordinatedPlatformLayer::setBoundsOriginForScrolling(const FloatPoint& ori
 {
     Locker locker { m_scrollingPosition.lock };
     m_scrollingPosition.pendingBoundsOrigin = origin;
+    m_scrollingPosition.boundsOriginIsScrolled = true;
     if (!std::exchange(m_scrollingPosition.didNotifyPositionChange, true))
         notifyScrollingPositionChanged();
 }
@@ -1148,11 +1185,30 @@ void CoordinatedPlatformLayer::flushScrollingPositionChanges(const OptionSet<Com
 
     std::optional<FloatPoint> position;
     std::optional<FloatPoint> boundsOrigin;
+#if USE(SKIA)
+    SkiaCompositingLayer::ScrollRole role;
+    RefPtr<CoordinatedPlatformLayer> followedScroller;
+#endif
     {
         Locker scrollingLocker { m_scrollingPosition.lock };
+#if USE(SKIA)
+        role.isScroller = m_scrollingPosition.isScroller;
+        role.boundsOriginIsScrolled = m_scrollingPosition.boundsOriginIsScrolled;
+        role.isViewportConstrained = m_scrollingPosition.isViewportConstrained;
+        role.stickyOffset = m_scrollingPosition.stickyOffset;
+        followedScroller = m_scrollingPosition.followedScroller;
+#endif
         position = std::exchange(m_scrollingPosition.committedPosition, std::nullopt);
         boundsOrigin = std::exchange(m_scrollingPosition.committedBoundsOrigin, std::nullopt);
     }
+
+#if USE(SKIA)
+    if (role.isScroller || role.boundsOriginIsScrolled || role.isViewportConstrained || followedScroller) {
+        if (followedScroller)
+            role.followedScroller = followedScroller->ensureTarget();
+        ensureTarget().setScrollRole(WTF::move(role));
+    }
+#endif
 
     if (!position && !boundsOrigin)
         return;

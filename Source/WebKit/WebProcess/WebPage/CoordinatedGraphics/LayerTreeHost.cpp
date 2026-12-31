@@ -229,6 +229,13 @@ void LayerTreeHost::updateRendering()
 #endif
     page->finalizeRenderingUpdate(flags);
 
+    // A transparent view keeps its transparency: only an opaque view takes the page's colour.
+    if (RefPtr frameView = page->localMainFrameView()) {
+        const auto viewColor = page->backgroundColor();
+        const bool viewIsOpaque = !viewColor || viewColor->isOpaque();
+        m_compositor->setDocumentBackgroundColor(viewIsOpaque ? frameView->documentBackgroundColor() : WebCore::Color());
+    }
+
     if (m_pendingResize)
         m_sceneState->setViewportSize(page->size(), page->deviceScaleFactor());
 

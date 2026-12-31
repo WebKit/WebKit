@@ -62,10 +62,12 @@ bool ScrollingTreeStickyNodeCoordinated::commitStateBeforeChildren(const Scrolli
 
 void ScrollingTreeStickyNodeCoordinated::applyLayerPositions()
 {
-    auto layerPosition = computeConstrainingRectAndAnchorLayerPosition().second;
+    auto [constrainingRect, layerPosition] = computeConstrainingRectAndAnchorLayerPosition();
 
     LOG_WITH_STREAM(Scrolling, stream << "ScrollingTreeStickyNodeCoordinated " << scrollingNodeID() << " constrainingRectAtLastLayout " << m_constraints.constrainingRectAtLastLayout() << " last layer pos " << m_constraints.layerPositionAtLastLayout() << " layerPosition " << layerPosition);
 
+    m_layer->setIsViewportConstrained();
+    m_layer->setStickyOffsetForScrolling(constrainingRect ? m_constraints.computeStickyOffset(*constrainingRect) : FloatSize());
     m_layer->setTopLeftPositionForScrolling(layerPosition - m_constraints.alignmentOffset());
 }
 

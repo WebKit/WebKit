@@ -206,11 +206,13 @@ CoordinatedSceneState::ChangedPreRenderedTiles CoordinatedSceneState::flushCompo
             layer->flushScrollingPositionChanges(reasons);
     }
 
-    if (layersWithPendingTileUpdates.isEmpty())
-        return ChangedPreRenderedTiles::No;
-
     for (auto& layer : layersWithPendingTileUpdates)
         layer->processPendingBackingStoreTileUpdates();
+
+    m_rootLayer->holdScrollingToPaintedArea();
+
+    if (layersWithPendingTileUpdates.isEmpty())
+        return ChangedPreRenderedTiles::No;
 
     Locker locker { m_layersWithPreRenderedTilesLock };
     bool wasEmpty = m_layersWithPreRenderedTiles.isEmpty();

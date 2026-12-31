@@ -536,6 +536,109 @@ std::optional<SkiaCompositingLayer::AnimationsState> SkiaCompositingLayer::syncA
     return state;
 }
 
+// A translated box can still be measured. Under any other transform what is on screen is not worked
+// out, and scrolling there is left as it is.
+static std::optional<FloatSize> translationOf(const TransformationMatrix& transform, const TransformationMatrix& childrenTransform)
+{
+    if (!transform.isIdentityOrTranslation() || !childrenTransform.isIdentity())
+        return std::nullopt;
+    return FloatSize(transform.m41(), transform.m42());
+}
+
+void SkiaCompositingLayer::accumulateOverhang(const FloatPoint& parentOrigin, const FloatRect& clip, FloatSize& before, FloatSize& after) const
+{
+    // Fixed and sticky boxes do not move with the scroll, and a nested scroller answers for its own tiles.
+    if (m_scrollRole.isScroller || m_scrollRole.isViewportConstrained || m_scrollRole.boundsOriginIsScrolled)
+        return;
+
+    auto translation = translationOf(localTransform(), m_childrenTransform);
+    if (!translation)
+        return;
+
+    FloatPoint frame = parentOrigin + toFloatSize(m_position) + *translation;
+    FloatPoint origin = frame - toFloatSize(m_boundsOrigin);
+    if (m_backingStore) {
+        FloatRect visible = clip;
+        visible.moveBy(-origin);
+        auto overhang = m_backingStore->overhang(visible);
+        before = before.expandedTo({ overhang.left, overhang.top });
+        after = after.expandedTo({ overhang.right, overhang.bottom });
+    }
+
+    FloatRect childClip = clip;
+    if (m_masksToBounds)
+        childClip.intersect(FloatRect(frame, m_rect.size()));
+    for (auto& child : m_children)
+        child->accumulateOverhang(origin, childClip, before, after);
+}
+
+bool SkiaCompositingLayer::holdScrolling(const FloatPoint& parentOrigin, std::optional<FloatRect> clip, const FloatSize& compensation)
+{
+    // A fixed or sticky box inside a scroller that is held back is held back with it, a sticky one
+    // only as far as it is currently stuck.
+    FloatSize shift;
+    if (m_scrollRole.isViewportConstrained) {
+        shift = compensation;
+        if (m_scrollRole.stickyOffset) {
+            auto limit = [](float amount, float stuck) {
+                return amount < 0 ? -std::min(-amount, std::max(stuck, 0.f)) : std::min(amount, std::max(-stuck, 0.f));
+            };
+            shift = { limit(shift.width(), m_scrollRole.stickyOffset->width()), limit(shift.height(), m_scrollRole.stickyOffset->height()) };
+        }
+    }
+
+    auto translation = translationOf(localTransform(), m_childrenTransform);
+    FloatPoint frame = parentOrigin + toFloatSize(m_position) + shift + translation.value_or(FloatSize());
+    if (!clip && !m_rect.isEmpty())
+        clip = FloatRect(frame, m_rect.size());
+    else if (clip && m_masksToBounds)
+        clip->intersect(FloatRect(frame, m_rect.size()));
+    if (!translation)
+        clip = FloatRect();
+
+    FloatSize hold;
+    if (RefPtr followed = m_scrollRole.followedScroller)
+        hold = followed->m_scrollHold;
+    else if (m_scrollRole.isScroller && clip && !clip->isEmpty()) {
+        FloatSize before;
+        FloatSize after;
+        for (auto& child : m_children)
+            child->accumulateOverhang(frame - toFloatSize(m_boundsOrigin), *clip, before, after);
+        // Unpainted on both sides means there is nowhere to hold to.
+        auto holdFor = [](float before, float after) {
+            if (before > 0 && after > 0)
+                return 0.f;
+            return after > 0 ? after : -before;
+        };
+        hold = { holdFor(before.width(), after.width()), holdFor(before.height(), after.height()) };
+    }
+    m_scrollHold = hold;
+
+    // A frame scrolls by the position of its layer, a scrollable box by its bounds origin.
+    m_heldPositionOffset = shift;
+    m_heldBoundsOriginOffset = { };
+    if (m_scrollRole.boundsOriginIsScrolled)
+        m_heldBoundsOriginOffset = -hold;
+    else if (m_scrollRole.isScroller) {
+        m_heldPositionOffset += hold;
+        frame.move(hold);
+    }
+
+    FloatSize childCompensation = (m_scrollRole.isViewportConstrained ? FloatSize() : compensation) - hold;
+    bool hasFollowers = !!m_scrollRole.followedScroller;
+    FloatPoint childOrigin = frame - toFloatSize(heldBoundsOrigin());
+    for (auto& child : m_children)
+        hasFollowers |= child->holdScrolling(childOrigin, clip, childCompensation);
+    return hasFollowers;
+}
+
+void SkiaCompositingLayer::holdScrollingToPaintedArea()
+{
+    // A follower may be visited before its scroller, so it needs a second pass.
+    if (holdScrolling({ }, std::nullopt, { }))
+        holdScrolling({ }, std::nullopt, { });
+}
+
 bool SkiaCompositingLayer::computeTransformsAndAnimations(const TransformationMatrix& parentTransform, const TransformationMatrix& futureParentTransform, MonotonicTime time)
 {
     m_animationsState = syncAnimations(time);
@@ -549,14 +652,14 @@ bool SkiaCompositingLayer::computeTransformsAndAnimations(const TransformationMa
         origin.scale(m_rect.size().width(), m_rect.size().height());
         m_transforms.combined = parentTransform;
         m_transforms.combined
-            .translate3d(origin.x() + (m_position.x() - m_boundsOrigin.x()), origin.y() + (m_position.y() - m_boundsOrigin.y()), m_anchorPoint.z())
+            .translate3d(origin.x() + (heldPosition().x() - heldBoundsOrigin().x()), origin.y() + (heldPosition().y() - heldBoundsOrigin().y()), m_anchorPoint.z())
             .multiply(localTransform());
 
         combinedForChildren = m_transforms.combined;
         m_transforms.combined.translate3d(-origin.x(), -origin.y(), -m_anchorPoint.z());
 
         if (isReplica())
-            m_transforms.combined.translate(-m_position.x(), -m_position.y());
+            m_transforms.combined.translate(-heldPosition().x(), -heldPosition().y());
 
         if (!m_preserves3D)
             combinedForChildren.flatten();
@@ -565,14 +668,14 @@ bool SkiaCompositingLayer::computeTransformsAndAnimations(const TransformationMa
 
         m_transforms.futureCombined = futureParentTransform;
         m_transforms.futureCombined
-            .translate3d(origin.x() + (m_position.x() - m_boundsOrigin.x()), origin.y() + (m_position.y() - m_boundsOrigin.y()), m_anchorPoint.z())
+            .translate3d(origin.x() + (heldPosition().x() - heldBoundsOrigin().x()), origin.y() + (heldPosition().y() - heldBoundsOrigin().y()), m_anchorPoint.z())
             .multiply(futureLocalTransform());
 
         futureCombinedForChildren = m_transforms.futureCombined;
         m_transforms.futureCombined.translate3d(-origin.x(), -origin.y(), -m_anchorPoint.z());
 
         if (isReplica())
-            m_transforms.futureCombined.translate(-m_position.x(), -m_position.y());
+            m_transforms.futureCombined.translate(-heldPosition().x(), -heldPosition().y());
 
         if (!m_preserves3D)
             futureCombinedForChildren.flatten();
@@ -1238,7 +1341,7 @@ void SkiaCompositingLayer::paintSelfAndChildren(SkCanvas& canvas, PaintContext& 
         clipTransform = context.accumulatedReplicaTransform;
         clipTransform.multiply(m_transforms.combined);
         if (!contentsRectClipsDescendants)
-            clipTransform.translate(m_boundsOrigin.x(), m_boundsOrigin.y());
+            clipTransform.translate(heldBoundsOrigin().x(), heldBoundsOrigin().y());
 
         FloatRoundedRect rect = contentsRectClipsDescendants ? m_contentsClippingRect : FloatRoundedRect(m_rect);
         if (!canSkipClip(rect, clipTransform))

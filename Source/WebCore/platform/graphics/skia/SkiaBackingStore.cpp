@@ -168,6 +168,78 @@ SkRegion SkiaBackingStore::uncoveredArea(SkCanvas& canvas, const SkMatrix& ctm) 
     return uncovered;
 }
 
+// Along one axis, finds the run without holes that covers most of [start, end), or else the one
+// nearest to it, and returns how far the range sticks out of that run at each end.
+static std::pair<float, float> overhangAlongAxis(const SkRegion& holes, bool vertical, int stripStart, int stripEnd, int start, int end)
+{
+    Vector<std::pair<int, int>> gaps;
+    for (SkRegion::Iterator it(holes); !it.done(); it.next())
+        gaps.append(vertical ? std::pair { it.rect().fTop, it.rect().fBottom } : std::pair { it.rect().fLeft, it.rect().fRight });
+    std::ranges::sort(gaps);
+
+    std::optional<std::pair<int, int>> best;
+    int bestOverlap = std::numeric_limits<int>::min();
+    auto consider = [&](int runStart, int runEnd) {
+        if (runEnd <= runStart)
+            return;
+        // A negative overlap is the distance to the range.
+        int overlap = std::min(runEnd, end) - std::max(runStart, start);
+        if (overlap > bestOverlap) {
+            bestOverlap = overlap;
+            best = { runStart, runEnd };
+        }
+    };
+    int runStart = stripStart;
+    for (auto& [gapStart, gapEnd] : gaps) {
+        consider(runStart, gapStart);
+        runStart = std::max(runStart, gapEnd);
+    }
+    consider(runStart, stripEnd);
+
+    if (!best)
+        return { 0, 0 };
+    return { std::max(best->first - start, 0), std::max(end - best->second, 0) };
+}
+
+SkiaBackingStore::Overhang SkiaBackingStore::overhang(const FloatRect& rect) const
+{
+    FloatRect target = intersection(rect, FloatRect { { }, m_size });
+    if (target.isEmpty())
+        return { };
+    target.scale(m_scale);
+    const auto area = SkIRect(roundedIntRect(target));
+
+    SkRegion ready;
+    for (auto& tile : m_tiles.values()) {
+        if (!tile.isReadyToPaint())
+            continue;
+        FloatRect tileRect = tile.rect();
+        tileRect.scale(m_scale);
+        ready.op(SkIRect(roundedIntRect(tileRect)), SkRegion::kUnion_Op);
+    }
+    if (ready.isEmpty() || ready.contains(area))
+        return { };
+
+    const auto bounds = ready.getBounds();
+    Overhang result;
+
+    SkRegion holes(SkIRect::MakeLTRB(area.fLeft, std::min(bounds.fTop, area.fTop), area.fRight, std::max(bounds.fBottom, area.fBottom)));
+    const auto column = holes.getBounds();
+    holes.op(ready, SkRegion::kDifference_Op);
+    auto [top, bottom] = overhangAlongAxis(holes, true, column.fTop, column.fBottom, area.fTop, area.fBottom);
+    // The column ran out of tiles, not of holes, where it was stretched to reach the area.
+    result.top = top / m_scale;
+    result.bottom = bottom / m_scale;
+
+    holes.setRect(SkIRect::MakeLTRB(std::min(bounds.fLeft, area.fLeft), area.fTop, std::max(bounds.fRight, area.fRight), area.fBottom));
+    const auto row = holes.getBounds();
+    holes.op(ready, SkRegion::kDifference_Op);
+    auto [left, right] = overhangAlongAxis(holes, false, row.fLeft, row.fRight, area.fLeft, area.fRight);
+    result.left = left / m_scale;
+    result.right = right / m_scale;
+    return result;
+}
+
 SkSamplingOptions SkiaBackingStore::samplingOptionsForMatrix(const SkMatrix& deviceMatrix) const
 {
     if (!deviceMatrix.isScaleTranslate())

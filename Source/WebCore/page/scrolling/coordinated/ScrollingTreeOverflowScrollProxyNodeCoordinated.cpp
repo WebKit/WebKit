@@ -33,6 +33,7 @@
 #include "ScrollingStateOverflowScrollProxyNode.h"
 #include "ScrollingStateTree.h"
 #include "ScrollingTree.h"
+#include "ScrollingTreeOverflowScrollingNode.h"
 
 namespace WebCore {
 
@@ -62,6 +63,10 @@ void ScrollingTreeOverflowScrollProxyNodeCoordinated::applyLayerPositions()
 
     LOG_WITH_STREAM(Scrolling, stream << "ScrollingTreeOverflowScrollProxyNodeCoordinated " << scrollingNodeID() << " applyLayerPositions: setting bounds origin to " << scrollOffset);
 
+    if (auto nodeID = overflowScrollingNodeID()) {
+        if (RefPtr node = dynamicDowncast<ScrollingTreeOverflowScrollingNode>(scrollingTree()->nodeForID(*nodeID)))
+            m_layer->setFollowedScroller(static_cast<CoordinatedPlatformLayer*>(node->scrollContainerLayer()));
+    }
     m_layer->setBoundsOriginForScrolling(scrollOffset);
 }
 

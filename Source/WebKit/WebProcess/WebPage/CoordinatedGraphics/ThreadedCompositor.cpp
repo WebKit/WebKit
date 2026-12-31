@@ -232,6 +232,12 @@ bool ThreadedCompositor::isActive() const
     return m_state.state != State::Idle && m_state.state != State::Invalidated;
 }
 
+void ThreadedCompositor::setDocumentBackgroundColor(const WebCore::Color& color)
+{
+    ASSERT(RunLoop::isMain());
+    m_surface->setDocumentBackgroundColor(color);
+}
+
 void ThreadedCompositor::backgroundColorDidChange()
 {
     ASSERT(RunLoop::isMain());
