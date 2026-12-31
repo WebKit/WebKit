@@ -24,8 +24,10 @@
 
 #if USE(TEXTURE_MAPPER)
 
+#include "ClipStack.h"
 #include "GLContext.h"
 #include "Logging.h"
+#include <algorithm>
 #include <wtf/text/StringBuilder.h>
 
 namespace WebCore {
@@ -198,15 +200,9 @@ static const char* vertexTemplateCommon =
     GLSL_DIRECTIVE(endif)
 // clang-format on
 
-// The max number of stacked rounded rectangle clips allowed is 10, which is also the
-// max number of transforms that we can get. We need 3 components for each rounded
-// rectangle so we need 30 components to receive the 10 rectangles.
-//
-// Keep this is sync with the values defined in ClipStack.h
-#define ROUNDED_RECT_CONSTANTS                       \
-    GLSL_DIRECTIVE(define ROUNDED_RECT_MAX_RECTS 10) \
-    GLSL_DIRECTIVE(define ROUNDED_RECT_ARRAY_SIZE 30) \
-    GLSL_DIRECTIVE(define ROUNDED_RECT_INVERSE_TRANSFORM_ARRAY_SIZE 10)
+// The max number of stacked rounded rectangle clips depends on the GPU (see roundedRectMaxClips() in
+// ClipStack.h), so ROUNDED_RECT_MAX_RECTS, ROUNDED_RECT_ARRAY_SIZE (3 components for each rounded rectangle)
+// and ROUNDED_RECT_INVERSE_TRANSFORM_ARRAY_SIZE (one transform each) are defined in create().
 
 // Common header for all versions. We define the matrices variables here to keep the precision
 // directives scope: the first one applies to the matrices variables and the next one to the
@@ -215,7 +211,6 @@ static const char* vertexTemplateCommon =
 static const char* fragmentTemplateHeaderCommon =
     ANTIALIASING_TEX_COORD_DIRECTIVE
     BLUR_CONSTANTS
-    ROUNDED_RECT_CONSTANTS
     OES_EGL_IMAGE_EXTERNAL_DIRECTIVE
     TEXTURE_SPACE_MATRIX_PRECISION_DIRECTIVE;
 
@@ -687,7 +682,7 @@ static const char* fragmentTemplateCommon =
     );
 // clang-format on
 
-Ref<TextureMapperShaderProgram> TextureMapperShaderProgram::create(TextureMapperShaderProgram::Options options)
+Ref<TextureMapperShaderProgram> TextureMapperShaderProgram::create(TextureMapperShaderProgram::Options options, unsigned maxRoundedRects)
 {
 #define SET_APPLIER_FROM_OPTIONS(Applier) \
     optionsApplierBuilder.append(\
@@ -756,6 +751,12 @@ Ref<TextureMapperShaderProgram> TextureMapperShaderProgram::create(TextureMapper
         fragmentShaderBuilder.append(unsafeSpan(GLSL_DIRECTIVE(define GaussianKernelHalfSize u_gaussianKernelHalfSize)));
     else
         fragmentShaderBuilder.append(unsafeSpan(GLSL_DIRECTIVE(define GaussianKernelHalfSize GAUSSIAN_KERNEL_MAX_HALF_SIZE)));
+
+    // Size the rounded rectangle clip arrays.
+    maxRoundedRects = std::clamp(maxRoundedRects, 1u, s_roundedRectMaxClipsCapacity);
+    fragmentShaderBuilder.append("#define ROUNDED_RECT_MAX_RECTS "_s, maxRoundedRects,
+        "\n#define ROUNDED_RECT_ARRAY_SIZE "_s, maxRoundedRects * 3,
+        "\n#define ROUNDED_RECT_INVERSE_TRANSFORM_ARRAY_SIZE "_s, maxRoundedRects, '\n');
 
     // Append the common header.
     fragmentShaderBuilder.append(unsafeSpan(fragmentTemplateHeaderCommon));
@@ -840,6 +841,10 @@ TextureMapperShaderProgram::TextureMapperShaderProgram(const String& vertex, con
     glAttachShader(m_id, m_vertexShader);
     glAttachShader(m_id, m_fragmentShader);
     glLinkProgram(m_id);
+
+    GLint linkStatus = GL_FALSE;
+    glGetProgramiv(m_id, GL_LINK_STATUS, &linkStatus);
+    m_linked = linkStatus == GL_TRUE;
 
     if (!compositingLogEnabled() || glGetError() == GL_NO_ERROR)
         return;

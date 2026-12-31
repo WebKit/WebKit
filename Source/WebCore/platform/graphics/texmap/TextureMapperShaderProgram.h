@@ -121,10 +121,12 @@ public:
 
     using Options = OptionSet<Option>;
 
-    static Ref<TextureMapperShaderProgram> create(Options);
+    // maxRoundedRects sizes the rounded rectangle clip arrays.
+    static Ref<TextureMapperShaderProgram> create(Options, unsigned maxRoundedRects);
     virtual ~TextureMapperShaderProgram();
 
     GLuint programID() const { return m_id; }
+    bool isLinked() const { return m_linked; }
 
 
     TEXMAP_ATTRIBUTE_VARIABLES(TEXMAP_DECLARE_ATTRIBUTE)
@@ -143,6 +145,7 @@ private:
     GLuint getLocation(VariableID, ASCIILiteral, VariableType);
 
     GLuint m_id;
+    bool m_linked { false };
     HashMap<VariableID, GLuint, IntHash<VariableID>> m_variables;
 };
 
