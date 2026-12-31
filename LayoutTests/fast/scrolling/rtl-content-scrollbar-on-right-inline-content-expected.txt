@@ -1,0 +1,4 @@
+With an LTR system direction, the vertical scrollbar of an RTL scroller is on the right. Inline content must start at the content box's right edge, left of the scrollbar, like block content does.
+
+PASS: inline content right edge is 93, expected 93
+PASS: block content right edge is 93, expected 93
