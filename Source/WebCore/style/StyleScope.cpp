@@ -802,7 +802,7 @@ void Scope::didChangeViewportSize()
     for (RefPtr element = ElementTraversal::firstWithin(rootNode); element; element = ElementTraversal::nextIncludingPseudo(*element)) {
         bool styleableHasViewportUnitAnimation = Styleable::fromElement(*element).viewportSizeDidChange();
         CheckedPtr renderer = element->renderer();
-        if (styleableHasViewportUnitAnimation || (renderer && element->styleUsesViewportUnits()))
+        if (styleableHasViewportUnitAnimation || (element->styleUsesViewportUnits() && (renderer || element->hasDisplayContents())))
             element->invalidateStyle();
     }
 }

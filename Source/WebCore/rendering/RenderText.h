@@ -100,6 +100,7 @@ public:
     void setStyleInheritedFromDisplayContentsParent(UniqueRef<Style::ComputedStyle>&&);
     void clearStyleInheritedFromDisplayContentsParent();
     CheckedPtr<const Style::ComputedStyle> lazyPseudoElementStyle(const Style::PseudoElementIdentifier&, const Style::ComputedStyle* parentStyle = nullptr) const;
+    CheckedPtr<const Style::ComputedStyle> highlightPseudoStyle(const AtomString&) const;
 
     Color selectionBackgroundColor() const;
     Color selectionForegroundColor() const;
