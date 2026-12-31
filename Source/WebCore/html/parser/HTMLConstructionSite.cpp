@@ -53,6 +53,8 @@
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameLoaderClient.h"
+#include "MutationObserverInterestGroup.h"
+#include "MutationRecord.h"
 #include "NameValidation.h"
 #include "NodeName.h"
 #include "NotImplemented.h"
@@ -650,6 +652,12 @@ void HTMLConstructionSite::insertCustomElement(Ref<Element>&& elementMoveIn, Vec
 {
     Ref element = WTF::move(elementMoveIn);
     setAttributes(element, attributes, HasDuplicateAttribute::No, m_parserContentPolicy);
+    // https://dom.spec.whatwg.org/#concept-element-attributes-append
+    // The constructor has already run, so it may have registered a mutation observer on the element.
+    for (auto& attribute : attributes) {
+        if (auto recipients = MutationObserverInterestGroup::createForAttributesMutation(element, attribute.name()))
+            recipients->enqueueMutationRecord(MutationRecord::createAttributes(element, attribute.name(), nullAtom()));
+    }
     attachLater(protect(currentNode()), element.copyRef());
     m_openElements.push(HTMLStackItem(WTF::move(element), WTF::move(attributes)));
     executeQueuedTasks();
