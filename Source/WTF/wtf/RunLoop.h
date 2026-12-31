@@ -198,7 +198,7 @@ public:
 
 #if USE(WINDOWS_EVENT_LOOP)
         bool isActiveWithLock() const WTF_REQUIRES_LOCK(m_runLoop->m_loopLock);
-        void timerFired();
+        bool prepareToFire() WTF_REQUIRES_LOCK(m_runLoop->m_loopLock);
         MonotonicTime m_nextFireDate;
         Seconds m_interval;
         bool m_isRepeating { false };
