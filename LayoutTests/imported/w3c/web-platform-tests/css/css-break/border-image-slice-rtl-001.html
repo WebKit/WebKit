@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>'box-decoration-break: slice' and 'border-image' on a fragmented right-to-left inline</title>
+<link rel="help" href="https://drafts.csswg.org/css-break/#joining-boxes">
+<link rel="help" href="https://drafts.csswg.org/css-backgrounds/#border-images">
+<link rel="match" href="reference/border-image-slice-rtl-001-ref.html">
+<meta name="assert" content="With 'box-decoration-break: slice', the border image of a right-to-left inline is drawn as if the inline were not fragmented, so the first fragment shows the right end of the image and the last fragment shows the left end.">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+  div {
+    direction: rtl;
+    width: 100px;
+    font: 20px/1 Ahem;
+    color: transparent;
+  }
+  span {
+    box-decoration-break: slice;
+    border-style: solid;
+    border-width: 0 20px;
+    border-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='60' height='20'><rect width='20' height='20' fill='orange'/><rect x='40' width='20' height='20' fill='blue'/></svg>") 0 20 / 0 20px;
+  }
+</style>
+<p>There should be a blue square at the top right and an orange square at the bottom left.</p>
+<div><span>XXXX<br>XXXX</span></div>

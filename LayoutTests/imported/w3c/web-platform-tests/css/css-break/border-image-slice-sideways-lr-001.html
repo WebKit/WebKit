@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>'box-decoration-break: slice' and 'border-image' on a fragmented inline in 'writing-mode: sideways-lr'</title>
+<link rel="help" href="https://drafts.csswg.org/css-break/#joining-boxes">
+<link rel="help" href="https://drafts.csswg.org/css-writing-modes/#valdef-writing-mode-sideways-lr">
+<link rel="match" href="reference/border-image-slice-sideways-lr-001-ref.html">
+<meta name="assert" content="With 'box-decoration-break: slice', the border image of an inline in 'writing-mode: sideways-lr' is drawn as if the inline were not fragmented. In left-to-right text the inline start is at the bottom, so the first fragment shows the bottom end of the image; in right-to-left text it is at the top, so the first fragment shows the top end.">
+<link rel="stylesheet" type="text/css" href="/fonts/ahem.css">
+<style>
+  .wrapper {
+    position: relative;
+    height: 100px;
+  }
+  .container {
+    position: absolute;
+    top: 0;
+    writing-mode: sideways-lr;
+    height: 100px;
+    font: 20px/1 Ahem;
+    color: transparent;
+  }
+  span {
+    box-decoration-break: slice;
+    border-style: solid;
+    border-width: 20px 0;
+    border-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='60'><rect width='20' height='20' fill='blue'/><rect y='40' width='20' height='20' fill='orange'/></svg>") 20 0 / 20px 0;
+  }
+</style>
+<p>There should be four squares below: orange at the bottom then blue at the top, and blue at the top then orange at the bottom.</p>
+<div class="wrapper">
+  <div class="container" style="left: 0; direction: ltr"><span>XXXX<br>XXXX</span></div>
+  <div class="container" style="left: 100px; direction: rtl"><span>XXXX<br>XXXX</span></div>
+</div>
