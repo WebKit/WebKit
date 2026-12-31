@@ -155,10 +155,9 @@ private:
 
         // The uloc functions model locales as char*, so we have to downconvert our atom.
         auto utf8Locale = makeUTF8CString(locale);
-        if (!utf8Locale.length())
-            return locale;
         Vector<char> scratchBuffer(FillWith { }, utf8Locale.length() + 11, 0);
-        memcpySpan(scratchBuffer.mutableSpan(), utf8Locale.span());
+        if (utf8Locale.length())
+            memcpySpan(scratchBuffer.mutableSpan(), utf8Locale.span());
 
         const char* keywordValue = nullptr;
         switch (behavior) {
