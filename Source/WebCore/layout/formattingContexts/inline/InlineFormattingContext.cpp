@@ -288,13 +288,16 @@ LayoutUnit InlineFormattingContext::maximumContentSize(InlineDamage* lineDamage)
     return ceiledLayoutUnit(maximumContentSize);
 }
 
-NODELETE static bool mayExitFromPartialLayout(const InlineDamage& lineDamage, size_t lineIndex, const InlineDisplay::Content& newContent)
+NODELETE static bool mayExitFromPartialLayout(const InlineDamage& lineDamage, size_t lineIndex, const InlineDisplay::Content& newContent, const Style::ComputedStyle& rootStyle)
 {
     if (lineDamage.layoutStartPosition()->lineIndex == lineIndex) {
         // Never stop at the damaged line. Adding trailing overflowing content could easily produce the
         // same set of display boxes for the first damaged line.
         return false;
     }
+    // Whether the next line may hyphenate depends on how many lines in a row end with a hyphen, not just this one.
+    if (!rootStyle.hyphenateLimitLines().isNoLimit())
+        return false;
     auto trailingContentFromPreviousLayout = lineDamage.trailingContentForLine(lineIndex);
     if (!trailingContentFromPreviousLayout || newContent.boxes.isEmpty() || newContent.lines.isEmpty())
         return false;
@@ -387,7 +390,7 @@ UniqueRef<InlineLayoutResult> InlineFormattingContext::lineLayout(AbstractLineBu
             break;
         }
 
-        if (isPartialLayout && mayExitFromPartialLayout(*lineDamage, lineIndex, layoutResult->displayContent)) {
+        if (isPartialLayout && mayExitFromPartialLayout(*lineDamage, lineIndex, layoutResult->displayContent, root().style())) {
             layoutResult->range = InlineLayoutResult::Range::PartialFromDamage;
             break;
         }
