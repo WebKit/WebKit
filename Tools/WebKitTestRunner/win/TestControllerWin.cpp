@@ -38,61 +38,12 @@
 #include <string>
 #include <windows.h>
 #include <wtf/RunLoop.h>
-#include <wtf/WTFProcess.h>
 #include <wtf/win/WTFCRTDebug.h>
 
 
 #define INJECTED_BUNDLE_DLL_NAME "TestRunnerInjectedBundle.dll"
 
 namespace WTR {
-
-static HANDLE webProcessCrashingEvent;
-static const char webProcessCrashingEventName[] = "WebKitTestRunner.WebProcessCrashing";
-// This is the longest we'll wait (in seconds) for the web process to finish crashing and a crash
-// log to be saved. This interval should be just a tiny bit longer than it will ever reasonably
-// take to save a crash log.
-static const double maximumWaitForWebProcessToCrash = 60;
-
-
-enum RunLoopResult { TimedOut, ObjectSignaled, ConditionSatisfied };
-
-static RunLoopResult runRunLoopUntil(bool& condition, HANDLE object, double timeout)
-{
-    DWORD end = ::GetTickCount() + timeout * 1000;
-    if (timeout < 0)
-        end = ULONG_MAX;
-
-    while (!condition) {
-        DWORD now = ::GetTickCount();
-        if (now > end)
-            return TimedOut;
-
-        DWORD wait = end - now;
-        DWORD objectCount = object ? 1 : 0;
-        const HANDLE* objects = object ? &object : 0;
-
-        DWORD result = ::MsgWaitForMultipleObjectsEx(objectCount, objects, wait, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
-        if (result == WAIT_TIMEOUT)
-            return TimedOut;
-
-        if (objectCount && result >= WAIT_OBJECT_0 && result < WAIT_OBJECT_0 + objectCount)
-            return ObjectSignaled;
-
-        ASSERT(result == WAIT_OBJECT_0 + objectCount);
-        // There are messages in the queue. Process them.
-        MSG msg;
-        while (::PeekMessageW(&msg, 0, 0, 0, PM_REMOVE)) {
-            // WM_MOUSELEAVE is dispatched because the mouse cursor is not on the WebKitTestRunner's window.
-            // Ignore WM_MOUSELEAVE because it discontinues mouse dragging events.
-            if (msg.message == WM_MOUSELEAVE)
-                continue;
-            ::TranslateMessage(&msg);
-            ::DispatchMessageW(&msg);
-        }
-    }
-
-    return ConditionSatisfied;
-}
 
 void TestController::notifyDone()
 {
@@ -114,49 +65,26 @@ void TestController::platformInitialize(const Options&)
     _setmode(1, _O_BINARY);
     _setmode(2, _O_BINARY);
 
-    webProcessCrashingEvent = ::CreateEventA(0, FALSE, FALSE, webProcessCrashingEventName);
+    // The mouse cursor is never over the hidden test view, so Windows sends WM_MOUSELEAVE, which
+    // would end the mouse drags that EventSender simulates. See <https://webkit.org/b/213239>.
+    RunLoop::setWindowsMessageHandler([](MSG& message) {
+        return message.message == WM_MOUSELEAVE;
+    });
 }
 
 void TestController::platformDestroy()
 {
 }
 
-static WKRetainPtr<WKStringRef> toWK(const char* string)
-{
-    return adoptWK(WKStringCreateWithUTF8CString(string));
-}
-
 void TestController::platformInitializeContext()
 {
-    // FIXME: FIXME! NO WKContextSetShouldPaintNativeControls in API list
-    // FIXME: Make DRT pass with Windows native controls. <http://webkit.org/b/25592>
-    // WKContextSetShouldPaintNativeControls(m_context.get(), false);
-
-    WKContextSetInitializationUserDataForInjectedBundle(m_context.get(), toWK(webProcessCrashingEventName).get());
 }
 
-void TestController::platformRunUntil(bool& condition, WTF::Seconds timeout)
+void TestController::platformRunUntil(bool& done, WTF::Seconds timeout)
 {
-    RunLoopResult result = runRunLoopUntil(condition, webProcessCrashingEvent, timeout.seconds());
-    if (result == TimedOut || result == ConditionSatisfied)
-        return;
-    ASSERT(result == ObjectSignaled);
-
-    // The web process is crashing. A crash log might be being saved, which can take a long
-    // time, and we don't want to time out while that happens.
-
-    // First, let the test harness know this happened so it won't think we've hung. But
-    // make sure we don't exit just yet!
-    m_shouldExitWhenAuxiliaryProcessCrashes = false;
-    webProcessDidTerminate(WKPageGetProcessIdentifier(m_mainWebView->page()), kWKProcessTerminationReasonCrash);
-    m_shouldExitWhenAuxiliaryProcessCrashes = true;
-
-    // Then spin a run loop until it finishes crashing to give time for a crash log to be saved. If
-    // it takes too long for a crash log to be saved, we'll just give up.
-    bool neverSetCondition = false;
-    result = runRunLoopUntil(neverSetCondition, 0, maximumWaitForWebProcessToCrash);
-    ASSERT_UNUSED(result, result == TimedOut);
-    exitProcess(1);
+    RunLoop::runUntil([&done] {
+        return done;
+    }, timeout);
 }
 
 void TestController::platformDidCommitLoadForFrame(WKPageRef, WKFrameRef)

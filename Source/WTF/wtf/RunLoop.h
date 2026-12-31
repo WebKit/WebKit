@@ -155,6 +155,9 @@ public:
 #if USE(WINDOWS_EVENT_LOOP)
     using WindowsMessageHandler = Function<bool(MSG&)>;
     WTF_EXPORT_PRIVATE static void setWindowsMessageHandler(WindowsMessageHandler&&);
+    // Runs the current run loop until condition() returns true, waiting for messages and timers in
+    // between. Returns false if the timeout passes first. A negative timeout means no timeout.
+    WTF_EXPORT_PRIVATE static bool runUntil(NOESCAPE const Function<bool()>& condition, Seconds timeout);
     static void registerRunLoopMessageWindowClass();
 #endif
 
