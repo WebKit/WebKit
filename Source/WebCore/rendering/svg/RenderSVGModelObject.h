@@ -78,12 +78,7 @@ public:
     LayoutRect frameRectEquivalent() const { return m_layoutRect; }
     LayoutSize locationOffsetEquivalent() const { return toLayoutSize(currentSVGLayoutLocation()); }
 
-    LayoutRect visualOverflowRectEquivalent() const
-    {
-        if (!m_cachedVisualOverflowRect)
-            updateCachedVisualOverflowRect();
-        return m_cachedVisualOverflowRect->repaintBoundingBoxClippedToViewport;
-    }
+    LayoutRect visualOverflowRectEquivalent() const { return cachedVisualOverflowRects().repaintBoundingBoxClippedToViewport; }
 
     std::optional<LayoutRect> cachedVisualOverflowRectIfAvailable() const
     {
@@ -96,9 +91,12 @@ public:
     {
         auto repaintBoundingBox = SVGBoundingBoxComputation::computeVisualOverflowRectIgnoringViewportClip(*this);
         auto repaintBoundingBoxClippedToViewport = repaintBoundingBox;
-        if (hasNonVisibleOverflow())
+        bool hasForeignObjectWithVisibleOverflow = false;
+        if (hasNonVisibleOverflow()) {
             repaintBoundingBoxClippedToViewport.intersect(overflowClipRect(LayoutPoint()));
-        m_cachedVisualOverflowRect = CachedVisualOverflowRects { repaintBoundingBoxClippedToViewport, repaintBoundingBox };
+            hasForeignObjectWithVisibleOverflow = containsForeignObjectWithVisibleOverflow();
+        }
+        m_cachedVisualOverflowRect = CachedVisualOverflowRects { repaintBoundingBoxClippedToViewport, repaintBoundingBox, hasForeignObjectWithVisibleOverflow };
     }
 
     bool hasVisualOverflow() const { return !borderBoxRectEquivalent().contains(visualOverflowRectEquivalent()); }
@@ -144,11 +142,19 @@ protected:
     struct CachedVisualOverflowRects {
         LayoutRect repaintBoundingBoxClippedToViewport;
         LayoutRect repaintBoundingBox;
+        bool hasForeignObjectWithVisibleOverflow { false };
     };
     mutable std::optional<CachedVisualOverflowRects> m_cachedVisualOverflowRect;
 
 private:
     NODELETE LayoutSize cachedSizeForOverflowClip() const;
+    const CachedVisualOverflowRects& cachedVisualOverflowRects() const
+    {
+        if (!m_cachedVisualOverflowRect)
+            updateCachedVisualOverflowRect();
+        return *m_cachedVisualOverflowRect;
+    }
+    bool containsForeignObjectWithVisibleOverflow() const;
 
     bool isInsideSVGResourceContainer() const;
 

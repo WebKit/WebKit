@@ -39,6 +39,8 @@
 #include "RenderLayerInlines.h"
 #include "RenderLayerModelObject.h"
 #include "RenderObjectInlines.h"
+#include "RenderSVGContainer.h"
+#include "RenderSVGForeignObject.h"
 #include "RenderSVGModelObjectInlines.h"
 #include "RenderView.h"
 #include "SVGElementInlines.h"
@@ -128,15 +130,35 @@ LayoutRect RenderSVGModelObject::overflowClipRectForPainting(const LayoutPoint& 
     if (clipRect.isEmpty() || clipRect.isInfinite())
         return clipRect;
 
-    if (!m_cachedVisualOverflowRect)
-        updateCachedVisualOverflowRect();
+    auto& cachedRects = cachedVisualOverflowRects();
+    if (cachedRects.hasForeignObjectWithVisibleOverflow)
+        return clipRect;
 
-    auto contentRect = m_cachedVisualOverflowRect->repaintBoundingBox;
+    auto contentRect = cachedRects.repaintBoundingBox;
     contentRect.moveBy(location);
     if (clipRect.contains(contentRect))
         return LayoutRect::infiniteRect();
 
     return clipRect;
+}
+
+bool RenderSVGModelObject::containsForeignObjectWithVisibleOverflow() const
+{
+    for (CheckedPtr descendant = firstChild(); descendant;) {
+        if (CheckedPtr foreignObject = dynamicDowncast<RenderSVGForeignObject>(*descendant)) {
+            if (!foreignObject->hasNonVisibleOverflow())
+                return true;
+        } else if (CheckedPtr container = dynamicDowncast<RenderSVGContainer>(*descendant); container && !container->isRenderSVGHiddenContainer()) {
+            if (!container->hasNonVisibleOverflow()) {
+                descendant = descendant->nextInPreOrder(this);
+                continue;
+            }
+            if (container->cachedVisualOverflowRects().hasForeignObjectWithVisibleOverflow)
+                return true;
+        }
+        descendant = descendant->nextInPreOrderAfterChildren(this);
+    }
+    return false;
 }
 
 auto RenderSVGModelObject::localRectsForRepaint(RepaintOutlineBounds repaintOutlineBounds) const -> RepaintRects
