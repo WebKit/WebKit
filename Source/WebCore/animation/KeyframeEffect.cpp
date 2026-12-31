@@ -84,7 +84,6 @@
 #include "StyleSingleAnimationRange.h"
 #include "StyleTransformResolver.h"
 #include "StyleWillChange.h"
-#include "StyledElement.h"
 #include "TimelineRangeOffset.h"
 #include "TimingFunction.h"
 #include "TransformOperationData.h"
@@ -945,91 +944,11 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
     if (computedBlendingKeyframes.hasKeyframeNotUsingRangeOffset() || activeScrollTimeline())
         computedBlendingKeyframes.fillImplicitKeyframes(*this, elementStyle);
 
-    const auto keyframeRules = [&] -> const Vector<Ref<StyleRuleKeyframe>> {
-        RefPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation());
-        if (!cssAnimation)
-            return { };
-
-        if (!m_target || !m_target->isConnected())
-            return { };
-
-        auto& backingStyleAnimation = cssAnimation->backingStyleAnimation();
-        CheckedPtr styleScope = Style::Scope::forOrdinal(protect(*m_target), backingStyleAnimation.name().tryKeyframesName()->scopeOrdinal);
-        if (!styleScope)
-            return { };
-
-        return protect(styleScope->resolver())->keyframeRulesForName(computedBlendingKeyframes.keyframesName(), protect(backingStyleAnimation.timingFunction().value).ptr());
-    }();
-
-    auto matchingStyleRuleKeyframe = [&](const BlendingKeyframe& keyframe) -> StyleRuleKeyframe* {
-        CheckedPtr cssAnimation = dynamicDowncast<CSSAnimation>(animation());
-        if (!cssAnimation)
-            return nullptr;
-
-        auto& backingStyleAnimation = cssAnimation->backingStyleAnimation();
-        auto defaultCompositeOperation = backingStyleAnimation.compositeOperation();
-        RefPtr defaultTimingFunction = backingStyleAnimation.timingFunction().value.ptr();
-
-        auto compositeOperation = keyframe.compositeOperation().value_or(defaultCompositeOperation);
-        RefPtr<TimingFunction> timingFunction = keyframe.timingFunction();
-        if (!timingFunction)
-            timingFunction = defaultTimingFunction;
-
-        auto compositeOperationForStyleRuleKeyframe = [&](const Ref<StyleRuleKeyframe>& styleRuleKeyframe) {
-            if (auto compositeOperationCSSValue = protect(styleRuleKeyframe->properties())->getPropertyCSSValue(CSSPropertyID::AnimationComposition)) {
-                if (auto compositeOperation = toCompositeOperation(*compositeOperationCSSValue))
-                    return *compositeOperation;
-            }
-            return defaultCompositeOperation;
-        };
-
-        auto timingFunctionForStyleRuleKeyframe = [&](const Ref<StyleRuleKeyframe>& styleRuleKeyframe) -> RefPtr<const TimingFunction> {
-            if (auto timingFunctionCSSValue = protect(styleRuleKeyframe->properties())->getPropertyCSSValue(CSSPropertyID::AnimationTimingFunction)) {
-                if (auto timingFunction = Style::createTimingFunctionDeprecated(*timingFunctionCSSValue))
-                    return timingFunction;
-            }
-            if (defaultTimingFunction)
-                return defaultTimingFunction;
-            return &CubicBezierTimingFunction::defaultTimingFunction();
-        };
-
-        auto& specifiedOffset = keyframe.specifiedOffset();
-        StyleRuleKeyframe::Key key {
-            Style::convertSingleAnimationRangeNameToCSSValueID(specifiedOffset.name),
-            Style::toCSS(specifiedOffset.value, elementStyle),
-        };
-
-        for (auto& keyframeRule : keyframeRules) {
-            if (compositeOperationForStyleRuleKeyframe(keyframeRule) != compositeOperation)
-                continue;
-            if (timingFunctionForStyleRuleKeyframe(keyframeRule) != timingFunction)
-                continue;
-            for (auto keyframeRuleKey : keyframeRule->keys()) {
-                if (keyframeRuleKey == key)
-                    return keyframeRule.ptr();
-            }
-        }
-        return nullptr;
-    };
-
-    auto styleProperties = MutableStyleProperties::create();
-    if (m_animationType == WebAnimationType::CSSAnimation && m_target->isConnected()) {
-        const auto matchingRules = protect(target->styleResolver())->pseudoStyleRulesForElement(target.get(), m_pseudoElementIdentifier, Style::Resolver::AllCSSRules);
-        for (auto& matchedRule : matchingRules)
-            styleProperties->mergeAndOverrideOnConflict(protect(matchedRule.rule->properties()));
-        if (RefPtr target = dynamicDowncast<StyledElement>(*m_target); target && !m_pseudoElementIdentifier) {
-            if (RefPtr inlineProperties = target->inlineStyle())
-                styleProperties->mergeAndOverrideOnConflict(*inlineProperties);
-        }
-    }
-
     Vector<ComputedKeyframe> computedKeyframesWithTimelineRangeOffset;
     Vector<ComputedKeyframe> computedKeyframesWithDoubleOffset;
 
     for (auto& keyframe : computedBlendingKeyframes) {
         CheckedRef style = *keyframe.style();
-        RefPtr keyframeRule = matchingStyleRuleKeyframe(keyframe);
-
         ComputedKeyframe computedKeyframe;
         computedKeyframe.offset = [&] -> KeyframeOffset {
             if (keyframe.usesRangeOffset())
@@ -1044,42 +963,14 @@ auto KeyframeEffect::getKeyframes() -> Vector<ComputedKeyframe>
             computedKeyframe.composite = toCompositeOperationOrAuto(*compositeOperation);
 
         auto addPropertyToKeyframe = [&](CSSPropertyID cssPropertyId) {
-            String styleString = emptyString();
-            if (keyframeRule) {
-                if (auto cssValue = protect(keyframeRule->properties())->getPropertyCSSValue(cssPropertyId)) {
-                    if (!cssValue->hasSubstitutionFunctions())
-                        styleString = protect(keyframeRule->properties())->getPropertyValue(cssPropertyId);
-                }
-            }
-            if (styleString.isEmpty()) {
-                if (auto cssValue = styleProperties->getPropertyCSSValue(cssPropertyId)) {
-                    if (!cssValue->hasSubstitutionFunctions())
-                        styleString = styleProperties->getPropertyValue(cssPropertyId);
-                }
-            }
-            if (styleString.isEmpty())
-                styleString = computedStyleExtractor.propertyValueSerializationInStyle(style, cssPropertyId, CSS::defaultSerializationContext(), CSSValuePool::singleton(), nullptr, Style::ExtractorState::PropertyValueType::Computed);
+            auto styleString = computedStyleExtractor.propertyValueSerializationInStyle(style, cssPropertyId, CSS::defaultSerializationContext(), CSSValuePool::singleton(), nullptr, Style::ExtractorState::PropertyValueType::Computed);
             computedKeyframe.styleStrings.set(cssPropertyId, WTF::move(styleString));
         };
 
         auto addCustomPropertyToKeyframe = [&](const AtomString& customProperty) {
             String styleString = emptyString();
-            if (keyframeRule) {
-                if (auto cssValue = protect(keyframeRule->properties())->getCustomPropertyCSSValue(customProperty)) {
-                    if (!cssValue->hasSubstitutionFunctions())
-                        styleString = protect(keyframeRule->properties())->getCustomPropertyValue(customProperty);
-                }
-            }
-            if (styleString.isEmpty()) {
-                if (auto cssValue = styleProperties->getCustomPropertyCSSValue(customProperty)) {
-                    if (!cssValue->hasSubstitutionFunctions())
-                        styleString = styleProperties->getCustomPropertyValue(customProperty);
-                }
-            }
-            if (styleString.isEmpty()) {
-                if (RefPtr cssValue = style->customPropertyValue(customProperty))
-                    styleString = cssValue->propertyValueSerialization(CSS::defaultSerializationContext(), style);
-            }
+            if (RefPtr cssValue = style->customPropertyValue(customProperty))
+                styleString = cssValue->propertyValueSerialization(CSS::defaultSerializationContext(), style);
             computedKeyframe.customStyleStrings.set(customProperty, WTF::move(styleString));
         };
 

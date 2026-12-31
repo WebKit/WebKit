@@ -1,0 +1,14 @@
+
+PASS KeyframeEffect.getKeyframes() returns the computed value of a length keyframe value
+PASS KeyframeEffect.getKeyframes() returns the computed value of a length keyframe value when the keyframe specifies animation-timing-function
+PASS KeyframeEffect.getKeyframes() returns the computed value of a color keyframe value
+PASS KeyframeEffect.getKeyframes() returns the computed value of a color keyframe value when the keyframe specifies animation-timing-function
+PASS KeyframeEffect.getKeyframes() returns the computed value of a calc keyframe value
+PASS KeyframeEffect.getKeyframes() returns the computed value of a calc keyframe value when the keyframe specifies animation-timing-function
+PASS KeyframeEffect.getKeyframes() returns the keyframe value, not the element's own value
+PASS KeyframeEffect.getKeyframes() returns the keyframe value, not the element's own value, when the keyframe specifies animation-timing-function
+PASS KeyframeEffect.getKeyframes() returns the computed values of the longhands of a shorthand
+PASS KeyframeEffect.getKeyframes() returns the computed value of the physical property for a logical property
+PASS KeyframeEffect.getKeyframes() maps a logical property using the direction of the target
+PASS KeyframeEffect.getKeyframes() returns the computed value of a keyframe value using var()
+
