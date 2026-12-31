@@ -1835,7 +1835,7 @@ webkit.org/b/148036 http/tests/inspector/page/loading-iframe-document-node.html 
 webkit.org/b/148036 http/tests/inspector/page/setCookie.html [ Skip ]
 
 # These tests will fail until `Secure` cookies are allowed for insecure loopback URLs
-http/tests/inspector/page/get-cookies.html [ Failure ]
+webkit.org/b/232088 webkit.org/b/338066 http/tests/inspector/page/get-cookies.html [ Failure ]
 
 # Debugger stepping tests can timeout if they run slowly due to a short timer scheduled in the frontend:
 webkit.org/b/161951 [ Debug ] inspector/debugger/stepping [ Skip ]
