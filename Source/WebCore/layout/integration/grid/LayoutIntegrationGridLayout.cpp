@@ -629,6 +629,8 @@ void GridLayout::layout()
 #if ASSERT_ENABLED
     m_hasUpdatedGridContent = false;
 #endif
+    CheckedRef renderGrid = gridBoxRenderer();
+    renderGrid->moveGridItemsToGridAreaBlockStartForFragmentation();
     updateFormattingContextRootRendererBeforeLayout();
 
     auto gridLayoutConstraints = constraintsForGridContent(gridBox());
@@ -645,8 +647,9 @@ void GridLayout::layout()
     updateGridItemGridAreas(usedTrackPositions, gridItemRects);
     updateOverridingSizesForStretchedGridItems(gridItemRects);
     updateFormattingContextRootRenderer(usedBlockContentSize, gridItemRects, autoRepeatColumnsCount, autoRepeatRowsCount, leadingImplicitColumnsCount, leadingImplicitRowsCount, collapsedColumnTracks, collapsedRowTracks);
+    if (renderGrid->enclosingFragmentedFlow())
+        populateGridPositionsForOutOfFlowLayout(usedTrackPositions);
 
-    CheckedRef renderGrid = gridBoxRenderer();
     // We call updateLogicalHeight before running out of flow layout because the grid's final block size
     // can differ from the one GFC sized the grid's content against (e.g. a horizontal display: -webkit-box
     // parent stretches the grid), and out-of-flow descendants must be laid out against the final size.

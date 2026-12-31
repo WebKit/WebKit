@@ -237,6 +237,7 @@ private:
 
     void updateGridAreaForAspectRatioItems(const Vector<RenderBox*>&, RenderGridLayoutState&, GridLanesResultRef);
 
+    void moveGridItemsToGridAreaBlockStartForFragmentation();
     void layoutGridItems(RenderGridLayoutState&, GridLanesResultRef);
     void layoutGridLanesItems(RenderGridLayoutState&, const GridLanesResult&);
     LayoutUnit gridLanesContentBoxLogicalHeightForMaxContent(const GridTrackSizingAlgorithm&) const;
