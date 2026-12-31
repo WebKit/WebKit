@@ -2400,12 +2400,6 @@ webkit.org/b/337057 imported/w3c/web-platform-tests/svg/animations/stop-animatio
 imported/w3c/web-platform-tests/css/filter-effects/fecolormatrix-display-p3.html [ Skip ] # timeout
 imported/w3c/web-platform-tests/css/filter-effects/fecomponenttransfer-display-p3.html [ Skip ] # timeout
 
-# SVG tests that are broken in the legacy SVG engine, but pass using LBSE.
-svg/transforms/layout-tiny-elements-in-scaled-group.svg [ ImageOnlyFailure ]
-svg/transforms/rotation-origin-in-small-units.svg [ ImageOnlyFailure ]
-svg/transforms/rotation-tiny-element-in-group.svg [ ImageOnlyFailure ]
-svg/transforms/translation-tiny-element.svg [ ImageOnlyFailure ]
-
 # Gradient+text have placing issues in gtk/wpe.
 webkit.org/b/139322 svg/stroke/non-scaling-stroke-gradient-text.html [ ImageOnlyFailure ]
 

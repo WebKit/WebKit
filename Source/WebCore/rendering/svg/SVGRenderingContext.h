@@ -101,6 +101,7 @@ private:
     // Keeps the filter's source image alive while m_paintInfo's context points into it.
     RefPtr<ImageBuffer> m_filterSourceImage;
     LayoutRect m_savedPaintRect;
+    std::optional<FloatRect> m_savedSVGDamageRect;
     int m_renderingFlags { 0 };
     // True with path-based clipping is known to contrain the clipped area to within the renderer; used to optimize away a context clip.
     bool m_pathClippingIsEntirelyWithinRendererContents { false };

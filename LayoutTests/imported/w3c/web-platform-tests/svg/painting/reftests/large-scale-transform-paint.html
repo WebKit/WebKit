@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<title>Content below large scale transforms is painted where it is visible</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#TransformProperty">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/coords.html#VectorEffects">
+<link rel="match" href="large-scale-transform-paint-ref.html">
+<style>
+  body { margin: 0; }
+  svg { display: block; }
+</style>
+<svg width="800" height="450">
+  <g transform="scale(1000000)">
+    <g transform="scale(0.000001)">
+      <rect x="400" y="50" width="200" height="50" fill="green"/>
+    </g>
+  </g>
+  <g transform="scale(40000)">
+    <rect x="0.01" y="0.005" width="0.005" height="0.00125" fill="none" stroke="green" stroke-width="10" vector-effect="non-scaling-stroke"/>
+  </g>
+  <g transform="scale(1000000)">
+    <svg width="0.0008" height="0.00045" viewBox="0 0 800 450">
+      <rect x="400" y="350" width="200" height="50" fill="green"/>
+    </svg>
+  </g>
+</svg>

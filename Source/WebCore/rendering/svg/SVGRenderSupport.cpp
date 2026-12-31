@@ -248,10 +248,11 @@ FloatRect SVGRenderSupport::computeContainerStrokeBoundingBox(const RenderElemen
 
 bool SVGRenderSupport::paintInfoIntersectsRepaintRect(const FloatRect& localRepaintRect, const AffineTransform& localTransform, const PaintInfo& paintInfo)
 {
+    auto damageRect = paintInfo.svgDamageRect.value_or(paintInfo.rect);
     if (localTransform.isIdentity())
-        return localRepaintRect.intersects(paintInfo.rect);
+        return localRepaintRect.intersects(damageRect);
 
-    return localTransform.mapRect(localRepaintRect).intersects(paintInfo.rect);
+    return localTransform.mapRect(localRepaintRect).intersects(damageRect);
 }
 
 LegacyRenderSVGRoot* SVGRenderSupport::findTreeRootObject(RenderElement& start)

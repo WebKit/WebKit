@@ -127,7 +127,11 @@ struct PaintInfo {
         if (rect.isInfinite())
             return;
 
-        FloatRect tranformedRect(valueOrDefault(localToAncestorTransform.inverse()).mapRect(rect));
+        auto ancestorToLocalTransform = valueOrDefault(localToAncestorTransform.inverse());
+        if (svgDamageRect)
+            svgDamageRect = ancestorToLocalTransform.mapRect(*svgDamageRect);
+
+        FloatRect tranformedRect(ancestorToLocalTransform.mapRect(rect));
         rect.setLocation(LayoutPoint(tranformedRect.location()));
         rect.setSize(LayoutSize(tranformedRect.size()));
     }
@@ -139,6 +143,7 @@ struct PaintInfo {
 #endif
 
     LayoutRect rect;
+    std::optional<FloatRect> svgDamageRect; // Float precision copy of rect, set by LegacyRenderSVGRoot for culling its subtree.
     PaintPhase phase;
     bool requireSecurityOriginAccessForWidgets { false };
     StateSavedByCaller stateSavedByCaller { StateSavedByCaller::No };
