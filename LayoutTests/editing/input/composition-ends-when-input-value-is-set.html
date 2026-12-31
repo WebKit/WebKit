@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<input id="input" type="text">
+<script>
+test(() => {
+    assert_own_property(window, "textInputController", "this test needs textInputController to start a composition");
+
+    let events = [];
+    for (const type of ["compositionstart", "compositionend"])
+        input.addEventListener(type, () => events.push(type));
+
+    input.focus();
+    textInputController.setMarkedText("nihao", 5, 0);
+    input.value = "";
+    textInputController.setMarkedText("zai", 3, 0);
+
+    assert_equals(input.value, "zai", "the second composition should be in the input");
+    assert_true(textInputController.hasMarkedText(), "the second composition should still be in progress");
+    assert_array_equals(events, ["compositionstart", "compositionend", "compositionstart"], "the first composition should end before the second one starts");
+}, "setting an input's value ends the composition in progress before the next composition starts");
+</script>
+</body>
+</html>

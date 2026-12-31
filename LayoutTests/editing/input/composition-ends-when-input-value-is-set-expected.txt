@@ -1,0 +1,4 @@
+
+
+PASS setting an input's value ends the composition in progress before the next composition starts
+
