@@ -387,6 +387,24 @@ const testCases = [
         change: container => container.previousElementSibling.style.marginBottom = "20px",
     },
     {
+        description: "Insert a text node and add a float to the preceding block that intrudes into the lines after it",
+        precedingSiblingStyle: "height: 0",
+        content: lines(8),
+        change: container => {
+            textNode(container, "line 3").after("!");
+            container.previousElementSibling.append(Object.assign(document.createElement("div"), { style: "height: 120px" }), Object.assign(document.createElement("div"), { style: "float: left; width: 20px; height: 40px" }));
+        },
+    },
+    {
+        description: "Insert a text node and add a float to the preceding block that intrudes into the lines before it",
+        precedingSiblingStyle: "height: 0",
+        content: lines(8),
+        change: container => {
+            textNode(container, "line 3").after("!");
+            container.previousElementSibling.append(Object.assign(document.createElement("div"), { style: "float: left; width: 20px; height: 40px" }));
+        },
+    },
+    {
         description: "Lay out a float that fits on one line",
         style: "display: flow-root",
         content: "<div style='float: left'>aaaa bbbb</div>",

@@ -49,6 +49,8 @@ Change the content of an inline-block: Full, laid out lines: 5, reused lines: 0.
 Move a relatively positioned container: Full, laid out lines: 8, reused lines: 0.
 Move an absolutely positioned container: No inline layout.
 Change the margin of the preceding block: No inline layout.
+Insert a text node and add a float to the preceding block that intrudes into the lines after it: Full, laid out lines: 8, reused lines: 0.
+Insert a text node and add a float to the preceding block that intrudes into the lines before it: Full, laid out lines: 8, reused lines: 0.
 Lay out a float that fits on one line: Full from the maximum intrinsic width line, laid out lines: 1, reused lines: 0.
 Lay out an inline-block that fits on one line: Full from the maximum intrinsic width line, laid out lines: 1, reused lines: 0.
 Lay out a float that does not fit on one line: Full, laid out lines: 2, reused lines: 0.
