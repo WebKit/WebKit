@@ -62,12 +62,12 @@ public:
     String() = default;
 
     // Construct a string with UTF-16 data.
-    WTF_EXPORT_PRIVATE String(std::span<const char16_t> characters);
+    WTF_EXPORT_PRIVATE String(NOESCAPE_FOR_SWIFT std::span<const char16_t> characters);
 
     // Construct a string with Latin-1 data.
-    WTF_EXPORT_PRIVATE String(std::span<const Latin1Character> characters);
+    WTF_EXPORT_PRIVATE String(NOESCAPE_FOR_SWIFT std::span<const Latin1Character> characters);
     ALWAYS_INLINE static String fromLatin1(const char* characters) { return String { characters }; }
-    ALWAYS_INLINE static String fromLatin1(std::span<const char> characters) { return String { characters }; }
+    ALWAYS_INLINE static String fromLatin1(NOESCAPE_FOR_SWIFT std::span<const char> characters) { return String { characters }; }
 
     // Construct a string with UTF-8 data, null string if it contains invalid UTF-8 sequences.
     WTF_EXPORT_PRIVATE String(NOESCAPE_FOR_SWIFT std::span<const char8_t>);

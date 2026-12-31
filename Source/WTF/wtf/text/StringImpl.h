@@ -726,7 +726,7 @@ private:
 
 public:
     void assertHashIsCorrect() const;
-} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT;
+} SWIFT_SHARED_REFERENCE(.ref, .deref) SWIFT_RETURNED_AS_UNRETAINED_BY_DEFAULT SWIFT_UNCHECKED_SENDABLE;
 
 using StaticStringImpl = StringImpl::StaticStringImpl;
 

@@ -109,6 +109,13 @@ private func isBitwiseCopyable<T: BitwiseCopyable>(_: T.Type) -> Bool { true }
 
 private func isBitwiseCopyable<T>(_: T.Type) -> Bool { false }
 
+#if HAVE_SWIFT_STDLIB_6_2 || !WTF_PLATFORM_COCOA
+// Span has no ==.
+private func elements<Element>(of span: Span<Element>) -> [Element] {
+    span.indices.map { span[$0] }
+}
+#endif
+
 private actor FunctionCallingActor {
     private var calls = 0
 
@@ -1218,6 +1225,36 @@ struct WTFStringConversionTests {
         #expect(string.isNull())
     }
 
+    @Test
+    func stringsCompareByContents() {
+        let string = WTF.String("caf\u{E9}")
+
+        #expect(string == WTF.String("caf\u{E9}"))
+        #expect(string != WTF.String("cafe"))
+        // Comparing arrays takes the conformance, not only the imported operator==.
+        #expect([string, WTF.String()] == [WTF.String("caf\u{E9}"), WTF.String()])
+    }
+
+    @Test
+    func nullStringIsNotEqualToEmptyString() throws {
+        let empty = WTF.String("")
+        try #require(!empty.isNull())
+
+        #expect(WTF.String() == WTF.String())
+        #expect(empty == WTF.String(""))
+        #expect(WTF.String() != empty)
+    }
+
+    @Test
+    func stringCanBeReadFromAnotherTask() async {
+        let string = WTF.String("caf\u{E9}")
+
+        // `string` is used again below, so the task can only capture it because WTF.String is Sendable.
+        let read = await Task.detached { Swift.String(string) }.value
+
+        #expect(read == Swift.String(string))
+    }
+
     #if compiler(>=6.5) && (HAVE_SWIFT_STDLIB_6_2 || !WTF_PLATFORM_COCOA)
     @Test(arguments: ["", "hello", "caf\u{E9}", "\u{1F389} party", "a\0b"])
     func createsStringImplFromSwiftString(_ string: Swift.String) {
@@ -1228,6 +1265,87 @@ struct WTFStringConversionTests {
         #expect(impl.isStatic() || refCount == 1)
         #expect(Int(impl.length()) == string.utf16.count)
         #expect(Swift.String(WTF.String(impl)) == string)
+    }
+
+    @Test
+    func stringImplCanBeReadFromAnotherTask() async {
+        let impl = WTF.StringImpl("caf\u{E9}")
+
+        // `impl` is used again below, so the task can only capture it because WTF.StringImpl is Sendable.
+        let length = await Task.detached { impl.length() }.value
+
+        #expect(length == impl.length())
+    }
+    #endif
+
+    // Array.span needs the Swift 6.2 standard library.
+    #if HAVE_SWIFT_STDLIB_6_2 || !WTF_PLATFORM_COCOA
+    @Test
+    func utf16CodeUnitsAreCopiedWithoutTranscoding() throws {
+        // An unpaired surrogate, which a Swift string can't hold.
+        let original: [UInt16] = [0x0041, 0xD800, 0x0042]
+        var codeUnits = original
+
+        let string = WTF.String(codeUnits.span)
+        // A string that kept a view of the array would change with it.
+        codeUnits[0] = 0x005A
+
+        try #require(!string.is8Bit())
+        #expect(elements(of: string.span16()) == original)
+    }
+
+    @Test
+    func latin1CharactersAreCopiedWithoutTranscoding() throws {
+        let bytes: [UInt8] = [0x63, 0xE9, 0xFF]
+        var characters = bytes.map { WTF.Latin1Character($0) }
+
+        let string = WTF.String(characters.span)
+        // A string that kept a view of the array would change with it.
+        characters[0] = WTF.Latin1Character(0x5A)
+
+        try #require(string.is8Bit())
+        #expect(elements(of: string.span8()).map(\.value) == bytes)
+    }
+
+    @Test
+    func latin1BytesAreCopiedWithoutTranscoding() throws {
+        let bytes: [UInt8] = [0x63, 0xE9, 0xFF]
+        var characters = bytes.map { CChar(bitPattern: $0) }
+
+        let string = WTF.String.fromLatin1(characters.span)
+        // A string that kept a view of the array would change with it.
+        characters[0] = 0x5A
+
+        try #require(string.is8Bit())
+        #expect(elements(of: string.span8()).map(\.value) == bytes)
+    }
+
+    @Test
+    func emptySpanMakesAnEmptyOrNullString() {
+        let codeUnits: [UInt16] = []
+        let characters: [WTF.Latin1Character] = []
+        let bytes: [CChar] = []
+
+        // Empty, but not necessarily non-null: a span with no address makes the null string.
+        #expect(WTF.String(codeUnits.span).isEmpty())
+        #expect(WTF.String(characters.span).isEmpty())
+        #expect(WTF.String.fromLatin1(bytes.span).isEmpty())
+    }
+
+    @Test
+    func eightBitAndSixteenBitStringsWithTheSameTextAreEqual() throws {
+        let bytes: [UInt8] = [0x63, 0xE9]
+        let characters = bytes.map { WTF.Latin1Character($0) }
+        let codeUnits = bytes.map { UInt16($0) }
+
+        let eightBit = WTF.String(characters.span)
+        let sixteenBit = WTF.String(codeUnits.span)
+        try #require(eightBit.is8Bit() && !sixteenBit.is8Bit())
+
+        // Once both hashes are computed, == compares them first.
+        #expect(eightBit.hash() == sixteenBit.hash())
+        #expect(eightBit == sixteenBit)
+        #expect(sixteenBit == eightBit)
     }
     #endif
 }

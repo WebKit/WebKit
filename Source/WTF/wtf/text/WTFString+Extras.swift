@@ -54,7 +54,8 @@ extension WTF.String: ExpressibleByStringLiteral {
     }
 }
 
-extension WTF.String: ExpressibleByNilLiteral {
+// FIXME: (rdar://196200049) Equatable is declared here because the module interface omits a memberless extension of a C++ type.
+extension WTF.String: ExpressibleByNilLiteral, Equatable {
     // Protocol requirement; no documentation needed.
     // swift-format-ignore: AllPublicDeclarationsHaveDocumentation
     public init(nilLiteral: ()) {
