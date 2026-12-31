@@ -524,7 +524,9 @@ bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLi
     m_inlineDamage.setDamageReason(reason);
     m_inlineDamage.setLayoutStartPosition(WTF::move(layoutStartPosition));
 
-    m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.damagedLineIndex, m_displayContent));
+    // The previous layout has no lines for appended content, so partial layout has to run to the end.
+    if (!m_inlineDamage.reasons().contains(InlineDamage::Reason::Append))
+        m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.damagedLineIndex, m_displayContent));
     return true;
 }
 

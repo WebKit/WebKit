@@ -16,6 +16,9 @@ Insert a text node that adds lines: FullFromDamage, laid out lines: 8, reused li
 Append a text node: FullFromDamage, laid out lines: 1, reused lines: 7.
 Append two text nodes: FullFromDamage, laid out lines: 1, reused lines: 7.
 Append a text node and insert another one: Full, laid out lines: 8, reused lines: 0.
+Insert a text node before an appended text node is laid out: FullFromDamage, laid out lines: 6, reused lines: 2.
+Append text to a text node before an appended text node is laid out: FullFromDamage, laid out lines: 6, reused lines: 2.
+Delete text from a text node before an appended text node is laid out: FullFromDamage, laid out lines: 6, reused lines: 2.
 Remove a text node: FullFromDamage, laid out lines: 6, reused lines: 2.
 Remove a line break: FullFromDamage, laid out lines: 5, reused lines: 3.
 Delete text on the first line: FullFromDamage, laid out lines: 6, reused lines: 0.
