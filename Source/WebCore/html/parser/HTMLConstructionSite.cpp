@@ -58,6 +58,7 @@
 #include "NotImplemented.h"
 #include "ProcessingInstruction.h"
 #include "SVGElementInlines.h"
+#include "ScriptElement.h"
 #include "Settings.h"
 #include "ShadowRoot.h"
 #include "ShadowRootMode.h"
@@ -698,6 +699,11 @@ void HTMLConstructionSite::insertForeignElement(AtomHTMLToken&& token, const Ato
     notImplemented(); // parseError when xmlns or xmlns:xlink are wrong.
 
     auto element = createElement(token, namespaceURI);
+    // See insertScriptElement() for the elements that the fragment parser marks as already started.
+    if (m_isParsingFragment && !m_parserContentPolicy.contains(ParserContentPolicy::DoNotMarkAlreadyStarted)) {
+        if (auto* scriptElement = dynamicDowncastScriptElement(element))
+            scriptElement->markAlreadyStarted();
+    }
     if (scriptingContentIsAllowed(m_parserContentPolicy) || !isScriptElement(element.get()))
         attachLater(protect(currentNode()), element.copyRef(), token.selfClosing());
     if (!token.selfClosing())
