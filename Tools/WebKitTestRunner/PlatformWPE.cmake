@@ -48,9 +48,9 @@ list(APPEND TestRunnerInjectedBundle_SOURCES
     InjectedBundle/atspi/AccessibilityUIElementAtspi.cpp
 
     InjectedBundle/glib/ActivateFontsGlib.cpp
+    InjectedBundle/glib/TestRunnerGlib.cpp
 
     InjectedBundle/wpe/InjectedBundleWPE.cpp
-    InjectedBundle/wpe/TestRunnerWPE.cpp
 )
 
 list(APPEND TestRunnerInjectedBundle_INCLUDE_DIRECTORIES

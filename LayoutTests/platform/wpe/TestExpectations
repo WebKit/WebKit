@@ -419,18 +419,7 @@ http/tests/inspector/network/xhr-response-body.html [ Failure ]
 Bug(WPE) fast/text/woff2-totalsfntsize.html [ Pass ]
 Bug(WPE) fast/text/woff2.html [ Pass ]
 
-http/tests/security/contentSecurityPolicy/report-blocked-file-uri.py [ Failure ]
 http/tests/security/drag-over-remote-content-iframe.html [ Failure ]
-http/tests/security/frame-loading-via-document-write-async-delegates.html [ Failure ]
-http/tests/security/frame-loading-via-document-write.html [ Failure ]
-http/tests/security/local-CSS-from-remote.html [ Failure ]
-http/tests/security/local-JavaScript-from-remote.html [ Failure ]
-http/tests/security/local-iFrame-from-remote.html [ Failure ]
-http/tests/security/local-image-from-remote.html [ Failure ]
-http/tests/security/local-user-CSS-from-remote.html [ Failure ]
-http/tests/security/local-video-poster-from-remote.html [ Failure ]
-http/tests/security/local-video-source-from-remote.html [ Failure ]
-http/tests/security/local-video-src-from-remote.html [ Failure ]
 http/tests/security/video-cross-origin-accessfailure.html [ Failure ]
 http/tests/security/xss-DENIED-xsl-external-entity-redirect.xml [ Pass Failure ]
 
@@ -555,6 +544,8 @@ webkit.org/b/304405 http/tests/scroll-to-text-fragment/clear-on-new-fragment-nav
 
 webkit.org/b/102463 fast/forms/validation-message-appearance.html [ Failure Pass ]
 
+webkit.org/b/183902 fast/dom/frame-loading-via-document-write.html [ Failure Pass ]
+
 #////////////////////////////////////////////////////////////////////////////////////////
 # 6. SLOW TESTS
 #////////////////////////////////////////////////////////////////////////////////////////
@@ -565,7 +556,6 @@ imported/w3c/web-platform-tests/content-security-policy/reporting/report-only-in
 # 7. TESTS TIMING OUT
 #////////////////////////////////////////////////////////////////////////////////////////
 
-webkit.org/b/183902 fast/dom/frame-loading-via-document-write.html [ Timeout ]
 
 webkit.org/b/168164 fast/picture/viewport-resize.html [ Timeout ]
 
@@ -690,9 +680,6 @@ webkit.org/b/188509 fast/dom/Window/window-resize-and-move-arguments.html [ Fail
 webkit.org/b/188509 fast/dom/Window/window-resize-contents.html [ Timeout ]
 webkit.org/b/188509 fast/dom/Window/window-resize-nan.html [ Failure ]
 
-webkit.org/b/188660 fast/loader/local-CSS-from-local.html [ Failure ]
-webkit.org/b/188660 fast/loader/local-JavaScript-from-local.html [ Failure ]
-webkit.org/b/188660 fast/loader/local-image-from-local.html [ Failure ]
 
 webkit.org/b/188979 fast/css/sticky/sticky-top-zoomed.html [ ImageOnlyFailure ]
 

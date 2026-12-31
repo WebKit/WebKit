@@ -26,8 +26,8 @@
 
 #include "config.h"
 #include "TestRunner.h"
-#include "InjectedBundle.h"
 
+#include "InjectedBundle.h"
 #include <JavaScriptCore/JSStringRefCPP.h>
 #include <glib.h>
 #include <wtf/FileSystem.h>
