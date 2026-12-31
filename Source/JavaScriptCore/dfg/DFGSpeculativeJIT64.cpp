@@ -6756,6 +6756,10 @@ void SpeculativeJIT::compile(Node* node)
         compilePerformPromiseThenOneHandler(node);
         break;
 
+    case QueueFulfilledPromiseReaction:
+        compileQueueFulfilledPromiseReaction(node);
+        break;
+
 #if ENABLE(FTL_JIT)        
     case CheckTierUpInLoop: {
         Jump callTierUp = branchAdd32(PositiveOrZero, TrustedImm32(Options::ftlTierUpCounterIncrementForLoop()), Address(GPRInfo::jitDataRegister, JITData::offsetOfTierUpCounter()));
@@ -9181,7 +9185,7 @@ void SpeculativeJIT::compileNewResolvedPromise(Node* node)
         storeValue(argumentGPR, Address(resultGPR, JSPromise::offsetOfSlot()));
         mutatorFence(vm());
 
-        addSlowPathGenerator(slowPathCall(slowCases, this, operationNewResolvedPromise, resultGPR, LinkableConstant::globalObject(*this, node), argumentGPR));
+        addSlowPathGenerator(slowPathCall(slowCases, this, operationNewFulfilledPromise, resultGPR, LinkableConstant::globalObject(*this, node), argumentGPR));
 
         cellResult(resultGPR, node);
         return;

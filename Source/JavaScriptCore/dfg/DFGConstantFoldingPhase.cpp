@@ -148,6 +148,7 @@ private:
             return false;
 
         bool changed = false;
+        bool sawPerformPromiseThenOneHandler = false;
         m_state.beginBasicBlock(block);
         for (unsigned indexInBlock = 0; indexInBlock < block->size(); ++indexInBlock) {
             if (!m_state.isValid())
@@ -2262,12 +2263,22 @@ private:
                                     Edge onRejected = node->child3();
                                     if (auto kindOpt = classifyPerformPromiseThen(m_state.forNode(onFulfilled), m_state.forNode(onRejected))) {
                                         Edge handlerEdge = (*kindOpt == JSPromise::InlineReactionKind::FulfillHandler) ? onFulfilled : onRejected;
-
-                                        m_insertionSet.insertNode(indexInBlock, SpecNone, PerformPromiseThenOneHandler, node->origin,
-                                            OpInfo(static_cast<uint32_t>(*kindOpt)),
-                                            Edge(node->child1().node(), KnownCellUse),
-                                            Edge(handlerEdge.node(), KnownCellUse),
-                                            Edge(resultPromise, KnownCellUse));
+                                        Node* inputPromiseNode = node->child1().node();
+                                        if (inputPromiseNode->op() == NewResolvedPromise && inputPromiseNode->isResolvedValueKnownNonThenable()) {
+                                            Edge handlerArg = (*kindOpt == JSPromise::InlineReactionKind::FulfillHandler) ? Edge(handlerEdge.node(), KnownCellUse) : Edge();
+                                            m_insertionSet.insertNode(indexInBlock, SpecNone, QueueFulfilledPromiseReaction, node->origin,
+                                                OpInfo(static_cast<uint32_t>(*kindOpt)),
+                                                Edge(resultPromise, KnownCellUse),
+                                                Edge(inputPromiseNode->child1().node()),
+                                                handlerArg);
+                                        } else {
+                                            m_insertionSet.insertNode(indexInBlock, SpecNone, PerformPromiseThenOneHandler, node->origin,
+                                                OpInfo(static_cast<uint32_t>(*kindOpt)),
+                                                Edge(inputPromiseNode, KnownCellUse),
+                                                Edge(handlerEdge.node(), KnownCellUse),
+                                                Edge(resultPromise, KnownCellUse));
+                                            sawPerformPromiseThenOneHandler = true;
+                                        }
                                     } else {
                                         unsigned firstChild = m_graph.m_varArgChildren.size();
                                         m_graph.m_varArgChildren.append(Edge(node->child1().node(), KnownCellUse));
@@ -2300,15 +2311,39 @@ private:
                     Edge resultPromise = m_graph.varArgChild(node, 3);
                     Edge handlerEdge = (*kindOpt == JSPromise::InlineReactionKind::FulfillHandler) ? onFulfilled : onRejected;
 
-                    m_insertionSet.insertNode(indexInBlock, SpecNone, PerformPromiseThenOneHandler, node->origin,
-                        OpInfo(static_cast<uint32_t>(*kindOpt)),
-                        Edge(inputPromise.node(), KnownCellUse),
-                        Edge(handlerEdge.node(), KnownCellUse),
-                        Edge(resultPromise.node(), KnownCellUse));
+                    if (inputPromise.node()->op() == NewResolvedPromise && inputPromise.node()->isResolvedValueKnownNonThenable()) {
+                        Edge handlerArg = (*kindOpt == JSPromise::InlineReactionKind::FulfillHandler) ? Edge(handlerEdge.node(), KnownCellUse) : Edge();
+                        m_insertionSet.insertNode(indexInBlock, SpecNone, QueueFulfilledPromiseReaction, node->origin,
+                            OpInfo(static_cast<uint32_t>(*kindOpt)),
+                            Edge(resultPromise.node(), KnownCellUse),
+                            Edge(inputPromise.node()->child1().node()),
+                            handlerArg);
+                    } else {
+                        m_insertionSet.insertNode(indexInBlock, SpecNone, PerformPromiseThenOneHandler, node->origin,
+                            OpInfo(static_cast<uint32_t>(*kindOpt)),
+                            Edge(inputPromise.node(), KnownCellUse),
+                            Edge(handlerEdge.node(), KnownCellUse),
+                            Edge(resultPromise.node(), KnownCellUse));
+                        sawPerformPromiseThenOneHandler = true;
+                    }
                     m_insertionSet.insertNode(indexInBlock, SpecNone, ExitOK, node->origin);
                     node->remove(m_graph);
                     changed = true;
                 }
+                break;
+            }
+
+            case PerformPromiseThenOneHandler: {
+                Node* inputPromise = node->child1().node();
+                if (inputPromise->op() == NewResolvedPromise && inputPromise->isResolvedValueKnownNonThenable()) {
+                    auto kind = node->performPromiseThenInlineReactionKind();
+                    Edge handlerArg = (kind == JSPromise::InlineReactionKind::FulfillHandler) ? node->child2() : Edge();
+                    Edge resultPromise = node->child3();
+                    node->setOpAndDefaultFlags(QueueFulfilledPromiseReaction);
+                    node->children = AdjacencyList(AdjacencyList::Fixed, resultPromise, Edge(inputPromise->child1().node()), handlerArg);
+                    changed = true;
+                } else if (!node->performPromiseThenIsKnownPendingWithoutReaction())
+                    sawPerformPromiseThenOneHandler = true;
                 break;
             }
 
@@ -2405,7 +2440,115 @@ private:
             m_state.endBasicBlock();
         m_state.reset();
         m_insertionSet.execute(block);
-        
+
+        if (sawPerformPromiseThenOneHandler)
+            changed |= markFreshPendingPromiseThens(block);
+
+        return changed;
+    }
+
+    bool markFreshPendingPromiseThens(BasicBlock* block)
+    {
+        bool changed = false;
+        Vector<Node*, 8> freshPendingPromises;
+        auto removeFresh = [&](Node* candidate) {
+            freshPendingPromises.removeFirst(candidate);
+        };
+        for (Node* node : *block) {
+            switch (node->op()) {
+            case NewPromise:
+                freshPendingPromises.append(node);
+                break;
+
+            case PerformPromiseThenOneHandler: {
+                Node* inputPromise = node->child1().node();
+                if (freshPendingPromises.contains(inputPromise)) {
+                    if (!node->performPromiseThenIsKnownPendingWithoutReaction()) {
+                        node->setPerformPromiseThenKnownPendingWithoutReaction();
+                        changed = true;
+                    }
+                    removeFresh(inputPromise);
+                    removeFresh(node->child2().node());
+                } else
+                    freshPendingPromises.clear();
+                break;
+            }
+
+            case QueueFulfilledPromiseReaction:
+                if (!freshPendingPromises.isEmpty()) {
+                    removeFresh(node->child2().node());
+                    if (node->child3())
+                        removeFresh(node->child3().node());
+                }
+                break;
+
+            case MovHint:
+            case ZombieHint:
+            case PutHint:
+            case KillStack:
+            case ExitOK:
+            case InvalidationPoint:
+            case Phantom:
+            case Check:
+            case CheckStructure:
+            case CheckNotEmpty:
+            case AssertNotEmpty:
+            case FilterGetByStatus:
+            case FilterCallLinkStatus:
+            case FilterPutByStatus:
+            case JSConstant:
+            case FencedStoreBarrier:
+            case StoreBarrier:
+            case SetLocal:
+            case GetLocal:
+            case Flush:
+            case PhantomLocal:
+            case PhantomNewPromise:
+            case PhantomNewObject:
+            case PhantomNewFunction:
+            case PhantomCreateActivation:
+            case CountExecution:
+            case CheckTierUpInLoop:
+            case CheckTierUpAndOSREnter:
+            case CheckTierUpAtReturn:
+                break;
+
+            case NewResolvedPromise:
+                if (!node->isResolvedValueKnownNonThenable()) {
+                    freshPendingPromises.clear();
+                    break;
+                }
+                [[fallthrough]];
+            case GetScope:
+            case GetClosureVar:
+            case PutClosureVar:
+            case GetByOffset:
+            case PutByOffset:
+            case NewObject:
+            case MaterializeNewObject:
+            case NewFunction:
+            case NewGeneratorFunction:
+            case NewAsyncFunction:
+            case NewAsyncGeneratorFunction:
+            case CreateActivation:
+            case MaterializeCreateActivation:
+            case PutStructure:
+            case AllocatePropertyStorage:
+            case NukeStructureAndSetButterfly:
+            case GetButterfly:
+            case Identity:
+                if (!freshPendingPromises.isEmpty()) {
+                    m_graph.doToChildren(node, [&](Edge edge) {
+                        removeFresh(edge.node());
+                    });
+                }
+                break;
+
+            default:
+                freshPendingPromises.clear();
+                break;
+            }
+        }
         return changed;
     }
     

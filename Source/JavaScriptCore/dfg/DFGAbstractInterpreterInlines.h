@@ -5990,8 +5990,13 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
     }
 
     case PerformPromiseThen:
-    case PerformPromiseThenOneHandler:
+    case QueueFulfilledPromiseReaction:
         clobberWorld();
+        break;
+
+    case PerformPromiseThenOneHandler:
+        if (!node->performPromiseThenIsKnownPendingWithoutReaction())
+            clobberWorld();
         break;
 
     case Unreachable:

@@ -689,6 +689,7 @@ namespace JSC::DFG {
     macro(PromiseThen, NodeMustGenerate | NodeResultJS) \
     macro(PerformPromiseThen, NodeMustGenerate | NodeHasVarArgs) \
     macro(PerformPromiseThenOneHandler, NodeMustGenerate) \
+    macro(QueueFulfilledPromiseReaction, NodeMustGenerate) \
 
 
 // This enum generates a monotonically increasing id for all Node types,

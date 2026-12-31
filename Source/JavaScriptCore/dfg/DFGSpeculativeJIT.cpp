@@ -19257,10 +19257,22 @@ void SpeculativeJIT::compilePerformPromiseThenOneHandler(Node* node)
     GPRReg handlerGPR = handler.gpr();
     GPRReg resultPromiseGPR = resultPromise.gpr();
 
+    constexpr unsigned pointerBits = CompactPointerTuple<JSCell*, uint16_t>::maxNumberOfBitsInPointer;
+    uint64_t orBits = static_cast<uint64_t>(JSPromise::isHandledFlag | (static_cast<uint16_t>(kind) << JSPromise::inlineReactionKindShift)) << pointerBits;
+
+    if (node->performPromiseThenIsKnownPendingWithoutReaction()) {
+        GPRTemporary packed(this);
+        GPRReg packedGPR = packed.gpr();
+        or64(TrustedImm64(orBits), resultPromiseGPR, packedGPR);
+        store64(handlerGPR, Address(inputPromiseGPR, JSPromise::offsetOfSlot()));
+        store64(packedGPR, Address(inputPromiseGPR, JSPromise::offsetOfPacked()));
+        noResult(node);
+        return;
+    }
+
     GPRTemporary packed(this);
     GPRReg packedGPR = packed.gpr();
 
-    constexpr unsigned pointerBits = CompactPointerTuple<JSCell*, uint16_t>::maxNumberOfBitsInPointer;
     constexpr uint64_t pointerMask = (1ULL << pointerBits) - 1;
     constexpr uint64_t flagMask = static_cast<uint64_t>(JSPromise::stateMask | JSPromise::inlineReactionKindMask) << pointerBits;
     constexpr uint64_t mask = pointerMask | flagMask;
@@ -19268,7 +19280,6 @@ void SpeculativeJIT::compilePerformPromiseThenOneHandler(Node* node)
     load64(Address(inputPromiseGPR, JSPromise::offsetOfPacked()), packedGPR);
     Jump slowPath = branchTest64(NonZero, packedGPR, TrustedImm64(mask));
 
-    uint64_t orBits = static_cast<uint64_t>(JSPromise::isHandledFlag | (static_cast<uint16_t>(kind) << JSPromise::inlineReactionKindShift)) << pointerBits;
     or64(TrustedImm64(orBits), packedGPR);
     or64(resultPromiseGPR, packedGPR);
 
@@ -19276,6 +19287,27 @@ void SpeculativeJIT::compilePerformPromiseThenOneHandler(Node* node)
     store64(packedGPR, Address(inputPromiseGPR, JSPromise::offsetOfPacked()));
 
     addSlowPathGenerator(slowPathCall(slowPath, this, operationPerformPromiseThenOneHandler, NeedToSpill, ExceptionCheckRequirement::CheckNotNeeded, NoResult, LinkableConstant::globalObject(*this, node), inputPromiseGPR, handlerGPR, resultPromiseGPR, TrustedImm32(static_cast<int32_t>(kind))));
+    noResult(node);
+}
+
+void SpeculativeJIT::compileQueueFulfilledPromiseReaction(Node* node)
+{
+    auto kind = node->performPromiseThenInlineReactionKind();
+    SpeculateCellOperand resultPromise(this, node->child1());
+    JSValueOperand settledValue(this, node->child2());
+
+    GPRReg resultPromiseGPR = resultPromise.gpr();
+    GPRReg settledValueGPR = settledValue.gpr();
+
+    if (kind == JSPromise::InlineReactionKind::FulfillHandler) {
+        SpeculateCellOperand handler(this, node->child3());
+        GPRReg handlerGPR = handler.gpr();
+        flushRegisters();
+        callOperationWithoutExceptionCheck(operationQueueFulfilledPromiseReaction, LinkableConstant::globalObject(*this, node), resultPromiseGPR, handlerGPR, settledValueGPR, TrustedImm32(static_cast<int32_t>(kind)));
+    } else {
+        flushRegisters();
+        callOperationWithoutExceptionCheck(operationQueueFulfilledPromiseReaction, LinkableConstant::globalObject(*this, node), resultPromiseGPR, TrustedImm64(JSValue::encode(jsUndefined())), settledValueGPR, TrustedImm32(static_cast<int32_t>(kind)));
+    }
     noResult(node);
 }
 

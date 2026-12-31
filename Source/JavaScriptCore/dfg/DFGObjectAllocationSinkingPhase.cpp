@@ -147,7 +147,7 @@ public:
     // once it is escaped if it still has pointers to it in order to
     // replace any use of those pointers by the corresponding
     // materialization
-    enum class Kind { Escaped, Array, ArrayButterfly, Object, Activation, Function, GeneratorFunction, AsyncFunction, AsyncGeneratorFunction, InternalFieldObject, RegExpObject, Promise };
+    enum class Kind { Escaped, Array, ArrayButterfly, Object, Activation, Function, GeneratorFunction, AsyncFunction, AsyncGeneratorFunction, InternalFieldObject, RegExpObject, Promise, ResolvedPromise };
 
     using Fields = HashMap<PromotedLocationDescriptor, Node*>;
 
@@ -333,7 +333,7 @@ public:
 
     NODELETE bool isPromiseAllocation() const
     {
-        return m_kind == Kind::Promise;
+        return m_kind == Kind::Promise || m_kind == Kind::ResolvedPromise;
     }
 
     NODELETE friend bool operator==(const Allocation&, const Allocation&) = default;
@@ -860,6 +860,10 @@ private:
                 case NewPromise:
                 case CreateActivation:
                     return true;
+                case NewResolvedPromise:
+                    if (node->isResolvedValueKnownNonThenable())
+                        return true;
+                    break;
                 case NewButterflyWithSize:
                 case NewArrayWithButterfly:
                     if (Options::useArrayAllocationSinking())
@@ -1247,6 +1251,18 @@ private:
             ASSERT(node->structure()->classInfoForCells() == JSPromise::info());
             target = &m_heap.newAllocation(node, Allocation::Kind::Promise);
             writes.add(StructurePLoc, LazyNode(m_graph.freeze(node->structure().get())));
+            break;
+        }
+
+        case NewResolvedPromise: {
+            if (!node->isResolvedValueKnownNonThenable()) {
+                m_heap.escape(node->child1().node());
+                break;
+            }
+            JSGlobalObject* globalObject = m_graph.globalObjectFor(node->origin.semantic);
+            target = &m_heap.newAllocation(node, Allocation::Kind::ResolvedPromise);
+            writes.add(StructurePLoc, LazyNode(m_graph.freeze(globalObject->promiseStructure())));
+            writes.add(PromiseFulfilledValuePLoc, LazyNode(node->child1().node()));
             break;
         }
 
@@ -2045,6 +2061,16 @@ escapeChildren:
                 OpInfo(allocation.identifier()->structure()));
         }
 
+        case Allocation::Kind::ResolvedPromise: {
+            Node* node = m_graph.addNode(
+                allocation.identifier()->prediction(), NewResolvedPromise,
+                where->origin.withSemantic(allocation.identifier()->origin.semantic),
+                OpInfo(static_cast<uint32_t>(true)),
+                Edge(m_bottom));
+            node->clearFlags(NodeMustGenerate);
+            return node;
+        }
+
         case Allocation::Kind::Activation: {
             ObjectMaterializationData* data = m_graph.m_objectMaterializationData.add();
             FrozenValue* symbolTable = allocation.identifier()->cellOperand();
@@ -2471,6 +2497,7 @@ escapeChildren:
                         break;
 
                     case NewPromise:
+                    case NewResolvedPromise:
                         node->convertToPhantomNewPromise();
                         break;
 
@@ -2826,6 +2853,19 @@ escapeChildren:
         case NewPromise: {
             ASSERT(m_locationsForAllocation.get(escapee).size() == 1);
             ASSERT(m_locationsForAllocation.get(escapee)[0] == PromotedHeapLocation(StructurePLoc, allocation.identifier()));
+            break;
+        }
+
+        case NewResolvedPromise: {
+            Vector<PromotedHeapLocation> locations = m_locationsForAllocation.get(escapee);
+            ASSERT(locations.size() == 2);
+
+            PromotedHeapLocation structure(StructurePLoc, allocation.identifier());
+            ASSERT_UNUSED(structure, locations.contains(structure));
+
+            PromotedHeapLocation fulfilledValue(PromiseFulfilledValuePLoc, allocation.identifier());
+            ASSERT(locations.contains(fulfilledValue));
+            node->child1() = Edge(resolve(block, fulfilledValue));
             break;
         }
 

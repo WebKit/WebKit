@@ -135,6 +135,9 @@ public:
     uint8_t payload() const { return static_cast<uint8_t>(m_dispatcher.type() >> 8); }
     std::span<const JSValue, maxArguments> arguments() const { return std::span<const JSValue, maxArguments> { m_arguments, maxArguments }; }
 
+    static constexpr ptrdiff_t offsetOfDispatcher() { return OBJECT_OFFSETOF(QueuedTask, m_dispatcher); }
+    static constexpr ptrdiff_t offsetOfArguments() { return OBJECT_OFFSETOF(QueuedTask, m_arguments); }
+
 private:
     bool isJSMicrotaskDispatcher() const
     {
@@ -215,6 +218,8 @@ public:
 
     DECLARE_VISIT_AGGREGATE;
 
+    static constexpr ptrdiff_t offsetOfQueue() { return OBJECT_OFFSETOF(MarkedMicrotaskDeque, m_queue); }
+
 private:
     Deque<QueuedTask> m_queue;
     size_t m_markedBefore { 0 };
@@ -275,6 +280,9 @@ public:
     void setIsScheduledToRun(bool value) { m_isScheduledToRun = value; }
 
     bool isPerformingMicrotaskCheckpoint() const { return m_isPerformingMicrotaskCheckpoint; }
+
+    static constexpr ptrdiff_t offsetOfIsScheduledToRun() { return OBJECT_OFFSETOF(MicrotaskQueue, m_isScheduledToRun); }
+    static constexpr ptrdiff_t offsetOfQueue() { return OBJECT_OFFSETOF(MicrotaskQueue, m_queue); }
 
 protected:
     JS_EXPORT_PRIVATE MicrotaskQueue(VM&);

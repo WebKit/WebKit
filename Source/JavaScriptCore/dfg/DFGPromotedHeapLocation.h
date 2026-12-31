@@ -73,6 +73,7 @@ enum PromotedLocationKind {
     NewArrayBufferPLoc,
     RegExpObjectRegExpPLoc,
     RegExpObjectLastIndexPLoc,
+    PromiseFulfilledValuePLoc,
 };
 
 class PromotedLocationDescriptor {

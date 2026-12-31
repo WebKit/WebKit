@@ -3858,6 +3858,7 @@ private:
         case PromiseThen:
         case PerformPromiseThen:
         case PerformPromiseThenOneHandler:
+        case QueueFulfilledPromiseReaction:
             break;
 #else // not ASSERT_ENABLED
         default:

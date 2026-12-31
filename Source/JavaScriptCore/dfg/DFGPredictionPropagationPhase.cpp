@@ -1860,6 +1860,7 @@ private:
         case PromiseThen:
         case PerformPromiseThen:
         case PerformPromiseThenOneHandler:
+        case QueueFulfilledPromiseReaction:
             break;
             
         // This gets ignored because it only pretends to produce a value.

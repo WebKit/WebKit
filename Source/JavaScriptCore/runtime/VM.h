@@ -936,6 +936,11 @@ public:
     std::unique_ptr<Profiler::Database> m_perBytecodeProfiler;
     RefPtr<TypedArrayController> m_typedArrayController;
     CrossTaskToken* crossTaskToken() const { return m_crossTaskToken.get(); }
+    static constexpr ptrdiff_t offsetOfCrossTaskToken()
+    {
+        static_assert(sizeof(RefPtr<CrossTaskToken>) == sizeof(CrossTaskToken*));
+        return OBJECT_OFFSETOF(VM, m_crossTaskToken);
+    }
     JS_EXPORT_PRIVATE void setCrossTaskToken(RefPtr<CrossTaskToken>&&);
     std::unique_ptr<RegExpCache> m_regExpCache;
     BumpPointerAllocator m_regExpAllocator;

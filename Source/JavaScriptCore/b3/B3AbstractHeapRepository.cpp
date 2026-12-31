@@ -59,6 +59,7 @@
 #include "JSWebAssemblyStruct.h"
 #include "JSWrapperObject.h"
 #include "KeyAtomStringCache.h"
+#include "MicrotaskQueue.h"
 #include "NumericStrings.h"
 #include "ProxyObject.h"
 #include "RegExpObject.h"

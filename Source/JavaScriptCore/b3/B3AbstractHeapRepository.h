@@ -175,6 +175,18 @@ namespace JSC::B3 {
     macro(JSSet_storage, (JSSet::offsetOfStorage()), Mutability::Mutable) \
     macro(JSPromise_packed, JSPromise::offsetOfPacked(), Mutability::Mutable) \
     macro(JSPromise_slot, JSPromise::offsetOfSlot(), Mutability::Mutable) \
+    macro(JSGlobalObject_canFastQueueMicrotask, JSGlobalObject::offsetOfCanFastQueueMicrotask(), Mutability::Mutable) \
+    macro(JSGlobalObject_microtaskQueue, JSGlobalObject::offsetOfMicrotaskQueue(), Mutability::Mutable) \
+    macro(VM_crossTaskToken, VM::offsetOfCrossTaskToken(), Mutability::Mutable) \
+    macro(MicrotaskQueue_isScheduledToRun, MicrotaskQueue::offsetOfIsScheduledToRun(), Mutability::Mutable) \
+    macro(MicrotaskQueue_queue_start, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfQueue() + Deque<QueuedTask>::offsetOfStart(), Mutability::Mutable) \
+    macro(MicrotaskQueue_queue_end, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfQueue() + Deque<QueuedTask>::offsetOfEnd(), Mutability::Mutable) \
+    macro(MicrotaskQueue_queue_capacityMask, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfQueue() + Deque<QueuedTask>::offsetOfCapacityMask(), Mutability::Mutable) \
+    macro(MicrotaskQueue_queue_buffer, MicrotaskQueue::offsetOfQueue() + MarkedMicrotaskDeque::offsetOfQueue() + Deque<QueuedTask>::offsetOfBuffer(), Mutability::Mutable) \
+    macro(QueuedTask_dispatcher, QueuedTask::offsetOfDispatcher(), Mutability::Mutable) \
+    macro(QueuedTask_argument0, QueuedTask::offsetOfArguments(), Mutability::Mutable) \
+    macro(QueuedTask_argument1, QueuedTask::offsetOfArguments() + sizeof(JSValue), Mutability::Mutable) \
+    macro(QueuedTask_argument2, QueuedTask::offsetOfArguments() + 2 * sizeof(JSValue), Mutability::Mutable) \
     macro(VM_heap_barrierThreshold, VM::offsetOfHeapBarrierThreshold(), Mutability::Mutable) \
     macro(VM_heap_mutatorShouldBeFenced, VM::offsetOfHeapMutatorShouldBeFenced(), Mutability::Mutable) \
     macro(VM_exception, VM::exceptionOffset(), Mutability::Mutable) \

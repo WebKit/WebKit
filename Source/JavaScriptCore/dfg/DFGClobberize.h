@@ -2782,7 +2782,15 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
     case PromiseReject:
     case PromiseThen:
     case PerformPromiseThen:
+    case QueueFulfilledPromiseReaction:
+        clobberTop();
+        return;
+
     case PerformPromiseThenOneHandler:
+        if (node->performPromiseThenIsKnownPendingWithoutReaction()) {
+            write(MiscFields);
+            return;
+        }
         clobberTop();
         return;
 
