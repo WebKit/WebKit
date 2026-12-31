@@ -54,7 +54,7 @@ JSC_DEFINE_HOST_FUNCTION(customGetterFunctionCall, (JSGlobalObject* globalObject
 
 JSCustomGetterFunction::JSCustomGetterFunction(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure, const PropertyName& propertyName, CustomFunctionPointer getter, std::optional<DOMAttributeAnnotation> domAttribute)
     : Base(vm, executable, globalObject, structure)
-    , m_propertyName(Identifier::fromUid(vm, propertyName.uid()))
+    , m_propertyName(Identifier::fromUid(propertyName.uid()))
     , m_getter(getter)
     , m_domAttribute(domAttribute)
 {

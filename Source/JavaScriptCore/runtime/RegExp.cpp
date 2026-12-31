@@ -266,7 +266,7 @@ Structure* RegExp::ensureGroupsStructure(VM& vm, JSGlobalObject* globalObject)
     for (auto& name : m_rareData->m_captureGroupNames) {
         if (isEmpty(name))
             continue;
-        structure = Structure::addPropertyTransition(vm, structure, Identifier::fromString(vm, name), 0, offset);
+        structure = Structure::addPropertyTransition(vm, structure, Identifier::fromString(name), 0, offset);
         // Callers store via putDirectOffset assuming sequential inline offsets.
         if (offset != expectedOffset || structure->isDictionary())
             return nullptr;

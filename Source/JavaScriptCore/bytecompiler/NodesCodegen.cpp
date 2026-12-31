@@ -175,7 +175,7 @@ RefPtr<RegisterID> RegExpNode::emitBytecode(BytecodeGenerator& generator, Regist
         return generator.emitNewRegExp(generator.finalDestination(dst), regExp);
     }
 
-    auto* message = generator.parserArena().identifierArena().makeIdentifier(generator.vm(), regExp->errorMessage().span8());
+    auto* message = generator.parserArena().identifierArena().makeIdentifier(regExp->errorMessage().span8());
     generator.emitThrowStaticError(ErrorTypeWithExtension::SyntaxError, message);
     return generator.emitLoad(generator.finalDestination(dst), jsUndefined());
 }
@@ -723,7 +723,7 @@ RefPtr<RegisterID> PropertyListNode::emitBytecode(BytecodeGenerator& generator, 
 
 RegisterID* PropertyListNode::emitBytecode(BytecodeGenerator& generator, RegisterID* dstOrConstructor, RegisterID* prototype, Vector<UnlinkedFunctionExecutable::ClassElementDefinition>* instanceElementDefinitions, Vector<UnlinkedFunctionExecutable::ClassElementDefinition>* staticElementDefinitions)
 {
-    auto makeClassElementDefinition = [&generator](const PropertyListNode* p) {
+    auto makeClassElementDefinition = [](const PropertyListNode* p) {
         using Kind = UnlinkedFunctionExecutable::ClassElementDefinition::Kind;
 
         std::optional<JSTextPosition> initializerPosition;
@@ -738,7 +738,7 @@ RegisterID* PropertyListNode::emitBytecode(BytecodeGenerator& generator, Registe
         else if (p->m_node->isPrivate())
             kind = Kind::FieldWithPrivatePropertyKey;
 
-        return UnlinkedFunctionExecutable::ClassElementDefinition { Identifier::fromUid(generator.vm(), p->m_node->name()), p->position(), initializerPosition, kind };
+        return UnlinkedFunctionExecutable::ClassElementDefinition { Identifier::fromUid(p->m_node->name()), p->position(), initializerPosition, kind };
     };
 
     using GetterSetterPair = std::pair<PropertyNode*, PropertyNode*>;
@@ -1569,7 +1569,7 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_getByIdDirectPrivate(BytecodeG
     SymbolImpl* symbol = generator.vm().lookUpPrivateName(protect(static_cast<StringNode*>(node->m_expr)->value()).get());
     ASSERT(symbol);
     ASSERT(!node->m_next);
-    return generator.emitDirectGetById(generator.finalDestination(dst), base.get(), generator.parserArena().identifierArena().makeIdentifier(generator.vm(), symbol));
+    return generator.emitDirectGetById(generator.finalDestination(dst), base.get(), generator.parserArena().identifierArena().makeIdentifier(symbol));
 }
 
 RegisterID* BytecodeIntrinsicNode::emit_intrinsic_getByValWithThis(BytecodeGenerator& generator, RegisterID* dst)
@@ -1858,7 +1858,7 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_putByIdDirectPrivate(BytecodeG
 
     ASSERT(!node->m_next);
 
-    return generator.move(dst, generator.emitDirectPutById(base.get(), generator.parserArena().identifierArena().makeIdentifier(generator.vm(), symbol), value.get()));
+    return generator.move(dst, generator.emitDirectPutById(base.get(), generator.parserArena().identifierArena().makeIdentifier(symbol), value.get()));
 }
 
 RegisterID* BytecodeIntrinsicNode::emit_intrinsic_putByValDirect(BytecodeGenerator& generator, RegisterID* dst)
@@ -2196,7 +2196,7 @@ RegisterID* BytecodeIntrinsicNode::emit_intrinsic_ifAbruptCloseIterator(Bytecode
         ASSERT(type() == Type::Constant); \
         if (dst == generator.ignoredResult()) \
             return nullptr; \
-        return generator.emitLoad(dst, generator.vm().bytecodeIntrinsicRegistry().name##Value(generator)); \
+        return generator.emitLoad(dst, BytecodeIntrinsicRegistry::singleton().name##Value(generator)); \
     }
     JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_EACH_NAME(JSC_DECLARE_BYTECODE_INTRINSIC_CONSTANT_GENERATORS)
 #undef JSC_DECLARE_BYTECODE_INTRINSIC_CONSTANT_GENERATORS

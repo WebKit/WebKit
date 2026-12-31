@@ -700,13 +700,14 @@ static const String& getNeverDestroyedStringAtStackDepth(int i)
     return neverDestroyedString();
 };
 
-enum class StaticStringImplTestSet {
-    StaticallyAllocatedImpl,
-    DynamicallyAllocatedImpl
-};
-
-static void doStaticStringImplTests(StaticStringImplTestSet testSet, String& hello, String& world, String& longer, String& hello2)
+TEST(WTF, StaticStringImpl)
 {
+    // Construct using MAKE_STATIC_STRING_IMPL.
+    String hello(MAKE_STATIC_STRING_IMPL("hello"));
+    String world(MAKE_STATIC_STRING_IMPL("world"));
+    String longer(MAKE_STATIC_STRING_IMPL("longer"));
+    String hello2(MAKE_STATIC_STRING_IMPL("hello"));
+
     ASSERT_EQ(strlen("hello"), hello.length());
     ASSERT_EQ(strlen("world"), world.length());
     ASSERT_EQ(strlen("longer"), longer.length());
@@ -720,48 +721,24 @@ static void doStaticStringImplTests(StaticStringImplTestSet testSet, String& hel
     // Each StaticStringImpl* returned by MAKE_STATIC_STRING_IMPL should be unique.
     ASSERT_NE(hello.impl(), hello2.impl());
 
-    if (testSet == StaticStringImplTestSet::StaticallyAllocatedImpl) {
-        // Test that MAKE_STATIC_STRING_IMPL isn't allocating a StaticStringImpl on the stack.
-        const String& str1 = getNeverDestroyedStringAtStackDepth(10);
-        ASSERT_EQ(strlen("NeverDestroyedString"), str1.length());
-        ASSERT_TRUE(equal(str1, "NeverDestroyedString"_s));
+    // Test that MAKE_STATIC_STRING_IMPL isn't allocating a StaticStringImpl on the stack.
+    const String& str1 = getNeverDestroyedStringAtStackDepth(10);
+    ASSERT_EQ(strlen("NeverDestroyedString"), str1.length());
+    ASSERT_TRUE(equal(str1, "NeverDestroyedString"_s));
 
-        const String& str2 = getNeverDestroyedStringAtStackDepth(20);
-        ASSERT_EQ(strlen("NeverDestroyedString"), str2.length());
-        ASSERT_TRUE(equal(str2, "NeverDestroyedString"_s));
+    const String& str2 = getNeverDestroyedStringAtStackDepth(20);
+    ASSERT_EQ(strlen("NeverDestroyedString"), str2.length());
+    ASSERT_TRUE(equal(str2, "NeverDestroyedString"_s));
 
-        ASSERT_TRUE(equal(str1, str2));
-        ASSERT_EQ(&str1, &str2);
-        ASSERT_EQ(str1.impl(), str2.impl());
-    }
+    ASSERT_TRUE(equal(str1, str2));
+    ASSERT_EQ(&str1, &str2);
+    ASSERT_EQ(str1.impl(), str2.impl());
 
     // Test that the StaticStringImpl's hash has already been set.
     // We're relying on an ASSERT in setHash() to detect that the hash hasn't
     // already been set. If the hash has already been set, the hash() method
     // will not call setHash().
     ASSERT_EQ(hello.hash(), 14060208U);
-}
-
-TEST(WTF, StaticStringImpl)
-{
-    // Construct using MAKE_STATIC_STRING_IMPL.
-    String hello(MAKE_STATIC_STRING_IMPL("hello"));
-    String world(MAKE_STATIC_STRING_IMPL("world"));
-    String longer(MAKE_STATIC_STRING_IMPL("longer"));
-    String hello2(MAKE_STATIC_STRING_IMPL("hello"));
-
-    doStaticStringImplTests(StaticStringImplTestSet::StaticallyAllocatedImpl, hello, world, longer, hello2);
-}
-
-TEST(WTF, DynamicStaticStringImpl)
-{
-    // Construct using MAKE_STATIC_STRING_IMPL.
-    String hello = StringImpl::createStaticStringImpl("hello"_span);
-    String world = StringImpl::createStaticStringImpl("world"_span);
-    String longer = StringImpl::createStaticStringImpl("longer"_span);
-    String hello2 = StringImpl::createStaticStringImpl("hello"_span);
-
-    doStaticStringImplTests(StaticStringImplTestSet::DynamicallyAllocatedImpl, hello, world, longer, hello2);
 }
 
 static SymbolImpl::StaticSymbolImpl staticSymbol {"Cocoa"};
@@ -1029,7 +1006,7 @@ TEST(WTF, StringImplStateSnapshot)
     EXPECT_EQ(afterState.rawHash(), computedHash);
     EXPECT_TRUE(afterState.didReportCost());
 
-    auto staticString = StringImpl::createStaticStringImpl("StaticStringStateTest"_span);
+    Ref<StringImpl> staticString = static_cast<StringImpl&>(*MAKE_STATIC_STRING_IMPL("StaticStringStateTest"));
     auto staticState = staticString->state<MemoryOrder::Relaxed>();
     EXPECT_TRUE(staticState.isStatic());
     EXPECT_TRUE(staticState.hasHash());
@@ -1044,7 +1021,7 @@ TEST(WTF, StringImplConcurrentStateUpdates)
 
     for (unsigned iteration = 0; iteration < iterationCount; ++iteration) {
         auto string = StringImpl::create("ConcurrentStateUpdateString"_s);
-        unsigned expectedHash = string->concurrentHash();
+        unsigned expectedHash = StringHasher::computeHashAndMaskTop8Bits(string->span8());
         std::latch start { threadCount + 1 };
         Atomic<size_t> totalCost { 0 };
         Atomic<unsigned> hashMismatch { 0 };

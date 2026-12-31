@@ -92,7 +92,7 @@ void WorkerChannel::closeWorkerIfItCannotReceive(JSGlobalObject* globalObject)
     VM& vm = globalObject->vm();
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
-    JSValue handler = globalObject->get(globalObject, Identifier::fromString(vm, "onmessage"_s));
+    JSValue handler = globalObject->get(globalObject, Identifier::fromString("onmessage"_s));
     if (scope.exception()) [[unlikely]] {
         scope.clearExceptionExceptTermination();
         return;
@@ -148,7 +148,7 @@ void WorkerChannel::deliverNext(Side to)
     vm->finalizeSynchronousJSExecution();
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(*vm);
     [&] {
-        JSValue handler = target->get(globalObject, Identifier::fromString(*vm, "onmessage"_s));
+        JSValue handler = target->get(globalObject, Identifier::fromString("onmessage"_s));
         RETURN_IF_EXCEPTION(scope, void());
         auto callData = JSC::getCallData(handler);
         if (callData.type == CallData::Type::None)
@@ -163,7 +163,7 @@ void WorkerChannel::deliverNext(Side to)
         }
 
         JSObject* event = constructEmptyObject(globalObject);
-        event->putDirect(*vm, Identifier::fromString(*vm, "data"_s), result.value);
+        event->putDirect(*vm, Identifier::fromString("data"_s), result.value);
         MarkedArgumentBuffer arguments;
         arguments.append(event);
         ASSERT(!arguments.hasOverflowed());

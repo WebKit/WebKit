@@ -62,8 +62,6 @@ void SmallStrings::initializeCommonStrings(VM& vm)
 #define JSC_OTHER_SMALL_STRINGS_INITIALIZE(name, atomName) initialize(&vm, m_##name, *Identifiers::atomName##Atom().impl());
     JSC_OTHER_SMALL_STRINGS_EACH_NAME(JSC_OTHER_SMALL_STRINGS_INITIALIZE)
 #undef JSC_OTHER_SMALL_STRINGS_INITIALIZE
-
-    setIsInitialized(true);
 }
 
 template<typename Visitor>
@@ -102,16 +100,6 @@ template void SmallStrings::visitStrongReferences(AbstractSlotVisitor&);
 template void SmallStrings::visitStrongReferences(SlotVisitor&);
 
 SmallStrings::~SmallStrings() = default;
-
-Ref<AtomStringImpl> SmallStrings::singleCharacterStringRep(unsigned char character)
-{
-    return *WTF::StaticAtomStrings::singleCharacterAtom(character).get();
-}
-
-AtomStringImpl* SmallStrings::existingSingleCharacterStringRep(unsigned char character)
-{
-    return WTF::StaticAtomStrings::singleCharacterAtom(character).get();
-}
 
 void SmallStrings::initialize(VM* vm, JSString*& string, StringImpl& value)
 {

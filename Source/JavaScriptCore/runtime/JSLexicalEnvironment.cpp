@@ -87,7 +87,7 @@ void JSLexicalEnvironment::analyzeHeap(JSCell* cell, HeapAnalyzer& analyzer)
     }
 }
 
-void JSLexicalEnvironment::getOwnSpecialPropertyNames(JSObject* object, JSGlobalObject* globalObject, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
+void JSLexicalEnvironment::getOwnSpecialPropertyNames(JSObject* object, JSGlobalObject*, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
 {
     JSLexicalEnvironment* thisObject = uncheckedDowncast<JSLexicalEnvironment>(object);
     SymbolTable* symbolTable = thisObject->symbolTable();
@@ -95,7 +95,6 @@ void JSLexicalEnvironment::getOwnSpecialPropertyNames(JSObject* object, JSGlobal
     {
         ConcurrentJSLocker locker(symbolTable->m_lock);
         SymbolTable::Map::iterator end = symbolTable->end(locker);
-        VM& vm = globalObject->vm();
         for (SymbolTable::Map::iterator it = symbolTable->begin(locker); it != end; ++it) {
             if (mode == DontEnumPropertiesMode::Exclude && it->value.isDontEnum())
                 continue;
@@ -105,7 +104,7 @@ void JSLexicalEnvironment::getOwnSpecialPropertyNames(JSObject* object, JSGlobal
                 continue;
             if (propertyNames.privateSymbolMode() == PrivateSymbolMode::Exclude && symbolTable->hasPrivateName(it->key))
                 continue;
-            propertyNames.add(Identifier::fromUid(vm, it->key.get()));
+            propertyNames.add(Identifier::fromUid(it->key.get()));
         }
     }
 }

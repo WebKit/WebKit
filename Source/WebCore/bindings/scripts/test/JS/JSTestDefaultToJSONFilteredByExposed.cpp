@@ -136,14 +136,14 @@ void JSTestDefaultToJSONFilteredByExposedPrototype::finishCreation(VM& vm)
     bool hasDisabledRuntimeProperties = false;
     if (!(realm())->inherits<JSDOMWindowBase>()) {
         hasDisabledRuntimeProperties = true;
-        auto propertyName = Identifier::fromString(vm, "filteredByExposedWindowAttribute"_s);
+        auto propertyName = Identifier::fromString("filteredByExposedWindowAttribute"_s);
         VM::DeletePropertyModeScope scope(vm, VM::DeletePropertyMode::IgnoreConfigurable);
         DeletePropertySlot slot;
         JSObject::deleteProperty(this, realm(), propertyName, slot);
     }
     if (!(realm())->inherits<JSWorkerGlobalScopeBase>()) {
         hasDisabledRuntimeProperties = true;
-        auto propertyName = Identifier::fromString(vm, "filteredByExposedWorkerAttribute"_s);
+        auto propertyName = Identifier::fromString("filteredByExposedWorkerAttribute"_s);
         VM::DeletePropertyModeScope scope(vm, VM::DeletePropertyMode::IgnoreConfigurable);
         DeletePropertySlot slot;
         JSObject::deleteProperty(this, realm(), propertyName, slot);
@@ -256,16 +256,16 @@ static inline EncodedJSValue jsTestDefaultToJSONFilteredByExposedPrototypeFuncti
     auto* result = WebCore::constructEmptyObject(lexicalGlobalObject);
     auto normalAttributeValue = toJS<IDLLong>(*lexicalGlobalObject, throwScope, impl.normalAttribute());
     RETURN_IF_EXCEPTION(throwScope, { });
-    result->putDirect(vm, Identifier::fromString(vm, "normalAttribute"_s), normalAttributeValue);
+    result->putDirect(vm, Identifier::fromString("normalAttribute"_s), normalAttributeValue);
     if ((castedThis->realm())->inherits<JSDOMWindowBase>()) {
         auto filteredByExposedWindowAttributeValue = toJS<IDLDouble>(*lexicalGlobalObject, throwScope, impl.filteredByExposedWindowAttribute());
         RETURN_IF_EXCEPTION(throwScope, { });
-        result->putDirect(vm, Identifier::fromString(vm, "filteredByExposedWindowAttribute"_s), filteredByExposedWindowAttributeValue);
+        result->putDirect(vm, Identifier::fromString("filteredByExposedWindowAttribute"_s), filteredByExposedWindowAttributeValue);
     }
     if ((castedThis->realm())->inherits<JSWorkerGlobalScopeBase>()) {
         auto filteredByExposedWorkerAttributeValue = toJS<IDLDOMString>(*lexicalGlobalObject, throwScope, impl.filteredByExposedWorkerAttribute());
         RETURN_IF_EXCEPTION(throwScope, { });
-        result->putDirect(vm, Identifier::fromString(vm, "filteredByExposedWorkerAttribute"_s), filteredByExposedWorkerAttributeValue);
+        result->putDirect(vm, Identifier::fromString("filteredByExposedWorkerAttribute"_s), filteredByExposedWorkerAttributeValue);
     }
     return JSValue::encode(result);
 }

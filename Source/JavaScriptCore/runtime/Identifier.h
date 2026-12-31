@@ -116,17 +116,15 @@ public:
     // Use fromUid when constructing Identifier from StringImpl* which may represent symbols.
 
     static Identifier fromString(ASCIILiteral);
-    static Identifier fromString(VM&, ASCIILiteral);
-    static Identifier fromString(VM&, std::span<const Latin1Character>);
-    static Identifier fromString(VM&, std::span<const char16_t>);
-    static Identifier fromString(VM&, StringImpl*);
-    static Identifier fromString(VM&, AtomStringImpl*);
-    static Identifier fromString(VM&, Ref<AtomStringImpl>&&);
-    static Identifier fromString(VM&, SymbolImpl*);
-    template<WTF::StringImplClass T> static Identifier fromString(VM&, const RefPtr<T>&);
+    static Identifier fromString(std::span<const Latin1Character>);
+    static Identifier fromString(std::span<const char16_t>);
+    static Identifier fromString(StringImpl*);
+    static Identifier fromString(AtomStringImpl*);
+    static Identifier fromString(Ref<AtomStringImpl>&&);
+    static Identifier fromString(SymbolImpl*);
+    template<WTF::StringImplClass T> static Identifier fromString(const RefPtr<T>&);
 
     NODELETE static Identifier fromUid(UniquedStringImpl* uid);
-    NODELETE static Identifier fromUid(VM&, UniquedStringImpl* uid);
     static Identifier fromUid(const PrivateName&);
     static Identifier fromUid(SymbolImpl&);
 
@@ -134,7 +132,7 @@ public:
     static const Identifier& fromStaticAtom(const WTF::StaticAtomString&);
     static const Identifier& fromStaticSymbol(const StaticSymbolIdentifier&);
 
-    static inline Identifier createLatin1(VM& vm, std::span<const char16_t> string); // Defined in IdentifierInlines.h
+    static inline Identifier createLatin1(std::span<const char16_t> string); // Defined in IdentifierInlines.h
 
     JS_EXPORT_PRIVATE static Identifier from(VM&, unsigned y);
     JS_EXPORT_PRIVATE static Identifier from(VM&, int y);

@@ -45,8 +45,6 @@ public:
 
     std::expected<JSModuleRecord*, std::tuple<ErrorType, RefPtr<StringImpl>>> analyze(ModuleProgramNode&);
 
-    VM& vm() { return m_vm; }
-
     JSModuleRecord* moduleRecord() { return m_moduleRecord; }
 
     void appendRequestedModule(const Identifier&, RefPtr<ScriptFetchParameters>&&, AbstractModuleRecord::ModulePhase = AbstractModuleRecord::ModulePhase::Evaluation);
@@ -56,7 +54,6 @@ public:
 private:
     void exportVariable(ModuleProgramNode&, const RefPtr<UniquedStringImpl>&, const VariableEnvironmentEntry&);
 
-    VM& m_vm;
     JSModuleRecord* m_moduleRecord;
     EnumeratedArray<AbstractModuleRecord::ModulePhase, HashSet<ModuleMapKey, ModuleMapHash>, AbstractModuleRecord::ModulePhase::Defer> m_requestedModules;
     std::tuple<ErrorType, RefPtr<StringImpl>> m_errorMessage;

@@ -33,7 +33,6 @@
 
 namespace JSC {
     class Identifier;
-    class VM;
 }
 
 struct OpaqueJSString : public ThreadSafeRefCounted<OpaqueJSString> {
@@ -65,7 +64,7 @@ struct OpaqueJSString : public ThreadSafeRefCounted<OpaqueJSString> {
     const char16_t* characters() LIFETIME_BOUND;
 
     StringImpl* string() const LIFETIME_BOUND { return m_string.get(); }
-    JSC::Identifier identifier(JSC::VM*) const;
+    JSC::Identifier identifier() const;
 
     static bool equal(const OpaqueJSString*, const OpaqueJSString*);
 

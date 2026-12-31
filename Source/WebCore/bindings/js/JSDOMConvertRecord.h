@@ -166,8 +166,6 @@ template<typename K, typename V> struct JSConverter<IDLRecord<K, V>> {
     template<typename MapType>
     static JSC::JSValue convert(JSC::JSGlobalObject& lexicalGlobalObject, JSDOMGlobalObject& globalObject, const MapType& map)
     {
-        auto& vm = JSC::getVM(&lexicalGlobalObject);
-    
         // 1. Let result be ! ObjectCreate(%ObjectPrototype%).
         auto result = WebCore::constructEmptyObject(&lexicalGlobalObject, globalObject.objectPrototype());
         
@@ -181,7 +179,7 @@ template<typename K, typename V> struct JSConverter<IDLRecord<K, V>> {
             auto esValue = toJS<V>(lexicalGlobalObject, globalObject, keyValuePair.value);
 
             // 3. Let created be ! CreateDataProperty(result, esKey, esValue).
-            bool created = WebCore::createDataProperty(result, &lexicalGlobalObject, JSC::Identifier::fromString(vm, keyValuePair.key.impl()), esValue, true);
+            bool created = WebCore::createDataProperty(result, &lexicalGlobalObject, JSC::Identifier::fromString(keyValuePair.key.impl()), esValue, true);
 
             // 4. Assert: created is true.
             ASSERT_UNUSED(created, created);

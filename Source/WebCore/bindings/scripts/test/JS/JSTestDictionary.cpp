@@ -61,7 +61,7 @@ template<> ConversionResult<IDLDictionary<TestDictionary>> convertDictionary<Tes
             if (isNullOrUndefined)
                 guardedMemberValue = jsUndefined();
             else {
-                guardedMemberValue = WebCore::get(object, &lexicalGlobalObject, Identifier::fromString(vm, "guardedMember"_s));
+                guardedMemberValue = WebCore::get(object, &lexicalGlobalObject, Identifier::fromString("guardedMember"_s));
                 RETURN_IF_EXCEPTION(throwScope, ConversionResultException { });
             }
             return convert<IDLOptional<IDLBoolean>>(lexicalGlobalObject, guardedMemberValue);
@@ -75,7 +75,7 @@ template<> ConversionResult<IDLDictionary<TestDictionary>> convertDictionary<Tes
     if (isNullOrUndefined)
         memberValue = jsUndefined();
     else {
-        memberValue = WebCore::get(object, &lexicalGlobalObject, Identifier::fromString(vm, "member"_s));
+        memberValue = WebCore::get(object, &lexicalGlobalObject, Identifier::fromString("member"_s));
         RETURN_IF_EXCEPTION(throwScope, ConversionResultException { });
     }
     auto memberConversionResult = convert<IDLOptional<IDLDouble>>(lexicalGlobalObject, memberValue);

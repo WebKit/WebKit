@@ -66,7 +66,7 @@ public:
     {
         JSCWorker* worker = new (NotNull, allocateCell<JSCWorker>(vm)) JSCWorker(vm, structure, WTF::move(channel));
         worker->finishCreation(vm);
-        worker->putDirect(vm, Identifier::fromString(vm, "onmessage"_s), jsNull());
+        worker->putDirect(vm, Identifier::fromString("onmessage"_s), jsNull());
         return worker;
     }
 
@@ -103,8 +103,8 @@ JSFunction* createWorkerConstructor(VM& vm, JSGlobalObject* globalObject)
     constexpr unsigned dontEnum = static_cast<unsigned>(PropertyAttribute::DontEnum);
     JSFunction* constructor = JSFunction::create(vm, globalObject, 1, "Worker"_s, functionCallWorker, ImplementationVisibility::Public, NoIntrinsic, functionConstructWorker);
     JSObject* prototype = constructEmptyObject(globalObject);
-    prototype->putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "postMessage"_s), 1, functionWorkerPostMessage, ImplementationVisibility::Public, NoIntrinsic, dontEnum);
-    prototype->putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "terminate"_s), 0, functionWorkerTerminate, ImplementationVisibility::Public, NoIntrinsic, dontEnum);
+    prototype->putDirectNativeFunction(vm, globalObject, Identifier::fromString("postMessage"_s), 1, functionWorkerPostMessage, ImplementationVisibility::Public, NoIntrinsic, dontEnum);
+    prototype->putDirectNativeFunction(vm, globalObject, Identifier::fromString("terminate"_s), 0, functionWorkerTerminate, ImplementationVisibility::Public, NoIntrinsic, dontEnum);
     prototype->putDirect(vm, Identifiers::constructorAtom(), constructor, dontEnum);
     constructor->putDirect(vm, Identifiers::prototypeAtom(), prototype, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly);
     return constructor;
@@ -134,7 +134,7 @@ JSC_DEFINE_HOST_FUNCTION(functionConstructWorker, (JSGlobalObject* globalObject,
             return throwVMTypeError(globalObject, scope, "Worker options must be an object."_s);
 
         auto getStringOption = [&](ASCIILiteral name) -> RefPtr<StringImpl> {
-            JSValue value = asObject(options)->get(globalObject, Identifier::fromString(vm, name));
+            JSValue value = asObject(options)->get(globalObject, Identifier::fromString(name));
             RETURN_IF_EXCEPTION(scope, { });
             if (value.isUndefined())
                 return { };

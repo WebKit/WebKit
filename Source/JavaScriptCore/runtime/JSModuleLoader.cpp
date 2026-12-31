@@ -293,7 +293,7 @@ JSArray* JSModuleLoader::dependencyKeysIfEvaluated(JSGlobalObject* globalObject,
     VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    Identifier ident = Identifier::fromString(vm, key);
+    Identifier ident = Identifier::fromString(key);
 
     auto iter = m_moduleMap.find({ ident.impl(), ScriptFetchParameters::Type::JavaScript });
 

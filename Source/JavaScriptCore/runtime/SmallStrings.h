@@ -100,11 +100,6 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     }
 
-    JS_EXPORT_PRIVATE Ref<AtomStringImpl> singleCharacterStringRep(unsigned char character);
-    NODELETE JS_EXPORT_PRIVATE AtomStringImpl* existingSingleCharacterStringRep(unsigned char character);
-
-    void setIsInitialized(bool isInitialized) { m_isInitialized = isInitialized; }
-
     JSString** singleCharacterStrings() LIFETIME_BOUND { return &m_singleCharacterStrings[0]; }
 
     void initializeCommonStrings(VM&);
@@ -205,7 +200,6 @@ private:
     JSString* m_rejectedString { nullptr };
     JSString* m_singleCharacterStrings[singleCharacterStringCount] { nullptr };
     bool m_needsToBeVisited { true };
-    bool m_isInitialized { false };
 };
 
 } // namespace JSC

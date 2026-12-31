@@ -9718,7 +9718,7 @@ void HTMLMediaElement::setControllerJSProperty(ASCIILiteral propertyName, JSC::J
             return false;
 
         scope.release();
-        controllerObject->methodTable()->put(controllerObject, &lexicalGlobalObject, JSC::Identifier::fromString(vm, propertyName), propertyValue, propertySlot);
+        controllerObject->methodTable()->put(controllerObject, &lexicalGlobalObject, JSC::Identifier::fromString(propertyName), propertyValue, propertySlot);
 
         return true;
     });

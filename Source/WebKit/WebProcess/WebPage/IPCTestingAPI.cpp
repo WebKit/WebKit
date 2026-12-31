@@ -2110,7 +2110,7 @@ template<typename IntegralType> bool encodeNumericType(IPC::Encoder& encoder, JS
 template <typename T>
 std::optional<T> getObjectIdentifierFromProperty(JSC::JSGlobalObject* globalObject, JSC::JSObject* jsObject, ASCIILiteral propertyName, JSC::TopExceptionScope& scope)
 {
-    auto jsPropertyValue = jsObject->get(globalObject, JSC::Identifier::fromString(globalObject->vm(), propertyName));
+    auto jsPropertyValue = jsObject->get(globalObject, JSC::Identifier::fromString(propertyName));
     if (scope.exception())
         return std::nullopt;
     auto number = convertToUint64(jsPropertyValue);
@@ -2809,7 +2809,7 @@ JSValueRef JSIPC::serializedTypeInfo(JSContextRef context, JSObjectRef thisObjec
             RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
         }
 
-        object->putDirect(vm, JSC::Identifier::fromString(vm, String(type.name).impl()), membersArray);
+        object->putDirect(vm, JSC::Identifier::fromString(String(type.name).impl()), membersArray);
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
     }
 
@@ -2869,7 +2869,7 @@ JSValueRef JSIPC::serializedEnumInfo(JSContextRef context, JSObjectRef thisObjec
         enumObject->putDirect(vm, JSC::Identifiers::sizeAtom(), JSC::jsNumber(enumeration.size));
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-        object->putDirect(vm, JSC::Identifier::fromString(vm, String(enumeration.name).impl()), enumObject);
+        object->putDirect(vm, JSC::Identifier::fromString(String(enumeration.name).impl()), enumObject);
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
     }
 
@@ -3081,7 +3081,7 @@ JSValueRef JSIPC::messages(JSContextRef context, JSObjectRef thisObject, JSStrin
         dictionary->putDirect(vm, isAsyncReplyIdent, JSC::jsBoolean(messageIsReplyToAsyncWithReply(name)));
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
 
-        messagesObject->putDirect(vm, JSC::Identifier::fromString(vm, description(name)), dictionary);
+        messagesObject->putDirect(vm, JSC::Identifier::fromString(description(name)), dictionary);
         RETURN_IF_EXCEPTION(scope, JSValueMakeUndefined(context));
     }
 

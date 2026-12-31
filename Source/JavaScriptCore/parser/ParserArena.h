@@ -46,9 +46,9 @@ namespace JSC {
         IdentifierArena() = default;
 
         template <typename T>
-        ALWAYS_INLINE UniquedStringImpl* makeIdentifier(VM&, std::span<const T> characters);
-        ALWAYS_INLINE UniquedStringImpl* makeLatin1Identifier(VM&, std::span<const char16_t> characters);
-        ALWAYS_INLINE UniquedStringImpl* makeIdentifier(VM&, SymbolImpl*);
+        ALWAYS_INLINE UniquedStringImpl* makeIdentifier(std::span<const T> characters);
+        ALWAYS_INLINE UniquedStringImpl* makeLatin1Identifier(std::span<const char16_t> characters);
+        ALWAYS_INLINE UniquedStringImpl* makeIdentifier(SymbolImpl*);
 
         UniquedStringImpl* makeBigIntDecimalIdentifier(VM&, UniquedStringImpl*, uint8_t radix);
         UniquedStringImpl* makeNumericIdentifier(VM&, double number);
@@ -60,69 +60,61 @@ namespace JSC {
         void clear()
         {
             m_identifiers.clear();
-            for (int i = 0; i < MaximumCachableCharacter; i++)
-                m_shortIdentifiers[i] = nullptr;
-            for (int i = 0; i < MaximumCachableCharacter; i++)
-                m_recentIdentifiers[i] = nullptr;
+            m_recentIdentifiers.fill(nullptr);
         }
 
     private:
         IdentifierVector m_identifiers;
-        std::array<UniquedStringImpl*, MaximumCachableCharacter> m_shortIdentifiers { };
         std::array<UniquedStringImpl*, MaximumCachableCharacter> m_recentIdentifiers { };
     };
 
     template <typename T>
-    ALWAYS_INLINE UniquedStringImpl* IdentifierArena::makeIdentifier(VM& vm, std::span<const T> characters)
+    ALWAYS_INLINE UniquedStringImpl* IdentifierArena::makeIdentifier(std::span<const T> characters)
     {
         if (characters.empty())
             return Identifiers::emptyIdentifier().impl();
-        if (characters.front() >= MaximumCachableCharacter) {
-            m_identifiers.append(Identifier::fromString(vm, characters).releaseImpl().releaseNonNull());
-            return m_identifiers.last().ptr();
-        }
         if (characters.size() == 1) {
-            if (SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* impl = m_shortIdentifiers[characters.front()])
-                return impl;
-            m_identifiers.append(Identifier::fromString(vm, characters).releaseImpl().releaseNonNull());
-            m_shortIdentifiers[characters.front()] = m_identifiers.last().ptr();
+            T character = characters.front();
+            if (isLatin1(character))
+                return WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(character)).get();
+        }
+        if (characters.front() >= MaximumCachableCharacter) {
+            m_identifiers.append(Identifier::fromString(characters).releaseImpl().releaseNonNull());
             return m_identifiers.last().ptr();
         }
         SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* impl = m_recentIdentifiers[characters.front()];
         if (impl && Identifier::equal(impl, characters))
             return impl;
-        m_identifiers.append(Identifier::fromString(vm, characters).releaseImpl().releaseNonNull());
+        m_identifiers.append(Identifier::fromString(characters).releaseImpl().releaseNonNull());
         m_recentIdentifiers[characters.front()] = m_identifiers.last().ptr();
         return m_identifiers.last().ptr();
     }
 
-    ALWAYS_INLINE UniquedStringImpl* IdentifierArena::makeIdentifier(VM&, SymbolImpl* symbol)
+    ALWAYS_INLINE UniquedStringImpl* IdentifierArena::makeIdentifier(SymbolImpl* symbol)
     {
         if (!symbol)
             return nullptr;
-        m_identifiers.append(Ref { *symbol });
+        if (!symbol->isStatic())
+            m_identifiers.append(Ref { *symbol });
         return symbol;
     }
 
-    ALWAYS_INLINE UniquedStringImpl* IdentifierArena::makeLatin1Identifier(VM& vm, std::span<const char16_t> characters)
+    ALWAYS_INLINE UniquedStringImpl* IdentifierArena::makeLatin1Identifier(std::span<const char16_t> characters)
     {
         if (characters.empty())
             return Identifiers::emptyIdentifier().impl();
-        if (characters.front() >= MaximumCachableCharacter) {
-            m_identifiers.append(Identifier::createLatin1(vm, characters).releaseImpl().releaseNonNull());
-            return m_identifiers.last().ptr();
-        }
         if (characters.size() == 1) {
-            if (UniquedStringImpl* impl = m_shortIdentifiers[characters.front()])
-                return impl;
-            m_identifiers.append(Identifier::fromString(vm, characters).releaseImpl().releaseNonNull());
-            m_shortIdentifiers[characters.front()] = m_identifiers.last().ptr();
+            ASSERT(isLatin1(characters.front()));
+            return WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(characters.front())).get();
+        }
+        if (characters.front() >= MaximumCachableCharacter) {
+            m_identifiers.append(Identifier::createLatin1(characters).releaseImpl().releaseNonNull());
             return m_identifiers.last().ptr();
         }
         SUPPRESS_UNCOUNTED_LOCAL UniquedStringImpl* impl = m_recentIdentifiers[characters.front()];
         if (impl && Identifier::equal(impl, characters))
             return impl;
-        m_identifiers.append(Identifier::createLatin1(vm, characters).releaseImpl().releaseNonNull());
+        m_identifiers.append(Identifier::createLatin1(characters).releaseImpl().releaseNonNull());
         m_recentIdentifiers[characters.front()] = m_identifiers.last().ptr();
         return m_identifiers.last().ptr();
     }

@@ -1007,9 +1007,9 @@ template <bool shouldCreateIdentifier> ALWAYS_INLINE JSTokenType Lexer<Latin1Cha
         std::span identifierSpan { identifierStart, static_cast<size_t>(currentSourcePtr() - identifierStart) };
         if (m_parsingBuiltinFunction && isBuiltinName) {
             if (isWellKnownSymbol)
-                SUPPRESS_UNCOUNTED_LOCAL ident = m_arena->makeIdentifier(m_vm, BuiltinNames::singleton().lookUpWellKnownSymbol(identifierSpan));
+                SUPPRESS_UNCOUNTED_LOCAL ident = m_arena->makeIdentifier(BuiltinNames::singleton().lookUpWellKnownSymbol(identifierSpan));
             else
-                SUPPRESS_UNCOUNTED_LOCAL ident = m_arena->makeIdentifier(m_vm, m_vm.lookUpPrivateName(identifierSpan));
+                SUPPRESS_UNCOUNTED_LOCAL ident = m_arena->makeIdentifier(m_vm.lookUpPrivateName(identifierSpan));
             if (!ident)
                 return INVALID_PRIVATE_NAME_ERRORTOK;
         } else {

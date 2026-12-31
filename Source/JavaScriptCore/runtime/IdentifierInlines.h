@@ -92,7 +92,7 @@ inline Ref<AtomStringImpl> Identifier::add(StringImpl* r)
     return AtomStringImpl::add(r).releaseNonNull();
 }
 
-inline Identifier Identifier::createLatin1(VM&, std::span<const char16_t> string)
+inline Identifier Identifier::createLatin1(std::span<const char16_t> string)
 {
     return Identifier(add8(string));
 }
@@ -106,11 +106,6 @@ SUPPRESS_NODELETE inline Identifier Identifier::fromUid(UniquedStringImpl* uid)
     return static_cast<SymbolImpl&>(*uid);
 }
 
-SUPPRESS_NODELETE inline Identifier Identifier::fromUid(VM&, UniquedStringImpl* uid)
-{
-    return fromUid(uid);
-}
-
 inline Identifier Identifier::fromUid(const PrivateName& name)
 {
     return name.uid();
@@ -121,49 +116,44 @@ inline Identifier Identifier::fromUid(SymbolImpl& symbol)
     return symbol;
 }
 
-inline Identifier Identifier::fromString(ASCIILiteral s)
+ALWAYS_INLINE Identifier Identifier::fromString(ASCIILiteral s)
 {
     return Identifier(s);
 }
 
-ALWAYS_INLINE Identifier Identifier::fromString(VM&, ASCIILiteral s)
+inline Identifier Identifier::fromString(std::span<const Latin1Character> s)
 {
     return Identifier(s);
 }
 
-inline Identifier Identifier::fromString(VM&, std::span<const Latin1Character> s)
+inline Identifier Identifier::fromString(std::span<const char16_t> s)
 {
     return Identifier(s);
 }
 
-inline Identifier Identifier::fromString(VM&, std::span<const char16_t> s)
-{
-    return Identifier(s);
-}
-
-inline Identifier Identifier::fromString(VM&, StringImpl* string)
+inline Identifier Identifier::fromString(StringImpl* string)
 {
     return Identifier(string);
 }
 
-inline Identifier Identifier::fromString(VM&, AtomStringImpl* atomStringImpl)
+inline Identifier Identifier::fromString(AtomStringImpl* atomStringImpl)
 {
     return Identifier(atomStringImpl);
 }
 
-inline Identifier Identifier::fromString(VM&, Ref<AtomStringImpl>&& atomStringImpl)
+inline Identifier Identifier::fromString(Ref<AtomStringImpl>&& atomStringImpl)
 {
     return Identifier(WTF::move(atomStringImpl));
 }
 
-inline Identifier Identifier::fromString(VM&, SymbolImpl* symbolImpl)
+inline Identifier Identifier::fromString(SymbolImpl* symbolImpl)
 {
     return Identifier(static_cast<StringImpl*>(symbolImpl));
 }
 
-template<WTF::StringImplClass T> inline Identifier Identifier::fromString(VM& vm, const RefPtr<T>& string)
+template<WTF::StringImplClass T> inline Identifier Identifier::fromString(const RefPtr<T>& string)
 {
-    return fromString(vm, string.get());
+    return fromString(string.get());
 }
 
 inline JSValue identifierToJSValue(VM& vm, const Identifier& identifier)

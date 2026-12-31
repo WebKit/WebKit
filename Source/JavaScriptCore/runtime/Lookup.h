@@ -560,7 +560,7 @@ inline void reifyStaticProperties(VM& vm, const ClassInfo* classInfo, const Arra
     for (auto& value : values) {
         if (value.m_key.isNull())
             continue;
-        auto key = Identifier::fromString(vm, value.m_key);
+        auto key = Identifier::fromString(value.m_key);
         reifyStaticProperty(vm, classInfo, key, value, thisObj);
     }
 }

@@ -567,8 +567,8 @@ public:
     void addWorkerScopeProperties(VM& vm, bool isModuleWorker)
     {
         auto& filter = ensurePropertyFilter();
-        putDirectImpl(filter, vm, Identifier::fromString(vm, "self"_s), globalThis(), DontEnum);
-        putDirectImpl(filter, vm, Identifier::fromString(vm, "onmessage"_s), jsNull(), DontEnum);
+        putDirectImpl(filter, vm, Identifier::fromString("self"_s), globalThis(), DontEnum);
+        putDirectImpl(filter, vm, Identifier::fromString("onmessage"_s), jsNull(), DontEnum);
         addFunctionImpl(filter, vm, "postMessage"_s, JSCShell::functionWorkerScopePostMessage, 1);
         addFunctionImpl(filter, vm, "close"_s, JSCShell::functionWorkerScopeClose, 0);
         // A module worker has importScripts too, but HTML has it throw rather than load anything.
@@ -661,8 +661,8 @@ private:
         if (!Options::useBBQJIT())
             wasmTestLoopCount = 100;
 
-        putDirect(vm, Identifier::fromString(vm, "testLoopCount"_s), jsNumber(testLoopCount), DontEnum);
-        putDirect(vm, Identifier::fromString(vm, "wasmTestLoopCount"_s), jsNumber(wasmTestLoopCount), DontEnum);
+        putDirect(vm, Identifier::fromString("testLoopCount"_s), jsNumber(testLoopCount), DontEnum);
+        putDirect(vm, Identifier::fromString("wasmTestLoopCount"_s), jsNumber(wasmTestLoopCount), DontEnum);
 
         addFunction(vm, "atob"_s, functionAtob, 1);
         addFunction(vm, "btoa"_s, functionBtoa, 1);
@@ -717,12 +717,12 @@ private:
         addFunction(vm, "clearSamplingFlags"_s, functionClearSamplingFlags, 1);
 #endif
 
-        putDirectNativeFunction(vm, this, Identifier::fromString(vm, "OSRExit"_s), 0, functionUndefined1, ImplementationVisibility::Public, OSRExitIntrinsic, DontEnum);
-        putDirectNativeFunction(vm, this, Identifier::fromString(vm, "isFinalTier"_s), 0, functionFalse, ImplementationVisibility::Public, IsFinalTierIntrinsic, DontEnum);
-        putDirectNativeFunction(vm, this, Identifier::fromString(vm, "predictInt32"_s), 0, functionUndefined2, ImplementationVisibility::Public, SetInt32HeapPredictionIntrinsic, DontEnum);
-        putDirectNativeFunction(vm, this, Identifier::fromString(vm, "isInt32"_s), 0, functionIsInt32, ImplementationVisibility::Public, CheckInt32Intrinsic, DontEnum);
-        putDirectNativeFunction(vm, this, Identifier::fromString(vm, "isPureNaN"_s), 0, functionIsPureNaN, ImplementationVisibility::Public, CheckInt32Intrinsic, DontEnum);
-        putDirectNativeFunction(vm, this, Identifier::fromString(vm, "fiatInt52"_s), 0, functionIdentity, ImplementationVisibility::Public, FiatInt52Intrinsic, DontEnum);
+        putDirectNativeFunction(vm, this, Identifier::fromString("OSRExit"_s), 0, functionUndefined1, ImplementationVisibility::Public, OSRExitIntrinsic, DontEnum);
+        putDirectNativeFunction(vm, this, Identifier::fromString("isFinalTier"_s), 0, functionFalse, ImplementationVisibility::Public, IsFinalTierIntrinsic, DontEnum);
+        putDirectNativeFunction(vm, this, Identifier::fromString("predictInt32"_s), 0, functionUndefined2, ImplementationVisibility::Public, SetInt32HeapPredictionIntrinsic, DontEnum);
+        putDirectNativeFunction(vm, this, Identifier::fromString("isInt32"_s), 0, functionIsInt32, ImplementationVisibility::Public, CheckInt32Intrinsic, DontEnum);
+        putDirectNativeFunction(vm, this, Identifier::fromString("isPureNaN"_s), 0, functionIsPureNaN, ImplementationVisibility::Public, CheckInt32Intrinsic, DontEnum);
+        putDirectNativeFunction(vm, this, Identifier::fromString("fiatInt52"_s), 0, functionIdentity, ImplementationVisibility::Public, FiatInt52Intrinsic, DontEnum);
         
         addFunction(vm, "effectful42"_s, functionEffectful42, 0);
         addFunction(vm, "makeMasquerader"_s, functionMakeMasquerader, 0);
@@ -783,16 +783,16 @@ private:
                 array->putDirectIndex(this, i, jsString(vm, borrow(arguments)[i]));
                 scope.assertNoException();
             }
-            putDirect(vm, Identifier::fromString(vm, "arguments"_s), array, DontEnum);
+            putDirect(vm, Identifier::fromString("arguments"_s), array, DontEnum);
         }
 
-        putDirect(vm, Identifier::fromString(vm, "console"_s), jsUndefined(), DontEnum);
+        putDirect(vm, Identifier::fromString("console"_s), jsUndefined(), DontEnum);
         
         Structure* plainObjectStructure = JSFinalObject::createStructure(vm, this, objectPrototype(), 0);
         
         JSObject* dollar = JSFinalObject::create(vm, plainObjectStructure);
-        putDirect(vm, Identifier::fromString(vm, "$"_s), dollar, DontEnum);
-        putDirect(vm, Identifier::fromString(vm, "$262"_s), dollar, DontEnum);
+        putDirect(vm, Identifier::fromString("$"_s), dollar, DontEnum);
+        putDirect(vm, Identifier::fromString("$262"_s), dollar, DontEnum);
         
         addFunctionToObject(vm, dollar, "createRealm"_s, functionDollarCreateRealm, 0, static_cast<unsigned>(PropertyAttribute::None));
         addFunctionToObject(vm, dollar, "detachArrayBuffer"_s, functionTransferArrayBuffer, 1, static_cast<unsigned>(PropertyAttribute::None));
@@ -801,14 +801,14 @@ private:
         addFunctionToObject(vm, dollar, "clearKeptObjects"_s, functionDollarClearKeptObjects, 0, static_cast<unsigned>(PropertyAttribute::None));
         addFunctionToObject(vm, dollar, "globalObjectFor"_s, functionDollarGlobalObjectFor, 1, static_cast<unsigned>(PropertyAttribute::None));
         
-        dollar->putDirect(vm, Identifier::fromString(vm, "global"_s), globalThis());
-        dollar->putDirectCustomAccessor(vm, Identifier::fromString(vm, "IsHTMLDDA"_s),
+        dollar->putDirect(vm, Identifier::fromString("global"_s), globalThis());
+        dollar->putDirectCustomAccessor(vm, Identifier::fromString("IsHTMLDDA"_s),
             CustomGetterSetter::create(vm, accessorMakeMasquerader, nullptr),
             static_cast<unsigned>(PropertyAttribute::CustomValue)
         );
 
         JSObject* agent = JSFinalObject::create(vm, plainObjectStructure);
-        dollar->putDirect(vm, Identifier::fromString(vm, "agent"_s), agent);
+        dollar->putDirect(vm, Identifier::fromString("agent"_s), agent);
         
         // The test262 INTERPRETING.md document says that some of these functions are just in the main
         // thread and some are in the other threads. We just put them in all threads.
@@ -827,7 +827,7 @@ private:
         // terminated before its VM goes away, as WorkerMessagingProxy does for a worker whose
         // ScriptExecutionContext is destroyed.
         if (isMainThread())
-            putDirect(vm, Identifier::fromString(vm, "Worker"_s), JSCShell::createWorkerConstructor(vm, this), DontEnum);
+            putDirect(vm, Identifier::fromString("Worker"_s), JSCShell::createWorkerConstructor(vm, this), DontEnum);
 
         addFunction(vm, "waiterListSize"_s, functionWaiterListSize, 2);
 
@@ -847,7 +847,7 @@ private:
         addFunction(vm, "dropAllLocks"_s, functionDropAllLocks, 1);
 
         JSObject* performance = JSFinalObject::create(vm, plainObjectStructure);
-        putDirect(vm, Identifier::fromString(vm, "performance"_s), performance, DontEnum);
+        putDirect(vm, Identifier::fromString("performance"_s), performance, DontEnum);
         addFunctionToObject(vm, performance, "now"_s, functionPerformanceNow, 0);
         addFunctionToObject(vm, performance, "mark"_s, functionPerformanceMark, 1);
         addFunctionToObject(vm, performance, "measure"_s, functionPerformanceMeasure, 2);
@@ -863,20 +863,20 @@ private:
 
             {
                 CustomGetterSetter* custom = CustomGetterSetter::create(vm, nullptr, testCustomAccessorSetter);
-                Identifier identifier = Identifier::fromString(vm, "testCustomAccessorSetter"_s);
+                Identifier identifier = Identifier::fromString("testCustomAccessorSetter"_s);
                 putDirectCustomAccessor(vm, identifier, custom, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::CustomAccessor);
             }
 
             {
                 CustomGetterSetter* custom = CustomGetterSetter::create(vm, nullptr, testCustomValueSetter);
-                Identifier identifier = Identifier::fromString(vm, "testCustomValueSetter"_s);
+                Identifier identifier = Identifier::fromString("testCustomValueSetter"_s);
                 putDirectCustomAccessor(vm, identifier, custom, PropertyAttribute::DontEnum | PropertyAttribute::DontDelete | PropertyAttribute::CustomValue);
             }
         }
 
         if (Options::useDollarVM()) {
             // $vm is added in JSGlobalObject but we also want it filtered out. Just add it to the filter here.
-            Identifier dollarVMIdentifier = Identifier::fromString(vm, "$vm"_s);
+            Identifier dollarVMIdentifier = Identifier::fromString("$vm"_s);
             rememberDontEnumProperty(filter, dollarVMIdentifier.impl(), 0 | PropertyAttribute::DontEnum);
         }
 
@@ -890,7 +890,7 @@ public:
     {
         VM& vm = lexicalGlobalObject->vm();
 
-        Identifier identifier = Identifier::fromString(vm, propertyName);
+        Identifier identifier = Identifier::fromString(propertyName);
         thisObject->putDirect(vm, identifier, JSValue::decode(encodedValue), DontEnum);
 
         return true;
@@ -919,7 +919,7 @@ private:
 
     void addFunctionToObjectImpl(PropertyFilter& filter, VM& vm, JSObject* owner, ASCIILiteral name, NativeFunction function, unsigned arguments, unsigned attributes = static_cast<unsigned>(PropertyAttribute::DontEnum))
     {
-        Identifier identifier = Identifier::fromString(vm, name);
+        Identifier identifier = Identifier::fromString(name);
         owner->putDirect(vm, identifier, JSFunction::create(vm, this, arguments, identifier.impl(), function, ImplementationVisibility::Public), attributes);
 
         // addFunctionToObjectImpl is also used as a utility function for adding to other objects.
@@ -1139,7 +1139,7 @@ JSPromise* GlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObject, 
         return promise;
     }
 
-    auto* result = JSC::importModule(globalObject, Identifier::fromString(vm, specifier->get()), Identifier::fromString(vm, protect(referrer.string()).get()), WTF::move(fetchParams), nullptr, deferred);
+    auto* result = JSC::importModule(globalObject, Identifier::fromString(specifier->get()), Identifier::fromString(protect(referrer.string()).get()), WTF::move(fetchParams), nullptr, deferred);
     if (scope.exception()) [[unlikely]]
         return rejectWithCaughtException();
 
@@ -1182,7 +1182,7 @@ Identifier GlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, JSMod
         }
         ASSERT(resolvedURL.protocolIsFile());
 
-        return Identifier::fromString(vm, protect(resolvedURL.string()).get());
+        return Identifier::fromString(protect(resolvedURL.string()).get());
     };
 
     if (referrerValue.isUndefined())
@@ -1554,10 +1554,10 @@ JSObject* GlobalObject::moduleLoaderCreateImportMetaProperties(JSGlobalObject* g
     JSObject* metaProperties = constructEmptyObject(vm, globalObject->nullPrototypeObjectStructure());
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    metaProperties->putDirect(vm, Identifier::fromString(vm, "filename"_s), key);
+    metaProperties->putDirect(vm, Identifier::fromString("filename"_s), key);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
-    metaProperties->putDirect(vm, JSC::Identifier::fromString(vm, "url"_s), key);
+    metaProperties->putDirect(vm, JSC::Identifier::fromString("url"_s), key);
     RETURN_IF_EXCEPTION(scope, nullptr);
 
     return metaProperties;
@@ -1712,7 +1712,7 @@ JSC_DEFINE_HOST_FUNCTION(functionStructuredClone, (JSGlobalObject* globalObject,
         if (!options)
             return throwVMTypeError(globalObject, scope, "structuredClone options must be an object."_s);
 
-        transfer = options->get(globalObject, Identifier::fromString(vm, "transfer"_s));
+        transfer = options->get(globalObject, Identifier::fromString("transfer"_s));
         RETURN_IF_EXCEPTION(scope, { });
     }
 
@@ -1913,7 +1913,7 @@ public:
 private:
     void addProperty(VM& vm, ASCIILiteral name, JSValue value)
     {
-        Identifier identifier = Identifier::fromString(vm, name);
+        Identifier identifier = Identifier::fromString(name);
         putDirect(vm, identifier, value);
     }
 };
@@ -2064,7 +2064,7 @@ JSC_DEFINE_HOST_FUNCTION(functionRun, (JSGlobalObject* globalObject, CallFrame* 
         array->putDirectIndex(realm, i - 1, callFrame->uncheckedArgument(i));
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
     }
-    realm->putDirect(vm, Identifier::fromString(vm, "arguments"_s), array);
+    realm->putDirect(vm, Identifier::fromString("arguments"_s), array);
 
     NakedPtr<Exception> exception;
     StopWatch stopWatch;
@@ -2098,7 +2098,7 @@ JSC_DEFINE_HOST_FUNCTION(functionRunString, (JSGlobalObject* globalObject, CallF
         array->putDirectIndex(realm, i - 1, callFrame->uncheckedArgument(i));
         RETURN_IF_EXCEPTION(scope, encodedJSValue());
     }
-    realm->putDirect(vm, Identifier::fromString(vm, "arguments"_s), array);
+    realm->putDirect(vm, Identifier::fromString("arguments"_s), array);
 
     NakedPtr<Exception> exception;
     {
@@ -2636,7 +2636,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarCreateRealm, (JSGlobalObject* globalObjec
 {
     VM& vm = globalObject->vm();
     GlobalObject* result = GlobalObject::create(vm, GlobalObject::createStructure(vm, jsNull()), Vector<RefPtr<StringImpl>>());
-    return JSValue::encode(result->getDirect(vm, Identifier::fromString(vm, "$"_s)));
+    return JSValue::encode(result->getDirect(vm, Identifier::fromString("$"_s)));
 }
 
 JSC_DEFINE_HOST_FUNCTION(functionDollarEvalScript, (JSGlobalObject* globalObject, CallFrame* callFrame))
@@ -2647,7 +2647,7 @@ JSC_DEFINE_HOST_FUNCTION(functionDollarEvalScript, (JSGlobalObject* globalObject
     RefPtr<StringImpl> sourceCode = callFrame->argument(0).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
     
-    JSValue global = callFrame->thisValue().get(globalObject, Identifier::fromString(vm, "global"_s));
+    JSValue global = callFrame->thisValue().get(globalObject, Identifier::fromString("global"_s));
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
     while (global.inherits<JSGlobalProxy>())
         global = uncheckedDowncast<JSGlobalProxy>(global)->target();
@@ -3064,7 +3064,7 @@ JSC_DEFINE_HOST_FUNCTION(functionJSCOptions, (JSGlobalObject* globalObject, Call
     VM& vm = globalObject->vm();
     JSObject* optionsObject = constructEmptyObject(globalObject);
 #define READ_OPTION(type_, name_, defaultValue_, availability_, description_) \
-    addOption(vm, optionsObject, Identifier::fromString(vm, #name_ ""_s), Options::name_());
+    addOption(vm, optionsObject, Identifier::fromString(#name_ ""_s), Options::name_());
     FOR_EACH_JSC_OPTION(READ_OPTION)
 #undef READ_OPTION
     return JSValue::encode(optionsObject);
@@ -3923,13 +3923,13 @@ static void dumpException(GlobalObject* globalObject, JSValue exception)
     else
         printf("Exception: <out of memory while extracting exception string>\n");
 
-    Identifier nameID = Identifier::fromString(vm, "name"_s);
+    Identifier nameID = Identifier::fromString("name"_s);
     CHECK_EXCEPTION();
-    Identifier fileNameID = Identifier::fromString(vm, "sourceURL"_s);
+    Identifier fileNameID = Identifier::fromString("sourceURL"_s);
     CHECK_EXCEPTION();
-    Identifier lineNumberID = Identifier::fromString(vm, "line"_s);
+    Identifier lineNumberID = Identifier::fromString("line"_s);
     CHECK_EXCEPTION();
-    Identifier stackID = Identifier::fromString(vm, "stack"_s);
+    Identifier stackID = Identifier::fromString("stack"_s);
     CHECK_EXCEPTION();
 
     JSValue nameValue = exception.get(globalObject, nameID);
@@ -3976,7 +3976,7 @@ static bool checkUncaughtException(VM& vm, GlobalObject* globalObject, JSValue e
         return false;
     }
 
-    JSValue exceptionClass = globalObject->get(globalObject, Identifier::fromString(vm, protect(expectedExceptionName).get()));
+    JSValue exceptionClass = globalObject->get(globalObject, Identifier::fromString(protect(expectedExceptionName).get()));
     if (!exceptionClass.isObject() || scope.exception()) {
         SAFE_PRINTF("Expected uncaught exception with name '%s' but given exception class is not defined\n", expectedExceptionName);
         return false;

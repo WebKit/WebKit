@@ -1187,7 +1187,7 @@ sub GenerateGetOwnPropertyNames
     
     push(@$outputArray, "void ${className}::getOwnPropertyNames(JSObject* object, JSGlobalObject* lexicalGlobalObject, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)\n");
     push(@$outputArray, "{\n");
-    if ($indexedGetterOperation || $namedGetterOperation) {
+    if ($indexedGetterOperation) {
         push(@$outputArray, "    auto& vm = JSC::getVM(lexicalGlobalObject);\n");
     }
     push(@$outputArray, "    auto* thisObject = uncheckedDowncast<${className}>(object);\n");
@@ -1209,11 +1209,11 @@ sub GenerateGetOwnPropertyNames
     if ($namedGetterOperation) {
         if (!$interface->extendedAttributes->{LegacyUnenumerableNamedProperties}) {
             push(@$outputArray, "    SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG for (auto& propertyName : thisObject->wrapped().supportedPropertyNames())\n");
-            push(@$outputArray, "        propertyNames.add(Identifier::fromString(vm, propertyName.impl()));\n");
+            push(@$outputArray, "        propertyNames.add(Identifier::fromString(propertyName.impl()));\n");
         } else {
             push(@$outputArray, "    if (mode == DontEnumPropertiesMode::Include) {\n");
             push(@$outputArray, "        SUPPRESS_UNCOUNTED_ARG SUPPRESS_UNCHECKED_ARG for (auto& propertyName : thisObject->wrapped().supportedPropertyNames())\n");
-            push(@$outputArray, "            propertyNames.add(Identifier::fromString(vm, propertyName.impl()));\n");
+            push(@$outputArray, "            propertyNames.add(Identifier::fromString(propertyName.impl()));\n");
             push(@$outputArray, "    }\n");
         }
     }
@@ -2996,7 +2996,7 @@ sub GenerateDictionaryImplementationMemberConversion
     $memberConversion .= "${indent}    if (isNullOrUndefined)\n";
     $memberConversion .= "${indent}        ${key}Value = jsUndefined();\n";
     $memberConversion .= "${indent}    else {\n";
-    $memberConversion .= "${indent}        ${key}Value = WebCore::get(object, &lexicalGlobalObject, Identifier::fromString(vm, \"${key}\"_s));\n";
+    $memberConversion .= "${indent}        ${key}Value = WebCore::get(object, &lexicalGlobalObject, Identifier::fromString(\"${key}\"_s));\n";
     $memberConversion .= "${indent}        RETURN_IF_EXCEPTION(throwScope, ConversionResultException { });\n";
     $memberConversion .= "${indent}    }\n";
 
@@ -3194,14 +3194,14 @@ sub GenerateConvertDictionaryToJS
                 $result .= "${indent}    if (!${IDLType}::isNullValue(${valueExpression})) {\n";
                 $result .= "${indent}        auto ${key}Value = ${conversionExpression};\n";
                 $result .= "${indent}        RETURN_IF_EXCEPTION(throwScope, { });\n";
-                $result .= "${indent}        result->putDirect(vm, JSC::Identifier::fromString(vm, \"${key}\"_s), ${key}Value);\n";
+                $result .= "${indent}        result->putDirect(vm, JSC::Identifier::fromString(\"${key}\"_s), ${key}Value);\n";
                 $result .= "${indent}    }\n";
             } else {
                 my $conversionExpression = NativeToJSValueUsingReferences($member, $typeScope, $valueExpression, "globalObject");
 
                 $result .= "${indent}    auto ${key}Value = ${conversionExpression};\n";
                 $result .= "${indent}    RETURN_IF_EXCEPTION(throwScope, { });\n";
-                $result .= "${indent}    result->putDirect(vm, JSC::Identifier::fromString(vm, \"${key}\"_s), ${key}Value);\n";
+                $result .= "${indent}    result->putDirect(vm, JSC::Identifier::fromString(\"${key}\"_s), ${key}Value);\n";
             }
             if ($needsRuntimeCheck) {
                 $result .= "    }\n";
@@ -4707,7 +4707,7 @@ sub addUnscopableProperties
     AddToImplIncludes("<JavaScriptCore/ObjectConstructor.h>");
     push(@implContent, "    JSObject& unscopables = *WebCore::constructEmptyObject(realm(), realm()->nullPrototypeObjectStructure());\n");
     foreach my $unscopable (@unscopables) {
-        push(@implContent, "    unscopables.putDirect(vm, Identifier::fromString(vm, \"$unscopable\"_s), jsBoolean(true));\n");
+        push(@implContent, "    unscopables.putDirect(vm, Identifier::fromString(\"$unscopable\"_s), jsBoolean(true));\n");
     }
     push(@implContent, "    WebCore::putDirectWithoutTransition(this, vm, JSC::Identifiers::unscopablesSymbol(), &unscopables, JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::ReadOnly);\n");
 }
@@ -5130,7 +5130,7 @@ sub GenerateImplementation
             my $name = $operationOrAttribute->name;
             push(@implContent, "    if (!${runtimeEnableConditionalString}) {\n");
             push(@implContent, "        hasDisabledRuntimeProperties = true;\n");
-            push(@implContent, "        auto propertyName = Identifier::fromString(vm, \"$name\"_s);\n");
+            push(@implContent, "        auto propertyName = Identifier::fromString(\"$name\"_s);\n");
             push(@implContent, "        VM::DeletePropertyModeScope scope(vm, VM::DeletePropertyMode::IgnoreConfigurable);\n");
             push(@implContent, "        DeletePropertySlot slot;\n");
             push(@implContent, "        JSObject::deleteProperty(this, realm(), propertyName, slot);\n");
@@ -6325,7 +6325,7 @@ sub GenerateAttributeSetterBodyDefinition
         
         # 3.5.9.1. Let Q be ? Get(O, id).
         my $id = $attribute->name;
-        push(@$outputArray, "    auto id = Identifier::fromString(vm, \"${id}\"_s);\n");
+        push(@$outputArray, "    auto id = Identifier::fromString(\"${id}\"_s);\n");
         push(@$outputArray, "    auto valueToForwardTo = WebCore::get(&thisObject, &lexicalGlobalObject, id);\n");
         push(@$outputArray, "    RETURN_IF_EXCEPTION(throwScope, false);\n");
         
@@ -6337,7 +6337,7 @@ sub GenerateAttributeSetterBodyDefinition
         
         # 3.5.9.3. Let forwardId be the identifier argument of the [PutForwards] extended attribute.
         my $forwardId = $attribute->extendedAttributes->{PutForwards};
-        push(@$outputArray, "    auto forwardId = Identifier::fromString(vm, \"${forwardId}\"_s);\n");
+        push(@$outputArray, "    auto forwardId = Identifier::fromString(\"${forwardId}\"_s);\n");
         
         # 3.5.9.4. Perform ? Set(Q, forwardId, V, false).
         push(@$outputArray, "    PutPropertySlot slot(valueToForwardTo, false);\n");
@@ -6835,12 +6835,12 @@ sub GenerateDefaultToJSONOperationDefinition
                     push(@$outputArray, "    if (${runtimeEnableConditionalString}) {\n");
                     push(@$outputArray, "        auto ${attributeName}Value = ${toJSExpression};\n");
                     push(@$outputArray, "        RETURN_IF_EXCEPTION(throwScope, { });\n") if $mayThrowException;
-                    push(@$outputArray, "        result->putDirect(vm, Identifier::fromString(vm, \"${attributeName}\"_s), ${attributeName}Value);\n");
+                    push(@$outputArray, "        result->putDirect(vm, Identifier::fromString(\"${attributeName}\"_s), ${attributeName}Value);\n");
                     push(@$outputArray, "    }\n");
                 } else {
                     push(@$outputArray, "    auto ${attributeName}Value = ${toJSExpression};\n");
                     push(@$outputArray, "    RETURN_IF_EXCEPTION(throwScope, { });\n") if $mayThrowException;
-                    push(@$outputArray, "    result->putDirect(vm, Identifier::fromString(vm, \"${attributeName}\"_s), ${attributeName}Value);\n");
+                    push(@$outputArray, "    result->putDirect(vm, Identifier::fromString(\"${attributeName}\"_s), ${attributeName}Value);\n");
                 }
 
                 if ($conditional) {
@@ -7571,7 +7571,7 @@ sub GenerateCallbackImplementationOperationBody
         $callbackInvocation = "m_data->invokeCallback(thisValue, args, JSCallbackData::CallbackType::Function, Identifier(), returnedException)";
     } else {
         my $callbackType = @{$operations} > 1 ? "Object" : "FunctionOrObject";
-        $callbackInvocation = "m_data->invokeCallback(thisValue, args, JSCallbackData::CallbackType::${callbackType}, Identifier::fromString(vm, \"${functionName}\"_s), returnedException)";
+        $callbackInvocation = "m_data->invokeCallback(thisValue, args, JSCallbackData::CallbackType::${callbackType}, Identifier::fromString(\"${functionName}\"_s), returnedException)";
     }
 
     if ($operation->type->name eq "undefined") {
@@ -9254,7 +9254,7 @@ sub GenerateConstructorHelperMethods
         my $runtimeEnableConditionalString = GenerateRuntimeEnableConditionalString($interface, $operationOrAttribute, "(&globalObject)", 1);
         my $name = $operationOrAttribute->name;
         push(@$outputArray, "    if (!${runtimeEnableConditionalString}) {\n");
-        push(@$outputArray, "        auto propertyName = Identifier::fromString(vm, \"$name\"_s);\n");
+        push(@$outputArray, "        auto propertyName = Identifier::fromString(\"$name\"_s);\n");
         push(@$outputArray, "        VM::DeletePropertyModeScope scope(vm, VM::DeletePropertyMode::IgnoreConfigurable);\n");
         push(@$outputArray, "        DeletePropertySlot slot;\n");
         push(@$outputArray, "        JSObject::deleteProperty(this, &globalObject, propertyName, slot);\n");

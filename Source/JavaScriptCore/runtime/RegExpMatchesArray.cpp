@@ -225,7 +225,7 @@ JSArray* createRegExpMatchesArrayWithGroupsOrIndices(VM& vm, JSGlobalObject* glo
                         indicesGroups->putDirectOffset(vm, groupOffset, indicesValue);
                     groupOffset++;
                 } else {
-                    Identifier ident = Identifier::fromString(vm, regExp->getCaptureGroupNameForSubpatternId(i));
+                    Identifier ident = Identifier::fromString(regExp->getCaptureGroupNameForSubpatternId(i));
                     groups->putDirect(vm, ident, value);
                     if (createIndices)
                         indicesGroups->putDirect(vm, ident, indicesValue);

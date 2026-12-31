@@ -82,7 +82,7 @@ void WebAssemblyModuleRecord::finishCreation(JSGlobalObject* globalObject, VM& v
     Base::finishCreation(globalObject, vm);
     ASSERT(inherits(info()));
     for (auto& exp : moduleInformation.exports) {
-        auto field = Identifier::fromString(vm, exp.field.get());
+        auto field = Identifier::fromString(exp.field.get());
         addExportEntry(ExportEntry::createLocal(field, field));
     }
 }
@@ -173,8 +173,8 @@ void WebAssemblyModuleRecord::initializeImports(JSGlobalObject* globalObject, JS
             continue;
         }
 
-        const Identifier moduleName = Identifier::fromString(vm, import.module.get());
-        const Identifier fieldName = Identifier::fromString(vm, import.field.get());
+        const Identifier moduleName = Identifier::fromString(import.module.get());
+        const Identifier fieldName = Identifier::fromString(import.field.get());
         JSValue value;
         if (creationMode == Wasm::CreationMode::FromJS) {
             // 1. Let o be the resultant value of performing Get(importObject, i.module_name).
@@ -766,7 +766,7 @@ void WebAssemblyModuleRecord::initializeExports(JSGlobalObject* globalObject)
         }
         }
 
-        auto propertyName = Identifier::fromString(vm, exp.field.get());
+        auto propertyName = Identifier::fromString(exp.field.get());
 
         JSValue namespaceValue = exportedValue;
         if (exp.kind == Wasm::ExternalKind::Global) {

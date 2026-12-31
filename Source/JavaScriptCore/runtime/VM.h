@@ -103,7 +103,6 @@ namespace JSC {
 
 class ArgList;
 class BuiltinExecutables;
-class BytecodeIntrinsicRegistry;
 class CallFrame;
 enum class CallMode;
 enum class CommonJITThunkID : uint16_t;
@@ -1070,8 +1069,6 @@ public:
     void setShouldBuildPCToCodeOriginMapping() { m_shouldBuildPCToCodeOriginMapping = true; }
     bool shouldBuilderPCToCodeOriginMapping() const { return m_shouldBuildPCToCodeOriginMapping; }
 
-    BytecodeIntrinsicRegistry& bytecodeIntrinsicRegistry() { return *m_bytecodeIntrinsicRegistry; }
-    
     ShadowChicken* shadowChicken() { return m_shadowChicken.getIfExists(); }
     ShadowChicken& ensureShadowChicken() { return m_shadowChicken.get(*this); }
     
@@ -1291,7 +1288,6 @@ private:
 #endif
     std::unique_ptr<FuzzerAgent> m_fuzzerAgent;
     LazyUniqueRef<VM, ShadowChicken> m_shadowChicken;
-    std::unique_ptr<BytecodeIntrinsicRegistry> m_bytecodeIntrinsicRegistry;
     uint64_t m_drainMicrotaskDelayScopeCount { 0 };
     uint64_t m_recentLatin1JSONStringifyLengths { 0 };
     uint64_t m_recentUTF16JSONStringifyLengths { 0 };

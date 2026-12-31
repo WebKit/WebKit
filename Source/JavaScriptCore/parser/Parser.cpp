@@ -216,7 +216,7 @@ NODELETE static ALWAYS_INLINE bool isPrivateFieldName(UniquedStringImpl* uid)
 template <typename LexerType>
 std::expected<typename Parser<LexerType>::ParseInnerResult, RefPtr<StringImpl>> Parser<LexerType>::parseInner(const Identifier& calleeName, ParsingContext parsingContext, std::optional<int> functionConstructorParametersEndPosition, const FixedVector<UnlinkedFunctionExecutable::ClassElementDefinition>* classElementDefinitions, const PrivateNameEnvironment* parentScopePrivateNames)
 {
-    ASTBuilder context(const_cast<VM&>(m_vm), m_parserArena, const_cast<SourceCode*>(m_source));
+    ASTBuilder context(m_parserArena, const_cast<SourceCode*>(m_source));
     SourceParseMode parseMode = sourceParseMode();
     Scope* scope = currentScope();
     scope->setIsLexicalScope();
@@ -375,7 +375,7 @@ template <class TreeBuilder> bool Parser<LexerType>::isArrowFunctionParameters(T
         if (consume(CLOSEPAREN))
             isArrowFunction = match(ARROWFUNCTION);
         else {
-            SyntaxChecker syntaxChecker(const_cast<VM&>(m_vm), m_lexer.get());
+            SyntaxChecker syntaxChecker;
             // We make fake scope, otherwise parseFormalParameters will add variable to current scope that lead to errors
             AutoPopScope fakeScope(this, pushScope());
 
@@ -469,7 +469,7 @@ template <typename LexerType>
 template <class TreeBuilder> TreeSourceElements Parser<LexerType>::parseModuleSourceElements(TreeBuilder& context)
 {
     TreeSourceElements sourceElements = context.createSourceElements();
-    SyntaxChecker syntaxChecker(const_cast<VM&>(m_vm), m_lexer.get());
+    SyntaxChecker syntaxChecker;
 
     while (true) {
         TreeStatement statement = 0;
@@ -583,7 +583,7 @@ template <class TreeBuilder> TreeSourceElements Parser<LexerType>::parseGenerato
         generatorBodyScope->setConstructorKind(ConstructorKind::None);
         generatorBodyScope->setExpectedSuperBinding(m_superBinding);
 
-        SyntaxChecker generatorFunctionContext(const_cast<VM&>(m_vm), m_lexer.get());
+        SyntaxChecker generatorFunctionContext;
         failIfFalse(parseSourceElements(generatorFunctionContext, mode), "Cannot parse the body of a generator");
         bodySuperBinding = adjustSuperBindingForBaseConstructor(ConstructorKind::None, m_superBinding, SourceParseMode::GeneratorBodyMode, generatorBodyScope.scope());
         popScope(generatorBodyScope, TreeBuilder::NeedsFreeVariableInfo);
@@ -624,7 +624,7 @@ template <class TreeBuilder> TreeSourceElements Parser<LexerType>::parseAsyncFun
         asyncFunctionBodyScope->setSourceParseMode(sourceParseMode());
         resetImplementationVisibilityIfNeeded();
 
-        SyntaxChecker syntaxChecker(const_cast<VM&>(m_vm), m_lexer.get());
+        SyntaxChecker syntaxChecker;
         if (isArrowFunctionBodyExpression) {
             if (m_debuggerParseData)
                 failIfFalse(parseArrowFunctionSingleExpressionBodySourceElements(context), "Cannot parse the body of async arrow function");
@@ -714,7 +714,7 @@ template <class TreeBuilder> TreeSourceElements Parser<LexerType>::parseAsyncGen
         asyncFunctionBodyScope->setSourceParseMode(sourceParseMode());
         resetImplementationVisibilityIfNeeded();
 
-        SyntaxChecker syntaxChecker(const_cast<VM&>(m_vm), m_lexer.get());
+        SyntaxChecker syntaxChecker;
         if (isArrowFunctionBodyExpression) {
             if (m_debuggerParseData)
                 failIfFalse(parseArrowFunctionSingleExpressionBodySourceElements(context), "Cannot parse the body of async arrow function");
@@ -2654,7 +2654,7 @@ template <class TreeBuilder> bool Parser<LexerType>::parseFunctionInfo(TreeBuild
         return false;
     };
 
-    SyntaxChecker syntaxChecker(const_cast<VM&>(m_vm), m_lexer.get());
+    SyntaxChecker syntaxChecker;
 
     ParserState oldState;
     if ((SourceParseModeSet(SourceParseMode::ArrowFunctionMode, SourceParseMode::AsyncArrowFunctionMode).contains(mode))) [[unlikely]] {
@@ -3320,8 +3320,7 @@ parseMethod:
             DepthManager statementDepth(&m_statementDepth);
             m_statementDepth = 0;
             failIfFalse(parseBlockStatement(context, BlockType::StaticBlock), "Cannot parse class static block");
-            auto* symbolImpl = std::bit_cast<SymbolImpl*>(Identifiers::staticInitializerBlockPrivateName().impl());
-            ident = m_parserArena.identifierArena().makeIdentifier(const_cast<VM&>(m_vm), symbolImpl);
+            ident = Identifiers::staticInitializerBlockPrivateName().impl();
             property = context.createProperty(ident, type, SuperBinding::Needed, tag);
             classScope->markLastUsedVariablesSetAsCaptured(usedVariablesSize);
         } else {

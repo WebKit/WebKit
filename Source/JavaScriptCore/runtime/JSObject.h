@@ -1337,12 +1337,12 @@ static_assert(!(sizeof(JSObjectWithButterfly) % sizeof(WriteBarrierBase<Unknown>
 static_assert(sizeof(JSObject) == sizeof(JSCell), "JSObject should be the same size as JSCell (no butterfly)");
 static_assert(JSObject::butterflyOffset() == sizeof(JSObject), "butterfly offset must be right after JSObject");
 
-ALWAYS_INLINE Identifier makeIdentifier(VM& vm, ASCIILiteral literal)
+ALWAYS_INLINE Identifier makeIdentifier(ASCIILiteral literal)
 {
-    return Identifier::fromString(vm, literal);
+    return Identifier::fromString(literal);
 }
 
-ALWAYS_INLINE Identifier makeIdentifier(VM&, const Identifier& name)
+ALWAYS_INLINE Identifier makeIdentifier(const Identifier& name)
 {
     return name;
 }
@@ -1361,12 +1361,12 @@ bool setterThatIgnoresPrototypeProperties(JSGlobalObject*, JSValue thisValue, JS
 // have the expected meanings.
 #define JSC_NATIVE_INTRINSIC_FUNCTION(jsName, cppName, attributes, length, implementationVisibility, intrinsic) \
     putDirectNativeFunction(\
-        vm, globalObject, makeIdentifier(vm, (jsName)), (length), cppName, \
+        vm, globalObject, makeIdentifier((jsName)), (length), cppName, \
         (implementationVisibility), (intrinsic), (attributes))
 
 #define JSC_NATIVE_INTRINSIC_FUNCTION_WITHOUT_TRANSITION(jsName, cppName, attributes, length, implementationVisibility, intrinsic) \
     putDirectNativeFunctionWithoutTransition(\
-        vm, globalObject, makeIdentifier(vm, (jsName)), (length), cppName, \
+        vm, globalObject, makeIdentifier((jsName)), (length), cppName, \
         (implementationVisibility), (intrinsic), (attributes))
 
 // As above, but this assumes that the function you're defining doesn't have an
@@ -1381,11 +1381,11 @@ bool setterThatIgnoresPrototypeProperties(JSGlobalObject*, JSValue thisValue, JS
 // also intrinsics, but we probably will do that eventually.
 #define JSC_BUILTIN_FUNCTION(jsName, generatorName, attributes) \
     putDirectBuiltinFunction(\
-        vm, globalObject, makeIdentifier(vm, (jsName)), (generatorName)(vm), (attributes))
+        vm, globalObject, makeIdentifier((jsName)), (generatorName)(vm), (attributes))
 
 #define JSC_BUILTIN_FUNCTION_WITHOUT_TRANSITION(jsName, generatorName, attributes) \
     putDirectBuiltinFunctionWithoutTransition(\
-        vm, globalObject, makeIdentifier(vm, (jsName)), (generatorName)(vm), (attributes))
+        vm, globalObject, makeIdentifier((jsName)), (generatorName)(vm), (attributes))
 
 #define JSC_TO_STRING_TAG_WITHOUT_TRANSITION() \
     putDirectWithoutTransition(vm, Identifiers::toStringTagSymbol(), \
@@ -1394,12 +1394,12 @@ bool setterThatIgnoresPrototypeProperties(JSGlobalObject*, JSValue thisValue, JS
 // Helper for defining native getters on properties.
 #define JSC_NATIVE_INTRINSIC_GETTER(jsName, cppName, attributes, intrinsic)  \
     putDirectNativeIntrinsicGetter(\
-        vm, globalObject, makeIdentifier(vm, (jsName)), (cppName), \
+        vm, globalObject, makeIdentifier((jsName)), (cppName), \
         (intrinsic), ((attributes) | JSC::PropertyAttribute::Accessor))
 
 #define JSC_NATIVE_INTRINSIC_GETTER_WITHOUT_TRANSITION(jsName, cppName, attributes, intrinsic)  \
     putDirectNativeIntrinsicGetterWithoutTransition(\
-        vm, globalObject, makeIdentifier(vm, (jsName)), (cppName), \
+        vm, globalObject, makeIdentifier((jsName)), (cppName), \
         (intrinsic), ((attributes) | JSC::PropertyAttribute::Accessor))
 
 #define JSC_NATIVE_GETTER(jsName, cppName, attributes) \

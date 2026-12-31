@@ -85,7 +85,7 @@ std::optional<WebAssemblyCompileOptions> WebAssemblyCompileOptions::tryCreate(JS
     }
 
     if (Options::acceptEagerWasmValidationOption()) {
-        JSValue eagerValidateValue = optionsObject->get(globalObject, PropertyName(Identifier::fromString(vm, "eagerValidate"_s)));
+        JSValue eagerValidateValue = optionsObject->get(globalObject, PropertyName(Identifier::fromString("eagerValidate"_s)));
         RETURN_IF_EXCEPTION(scope, std::nullopt);
         if (eagerValidateValue.isBoolean())
             options.m_eagerValidate = eagerValidateValue.asBoolean();

@@ -191,7 +191,7 @@ JSObject* ProgramExecutable::initializeGlobalProperties(VM& vm, JSGlobalObject* 
                 if (entry.value.isFunction() || entry.value.isSloppyModeHoistedFunction())
                     continue;
                 ASSERT(entry.value.isVar());
-                const Identifier& ident = Identifier::fromUid(vm, entry.key.get());
+                const Identifier& ident = Identifier::fromUid(entry.key.get());
                 bool canDeclare = globalObject->canDeclareGlobalVar(ident);
                 RETURN_IF_EXCEPTION(throwScope, nullptr);
                 if (!canDeclare)
@@ -210,7 +210,7 @@ JSObject* ProgramExecutable::initializeGlobalProperties(VM& vm, JSGlobalObject* 
             if (!entry.value.isSloppyModeHoistedFunction())
                 continue;
 
-            const Identifier& ident = Identifier::fromUid(vm, entry.key.get());
+            const Identifier& ident = Identifier::fromUid(entry.key.get());
 
             if (hasGlobalLexicalDeclarations) {
                 bool hasProperty = globalLexicalEnvironment->hasProperty(globalObject, ident);
@@ -245,7 +245,7 @@ JSObject* ProgramExecutable::initializeGlobalProperties(VM& vm, JSGlobalObject* 
         if (entry.value.isFunction() || entry.value.isSloppyModeHoistedFunction())
             continue;
         ASSERT(entry.value.isVar());
-        globalObject->createGlobalVarBinding<BindingCreationContext::Global>(Identifier::fromUid(vm, entry.key.get()));
+        globalObject->createGlobalVarBinding<BindingCreationContext::Global>(Identifier::fromUid(entry.key.get()));
         RETURN_IF_EXCEPTION(throwScope, nullptr);
     }
 

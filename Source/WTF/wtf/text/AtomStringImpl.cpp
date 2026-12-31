@@ -28,6 +28,7 @@
 #include <wtf/dtoa.h>
 #include <wtf/text/ASCIIFastPath.h>
 #include <wtf/text/AtomStringTable.h>
+#include <wtf/text/AtomStrings.h>
 #include <wtf/text/IntegerToStringConversion.h>
 #include <wtf/text/StringImplFunctions.h>
 #include <wtf/text/WTFString.h>
@@ -84,6 +85,9 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(std::span<const char16_t> characters)
     if (characters.empty())
         return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
+    if (characters.size() == 1 && isLatin1(characters[0]))
+        return StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(characters[0])).get();
+
     UTF16Buffer buffer { characters };
     return addToStringTable<UTF16Buffer, UTF16BufferTranslator>(buffer);
 }
@@ -95,6 +99,9 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(HashTranslatorCharBuffer<char16_t>& b
 
     if (buffer.characters.empty())
         return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
+
+    if (buffer.characters.size() == 1 && isLatin1(buffer.characters[0]))
+        return StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(buffer.characters[0])).get();
 
     return addToStringTable<UTF16Buffer, UTF16BufferTranslator>(buffer);
 }
@@ -151,6 +158,12 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(StringImpl* baseString, unsigned star
         if (!start)
             return add(baseString);
         length = maxLength;
+    }
+
+    if (length == 1) {
+        char16_t character = baseString->at(start);
+        if (isLatin1(character))
+            return StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(character)).get();
     }
 
     SubstringLocation buffer = { baseString, start, length };
@@ -239,6 +252,9 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(HashTranslatorCharBuffer<Latin1Charac
     if (buffer.characters.empty())
         return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
+    if (buffer.characters.size() == 1)
+        return StaticAtomStrings::singleCharacterAtom(buffer.characters[0]).get();
+
     return addToStringTable<Latin1Buffer, Latin1BufferTranslator>(buffer);
 }
 
@@ -249,6 +265,9 @@ RefPtr<AtomStringImpl> AtomStringImpl::add(std::span<const Latin1Character> char
 
     if (characters.empty())
         return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
+
+    if (characters.size() == 1)
+        return StaticAtomStrings::singleCharacterAtom(characters[0]).get();
 
     Latin1Buffer buffer { characters };
     return addToStringTable<Latin1Buffer, Latin1BufferTranslator>(buffer);
@@ -261,6 +280,9 @@ SUPPRESS_NODELETE Ref<AtomStringImpl> AtomStringImpl::addLiteral(std::span<const
 {
     ASSERT(characters.data());
     ASSERT(!characters.empty());
+
+    if (characters.size() == 1)
+        return *StaticAtomStrings::singleCharacterAtom(characters[0]).get();
 
     Latin1Buffer buffer { characters };
     return addToStringTable<Latin1Buffer, BufferFromStaticDataTranslator<Latin1Character>>(buffer);
@@ -317,6 +339,12 @@ Ref<AtomStringImpl> AtomStringImpl::addSlowCase(StringImpl& string)
     if (!string.length())
         return *uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
 
+    if (string.length() == 1) {
+        char16_t character = string.at(0);
+        if (isLatin1(character))
+            return *StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(character)).get();
+    }
+
     if (string.isStatic())
         return addStatic(string);
 
@@ -334,6 +362,12 @@ Ref<AtomStringImpl> AtomStringImpl::addSlowCase(Ref<StringImpl>&& string)
     // Their length is zero, but they are not AtomStringImpl.
     if (!string->length())
         return *uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
+
+    if (string->length() == 1) {
+        char16_t character = string->at(0);
+        if (isLatin1(character))
+            return *StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(character)).get();
+    }
 
     if (string->isStatic())
         return addStatic(WTF::move(string));
@@ -359,6 +393,12 @@ RefPtr<AtomStringImpl> AtomStringImpl::lookUpSlowCase(StringImpl& string)
 
     if (!string.length())
         return uncheckedDowncast<AtomStringImpl>(StringImpl::emptySingleton());
+
+    if (string.length() == 1) {
+        char16_t character = string.at(0);
+        if (isLatin1(character))
+            return StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(character)).get();
+    }
 
     return atomStringTable().lookUp(string);
 }
@@ -419,12 +459,18 @@ RefPtr<AtomStringImpl> AtomStringImpl::fromUTF8(const char* characters)
 
 RefPtr<AtomStringImpl> AtomStringImpl::lookUp(std::span<const Latin1Character> characters)
 {
+    if (characters.size() == 1)
+        return StaticAtomStrings::singleCharacterAtom(characters[0]).get();
+
     Latin1Buffer buffer { characters };
     return atomStringTable().lookUp<Latin1Buffer, Latin1BufferTranslator>(buffer);
 }
 
 RefPtr<AtomStringImpl> AtomStringImpl::lookUp(std::span<const char16_t> characters)
 {
+    if (characters.size() == 1 && isLatin1(characters[0]))
+        return StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(characters[0])).get();
+
     UTF16Buffer buffer { characters };
     return atomStringTable().lookUp<UTF16Buffer, UTF16BufferTranslator>(buffer);
 }

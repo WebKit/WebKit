@@ -135,7 +135,7 @@ Identifier JSAPIGlobalObject::moduleLoaderResolve(JSGlobalObject* globalObject, 
 
     auto result = computeValidImportSpecifier(base, name.get());
     if (result)
-        return Identifier::fromString(vm, protect(result.value().string()).get());
+        return Identifier::fromString(protect(result.value().string()).get());
 
     throwVMError(globalObject, scope, createError(globalObject, result.error().get()));
     return { };
@@ -155,8 +155,8 @@ JSPromise* JSAPIGlobalObject::moduleLoaderImportModule(JSGlobalObject* globalObj
 
     Identifier originURL;
     if (RefPtr originString = sourceOrigin.string())
-        originURL = Identifier::fromString(vm, originString.get());
-    auto result = importModule(globalObject, Identifier::fromString(vm, specifier->get()), originURL, WTF::move(fetchParams), nullptr, deferred);
+        originURL = Identifier::fromString(originString.get());
+    auto result = importModule(globalObject, Identifier::fromString(specifier->get()), originURL, WTF::move(fetchParams), nullptr, deferred);
     RETURN_IF_EXCEPTION(scope, reject(scope));
     return result;
 }
@@ -202,7 +202,7 @@ JSPromise* JSAPIGlobalObject::moduleLoaderFetch(JSGlobalObject* globalObject, JS
 
         NSURL *sourceURL = [jsScript.get() sourceURL];
         RefPtr oldModuleKey = AtomStringImpl::add([sourceURL absoluteString]);
-        if (Identifier::fromString(vm, oldModuleKey.get()) != moduleKey) [[unlikely]]
+        if (Identifier::fromString(oldModuleKey.get()) != moduleKey) [[unlikely]]
             return rejectPromise(makeStringImpl("The same JSScript was provided for two different identifiers, previously: "_s, oldModuleKey, " and now: "_s, moduleKey.impl()));
 
         promise->resolve(globalObject, vm, source);
@@ -274,7 +274,7 @@ JSValue JSAPIGlobalObject::loadAndEvaluateJSScriptModule(const JSLockHolder&, JS
     VM& vm = this->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    Identifier key = Identifier::fromString(vm, AtomStringImpl::add([[script sourceURL] absoluteString]).get());
+    Identifier key = Identifier::fromString(AtomStringImpl::add([[script sourceURL] absoluteString]).get());
     JSPromise* promise = importModule(this, key, { }, nullptr, nullptr);
     RETURN_IF_EXCEPTION(scope, { });
     auto* result = JSPromise::create(vm, this->promiseStructure());
