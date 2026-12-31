@@ -470,10 +470,8 @@ template<CSSPropertyID property> static RefPtr<CSSValue> consumeBackgroundSize(C
         if constexpr (property == CSSPropertyID::WebkitBackgroundSize) {
             // Legacy syntax: "-webkit-background-size: 10px" is equivalent to "background-size: 10px 10px".
             vertical = horizontal;
-        } else if constexpr (property == CSSPropertyID::BackgroundSize) {
+        } else if constexpr (property == CSSPropertyID::BackgroundSize || property == CSSPropertyID::MaskSize) {
             vertical = CSSKeywordValue::create(CSSValueID::Auto);
-        } else if constexpr (property == CSSPropertyID::MaskSize) {
-            return horizontal;
         }
     }
 
