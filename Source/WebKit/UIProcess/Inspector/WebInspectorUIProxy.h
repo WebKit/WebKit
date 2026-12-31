@@ -207,6 +207,11 @@ public:
     bool isUnderTest() const { return m_underTest; }
     void markAsUnderTest() { m_underTest = true; }
 
+    // Self-testing loads the real inspector frontend page and shows its window, unlike under-test,
+    // while still marking the frontend as automatable using the under-test frontend contract.
+    bool isSelfTesting() const { return m_selfTesting; }
+    void setSelfTesting(bool selfTesting) { m_selfTesting = selfTesting; }
+
     void setDiagnosticLoggingAvailable(bool);
 
     void systemAppearanceDidChange();
@@ -343,6 +348,7 @@ private:
 #endif
     
     bool m_underTest { false };
+    bool m_selfTesting { false };
     bool m_isVisible { false };
     bool m_isAttached { false };
     bool m_canAttach { false };

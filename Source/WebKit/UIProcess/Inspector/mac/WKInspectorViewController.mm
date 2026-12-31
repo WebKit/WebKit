@@ -181,6 +181,10 @@ static void* const safeAreaInsetsKVOContext = (void*)&safeAreaInsetsKVOContext;
 
     [_configuration applyToWebViewConfiguration:configuration.get()];
 
+    // A self-testing frontend is driven through automation, so the inspector page must be enumerable by an automation session.
+    if (self.selfTesting)
+        [configuration _setControlledByAutomation:YES];
+
     RetainPtr delegate = _delegate.get();
     if (!!delegate && [delegate respondsToSelector:@selector(inspectorViewControllerInspectorIsUnderTest:)]) {
         if ([delegate inspectorViewControllerInspectorIsUnderTest:self]) {
