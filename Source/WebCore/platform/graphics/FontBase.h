@@ -125,7 +125,7 @@ public:
     void setIsUsedInSystemFallbackFontCache() { m_isUsedInSystemFallbackFontCache = true; }
     bool shouldNotBeUsedForArabic() const { return m_shouldNotBeUsedForArabic; };
 
-#if USE(CORE_TEXT)
+#if USE(CORE_TEXT) || USE(SKIA)
     bool supportsSmallCaps() const;
     bool supportsAllSmallCaps() const;
     bool supportsPetiteCaps() const;
@@ -170,13 +170,15 @@ protected:
 
     enum class IsSystemFallbackFontPlaceholder : bool { No, Yes };
 
-#if PLATFORM(COCOA)
+#if PLATFORM(COCOA) || USE(SKIA)
     enum class SupportsFeature : uint8_t {
         No,
         Yes,
         Unknown
     };
+#endif
 
+#if PLATFORM(COCOA)
     class ComplexColorFormatGlyphs {
     public:
         static ComplexColorFormatGlyphs createWithNoRelevantTables();
@@ -227,11 +229,13 @@ protected:
     RefPtr<OpenTypeVerticalData> m_verticalData;
 #endif
 
-#if PLATFORM(COCOA)
+#if PLATFORM(COCOA) || USE(SKIA)
     mutable SupportsFeature m_supportsSmallCaps { SupportsFeature::Unknown };
     mutable SupportsFeature m_supportsAllSmallCaps { SupportsFeature::Unknown };
     mutable SupportsFeature m_supportsPetiteCaps { SupportsFeature::Unknown };
     mutable SupportsFeature m_supportsAllPetiteCaps { SupportsFeature::Unknown };
+#endif
+#if PLATFORM(COCOA)
     mutable SupportsFeature m_supportsOpenTypeAlternateHalfWidths { SupportsFeature::Unknown };
 
     mutable std::optional<PAL::OTSVGTable> m_otSVGTable;

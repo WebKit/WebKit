@@ -33,6 +33,7 @@
 #include "PathSkia.h"
 #include "SkiaHarfBuzzFont.h"
 #include <algorithm>
+#include <hb-ot.h>
 #include <hb.h>
 #include <skia/core/SkFont.h>
 #include <skia/core/SkFontMetrics.h>
@@ -193,6 +194,53 @@ RefPtr<Font> Font::platformCreateHalfWidthFont() const
 void Font::determinePitch()
 {
     m_treatAsFixedPitch = m_platformData.isFixedPitch();
+}
+
+static constexpr hb_tag_t smallCapsTag = HB_TAG('s', 'm', 'c', 'p');
+static constexpr hb_tag_t capitalsToSmallCapsTag = HB_TAG('c', '2', 's', 'c');
+static constexpr hb_tag_t petiteCapsTag = HB_TAG('p', 'c', 'a', 'p');
+static constexpr hb_tag_t capitalsToPetiteCapsTag = HB_TAG('c', '2', 'p', 'c');
+
+static bool supportsOpenTypeFeatures(const FontPlatformData& platformData, std::initializer_list<hb_tag_t> requiredFeatures)
+{
+    auto* face = hb_font_get_face(platformData.hbFont());
+    unsigned featureCount = hb_ot_layout_table_get_feature_tags(face, HB_OT_TAG_GSUB, 0, nullptr, nullptr);
+    if (!featureCount)
+        return false;
+
+    Vector<hb_tag_t> features(featureCount);
+    hb_ot_layout_table_get_feature_tags(face, HB_OT_TAG_GSUB, 0, &featureCount, features.mutableSpan().data());
+    return std::ranges::all_of(requiredFeatures, [&](auto feature) {
+        return features.contains(feature);
+    });
+}
+
+bool FontBase::supportsSmallCaps() const
+{
+    if (m_supportsSmallCaps == SupportsFeature::Unknown)
+        m_supportsSmallCaps = supportsOpenTypeFeatures(m_platformData, { smallCapsTag }) ? SupportsFeature::Yes : SupportsFeature::No;
+    return m_supportsSmallCaps == SupportsFeature::Yes;
+}
+
+bool FontBase::supportsAllSmallCaps() const
+{
+    if (m_supportsAllSmallCaps == SupportsFeature::Unknown)
+        m_supportsAllSmallCaps = supportsOpenTypeFeatures(m_platformData, { smallCapsTag, capitalsToSmallCapsTag }) ? SupportsFeature::Yes : SupportsFeature::No;
+    return m_supportsAllSmallCaps == SupportsFeature::Yes;
+}
+
+bool FontBase::supportsPetiteCaps() const
+{
+    if (m_supportsPetiteCaps == SupportsFeature::Unknown)
+        m_supportsPetiteCaps = supportsOpenTypeFeatures(m_platformData, { petiteCapsTag }) ? SupportsFeature::Yes : SupportsFeature::No;
+    return m_supportsPetiteCaps == SupportsFeature::Yes;
+}
+
+bool FontBase::supportsAllPetiteCaps() const
+{
+    if (m_supportsAllPetiteCaps == SupportsFeature::Unknown)
+        m_supportsAllPetiteCaps = supportsOpenTypeFeatures(m_platformData, { petiteCapsTag, capitalsToPetiteCapsTag }) ? SupportsFeature::Yes : SupportsFeature::No;
+    return m_supportsAllPetiteCaps == SupportsFeature::Yes;
 }
 
 bool Font::platformSupportsCodePoint(char32_t character, std::optional<char32_t> variation) const
