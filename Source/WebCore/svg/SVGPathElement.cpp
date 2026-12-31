@@ -284,6 +284,7 @@ void SVGPathElement::collectPresentationalHintsForAttribute(const QualifiedName&
 
 void SVGPathElement::collectExtraStyleForPresentationalHints(MutableStyleProperties& style)
 {
+    SVGGeometryElement::collectExtraStyleForPresentationalHints(style);
     if (!document().settings().cssDPropertyEnabled())
         return;
     if (!style.hasProperty(CSSPropertyID::D))

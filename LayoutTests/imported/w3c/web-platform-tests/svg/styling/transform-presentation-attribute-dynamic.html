@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>SVG styling: changing the transform attribute repeatedly moves the element</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<link rel="match" href="transform-presentation-attribute-dynamic-ref.html">
+<meta name="assert" content="Each change of the transform attribute, through setAttribute or the SVG DOM, is rendered.">
+<script src="/common/reftest-wait.js"></script>
+<svg width="300" height="200">
+  <g id="g" transform="translate(0, 0)">
+    <rect width="50" height="50" fill="green"></rect>
+  </g>
+  <rect id="rect" y="100" width="50" height="50" fill="green" transform="translate(0, 0)"></rect>
+</svg>
+<script>
+const g = document.getElementById("g");
+const rect = document.getElementById("rect");
+let step = 0;
+
+function tick() {
+  step++;
+  g.setAttribute("transform", `translate(${step * 50}, 0)`);
+  rect.transform.baseVal.getItem(0).setTranslate(step * 50, 0);
+  if (step < 4) {
+    requestAnimationFrame(tick);
+    return;
+  }
+  takeScreenshot();
+}
+
+requestAnimationFrame(() => requestAnimationFrame(tick));
+</script>
+</html>

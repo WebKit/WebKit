@@ -1,0 +1,3 @@
+
+PASS A transform animation that ends while its target is disconnected does not leave the animated value in the computed style
+

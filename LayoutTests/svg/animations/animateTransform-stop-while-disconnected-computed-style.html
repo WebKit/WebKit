@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<svg id="svg" width="200" height="200">
+  <g id="target">
+    <rect width="10" height="10"></rect>
+  </g>
+  <animateTransform id="animation" href="#target" attributeName="transform" type="translate" from="0 0" to="100 0" dur="1s" fill="remove"></animateTransform>
+</svg>
+<script>
+async_test(t => {
+    window.addEventListener("load", () => t.step_timeout(() => {
+        const svg = document.getElementById("svg");
+        const target = document.getElementById("target");
+        svg.pauseAnimations();
+        svg.setCurrentTime(0.5);
+        assert_equals(new DOMMatrixReadOnly(getComputedStyle(target).transform).e, 50, "translation while animating");
+
+        target.remove();
+        svg.setCurrentTime(2);
+        svg.appendChild(target);
+        assert_equals(getComputedStyle(target).transform, "none");
+        t.done();
+    }, 0));
+}, "A transform animation that ends while its target is disconnected does not leave the animated value in the computed style");
+</script>

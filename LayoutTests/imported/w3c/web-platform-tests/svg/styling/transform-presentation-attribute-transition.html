@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>SVG styling: changing the transform attribute starts a CSS transition</title>
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/styling.html#PresentationAttributes">
+<link rel="help" href="https://drafts.csswg.org/css-transitions-1/#starting">
+<meta name="assert" content="The transform attribute is a presentation attribute for the transform property, so changing it starts a transition on that property.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+  rect {
+    transition: transform 100s -50s linear;
+  }
+</style>
+<body>
+<svg width="200" height="200">
+  <rect id="translated" width="10" height="10" transform="translate(0, 0)"></rect>
+  <rect id="rotated" width="10" height="10" transform="rotate(0, 50, 50)"></rect>
+</svg>
+<script>
+function assert_matrix(actualString, expectedString) {
+  const actual = new DOMMatrixReadOnly(actualString);
+  const expected = new DOMMatrixReadOnly(expectedString);
+  for (const component of ["a", "b", "c", "d", "e", "f"])
+    assert_approx_equals(actual[component], expected[component], 1e-3, `matrix component '${component}'`);
+}
+
+test(() => {
+  const rect = document.getElementById("translated");
+  getComputedStyle(rect).transform;
+  rect.setAttribute("transform", "translate(100, 0)");
+
+  const animations = rect.getAnimations();
+  assert_equals(animations.length, 1, "number of animations");
+  assert_true(animations[0] instanceof CSSTransition, "animation is a CSSTransition");
+  assert_equals(animations[0].transitionProperty, "transform");
+  assert_matrix(getComputedStyle(rect).transform, "translate(50px, 0px)");
+}, "Changing the transform attribute starts a transition on the transform property");
+
+test(() => {
+  const rect = document.getElementById("rotated");
+  getComputedStyle(rect).transform;
+  rect.setAttribute("transform", "rotate(90, 50, 50)");
+
+  assert_equals(rect.getAnimations().length, 1, "number of animations");
+  assert_matrix(getComputedStyle(rect).transform, "translate(50px, 50px) rotate(45deg) translate(-50px, -50px)");
+}, "Changing the angle of a rotate(a, cx, cy) transform attribute transitions around the center");
+</script>
+</body>

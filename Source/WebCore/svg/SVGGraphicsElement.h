@@ -67,6 +67,7 @@ public:
     void invalidateConcatenatedTransformCache() const { m_cachedConcatenatedTransform = std::nullopt; }
 
     virtual bool hasTransformRelatedAttributes() const { return !concatenatedTransform().isIdentity() || m_supplementalTransform; }
+    virtual bool mapsTransformAttributeToStyle() const { return true; }
 
     Ref<SVGRect> getBBoxForBindings();
     virtual FloatRect getBBox(StyleUpdateStrategy = StyleUpdateStrategy::Allow);
@@ -92,6 +93,8 @@ protected:
 
     void attributeChanged(const QualifiedName&, const AtomString& oldValue, const AtomString& newValue, AttributeModificationReason) override;
     void svgAttributeChanged(const QualifiedName&) override;
+    void collectExtraStyleForPresentationalHints(MutableStyleProperties&) override;
+    NeedsPostConnectionSteps insertionSteps(InsertionType, ContainerNode&) override;
     void didAttachRenderers() override;
 
     void invalidateResourceImageBuffersIfNeeded();

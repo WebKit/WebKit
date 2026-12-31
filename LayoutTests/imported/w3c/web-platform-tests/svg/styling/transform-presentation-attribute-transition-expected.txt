@@ -1,0 +1,4 @@
+
+PASS Changing the transform attribute starts a transition on the transform property
+PASS Changing the angle of a rotate(a, cx, cy) transform attribute transitions around the center
+
