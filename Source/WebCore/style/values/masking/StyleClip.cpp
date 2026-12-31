@@ -98,9 +98,9 @@ auto Blending<ClipRect>::canBlend(const ClipRect& a, const ClipRect& b) -> bool
 auto Blending<ClipRect>::requiresInterpolationForAccumulativeIteration(const ClipRect& a, const ClipRect& b) -> bool
 {
     return Style::requiresInterpolationForAccumulativeIteration(a.value->top(), b.value->top())
-        && Style::requiresInterpolationForAccumulativeIteration(a.value->right(), b.value->right())
-        && Style::requiresInterpolationForAccumulativeIteration(a.value->bottom(), b.value->bottom())
-        && Style::requiresInterpolationForAccumulativeIteration(a.value->left(), b.value->left());
+        || Style::requiresInterpolationForAccumulativeIteration(a.value->right(), b.value->right())
+        || Style::requiresInterpolationForAccumulativeIteration(a.value->bottom(), b.value->bottom())
+        || Style::requiresInterpolationForAccumulativeIteration(a.value->left(), b.value->left());
 }
 
 auto Blending<ClipRect>::blend(const ClipRect& a, const ClipRect& b, const BlendingContext& context) -> ClipRect

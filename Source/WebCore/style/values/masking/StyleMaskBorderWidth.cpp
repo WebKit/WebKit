@@ -122,9 +122,9 @@ auto Blending<MaskBorderWidth>::canBlend(const MaskBorderWidth& a, const MaskBor
 auto Blending<MaskBorderWidth>::requiresInterpolationForAccumulativeIteration(const MaskBorderWidth& a, const MaskBorderWidth& b) -> bool
 {
     return Style::requiresInterpolationForAccumulativeIteration(a.values.top(),    b.values.top())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.right(),  b.values.right())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.bottom(), b.values.bottom())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.left(),   b.values.left());
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.right(),  b.values.right())
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.bottom(), b.values.bottom())
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.left(),   b.values.left());
 }
 
 auto Blending<MaskBorderWidth>::blend(const MaskBorderWidth& a, const MaskBorderWidth& b, const BlendingContext& context) -> MaskBorderWidth

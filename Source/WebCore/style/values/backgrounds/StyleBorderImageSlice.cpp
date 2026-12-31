@@ -78,9 +78,9 @@ auto Blending<BorderImageSlice>::canBlend(const BorderImageSlice& a, const Borde
 auto Blending<BorderImageSlice>::requiresInterpolationForAccumulativeIteration(const BorderImageSlice& a, const BorderImageSlice& b) -> bool
 {
     return Style::requiresInterpolationForAccumulativeIteration(a.values.top(),    b.values.top())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.right(),  b.values.right())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.bottom(), b.values.bottom())
-        && Style::requiresInterpolationForAccumulativeIteration(a.values.left(),   b.values.left());
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.right(),  b.values.right())
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.bottom(), b.values.bottom())
+        || Style::requiresInterpolationForAccumulativeIteration(a.values.left(),   b.values.left());
 }
 
 auto Blending<BorderImageSlice>::blend(const BorderImageSlice& a, const BorderImageSlice& b, const BlendingContext& context) -> BorderImageSlice
