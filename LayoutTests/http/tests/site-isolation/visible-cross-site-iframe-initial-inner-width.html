@@ -1,0 +1,101 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script src="/site-isolation/resources/held-response.js"></script>
+<body>
+<script>
+const parserInsertedToken = makeHoldToken("parser-inserted");
+const redirectFirstHopToken = makeHoldToken("redirect-first-hop");
+const redirectSecondHopToken = makeHoldToken("redirect-second-hop");
+const zeroHeightToken = makeHoldToken("zero-height");
+
+// The responses are held until the parent has laid out, so the iframes are parser-inserted but commit after layout.
+// The redirect's first hop is held so the parent has laid out before the redirect creates a second provisional frame.
+// The zero-height iframe has a real width (e.g. an iframe that sizes its height to its content): it is laid out, so it
+// is not "no rect".
+const redirectTarget = encodeURIComponent(`https://localhost:8443${reportPath}?hold=${redirectSecondHopToken}`);
+document.write(`
+<iframe id="parserInsertedFrame" frameborder="0" style="width: 240px; height: 120px" src="http://localhost:8000${reportPath}?hold=${parserInsertedToken}"></iframe>
+<iframe id="redirectFrame" frameborder="0" style="width: 260px; height: 140px" src="http://localhost:8000${reportPath}?hold=${redirectFirstHopToken}&redirect=${redirectTarget}"></iframe>
+<iframe id="laidOutFrame" frameborder="0" style="width: 320px; height: 180px"></iframe>
+<iframe id="zeroHeightFrame" frameborder="0" style="width: 300px; height: 0px" src="https://localhost:8443${reportPath}?hold=${zeroHeightToken}"></iframe>
+`);
+</script>
+<script>
+function firstLoad(id)
+{
+    return new Promise(resolve => document.getElementById(id).addEventListener("load", resolve, { once: true }));
+}
+
+const parserInsertedLoad = firstLoad("parserInsertedFrame");
+const redirectLoad = firstLoad("redirectFrame");
+const zeroHeightLoad = firstLoad("zeroHeightFrame");
+
+async function releaseAfterParentLayout(token)
+{
+    await waitForHeldRequest(token);
+    document.body.offsetHeight;
+    await UIHelper.ensurePresentationUpdate();
+    await releaseHeldRequest(token);
+}
+
+promise_test(async () => {
+    await releaseAfterParentLayout(parserInsertedToken);
+    await parserInsertedLoad;
+    const frame = document.getElementById("parserInsertedFrame");
+    const size = await reportSize(frame);
+    assert_equals(size.initialInnerWidth, 240, "parser-inserted visible cross-site iframe inline script sees its real initialInnerWidth");
+    assert_equals(size.initialInnerHeight, 120, "parser-inserted visible cross-site iframe inline script sees its real initialInnerHeight");
+    assert_equals(size.innerWidth, 240, "parser-inserted visible cross-site iframe keeps its real innerWidth");
+    assert_equals(size.innerHeight, 120, "parser-inserted visible cross-site iframe keeps its real innerHeight");
+}, "A parser-inserted visible cross-site iframe sees its real size at commit on its first cross-site load");
+
+promise_test(async () => {
+    await releaseAfterParentLayout(redirectFirstHopToken);
+    await releaseAfterParentLayout(redirectSecondHopToken);
+    await redirectLoad;
+    const frame = document.getElementById("redirectFrame");
+    const size = await reportSize(frame);
+    assert_equals(size.initialInnerWidth, 260, "redirected parser-inserted cross-site iframe inline script sees its real initialInnerWidth");
+    assert_equals(size.initialInnerHeight, 140, "redirected parser-inserted cross-site iframe inline script sees its real initialInnerHeight");
+    assert_equals(size.innerWidth, 260, "redirected parser-inserted cross-site iframe keeps its real innerWidth");
+    assert_equals(size.innerHeight, 140, "redirected parser-inserted cross-site iframe keeps its real innerHeight");
+}, "A parser-inserted cross-site iframe that redirects to another site sees its real size at commit");
+
+promise_test(async () => {
+    const frame = document.getElementById("laidOutFrame");
+    document.body.offsetHeight;
+
+    const loadPromise = UIHelper.waitForEvent(frame, "load");
+    frame.src = `http://localhost:8000${reportPath}`;
+    await loadPromise;
+
+    const size = await reportSize(frame);
+    assert_equals(size.initialInnerWidth, 320, "visible cross-site iframe inline script sees its real initialInnerWidth");
+    assert_equals(size.initialInnerHeight, 180, "visible cross-site iframe inline script sees its real initialInnerHeight");
+    assert_equals(size.innerWidth, 320, "visible cross-site iframe keeps its real innerWidth");
+    assert_equals(size.innerHeight, 180, "visible cross-site iframe keeps its real innerHeight");
+}, "A visible cross-site iframe sees its real size at commit on its first cross-site load");
+
+promise_test(async () => {
+    await releaseAfterParentLayout(zeroHeightToken);
+    await zeroHeightLoad;
+    const frame = document.getElementById("zeroHeightFrame");
+    const first = await reportSize(frame);
+    assert_equals(first.initialInnerWidth, 300, "parser-inserted zero-height iframe inline script sees its width");
+    assert_equals(first.initialInnerHeight, 0, "parser-inserted zero-height iframe inline script sees 0 height");
+
+    // Navigate it from one cross-site process to another, so the parent already holds a RemoteFrame for it.
+    const loadPromise = UIHelper.waitForEvent(frame, "load");
+    frame.src = `http://localhost:8000${reportPath}`;
+    await loadPromise;
+
+    const second = await reportSize(frame);
+    assert_equals(second.initialInnerWidth, 300, "zero-height iframe navigated to another process sees its width at commit");
+    assert_equals(second.innerWidth, 300, "zero-height iframe navigated to another process keeps its width");
+    assert_equals(second.innerHeight, 0, "zero-height iframe navigated to another process keeps 0 height");
+}, "A zero-height cross-site iframe keeps its width at commit, including after navigating to another process");
+</script>
+</body>

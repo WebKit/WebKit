@@ -1850,6 +1850,51 @@ void WebLocalFrameLoaderClient::transitionToCommittedFromCachedFrame(CachedFrame
     m_frameCameFromBackForwardCache = true;
 }
 
+void WebLocalFrameLoaderClient::setShouldSyncFrameRectAndZoom(bool shouldSync)
+{
+    if (shouldSync) {
+        ++m_syncFrameRectAndZoomCount;
+        updateFrameRectAndZoomIfNeeded(ForceSync::Yes);
+        return;
+    }
+
+    if (m_syncFrameRectAndZoomCount)
+        --m_syncFrameRectAndZoomCount;
+}
+
+void WebLocalFrameLoaderClient::didChangeFrameSize()
+{
+    updateFrameRectAndZoomIfNeeded();
+}
+
+void WebLocalFrameLoaderClient::didChangeFrameOwnerZoom()
+{
+    updateFrameRectAndZoomIfNeeded();
+}
+
+void WebLocalFrameLoaderClient::updateFrameRectAndZoomIfNeeded(ForceSync forceSync)
+{
+    if (!m_syncFrameRectAndZoomCount)
+        return;
+    Ref localFrame = m_localFrame;
+    if (localFrame->isMainFrame())
+        return;
+    RefPtr view = localFrame->view();
+    if (!view)
+        return;
+    auto frameRect = view->frameRect();
+    RefPtr parentFrame = localFrame->tree().parent();
+    float ownerZoom = parentFrame ? parentFrame->frameOwnerZoomFactorForChild(localFrame) : 1.0f;
+    Ref syncData = localFrame->frameTreeSyncData();
+    auto& current = syncData->frameRectAndZoom;
+    // Compare only size and zoom; a forced sync always sends (even for 0x0) to override stale rects.
+    if (forceSync == ForceSync::No && frameRect.size() == current.rect.size() && ownerZoom == current.ownerZoom)
+        return;
+    FrameRectAndZoom frameRectAndZoom { frameRect, ownerZoom };
+    current = frameRectAndZoom;
+    broadcastFrameRectAndZoomToOtherProcesses(frameRectAndZoom);
+}
+
 void WebLocalFrameLoaderClient::transitionToCommittedForNewPage(InitializingIframe initializingIframe)
 {
     RefPtr webPage = m_frame->page();
@@ -1881,12 +1926,36 @@ void WebLocalFrameLoaderClient::transitionToCommittedForNewPage(InitializingIfra
     bool horizontalLock = shouldHideScrollbars || webPage->alwaysShowsHorizontalScroller();
     bool verticalLock = shouldHideScrollbars || webPage->alwaysShowsVerticalScroller();
 
-    // m_frame->coreFrame() is still the RemoteFrame being replaced until commitProvisionalFrame(), so ask the frame being committed.
-    auto size = localFrame->isRootFrame() && !isMainFrame && oldView ? oldView->size() : webPage->size();
+    // m_frame->coreFrame() is still the RemoteFrame until commitProvisionalFrame(); start remote
+    // subframes from their synced rect (0x0 if hidden or not yet laid out) instead of webPage->size().
+    std::optional<IntRect> remoteSubframeRect;
+    if (localFrame->isRootFrame() && !isMainFrame)
+        remoteSubframeRect = oldView && !oldView->size().isZero() ? oldView->frameRect() : localFrame->frameTreeSyncData().frameRectAndZoom.rect;
+    auto size = remoteSubframeRect ? remoteSubframeRect->size() : webPage->size();
     localFrame->createView(size, webPage->backgroundColor(), webPage->fixedLayoutSize(), shouldUseFixedLayout,
         horizontalScrollbarMode, horizontalLock, verticalScrollbarMode, verticalLock);
 
     RefPtr view = localFrame->view();
+
+    if (remoteSubframeRect) {
+        // Keep the frame's position as well as its size; if the parent already holds a RemoteFrame
+        // and delivered the rect before commit, it won't resend. Use Widget::setFrameRect() because
+        // no document is installed yet.
+        view->Widget::setFrameRect(*remoteSubframeRect);
+
+        bool appliedParentLayoutInfo = webPage->applyParentLayoutInfoToNewRemoteSubframeView(localFrame);
+#if PLATFORM(IOS_FAMILY)
+        if (!appliedParentLayoutInfo) {
+            // Only the main frame has obscured insets.
+            view->setUnobscuredContentSize(view->size());
+
+            // Default to the full view until the parent sends an exposed rect (rdar://122429810).
+            view->setExposedViewRect(inViewSpace(FloatRect { { }, view->size() }));
+        }
+#else
+        UNUSED_VARIABLE(appliedParentLayoutInfo);
+#endif
+    }
 
     if (overrideSizeForCSSDefaultViewportUnits)
         view->setOverrideSizeForCSSDefaultViewportUnits(*overrideSizeForCSSDefaultViewportUnits);

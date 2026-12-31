@@ -7268,6 +7268,18 @@ void WebPageProxy::receivedNavigationActionPolicyDecision(WebProcessProxy& proce
         }
 
         if (navigationChangesFrameProcess) {
+            // Seed the cached rect size from the parent process when no provisional frame is syncing it.
+            if (!frame->isMainFrame() && !frame->provisionalFrame()) {
+                if (RefPtr parent = frame->parentFrame(); parent && &parent->process() == &frame->process() && &parent->process() == processInitiatingNavigation.ptr()) {
+                    auto existingRect = frame->remoteFrameRect();
+                    if (auto visibleSize = navigationAction->data().frameInfo.frameMetrics.visibleContentSize; !visibleSize.isZero()) {
+                        if (!existingRect || existingRect->size() != visibleSize)
+                            frame->setRemoteFrameRectAndZoom({ WebCore::IntRect { existingRect ? existingRect->location() : WebCore::IntPoint { }, visibleSize }, frame->frameOwnerZoom() });
+                    } else if (existingRect)
+                        frame->setRemoteFrameRectAndZoom({ { }, frame->frameOwnerZoom() });
+                }
+            }
+
             // Make sure the process to be used for the navigation does not get shutDown now due to destroying SuspendedPageProxy or ProvisionalPageProxy objects.
             auto preventNavigationProcessShutdown = processNavigatingTo->shutdownPreventingScope();
 

@@ -1,0 +1,75 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script src="/site-isolation/resources/held-response.js"></script>
+<body>
+<div id="container" style="display: none">
+    <iframe id="frame" frameborder="0" style="width: 300px; height: 150px"></iframe>
+</div>
+<script>
+const frameWidth = 300;
+const frameHeight = 150;
+
+promise_test(async () => {
+    const container = document.getElementById("container");
+    const frame = document.getElementById("frame");
+
+    const firstLoad = UIHelper.waitForEvent(frame, "load");
+    frame.src = `http://localhost:8000${reportPath}`;
+    await firstLoad;
+
+    const hiddenSize = await reportSize(frame);
+    assert_equals(hiddenSize.initialInnerWidth, 0, "hidden cross-site iframe inline script sees 0 initialInnerWidth");
+    assert_equals(hiddenSize.initialInnerHeight, 0, "hidden cross-site iframe inline script sees 0 initialInnerHeight");
+    assert_equals(hiddenSize.innerWidth, 0, "hidden cross-site iframe stays at 0 width while hidden");
+    assert_equals(hiddenSize.innerHeight, 0, "hidden cross-site iframe stays at 0 height while hidden");
+
+    // Start a cross-site provisional navigation to another process and hold its response. Unhide the iframe
+    // while the provisional load is in flight, so the rect update exercises provisional forwarding.
+    const token = makeHoldToken("shown");
+    const secondLoad = UIHelper.waitForEvent(frame, "load");
+    frame.src = `https://localhost:8443${reportPath}?hold=${token}`;
+    await waitForHeldRequest(token);
+    container.style.display = "block";
+    document.body.offsetHeight;
+    await UIHelper.ensurePresentationUpdate();
+    await releaseHeldRequest(token);
+    await secondLoad;
+
+    let current;
+    await UIHelper.waitForConditionAsync(async () => {
+        current = await reportSize(frame);
+        return current.innerWidth === frameWidth && current.innerHeight === frameHeight;
+    });
+    assert_equals(current.innerWidth, frameWidth, "shown iframe receives its real width and is not stuck at 0");
+    assert_equals(current.innerHeight, frameHeight, "shown iframe receives its real height and is not stuck at 0");
+}, "A hidden cross-site iframe starts at 0x0 and updates properly when shown during a provisional load");
+
+promise_test(async () => {
+    const frame = document.getElementById("frame");
+    const resizedWidth = 200;
+    const resizedHeight = 100;
+
+    // Resize an already-remote iframe while a cross-site provisional load is in flight with a stale
+    // non-empty initialRect so provisional view forwarding updates oldView before commit.
+    const token = makeHoldToken("resized");
+    const thirdLoad = UIHelper.waitForEvent(frame, "load");
+    frame.src = `http://localhost:8000${reportPath}?hold=${token}`;
+    await waitForHeldRequest(token);
+    frame.style.width = `${resizedWidth}px`;
+    frame.style.height = `${resizedHeight}px`;
+    document.body.offsetHeight;
+    await UIHelper.ensurePresentationUpdate();
+    await releaseHeldRequest(token);
+    await thirdLoad;
+
+    const resized = await reportSize(frame);
+    assert_equals(resized.initialInnerWidth, resizedWidth, "resized iframe inline script sees updated width at commit");
+    assert_equals(resized.initialInnerHeight, resizedHeight, "resized iframe inline script sees updated height at commit");
+    assert_equals(resized.innerWidth, resizedWidth, "resized iframe keeps updated width");
+    assert_equals(resized.innerHeight, resizedHeight, "resized iframe keeps updated height");
+}, "A cross-site iframe resized during a provisional load sees its updated size at commit");
+</script>
+</body>

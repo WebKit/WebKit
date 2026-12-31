@@ -1,0 +1,64 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<head>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<script src="/site-isolation/resources/held-response.js"></script>
+<script>
+const stylesheetToken = makeHoldToken("stylesheet");
+const slowSubresourceToken = makeHoldToken("slow-subresource");
+
+const readyFrames = new Map();
+let resolveAllReady;
+const allReady = new Promise(resolve => resolveAllReady = resolve);
+window.addEventListener("message", event => {
+    if (event.data && event.data.ready) {
+        readyFrames.set(event.data.ready, event.data);
+        if (readyFrames.has("frame") && readyFrames.has("loadingFrame"))
+            resolveAllReady();
+    }
+});
+
+async function checkLateRectResize(frame)
+{
+    let size;
+    await UIHelper.waitForConditionAsync(async () => {
+        size = await reportSize(frame);
+        return size.innerWidth === 240 && size.innerHeight === 120 && size.resizeCount >= 1;
+    });
+
+    assert_equals(size.initialInnerWidth, 0, "iframe committed at 0 width before parent layout");
+    assert_equals(size.initialInnerHeight, 0, "iframe committed at 0 height before parent layout");
+    assert_equals(size.innerWidth, 240, "iframe reaches its real width after parent layout");
+    assert_equals(size.innerHeight, 120, "iframe reaches its real height after parent layout");
+    assert_greater_than_equal(size.resizeCount, 1, "iframe receives a resize event when its real rect arrives after committing at 0x0");
+}
+
+promise_test(async () => {
+    try {
+        await waitForHeldRequest(stylesheetToken);
+        await allReady;
+        await waitForHeldRequest(slowSubresourceToken);
+
+        // Release the parent stylesheet while loadingFrame's subresource is still held so parent layout
+        // delivers the real rects to both iframes while loadingFrame is still loading.
+        await releaseHeldRequest(stylesheetToken);
+
+        await checkLateRectResize(document.getElementById("frame"));
+        await checkLateRectResize(document.getElementById("loadingFrame"));
+    } finally {
+        await releaseHeldRequest(stylesheetToken);
+        await releaseHeldRequest(slowSubresourceToken);
+    }
+}, "A cross-site iframe that commits and lays out at 0x0 before parent layout receives a resize event when its real rect arrives");
+
+document.write(`
+<link rel="stylesheet" href="${reportPath}?css=1&hold=${stylesheetToken}">
+</head>
+<body>
+<iframe id="frame" frameborder="0" style="width: 240px; height: 120px" src="http://localhost:8000${reportPath}?notifyReady=frame"></iframe>
+<iframe id="loadingFrame" frameborder="0" style="width: 240px; height: 120px" src="http://localhost:8000${reportPath}?notifyReady=loadingFrame&slowSubresourceToken=${slowSubresourceToken}"></iframe>
+</body>
+`);
+</script>

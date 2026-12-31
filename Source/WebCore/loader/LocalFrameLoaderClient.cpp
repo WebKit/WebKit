@@ -121,4 +121,12 @@ void LocalFrameLoaderClient::dispatchBackForwardItemLoading(const URL& url, cons
     loader->continueLoadURLIntoChildFrame(url, referer, childFrame);
 }
 
+void LocalFrameLoaderClient::didChangeFrameSize()
+{
+}
+
+void LocalFrameLoaderClient::didChangeFrameOwnerZoom()
+{
+}
+
 } // namespace WebCore

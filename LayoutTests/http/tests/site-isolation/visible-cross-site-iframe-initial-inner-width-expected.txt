@@ -1,0 +1,7 @@
+
+
+PASS A parser-inserted visible cross-site iframe sees its real size at commit on its first cross-site load
+PASS A parser-inserted cross-site iframe that redirects to another site sees its real size at commit
+PASS A visible cross-site iframe sees its real size at commit on its first cross-site load
+PASS A zero-height cross-site iframe keeps its width at commit, including after navigating to another process
+
