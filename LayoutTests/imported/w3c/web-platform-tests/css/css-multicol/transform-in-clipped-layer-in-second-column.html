@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<link rel="help" href="https://drafts.csswg.org/css-multicol/">
+<link rel="help" href="https://drafts.csswg.org/css-transforms/">
+<link rel="match" href="../reference/ref-filled-green-100px-square.xht">
+<meta name="assert" content="A transformed element inside a clipping descendant of a multicol container is painted in every column it spans, not only the first.">
+<p>Test passes if there is a filled green square and <strong>no red</strong>.</p>
+<div style="columns:2; column-gap:0; column-fill:auto; width:100px; height:100px;">
+  <div style="position:relative; overflow:clip; width:50px; height:200px; background:red;">
+    <div style="transform:translateX(0); width:50px; height:200px; background:green;"></div>
+  </div>
+</div>
