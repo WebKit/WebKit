@@ -270,6 +270,22 @@ const testCases = [
         change: container => textNode(container, "aaaa").after("xx"),
     },
     {
+        description: "Insert a text node and change the size of a canvas after it",
+        content: `${lines(6)}<br><canvas width="20" height="10" style="aspect-ratio: auto"></canvas>line 6<br>line 7`,
+        change: container => {
+            textNode(container, "line 3").after("!");
+            container.querySelector("canvas").width = 60;
+        },
+    },
+    {
+        description: "Insert a text node and change the size of a canvas before it",
+        content: `line 0<br><canvas width="20" height="10" style="aspect-ratio: auto"></canvas>line 1<br>${lines(8).replace("line 0<br>line 1<br>", "")}`,
+        change: container => {
+            textNode(container, "line 5").after("!");
+            container.querySelector("canvas").width = 60;
+        },
+    },
+    {
         description: "Insert a text node with text-overflow: ellipsis",
         style: "white-space: nowrap; overflow: hidden; text-overflow: ellipsis",
         content: "aaaa aaaa aaaa<br>bbbb<br>cccc<br>dddd dddd dddd<br>eeee<br>ffff ffff ffff<br>gggg gggg gggg<br>hhhh hhhh hhhh",
