@@ -117,7 +117,7 @@ auto ToStyle<CSS::Path>::operator()(const CSS::Path& value, const BuilderState& 
     return {
         .fillRule = toStyle(value.fillRule, state),
         .data = toStyle(value.data, state),
-        .zoom = zoom.value_or(state.style().usedZoom())
+        .zoom = zoom.value_or(state.style().usedZoomForLength().value)
     };
 }
 

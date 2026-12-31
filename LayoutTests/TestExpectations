@@ -5975,7 +5975,6 @@ imported/w3c/web-platform-tests/css/filter-effects/backdrop-filter-backdrop-root
 imported/w3c/web-platform-tests/css/filter-effects/backdrop-filter-backdrop-root-mask.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-masking/mask-image/mask-image-multi-layer-while-loading.tentative.html [ Skip ]
 imported/w3c/web-platform-tests/css/css-masking/mask-image/backdrop-filter-mask-image-multi-layer-while-loading.tentative.html [ Skip ]
-imported/w3c/web-platform-tests/css/css-masking/clip-path/clip-path-path-with-zoom-002.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-masking/clip-path/clip-path-with-transform-and-zoom.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/filter-effects/animation/css-backdrop-filters-animation-displacement.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/filter-effects/backdrop-filter-blur-large-value.html [ ImageOnlyFailure ]
