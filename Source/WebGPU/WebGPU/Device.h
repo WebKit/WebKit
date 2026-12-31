@@ -31,6 +31,7 @@
 
 #import "Adapter.h"
 #import "BindableResource.h"
+#import "BufferHeapAllocator.h"
 #import "HardwareCapabilities.h"
 #import "Queue.h"
 #import "WGSL.h"
@@ -244,19 +245,20 @@ public:
     ArgumentBufferAllocation suballocateArgumentBuffer(NSUInteger length, NSUInteger alignment = 256) const;
     id<MTLBuffer> safeCreateBuffer(NSUInteger length, MTLStorageMode, bool skipMemoryAttribution = false, MTLCPUCacheMode = MTLCPUCacheModeDefaultCache, MTLHazardTrackingMode = MTLHazardTrackingModeDefault) const;
     id<MTLBuffer> safeCreateBuffer(NSUInteger, bool skipMemoryAttribution = false) const;
+    BufferHeapAllocator& bufferHeapAllocator() const { return *m_bufferHeapAllocator; }
+    BufferHeapAllocator& argumentBufferHeapAllocator() const { return *m_argumentBufferHeapAllocator; }
     id<MTLBuffer> zeroBuffer(NSUInteger length) const;
     void recycleBuffer(id<MTLBuffer>) const;
     id<MTLArgumentEncoder> _Nullable cachedArgumentEncoder(NSArray<MTLArgumentDescriptor *> *, size_t stage) const;
     template<typename T>
     id<MTLBuffer> safeCreateBufferWithData(const T& data) const
     {
-        id<MTLBuffer> buffer = [m_device newBufferWithBytes:static_cast<const void*>(&data) length:sizeof(data) options:MTLResourceStorageModeShared];
-        setOwnerWithIdentity(buffer);
-        return buffer;
+        return newBufferWithBytes(static_cast<const void*>(&data), sizeof(data), MTLResourceStorageModeShared);
     }
     void loseTheDevice(WebGPU::DeviceLostReason);
     NODELETE int bufferIndexForICBContainer() const;
     void setOwnerWithIdentity(id<MTLResource>) const;
+    void setOwnerWithIdentity(id<MTLHeap>) const;
     struct ExternalTextureData {
         id<MTLTexture> _Nullable texture0 { nil };
         id<MTLTexture> _Nullable texture1 { nil };
@@ -443,6 +445,8 @@ private:
     id<NSObject> m_deviceObserver { nil };
 
     HardwareCapabilities m_capabilities { };
+    const std::unique_ptr<BufferHeapAllocator> m_bufferHeapAllocator;
+    const std::unique_ptr<BufferHeapAllocator> m_argumentBufferHeapAllocator;
 
     id<MTLBuffer> m_placeholderBuffer { };
     mutable id<MTLBuffer> _Nullable m_zeroBuffer { nil };

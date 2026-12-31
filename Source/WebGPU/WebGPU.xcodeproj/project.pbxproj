@@ -54,6 +54,8 @@
 		1C5ACA94273A41C20095F8D5 /* Instance.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C5ACA92273A41C20095F8D5 /* Instance.mm */; };
 		1C5ACAB6273A426D0095F8D5 /* RenderPipeline.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C5ACA98273A426D0095F8D5 /* RenderPipeline.mm */; };
 		1C5ACABB273A426D0095F8D5 /* Buffer.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1C5ACA9D273A426D0095F8D5 /* Buffer.mm */; };
+		A14433760300000000000003 /* BufferHeapAllocator.mm in Sources */ = {isa = PBXBuildFile; fileRef = A14433760300000000000001 /* BufferHeapAllocator.mm */; };
+		A14433760300000000000004 /* BufferHeapAllocator.h in Headers */ = {isa = PBXBuildFile; fileRef = A14433760300000000000002 /* BufferHeapAllocator.h */; };
 		C014A6682DE7917B023E5DC1 /* CAPIAdapter.mm in Sources */ = {isa = PBXBuildFile; fileRef = F608EB181590FA961077F15A /* CAPIAdapter.mm */; };
 		D8EFF9AAD77CAA11F999115E /* CAPIBindGroup.mm in Sources */ = {isa = PBXBuildFile; fileRef = F8275FED7DF5F0A2F4E491DF /* CAPIBindGroup.mm */; };
 		53AFC00F70D71F1911FB91BA /* CAPIBindGroupLayout.mm in Sources */ = {isa = PBXBuildFile; fileRef = 52C04FAC0732E2F5CCA36E13 /* CAPIBindGroupLayout.mm */; };
@@ -412,6 +414,8 @@
 		1C5ACAA3273A426D0095F8D5 /* Device.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = Device.mm; sourceTree = "<group>"; };
 		1C5ACAA4273A426D0095F8D5 /* RenderPassEncoder.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = RenderPassEncoder.mm; sourceTree = "<group>"; };
 		1C5ACAA5273A426D0095F8D5 /* Buffer.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = Buffer.h; sourceTree = "<group>"; };
+		A14433760300000000000001 /* BufferHeapAllocator.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = BufferHeapAllocator.mm; sourceTree = "<group>"; };
+		A14433760300000000000002 /* BufferHeapAllocator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BufferHeapAllocator.h; sourceTree = "<group>"; };
 		F608EB181590FA961077F15A /* CAPIAdapter.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CAPIAdapter.mm; sourceTree = "<group>"; };
 		F8275FED7DF5F0A2F4E491DF /* CAPIBindGroup.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CAPIBindGroup.mm; sourceTree = "<group>"; };
 		52C04FAC0732E2F5CCA36E13 /* CAPIBindGroupLayout.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = CAPIBindGroupLayout.mm; sourceTree = "<group>"; };
@@ -788,6 +792,8 @@
 				1C5ACAA5273A426D0095F8D5 /* Buffer.h */,
 				1C5ACA9D273A426D0095F8D5 /* Buffer.mm */,
 				947871492C98CEC6003DB695 /* Buffer.swift */,
+				A14433760300000000000002 /* BufferHeapAllocator.h */,
+				A14433760300000000000001 /* BufferHeapAllocator.mm */,
 				1C5ACAD9273A4DE90095F8D5 /* CommandBuffer.h */,
 				1C5ACAE2273A55CD0095F8D5 /* CommandBuffer.mm */,
 				1C5ACA9E273A426D0095F8D5 /* CommandEncoder.h */,
@@ -1121,6 +1127,7 @@
 				07D291722EC9CECC00A32120 /* BindGroup.h in Headers */,
 				07D291732EC9CECF00A32120 /* BindGroupLayout.h in Headers */,
 				94E02AFC2CF03B580052068F /* Buffer.h in Headers */,
+				A14433760300000000000004 /* BufferHeapAllocator.h in Headers */,
 				6469478598FF93E1DB6A49B4 /* CAPIConversions.h in Headers */,
 				291E077B5B26E574F2F1EBBB /* CAPIFutures.h in Headers */,
 				07D291742EC9CED600A32120 /* CommandBuffer.h in Headers */,
@@ -1507,6 +1514,7 @@
 				1C5ACAE1273A55C10095F8D5 /* BindGroupLayout.mm in Sources */,
 				1C5ACABB273A426D0095F8D5 /* Buffer.mm in Sources */,
 				9478714A2C98CECB003DB695 /* Buffer.swift in Sources */,
+				A14433760300000000000003 /* BufferHeapAllocator.mm in Sources */,
 				C014A6682DE7917B023E5DC1 /* CAPIAdapter.mm in Sources */,
 				D8EFF9AAD77CAA11F999115E /* CAPIBindGroup.mm in Sources */,
 				53AFC00F70D71F1911FB91BA /* CAPIBindGroupLayout.mm in Sources */,
