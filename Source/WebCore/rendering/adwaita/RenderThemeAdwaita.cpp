@@ -95,6 +95,7 @@ bool RenderThemeAdwaita::canCreateControlPartForRenderer(const RenderElement& re
     case StyleAppearance::SliderHorizontal:
     case StyleAppearance::SliderVertical:
     case StyleAppearance::SquareButton:
+    case StyleAppearance::Switch:
         return true;
     case StyleAppearance::Meter:
         return renderer.isRenderMeter();
@@ -135,6 +136,7 @@ bool RenderThemeAdwaita::supportsFocusRing(const RenderElement&, const Style::Co
     case StyleAppearance::Checkbox:
     case StyleAppearance::SliderHorizontal:
     case StyleAppearance::SliderVertical:
+    case StyleAppearance::Switch:
         return true;
     default:
         break;
@@ -432,6 +434,15 @@ Style::PreferredSizePair RenderThemeAdwaita::controlSize(StyleAppearance appeara
         if (spinButtonSizeHeight.isSizingKeywordOrAuto() || fontCascade.size() > arrowSize)
             spinButtonSizeHeight = Style::PreferredSize::Fixed { fontCascade.size() };
         return { WTF::move(spinButtonSizeWidth), WTF::move(spinButtonSizeHeight) };
+    }
+    case StyleAppearance::Switch: {
+        auto switchLogicalWidth = zoomedSize.width();
+        auto switchLogicalHeight = zoomedSize.height();
+        if (switchLogicalWidth.isSizingKeywordOrAuto())
+            switchLogicalWidth = Style::PreferredSize::Fixed { switchWidth * zoomFactor };
+        if (switchLogicalHeight.isSizingKeywordOrAuto())
+            switchLogicalHeight = Style::PreferredSize::Fixed { switchHeight * zoomFactor };
+        return { WTF::move(switchLogicalWidth), WTF::move(switchLogicalHeight) };
     }
     default:
         break;

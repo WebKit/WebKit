@@ -117,6 +117,13 @@ constexpr double toggleBorderSizeRatio = 2. / 20.;
 constexpr double toggleBorderRadiusRatio = 6. / 20.;
 constexpr int toggleFocusOffset = 1;
 
+constexpr int switchWidth = 36;
+constexpr int switchHeight = 20;
+constexpr float switchThumbInsetRatio = 2. / 20.;
+constexpr float switchThumbBorderRatio = 1. / 20.;
+constexpr auto switchTrackColorLight = SRGBA<uint8_t> { 0, 0, 0, 40 };
+constexpr auto switchTrackColorDark = SRGBA<uint8_t> { 255, 255, 255, 30 };
+
 constexpr auto spinButtonBorderColorLight = SRGBA<uint8_t> { 0, 0, 0, 25 };
 constexpr auto spinButtonBackgroundColorLight = Color::white;
 constexpr auto spinButtonBackgroundHoveredColorLight = SRGBA<uint8_t> { 0, 0, 0, 50 };

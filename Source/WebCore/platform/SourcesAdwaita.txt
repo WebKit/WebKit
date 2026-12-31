@@ -36,6 +36,7 @@ platform/graphics/adwaita/ProgressBarAdwaita.cpp
 platform/graphics/adwaita/TextFieldAdwaita.cpp
 platform/graphics/adwaita/SliderThumbAdwaita.cpp
 platform/graphics/adwaita/SliderTrackAdwaita.cpp
+platform/graphics/adwaita/SwitchAdwaita.cpp
 platform/graphics/adwaita/ToggleButtonAdwaita.cpp
 
 rendering/adwaita/RenderThemeAdwaita.cpp

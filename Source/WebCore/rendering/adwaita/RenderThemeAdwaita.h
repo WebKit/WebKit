@@ -87,6 +87,8 @@ public:
     Seconds animationRepeatIntervalForProgressBar(const RenderProgress&) const final;
     IntRect progressBarRectForBounds(const RenderProgress&, const IntRect&) const final;
 
+    Seconds switchAnimationVisuallyOnDuration() const final { return 300_ms; }
+
     void adjustSliderThumbSize(Style::ComputedStyle&, const Element*) const final;
 
     WEBCORE_EXPORT Color systemColor(CSSValueID, OptionSet<StyleColorOptions>) const final;

@@ -41,6 +41,7 @@
 #include "SliderThumbAdwaita.h"
 #include "SliderThumbPart.h"
 #include "SliderTrackAdwaita.h"
+#include "SwitchAdwaita.h"
 #include "TextAreaPart.h"
 #include "TextFieldAdwaita.h"
 #include "TextFieldPart.h"
@@ -141,10 +142,9 @@ std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformSliderTrac
     return makeUnique<SliderTrackAdwaita>(part, *this);
 }
 
-std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformSwitch(SwitchPart&)
+std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformSwitch(SwitchPart& part)
 {
-    notImplemented();
-    return nullptr;
+    return makeUnique<SwitchAdwaita>(part, *this);
 }
 
 std::unique_ptr<PlatformControl> ControlFactoryAdwaita::createPlatformTextArea(TextAreaPart& part)

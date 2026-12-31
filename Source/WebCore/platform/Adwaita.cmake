@@ -25,6 +25,7 @@ list(APPEND WebCore_PRIVATE_FRAMEWORK_HEADERS
     platform/graphics/adwaita/ProgressBarAdwaita.h
     platform/graphics/adwaita/SliderThumbAdwaita.h
     platform/graphics/adwaita/SliderTrackAdwaita.h
+    platform/graphics/adwaita/SwitchAdwaita.h
     platform/graphics/adwaita/TextFieldAdwaita.h
     platform/graphics/adwaita/ToggleButtonAdwaita.h
 
