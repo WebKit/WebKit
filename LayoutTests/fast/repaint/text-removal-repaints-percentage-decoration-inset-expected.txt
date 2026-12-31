@@ -1,0 +1,17 @@
+line 0
+line 1
+line 2
+ne 3
+line 4
+line 5
+line 6
+line 7
+(repaint rects
+  (rect -88 8 592 160)
+  (rect -88 8 4 160)
+  (rect 500 8 4 160)
+  (rect -84 8 584 160)
+  (rect -88 8 4 160)
+  (rect -88 0 4 181)
+)
+

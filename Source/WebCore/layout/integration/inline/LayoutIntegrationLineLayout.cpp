@@ -76,6 +76,7 @@
 #include "SVGTextFragment.h"
 #include "Settings.h"
 #include "ShapeOutsideInfo.h"
+#include "TextDecorationPainter.h"
 #include <ranges>
 #include <wtf/Assertions.h>
 #include <wtf/Range.h>
@@ -159,7 +160,12 @@ static bool shouldInvalidateLineLayoutAfterChangeFor(const RenderBlockFlow& root
     auto shouldBalance = rootBlockContainerStyle->textWrapMode() == TextWrapMode::Wrap && rootBlockContainerStyle->textWrapStyle() == TextWrapStyle::Balance;
     auto shouldPrettify = rootBlockContainerStyle->textWrapMode() == TextWrapMode::Wrap && rootBlockContainerStyle->textWrapStyle() == TextWrapStyle::Pretty;
     auto hasAutospace = !rootBlockContainerStyle->textAutospace().isNoAutospace();
-    if (rootBlockContainer.writingMode().isBidiRTL() || shouldBalance || shouldPrettify || hasAutospace)
+    auto hasPercentageDecorationInset = [&] {
+        // A percentage 'text-decoration-inset' resolves against the inline size of the root inline box summed over every line (box-decoration-break: slice).
+        auto decorationStyles = Paint::TextDecorationPainter::stylesForRenderer(rootBlockContainer, rootBlockContainerStyle->textDecorationLineInEffect());
+        return decorationStyles.inset && decorationStyles.inset->hasPercentage() && decorationStyles.boxDecorationBreak == BoxDecorationBreak::Slice;
+    };
+    if (rootBlockContainer.writingMode().isBidiRTL() || shouldBalance || shouldPrettify || hasAutospace || hasPercentageDecorationInset())
         return true;
 
     auto rootHasNonSupportedRenderer = [&] (bool shouldOnlyCheckForRelativeDimension = false) {
