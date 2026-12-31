@@ -123,7 +123,6 @@
 #include <WebCore/DiagnosticLoggingKeys.h>
 #include <WebCore/Font.h>
 #include <WebCore/FontCache.h>
-#include <WebCore/FontCascade.h>
 #include <WebCore/FrameLoader.h>
 #include <WebCore/GarbageCollectionController.h>
 #include <WebCore/GlyphPage.h>
@@ -159,6 +158,7 @@
 #include <WebCore/SharedWorkerContextManager.h>
 #include <WebCore/SharedWorkerThreadProxy.h>
 #include <WebCore/StorageNamespaceProvider.h>
+#include <WebCore/TextShaping.h>
 #include <WebCore/ThirdPartyCookieBlockingMode.h>
 #include <WebCore/UserGestureIndicator.h>
 #include <WebCore/VideoDecoder.h>
@@ -1039,7 +1039,7 @@ void WebProcess::setDefaultRequestTimeoutInterval(double timeoutInterval)
 
 void WebProcess::setAlwaysUsesComplexTextCodePath(bool alwaysUseComplexText)
 {
-    WebCore::FontCascade::setForcedCodePath(alwaysUseComplexText ? Markable(WebCore::FontCascade::CodePath::Complex) : std::nullopt);
+    WebCore::TextShaping::setAlwaysUsesPlatformShaper(alwaysUseComplexText);
 }
 
 void WebProcess::setDisableFontSubpixelAntialiasingForTesting(bool disable)

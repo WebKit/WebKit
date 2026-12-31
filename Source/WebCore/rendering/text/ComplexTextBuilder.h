@@ -27,6 +27,7 @@
 
 #include <WebCore/FontCascade.h>
 #include <WebCore/TextShaper.h>
+#include <WebCore/TextShapingDirection.h>
 #include <span>
 #include <wtf/Vector.h>
 
@@ -36,14 +37,13 @@ namespace WebCore {
 // choose and position the glyphs, and then adds what the shaper doesn't know about, like letter-spacing and tabs.
 class ComplexTextBuilder {
 public:
-    enum class WritingDirection : bool { Run, Natural };
-    static ShapedText build(const FontCascade&, const TextRun&, WritingDirection, ForTextEmphasis, GlyphOverflow* = nullptr);
+    static ShapedText build(const FontCascade&, const TextRun&, TextShaping::Direction, ForTextEmphasis, GlyphOverflow* = nullptr);
 
     // Only public so that unit tests can pass in exact glyph positions.
     WEBCORE_EXPORT static ShapedText buildFromGlyphRuns(const FontCascade&, const TextRun&, std::span<const ShapedGlyphRun>, ForTextEmphasis = ForTextEmphasis::No, GlyphOverflow* = nullptr);
 
 private:
-    static ShapedGlyphRuns shape(const FontCascade&, const TextRun&, WritingDirection);
+    static ShapedGlyphRuns shape(const FontCascade&, const TextRun&, TextShaping::Direction);
 };
 
 } // namespace WebCore

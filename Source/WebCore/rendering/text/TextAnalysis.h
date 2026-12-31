@@ -25,12 +25,15 @@
 #pragma once
 
 #include <wtf/EnumSet.h>
+#include <wtf/Forward.h>
 
 namespace WebCore {
 
 class TextAnalysis {
 public:
     constexpr TextAnalysis() = default;
+
+    WEBCORE_EXPORT static TextAnalysis analyzeExcludingFontSpecificChecks(StringView);
 
     constexpr bool mayHaveMultiCodePointClusters() const { return !hasOnlySimpleCharacters(); }
     constexpr bool mayHaveGlyphOverflow() const { return !hasOnlySimpleCharacters(); }

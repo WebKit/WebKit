@@ -341,7 +341,7 @@ TextUtil::WordBreakLeft TextUtil::breakWord(const InlineTextBox& inlineTextBox, 
 
 TextUtil::WordBreakLeft TextUtil::breakWord(StringView text, InlineLayoutUnit textWidth, InlineLayoutUnit availableWidth, const FontCascade& fontCascade)
 {
-    return Layout::breakWord(text, 0, text.length(), textWidth, availableWidth, FontCascade::analyzeExcludingFontSpecificChecks(text), fontCascade, [&](size_t from, size_t to) -> InlineLayoutUnit {
+    return Layout::breakWord(text, 0, text.length(), textWidth, availableWidth, TextAnalysis::analyzeExcludingFontSpecificChecks(text), fontCascade, [&](size_t from, size_t to) -> InlineLayoutUnit {
         if (from == to)
             return { };
         return fontCascade.width(TextRun { text.substring(from, to - from) });
