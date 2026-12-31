@@ -359,6 +359,23 @@ TEST(Printing, ViewportUnitsUsePageArea)
     }
 }
 
+TEST(Printing, InternalLinksToPercentEncodedFragments)
+{
+    RetainPtr document = printToPDF(@"<meta charset='utf-8'>"
+        "<a href='#plain'>plain</a> <a href='#caf%C3%A9'>encoded id</a> <a href='#na%C3%AFve'>encoded name</a> <a href='#%72aw'>raw first</a>"
+        "<div style='break-before: page'><h2 id='plain'>Plain</h2><h2 id='café'>Café</h2><h2><a name='naïve'></a>Naïve</h2><h2 id='raw'>Decoded</h2></div>"
+        "<div style='break-before: page'><h2 id='%72aw'>Raw</h2></div>");
+    ASSERT_EQ([document pageCount], 3);
+
+    RetainPtr annotations = [[document pageAtIndex:0] annotations];
+    std::array<NSInteger, 4> expectedPageIndices { 1, 1, 1, 2 };
+    ASSERT_EQ([annotations count], expectedPageIndices.size());
+    for (size_t i = 0; i < expectedPageIndices.size(); ++i) {
+        TestPDFAnnotation *annotation = [annotations objectAtIndex:i];
+        EXPECT_EQ(annotation.linkDestinationPageIndex, expectedPageIndices[i]) << i << " " << annotation.linkURL.absoluteString.UTF8String;
+    }
+}
+
 static CGSize drawnPDFPageSize(NSString *html)
 {
     RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);

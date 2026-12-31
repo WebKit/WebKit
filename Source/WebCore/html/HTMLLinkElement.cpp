@@ -457,18 +457,15 @@ void HTMLLinkElement::processInternalResourceLink(Element* element)
             if (element->getIdAttribute() == id)
                 return true;
             RefPtr anchorElement = dynamicDowncast<HTMLAnchorElement>(element);
-            if (anchorElement && document->isMatchingAnchor(*anchorElement, m_url.fragmentIdentifier()))
+            if (anchorElement && document->isMatchingAnchor(*anchorElement, id))
                 return true;
             return false;
         };
 
         if (element->isInDocumentTree() && (elementMatchesLinkId(m_url.fragmentIdentifier()) || elementMatchesLinkId(decodeURLEscapeSequences(m_url.fragmentIdentifier()))))
             indicatedElement = element;
-    } else {
-        indicatedElement = document->findAnchor(m_url.fragmentIdentifier());
-        if (!indicatedElement)
-            indicatedElement = document->findAnchor(decodeURLEscapeSequences(m_url.fragmentIdentifier()));
-    }
+    } else
+        indicatedElement = document->findAnchorForFragmentIdentifier(m_url.fragmentIdentifier());
 
     // Don't match if indicatedElement "is on a stack of open elements of an HTML parser whose associated Document is doc"
     if (RefPtr parser = document->htmlDocumentParser(); parser && indicatedElement) {
@@ -478,8 +475,12 @@ void HTMLLinkElement::processInternalResourceLink(Element* element)
 
     if (document->readyState() == Document::ReadyState::Loading && isConnected() && mediaAttributeMatches() && !indicatedElement) {
         potentiallyBlockRendering();
-        if (!m_expectIdTargetObserver)
-            m_expectIdTargetObserver = makeUnique<ExpectIdTargetObserver>(makeAtomString(m_url.fragmentIdentifier()), *this);
+        if (!m_expectIdTargetObserver) {
+            auto fragmentIdentifier = m_url.fragmentIdentifier();
+            m_expectIdTargetObserver = makeUnique<ExpectIdTargetObserver>(makeAtomString(fragmentIdentifier), *this);
+            if (String decodedFragmentIdentifier = decodeURLEscapeSequences(fragmentIdentifier); decodedFragmentIdentifier != fragmentIdentifier)
+                m_expectDecodedIdTargetObserver = makeUnique<ExpectIdTargetObserver>(AtomString { WTF::move(decodedFragmentIdentifier) }, *this);
+        }
     } else
         unblockRendering();
 }
@@ -548,6 +549,7 @@ void HTMLLinkElement::removingSteps(RemovalType removalType, ContainerNode& oldP
     }
 
     m_expectIdTargetObserver = nullptr;
+    m_expectDecodedIdTargetObserver = nullptr;
 
     processInternalResourceLink();
     unblockRendering();

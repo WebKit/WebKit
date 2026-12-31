@@ -46,8 +46,20 @@ extension TestPDFAnnotation {
 
     var isLink: Bool {
         let link = annotation.type == "Link"
-        assert(!link || annotation.action is PDFActionURL)
+        assert(!link || annotation.action is PDFActionURL || linkDestination != nil)
         return link
+    }
+
+    @nonobjc
+    private final var linkDestination: PDFDestination? {
+        annotation.destination ?? (annotation.action as? PDFActionGoTo)?.destination
+    }
+
+    var linkDestinationPageIndex: Int {
+        guard isLink, let page = linkDestination?.page, let document = page.document else {
+            return NSNotFound
+        }
+        return document.index(for: page)
     }
 
     var bounds: CGRect {

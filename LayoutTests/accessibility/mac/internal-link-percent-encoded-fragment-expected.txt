@@ -1,0 +1,22 @@
+This tests that internal links whose fragment is percent-encoded are linked to the element matching the decoded fragment, and that an exact match on the raw fragment still takes precedence.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS linkedId('plain-link') is "plain"
+PASS linkedId('encoded-id-link') is "café"
+PASS linkedId('encoded-name-link') is "naive-heading"
+PASS linkedId('raw-first-link') is "%72aw"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+plain encoded id encoded name raw first
+Plain
+
+Café
+
+Naïve
+
+Raw
+
+Decoded
