@@ -915,6 +915,11 @@ public:
         return !usePlainTextOutput() && m_options.flags.contains(TextExtractionOptionFlag::IncludeSelectOptions);
     }
 
+    NODELETE bool shouldListOptions(const TextExtraction::SelectData& selectData) const
+    {
+        return includeSelectOptions() || (!usePlainTextOutput() && selectData.isShowingOptions);
+    }
+
     NODELETE bool includeTagName() const
     {
         return useTextTreeOutput() && m_options.flags.contains(TextExtractionOptionFlag::IncludeTagName);
@@ -1620,9 +1625,11 @@ static void populateJSONForItem(JSON::Object& jsonObject, const TextExtraction::
         },
         [&](const TextExtraction::SelectData& selectData) {
             Ref optionsArray = JSON::Array::create();
-            if (aggregator.includeSelectOptions()) {
+            if (aggregator.shouldListOptions(selectData)) {
                 for (auto& option : borrow(selectData.options)) {
                     Ref object = JSON::Object::create();
+                    if (option.nodeIdentifier)
+                        object->setString("uid"_s, aggregator.stringForIdentifiers(item.frameIdentifier, *option.nodeIdentifier).impl());
                     object->setString("value"_s, aggregator.redactedText(option.value).impl());
                     object->setString("label"_s, aggregator.redactedText(option.label).impl());
                     object->setBoolean("selected"_s, option.isSelected);
@@ -2419,8 +2426,9 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
         },
         [&](const TextExtraction::SelectData& selectData) {
             if (aggregator.useHTMLOutput()) {
+                bool shouldListOptions = aggregator.shouldListOptions(selectData);
                 auto attributes = partsForItem(item, aggregator, includeRectForParentItem).textForClient;
-                if (!aggregator.includeSelectOptions()) {
+                if (!shouldListOptions) {
                     const auto displays = selectedOptionDisplayValues(selectData);
                     if (!displays.isEmpty())
                         attributes.append(makeString("selected='"_s, redactedAndEscapedForHTML(aggregator, makeStringByJoining(displays, ","_s)), '\''));
@@ -2432,13 +2440,11 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
 
                 aggregator.addResult(line, WTF::move(parts), { });
 
-                if (aggregator.includeSelectOptions()) {
+                if (shouldListOptions) {
                     for (auto& option : borrow(selectData.options)) {
                         auto optionLine = TextExtractionLine { aggregator.advanceToNextLine(), line.indentLevel + 1, line.enclosingBlockNumber, line.superscriptLevel, line.visualBlockContainerNumber };
-                        if (option.isSelected)
-                            aggregator.addResult(optionLine, { makeString("<option value='"_s, redactedAndEscapedForHTML(aggregator, option.value), "' selected>"_s, redactedAndEscapedForHTML(aggregator, option.label), "</option>"_s) }, { });
-                        else
-                            aggregator.addResult(optionLine, { makeString("<option value='"_s, redactedAndEscapedForHTML(aggregator, option.value), "'>"_s, redactedAndEscapedForHTML(aggregator, option.label), "</option>"_s) }, { });
+                        auto uidAttribute = option.nodeIdentifier ? makeString("uid="_s, aggregator.stringForIdentifiers(item.frameIdentifier, *option.nodeIdentifier), ' ') : String { };
+                        aggregator.addResult(optionLine, { makeString("<option "_s, uidAttribute, "value='"_s, redactedAndEscapedForHTML(aggregator, option.value), option.isSelected ? "' selected>"_s : "'>"_s, redactedAndEscapedForHTML(aggregator, option.label), "</option>"_s) }, { });
                     }
                 }
 
@@ -2447,10 +2453,12 @@ static void addPartsForItem(const TextExtraction::Item& item, std::optional<Node
                 appendBoth("select"_s);
                 appendItemParts();
 
-                if (aggregator.includeSelectOptions()) {
+                if (aggregator.shouldListOptions(selectData)) {
                     for (auto& option : borrow(selectData.options)) {
                         auto optionLine = TextExtractionLine { aggregator.advanceToNextLine(), line.indentLevel + 1, line.enclosingBlockNumber, line.superscriptLevel, line.visualBlockContainerNumber };
                         Vector<String> optionParts { "option"_s };
+                        if (option.nodeIdentifier)
+                            optionParts.append(makeString("uid="_s, aggregator.stringForIdentifiers(item.frameIdentifier, *option.nodeIdentifier)));
                         if (option.isSelected)
                             optionParts.append("selected"_s);
                         if (!option.value.isEmpty())

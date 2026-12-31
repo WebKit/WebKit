@@ -147,6 +147,7 @@ class GraphicsContext;
 class HTMLElement;
 class HTMLImageElement;
 class HTMLMediaElement;
+class HTMLSelectElement;
 class HistoryItem;
 class HistoryItemClient;
 class OpportunisticTaskScheduler;
@@ -1291,6 +1292,12 @@ public:
     bool isTakingSnapshotsForApplicationSuspension() const { return m_isTakingSnapshotsForApplicationSuspension; }
     void setIsTakingSnapshotsForApplicationSuspension(bool isTakingSnapshotsForApplicationSuspension) { m_isTakingSnapshotsForApplicationSuspension = isTakingSnapshotsForApplicationSuspension; }
 
+    bool isHandlingTextExtractionInteraction() const { return m_isHandlingTextExtractionInteraction; }
+    void setIsHandlingTextExtractionInteraction(bool isHandlingTextExtractionInteraction) { m_isHandlingTextExtractionInteraction = isHandlingTextExtractionInteraction; }
+
+    HTMLSelectElement* selectElementShowingOptionsForTextExtraction() const;
+    void setSelectElementShowingOptionsForTextExtraction(HTMLSelectElement*);
+
     MonotonicTime lastRenderingUpdateTimestamp() const { return m_lastRenderingUpdateTimestamp; }
     std::optional<MonotonicTime> nextRenderingUpdateTimestamp() const;
     WEBCORE_EXPORT std::optional<Seconds> timeToNextRenderingUpdateForTesting() const;
@@ -1901,6 +1908,8 @@ private:
     Vector<UserStyleSheet> m_userStyleSheetsPendingInjection;
     const NetworkLoadPolicy m_networkLoadPolicy;
     bool m_isTakingSnapshotsForApplicationSuspension { false };
+    bool m_isHandlingTextExtractionInteraction { false };
+    WeakPtr<HTMLSelectElement, WeakPtrImplWithEventTargetData> m_selectElementShowingOptionsForTextExtraction;
     bool m_canUseCredentialStorage { true };
     ShouldRelaxThirdPartyCookieBlocking m_shouldRelaxThirdPartyCookieBlocking;
     LoadSchedulingMode m_loadSchedulingMode { LoadSchedulingMode::Direct };

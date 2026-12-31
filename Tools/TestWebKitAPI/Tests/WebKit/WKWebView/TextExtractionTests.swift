@@ -501,30 +501,124 @@ struct TextExtractionTests {
         webView = makeWebViewForTextExtractionTesting()
     }
 
-    #if WTF_PLATFORM_MAC
     @Test
-    func selectPopupMenu() async throws {
+    func clickingSelectDoesNotPresentNativePicker() async throws {
         try await webView.load(testPageNamed: "debug-text-extraction")
+        try await webView.callJavaScript {
+            """
+            selectEvents = [];
+            for (const type of ["mousedown", "mouseup", "click", "focus"])
+                select.addEventListener(type, () => selectEvents.push(type));
+            """
+        }
 
         let debugText = try await webView.debugText(extractionConfigurationWithTextRecognitionFilteringDisabled())
-        let click = _WKTextExtractionInteraction(action: .click)
-        click.nodeIdentifier = extractNodeIdentifier(debugText, "menu")
+        let selectID = try #require(extractNodeIdentifier(debugText, "menu"))
+        let emailID = try #require(extractNodeIdentifier(debugText, "email"))
 
+        let focusTextField = _WKTextExtractionInteraction(action: .textInput)
+        focusTextField.nodeIdentifier = emailID
+        focusTextField.text = "squirrelfish@webkit.org"
+        let focusTextFieldResult = try #require(await webView._performInteraction(focusTextField))
+        #expect(focusTextFieldResult.error == nil)
+
+        let click = _WKTextExtractionInteraction(action: .click)
+        click.nodeIdentifier = selectID
         let clickResult = try #require(await webView._performInteraction(click))
         #expect(clickResult.error == nil)
-        #expect(clickResult.summary != nil)
-        #expect(try await webView.debugText(extractionConfigurationWithTextRecognitionFilteringDisabled()).contains("nativePopupMenu"))
+
+        await webView.nextPresentationUpdate()
+        let debugTextAfterClick = try await webView.debugText(extractionConfigurationWithTextRecognitionFilteringDisabled())
+        #expect(debugTextAfterClick.contains("nativePopupMenu") == false)
+        #expect(try await webView.callJavaScript(returning: Bool.self) { "return document.activeElement === select" })
+        #expect(
+            try await webView.callJavaScript(returning: String.self) { "return selectEvents.join(',')" }
+                == "mousedown,focus,mouseup,click"
+        )
 
         let selectOption = _WKTextExtractionInteraction(action: .selectMenuItem)
+        selectOption.nodeIdentifier = selectID
         selectOption.text = "Three"
         let selectOptionResult = try #require(await webView._performInteraction(selectOption))
         #expect(selectOptionResult.error == nil)
         #expect(selectOptionResult.summary == "Successfully updated option in select element")
-
-        await webView.nextPresentationUpdate()
         #expect(try await webView.callJavaScript(returning: String.self) { "return select.value" } == "Three")
     }
-    #endif // WTF_PLATFORM_MAC
+
+    @Test
+    func clickingSelectShowsOptionsUntilOneIsChosen() async throws {
+        try await webView.load(
+            html: """
+                <select id='size'>\
+                <option value='s'>Small</option>\
+                <option value='m' selected>Medium</option>\
+                <option value='l'>Large</option>\
+                </select>\
+                <button id='other'>Other</button>\
+                <script>window.events = [];\
+                for (const type of ['input', 'change'])\
+                    size.addEventListener(type, event => events.push(`${type}:${size.value}:${event.isTrusted}`));</script>
+                """
+        )
+
+        let configuration = extractionConfigurationWithTextRecognitionFilteringDisabled()
+        configuration.includeSelectOptions = false
+
+        func debugText() async throws -> String {
+            try await webView.debugText(configuration)
+        }
+
+        func perform(
+            _ action: _WKTextExtractionAction,
+            _ nodeIdentifier: String?,
+            text: String? = nil
+        ) async throws -> _WKTextExtractionInteractionResult {
+            let interaction = _WKTextExtractionInteraction(action: action)
+            interaction.nodeIdentifier = nodeIdentifier
+            interaction.text = text
+            let result = try #require(await webView._performInteraction(interaction))
+            #expect(result.error == nil)
+            return result
+        }
+
+        func selectedValue() async throws -> String {
+            try await webView.callJavaScript(returning: String.self) { "return size.value" }
+        }
+
+        var text = try await debugText()
+        #expect(text.contains("option uid=") == false)
+        let selectID = try #require(extractNodeIdentifier(text, "select"))
+        let otherButtonID = try #require(extractNodeIdentifier(text, "Other"))
+
+        let clickResult = try await perform(.click, selectID)
+        let clickSummary = try #require(clickResult.summary)
+        #expect(clickSummary.contains("“Small”, “Medium” (selected), “Large”"))
+
+        text = try await debugText()
+        #expect(text.contains("option uid="))
+        let largeOptionID = try #require(extractNodeIdentifier(text, "Large"))
+
+        let chooseLargeOption = _WKTextExtractionInteraction(action: .click)
+        chooseLargeOption.nodeIdentifier = largeOptionID
+        let chooseDescription = try await chooseLargeOption.debugDescription(in: webView)
+        #expect(chooseDescription.hasPrefix("Choose option “Large” in select"))
+
+        let chooseResult = try await perform(.click, largeOptionID)
+        #expect(chooseResult.summary == "Successfully updated option in select element")
+        #expect(try await selectedValue() == "l")
+        #expect(try await webView.callJavaScript(returning: String.self) { "return events.join(' ')" } == "input:l:true change:l:true")
+        #expect(try await debugText().contains("option uid=") == false)
+
+        _ = try await perform(.click, selectID)
+        #expect(try await debugText().contains("option uid="))
+        _ = try await perform(.click, otherButtonID)
+        #expect(try await debugText().contains("option uid=") == false)
+
+        _ = try await perform(.click, selectID)
+        _ = try await perform(.textInput, selectID, text: "Small")
+        #expect(try await selectedValue() == "s")
+        #expect(try await debugText().contains("option uid=") == false)
+    }
 
     @Test
     func dataTablesInPlainTextAndMarkdown() async throws {
@@ -1061,8 +1155,12 @@ struct TextExtractionTests {
         #expect(errorDescription(result)?.contains("No option matching “Durian”") == true)
 
         result = try await perform(.textInput, "Canada")
-        #expect(errorDescription(result)?.contains("select element") == true)
-        #expect(try await selectedValue() == "mx")
+        #expect(result.error == nil)
+        #expect(try await selectedValue() == "ca")
+
+        result = try await perform(.textInput, "Durian")
+        #expect(errorDescription(result)?.contains("No option matching “Durian”") == true)
+        #expect(try await selectedValue() == "ca")
     }
 
     @Test

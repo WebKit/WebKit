@@ -213,11 +213,13 @@ struct SelectOptionData {
     String value;
     String label;
     bool isSelected { false };
+    std::optional<NodeIdentifier> nodeIdentifier;
 };
 
 struct SelectData {
     Vector<SelectOptionData> options;
     bool isMultiple { false };
+    bool isShowingOptions { false };
 };
 
 enum class ContainerType : uint8_t {

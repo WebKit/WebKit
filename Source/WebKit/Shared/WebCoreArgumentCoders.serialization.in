@@ -5350,12 +5350,14 @@ header: <WebCore/TextExtractionTypes.h>
     String value;
     String label;
     bool isSelected;
+    std::optional<WebCore::NodeIdentifier> nodeIdentifier;
 };
 
 header: <WebCore/TextExtractionTypes.h>
 [CustomHeader] struct WebCore::TextExtraction::SelectData {
     Vector<WebCore::TextExtraction::SelectOptionData> options;
     bool isMultiple;
+    bool isShowingOptions;
 };
 
 header: <WebCore/TextExtractionTypes.h>

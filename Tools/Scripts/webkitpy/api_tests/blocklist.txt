@@ -52,6 +52,7 @@ TestWebKitAPI.WritingTools.CompositionWithAttributedStringAttributes
 [ ios ] TestWebKitAPI.PasteMixedContent.CopyAndPasteWithCustomPasteboardDataOnly
 [ ios ] TestWebKitAPI.PermissionsAPI.GeolocationFrameInfoOriginIgnoresWebProcessForgery
 [ ios ] TestWebKitAPI.SOAuthorizationRedirect.InitiatorOriginIgnoresWebProcessSuppliedSourceFrameOrigin
+[ ios ] TestWebKitAPI.TextExtractionTests/clickingSelectDoesNotPresentNativePicker()
 [ ios ] TestWebKitAPI.URLSchemeHandler.Leaks1
 [ ios ] TestWebKitAPI.URLSchemeHandler.Leaks2
 [ ios ] TestWebKitAPI.URLSchemeHandler.Leaks3

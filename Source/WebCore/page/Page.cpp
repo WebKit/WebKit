@@ -109,6 +109,7 @@
 #include "HTMLElement.h"
 #include "HTMLImageElement.h"
 #include "HTMLMediaElement.h"
+#include "HTMLSelectElement.h"
 #include "HTMLTextAreaElement.h"
 #include "HTMLTextFormControlElement.h"
 #include "HistoryController.h"
@@ -5473,6 +5474,16 @@ void Page::revealCurrentSelection()
     if (!focusedOrMainFrame)
         return;
     protect(focusedOrMainFrame->selection())->revealSelection({ SelectionRevealMode::Reveal, ScrollAlignment::alignCenterIfNeeded });
+}
+
+HTMLSelectElement* Page::selectElementShowingOptionsForTextExtraction() const
+{
+    return m_selectElementShowingOptionsForTextExtraction.get();
+}
+
+void Page::setSelectElementShowingOptionsForTextExtraction(HTMLSelectElement* select)
+{
+    m_selectElementShowingOptionsForTextExtraction = select;
 }
 
 void Page::injectUserStyleSheet(UserStyleSheet& userStyleSheet)
