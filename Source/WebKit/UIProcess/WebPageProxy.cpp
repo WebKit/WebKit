@@ -11311,6 +11311,12 @@ void WebPageProxy::didFailProvisionalLoadForFrameShared(Ref<WebProcessProxy>&& p
     ASSERT(!m_failingProvisionalLoadURL);
     m_failingProvisionalLoadURL = WTF::move(provisionalURL);
     m_failingProvisionalLoadNavigation = navigation;
+
+    // An error page for this load would replace a load that was requested after it. A javascript: URL never navigates.
+    auto pendingAPIRequest = protectedPageLoadState->uncommittedPendingAPIRequest();
+    if (frame.isMainFrame() && pendingAPIRequest.navigationID && pendingAPIRequest.navigationID != navigationID && !pendingAPIRequest.url.protocolIsJavaScript())
+        m_allowsLoadingAlternateHTMLForFailingProvisionalLoadURL = false;
+
     RefPtr failedProvisionalPage = willContinueLoading == WillContinueLoading::No ? m_provisionalPage : nullptr;
     if (failedProvisionalPage && failedProvisionalPage->mainFrame() != &frame)
         failedProvisionalPage = nullptr;

@@ -30,7 +30,10 @@
 #import "Helpers/Test.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
+#import "Helpers/cocoa/TestWKWebView.h"
+#import "TestURLSchemeHandler.h"
 #import <WebKit/WKFoundation.h>
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/StdLibExtras.h>
@@ -168,6 +171,107 @@ TEST(WKWebView, LoadAlternateHTMLStringFromProvisionalLoadErrorReload)
 
     WKBackForwardList *list = [webView backForwardList];
     EXPECT_EQ((NSUInteger)0, list.backList.count);
+}
+
+// Fails the task, then asks for newerURL before the UI process hears of the failure.
+static void failSchemeTask(WKWebView *webView, id<WKURLSchemeTask> task, NSURL *newerURL)
+{
+    [task didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:@{ NSURLErrorFailingURLErrorKey: task.request.URL }]];
+
+    if (newerURL)
+        [webView loadRequest:[NSURLRequest requestWithURL:newerURL]];
+}
+
+static RetainPtr<TestNavigationDelegate> navigationDelegateThatLoadsErrorPages()
+{
+    RetainPtr navigationDelegate = adoptNS([[TestNavigationDelegate alloc] init]);
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *webView, WKNavigation *, NSError *error) {
+        [webView _loadAlternateHTMLString:@"error page" baseURL:nil forUnreachableURL:error.userInfo[NSURLErrorFailingURLErrorKey]];
+    };
+
+    return navigationDelegate;
+}
+
+static RetainPtr<WKWebView> webViewWithSchemeHandler(TestURLSchemeHandler *schemeHandler)
+{
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setURLSchemeHandler:schemeHandler forURLScheme:@"test"];
+    [[configuration preferences] _setUsesPageCache:NO];
+
+    return adoptNS([[WKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+}
+
+// Loads "test://host/failing", which asks for newerURLString as it fails.
+static RetainPtr<WKWebView> loadFailingURLFollowedByNewerURL(NSString *newerURLString)
+{
+    RetainPtr newerURL = [NSURL URLWithString:newerURLString];
+    RetainPtr schemeHandler = adoptNS([[TestURLSchemeHandler alloc] init]);
+    schemeHandler.get().startURLSchemeTaskHandler = ^(WKWebView *webView, id<WKURLSchemeTask> task) {
+        if (![task.request.URL.path hasPrefix:@"/failing"]) {
+            respond(task, "newer page");
+            return;
+        }
+
+        failSchemeTask(webView, task, [task.request.URL.path isEqualToString:@"/failing"] ? newerURL.get() : nil);
+    };
+
+    RetainPtr webView = webViewWithSchemeHandler(schemeHandler.get());
+    RetainPtr navigationDelegate = navigationDelegateThatLoadsErrorPages();
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://host/failing"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    return webView;
+}
+
+TEST(WKWebView, LoadAlternateHTMLStringForFailedLoadDoesNotReplaceNewerLoad)
+{
+    RetainPtr webView = loadFailingURLFollowedByNewerURL(@"test://host/newer");
+
+    EXPECT_WK_STREQ([webView URL].absoluteString, "test://host/newer");
+    EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"document.body.textContent"], "newer page");
+}
+
+TEST(WKWebView, LoadAlternateHTMLStringAppliesToNewerLoadThatFails)
+{
+    RetainPtr webView = loadFailingURLFollowedByNewerURL(@"test://host/failing-again");
+
+    EXPECT_WK_STREQ([webView URL].absoluteString, "test://host/failing-again");
+    EXPECT_WK_STREQ([webView stringByEvaluatingJavaScript:@"document.body.textContent"], "error page");
+}
+
+TEST(WKWebView, LoadAlternateHTMLStringForFailedBackLoadKeepsBackForwardList)
+{
+    __block bool failFirstPage = false;
+    RetainPtr schemeHandler = adoptNS([[TestURLSchemeHandler alloc] init]);
+    schemeHandler.get().startURLSchemeTaskHandler = ^(WKWebView *webView, id<WKURLSchemeTask> task) {
+        if (failFirstPage && [task.request.URL.path isEqualToString:@"/first"]) {
+            failSchemeTask(webView, task, [NSURL URLWithString:@"test://host/newer"]);
+            return;
+        }
+
+        respond(task, "page");
+    };
+
+    RetainPtr webView = webViewWithSchemeHandler(schemeHandler.get());
+    RetainPtr navigationDelegate = navigationDelegateThatLoadsErrorPages();
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://host/first"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    [webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test://host/second"]]];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    failFirstPage = true;
+    [webView goBack];
+    [navigationDelegate waitForDidFinishNavigation];
+
+    WKBackForwardList *list = [webView backForwardList];
+    EXPECT_WK_STREQ(list.currentItem.URL.absoluteString, "test://host/newer");
+    EXPECT_WK_STREQ(list.backItem.URL.absoluteString, "test://host/second");
+    EXPECT_EQ((NSUInteger)2, list.backList.count);
 }
 
 TEST(WKWebView, LoadHTMLStringOrigin)

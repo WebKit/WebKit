@@ -818,6 +818,16 @@ static WKUserContentController *userContentController(BOOL usingPrivateBrowsing)
     });
 }
 
+- (void)loadURL:(NSURL *)url forWebExtensionContext:(WKWebExtensionContext *)context completionHandler:(void (^)(NSError *))completionHandler
+{
+    if (_willLoadURL)
+        _willLoadURL(url);
+
+    [_webView loadRequest:[NSURLRequest requestWithURL:url]];
+
+    completionHandler(nil);
+}
+
 - (void)reloadFromOrigin:(BOOL)fromOrigin forWebExtensionContext:(WKWebExtensionContext *)context completionHandler:(void (^)(NSError *))completionHandler
 {
     dispatch_async(mainDispatchQueueSingleton(), ^{
