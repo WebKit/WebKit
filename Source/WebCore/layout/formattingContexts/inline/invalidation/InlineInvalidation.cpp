@@ -524,8 +524,9 @@ bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLi
     m_inlineDamage.setDamageReason(reason);
     m_inlineDamage.setLayoutStartPosition(WTF::move(layoutStartPosition));
 
-    // The previous layout has no lines for appended content, so partial layout has to run to the end.
-    if (!m_inlineDamage.reasons().contains(InlineDamage::Reason::Append))
+    // The previous layout has no lines for appended content, and a pagination restart removes the floats of every line
+    // from the restart line on (removeFloatsPlacedByLines), so partial layout has to run to the end.
+    if (!m_inlineDamage.reasons().containsAny({ InlineDamage::Reason::Append, InlineDamage::Reason::Pagination }))
         m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.damagedLineIndex, m_displayContent));
     return true;
 }
