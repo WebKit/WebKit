@@ -1,0 +1,5 @@
+dep start: run=1 inDocClose=false
+dep end: run=1
+microtask ran inside document.close(): false
+re-import resolved inside document.close(): false
+
