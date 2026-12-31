@@ -30,7 +30,6 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/AffineTransform.h>
 #include <WebCore/CanvasBase.h>
-#include <WebCore/CanvasElementImage.h>
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/EventTarget.h>
 #include <WebCore/EventTargetInterfaces.h>
@@ -192,6 +191,9 @@ private:
     ScriptExecutionContext* scriptExecutionContext() const final;
     ScriptExecutionContext* canvasBaseScriptExecutionContext() const final;
 
+    ExceptionOr<CanvasElementSnapshot> drawableSourceSnapshot(const CanvasElementImageSource&) const final;
+    ExceptionOr<void> updateDrawableSourceGeometry(CanvasElementImageSource&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder) final;
+
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::OffscreenCanvas; }
     void refEventTarget() final { RefCounted::ref(); }
     void derefEventTarget() final { RefCounted::deref(); }
@@ -202,6 +204,7 @@ private:
 
     std::unique_ptr<CanvasRenderingContext> m_context;
     RefPtr<PlaceholderRenderingContextSource> m_placeholderSource;
+    std::optional<NodeIdentifier> m_placeholderCanvasIdentifier;
     AtomString m_inheritedLanguage;
     TextDirection m_inheritedDirection { TextDirection::LTR };
     bool m_detached { false };
