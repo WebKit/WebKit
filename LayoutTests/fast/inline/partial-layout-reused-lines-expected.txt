@@ -40,6 +40,7 @@ Insert a text node into multi-column content: Full, laid out lines: 8, reused li
 Append text to a text node inside an inline box: Full, laid out lines: 5, reused lines: 0.
 Change the color: No inline layout.
 Change the color and insert a text node: Full, laid out lines: 8, reused lines: 0.
+Delete text from a text node and change text-align-last in a later style update: Full, laid out lines: 8, reused lines: 0.
 Add a text shadow: No inline layout.
 Change the letter spacing: Full, laid out lines: 8, reused lines: 0.
 Change the font size of an inline box: Full, laid out lines: 5, reused lines: 0.

@@ -334,6 +334,16 @@ const testCases = [
         },
     },
     {
+        description: "Delete text from a text node and change text-align-last in a later style update",
+        // Comments keep the lines in separate text nodes.
+        content: ["aaaa aaaa ", "bbbb bbbb ", "cccc cccc ", "dddd dddd ", "eeee eeee ", "ffff ffff ", "gggg gggg ", "hhhh hhhh"].join("<!---->"),
+        change: container => {
+            textNode(container, "dddd").deleteData(1, 1);
+            updateStyleWithoutLayout();
+            container.style.textAlignLast = "right";
+        },
+    },
+    {
         description: "Add a text shadow",
         content: lines(8),
         change: container => container.style.textShadow = "2px 2px green",

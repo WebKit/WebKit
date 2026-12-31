@@ -50,9 +50,14 @@ InlineInvalidation::InlineInvalidation(InlineDamage& inlineDamage, const InlineI
 {
 }
 
-bool InlineInvalidation::rootStyleWillChange(const ElementBox& formattingContextRoot, const Style::ComputedStyle& newStyle)
+bool InlineInvalidation::rootStyleWillChange(const ElementBox& formattingContextRoot, const Style::ComputedStyle& newStyle, Style::Difference diff)
 {
     ASSERT(formattingContextRoot.establishesInlineFormattingContext());
+
+    if (diff == Style::DifferenceResult::Layout) {
+        m_inlineDamage.resetLayoutPosition();
+        m_inlineDamage.setDamageReason(InlineDamage::Reason::StyleChange);
+    }
 
     if (m_inlineDamage.isInlineItemListDirty())
         return true;
