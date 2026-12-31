@@ -160,7 +160,6 @@ GPRReg SpeculativeJIT::fillJSValue(Edge edge)
 
 void SpeculativeJIT::cachedGetById(Node* node, CodeOrigin codeOrigin, GPRReg baseGPR, GPRReg resultGPR, CacheableIdentifier identifier, bool needsBaseCellCheck, AccessType type, CacheType cacheType)
 {
-    UNUSED_PARAM(node);
     CallSiteIndex callSite = recordCallSiteAndGenerateExceptionHandlingOSRExitIfNeeded(codeOrigin, m_stream.size());
     RegisterSet usedRegisters = this->usedRegisters();
 
@@ -179,8 +178,17 @@ void SpeculativeJIT::cachedGetById(Node* node, CodeOrigin codeOrigin, GPRReg bas
     if (needsBaseCellCheck)
         slowCases.append(branchIfNotCell(BaselineJITRegisters::GetById::baseGPR));
 
+    JumpList inlineCaseHits;
+    if (node->op() == GetById && node->getByIdData().m_inlineCases) {
+        WTF::visit([&](auto* propertyCache) {
+            propertyCache->isSlowPathOfInlineCases = true;
+        }, propertyCache);
+        inlineCaseHits = emitInlineCasesForGetById(*node->getByIdData().m_inlineCases, BaselineJITRegisters::GetById::baseGPR, resultGPR, BaselineJITRegisters::GetById::scratch1GPR);
+    }
+
     loadPropertyInlineCache(propertyCacheConstant, BaselineJITRegisters::GetById::propertyCacheGPR);
     gen.generateDataICFastPath(*this);
+    inlineCaseHits.link(this);
     auto slowPath = slowPathICCall(
         slowCases, this, propertyCacheConstant, BaselineJITRegisters::GetById::propertyCacheGPR, Address(BaselineJITRegisters::GetById::propertyCacheGPR, HandlerPropertyInlineCache::offsetOfSlowOperation()), appropriateGetByIdOptimizeFunction(type),
         DontSpill, ExceptionCheckRequirement::CheckNeeded,
@@ -191,6 +199,54 @@ void SpeculativeJIT::cachedGetById(Node* node, CodeOrigin codeOrigin, GPRReg bas
     addSlowPathGeneratorLambda([=, this]() mutable {
         gen.generateDataICSlowPath(*this);
     });
+}
+
+auto SpeculativeJIT::emitInlineCasesForGetById(const MultiGetByOffsetData& data, GPRReg baseGPR, GPRReg resultGPR, GPRReg scratchGPR) -> JumpList
+{
+    // The inline cache that follows handles every structure not listed here, so a miss falls through to it.
+    ASSERT(baseGPR != scratchGPR && resultGPR != scratchGPR);
+    JumpList hits;
+    load32(Address(baseGPR, JSCell::structureIDOffset()), scratchGPR);
+    for (const MultiGetByOffsetCase& getCase : data.cases) {
+        Jump next;
+        if (getCase.set().size() == 1)
+            next = branchWeakStructure(NotEqual, scratchGPR, getCase.set()[0]);
+        else {
+            JumpList matches;
+            for (RegisteredStructure structure : getCase.set())
+                matches.append(branchWeakStructure(Equal, scratchGPR, structure));
+            next = jump();
+            matches.link(this);
+        }
+
+        GetByOffsetMethod method = getCase.method();
+        switch (method.kind()) {
+        case GetByOffsetMethod::Invalid:
+            RELEASE_ASSERT_NOT_REACHED();
+            break;
+
+        case GetByOffsetMethod::Constant:
+            move(TrustedImm64(JSValue::encode(method.constant()->value())), resultGPR);
+            break;
+
+        case GetByOffsetMethod::Load:
+        case GetByOffsetMethod::LoadFromPrototype: {
+            GPRReg propertyBaseGPR = baseGPR;
+            if (method.kind() == GetByOffsetMethod::LoadFromPrototype) {
+                loadLinkableConstant(LinkableConstant(*this, method.prototype()->value().asCell()), scratchGPR);
+                propertyBaseGPR = scratchGPR;
+            }
+            if (!isInlineOffset(method.offset())) {
+                loadPtr(Address(propertyBaseGPR, JSObject::butterflyOffset()), scratchGPR);
+                propertyBaseGPR = scratchGPR;
+            }
+            loadValue(Address(propertyBaseGPR, offsetRelativeToBase(method.offset())), resultGPR);
+            break;
+        } }
+        hits.append(jump());
+        next.link(this);
+    }
+    return hits;
 }
 
 void SpeculativeJIT::cachedGetByIdWithThis(Node* node, CodeOrigin codeOrigin, GPRReg baseGPR, GPRReg thisGPR, GPRReg resultGPR, CacheableIdentifier identifier, bool needsBaseAndThisCellCheck)
