@@ -1772,6 +1772,560 @@ struct WKWebExtensionAPIWebRequestTests {
     #endif
 
     @Test
+    func redirectUsesCurrentURLAndMethod() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/submit", statusCode: 303, headerFields: ["Location": "/next"])
+
+            Route("/result", headerFields: ["Content-Type": "text/html"]) {
+                "Done"
+            }
+        }
+
+        try await server.run { configuration in
+            let destination = configuration.address.appending(path: "result")
+            configuration.addResponses {
+                Route("/next", statusCode: 302, headerFields: ["Location": destination.absoluteString])
+            }
+
+            let backgroundScript = """
+                const requests = []
+                const redirects = []
+                let destinationRequest
+                let destinationResponse
+                const filter = { urls: ['http://127.0.0.1/result'] }
+
+                browser.webRequest.onBeforeRequest.addListener((details) => {
+                  requests.push(details)
+                }, { urls: ['<all_urls>'], types: ['main_frame'] })
+
+                browser.webRequest.onBeforeRequest.addListener((details) => {
+                  destinationRequest = details
+                }, filter)
+
+                browser.webRequest.onResponseStarted.addListener((details) => {
+                  destinationResponse = details
+                }, filter)
+
+                browser.webRequest.onBeforeRedirect.addListener((details) => {
+                  redirects.push(details)
+                })
+
+                browser.webRequest.onErrorOccurred.addListener((details) => {
+                  browser.test.notifyFail('Unexpected error: ' + details.error + ' ' + details.url)
+                }, { urls: ['<all_urls>'], types: ['main_frame'] })
+
+                browser.webRequest.onCompleted.addListener((details) => {
+                  browser.test.assertEq(requests.length, 3, 'requests.length should be 3')
+                  browser.test.assertEq(redirects.length, 2, 'redirects.length should be 2')
+
+                  browser.test.assertEq(requests[0]?.method, 'POST', 'initial request method should be POST')
+                  browser.test.assertEq(redirects[0]?.url, requests[0]?.url, 'first redirect url should match initial request')
+                  browser.test.assertEq(redirects[0]?.method, 'POST', 'first redirect method should be POST')
+
+                  browser.test.assertEq(requests[1]?.url, redirects[0]?.redirectUrl, 'second request url should match first redirect target')
+                  browser.test.assertEq(requests[1]?.method, 'GET', 'second request method should be GET')
+                  browser.test.assertEq(redirects[1]?.url, requests[1]?.url, 'second redirect url should match second request')
+                  browser.test.assertEq(redirects[1]?.method, 'GET', 'second redirect method should be GET')
+
+                  browser.test.assertEq(requests[2]?.url, redirects[1]?.redirectUrl, 'third request url should match second redirect target')
+                  browser.test.assertEq(destinationRequest?.url, '\(destination.absoluteString)', 'destination request url should match destination')
+                  browser.test.assertEq(details.url, '\(destination.absoluteString)', 'completed url should match destination')
+                  browser.test.assertEq(destinationResponse?.url, details.url, 'response started url should match completed url')
+                  browser.test.assertEq(destinationResponse?.method, 'GET', 'response started method should be GET')
+                  browser.test.assertEq(details.method, 'GET', 'completed method should be GET')
+                  browser.test.assertEq(details.ip, '127.0.0.1', 'details.ip should be 127.0.0.1')
+
+                  for (const event of [...requests, ...redirects])
+                    browser.test.assertEq(event.requestId, details.requestId, 'redirect chain should preserve requestId')
+
+                  browser.test.notifyPass()
+                }, { urls: ['<all_urls>'], types: ['main_frame'] })
+
+                browser.test.sendMessage('Ready')
+                """
+
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            context.setPermissionStatus(.grantedExplicitly, for: destination)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            var request = URLRequest(url: configuration.localhostAddress.appending(path: "submit"))
+            request.httpMethod = "POST"
+            webView.load(request)
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func redirectAcrossProcessSwapPreservesRequestID() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/initial", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "Initial"
+            }
+
+            Route("/chain", statusCode: 302, headerFields: ["Location": "/start", "Cache-Control": "no-store"])
+
+            Route("/end", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "Done"
+            }
+        }
+
+        try await server.run { configuration in
+            let initialURL = configuration.localhostAddress.appending(path: "initial")
+            let chainURL = configuration.localhostAddress.appending(path: "chain")
+            let startURL = configuration.localhostAddress.appending(path: "start")
+            let endURL = configuration.address.appending(path: "end")
+
+            configuration.addResponses {
+                Route("/start", statusCode: 302, headerFields: ["Location": endURL.absoluteString, "Cache-Control": "no-store"])
+            }
+
+            let backgroundScript = """
+                const requests = []
+                const headers = []
+                const redirects = []
+                let startedChain = false
+                const filter = { urls: ['<all_urls>'], types: ['main_frame'] }
+
+                browser.webRequest.onBeforeRequest.addListener((details) => {
+                  if (startedChain)
+                    requests.push(details)
+                }, filter)
+
+                browser.webRequest.onHeadersReceived.addListener((details) => {
+                  if (startedChain)
+                    headers.push(details)
+                }, filter)
+
+                browser.webRequest.onBeforeRedirect.addListener((details) => {
+                  if (startedChain)
+                    redirects.push(details)
+                }, filter)
+
+                browser.webRequest.onCompleted.addListener((details) => {
+                  if (details.url === '\(initialURL.absoluteString)') {
+                    startedChain = true
+                    browser.test.sendMessage('Load chain')
+                    return
+                  }
+
+                  if (details.url !== '\(endURL.absoluteString)')
+                    return
+
+                  browser.test.assertEq(requests.length, 3, 'requests.length should be 3')
+                  browser.test.assertEq(headers.length, 3, 'headers.length should be 3')
+                  browser.test.assertEq(redirects.length, 2, 'redirects.length should be 2')
+
+                  browser.test.assertEq(requests[0]?.url, '\(chainURL.absoluteString)', 'first request url should match /chain')
+                  browser.test.assertEq(redirects[0]?.url, '\(chainURL.absoluteString)', 'first redirect url should match /chain')
+                  browser.test.assertEq(redirects[0]?.redirectUrl, '\(startURL.absoluteString)', 'first redirect target should match /start')
+
+                  browser.test.assertEq(requests[1]?.url, '\(startURL.absoluteString)', 'second request url should match /start')
+                  browser.test.assertEq(redirects[1]?.url, '\(startURL.absoluteString)', 'second redirect url should match /start')
+                  browser.test.assertEq(redirects[1]?.redirectUrl, '\(endURL.absoluteString)', 'second redirect target should match /end')
+                  browser.test.assertTrue(['127.0.0.1', '::1'].includes(redirects[1]?.ip), 'second redirect ip should be a loopback address')
+
+                  browser.test.assertEq(requests[2]?.url, '\(endURL.absoluteString)', 'third request url should match /end')
+                  browser.test.assertEq(headers[0]?.statusCode, 302, 'first response status should be 302')
+                  browser.test.assertEq(headers[1]?.statusCode, 302, 'second response status should be 302')
+                  browser.test.assertEq(headers[2]?.statusCode, 200, 'final response status should be 200')
+                  browser.test.assertEq(details.ip, '127.0.0.1', 'details.ip should be 127.0.0.1')
+
+                  for (const event of [...requests, ...headers, ...redirects])
+                    browser.test.assertEq(event.requestId, details.requestId, 'redirect chain should preserve requestId across process swap')
+
+                  browser.test.notifyPass()
+                }, filter)
+
+                browser.test.sendMessage('Ready')
+                """
+
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            context.setPermissionStatus(.grantedExplicitly, for: endURL)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: initialURL))
+
+            try await manager.waitForTestMessage("Load chain")
+            webView.load(URLRequest(url: chainURL))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func redirectRespectsDestinationPermission() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                "<script src='/redirect' onerror=\"fetch('/done')\"></script>"
+            }
+
+            Route("/private.js")
+                .responseBehavior(.terminateConnectionAfterReceivingRequest)
+
+            Route("/done") {
+                "Done"
+            }
+        }
+
+        try await server.run { configuration in
+            let destination = configuration.address.appending(path: "private.js")
+            configuration.addResponses {
+                Route("/redirect", statusCode: 302, headerFields: ["Location": destination.absoluteString])
+            }
+
+            let backgroundScript = """
+                let sawRequest = false
+
+                for (const event of ['onBeforeRequest', 'onBeforeRedirect', 'onHeadersReceived', 'onResponseStarted', 'onCompleted', 'onErrorOccurred']) {
+                  browser.webRequest[event].addListener((details) => {
+                    if (details.type === 'script') {
+                      if (event === 'onBeforeRequest' && !sawRequest && details.url.endsWith('/redirect'))
+                        sawRequest = true
+                      else
+                        browser.test.notifyFail('Unexpected script event: ' + event + ' ' + details.url)
+                    }
+
+                    if (event === 'onCompleted' && details.url.endsWith('/done')) {
+                      browser.test.assertTrue(sawRequest, 'extension should observe the permitted initial script request')
+                      browser.test.notifyPass()
+                    }
+                  })
+                }
+
+                browser.test.sendMessage('Ready')
+                """
+
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+            context.setPermissionStatus(.deniedExplicitly, for: destination)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func cachedRedirectEvents() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/redirect", statusCode: 302, headerFields: ["Location": "/target", "Cache-Control": "max-age=3600"])
+
+            Route("/target", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "Done"
+            }
+        }
+
+        try await server.run { configuration in
+            let redirectURL = configuration.localhostAddress.appending(path: "redirect")
+            let targetURL = configuration.localhostAddress.appending(path: "target")
+
+            let backgroundScript = """
+                let requests = []
+                let headers = []
+                let redirects = []
+                let secondLoad = false
+                const filter = { urls: ['<all_urls>'], types: ['main_frame'] }
+
+                browser.webRequest.onBeforeRequest.addListener((details) => {
+                  requests.push(details)
+                }, filter)
+
+                browser.webRequest.onHeadersReceived.addListener((details) => {
+                  headers.push(details)
+                }, filter)
+
+                browser.webRequest.onBeforeRedirect.addListener((details) => {
+                  redirects.push(details)
+                }, filter)
+
+                browser.webRequest.onCompleted.addListener((details) => {
+                  browser.test.assertEq(details.url, '\(targetURL.absoluteString)', 'completed url should match /target')
+                  browser.test.assertEq(requests.length, 2, 'requests.length should be 2')
+                  browser.test.assertEq(headers.length, 2, 'headers.length should be 2')
+                  browser.test.assertEq(redirects.length, 1, 'redirects.length should be 1')
+
+                  browser.test.assertEq(requests[0]?.url, '\(redirectURL.absoluteString)', 'first request url should match /redirect')
+                  browser.test.assertEq(headers[0]?.url, '\(redirectURL.absoluteString)', 'first headers url should match /redirect')
+                  browser.test.assertEq(headers[0]?.statusCode, 302, 'first response status should be 302')
+                  browser.test.assertEq(headers[0]?.fromCache, secondLoad, 'first response fromCache should match load phase')
+
+                  browser.test.assertEq(redirects[0]?.url, '\(redirectURL.absoluteString)', 'redirect url should match /redirect')
+                  browser.test.assertEq(redirects[0]?.redirectUrl, '\(targetURL.absoluteString)', 'redirectUrl should match /target')
+                  browser.test.assertEq(redirects[0]?.statusCode, 302, 'redirect status should be 302')
+                  browser.test.assertEq(redirects[0]?.fromCache, secondLoad, 'redirect fromCache should match load phase')
+
+                  browser.test.assertEq(requests[1]?.url, '\(targetURL.absoluteString)', 'second request url should match /target')
+                  browser.test.assertEq(headers[1]?.url, '\(targetURL.absoluteString)', 'second headers url should match /target')
+                  browser.test.assertEq(headers[1]?.statusCode, 200, 'second response status should be 200')
+                  browser.test.assertFalse(headers[1]?.fromCache, 'target headers should not come from cache')
+                  browser.test.assertFalse(details.fromCache, 'target completion should not come from cache')
+
+                  for (const event of [...requests, ...headers, ...redirects])
+                    browser.test.assertEq(event.requestId, details.requestId, 'cached redirect chain should preserve requestId')
+
+                  if (secondLoad) {
+                    browser.test.notifyPass()
+                    return
+                  }
+
+                  secondLoad = true
+                  requests = []
+                  headers = []
+                  redirects = []
+                  browser.test.sendMessage('Load second tab')
+                }, filter)
+
+                browser.test.sendMessage('Ready')
+                """
+
+            let controllerConfiguration = WKWebExtensionController.Configuration.nonPersistent()
+            controllerConfiguration.defaultWebsiteDataStore = .default()
+
+            let manager = try loadWebExtension(
+                manifest: webRequestManifest,
+                resources: ["background.js": backgroundScript],
+                configuration: controllerConfiguration
+            )
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let firstView = try requireNonNil(manager.defaultTab?.webView)
+            firstView.load(URLRequest(url: redirectURL))
+
+            try await manager.waitForTestMessage("Load second tab")
+
+            let secondTab = try requireNonNil(manager.defaultWindow?.openNewTab(at: 1))
+            let secondView = try requireNonNil(secondTab.webView)
+            secondView.load(URLRequest(url: redirectURL))
+
+            try await manager.run()
+
+            expectEqual(configuration.totalRequests, 3)
+        }
+    }
+
+    @Test
+    func serviceWorkerRedirectAndResponseEvents() async throws {
+        let registerPage = """
+            <script>
+            navigator.serviceWorker.register('/sw.js')
+              .then(() => navigator.serviceWorker.ready)
+              .then(() => fetch('/sw-ready'))
+            </script>
+            """
+
+        let serviceWorkerScript = """
+            self.addEventListener('install', () => self.skipWaiting())
+            self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+            self.addEventListener('fetch', (event) => {
+              const path = new URL(event.request.url).pathname
+              if (path === '/redirect' || path === '/target')
+                event.respondWith(fetch(event.request))
+            })
+            """
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/register", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                registerPage
+            }
+
+            Route("/sw.js", headerFields: ["Content-Type": "application/javascript", "Cache-Control": "no-store"]) {
+                serviceWorkerScript
+            }
+
+            Route("/sw-ready", headerFields: ["Content-Type": "text/plain", "Cache-Control": "no-store"]) {
+                "Ready"
+            }
+
+            Route("/redirect", statusCode: 302, headerFields: ["Location": "/target", "Cache-Control": "no-store"])
+
+            Route("/target", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "Done"
+            }
+        }
+
+        try await server.run { configuration in
+            let registerURL = configuration.localhostAddress.appending(path: "register")
+            let redirectURL = configuration.localhostAddress.appending(path: "redirect")
+            let targetURL = configuration.localhostAddress.appending(path: "target")
+
+            let backgroundScript = """
+                const requests = []
+                const headers = []
+                const redirects = []
+                const responses = []
+                let startedRedirect = false
+                const mainFrameFilter = { urls: ['<all_urls>'], types: ['main_frame'] }
+
+                browser.webRequest.onBeforeRequest.addListener((details) => {
+                  if (startedRedirect)
+                    requests.push(details)
+                }, mainFrameFilter)
+
+                browser.webRequest.onHeadersReceived.addListener((details) => {
+                  if (startedRedirect)
+                    headers.push(details)
+                }, mainFrameFilter)
+
+                browser.webRequest.onBeforeRedirect.addListener((details) => {
+                  if (startedRedirect)
+                    redirects.push(details)
+                }, mainFrameFilter)
+
+                browser.webRequest.onResponseStarted.addListener((details) => {
+                  if (startedRedirect)
+                    responses.push(details)
+                }, mainFrameFilter)
+
+                browser.webRequest.onErrorOccurred.addListener((details) => {
+                  if (startedRedirect)
+                    browser.test.notifyFail('Unexpected error: ' + details.error + ' ' + details.url)
+                }, mainFrameFilter)
+
+                browser.webRequest.onCompleted.addListener((details) => {
+                  if (!startedRedirect && details.url.endsWith('/sw-ready')) {
+                    startedRedirect = true
+                    browser.test.sendMessage('Load redirect')
+                    return
+                  }
+
+                  if (!startedRedirect || details.type !== 'main_frame' || details.url !== '\(targetURL.absoluteString)')
+                    return
+
+                  browser.test.assertEq(requests.length, 2, 'requests.length should be 2')
+                  browser.test.assertEq(headers.length, 2, 'headers.length should be 2')
+                  browser.test.assertEq(redirects.length, 1, 'redirects.length should be 1')
+                  browser.test.assertEq(responses.length, 1, 'responses.length should be 1')
+
+                  browser.test.assertEq(requests[0]?.url, '\(redirectURL.absoluteString)', 'first request url should match /redirect')
+                  browser.test.assertEq(headers[0]?.url, '\(redirectURL.absoluteString)', 'first headers url should match /redirect')
+                  browser.test.assertEq(headers[0]?.statusCode, 302, 'first response status should be 302')
+                  browser.test.assertEq(redirects[0]?.url, '\(redirectURL.absoluteString)', 'redirect url should match /redirect')
+                  browser.test.assertEq(redirects[0]?.redirectUrl, '\(targetURL.absoluteString)', 'redirectUrl should match /target')
+                  browser.test.assertEq(redirects[0]?.statusCode, 302, 'redirect status should be 302')
+                  browser.test.assertFalse('ip' in redirects[0], 'service worker redirect should omit ip')
+
+                  browser.test.assertEq(requests[1]?.url, '\(targetURL.absoluteString)', 'second request url should match /target')
+                  browser.test.assertEq(headers[1]?.url, '\(targetURL.absoluteString)', 'second headers url should match /target')
+                  browser.test.assertEq(headers[1]?.statusCode, 200, 'second response status should be 200')
+                  browser.test.assertEq(responses[0]?.url, '\(targetURL.absoluteString)', 'response started url should match /target')
+                  browser.test.assertEq(responses[0]?.statusCode, 200, 'response started status should be 200')
+                  browser.test.assertFalse('ip' in responses[0], 'service worker response should omit ip')
+                  browser.test.assertEq(details.statusCode, 200, 'completed status should be 200')
+                  browser.test.assertFalse('ip' in details, 'service worker completion should omit ip')
+
+                  for (const event of [...requests, ...headers, ...redirects, ...responses])
+                    browser.test.assertEq(event.requestId, details.requestId, 'service worker redirect chain should preserve requestId')
+
+                  browser.test.notifyPass()
+                })
+
+                browser.test.sendMessage('Ready')
+                """
+
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: registerURL))
+
+            try await manager.waitForTestMessage("Load redirect")
+
+            webView.load(URLRequest(url: redirectURL))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func manualRedirectCompletes() async throws {
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html", "Cache-Control": "no-store"]) {
+                "<script>fetch('/redirect', { redirect: 'manual' })</script>"
+            }
+
+            Route("/redirect", statusCode: 302, headerFields: ["Location": "/target", "Cache-Control": "no-store"])
+        }
+
+        try await server.run { configuration in
+            let redirectURL = configuration.localhostAddress.appending(path: "redirect")
+
+            let backgroundScript = """
+                const events = []
+                const requestIds = []
+
+                for (const event of ['onBeforeRequest', 'onHeadersReceived', 'onBeforeRedirect', 'onResponseStarted', 'onCompleted']) {
+                  browser.webRequest[event].addListener((details) => {
+                    if (details.url !== '\(redirectURL.absoluteString)')
+                      return
+
+                    events.push(event)
+                    requestIds.push(details.requestId)
+
+                    if (event !== 'onBeforeRequest')
+                      browser.test.assertEq(details.statusCode, 302, event + ' statusCode should be 302')
+
+                    if (event === 'onCompleted') {
+                      browser.test.assertEq(events.join(','), 'onBeforeRequest,onHeadersReceived,onResponseStarted,onCompleted', 'manual redirect should fire request, headers, response, and completion without onBeforeRedirect')
+                      for (const requestId of requestIds)
+                        browser.test.assertEq(requestId, details.requestId, 'manual redirect events should share requestId')
+                      browser.test.notifyPass()
+                    }
+                  })
+                }
+
+                browser.webRequest.onErrorOccurred.addListener((details) => {
+                  if (details.url === '\(redirectURL.absoluteString)')
+                    browser.test.notifyFail('Unexpected error: ' + details.error + ' ' + details.url)
+                })
+
+                browser.test.sendMessage('Ready')
+                """
+
+            let manager = try loadWebExtension(manifest: webRequestManifest, resources: ["background.js": backgroundScript])
+            let context = try requireNonNil(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.webRequest)
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Ready")
+
+            let webView = try requireNonNil(manager.defaultTab?.webView)
+            webView.load(URLRequest(url: configuration.localhostAddress))
+
+            try await manager.run()
+        }
+    }
+
+    @Test
     func redirectOccurredEvent() async throws {
         var server = try HTTPServer(protocol: .http) {
             Route("/", statusCode: 301, headerFields: ["Location": "/target.html"]) {

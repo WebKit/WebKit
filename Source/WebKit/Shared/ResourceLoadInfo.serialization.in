@@ -51,5 +51,7 @@ struct WebKit::ResourceLoadInfo {
     bool parentFrameIsMainFrame;
 #if ENABLE(WK_WEB_EXTENSIONS)
     String remoteIPAddress;
+    URL redirectedURL;
+    String redirectedHTTPMethod;
 #endif
 };

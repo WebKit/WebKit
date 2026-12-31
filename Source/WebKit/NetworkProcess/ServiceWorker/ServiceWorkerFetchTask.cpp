@@ -346,9 +346,7 @@ void ServiceWorkerFetchTask::processResponse(ResourceResponse&& response, const 
 
     if (shouldSetSource == ShouldSetSource::Yes)
         response.setSource(ResourceResponse::Source::ServiceWorker);
-    loader->sendDidReceiveResponseWithPotentialProcessSwap(response, PrivateRelayed::No, needsContinueDidReceiveResponseMessage);
-    if (needsContinueDidReceiveResponseMessage)
-        loader->setResponse(WTF::move(response));
+    loader->didReceiveServiceWorkerResponse(WTF::move(response), needsContinueDidReceiveResponseMessage);
 }
 
 void ServiceWorkerFetchTask::didReceiveData(const IPC::SharedBufferReference& data)
@@ -401,6 +399,8 @@ void ServiceWorkerFetchTask::didFinish(const NetworkLoadMetrics& networkLoadMetr
 #endif
 
     sendToClient(Messages::WebResourceLoader::DidFinishResourceLoad { networkLoadMetrics });
+    if (RefPtr loader = m_loader)
+        loader->didFinishServiceWorkerLoad();
 
     cancelPreloadIfNecessary();
 }
@@ -781,6 +781,9 @@ void ServiceWorkerFetchTask::respondWithCacheResponse(std::optional<DOMCacheEngi
 
 void ServiceWorkerFetchTask::finishLoadingWithCacheResponse(DOMCacheEngine::Record&& record)
 {
+    if (m_isDone)
+        return;
+
     switchOn(WTF::move(record.responseBody), [&](std::nullptr_t) {
     }, [&](Ref<FormData>&& data) {
         // FIXME: Add support to form data response bodies.
@@ -789,7 +792,7 @@ void ServiceWorkerFetchTask::finishLoadingWithCacheResponse(DOMCacheEngine::Reco
         sendData(WTF::move(data));
     });
 
-    sendToClient(Messages::WebResourceLoader::DidFinishResourceLoad { { } });
+    didFinish({ });
 }
 
 void ServiceWorkerFetchTask::sendData(Ref<SharedBuffer>&& dataMoveIn)

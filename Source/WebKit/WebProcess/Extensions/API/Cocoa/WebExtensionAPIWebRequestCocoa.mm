@@ -266,10 +266,10 @@ static NSMutableDictionary *webRequestDetailsForResourceLoad(const ResourceLoadI
         parentFrameIdKey: @(toWebAPI(parentFrameIdentifier)),
         requestIdKey: adoptNS([[NSString alloc] initWithFormat:@"%llu", resourceLoad.resourceLoadID.toUInt64()]).get(),
         timeStampKey: @(floor(resourceLoad.eventTimestamp.approximate<WallTime>().secondsSinceEpoch().milliseconds())),
-        @"url": createNSString(resourceLoad.originalURL.string()).get(),
+        @"url": createNSString(resourceLoad.requestURL().string()).get(),
         @"tabId": @(toWebAPI(tabIdentifier)),
         typeKey: resourceLoad.type == ResourceLoadInfo::Type::Document && resourceLoad.parentFrameID ? @"sub_frame" : toWebAPI(resourceLoad.type),
-        methodKey: resourceLoad.originalHTTPMethod.createNSString().get(),
+        methodKey: resourceLoad.requestMethod().createNSString().get(),
     } mutableCopy];
 
     if (resourceLoad.documentID)

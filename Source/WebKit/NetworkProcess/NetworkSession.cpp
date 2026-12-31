@@ -405,6 +405,7 @@ void NetworkSession::destroyResourceLoadStatistics(CompletionHandler<void()>&& c
 
 void NetworkSession::invalidateAndCancel()
 {
+    m_pendingNavigationRedirects.clear();
     m_dataTaskSet.forEach([] (auto& task) {
         task.invalidateAndCancel();
     });
@@ -947,6 +948,49 @@ void NetworkSession::removeLoaderWaitingWebProcessTransfer(NetworkResourceLoadId
 {
     if (auto cachedResourceLoader = m_loadersAwaitingWebProcessTransfer.take(identifier))
         cachedResourceLoader->takeLoader()->abort();
+}
+
+class NetworkSession::CachedPendingNavigationRedirect {
+    WTF_MAKE_TZONE_ALLOCATED(CachedPendingNavigationRedirect);
+public:
+    CachedPendingNavigationRedirect(NetworkSession& session, PendingNavigationRedirectKey key, PendingNavigationRedirect&& redirect)
+        : m_redirect(WTF::move(redirect))
+        , m_expirationTimer([weakSession = WeakPtr { session }, key] {
+            if (CheckedPtr session = weakSession)
+                session->m_pendingNavigationRedirects.remove(key);
+        })
+    {
+        m_expirationTimer.startOneShot(cachedNetworkResourceLoaderLifetime);
+    }
+
+    PendingNavigationRedirect takeRedirect() { return WTF::move(m_redirect); }
+    NetworkResourceLoadIdentifier resourceLoadID() const { return m_redirect.resourceLoadInfo.resourceLoadID; }
+
+private:
+    PendingNavigationRedirect m_redirect;
+    WebCore::Timer m_expirationTimer;
+};
+
+WTF_MAKE_TZONE_ALLOCATED_IMPL(NetworkSession::CachedPendingNavigationRedirect);
+
+void NetworkSession::setPendingNavigationRedirect(WebPageProxyIdentifier pageProxyID, WebCore::NavigationIdentifier navigationID, PendingNavigationRedirect&& redirect)
+{
+    PendingNavigationRedirectKey key { pageProxyID, navigationID };
+    m_pendingNavigationRedirects.set(key, makeUnique<CachedPendingNavigationRedirect>(*this, key, WTF::move(redirect)));
+}
+
+std::optional<NetworkSession::PendingNavigationRedirect> NetworkSession::takePendingNavigationRedirect(WebPageProxyIdentifier pageProxyID, WebCore::NavigationIdentifier navigationID)
+{
+    if (auto entry = m_pendingNavigationRedirects.take({ pageProxyID, navigationID }))
+        return entry->takeRedirect();
+    return std::nullopt;
+}
+
+void NetworkSession::clearPendingNavigationRedirect(WebPageProxyIdentifier pageProxyID, WebCore::NavigationIdentifier navigationID, NetworkResourceLoadIdentifier resourceLoadID)
+{
+    auto iterator = m_pendingNavigationRedirects.find({ pageProxyID, navigationID });
+    if (iterator != m_pendingNavigationRedirects.end() && iterator->value->resourceLoadID() == resourceLoadID)
+        m_pendingNavigationRedirects.remove(iterator);
 }
 
 #if ENABLE(IPC_TESTING_API)
