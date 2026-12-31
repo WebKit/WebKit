@@ -28,24 +28,16 @@
 
 #if ENABLE(THREADED_ANIMATIONS)
 
-#include "AnimationEffect.h"
-#include "AnimationTimeline.h"
 #include "AnimationUtilities.h"
-#include "BlendingKeyframes.h"
 #include "CSSPropertyNames.h"
-#include "Document.h"
 #include "FilterOperations.h"
 #include "FloatRect.h"
-#include "KeyframeEffect.h"
 #include "LayoutSize.h"
 #include "RotateTransformOperation.h"
 #include "ScaleTransformOperation.h"
-#include "Settings.h"
 #include "StyleInterpolation.h"
 #include "StyleOffsetRotate.h"
-#include "StyleOriginatedAnimation.h"
 #include "TranslateTransformOperation.h"
-#include "WebAnimation.h"
 #include "WebAnimationTypes.h"
 #include <wtf/TZoneMallocInlines.h>
 
@@ -108,47 +100,6 @@ AcceleratedEffect::Keyframe AcceleratedEffect::Keyframe::clone() const
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(AcceleratedEffect);
 
-static OptionSet<AcceleratedEffectProperty> acceleratedPropertyFromCSSProperty(AnimatableCSSProperty property, const Settings& settings)
-{
-#if ASSERT_ENABLED
-    ASSERT(Style::Interpolation::isAccelerated(property, settings));
-#else
-    UNUSED_PARAM(settings);
-#endif
-    ASSERT(std::holds_alternative<CSSPropertyID>(property));
-
-    switch (std::get<CSSPropertyID>(property)) {
-    case CSSPropertyID::Opacity:
-        return AcceleratedEffectProperty::Opacity;
-    case CSSPropertyID::Transform:
-        return AcceleratedEffectProperty::Transform;
-    case CSSPropertyID::Translate:
-        return AcceleratedEffectProperty::Translate;
-    case CSSPropertyID::Rotate:
-        return AcceleratedEffectProperty::Rotate;
-    case CSSPropertyID::Scale:
-        return AcceleratedEffectProperty::Scale;
-    case CSSPropertyID::OffsetPath:
-        return AcceleratedEffectProperty::OffsetPath;
-    case CSSPropertyID::OffsetDistance:
-        return AcceleratedEffectProperty::OffsetDistance;
-    case CSSPropertyID::OffsetPosition:
-        return AcceleratedEffectProperty::OffsetPosition;
-    case CSSPropertyID::OffsetAnchor:
-        return AcceleratedEffectProperty::OffsetAnchor;
-    case CSSPropertyID::OffsetRotate:
-        return AcceleratedEffectProperty::OffsetRotate;
-    case CSSPropertyID::Filter:
-        return AcceleratedEffectProperty::Filter;
-    case CSSPropertyID::BackdropFilter:
-    case CSSPropertyID::WebkitBackdropFilter:
-        return AcceleratedEffectProperty::BackdropFilter;
-    default:
-        ASSERT_NOT_REACHED();
-        return { };
-    }
-}
-
 NODELETE static CSSPropertyID cssPropertyFromAcceleratedProperty(AcceleratedEffectProperty property)
 {
     switch (property) {
@@ -182,9 +133,10 @@ NODELETE static CSSPropertyID cssPropertyFromAcceleratedProperty(AcceleratedEffe
     }
 }
 
-Ref<AcceleratedEffect> AcceleratedEffect::create(const KeyframeEffect& effect, const IntRect& borderBoxRect, const AcceleratedEffectValues& baseValues, OptionSet<AcceleratedEffectProperty>& disallowedProperties)
+Ref<AcceleratedEffect> AcceleratedEffect::create(Ref<AcceleratedTimeline>&& timeline, AnimationEffectTiming timing, Vector<Keyframe>&& keyframes, WebAnimationType type, CompositeOperation composite, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime, const AcceleratedEffectValues& baseValues, OptionSet<AcceleratedEffectProperty>& disallowedProperties)
 {
-    Ref acceleratedEffect = adoptRef(*new AcceleratedEffect(effect, borderBoxRect, disallowedProperties));
+    Ref acceleratedEffect = adoptRef(*new AcceleratedEffect(WTF::move(timeline), WTF::move(timing), WTF::move(keyframes), type, composite, WTF::move(defaultKeyframeTimingFunction), paused, playbackRate, startTime, holdTime));
+    ASSERT(!acceleratedEffect->animatedProperties().containsAny(disallowedProperties));
     acceleratedEffect->validateFilters(baseValues, disallowedProperties);
     return acceleratedEffect;
 }
@@ -215,79 +167,38 @@ Ref<AcceleratedEffect> AcceleratedEffect::copyWithProperties(OptionSet<Accelerat
     return adoptRef(*new AcceleratedEffect(*this, propertyFilter));
 }
 
-AcceleratedEffect::AcceleratedEffect(const KeyframeEffect& effect, const IntRect& borderBoxRect, const OptionSet<AcceleratedEffectProperty>& disallowedProperties)
-    : m_timeline(Ref { *effect.animation()->timeline() }->acceleratedRepresentation())
-    , m_timelineIdentifier(effect.animation()->timeline()->acceleratedTimelineIdentifier())
+AcceleratedEffect::AcceleratedEffect(Ref<AcceleratedTimeline>&& timeline, AnimationEffectTiming timing, Vector<Keyframe>&& keyframes, WebAnimationType type, CompositeOperation composite, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime)
+    : m_timing(WTF::move(timing))
+    , m_timeline(WTF::move(timeline))
+    , m_timelineIdentifier(m_timeline->identifier())
+    , m_keyframes(WTF::move(keyframes))
+    , m_animationType(type)
+    , m_compositeOperation(composite)
+    , m_defaultKeyframeTimingFunction(WTF::move(defaultKeyframeTimingFunction))
+    , m_paused(paused)
+    , m_playbackRate(playbackRate)
+    , m_startTime(startTime)
+    , m_holdTime(holdTime)
 {
-    ASSERT(effect.animation());
-    ASSERT(effect.animation()->timeline());
-    ASSERT(effect.animation()->timeline()->canBeAccelerated());
-
-    m_timing = effect.timing();
-    m_compositeOperation = effect.composite();
-    m_animationType = effect.animationType();
-
-    ASSERT(effect.animation());
-    if (RefPtr animation = effect.animation()) {
-        m_paused = animation->playState() == WebAnimation::PlayState::Paused;
-        m_playbackRate = animation->playbackRate();
-        ASSERT(!animation->pending());
-        ASSERT(animation->holdTime() || animation->startTime());
-        m_holdTime = animation->holdTime();
-        m_startTime = animation->startTime();
-        if (RefPtr styleAnimation = dynamicDowncast<StyleOriginatedAnimation>(*animation)) {
-            if (RefPtr defaultKeyframeTimingFunction = styleAnimation->backingAnimationTimingFunction())
-                lazyInitialize(m_defaultKeyframeTimingFunction, defaultKeyframeTimingFunction.releaseNonNull());
-        }
-    }
-
-    ASSERT(effect.document());
-    auto& settings = effect.document()->settings();
-    CheckedPtr renderLayerModelObject = dynamicDowncast<RenderLayerModelObject>(effect.renderer());
-
     OptionSet<AcceleratedEffectProperty> propertiesReplacedByZeroKeyframe;
     OptionSet<AcceleratedEffectProperty> propertiesReplacedByOneKeyframe;
 
-    for (auto& srcKeyframe : effect.blendingKeyframes()) {
-        ASSERT(!std::isnan(srcKeyframe.offset()));
-        auto offset = srcKeyframe.offset();
+    for (auto& keyframe : m_keyframes) {
+        m_animatedProperties.add(keyframe.animatedProperties());
+
         auto isReplacingKeyframe = m_compositeOperation == CompositeOperation::Replace
-            && (!srcKeyframe.compositeOperation() || srcKeyframe.compositeOperation() == CompositeOperation::Replace);
-        OptionSet<AcceleratedEffectProperty> animatedProperties;
-        for (auto animatedCSSProperty : srcKeyframe.properties()) {
-            if (Style::Interpolation::isAccelerated(animatedCSSProperty, settings)) {
-                auto acceleratedProperty = acceleratedPropertyFromCSSProperty(animatedCSSProperty, settings);
-                if (disallowedProperties.containsAny(acceleratedProperty))
-                    continue;
-                animatedProperties.add(acceleratedProperty);
-                m_animatedProperties.add(acceleratedProperty);
-                if (!isReplacingKeyframe)
-                    continue;
-                if (!offset)
-                    propertiesReplacedByZeroKeyframe.add(acceleratedProperty);
-                if (offset == 1.0)
-                    propertiesReplacedByOneKeyframe.add(acceleratedProperty);
-            }
-        }
-
-        if (animatedProperties.isEmpty())
+            && (!keyframe.compositeOperation() || keyframe.compositeOperation() == CompositeOperation::Replace);
+        if (!isReplacingKeyframe)
             continue;
-
-        auto values = [&]() -> AcceleratedEffectValues {
-            if (CheckedPtr style = srcKeyframe.style())
-                return { *style, borderBoxRect, renderLayerModelObject.get(), animatedProperties };
-            return { };
-        }();
-
-        m_keyframes.append({ offset, WTF::move(values), srcKeyframe.timingFunction(), srcKeyframe.compositeOperation(), WTF::move(animatedProperties) });
+        if (!keyframe.offset())
+            propertiesReplacedByZeroKeyframe.add(keyframe.animatedProperties());
+        if (keyframe.offset() == 1.0)
+            propertiesReplacedByOneKeyframe.add(keyframe.animatedProperties());
     }
 
     // Any property that was added to both the zero and one keyframe replaced
     // properties is a property fully replaced by this effect.
     m_replacedProperties = propertiesReplacedByZeroKeyframe & propertiesReplacedByOneKeyframe;
-    ASSERT(!m_replacedProperties.containsAny(disallowedProperties));
-
-    m_animatedProperties.remove(disallowedProperties);
 }
 
 AcceleratedEffect::AcceleratedEffect(AnimationEffectTiming timing, TimelineIdentifier&& timelineIdentifier, Vector<Keyframe>&& keyframes, WebAnimationType type, CompositeOperation composite, RefPtr<TimingFunction>&& defaultKeyframeTimingFunction, OptionSet<WebCore::AcceleratedEffectProperty>&& animatedProperties, bool paused, double playbackRate, std::optional<WebAnimationTime> startTime, std::optional<WebAnimationTime> holdTime)

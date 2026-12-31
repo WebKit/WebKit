@@ -55,7 +55,6 @@
 #include "Region.h"
 #include "RotateTransformOperation.h"
 #include "ScaleTransformOperation.h"
-#include "Settings.h"
 #include "TiledBacking.h"
 #include "TransformOperationsSharedPrimitivesPrefix.h"
 #include "TransformState.h"

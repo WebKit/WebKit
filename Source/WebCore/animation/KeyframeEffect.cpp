@@ -3444,10 +3444,86 @@ void KeyframeEffect::timelineAccelerationAbilityDidChange()
         scheduleAssociatedAcceleratedEffectStackUpdate();
 }
 
+static OptionSet<AcceleratedEffectProperty> acceleratedPropertyFromCSSProperty(const AnimatableCSSProperty& property)
+{
+    ASSERT(std::holds_alternative<CSSPropertyID>(property));
+
+    switch (std::get<CSSPropertyID>(property)) {
+    case CSSPropertyID::Opacity:
+        return AcceleratedEffectProperty::Opacity;
+    case CSSPropertyID::Transform:
+        return AcceleratedEffectProperty::Transform;
+    case CSSPropertyID::Translate:
+        return AcceleratedEffectProperty::Translate;
+    case CSSPropertyID::Rotate:
+        return AcceleratedEffectProperty::Rotate;
+    case CSSPropertyID::Scale:
+        return AcceleratedEffectProperty::Scale;
+    case CSSPropertyID::OffsetPath:
+        return AcceleratedEffectProperty::OffsetPath;
+    case CSSPropertyID::OffsetDistance:
+        return AcceleratedEffectProperty::OffsetDistance;
+    case CSSPropertyID::OffsetPosition:
+        return AcceleratedEffectProperty::OffsetPosition;
+    case CSSPropertyID::OffsetAnchor:
+        return AcceleratedEffectProperty::OffsetAnchor;
+    case CSSPropertyID::OffsetRotate:
+        return AcceleratedEffectProperty::OffsetRotate;
+    case CSSPropertyID::Filter:
+        return AcceleratedEffectProperty::Filter;
+    case CSSPropertyID::BackdropFilter:
+    case CSSPropertyID::WebkitBackdropFilter:
+        return AcceleratedEffectProperty::BackdropFilter;
+    default:
+        ASSERT_NOT_REACHED();
+        return { };
+    }
+}
+
 Ref<AcceleratedEffect> KeyframeEffect::acceleratedRepresentation(const IntRect& borderBoxRect, const AcceleratedEffectValues& baseValues, OptionSet<AcceleratedEffectProperty>& disallowedProperties)
 {
     ASSERT(canBeAccelerated());
-    Ref acceleratedEffect = AcceleratedEffect::create(*this, borderBoxRect, baseValues, disallowedProperties);
+
+    Ref animation = *this->animation();
+    Ref timeline = *animation->timeline();
+    ASSERT(timeline->canBeAccelerated());
+    ASSERT(!animation->pending());
+    ASSERT(animation->holdTime() || animation->startTime());
+
+    RefPtr<TimingFunction> defaultKeyframeTimingFunction;
+    if (RefPtr styleAnimation = dynamicDowncast<StyleOriginatedAnimation>(animation))
+        defaultKeyframeTimingFunction = styleAnimation->backingAnimationTimingFunction();
+
+    Ref settings = document()->settings();
+    CheckedPtr renderLayerModelObject = dynamicDowncast<RenderLayerModelObject>(renderer());
+
+    Vector<AcceleratedEffect::Keyframe> keyframes;
+    for (auto& keyframe : m_blendingKeyframes) {
+        ASSERT(!std::isnan(keyframe.offset()));
+
+        OptionSet<AcceleratedEffectProperty> animatedProperties;
+        for (auto& property : keyframe.properties()) {
+            if (!Style::Interpolation::isAccelerated(property, settings))
+                continue;
+            auto acceleratedProperty = acceleratedPropertyFromCSSProperty(property);
+            if (!disallowedProperties.containsAny(acceleratedProperty))
+                animatedProperties.add(acceleratedProperty);
+        }
+
+        if (animatedProperties.isEmpty())
+            continue;
+
+        AcceleratedEffectValues values;
+        if (CheckedPtr style = keyframe.style())
+            values = { *style, borderBoxRect, renderLayerModelObject.get(), animatedProperties };
+
+        keyframes.append({ keyframe.offset(), WTF::move(values), keyframe.timingFunction(), keyframe.compositeOperation(), WTF::move(animatedProperties) });
+    }
+
+    // Copy the timing first, since playState() may update it.
+    auto timing = this->timing();
+    auto paused = animation->playState() == WebAnimation::PlayState::Paused;
+    Ref acceleratedEffect = AcceleratedEffect::create(timeline->acceleratedRepresentation(), WTF::move(timing), WTF::move(keyframes), animationType(), composite(), WTF::move(defaultKeyframeTimingFunction), paused, animation->playbackRate(), animation->startTime(), animation->holdTime(), baseValues, disallowedProperties);
     m_acceleratedRepresentation = acceleratedEffect.ptr();
     return acceleratedEffect;
 }
