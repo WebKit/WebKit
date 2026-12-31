@@ -1,0 +1,37 @@
+<!DOCTYPE HTML> <!-- webkit-test-runner [ PointerLockEnabled=true ] -->
+<html>
+<head>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+<div>
+  <div id="target1"></div>
+</div>
+<script>
+    description("requestPointerLock() should be allowed with no user gesture as long as there is transient activation")
+    window.jsTestIsAsync = true;
+    shouldBeDefined("window.testRunner");
+    window.testRunner?.setHasMouseDeviceForTesting(true);
+
+    targetDiv1 = document.getElementById("target1");
+
+    window.requestAnimationFrame(() => {
+        shouldBeTrue("navigator.userActivation.isActive");
+        shouldBeFalse("internals.isProcessingUserGesture()");
+        targetDiv1.requestPointerLock().finally(() => {
+            shouldBe("document.pointerLockElement", "targetDiv1");
+            finishJSTest();
+        });
+    });
+
+    shouldBeFalse("navigator.userActivation.isActive");
+    shouldBeFalse("internals.isProcessingUserGesture()");
+
+    internals.withUserGesture(function() {
+        shouldBeTrue("navigator.userActivation.isActive");
+        shouldBeTrue("internals.isProcessingUserGesture()");
+    });
+</script>
+</body>
+</html>
+

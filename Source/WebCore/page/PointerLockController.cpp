@@ -36,6 +36,7 @@
 #include "ExceptionCode.h"
 #include "FrameDestructionObserverInlines.h"
 #include "JSDOMPromiseDeferred.h"
+#include "LocalDOMWindow.h"
 #include "NodeDocument.h"
 #include "Page.h"
 #include "PlatformMouseEvent.h"
@@ -87,9 +88,9 @@ void PointerLockController::requestPointerLock(Element* target, PointerLockOptio
         return;
     }
 
-    if (m_documentAllowedToRelockWithoutUserGesture != &target->document() && !UserGestureIndicator::processingUserGesture()) {
+    if (RefPtr window = target->document().window(); m_documentAllowedToRelockWithoutUserGesture != &target->document() && !(window && window->hasTransientActivation())) {
         enqueueEvent(eventNames().pointerlockerrorEvent, target);
-        // If the request was not started from an engagement gesture and the Document has not previously released a successful Pointer Lock with exitPointerLock():
+        // If the 'relevant global object does not have transient activation and the Document has not previously released a successful pointer lock with exitPointerLock():
         promise->reject(ExceptionCode::NotAllowedError, "Pointer lock requires a user gesture."_s);
         return;
     }
