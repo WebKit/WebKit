@@ -220,8 +220,10 @@ void DocumentTimeline::removeReplacedAnimations()
         //    Otherwise, queue a task to dispatch removeEvent at animation. The task source for this task is the DOM manipulation task source.
         auto scheduledTime = [&]() -> std::optional<Seconds> {
             if (RefPtr documentTimeline = dynamicDowncast<DocumentTimeline>(animation->timeline())) {
-                auto currentTime = MonotonicTime::now().secondsSinceEpoch();
-                return documentTimeline->convertTimelineTimeToOriginRelativeTime(currentTime);
+                if (CheckedPtr controller = documentTimeline->controller()) {
+                    if (auto currentTime = controller->currentTime())
+                        return Seconds { currentTime->seconds() };
+                }
             }
             return std::nullopt;
         }();
