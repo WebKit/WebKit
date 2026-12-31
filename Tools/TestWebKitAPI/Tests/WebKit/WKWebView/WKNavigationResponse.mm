@@ -35,6 +35,7 @@
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <WebKit/WKNavigationActionPrivate.h>
 #import <WebKit/WKNavigationResponsePrivate.h>
+#import <WebKit/WKPreferencesPrivate.h>
 #import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WebKit.h>
 #import <wtf/RetainPtr.h>
@@ -140,6 +141,33 @@ TEST(WebKit, WKNavigationResponseUnknownMIMEType)
     NSURL *testURL = [NSURL URLWithString:@"test:///json-response"];
     navigationDelegate.get().inProgressNavigation = [webView loadRequest:[NSURLRequest requestWithURL:testURL]];
     [navigationDelegate waitForDidCommitNavigation];
+}
+
+static void testModelNavigationResponse(BOOL modelDocumentEnabled)
+{
+    RetainPtr schemeHandler = adoptNS([[WKNavigationResponseTestSchemeHandler alloc] init]);
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setURLSchemeHandler:schemeHandler.get() forURLScheme:@"test"];
+    [configuration preferences]._modelDocumentEnabled = modelDocumentEnabled;
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:CGRectMake(0, 0, 800, 600) configuration:configuration.get()]);
+    RetainPtr navigationDelegate = adoptNS([[WKNavigationResponseTestNavigationDelegate alloc] init]);
+    [webView setNavigationDelegate:navigationDelegate.get()];
+
+    [schemeHandler setMimeType:@"model/vnd.usdz+zip"];
+    [navigationDelegate setExpectation:modelDocumentEnabled];
+
+    [navigationDelegate setInProgressNavigation:[webView loadRequest:[NSURLRequest requestWithURL:[NSURL URLWithString:@"test:///model"]]]];
+    [navigationDelegate waitForDidCommitNavigation];
+}
+
+TEST(WebKit, WKNavigationResponseModelMIMEType)
+{
+    testModelNavigationResponse(YES);
+}
+
+TEST(WebKit, WKNavigationResponseModelMIMETypeWithModelDocumentsDisabled)
+{
+    testModelNavigationResponse(NO);
 }
 
 TEST(WebKit, WKNavigationResponsePDFType)

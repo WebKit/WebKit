@@ -3716,6 +3716,11 @@ bool WebPageProxy::canShowMIMEType(const String& mimeType)
     if (MIMETypeRegistry::canShowMIMEType(mimeType))
         return true;
 
+#if ENABLE(MODEL_ELEMENT)
+    if (protect(preferences())->modelDocumentEnabled() && MIMETypeRegistry::isSupportedModelMIMEType(mimeType))
+        return true;
+#endif
+
     if (protect(preferences())->pdfJSViewerEnabled() && MIMETypeRegistry::isPDFMIMEType(mimeType))
         return true;
 

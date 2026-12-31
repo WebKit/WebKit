@@ -27,7 +27,6 @@
 #import "DragData.h"
 
 #if ENABLE(DRAG_SUPPORT)
-#import "DeprecatedGlobalSettings.h"
 #import "LegacyNSPasteboardTypes.h"
 #import "MIMETypeRegistry.h"
 #import "NotImplemented.h"
@@ -266,9 +265,6 @@ bool DragData::containsCompatibleContent(DraggingPurpose purpose) const
 
     if (purpose == DraggingPurpose::ForColorControl)
         return containsColor();
-
-    if (purpose == DraggingPurpose::ForEditing && DeprecatedGlobalSettings::attachmentElementEnabled() && containsFiles())
-        return true;
 
     auto context = createPasteboardContext();
     Vector<String> types;

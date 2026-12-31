@@ -51,6 +51,10 @@ protected:
     NODELETE MSOListQuirks msoListQuirksForMarkup() const;
 
 private:
+#if PLATFORM(IOS_FAMILY)
+    bool canReadAttachments() const final;
+#endif
+
     WeakRef<LocalFrame> m_frame;
 };
 

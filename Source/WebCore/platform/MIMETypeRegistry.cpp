@@ -28,7 +28,6 @@
 #include "MIMETypeRegistry.h"
 
 #include "CommonAtomStrings.h"
-#include "DeprecatedGlobalSettings.h"
 #include "HTTPParsers.h"
 #include "MIMEType.h"
 #include "MediaPlayer.h"
@@ -652,11 +651,6 @@ bool MIMETypeRegistry::canShowMIMEType(const String& mimeType)
 
 #if USE(QUICK_LOOK)
     if (PreviewConverter::supportsMIMEType(mimeType))
-        return true;
-#endif
-
-#if ENABLE(MODEL_ELEMENT)
-    if (isSupportedModelMIMEType(mimeType) && DeprecatedGlobalSettings::modelDocumentEnabled())
         return true;
 #endif
 

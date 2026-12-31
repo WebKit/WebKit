@@ -232,6 +232,13 @@ NODELETE static bool shouldReplaceRichContentWithAttachments()
 #endif
 }
 
+#if PLATFORM(IOS_FAMILY)
+bool FrameWebContentReader::canReadAttachments() const
+{
+    return shouldReplaceRichContentWithAttachments();
+}
+#endif
+
 #if ENABLE(ATTACHMENT_ELEMENT)
 
 static String mimeTypeFromContentType(const String& contentType)
