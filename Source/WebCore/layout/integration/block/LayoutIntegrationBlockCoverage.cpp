@@ -158,7 +158,7 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
     };
-    // With a preferred aspect ratio, stretch min and max sizes, and calc-size(), stretch() and fit-content() in either axis, stay with render tree layout.
+    // With a preferred aspect ratio, calc-size(), stretch() and fit-content() min and max sizes, and a calc-size() block size with a percentage basis, stay with render tree layout.
     auto hasSupportedAspectRatio = [&] {
         if (!style->aspectRatio().hasRatio())
             return true;
@@ -169,19 +169,27 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         auto isFunctionalNotation = [](const auto& size) {
             return size.isCalcSize() || size.isStretchFunction() || size.isFitContentFunction();
         };
-        if (isFunctionalNotation(style->logicalWidth()) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(blockSize) || isFunctionalNotation(minimumBlockSize) || isFunctionalNotation(maximumBlockSize))
+        if (isDegenerateRatio(ratio) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(minimumBlockSize) || isFunctionalNotation(maximumBlockSize))
             return false;
-        if (isDegenerateRatio(ratio) || style->logicalMinWidth().isStretch() || style->logicalMaxWidth().isStretch() || minimumBlockSize.isStretch() || maximumBlockSize.isStretch())
+        if (blockSize.isCalcSize() && blockSize.calcSize().basisHasPercentage())
             return false;
-        // The min-content, max-content and fit-content min and max block sizes are the size the ratio gives, where it gives the block size.
-        auto blockSizeMayBeDefinite = !(isAuto(blockSize) || blockSize.isIntrinsic());
+        // The min-content, max-content and fit-content min and max block sizes are the size the ratio gives, where it gives the block size, which it does for auto, sizing keywords and a calc-size() of them.
+        auto blockSizeMayBeDefinite = !(blockSize.isAuto() || blockSize.isIntrinsic());
         if (blockSizeMayBeDefinite && (minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic()))
             return false;
-        // The contributions only take the ratio through fixed block sizes, min and max ones included.
+        // The contributions only take the ratio through fixed block sizes, min and max ones included, not through a stretch(), which sizes the margin box.
         CheckedRef parent = *blockContainer->parent();
         if (!needsIntrinsicInlineSizes(root, parent.get()))
             return true;
-        return (!blockSizeMayBeDefinite || blockSize.isFixed()) && !minimumBlockSize.isPercentOrCalculated() && !maximumBlockSize.isPercentOrCalculated();
+        auto dependsOnContainingBlock = [](const auto& size) {
+            return size.isPercentOrCalculated() || size.isStretch();
+        };
+        if (blockSizeMayBeDefinite && (!blockSize.isFixed() || blockSize.isStretchFunction()))
+            return false;
+        // Nor a calc-size() inline size, which takes the min and max block sizes transferred through the ratio after its calculation.
+        if (style->logicalWidth().isCalcSize() && !(minimumBlockSize.isAuto() && maximumBlockSize.isNone()))
+            return false;
+        return !dependsOnContainingBlock(minimumBlockSize) && !dependsOnContainingBlock(maximumBlockSize);
     };
     // The render tree applies min-content, max-content and fit-content min and max block sizes to the percentage basis a stretch block size gives, with the block size laid out so far as the content block size (RenderBlock::availableLogicalHeightForPercentageComputation).
     auto hasSupportedStretchBlockSize = [&] {

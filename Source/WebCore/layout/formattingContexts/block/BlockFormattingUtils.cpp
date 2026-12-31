@@ -134,7 +134,16 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
     auto convertedInlineSize = [&](const auto& blockSize) -> std::optional<LayoutUnit> {
         if (!style->aspectRatio().hasRatio() || blockSize.isIntrinsic())
             return { };
-        return borderBoxBlockSizeFor(blockSize, style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages()).transform([&](auto borderBoxBlockSize) {
+        auto definiteBorderBoxBlockSize = [&] -> std::optional<LayoutUnit> {
+            // A stretch min or max block size is definite with a stretch-fit block size (css-sizing-3 §4.2).
+            if (blockSize.isStretch()) {
+                return stretchFitBorderBoxBlockSize(geometry, constraints).transform([&](auto stretchFitBlockSize) {
+                    return std::max(stretchFitBlockSize, borderAndPaddingBlockSize);
+                });
+            }
+            return borderBoxBlockSizeFor(blockSize, style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages());
+        }();
+        return definiteBorderBoxBlockSize.transform([&](auto borderBoxBlockSize) {
             return inlineSizeFromAspectRatio(style.get(), borderBoxBlockSize, borderAndPaddingInlineSize, borderAndPaddingBlockSize);
         });
     };
@@ -190,9 +199,9 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
                     return borderBoxSizeForLength(LayoutUnit::fromFloatRound(calcSize.evaluate(containingBlockInlineSize, style->usedZoomForLength())), style.get(), borderAndPaddingInlineSize);
                 auto basisBorderBoxInlineSize = [&] {
                     if constexpr (!std::same_as<SizeType, Style::MaximumSize>) {
-                        // An auto basis is the auto inline size, zero for the min inline size.
+                        // An auto basis is the auto inline size, the one a preferred aspect ratio gives too, zero for the min inline size.
                         if (size.isAuto())
-                            return std::same_as<SizeType, Style::MinimumSize> ? borderAndPaddingInlineSize : stretchFitInlineSize;
+                            return std::same_as<SizeType, Style::MinimumSize> ? borderAndPaddingInlineSize : aspectRatioBorderBoxInlineSize.value_or(stretchFitInlineSize);
                     }
                     return *sizingKeywordBorderBoxInlineSize(size);
                 }();
@@ -376,8 +385,8 @@ IntrinsicWidthConstraints BlockFormattingUtils::intrinsicInlineSizeContributions
     auto sizes = preferredSizes.value_or(boxIntrinsicInlineSizes);
     auto maximumSizes = contentBoxSizes(style->logicalMaxWidth(writingMode));
     auto minimumSizes = contentBoxSizes(style->logicalMinWidth(writingMode));
-    // Like in layout, the automatic minimum inline size applies where the ratio gives the inline size (css-sizing-4 §4.3), with a preferred size that behaves as auto here or uses intrinsic sizing. The converted min and max block sizes already clamp the sizes of the box, as their transfer would (§4.4).
-    if (aspectRatioContentBoxInlineSize && (!preferredSizes || inlineSize.isIntrinsic()) && style->logicalMinWidth(writingMode).isAuto()) {
+    // Like in layout, the automatic minimum inline size applies where the ratio gives the inline size (css-sizing-4 §4.3), with a preferred size that behaves as auto here, acts like auto or uses intrinsic sizing. The converted min and max block sizes already clamp the sizes of the box, as their transfer would (§4.4).
+    if (aspectRatioContentBoxInlineSize && (!preferredSizes || inlineSize.isAuto() || inlineSize.isIntrinsic()) && style->logicalMinWidth(writingMode).isAuto()) {
         auto automaticMinimum = maximumSizes ? std::min(intrinsicInlineSizes.minimum, maximumSizes->minimum) : intrinsicInlineSizes.minimum;
         minimumSizes = IntrinsicWidthConstraints { automaticMinimum, automaticMinimum };
     }
@@ -459,6 +468,9 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const 
             maximumBlockSize = blockSize;
         if (style->logicalMinHeight(writingMode).isIntrinsic())
             minimumBlockSize = blockSize;
+        // The automatic size the ratio gives is the basis of a calc-size() with a keyword basis: "The calc-size calculation will use the corresponding size as the value of its size keyword" (css-sizing-4 §7).
+        if (auto& preferredBlockSize = style->logicalHeight(writingMode); preferredBlockSize.isCalcSize())
+            blockSize = calcSizeBorderBoxSize(preferredBlockSize.calcSize(), style.get(), blockSize, borderAndPaddingBlockSize, percentageBasis.value_or(0_lu));
         // "the automatic minimum size in the ratio-dependent axis of a box with a preferred aspect ratio that is neither a replaced element, nor a scroll container in that axis, is its min-content size capped by its maximum size" (css-sizing-4 §4.3)
         if (style->logicalMinHeight(writingMode).isAuto() && maxContentBorderBoxBlockSize)
             minimumBlockSize = std::min(*maxContentBorderBoxBlockSize, maximumBlockSize.value_or(LayoutUnit::max()));

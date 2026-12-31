@@ -1,0 +1,27 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; margin-bottom: 10px; }
+.ratio { aspect-ratio: 2; background: lightblue; margin: 5px 0; }
+.child { width: 70px; height: 10px; background: blue; }
+.bar { height: 10px; background: blue; }
+</style>
+<div class="root">
+  <div class="ratio" style="aspect-ratio: 10; height: calc-size(auto, size + 10px)"></div>
+  <div class="ratio" style="aspect-ratio: 10; height: calc-size(min-content, size * 2)"></div>
+  <div class="ratio" style="height: 20px; width: calc-size(auto, size / 2)"></div>
+  <div class="ratio" style="height: stretch(50px)"></div>
+  <div class="ratio" style="height: 20px; width: fit-content(30px)"></div>
+  <div style="height: 50px"><div class="ratio" style="max-height: stretch; margin: 0"></div></div>
+  <div class="ratio" style="aspect-ratio: 1; height: 20px; min-width: stretch"></div>
+  <div class="ratio" style="width: stretch(50%)"></div>
+</div>
+<div class="root">
+  <div style="width: max-content"><div class="ratio" style="height: 20px; width: calc-size(auto, size / 2)"><div class="child"></div></div><div class="bar"></div></div>
+  <div style="width: max-content"><div class="ratio" style="height: 20px; width: fit-content(30px)"></div><div class="bar"></div></div>
+</div>
+<div class="root" style="position: absolute; top: 8px; left: 320px">
+  <div style="width: max-content"><div class="ratio" style="height: stretch(50px)"></div><div class="bar"></div></div>
+</div>
+<div class="root" style="position: absolute; top: 78px; left: 320px">
+  <div style="width: max-content"><div class="ratio" style="height: 20px; min-height: 30px; width: calc-size(auto, size / 2)"></div><div class="bar"></div></div>
+</div>
