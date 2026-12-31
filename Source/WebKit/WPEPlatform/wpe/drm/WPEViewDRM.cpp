@@ -32,7 +32,6 @@
 #include "WPEToplevelDRM.h"
 #include "WPEViewDRMPrivate.h"
 #include <drm_fourcc.h>
-#include <glib-unix.h>
 #include <optional>
 #include <wtf/FastMalloc.h>
 #include <wtf/OptionSet.h>
@@ -65,14 +64,10 @@ struct _WPEViewDRMPrivate {
     GRefPtr<WPEBuffer> pendingBuffer;
     GRefPtr<WPEBuffer> committedBuffer;
     Vector<drm_mode_rect> damageRects;
-    drmEventContext eventContext;
-    GRefPtr<GSource> eventSource;
     OptionSet<UpdateFlags> updateFlags;
     std::unique_ptr<RunLoop::Timer> cursorUpdateTimer;
 };
 WEBKIT_DEFINE_FINAL_TYPE(WPEViewDRM, wpe_view_drm, WPE_TYPE_VIEW, WPEView)
-
-static void wpeViewDRMDidPageFlip(WPEViewDRM*);
 
 static void wpeViewDRMConstructed(GObject* object)
 {
@@ -99,28 +94,6 @@ static void wpeViewDRMConstructed(GObject* object)
     auto* priv = WPE_VIEW_DRM(view)->priv;
     auto refreshRate = wpe_screen_get_refresh_rate(wpeDisplayDRMGetScreen(display));
     priv->refreshDuration = Seconds(1 / ((refreshRate > 0 ? refreshRate : 60000) / 1000.));
-
-    int fd = gbm_device_get_fd(wpe_display_drm_get_device(display));
-    priv->eventContext.version = DRM_EVENT_CONTEXT_VERSION;
-    priv->eventContext.page_flip_handler = [](int, unsigned, unsigned, unsigned, void* userData) {
-        wpeViewDRMDidPageFlip(WPE_VIEW_DRM(userData));
-    };
-
-    priv->eventSource = adoptGRef(g_unix_fd_source_new(fd, static_cast<GIOCondition>(G_IO_IN | G_IO_ERR | G_IO_HUP)));
-    g_source_set_name(priv->eventSource.get(), "WPE DRM events");
-    g_source_set_priority(priv->eventSource.get(), G_PRIORITY_DEFAULT);
-    g_source_set_can_recurse(priv->eventSource.get(), TRUE);
-    g_source_set_callback(priv->eventSource.get(), reinterpret_cast<GSourceFunc>(reinterpret_cast<GCallback>(+[](int fd, GIOCondition condition, gpointer userData) -> gboolean {
-        if (condition & (G_IO_ERR | G_IO_HUP))
-            return G_SOURCE_REMOVE;
-
-        if (condition & G_IO_IN) {
-            auto* priv = WPE_VIEW_DRM(userData)->priv;
-            drmHandleEvent(fd, &priv->eventContext);
-        }
-        return G_SOURCE_CONTINUE;
-    })), object, nullptr);
-    g_source_attach(priv->eventSource.get(), g_main_context_get_thread_default());
 }
 
 static void wpeViewDRMDispose(GObject* object)
@@ -133,11 +106,6 @@ static void wpeViewDRMDispose(GObject* object)
         auto fd = gbm_device_get_fd(wpe_display_drm_get_device(WPE_DISPLAY_DRM(wpe_view_get_display(WPE_VIEW(object)))));
         drmModeDestroyPropertyBlob(fd, priv->modeBlob.value());
         priv->modeBlob = std::nullopt;
-    }
-
-    if (priv->eventSource) {
-        g_source_destroy(priv->eventSource.get());
-        priv->eventSource = nullptr;
     }
 
     G_OBJECT_CLASS(wpe_view_drm_parent_class)->dispose(object);
@@ -357,7 +325,7 @@ static bool wpeViewDRMCommitAtomic(WPEViewDRM* view, WPE::DRM::Buffer* buffer, s
     if (auto* cursor = wpeDisplayDRMGetCursor(display))
         addPlaneProperties(request.get(), cursor->plane(), cursor->buffer() ? cursorPlaneProperties(crtc.id(), *cursor) : emptyPlaneProperties(cursor->plane()));
 
-    if (drmModeAtomicCommit(fd, request.get(), flags, view)) {
+    if (drmModeAtomicCommit(fd, request.get(), flags, display)) {
         g_set_error(error, WPE_VIEW_ERROR, WPE_VIEW_ERROR_RENDER_FAILED, "Failed to render buffer: failed to commit properties: %s", strerror(errno));
         return false;
     }
@@ -390,7 +358,7 @@ static bool wpeViewDRMCommitLegacy(WPEViewDRM* view, const WPE::DRM::Buffer& buf
 
     // FIXME: support cursors in legacy mode.
 
-    if (drmModePageFlip(fd, crtc.id(), buffer.frameBufferID(), DRM_MODE_PAGE_FLIP_EVENT, view)) {
+    if (drmModePageFlip(fd, crtc.id(), buffer.frameBufferID(), DRM_MODE_PAGE_FLIP_EVENT, display)) {
         g_set_error_literal(error, WPE_VIEW_ERROR, WPE_VIEW_ERROR_RENDER_FAILED, "Failed to render buffer: failed to request page flip");
         return false;
     }
@@ -438,6 +406,11 @@ static gboolean wpeViewDRMRequestUpdate(WPEViewDRM* view, GError** error)
     auto* buffer = priv->pendingBuffer ? priv->pendingBuffer.get() : priv->committedBuffer.get();
     auto* drmBuffer = buffer ? static_cast<WPE::DRM::Buffer*>(wpe_buffer_get_user_data(buffer)) : nullptr;
     auto* display = WPE_DISPLAY_DRM(wpe_view_get_display(WPE_VIEW(view)));
+    if (wpeDisplayDRMIsPageFlipPending(display)) {
+        g_set_error_literal(error, WPE_VIEW_ERROR, WPE_VIEW_ERROR_RENDER_FAILED, "Failed to render buffer: a page flip is already pending");
+        return FALSE;
+    }
+
     if (wpe_display_drm_supports_atomic(display)) {
         auto damageID = drmBuffer ? buildDamageBlob(display, priv->damageRects, error) : std::nullopt;
         if (damageID.has_value() && !damageID.value())
@@ -447,10 +420,13 @@ static gboolean wpeViewDRMRequestUpdate(WPEViewDRM* view, GError** error)
         if (damageID)
             destroyDamageBlob(display, damageID.value());
         priv->damageRects.clear();
-        return result;
-    }
+        if (!result)
+            return FALSE;
+    } else if (!wpeViewDRMCommitLegacy(WPE_VIEW_DRM(view), *drmBuffer, error))
+        return FALSE;
 
-    return wpeViewDRMCommitLegacy(WPE_VIEW_DRM(view), *drmBuffer, error);
+    wpeDisplayDRMDidRequestPageFlip(display, view);
+    return TRUE;
 }
 
 static gboolean wpeViewDRMRenderBuffer(WPEView* view, WPEBuffer* buffer, const WPERectangle* damageRects, guint nDamageRects, GError** error)
@@ -540,7 +516,7 @@ static void wpeViewDRMScheduleCursorUpdate(WPEViewDRM* view)
     priv->cursorUpdateTimer->startOneShot(priv->refreshDuration - elapsed - 1_ms);
 }
 
-static void wpeViewDRMDidPageFlip(WPEViewDRM* view)
+void wpeViewDRMDidPageFlip(WPEViewDRM* view)
 {
     auto* priv = view->priv;
     auto updateFlags = std::exchange(priv->updateFlags, OptionSet<UpdateFlags> { });

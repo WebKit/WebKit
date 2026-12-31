@@ -31,6 +31,7 @@
 #include "WPEDRMSeat.h"
 #include "WPEDisplayDRM.h"
 #include "WPEScreen.h"
+#include "WPEViewDRM.h"
 
 const WPE::DRM::Connector& wpeDisplayDRMGetConnector(WPEDisplayDRM*);
 WPEDRMDevice* wpeDisplayDRMGetDisplayDevice(WPEDisplayDRM*);
@@ -38,3 +39,5 @@ WPEScreen* wpeDisplayDRMGetScreen(WPEDisplayDRM*);
 const WPE::DRM::Plane& wpeDisplayDRMGetPrimaryPlane(WPEDisplayDRM*);
 WPE::DRM::Cursor* wpeDisplayDRMGetCursor(WPEDisplayDRM*);
 const WPE::DRM::Seat& wpeDisplayDRMGetSeat(WPEDisplayDRM*);
+bool wpeDisplayDRMIsPageFlipPending(WPEDisplayDRM*);
+void wpeDisplayDRMDidRequestPageFlip(WPEDisplayDRM*, WPEViewDRM*);

@@ -27,4 +27,5 @@
 
 #include "WPEViewDRM.h"
 
+void wpeViewDRMDidPageFlip(WPEViewDRM*);
 void wpeViewDRMUpdateCursor(WPEViewDRM*, double x, double y);
