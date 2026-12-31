@@ -79,10 +79,9 @@ function runTest() {
         output += expect("outterFrameWindow.pageYOffset > 0", "true");
 
         // Now make sure we can scroll back to the outter text above the inner iframe
-        var text = outterFrameWindow.document.getElementById("box").firstChild;
         var textAccessibleObject;
         output += "\nScroll outter text element to visible.\n";
-        textAccessibleObject = outterFrameWindow.accessibilityController.accessibleElementById("box").childAtIndex(0);
+        textAccessibleObject = outterFrameWindow.accessibilityController.accessibleElementById("box-text");
         textAccessibleObject.scrollToMakeVisible();
         output += "The Y offset of the outter iframe should be reset.\n";
         output += await expectAsync("outterFrameWindow.pageYOffset", "0");

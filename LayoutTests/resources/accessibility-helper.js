@@ -263,6 +263,15 @@ function platformRoleForComboBox() {
     return accessibilityController.platformName == "atspi" ? "AXRole: AXComboBox" : "AXRole: AXPopUpButton";
 }
 
+function platformRoleForListBox() {
+    return accessibilityController.platformName == "atspi" ? "AXRole: AXListBox" : "AXRole: AXList";
+}
+
+// ATSPI exposes plain text as the text of the element that contains it, not as a separate child.
+function platformStaticTextElement(accessibilityObject) {
+    return accessibilityController.platformName == "atspi" ? accessibilityObject : accessibilityObject.childAtIndex(0);
+}
+
 function platformRoleForStaticText() {
     return accessibilityController.platformName == "atspi" ? "AXRole: AXStatic" : "AXRole: AXStaticText";
 }

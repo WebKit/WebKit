@@ -1077,7 +1077,6 @@ accessibility/aria-expanded-links.html [ Skip ]
 accessibility/progress-element-value-changes.html [ Skip ]
 
 accessibility/svg-font-face.html [ Skip ]
-accessibility/aria-labelledby-on-password-input.html [ Failure ]
 accessibility/aria-labelledby-text.html [ Skip ]
 
 # Skipped because text marker APIs not implemented.
@@ -1192,8 +1191,6 @@ accessibility/contenteditable-values.html [ Skip ]
 webkit.org/b/133148 accessibility/content-editable-set-inner-text-generates-axvalue-notification.html [ Timeout ]
 
 
-webkit.org/b/137109 accessibility/legend-children-are-visible.html [ Failure ]
-
 webkit.org/b/139352 accessibility/inline-block-assertion.html [ Failure ]
 
 # Text marker tests are not supported
@@ -1240,13 +1237,6 @@ accessibility/ignored-textfield-still-accessible.html [ Skip ]
 webkit.org/b/229261 accessibility/element-line-rects-and-text.html [ DumpJSConsoleLogInStdErr ]
 
 webkit.org/b/232249 accessibility/video-element-url-attribute.html [ Failure ]
-
-webkit.org/b/232255 accessibility/math-has-non-presentational-children.html [ Failure ]
-
-webkit.org/b/232256 accessibility/auto-fill-crash.html [ Failure ]
-
-# Expects the AXList role for a listbox, but ATSPI reports AXListBox.
-accessibility/combobox/combobox-linked-listbox-destroyed.html [ Failure ]
 
 # Fails due to missing AccessibilityUIElement::columns() implementation.
 accessibility/dynamic-table-row-column-indices.html [ Skip ]
@@ -1334,7 +1324,6 @@ webkit.org/b/331011 http/tests/security/ipc-cookie-access-from-file-url.html [ F
 fast/block/scroll-overflow-in-vertical-writing-mode.html [ ImageOnlyFailure Pass ]
 imported/blink/fast/pagination/viewport-y-horizontal-tb-rtl.html [ ImageOnlyFailure Pass ]
 
-webkit.org/b/213114 fast/flexbox/line-clamp-with-anchor-content-only.html [ ImageOnlyFailure ]
 
 webkit.org/b/317853 fast/gradients/oklch-shorter-hue-wrap.html [ Skip ] # Cocoa-only gradient renderer bug
 
@@ -1875,7 +1864,6 @@ media/modern-media-controls/audio/audio-controls-styles.html [ Failure ]
 media/modern-media-controls/media-controller/media-controller-auto-hide-mouse-enter-over-controls-bar.html [ Failure ]
 media/modern-media-controls/media-controller/media-controller-auto-hide-mouse-leave-after-play.html [ Failure ]
 media/modern-media-controls/media-controller/media-controller-video-with-only-audio.html [ Failure ]
-media/modern-media-controls/time-label/time-label.html [ Failure ]
 media/modern-media-controls/volume-support/volume-support-drag.html [ Failure ]
 http/tests/media/modern-media-controls/skip-back-support/skip-back-support-button-click.html [ Skip ] # Timeout
 
@@ -1893,15 +1881,11 @@ webkit.org/b/286930 media/modern-media-controls/scrubber-support/scrubber-suppor
 # Something is still off by one device pixel at a device scale factor of 2.
 webkit.org/b/131347 fast/backgrounds/hidpi-bitmap-background-repeat-on-subpixel-position.html [ ImageOnlyFailure ]
 webkit.org/b/131347 fast/inline/hidpi-inline-text-decoration-with-subpixel-value.html [ ImageOnlyFailure ]
-webkit.org/b/131347 fast/repaint/hidpi-inline-outline-atomic-child-overflow.html [ ImageOnlyFailure ]
+webkit.org/b/131347 fast/repaint/hidpi-inline-outline-atomic-child-overflow.html [ Pass ImageOnlyFailure ]
 webkit.org/b/131347 fast/repaint/hidpi-wrong-repaint-rect-when-parent-has-noncompositing-transform.html [ Failure ]
-webkit.org/b/131347 svg/text/hidpi-text-selection-rect-position.html [ ImageOnlyFailure ]
 
 # ImageDiff does not know the device scale factor, so it counts device pixels instead of CSS pixels.
 webkit.org/b/131347 fast/harness/image-diff/hidpi-pixel-tolerance.html [ ImageOnlyFailure ]
-
-# The iframe is one device pixel lower than the block in the reference.
-webkit.org/b/131347 fast/frames/hidpi-position-iframe-on-device-pixel.html [ ImageOnlyFailure ]
 
 # The text is one device pixel higher than in the reference. The fuzzy data of the test covers that only for the font used on Mac.
 webkit.org/b/131347 fast/inline-block/hidpi-margin-top-with-subpixel-value-and-overflow-hidden.html [ ImageOnlyFailure ]
@@ -3558,8 +3542,6 @@ Bug(GLIB) fast/css/draggable-region-parser.html [ Failure ]
 Bug(GLIB) http/tests/contentextensions/character-set-basic-support.html [ Failure ]
 Bug(GLIB) http/tests/contentextensions/injected-script-callback.html [ Failure ]
 
-webkit.org/b/68512 accessibility/aria-hidden-updates-alldescendants.html [ Failure ]
-
 # locale-specific shaping isn't implemented on any non-Cocoa port yet.
 webkit.org/b/77568 fast/text/locale-shaping-complex.html [ ImageOnlyFailure ]
 webkit.org/b/77568 fast/text/locale-shaping.html [ ImageOnlyFailure ]
@@ -3659,7 +3641,6 @@ media/modern-media-controls/tracks-support/text-track-selected-via-media-api.htm
 media/modern-media-controls/volume-support/volume-support-drag-to-mute.html [ Skip ]
 
 webkit.org/b/168191 fast/text/system-font-weight.html [ Failure ]
-webkit.org/b/168370 accessibility/hidden-th-still-column-header.html [ Failure ]
 
 # Skip tests requiring unimplemented features in UIScriptController.
 fast/events/autoscroll-when-input-is-offscreen.html [ Skip ]
@@ -3668,14 +3649,9 @@ fast/events/before-input-prevent-insert-replacement.html [ Skip ]
 fast/events/input-event-insert-replacement.html [ Skip ]
 
 webkit.org/b/168430 fast/inline/outline-corners-with-offset.html [ ImageOnlyFailure ]
-webkit.org/b/258146 fast/inline/box-decoration-clone-with-padding-end.html [ ImageOnlyFailure ]
-webkit.org/b/258149 fast/inline/line-clamp-with-max-height-overflow.html [ ImageOnlyFailure ]
 webkit.org/b/322063 fast/inline/inline-item-width-cache-stale-after-font-cache-invalidation.html [ Skip ]
 webkit.org/b/168551 http/tests/misc/slow-loading-animated-image.html [ ImageOnlyFailure ]
 webkit.org/b/168719 fast/css/paint-order-shadow.html [ ImageOnlyFailure ]
-webkit.org/b/169909 fast/css-generated-content/initial-letter-pagination-sunken.html [ ImageOnlyFailure ]
-webkit.org/b/169909 fast/css-generated-content/initial-letter-pagination-sunken-rl.html [ ImageOnlyFailure ]
-webkit.org/b/169910 fast/multicol/simple-line-layout-line-index-after-strut.html [ ImageOnlyFailure ]
 
 webkit.org/b/169917 webgl/1.0.x/conformance/glsl/bugs/temp-expressions-should-not-crash.html [ Slow ]
 webkit.org/b/169917 webgl/1.0.x/conformance/rendering/many-draw-calls.html [ Slow ]
@@ -3708,7 +3684,6 @@ webkit.org/b/183258 imported/w3c/web-platform-tests/css/css-text/word-break/word
 webkit.org/b/183258 imported/w3c/web-platform-tests/css/css-text/word-break/word-break-normal-bo-000.html [ ImageOnlyFailure ]
 
 webkit.org/b/184295 http/wpt/loading/redirect-headers.html [ Skip ]
-webkit.org/b/185548 accessibility/scroll-to-make-visible-iframe-offscreen.html [ Timeout ]
 
 webkit.org/b/187271 fast/text/emoji-with-joiner.html [ Failure ]
 webkit.org/b/191497 http/tests/inspector/network/getSerializedCertificate.html [ Skip ]
@@ -3801,9 +3776,6 @@ webkit.org/b/113127 media/track/track-prefer-captions.html [ Timeout ]
 webkit.org/b/137311 media/video-fullscreen-only-playback.html [ Timeout ]
 
 
-# Added in r276357. Also marked as ImageOnlyFailure in iOS TestExpectations.
-fast/text/line-break-with-locale.html [ ImageOnlyFailure ]
-
 # Decoded images/video frames are always tagged as sRGB regardless of their embedded ICC
 # profile: PNGImageDecoder/JPEGImageDecoder convert via LCMS straight to sRGB during decode,
 # and ImageBackingStoreSkia.cpp hardcodes SkColorSpace::MakeSRGB() on the result. Wide-gamut
@@ -3845,7 +3817,6 @@ webkit.org/b/312714 [ Release ] media/media-source/media-source-webm-configurati
 webkit.org/b/207062 webkit.org/b/244776 imported/w3c/web-platform-tests/media-source/mediasource-replay.html [ Skip ]
 
 fast/inline/overflowing-content-with-hypens.html [ ImageOnlyFailure ]
-fast/ruby/annotation-with-line-gap.html [ ImageOnlyFailure ]
 imported/blink/fast/backgrounds/root-background-with-page-scaled-out.html [ ImageOnlyFailure Pass ]
 imported/w3c/web-platform-tests/css/css-transforms/animation/transform-non-invertible-discrete-interpolation.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-021.svg [ ImageOnlyFailure ]
@@ -3955,8 +3926,6 @@ webgl/1.0.x/conformance/context/premultiplyalpha-test.html [ Failure ]
 # Flaky tests detected both on GTK and WPE on May2023
 webkit.org/b/257624 animations/background-position.html [ ImageOnlyFailure Pass ]
 webkit.org/b/257624 http/tests/workers/service/postmessage-after-terminating-hung-worker.html [ Timeout Pass ]
-
-webkit.org/b/258162 fast/images/image-alt-text-vertical.html [ ImageOnlyFailure ]
 
 fast/scrolling/keyboard-scrolling-distance-downArrow.html [ Skip ] # Timeout
 
@@ -4403,8 +4372,6 @@ webkit.org/b/304619 http/wpt/service-workers/service-worker-preload-when-not-act
 # Crash: webkit.org/b/333728
 webkit.org/b/304619 http/wpt/service-workers/service-worker-different-process.https.html [ Crash Failure Pass Timeout ]
 
-webkit.org/b/305171 fast/inline/text-box-trim-with-underline3.html [ ImageOnlyFailure ]
-
 webkit.org/b/305502 fullscreen/fullscreen-enter-bottom-padding-animation.html [ Pass Failure ]
 webkit.org/b/305503 imported/w3c/web-platform-tests/service-workers/service-worker/fetch-request-redirect.https.html [ Pass Failure ]
 
@@ -4592,7 +4559,6 @@ media/media-visible-in-viewport-in-fullscreen.html [ Skip ]
 webkit.org/b/316712 fast/forms/validation-message-clone.html [ Failure ]
 webkit.org/b/292843 fast/dom/Window/open-window-min-size.html [ Failure ]
 
-webkit.org/b/317007 fast/replaced/replaced-percentage-size-in-aspect-ratio-shrink-to-fit.html [ ImageOnlyFailure ]
 webkit.org/b/317008 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/sizes/sizes-auto-resize-observer-removes-auto.html [ Pass Failure ]
 webkit.org/b/317011 imported/w3c/web-platform-tests/css/css-shapes/shape-outside/shape-image/shape-image-018.html [ Pass Timeout ]
 
@@ -4677,7 +4643,6 @@ webkit.org/b/321711 [ Release ] http/tests/multipart/multipart-async-image.html 
 webkit.org/b/312273 http/tests/media/video-play-waiting.html [ Pass Failure ]
 webkit.org/b/320054 [ Debug ] imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/track/track-element/track-cues-add-new-track.html [ Failure Pass ]
 webkit.org/b/321280 [ Debug ] imported/w3c/web-platform-tests/html/semantics/embedded-content/the-audio-element/audio-loading-lazy-in-viewport.html [ Failure Pass ]
-webkit.org/b/322623 accessibility/list-marker-content-renderers-text.html [ Failure ]
 webkit.org/b/322641 [ Debug ] imported/w3c/web-platform-tests/web-animations/timing-model/animations/start-time-compat.html [ Pass Failure ]
 webkit.org/b/322642 [ Debug ] imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audioworklet-interface/audioworkletprocessor-unconnected-outputs.https.window.html [ Pass Failure ]
 webkit.org/b/322646 [ Debug ] media/track/track-readiness-state.html [ Pass Failure ]

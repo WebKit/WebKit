@@ -21,7 +21,6 @@ imported/w3c/web-platform-tests/css/css-grid/grid-model/grid-layout-stale-002.ht
 loader/go-back-to-different-window-size.html [ Pass ]
 
 # These run at 1x, because the deviceScaleFactor test option is not supported with the legacy API.
-fast/frames/hidpi-position-iframe-on-device-pixel.html [ Pass ]
 fast/harness/image-diff/hidpi-pixel-tolerance.html [ Pass ]
 fast/inline-block/hidpi-margin-top-with-subpixel-value-and-overflow-hidden.html [ Pass ]
 
