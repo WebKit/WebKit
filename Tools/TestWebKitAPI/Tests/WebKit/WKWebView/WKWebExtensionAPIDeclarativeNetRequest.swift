@@ -2631,6 +2631,78 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
     }
 
     @Test
+    func modifyHeadersRulePriorityIgnoresHeaderNameCase() async throws {
+        var pageRequest: HTTPServer.Connection.ReceivedRequest?
+
+        var server = try HTTPServer(protocol: .http) { connection in
+            while let request = try await connection.receiveRequest() {
+                if request.path == "/" {
+                    pageRequest = request
+                }
+
+                try await connection.send(
+                    headerFields: ["Content-Type": "text/html"],
+                    body: "<script>browser.test.notifyPass()</script>"
+                )
+            }
+        }
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Test",
+            "description": "Test",
+            "version": "1",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+
+            "permissions": ["declarativeNetRequestWithHostAccess"],
+            "host_permissions": ["*://localhost/*"],
+        ]
+
+        let backgroundScript = """
+            const condition = { urlFilter: 'localhost', resourceTypes: ['main_frame'] }
+
+            await browser.declarativeNetRequest.updateSessionRules({ addRules: [
+              { id: 1, priority: 2, condition, action: { type: 'modifyHeaders', requestHeaders: [
+                { header: 'X-Requested-With', operation: 'set', value: 'XMLHttpRequest' },
+                { header: 'X-Forwarded-For', operation: 'remove' },
+              ] } },
+              { id: 2, priority: 1, condition, action: { type: 'modifyHeaders', requestHeaders: [
+                { header: 'x-requested-with', operation: 'set', value: 'Fetch' },
+                { header: 'x-forwarded-for', operation: 'append', value: '203.0.113.7' },
+              ] } },
+            ] })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let urlRequest = URLRequest(url: configuration.localhostAddress)
+
+            let manager = try loadWebExtension(manifest: manifest, resources: ["background.js": backgroundScript])
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: configuration.localhostAddress)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView)
+            webView.load(urlRequest)
+
+            try await manager.run()
+        }
+
+        let request = try #require(pageRequest)
+        #expect(request.headerField("X-Requested-With") == "XMLHttpRequest")
+        #expect(request.headerField("X-Forwarded-For") == nil)
+    }
+
+    @Test
     func modifyHeadersRuleWithoutHostAccessPermission() async throws {
         let pageScript = """
             <script>

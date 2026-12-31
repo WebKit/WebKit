@@ -33,6 +33,7 @@
 #include <system_error>
 #include <wtf/JSONValues.h>
 #include <wtf/Hasher.h>
+#include <wtf/text/StringHash.h>
 
 namespace WebCore {
 class ResourceRequest;
@@ -70,6 +71,9 @@ struct MakeHTTPSAction : public ActionWithoutMetadata<MakeHTTPSAction> { };
 struct WEBCORE_EXPORT ModifyHeadersAction {
     enum class ModifyHeadersOperationType { Unknown, Append, Set, Remove };
 
+    // Header names are case-insensitive.
+    using HeaderOperationMap = HashMap<String, ModifyHeadersOperationType, ASCIICaseInsensitiveHash>;
+
     struct ModifyHeaderInfo {
         struct AppendOperation {
             String header;
@@ -96,7 +100,7 @@ struct WEBCORE_EXPORT ModifyHeadersAction {
         void serialize(Vector<uint8_t>&) const;
         static ModifyHeaderInfo deserialize(std::span<const uint8_t>);
         NODELETE static size_t serializedLength(std::span<const uint8_t>);
-        void applyToRequest(ResourceRequest&, HashMap<String, ModifyHeadersOperationType>&);
+        void applyToRequest(ResourceRequest&, HeaderOperationMap&);
     };
 
     enum class HashTableType : uint8_t { Empty, Deleted, Full } hashTableType;
@@ -123,7 +127,7 @@ struct WEBCORE_EXPORT ModifyHeadersAction {
     void serialize(Vector<uint8_t>&) const;
     static ModifyHeadersAction deserialize(std::span<const uint8_t>);
     NODELETE static size_t serializedLength(std::span<const uint8_t>);
-    void applyToRequest(ResourceRequest&, HashMap<String, ModifyHeadersOperationType>&);
+    void applyToRequest(ResourceRequest&, HeaderOperationMap&);
 };
 
 struct WEBCORE_EXPORT RedirectAction {
