@@ -12,7 +12,7 @@ PASS webkitAnimationName found on CSSStyleDeclaration
 PASS webkitAnimationPlayState found on CSSStyleDeclaration
 PASS webkitAnimationTimingFunction found on CSSStyleDeclaration
 PASS webkitBackfaceVisibility found on CSSStyleDeclaration
-FAIL WebKitBackgroundClip found on CSSStyleDeclaration assert_true: expected true got false
+PASS webkitBackgroundClip found on CSSStyleDeclaration
 PASS webkitBackgroundOrigin found on CSSStyleDeclaration
 PASS webkitBackgroundSize found on CSSStyleDeclaration
 PASS webkitBorderBottomLeftRadius found on CSSStyleDeclaration

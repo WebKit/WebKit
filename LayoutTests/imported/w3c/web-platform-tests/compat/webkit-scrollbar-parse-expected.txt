@@ -1,0 +1,3 @@
+
+PASS insertRule() with ::-webkit-scrollbar must not throw
+

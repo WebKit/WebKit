@@ -10,11 +10,10 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/compat/META.yml
+/LayoutTests/imported/w3c/web-platform-tests/compat/WEB_FEATURES.yml
 /LayoutTests/imported/w3c/web-platform-tests/compat/css-style-declaration-alias-enumeration.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/green-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/historical.html
@@ -24,6 +23,8 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-background-origin-text.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-align-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-align-001.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-blockify-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-blockify.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-clamp-bottom-border-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-clamp-bottom-border-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-clamp-bottom-border.html
@@ -49,8 +50,16 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-rtl-flex-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-rtl-flex.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-vertically-centered.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-z-index-002-expected.xht
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-z-index-002.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-z-index-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-box-z-index.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-device-pixel-ratio-serialization.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-gradient-comma.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-gradient-sign.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-input-placeholder-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-input-placeholder-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-input-placeholder.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-linear-gradient-diff-unprefixed-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-linear-gradient-diff-unprefixed-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-linear-gradient-diff-unprefixed.html
@@ -64,6 +73,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-linear-gradient-line-top.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-mask-box-enumeration.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-radial-gradient-radii.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-scrollbar-parse.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-fill-color-currentColor.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-fill-color-property-001-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-fill-color-property-001a-expected.html
@@ -89,3 +99,30 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-fill-color-property-006-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-fill-color-property-006-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-fill-color-property-006.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-001-expected-mismatch.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-001-notref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-001-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-001.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-002-expected-mismatch.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-002-notref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-002-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-002.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-003-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-003-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-003.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-004-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-004-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-004.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-005-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-005-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-005.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-006-expected-mismatch.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-006-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-006-notref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-006-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-006.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-007-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-007-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-007.html

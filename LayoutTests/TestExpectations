@@ -1131,7 +1131,9 @@ imported/w3c/web-platform-tests/speculation-rules/prefetch/redirect-to-prefetch-
 imported/w3c/web-platform-tests/speculation-rules/prefetch/no-vary-search [ Skip ]
 
 # Newly imported WPT ref tests failures.
+imported/w3c/web-platform-tests/compat/webkit-box-blockify.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/compat/webkit-box-rtl-flex.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-007.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/fieldset-transform-translatez.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/fieldset-vertical.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/rendering/non-replaced-elements/the-fieldset-and-legend-elements/legend-block-margins-2.html [ ImageOnlyFailure ]
@@ -2560,6 +2562,7 @@ webkit.org/b/244022 imported/w3c/web-platform-tests/quirks/percentage-height-qui
 webkit.org/b/244022 imported/w3c/web-platform-tests/quirks/text-decoration-doesnt-propagate-into-tables/quirks.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/quirks/line-height-preserved-segment-break.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/quirks/percentage-height-quirk-excludes-flex-grid-003.html [ ImageOnlyFailure ]
+imported/w3c/web-platform-tests/quirks/percentage-height-quirk-min-height-002.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/quirks/tables-inherit-color-from-body-quirk-003.html [ ImageOnlyFailure Pass ]
 imported/w3c/web-platform-tests/quirks/tables-inherit-color-from-body-quirk-004.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/quirks/tables-inherit-color-from-body-quirk-005.html [ ImageOnlyFailure ]

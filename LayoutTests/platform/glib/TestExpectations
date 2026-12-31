@@ -1591,6 +1591,9 @@ webkit.org/b/218372 http/tests/canvas/color-fonts/stroke-color-shadow-ctm-sbix.h
 webkit.org/b/218372 http/tests/canvas/color-fonts/stroke-color-shadow-sbix.html [ ImageOnlyFailure ]
 webkit.org/b/218372 http/tests/canvas/color-fonts/stroke-gradient-sbix-3.html [ ImageOnlyFailure ]
 webkit.org/b/218372 http/tests/canvas/color-fonts/text-sbix-3.html [ ImageOnlyFailure ]
+webkit.org/b/218372 imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-001.html [ ImageOnlyFailure ]
+webkit.org/b/218372 imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-002.html [ ImageOnlyFailure ]
+webkit.org/b/218372 imported/w3c/web-platform-tests/compat/webkit-text-stroke-colr-foreground-color-006.html [ ImageOnlyFailure ]
 
 # Missing support for EXIF orientation in OpenType-SVG fonts.
 fast/text/otsvg-spacing.html [ ImageOnlyFailure ]

@@ -10,8 +10,6 @@ Do NOT modify or remove this file.
 ------------------------------------------------------------------------
 Properties requiring vendor prefixes:
 None
-Property values requiring vendor prefixes:
-None
 ------------------------------------------------------------------------
 List of files:
 /LayoutTests/imported/w3c/web-platform-tests/quirks/META.yml
@@ -55,6 +53,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/quirks/line-height-trailing-collapsable-whitespace-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/line-height-trailing-collapsable-whitespace-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/line-height-trailing-collapsable-whitespace.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/margin-collapsing-quirks-max-height-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/margin-collapsing-quirks-max-height-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/margin-collapsing-quirks-max-height.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/margin-collapsing-quirks-min-height-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/margin-collapsing-quirks-min-height-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/margin-collapsing-quirks-min-height.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-calculation.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-excludes-flex-grid-001-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-excludes-flex-grid-001.html
@@ -62,6 +66,14 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-excludes-flex-grid-002.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-excludes-flex-grid-003-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-excludes-flex-grid-003.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-min-height-001-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-min-height-001.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-min-height-002-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-min-height-002.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-min-height-003-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-min-height-003.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-relpos-percent-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/percentage-height-quirk-relpos-percent.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/supports.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/table-cell-nowrap-minimum-width-calculation.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/table-cell-width-calculation-abspos-expected.html
@@ -85,3 +97,4 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/quirks/tables-inherit-color-from-body-quirk-006.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/tables-inherit-color-from-body-quirk-007-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/quirks/tables-inherit-color-from-body-quirk-007.html
+/LayoutTests/imported/w3c/web-platform-tests/quirks/tables-inherit-color-from-body-quirk-first-body-removed.html
