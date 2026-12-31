@@ -27,7 +27,6 @@
 
 namespace WebCore {
 
-NODELETE WEBCORE_EXPORT bool shouldUseWebThread();
 WEBCORE_EXPORT void initializeMainThreadIfNeeded();
 
 } // namespace WebCore

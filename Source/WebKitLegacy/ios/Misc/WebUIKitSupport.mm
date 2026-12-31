@@ -71,7 +71,6 @@ void WebKitInitialize(void)
     ASSERT(pthread_main_np());
     webkitInitialized = true;
     InitWebCoreThreadSystemInterface();
-    [WebView enableWebThread];
 
     // Initialize our platform strategies.
     WebPlatformStrategies::initializeIfNecessary();

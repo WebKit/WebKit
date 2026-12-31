@@ -52,21 +52,13 @@
 #include <wtf/text/MakeString.h>
 #include <wtf/text/WTFString.h>
 
-#if PLATFORM(IOS_FAMILY)
-#include <WebCore/WebCoreThreadInternal.h>
-#endif
-
 WTF_DECLARE_CF_TYPE_TRAIT(CFHTTPMessage);
 
 namespace WebCore {
 
 static inline CFRunLoopRef callbacksRunLoop()
 {
-#if PLATFORM(IOS_FAMILY)
-    return WebThreadRunLoop();
-#else
     return CFRunLoopGetMain();
-#endif
 }
 
 NODELETE static inline auto callbacksRunLoopMode()

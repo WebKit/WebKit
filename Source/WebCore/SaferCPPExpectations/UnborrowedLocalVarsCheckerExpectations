@@ -248,7 +248,6 @@ platform/graphics/iso/ISOBox.cpp
 [ iOS ] platform/ios/PlatformPasteboardIOS.mm
 [ iOS ] platform/ios/WebCoreMotionManager.mm
 [ iOS ] platform/ios/WebItemProviderPasteboard.mm
-[ iOS ] platform/ios/wak/WebCoreThreadRun.cpp
 [ macOS ] platform/mac/PasteboardMac.mm
 platform/mediarecorder/MediaRecorderPrivateEncoder.cpp
 platform/mediastream/CaptureDevice.h

@@ -44,10 +44,6 @@
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#if PLATFORM(IOS_FAMILY)
-#include "WebCoreThreadInternal.h"
-#endif
-
 namespace WebCore {
 using namespace JSC;
 
@@ -139,20 +135,6 @@ bool FrameDebugger::isPauseBlockedByAnotherDebugger() const
 void FrameDebugger::runEventLoopWhilePaused()
 {
     JSC::Debugger::runEventLoopWhilePaused();
-
-#if PLATFORM(IOS_FAMILY)
-    if (WebThreadIsEnabled()) {
-        ASSERT(WebThreadIsLockedOrDisabled());
-        JSC::JSLock::DropAllLocks dropAllLocks(vm());
-        WebRunLoopEnableNested();
-
-        runEventLoopWhilePausedInternal();
-
-        WebRunLoopDisableNested();
-        ASSERT(WebThreadIsLockedOrDisabled());
-        return;
-    }
-#endif
 
     runEventLoopWhilePausedInternal();
 }

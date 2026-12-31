@@ -53,11 +53,6 @@
 #include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 
-#if PLATFORM(IOS_FAMILY)
-#include "WebCoreThreadInternal.h"
-#include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
-#endif
-
 #if PLATFORM(COCOA)
 #include "RunLoopObserver.h"
 #endif
@@ -67,22 +62,6 @@ namespace WebCore {
 using namespace Inspector;
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(PageTimelineAgent);
-
-#if PLATFORM(COCOA)
-static CFRunLoopRef currentRunLoop()
-{
-#if PLATFORM(IOS_FAMILY)
-    // A race condition during WebView deallocation can lead to a crash if the layer sync run loop
-    // observer is added to the main run loop <rdar://problem/9798550>. However, for responsiveness,
-    // we still allow this, see <rdar://problem/7403328>. Since the race condition and subsequent
-    // crash are especially troublesome for Apple Books, we never allow the observer to be added to the
-    // main run loop in Apple Books.
-    if (WTF::CocoaApplication::isAppleBooks())
-        return WebThreadRunLoop();
-#endif
-    return CFRunLoopGetCurrent();
-}
-#endif
 
 PageTimelineAgent::PageTimelineAgent(PageAgentContext& context)
     : InspectorTimelineAgent(context)
@@ -137,7 +116,7 @@ void PageTimelineAgent::internalStart(std::optional<int>&& maxCallStackDepth)
         }
     });
 
-    m_frameStartObserver->schedule(protect(currentRunLoop()), { RunLoopObserver::Activity::Entry, RunLoopObserver::Activity::AfterWaiting });
+    m_frameStartObserver->schedule(protect(CFRunLoopGetCurrent()), { RunLoopObserver::Activity::Entry, RunLoopObserver::Activity::AfterWaiting });
 
     // Create a runloop record and increment the runloop nesting level, to capture the current turn of the main runloop
     // (which is the outer runloop if recording started while paused in the debugger).

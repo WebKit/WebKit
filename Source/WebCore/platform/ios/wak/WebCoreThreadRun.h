@@ -32,8 +32,8 @@
 extern "C" {
 #endif
 
-// On the web thread WebThreadRun just runs the block immediately.
-// On any other thread, it will queue the block for asynchronous execution on the web thread.
+// On the main thread WebThreadRun just runs the block immediately.
+// On any other thread, it will queue the block for asynchronous execution on the main thread.
 WEBCORE_EXPORT void WebThreadRun(void (^block)(void));
 
 #if defined(__cplusplus)

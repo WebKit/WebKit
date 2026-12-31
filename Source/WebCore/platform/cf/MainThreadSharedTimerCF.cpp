@@ -33,7 +33,6 @@
 #import "PowerObserverMac.h"
 #import <wtf/NeverDestroyed.h>
 #elif PLATFORM(IOS_FAMILY)
-#import "WebCoreThreadInternal.h"
 #import "WebCoreThreadRun.h"
 #endif
 
@@ -111,11 +110,7 @@ void MainThreadSharedTimer::setFireInterval(Seconds interval)
     CFAbsoluteTime fireDate = CFAbsoluteTimeGetCurrent() + interval.value();
     if (!sharedTimer()) {
         sharedTimer() = adoptCF(CFRunLoopTimerCreate(nullptr, fireDate, kCFTimeIntervalDistantFuture, 0, 0, timerFired, nullptr));
-#if PLATFORM(IOS_FAMILY)
-        CFRunLoopAddTimer(protect(WebThreadRunLoop()), sharedTimer().get(), kCFRunLoopCommonModes);
-#else
         CFRunLoopAddTimer(protect(CFRunLoopGetCurrent()), sharedTimer().get(), kCFRunLoopCommonModes);
-#endif
 
         setupPowerObserver();
 

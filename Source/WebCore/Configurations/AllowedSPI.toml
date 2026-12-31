@@ -806,8 +806,6 @@ selectors = [
     { name = "_dispatchTileDidDraw:", class = "?" },
     { name = "_initializeScriptDOMNodeImp", class = "?" },
     { name = "_scheduleRenderingUpdateForPendingTileCacheRepaint", class = "?" },
-    { name = "_webcore_releaseOnWebThread", class = "?" },
-    { name = "_webcore_releaseWithWebThreadLock", class = "?" },
     { name = "_willStartScrollingOrZooming", class = "?" },
     { name = "createPluginBindingsInstance:", class = "?" },
     { name = "finalizeForWebScript", class = "?" },
@@ -1504,7 +1502,6 @@ selectors = [
 symbols = [
     "QLTypeCopyBestMimeTypeForURLAndMimeType",
     "QLTypeCopyUTIForURLAndMimeType",
-    "_CFRunLoopSetPerCalloutAutoreleasepoolEnabled",
 ]
 
 # Used to match the native focus ring look. Other browsers can draw their own

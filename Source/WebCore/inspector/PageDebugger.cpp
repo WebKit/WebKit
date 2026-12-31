@@ -48,11 +48,6 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
 
-#if PLATFORM(IOS_FAMILY)
-#include "WebCoreThreadInternal.h"
-#endif
-
-
 namespace WebCore {
 using namespace JSC;
 using namespace Inspector;
@@ -115,23 +110,6 @@ void PageDebugger::didContinue(JSGlobalObject* globalObject)
 void PageDebugger::runEventLoopWhilePaused()
 {
     JSC::Debugger::runEventLoopWhilePaused();
-
-#if PLATFORM(IOS_FAMILY)
-    // On iOS, running an EventLoop causes us to run a nested WebRunLoop.
-    // Since the WebThread is autoreleased at the end of run loop iterations
-    // we need to gracefully handle releasing and reacquiring the lock.
-    if (WebThreadIsEnabled()) {
-        ASSERT(WebThreadIsLockedOrDisabled());
-        JSC::JSLock::DropAllLocks dropAllLocks(vm());
-        WebRunLoopEnableNested();
-
-        runEventLoopWhilePausedInternal();
-
-        WebRunLoopDisableNested();
-        ASSERT(WebThreadIsLockedOrDisabled());
-        return;
-    }
-#endif
 
     runEventLoopWhilePausedInternal();
 }

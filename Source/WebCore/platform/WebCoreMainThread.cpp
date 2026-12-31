@@ -31,28 +31,19 @@
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 
-#if ENABLE(WEB_THREAD_DISABLEMENT)
+#if PLATFORM(IOS_FAMILY)
 #include "FloatingPointEnvironment.h"
 #endif
 
 namespace WebCore {
-
-bool shouldUseWebThread()
-{
-#if PLATFORM(IOS_FAMILY) && !ENABLE(WEB_THREAD_DISABLEMENT)
-    return true;
-#else
-    return false;
-#endif
-}
 
 static inline void initializeMainThreadWebCore()
 {
     JSC::initialize();
     WTF::initializeMainThread();
     WebCore::populateJITOperations();
-#if ENABLE(WEB_THREAD_DISABLEMENT)
-    // Workers propagate the main thread's fenv, which StartWebThread() used to save.
+#if PLATFORM(IOS_FAMILY)
+    // Workers propagate the main thread's fenv.
     auto& floatingPointEnvironment = FloatingPointEnvironment::singleton();
     if (!floatingPointEnvironment.isInitialized())
         floatingPointEnvironment.saveMainThreadEnvironment();
@@ -61,7 +52,7 @@ static inline void initializeMainThreadWebCore()
 
 void initializeMainThreadIfNeeded()
 {
-#if ENABLE(WEB_THREAD_DISABLEMENT)
+#if PLATFORM(IOS_FAMILY)
     if (pthread_main_np()) [[likely]]
         initializeMainThreadWebCore();
     else {
@@ -72,9 +63,6 @@ void initializeMainThreadIfNeeded()
         CFRunLoopWakeUp(mainRunLoop.get());
     }
 #else
-    if (shouldUseWebThread())
-        return;
-
     initializeMainThreadWebCore();
 #endif
 }
