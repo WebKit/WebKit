@@ -118,6 +118,7 @@ public:
     Ref<CSSStyleSheet> rootStyleSheet();
     Ref<const CSSStyleSheet> rootStyleSheet() const;
     NODELETE Style::Scope* styleScope();
+    void setStyleScope(Style::Scope*);
 
     const MQ::MediaQueryList& mediaQueries() const LIFETIME_BOUND { return MQ::sourceOrEmpty(m_mediaQueries); }
     const Box<const MQ::MediaQueryList>& sharedMediaQueries() const LIFETIME_BOUND { return m_mediaQueries; }

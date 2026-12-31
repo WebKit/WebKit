@@ -1,0 +1,13 @@
+target
+
+PASS insertRule() and deleteRule() after moving a style element from the document into a shadow root
+PASS Mutating a rule's style after moving a style element from the document into a shadow root
+PASS insertRule() and deleteRule() after moving a style element from a shadow root into the document
+PASS Mutating a rule's style after moving a style element from a shadow root into the document
+PASS insertRule() and deleteRule() after moving a link element from the document into a shadow root
+PASS Mutating a rule's style after moving a link element from the document into a shadow root
+PASS insertRule() and deleteRule() after moving a link element from a shadow root into the document
+PASS Mutating a rule's style after moving a link element from a shadow root into the document
+PASS insertRule() on an @import sheet accessed before moving a style element from the document into a shadow root
+PASS insertRule() on an @import sheet accessed before moving a style element from a shadow root into the document
+

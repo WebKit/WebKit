@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<title>moveBefore() of a stylesheet owner keeps CSSOM changes applying to the new tree</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<link rel="help" href="https://drafts.csswg.org/cssom/#the-cssstylesheet-interface">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+
+<div id="target" class="target">target</div>
+
+<script>
+const BLUE = "rgb(0, 0, 255)";
+const GREEN = "rgb(0, 128, 0)";
+
+function createHost(t) {
+  const host = document.createElement("div");
+  const root = host.attachShadow({mode: "open"});
+  const shadowTarget = document.createElement("div");
+  shadowTarget.className = "target";
+  root.append(shadowTarget);
+  document.body.append(host);
+  t.add_cleanup(() => host.remove());
+  return {root, shadowTarget};
+}
+
+function createStyle(t, text = ".target { color: blue; }") {
+  const style = document.createElement("style");
+  style.textContent = text;
+  t.add_cleanup(() => style.remove());
+  return style;
+}
+
+function createLink(t) {
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = "resources/stylesheet-cascade-blue.css";
+  t.add_cleanup(() => link.remove());
+  return link;
+}
+
+function insertAndLoad(sheetOwner, parent) {
+  const loaded = new Promise((resolve, reject) => {
+    sheetOwner.addEventListener("load", resolve, {once: true});
+    sheetOwner.addEventListener("error", reject, {once: true});
+  });
+  parent.append(sheetOwner);
+  return loaded;
+}
+
+function trees(t, direction) {
+  const {root, shadowTarget} = createHost(t);
+  const documentTarget = document.getElementById("target");
+  return direction === "into"
+    ? {fromParent: document.head, toParent: root, fromTarget: documentTarget, toTarget: shadowTarget}
+    : {fromParent: root, toParent: document.head, fromTarget: shadowTarget, toTarget: documentTarget};
+}
+
+async function setUp(t, create, direction) {
+  const {fromParent, toParent, fromTarget, toTarget} = trees(t, direction);
+  const sheetOwner = create(t);
+  if (sheetOwner.localName === "link")
+    await insertAndLoad(sheetOwner, fromParent);
+  else
+    fromParent.append(sheetOwner);
+  assert_equals(getComputedStyle(fromTarget).color, BLUE, "styles the old tree before moving");
+  const sheet = sheetOwner.sheet;
+  toParent.moveBefore(sheetOwner, null);
+  assert_equals(sheetOwner.sheet, sheet, "CSSStyleSheet identity preserved");
+  assert_equals(getComputedStyle(toTarget).color, BLUE, "styles the new tree after moving");
+  assert_not_equals(getComputedStyle(fromTarget).color, BLUE, "no longer styles the old tree");
+  return {sheet, fromTarget, toTarget};
+}
+
+const owners = [["style", createStyle], ["link", createLink]];
+const directions = [
+  ["into", "from the document into a shadow root"],
+  ["out of", "from a shadow root into the document"],
+];
+
+for (const [name, create] of owners) {
+  for (const [direction, description] of directions) {
+    promise_test(async t => {
+      const {sheet, fromTarget, toTarget} = await setUp(t, create, direction);
+      sheet.insertRule(".target { color: green; }", sheet.cssRules.length);
+      assert_equals(getComputedStyle(toTarget).color, GREEN, "inserted rule applies to the new tree");
+      assert_not_equals(getComputedStyle(fromTarget).color, GREEN, "inserted rule does not apply to the old tree");
+
+      sheet.deleteRule(sheet.cssRules.length - 1);
+      assert_equals(getComputedStyle(toTarget).color, BLUE, "deleting the rule updates the new tree");
+    }, `insertRule() and deleteRule() after moving a ${name} element ${description}`);
+
+    promise_test(async t => {
+      const {sheet, fromTarget, toTarget} = await setUp(t, create, direction);
+      sheet.cssRules[0].style.color = "green";
+      assert_equals(getComputedStyle(toTarget).color, GREEN, "rule mutation applies to the new tree");
+      assert_not_equals(getComputedStyle(fromTarget).color, GREEN, "rule mutation does not apply to the old tree");
+    }, `Mutating a rule's style after moving a ${name} element ${description}`);
+  }
+}
+
+for (const [direction, description] of directions) {
+  promise_test(async t => {
+    const {fromParent, toParent, fromTarget, toTarget} = trees(t, direction);
+    const style = createStyle(t, `@import url("resources/stylesheet-cascade-blue.css");`);
+    await insertAndLoad(style, fromParent);
+    assert_equals(getComputedStyle(fromTarget).color, BLUE, "imported sheet styles the old tree before moving");
+
+    const importedSheet = style.sheet.cssRules[0].styleSheet;
+    assert_not_equals(importedSheet, null);
+    toParent.moveBefore(style, null);
+    assert_equals(getComputedStyle(toTarget).color, BLUE, "imported sheet styles the new tree after moving");
+
+    importedSheet.insertRule(".target { color: green; }", importedSheet.cssRules.length);
+    assert_equals(getComputedStyle(toTarget).color, GREEN, "rule inserted into the imported sheet applies to the new tree");
+    assert_not_equals(getComputedStyle(fromTarget).color, GREEN, "rule inserted into the imported sheet does not apply to the old tree");
+  }, `insertRule() on an @import sheet accessed before moving a style element ${description}`);
+}
+</script>

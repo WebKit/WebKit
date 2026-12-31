@@ -1,0 +1,8 @@
+target
+
+PASS Moving a link from the document into a shadow root while its sheet is loading
+PASS Moving a link from a shadow root into the document while its sheet is loading
+PASS Moving a style element with an @import from the document into a shadow root while its sheet is loading
+PASS Moving a style element with an @import from a shadow root into the document while its sheet is loading
+PASS Moving a link before another stylesheet while its sheet is loading places it in tree order
+

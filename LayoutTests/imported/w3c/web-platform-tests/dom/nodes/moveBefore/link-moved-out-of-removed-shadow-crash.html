@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html class="test-wait">
+<title>Moving a link out of a shadow root that is then destroyed does not crash</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<link rel="help" href="https://html.spec.whatwg.org/#the-link-element">
+<script src="/common/gc.js"></script>
+<script>
+(() => {
+  const host = document.createElement("div");
+  const shadowRoot = host.attachShadow({mode: "open"});
+  document.head.append(host);
+
+  const link = document.createElement("link");
+  link.id = "moved-link";
+  shadowRoot.append(link);
+
+  document.head.moveBefore(link, null);
+  host.remove();
+})();
+</script>
+<body>
+<script>
+(async () => {
+  await new Promise(setTimeout);
+  await garbageCollect();
+  await garbageCollect();
+
+  document.getElementById("moved-link").remove();
+
+  document.documentElement.classList.remove("test-wait");
+})();
+</script>
+</body>
+</html>

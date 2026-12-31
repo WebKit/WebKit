@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<title>moveBefore() of a previously connected style element within a disconnected tree does not crash</title>
+<link rel="help" href="https://dom.spec.whatwg.org/#dom-parentnode-movebefore">
+<link rel="help" href="https://html.spec.whatwg.org/#the-style-element">
+<body>
+<script>
+function moveWithinDisconnectedTree(style) {
+  style.remove();
+  const container = document.createElement("div");
+  container.append(document.createElement("span"), style);
+  container.moveBefore(style, container.firstChild);
+  container.moveBefore(style, null);
+}
+
+{
+  const style = document.createElement("style");
+  style.textContent = "div { color: green; }";
+  document.head.append(style);
+  moveWithinDisconnectedTree(style);
+}
+
+{
+  const host = document.createElement("div");
+  document.body.append(host);
+  const shadowRoot = host.attachShadow({mode: "open"});
+  const style = document.createElement("style");
+  style.textContent = "div { color: green; }";
+  shadowRoot.append(style);
+  moveWithinDisconnectedTree(style);
+  host.remove();
+}
+
+{
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  document.body.append(svg);
+  const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  style.textContent = "rect { fill: green; }";
+  svg.append(style);
+  moveWithinDisconnectedTree(style);
+  svg.remove();
+}
+</script>
+</body>
