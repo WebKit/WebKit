@@ -24,4 +24,4 @@
         security = WebKit/teams/security
         experiments = WebKit/teams/experiments
 [webkitscmpy "pre-pr"]
-        style-checker = python3 Tools/Scripts/check-webkit-style
+        style-checker = python3 Tools/Scripts/check-webkit-style --git-commit={base}..{head}

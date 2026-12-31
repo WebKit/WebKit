@@ -31,6 +31,7 @@ from webkitbugspy import Tracker, bugzilla, github, radar
 from webkitbugspy import mocks as bmocks
 from webkitbugspy.mocks.radar import RadarModel
 from webkitcorepy import OutputCapture, testing
+from webkitcorepy import mocks as wkmocks
 from webkitcorepy.mocks import Environment
 from webkitcorepy.mocks import Terminal as MockTerminal
 
@@ -427,6 +428,29 @@ class TestDoPullRequest(testing.PathTestCase):
             "Creating the local development branch 'eng/pr-branch'...",
         )
         self.assertEqual(captured.stderr.getvalue(), 'No modified files\n')
+
+    def test_pre_pr_checks_branch_point(self):
+        commands = []
+
+        def check(*args, **kwargs):
+            commands.append(list(args))
+            return wkmocks.ProcessCompletion(returncode=0)
+
+        with OutputCapture(level=logging.INFO), mocks.local.Git(self.path) as repo, mocks.local.Svn(), patch('webkitbugspy.Tracker._trackers', []):
+            os.mkdir(os.path.join(self.path, 'metadata'))
+            with open(os.path.join(self.path, 'metadata', local.Git.GIT_CONFIG_EXTENSION), 'w') as f:
+                f.write('[webkitscmpy "pre-pr"]\n')
+                f.write('    templated = check --git-commit={base}..{head}\n')
+                f.write('    plain = check --other\n')
+            repo.staged['added.txt'] = 'added'
+            with wkmocks.Subprocess(wkmocks.Subprocess.Route('check', generator=check)):
+                program.main(args=('pull-request', '-i', 'pr-branch', '-v'), path=self.path)
+            base = repo.commits['main'][-1].hash
+
+        self.assertEqual(
+            [['check', '--git-commit={}..HEAD'.format(base)], ['check', '--other']],
+            commands,
+        )
 
     def test_staged(self):
         with OutputCapture(level=logging.INFO) as captured, mocks.local.Git(self.path) as repo, mocks.local.Svn(), patch('webkitbugspy.Tracker._trackers', []):
