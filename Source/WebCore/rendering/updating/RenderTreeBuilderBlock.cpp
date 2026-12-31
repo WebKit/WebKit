@@ -251,18 +251,10 @@ void RenderTreeBuilder::Block::attach(RenderBlock& parent, RenderPtr<RenderObjec
 
     // Block parent with inline child.
     // If we're inserting an inline child but all of our children are blocks, then we have to make sure
-    // it is put into an anomyous block box. We try to use an existing anonymous box if possible, otherwise
-    // a new one is created and inserted into our list of children in the appropriate position.
-    if (CheckedPtr previousBlock = dynamicDowncast<RenderBlock>(beforeChild ? beforeChild->previousSibling() : parent.lastChild()); previousBlock && previousBlock->isAnonymousBlock()) {
-        m_builder.attach(*previousBlock, WTF::move(child));
-        return;
-    }
-
-    // No suitable existing anonymous box - create a new one.
-    auto newBox = Block::createAnonymousBlockWithStyle(protect(parent.document()), protect(parent.style()));
-    CheckedRef box = *newBox;
-    m_builder.attachToRenderElement(parent, WTF::move(newBox), beforeChild);
-    m_builder.attach(box, WTF::move(child));
+    // it is put into an anonymous block box, together with the floating and out-of-flow siblings after it.
+    CheckedRef inlineChild = *child;
+    m_builder.attachToRenderElement(parent, WTF::move(child), beforeChild);
+    m_builder.moveInlineChildToAnonymousBlock(parent, inlineChild);
 }
 
 void RenderTreeBuilder::Block::childBecameNonInline(RenderBlock& parent, RenderElement&)

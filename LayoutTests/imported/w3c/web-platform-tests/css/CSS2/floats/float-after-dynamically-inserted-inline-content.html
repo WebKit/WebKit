@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<title>CSS Test: A float after inline content that is inserted in front of it is placed on the same line</title>
+<link rel="help" href="https://www.w3.org/TR/CSS21/visuren.html#float-position">
+<link rel="match" href="float-after-dynamically-inserted-inline-content-ref.html">
+<meta name="assert" content="Inserting inline content in front of a float gives the same result as having the content there from the start: the float is placed on the line of the content.">
+<style>
+.container { width: 200px; line-height: 0; }
+.inline { display: inline-block; width: 80px; height: 20px; background: green; }
+.container::after { content: ""; display: block; height: 20px; background: green; }
+.float { float: right; width: 20px; height: 20px; background: green; }
+</style>
+<div class="container"><div class="float"></div></div>
+<script>
+onload = () => {
+  const container = document.querySelector(".container");
+  window.unused = container.offsetTop;
+  container.prepend(Object.assign(document.createElement("span"), { className: "inline" }));
+};
+</script>
