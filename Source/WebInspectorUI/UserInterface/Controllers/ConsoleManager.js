@@ -241,7 +241,7 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
             if (this._clearMessagesRequested) {
                 // Frontend requested "clear console" and Backend successfully completed the request.
                 this._clearMessagesRequested = false;
-                this._clearMessages();
+                this._clearMessages(WI.ConsoleManager.ClearReason.Frontend);
                 return;
             }
 
@@ -259,18 +259,18 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
             // COMPATIBILITY (macOS 14.4, iOS 17.4): `Console.ClearReason.Frontend` did not exist yet.
             // COMPATIBILITY (macOS 14.4, iOS 17.4): `Console.setConsoleClearAPIEnabled` did not exist yet.
             console.assert(InspectorBackend.hasCommand("Console.setConsoleClearAPIEnabled"));
-            this._clearMessages();
+            this._clearMessages(reason);
             return;
 
         case WI.ConsoleManager.ClearReason.ConsoleAPI:
             console.assert(WI.settings.consoleClearAPIEnabled.value);
-            this._clearMessages();
+            this._clearMessages(reason);
             this._clearMessagesForOtherTargets(target);
             return;
 
         case WI.ConsoleManager.ClearReason.MainFrameNavigation:
             if (WI.settings.clearLogOnNavigate.value)
-                this._clearMessages();
+                this._clearMessages(reason);
 
             return;
         }
@@ -357,7 +357,7 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
         this.dispatchEventToListeners(WI.ConsoleManager.Event.IssueAdded, {issue});
     }
 
-    _clearMessages()
+    _clearMessages(reason)
     {
         this._warningCount = 0;
         this._errorCount = 0;
@@ -367,7 +367,7 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
         this._screenshotMessageForIdentifier.clear();
         this._screenshotImageForIdentifier.clear();
 
-        this.dispatchEventToListeners(WI.ConsoleManager.Event.Cleared);
+        this.dispatchEventToListeners(WI.ConsoleManager.Event.Cleared, { reason });
     }
 
     _setConsoleClearAPIEnabled(target)
@@ -391,14 +391,16 @@ WI.ConsoleManager = class ConsoleManager extends WI.Object
 
     _delayedMessagesCleared()
     {
+        let reason = WI.ConsoleManager.ClearReason.ConsoleAPI;
         if (this._legacyPendingMainFrameNavigationClear) {
             this._legacyPendingMainFrameNavigationClear = false;
+            reason = WI.ConsoleManager.ClearReason.MainFrameNavigation;
 
             if (!WI.settings.clearLogOnNavigate.value)
                 return;
         }
 
-        this._clearMessages();
+        this._clearMessages(reason);
     }
 
     _handleConsoleClearAPIEnabledSettingChanged(event)

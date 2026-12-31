@@ -14,6 +14,7 @@ function test()
             WI.consoleManager.awaitEvent(WI.ConsoleManager.Event.Cleared)
             .then((event) => {
                 InspectorTest.expectThat(event, "Cleared event should fire.");
+                InspectorTest.expectEqual(event.data.reason, WI.ConsoleManager.ClearReason.Frontend, "Cleared reason should be Frontend.");
             })
             .then(resolve, reject);
 
@@ -28,6 +29,7 @@ function test()
             WI.consoleManager.awaitEvent(WI.ConsoleManager.Event.Cleared)
             .then((event) => {
                 InspectorTest.expectThat(event, "Cleared event should fire.");
+                InspectorTest.expectEqual(event.data.reason, WI.ConsoleManager.ClearReason.ConsoleAPI, "Cleared reason should be ConsoleAPI.");
             })
             .then(resolve, reject);
 
@@ -42,6 +44,7 @@ function test()
             WI.consoleManager.awaitEvent(WI.ConsoleManager.Event.Cleared)
             .then((event) => {
                 InspectorTest.expectThat(event, "Cleared event should fire.");
+                InspectorTest.expectEqual(event.data.reason, WI.ConsoleManager.ClearReason.ConsoleAPI, "Cleared reason should be ConsoleAPI.");
             })
             .then(resolve, reject);
 
@@ -62,8 +65,9 @@ function test()
             InspectorTest.log("Received `WI.ConsoleManager.Event.SessionStarted` event.");
             InspectorTest.expectTrue(sessionStartedEventData.wasReloaded, "Expected `WI.ConsoleManager.Event.SessionStarted` to be a reload-based session start.");
 
-            await consoleClearedEvent;
+            let consoleClearedEventData = (await consoleClearedEvent).data;
             InspectorTest.log("Received `WI.ConsoleManager.Event.Cleared` event.");
+            InspectorTest.expectEqual(consoleClearedEventData.reason, WI.ConsoleManager.ClearReason.MainFrameNavigation, "Cleared reason should be MainFrameNavigation.");
         }
     });
 

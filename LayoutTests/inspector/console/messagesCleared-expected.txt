@@ -4,15 +4,19 @@ Test for the Console.messagesCleared event.
 == Running test suite: Console.messagesCleared
 -- Running test case: ClearViaConsoleClearMessagesAPI
 PASS: Cleared event should fire.
+PASS: Cleared reason should be Frontend.
 
 -- Running test case: ClearViaConsoleAPI
 PASS: Cleared event should fire.
+PASS: Cleared reason should be ConsoleAPI.
 
 -- Running test case: ClearViaCommandLineAPI
 PASS: Cleared event should fire.
+PASS: Cleared reason should be ConsoleAPI.
 
 -- Running test case: ClearViaPageReload
 Received `WI.ConsoleManager.Event.SessionStarted` event.
 PASS: Expected `WI.ConsoleManager.Event.SessionStarted` to be a reload-based session start.
 Received `WI.ConsoleManager.Event.Cleared` event.
+PASS: Cleared reason should be MainFrameNavigation.
 
