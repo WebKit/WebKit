@@ -1764,6 +1764,10 @@ int Element::clientLeft()
         if (renderer->isRenderTable())
             return 0;
         auto clientLeft = LayoutUnit { roundToInt(renderer->borderLeft()) };
+        // "plus the width of any vertical scrollbar rendered between the padding area and the border"
+        // https://drafts.csswg.org/cssom-view/#dom-element-clientleft
+        if (renderer->shouldPlaceVerticalScrollbarOnLeft())
+            clientLeft += renderer->verticalScrollbarWidth();
         return convertToNonSubpixelValue(Style::unapplyingZoom<LayoutUnit>(clientLeft, *renderer).toDouble());
     }
     return 0;

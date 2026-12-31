@@ -74,11 +74,8 @@
       positions = sumPositions(document.getElementById('inside-overflow'));
       clientY = positions.offsetTop + positions.clientTop - positions.scrollTop + offsetY;
 
-      var content = document.getElementById('overflow-contents');
-      positions = sumPositions(content);
-      var inside = document.getElementById('inside-overflow');
-      var overflow = document.getElementById('overflow');
-      clientX = positions.offsetLeft + overflow.clientLeft + content.clientWidth - inside.clientWidth - window.scrollX + offsetX;
+      // offsetLeft doesn't skip the scrollbar on the left of the RTL scroller, but clientLeft includes it.
+      clientX = document.getElementById('inside-overflow').getBoundingClientRect().left + offsetX;
       dispatchEvent(clientX, clientY, 'inside-overflow', offsetX, offsetY);
 
       offsetX = 11;

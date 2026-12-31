@@ -1,0 +1,38 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>CSSOM View: clientLeft includes a vertical scrollbar between the left border and the padding area</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-element-clientleft">
+<meta name="assert" content="clientLeft is the distance from the left border edge to the left padding edge, which includes a vertical scrollbar placed on the left.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+.scroller {
+  position: relative;
+  width: 150px;
+  height: 100px;
+  overflow: scroll;
+  border-left: 3px solid;
+  border-right: 5px solid;
+}
+.probe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+}
+</style>
+<div id="ltr" class="scroller"><div class="probe"></div></div>
+<div id="rtl" class="scroller" style="direction: rtl"><div class="probe"></div></div>
+<div id="vertical-lr" class="scroller" style="writing-mode: vertical-lr"><div class="probe"></div></div>
+<div id="vertical-rl" class="scroller" style="writing-mode: vertical-rl"><div class="probe"></div></div>
+<script>
+for (const id of ["ltr", "rtl", "vertical-lr", "vertical-rl"]) {
+  test(() => {
+    const scroller = document.getElementById(id);
+    // The containing block of the absolutely positioned probe is the padding box of the scroller.
+    const paddingLeft = scroller.firstElementChild.getBoundingClientRect().left - scroller.getBoundingClientRect().left;
+    assert_equals(scroller.clientLeft, paddingLeft, "clientLeft is the offset of the left padding edge");
+  }, id);
+}
+</script>

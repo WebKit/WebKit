@@ -1,0 +1,6 @@
+
+PASS ltr
+PASS rtl
+PASS vertical-lr
+PASS vertical-rl
+
