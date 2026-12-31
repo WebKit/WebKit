@@ -1532,6 +1532,25 @@ private:
                 node->mergeFlags(NodeMayHaveHeapBigIntResult);
             break;
         }
+        case ValuePow:
+        case ArithPow: {
+            BinaryArithProfile* arithProfile = m_inlineStackTop->m_profiledBlock->binaryArithProfileForBytecodeIndex(m_currentIndex);
+            if (!arithProfile)
+                break;
+            if (arithProfile->didObserveInt32Overflow() || arithProfile->didObserveDouble()) {
+                node->mergeFlags(NodeMayHaveDoubleResult);
+                if (arithProfile->didObserveInt32Overflow() || arithProfile->didObserveNonNegZeroDouble())
+                    node->mergeFlags(NodeMayOverflowInt32InBaseline);
+                if (arithProfile->didObserveNegZeroDouble())
+                    node->mergeFlags(NodeMayNegZeroInBaseline);
+            }
+            if (arithProfile->didObserveNonNumeric())
+                node->mergeFlags(NodeMayHaveNonNumericResult);
+            if (arithProfile->didObserveHeapBigInt())
+                node->mergeFlags(NodeMayHaveHeapBigIntResult);
+            break;
+        }
+
         case ValueNegate:
         case ArithNegate:
         case ValueBitNot:
@@ -3333,7 +3352,14 @@ auto ByteCodeParser::handleIntrinsicCall(Node* callee, Operand resultOperand, Ca
             insertChecks();
             VirtualRegister xOperand = virtualRegisterForArgumentIncludingThis(1, registerOffset);
             VirtualRegister yOperand = virtualRegisterForArgumentIncludingThis(2, registerOffset);
-            setResult(addToGraph(ArithPow, get(xOperand), get(yOperand)));
+            Node* node = addToGraph(ArithPow, get(xOperand), get(yOperand));
+            if (m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, Overflow))
+                node->mergeFlags(NodeMayOverflowInt32InDFG);
+            if (m_inlineStackTop->m_exitProfile.hasExitSite(m_currentIndex, NegativeZero))
+                node->mergeFlags(NodeMayNegZeroInDFG);
+            if (!isInt32Speculation(prediction))
+                node->mergeFlags(NodeMayHaveDoubleResult | NodeMayOverflowInt32InBaseline | NodeMayNegZeroInBaseline);
+            setResult(node);
             return CallOptimizationResult::Inlined;
         }
 
@@ -9124,9 +9150,9 @@ void ByteCodeParser::parseBlock(unsigned limit)
             Node* op1 = get(bytecode.m_lhs);
             Node* op2 = get(bytecode.m_rhs);
             if (op1->hasNumberOrAnyIntResult() && op2->hasNumberOrAnyIntResult())
-                set(bytecode.m_dst, addToGraph(ArithPow, op1, op2));
+                set(bytecode.m_dst, makeSafe(addToGraph(ArithPow, op1, op2)));
             else
-                set(bytecode.m_dst, addToGraph(ValuePow, op1, op2));
+                set(bytecode.m_dst, makeSafe(addToGraph(ValuePow, op1, op2)));
             NEXT_OPCODE(op_pow);
         }
 

@@ -1343,7 +1343,6 @@ op_group :BinaryOp,
         :below,
         :beloweq,
         :mod,
-        :pow,
         :urshift,
     ],
     args: {
@@ -1372,6 +1371,7 @@ op_group :ProfiledBinaryOpWithOperandTypes,
 
 op_group :ProfiledBinaryOp,
     [
+        :pow,
         :lshift,
         :rshift,
     ],

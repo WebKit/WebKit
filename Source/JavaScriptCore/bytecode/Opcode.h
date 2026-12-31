@@ -164,6 +164,7 @@ static constexpr unsigned bitWidthForMaxBytecodeStructLength = WTF::getMSBSet(ma
     macro(OpMul) \
     macro(OpDiv) \
     macro(OpSub) \
+    macro(OpPow) \
     macro(OpBitand) \
     macro(OpBitor) \
     macro(OpBitxor) \

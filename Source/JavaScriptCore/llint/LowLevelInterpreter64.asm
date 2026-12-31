@@ -1448,6 +1448,9 @@ else
     slowPathOp(mod)
 end
 
+if C_LOOP
+    slowPathOp(pow)
+else
 llintOpWithReturn(op_pow, OpPow, macro (size, get, dispatch, return)
     get(m_rhs, t0)
     get(m_lhs, t2)
@@ -1477,6 +1480,20 @@ llintOpWithReturn(op_pow, OpPow, macro (size, get, dispatch, return)
     rshifti 1, t1
     btinz t1, .loop
 
+    truncated2is ft1, t0
+    ci2ds t0, ft0
+    bdnequn ft0, ft1, .boxDouble
+    btinz t0, .boxInt32
+    fd2q ft1, t1
+    btqnz t1, .boxDouble
+.boxInt32:
+    zxi2q t0, t0
+    boxInt32(t0)
+    storeq t0, [cfr, t2, 8]
+    dispatch()
+
+.boxDouble:
+    updateBinaryArithProfile(size, OpPow, ArithProfileDoubleResult, t0, t1)
     fd2q ft1, t0
     boxDoubleBits(t0)
     storeq t0, [cfr, t2, 8]
@@ -1486,6 +1503,7 @@ llintOpWithReturn(op_pow, OpPow, macro (size, get, dispatch, return)
     callSlowPath(_slow_path_pow)
     dispatch()
 end)
+end
 
 llintOpWithReturn(op_unsigned, OpUnsigned, macro (size, get, dispatch, return)
     get(m_operand, t1)
