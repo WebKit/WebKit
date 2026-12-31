@@ -227,7 +227,6 @@ public:
 #if PLATFORM(GTK)
     void cancelSwipe();
 
-    // Touchscreen swipes only navigate when they start at an edge of the view.
     enum class TouchSwipeEdge : uint8_t { None, Left, Right };
     void setTouchSwipeEdge(TouchSwipeEdge edge) { m_touchSwipeEdge = edge; }
     TouchSwipeEdge touchSwipeEdge() const { return m_touchSwipeEdge; }
