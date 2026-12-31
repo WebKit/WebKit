@@ -8359,7 +8359,6 @@ webkit.org/b/276727 imported/w3c/web-platform-tests/css/css-position/overlay/ove
 webkit.org/b/276727 imported/w3c/web-platform-tests/css/css-position/overlay/overlay-transition-in-rendering.html [ ImageOnlyFailure ]
 webkit.org/b/276727 imported/w3c/web-platform-tests/css/css-position/overlay/overlay-transition-out-rendering.html [ ImageOnlyFailure ]
 
-webkit.org/b/289926 imported/w3c/web-platform-tests/css/css-position/position-absolute-center-006.html [ ImageOnlyFailure ]
 webkit.org/b/289926 imported/w3c/web-platform-tests/css/css-position/position-absolute-under-non-containing-stacking-context.html [ ImageOnlyFailure ]
 webkit.org/b/289926 imported/w3c/web-platform-tests/css/css-position/sticky/position-sticky-column-reverse-flex.html [ ImageOnlyFailure ]
 webkit.org/b/289926 imported/w3c/web-platform-tests/css/css-position/sticky/position-sticky-rtl.html [ ImageOnlyFailure ]
