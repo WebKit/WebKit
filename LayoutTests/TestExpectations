@@ -8976,3 +8976,6 @@ webkit.org/b/335732 [ Debug ] webaudio/audioworklet-exception-handling.html [ Pa
 
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/floats-143.xht [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/CSS2/floats-clear/margin-collapse-134.xht [ ImageOnlyFailure ]
+
+# Needs the ITP allowlist from internal builds only; re-enabled in the internal expectations.
+http/tests/resourceLoadStatistics/script-written-storage-exempted-from-deletion.html [ Skip ]
