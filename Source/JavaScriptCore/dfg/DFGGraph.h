@@ -1568,6 +1568,7 @@ public:
     };
 
     Vector<TupleData> m_tupleData;
+    HashSet<Node*> m_slowPathCallsOfPolymorphicDirectCalls;
 
     // UnlinkedSimpleJumpTable/UnlinkedStringJumpTable are kept by UnlinkedCodeBlocks retained by baseline CodeBlocks handled by DFG / FTL.
     Vector<const UnlinkedSimpleJumpTable*> m_unlinkedSwitchJumpTables;
