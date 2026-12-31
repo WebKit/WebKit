@@ -539,6 +539,15 @@ std::optional<Vector<uint8_t>> WorkerGlobalScope::serializeAndWrapCryptoKey(Cryp
     if (!workerLoaderProxy)
         return std::nullopt;
 
+    // A worker running on the main thread cannot wait for a task posted to the main thread.
+    if (isMainThread()) {
+        std::optional<Vector<uint8_t>> wrappedKey;
+        ScriptExecutionContext::ensureOnContextThread(workerLoaderProxy->loaderContextIdentifier(), [&wrappedKey, &keyData](auto& context) {
+            wrappedKey = context.serializeAndWrapCryptoKey(WTF::move(keyData));
+        });
+        return wrappedKey;
+    }
+
     BinarySemaphore semaphore;
     std::optional<Vector<uint8_t>> wrappedKey;
     workerLoaderProxy->postTaskToLoader([&semaphore, &wrappedKey, keyData = WTF::move(keyData)](auto& context) mutable  {
@@ -558,6 +567,14 @@ std::optional<Vector<uint8_t>> WorkerGlobalScope::unwrapCryptoKey(const Vector<u
     CheckedPtr workerLoaderProxy = thread()->workerLoaderProxy();
     if (!workerLoaderProxy)
         return std::nullopt;
+
+    if (isMainThread()) {
+        std::optional<Vector<uint8_t>> key;
+        ScriptExecutionContext::ensureOnContextThread(workerLoaderProxy->loaderContextIdentifier(), [&key, &wrappedKey](auto& context) {
+            key = context.unwrapCryptoKey(wrappedKey);
+        });
+        return key;
+    }
 
     BinarySemaphore semaphore;
     std::optional<Vector<uint8_t>> key;
