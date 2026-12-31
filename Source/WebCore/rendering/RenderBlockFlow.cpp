@@ -1198,7 +1198,7 @@ void RenderBlockFlow::layoutBlockChildren(RelayoutChildren relayoutChildren, Lay
     setLogicalHeight(borderBoxLogicalHeight);
 }
 
-RenderBlockFlow::BlockPositionAndMargin RenderBlockFlow::layoutBlockChildFromInlineLayout(RenderBox& child, LayoutUnit contentHeight, MarginInfo marginInfo)
+RenderBlockFlow::BlockPositionAndMargin RenderBlockFlow::layoutBlockChildFromInlineLayout(RenderBox& child, LayoutUnit contentHeight, MarginInfo marginInfo, LayoutUnit previousFloatLogicalBottom)
 {
     // Render tree uses block height to track the child block layout position. Set it to the current position before calling layoutBlockChild.
     setLogicalHeight(contentHeight);
@@ -1216,7 +1216,6 @@ RenderBlockFlow::BlockPositionAndMargin RenderBlockFlow::layoutBlockChildFromInl
     };
     auto previousMarginTrimBlockStart = applyMarginTrimBlockStartIfApplicable();
 
-    auto previousFloatLogicalBottom = LayoutUnit { };
     auto maxFloatLogicalBottom = LayoutUnit { };
     layoutBlockChild(child, marginInfo, previousFloatLogicalBottom, maxFloatLogicalBottom);
 
@@ -4297,7 +4296,7 @@ bool RenderBlockFlow::layoutSimpleBlockContentInInline(MarginInfo& marginInfo)
                 marginBoxLogicalTop -= std::max(marginInfo.positiveMargin(), marginValues.positiveMarginBefore()) - std::max(marginInfo.negativeMargin(), marginValues.negativeMarginBefore());
             }
 
-            marginInfo = layoutBlockChildFromInlineLayout(*blockRenderer, marginBoxLogicalTop, marginInfo).marginInfo;
+            marginInfo = layoutBlockChildFromInlineLayout(*blockRenderer, marginBoxLogicalTop, marginInfo, { }).marginInfo;
             auto shouldFallbackToNormalInlineLayout = [&] {
                 if (logicalHeight != blockRenderer->logicalHeight())
                     return true;
@@ -4383,6 +4382,8 @@ RenderBlockFlow::InlineContentStatus RenderBlockFlow::markInlineContentDirtyForL
     auto hasInFlowBlockLevelElement = false;
     auto hasDirtyInFlowBlockLevelElement = false;
     auto hasSimpleOutOfFlowContentOnly = !hasLineIfEmpty();
+    auto previousFloatLogicalBottom = LayoutUnit { };
+    auto previousFloatLogicalBottoms = SingleThreadWeakHashMap<const RenderBox, LayoutUnit> { };
     auto hasSimpleStaticPositionForInlineLevelOutOfFlowContentByStyle = hasSimpleStaticPositionForInlineLevelOutOfFlowChildrenByStyle(style());
 
     for (auto walker = InlineWalker(*this); !walker.atEnd(); walker.advance()) {
@@ -4421,6 +4422,18 @@ RenderBlockFlow::InlineContentStatus RenderBlockFlow::markInlineContentDirtyForL
         } else
             hasSimpleOutOfFlowContentOnly = false;
 
+        if (box && box->everHadLayout()) {
+            // Same as what layoutBlockChildren() passes to layoutBlockChild(), from the geometry of the previous layout.
+            if (box->isFloating())
+                previousFloatLogicalBottom = std::max(previousFloatLogicalBottom, logicalTopForChild(*box) + logicalHeightForChild(*box) + marginAfterForChild(*box));
+            else if (isInFlowBlockLevelElement) {
+                if (previousFloatLogicalBottom)
+                    previousFloatLogicalBottoms.set(*box, previousFloatLogicalBottom);
+                if (CheckedPtr blockFlow = dynamicDowncast<RenderBlockFlow>(*box); blockFlow && !blockFlow->isWritingModeRoot())
+                    previousFloatLogicalBottom = std::max(previousFloatLogicalBottom, logicalTopForChild(*blockFlow) + blockFlow->lowestFloatLogicalBottom());
+            }
+        }
+
         if (!renderer.needsLayout() && !renderer.hasInvalidContentLogicalWidths())
             continue;
 
@@ -4449,7 +4462,7 @@ RenderBlockFlow::InlineContentStatus RenderBlockFlow::markInlineContentDirtyForL
             cache->onTextRunsChanged(renderer);
 #endif
     }
-    return { hasSimpleOutOfFlowContentOnly, hasDirtyInFlowBlockLevelElement, hasInFlowBlockLevelElement ? contentNeedsNormalChildLayoutOnly : std::nullopt };
+    return { hasSimpleOutOfFlowContentOnly, hasDirtyInFlowBlockLevelElement, hasInFlowBlockLevelElement ? contentNeedsNormalChildLayoutOnly : std::nullopt, WTF::move(previousFloatLogicalBottoms) };
 }
 
 std::optional<LayoutUnit> RenderBlockFlow::updateLineClampStateAndLogicalHeightAfterLayout()
@@ -4560,7 +4573,9 @@ void RenderBlockFlow::layoutInlineContent(RelayoutChildren relayoutChildren, Lay
 
     auto marginInfo = MarginInfo { *this, MarginInfo::IgnoreScrollbarForAfterMargin::No };
     auto shouldForceFullLayout = relayoutChildren == RelayoutChildren::Yes || inlineContentStatus.hasDirtyInFlowBlockLevelElement ? LayoutIntegration::LineLayout::ForceFullLayout::Yes : LayoutIntegration::LineLayout::ForceFullLayout::No;
+    inlineLayout->setPreviousFloatLogicalBottoms(WTF::move(inlineContentStatus.previousFloatLogicalBottoms));
     auto partialRepaintRect = inlineLayout->layout(marginInfo, shouldForceFullLayout);
+    inlineLayout->setPreviousFloatLogicalBottoms({ });
 
     auto contentBoxHeight = [&]() -> LayoutUnit {
         if (auto clampedContentHeight = updateLineClampStateAndLogicalHeightAfterLayout())
