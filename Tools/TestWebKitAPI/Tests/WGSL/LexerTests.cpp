@@ -176,6 +176,15 @@ TEST(WGSLLexerTests, SingleTokens)
 
     // Unsuffixed hex float literals are AbstractFloat and may have >24-bit significand.
     checkSingleFloatLiteral("0x1.000001p0"_s, TokenType::AbstractFloatLiteral, 0x1.000001p0);
+
+    // The suffix is optional without a radix point too.
+    checkSingleFloatLiteral("0x1p4"_s, TokenType::AbstractFloatLiteral, 0x1p4);
+    checkSingleFloatLiteral("0x1p-6"_s, TokenType::AbstractFloatLiteral, 0x1p-6);
+    checkSingleFloatLiteral("0X1P+4"_s, TokenType::AbstractFloatLiteral, 0x1p4);
+
+    // An exponent needs at least one digit.
+    checkSingleToken("0x1p"_s, TokenType::Invalid);
+    checkSingleToken("0x1p+"_s, TokenType::Invalid);
 }
 
 TEST(WGSLLexerTests, KeywordTokens)

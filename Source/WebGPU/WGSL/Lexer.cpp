@@ -767,7 +767,7 @@ Token Lexer<T>::lexNumber()
     HexNonEmpty -> HexNonEmpty(0-9, a-f, A-F)
                 -> End(i, u, ∅)
                 -> HexFloatFract(.)
-                -> HexFloatExponentRequireSuffix(p, P)
+                -> HexFloatExponent(p, P)
 
     HexFloatFractNoIntegral -> HexFloatFract(0-9, a-f, A-F)
 
@@ -782,14 +782,6 @@ Token Lexer<T>::lexNumber()
 
     HexFloatExponentNonEmpty -> HexFloatExponentNonEmpty(0-9)
                              -> End(f, h, ∅)
-
-    HexFloatExponentRequireSuffix -> HexFloatExponentRequireSuffixNonEmpty(0-9)
-                                  -> HexFloatExponentRequireSuffixPostSign(+, -)
-
-    HexFloatExponentRequireSuffixPostSign -> HexFloatExponentRequireSuffixNonEmpty(0-9)
-
-    HexFloatExponentRequireSuffixNonEmpty -> HexFloatExponentRequireSuffixNonEmpty(0-9)
-                                          -> End(f, h)
     */
 
     enum State : uint8_t {
@@ -812,9 +804,6 @@ Token Lexer<T>::lexNumber()
         HexFloatExponent,
         HexFloatExponentPostSign,
         HexFloatExponentNonEmpty,
-        HexFloatExponentRequireSuffix,
-        HexFloatExponentRequireSuffixPostSign,
-        HexFloatExponentRequireSuffixNonEmpty,
 
         End,
         EndNoShift,
@@ -998,7 +987,7 @@ Token Lexer<T>::lexNumber()
 
             case 'p':
             case 'P':
-                state = HexFloatExponentRequireSuffix;
+                state = HexFloatExponent;
                 break;
 
             case '.':
@@ -1052,33 +1041,6 @@ Token Lexer<T>::lexNumber()
                 suffix = m_current;
             } else
                 state = EndNoShift;
-            break;
-        case HexFloatExponentRequireSuffix:
-            exponent = m_code.position();
-            if (isASCIIDigit(m_current))
-                state = HexFloatExponentRequireSuffixNonEmpty;
-            else if (m_current == '+' || m_current == '-') {
-                exponentSign = m_current;
-                state = HexFloatExponentRequireSuffixPostSign;
-            } else
-                return makeToken(TokenType::Invalid);
-            break;
-        case HexFloatExponentRequireSuffixPostSign:
-            if (exponentSign == '+')
-                exponent = m_code.position();
-            if (isASCIIDigit(m_current)) {
-                state = HexFloatExponentRequireSuffixNonEmpty;
-                break;
-            }
-            return makeToken(TokenType::Invalid);
-        case HexFloatExponentRequireSuffixNonEmpty:
-            if (isASCIIDigit(m_current))
-                state = HexFloatExponentNonEmpty;
-            else if (m_current == 'f' || m_current == 'h') {
-                state = End;
-                suffix = m_current;
-            } else
-                return makeToken(TokenType::Invalid);
             break;
         case End:
         case EndNoShift:
