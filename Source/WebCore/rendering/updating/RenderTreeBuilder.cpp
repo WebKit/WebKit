@@ -888,7 +888,7 @@ void RenderTreeBuilder::removeAnonymousWrappersForInlineChildrenIfNeeded(RenderE
     // otherwise we can proceed to stripping solitary anonymous wrappers from the inlines.
     std::optional<bool> shouldAllChildrenBeInline;
     for (auto* current = blockParent->firstChild(); current; current = current->nextSibling()) {
-        if (current->style().floating() != Float::None || current->style().hasOutOfFlowPosition())
+        if (current->style().floating() != Float::None || current->style().hasOutOfFlowPosition() || current->isOutsideListMarker())
             continue;
 
         if (!is<RenderBlock>(*current))
@@ -991,6 +991,8 @@ void RenderTreeBuilder::destroyAndCleanUpAnonymousWrappers(RenderObject& rendere
 
     // FIXME: Do not try to collapse/cleanup the anonymous wrappers inside destroy (see webkit.org/b/186746).
     WeakPtr destroyRootParent = destroyRoot->parent();
+    // Only an in-flow block-level box keeps its inline siblings in anonymous wrappers.
+    bool destroyRootIsInFlowBlockLevelBox = !destroyRoot->isInline() && !destroyRoot->isFloatingOrOutOfFlowPositioned();
     if (&rendererToDestroy != destroyRoot.get()) {
         // Destroy the child renderer first, before we start tearing down the anonymous wrapper ancestor chain.
         auto anonymousDestroyRoot = SetForScope { m_anonymousDestroyRoot, destroyRoot };
@@ -1007,7 +1009,8 @@ void RenderTreeBuilder::destroyAndCleanUpAnonymousWrappers(RenderObject& rendere
         return;
 
     auto anonymousDestroyRoot = SetForScope { m_anonymousDestroyRoot, destroyRootParent };
-    removeAnonymousWrappersForInlineChildrenIfNeeded(*protect(destroyRootParent.get()));
+    if (destroyRootIsInFlowBlockLevelBox)
+        removeAnonymousWrappersForInlineChildrenIfNeeded(*protect(destroyRootParent.get()));
 
     // Anonymous parent might have become empty, try to delete it too.
     if (isAnonymousAndSafeToDelete(*destroyRootParent) && !destroyRootParent->firstChild())

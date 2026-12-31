@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<body>
+<style>
+#container { position: relative; }
+#container > div { position: absolute; width: 5px; height: 5px; }
+</style>
+<div id="container"></div>
+<script src="../resources/js-test.js"></script>
+<script>
+description("Tests that removing absolutely positioned boxes takes linear time in their number.");
+
+var container = document.getElementById("container");
+
+function timeAddingAndRemovingChildren(count, repeatCount)
+{
+    var start = performance.now();
+    for (var i = 0; i < repeatCount; ++i) {
+        for (var j = 0; j < count; ++j)
+            container.appendChild(document.createElement("div"));
+        getComputedStyle(container.lastChild).position;
+        container.textContent = "";
+    }
+    return performance.now() - start;
+}
+
+timeAddingAndRemovingChildren(1000, 1);
+var timeForSmallContainers = timeAddingAndRemovingChildren(1000, 10);
+var timeForLargeContainer = timeAddingAndRemovingChildren(10000, 1);
+shouldBeTrue("timeForLargeContainer < 3 * timeForSmallContainers");
+</script>
+</body>
+</html>
