@@ -2020,6 +2020,15 @@ void SpeculativeJIT::compileToBoolean(Node* node, bool invert)
         jsValueResult(result.gpr(), node, DataFormatJSBoolean);
         return;
     }
+
+    case Int52RepUse: {
+        SpeculateWhicheverInt52Operand value(this, node->child1());
+        GPRTemporary result(this, Reuse, value);
+        compare64(invert ? Equal : NotEqual, value.gpr(), TrustedImm32(0), result.gpr());
+        or32(TrustedImm32(JSValue::ValueFalse), result.gpr());
+        jsValueResult(result.gpr(), node, DataFormatJSBoolean);
+        return;
+    }
         
     case DoubleRepUse: {
         SpeculateDoubleOperand value(this, node->child1());
@@ -2290,6 +2299,23 @@ void SpeculativeJIT::emitBranch(Node* node)
 
         SpeculateInt32Operand value(this, node->child1());
         branchTest32(condition, value.gpr(), taken);
+        jump(notTaken);
+
+        noResult(node);
+        return;
+    }
+    case Int52RepUse: {
+        ResultCondition condition = NonZero;
+
+        if (taken == nextBlock()) {
+            condition = Zero;
+            BasicBlock* tmp = taken;
+            taken = notTaken;
+            notTaken = tmp;
+        }
+
+        SpeculateWhicheverInt52Operand value(this, node->child1());
+        addBranch(branchTest64(condition, value.gpr()), taken);
         jump(notTaken);
 
         noResult(node);

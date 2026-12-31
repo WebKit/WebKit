@@ -24860,6 +24860,8 @@ IGNORE_CLANG_WARNINGS_END
             return lowBoolean(edge);
         case Int32Use:
             return m_out.notZero32(lowInt32(edge));
+        case Int52RepUse:
+            return m_out.notZero64(lowInt52(edge, bestInt52Kind(edge)));
         case DoubleRepUse:
             return m_out.doubleNotEqualAndOrdered(lowDouble(edge), m_out.doubleZero);
         case ObjectOrOtherUse:
