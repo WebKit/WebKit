@@ -35,6 +35,7 @@
 #include <wtf/CompactUniquePtrTuple.h>
 #include <wtf/FixedVector.h>
 #include <wtf/Forward.h>
+#include <wtf/GCMarkingScope.h>
 #include <wtf/OptionSet.h>
 #include <wtf/OrderedHashSet.h>
 #include <wtf/RobinHoodHashSet.h>
@@ -899,6 +900,7 @@ NODELETE bool isTouchRelatedEventType(const EventTypeInfo&, const EventTarget&);
 ALWAYS_INLINE void Node::ref() const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
+    assertIsNotInGCMarkingScope();
     applyRefDuringDestructionCheck();
     m_refCountAndParentBit += s_refCountIncrement;
 }
@@ -915,6 +917,7 @@ inline void Node::applyRefDuringDestructionCheck() const
 ALWAYS_INLINE void Node::deref() const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(isMainThread());
+    assertIsNotInGCMarkingScope();
 
     ASSERT_WITH_SECURITY_IMPLICATION(refCount());
     auto updatedRefCount = m_refCountAndParentBit - s_refCountIncrement;

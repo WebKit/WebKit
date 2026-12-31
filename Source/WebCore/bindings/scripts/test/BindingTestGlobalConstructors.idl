@@ -27,6 +27,7 @@ partial interface TestGlobalObject {
     attribute TestInterfaceLeadingUnderscoreConstructor TestInterfaceLeadingUnderscore;
     attribute TestIterableConstructor TestIterable;
     attribute TestJSBuiltinConstructorConstructor TestJSBuiltinConstructor;
+    attribute TestJSCustomMarkFunctionConstructor TestJSCustomMarkFunction;
     attribute TestLegacyFactoryFunctionConstructor TestLegacyFactoryFunction;
     attribute TestLegacyFactoryFunctionLegacyFactoryFunctionConstructor Audio;
     attribute TestLegacyOverrideBuiltInsConstructor TestLegacyOverrideBuiltIns;

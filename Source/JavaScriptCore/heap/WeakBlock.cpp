@@ -32,6 +32,7 @@
 #include "JSCInlines.h"
 #include "WeakHandleOwner.h"
 #include <wtf/FastMalloc.h>
+#include <wtf/GCMarkingScope.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
@@ -241,7 +242,12 @@ void WeakBlock::specializedVisit(ContainerType& container, Visitor& visitor)
 
         typename Visitor::ReferrerContext context(visitor, Visitor::OpaqueRoot);
 
-        if (!weakHandleOwner->isReachableFromOpaqueRoots(Handle<Unknown>::wrapSlot(&const_cast<JSValue&>(jsValue)), weakImpl->context(), visitor, reasonPtr))
+        bool isReachable;
+        {
+            GCMarkingScope gcMarkingScope;
+            isReachable = weakHandleOwner->isReachableFromOpaqueRoots(Handle<Unknown>::wrapSlot(&const_cast<JSValue&>(jsValue)), weakImpl->context(), visitor, reasonPtr);
+        }
+        if (!isReachable)
             continue;
 
         visitor.appendUnbarriered(jsValue);
