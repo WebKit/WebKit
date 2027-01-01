@@ -1,0 +1,12 @@
+XXXX
+XXXX
+XXXX
+XXXX
+XXXX
+
+PASS .inline 1
+PASS .inline 2
+PASS .inline 3
+PASS .inline 4
+PASS .inline 5
+

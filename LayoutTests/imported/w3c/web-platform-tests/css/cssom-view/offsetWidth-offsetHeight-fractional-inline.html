@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<title>CSSOM View: offsetWidth and offsetHeight of inline boxes with fractional geometry</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view-1/#dom-htmlelement-offsetwidth">
+<link rel="help" href="https://drafts.csswg.org/cssom-view-1/#dom-htmlelement-offsetheight">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=261982">
+<meta name="assert" content="offsetWidth and offsetHeight of an inline box match the width and height of its border box, not of the pixel-aligned rectangle enclosing it.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+.container {
+  font: 20px/1 Ahem;
+}
+.float {
+  float: left;
+}
+.clear {
+  clear: left;
+}
+</style>
+<body onload="checkLayout('.inline')">
+<div class="container">
+  <div class="float"><span class="inline" style="padding-left: 0.25px" data-expected-width="80" data-expected-height="20">XXXX</span></div>
+</div>
+<div class="container clear">
+  <div class="float" style="margin-left: 0.5px"><span class="inline" style="padding-left: 0.25px" data-expected-width="80" data-expected-height="20">XXXX</span></div>
+</div>
+<div class="container clear">
+  <div class="float" style="padding-top: 0.5px"><span class="inline" data-expected-width="80" data-expected-height="20">XXXX</span></div>
+</div>
+<div class="container clear">
+  <span class="inline" style="padding-left: 0.25px" data-expected-width="80" data-expected-height="20">XXXX</span>
+</div>
+<div class="container" style="padding-top: 0.5px; margin-left: 0.5px">
+  <span class="inline" style="padding-left: 0.25px" data-expected-width="80" data-expected-height="20">XXXX</span>
+</div>
+</body>

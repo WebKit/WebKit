@@ -273,7 +273,7 @@ function setWidth(test)
 {
     if (test.className.search("fix_width") != -1) {
         var span = document.getElementById("span_size");
-        var length = span.offsetWidth;
+        var length = Math.ceil(span.getBoundingClientRect().width);
         test.style.width = length + "px";
     }
 }
