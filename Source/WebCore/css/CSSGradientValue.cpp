@@ -30,8 +30,10 @@
 #include "CSSGradientInlines.h"
 
 #include "CSSPrimitiveNumericTypes+CSSValueVisitation.h"
+#include "CSSPrimitiveNumericTypes+ComputedStyleDependencies.h"
 #include "CSSPrimitiveNumericTypes+Serialization.h"
 #include "ColorInterpolation.h"
+#include "ComputedStyleDependencies.h"
 #include "StyleBuilderState.h"
 #include "StyleGradientImage.h"
 #include "StylePrimitiveNumericTypes+Conversions.h"
@@ -115,6 +117,11 @@ String CSSGradientValue::customCSSText(const CSS::SerializationContext& context)
 bool CSSGradientValue::equals(const CSSGradientValue& other) const
 {
     return m_gradient == other.m_gradient;
+}
+
+void CSSGradientValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+    CSS::collectComputedStyleDependencies(dependencies, m_gradient);
 }
 
 IterationStatus CSSGradientValue::customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>& func) const

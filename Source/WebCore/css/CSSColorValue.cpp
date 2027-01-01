@@ -28,6 +28,7 @@
 #include "CSSKeywordValue.h"
 #include "CSSValuePool.h"
 #include "CSSValueTypes+DeprecatedCSSOMValueCreation.h"
+#include "ComputedStyleDependencies.h"
 
 namespace WebCore {
 
@@ -90,6 +91,11 @@ bool CSSColorValue::addDerivedHash(Hasher& hasher) const
         return false;
     add(hasher, resolved->value);
     return true;
+}
+
+void CSSColorValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+    CSS::collectComputedStyleDependencies(dependencies, m_color);
 }
 
 IterationStatus CSSColorValue::customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>& func) const

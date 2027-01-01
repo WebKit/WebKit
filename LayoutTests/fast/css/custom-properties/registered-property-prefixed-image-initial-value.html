@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>-webkit- prefixed image functions as the initial value of a registered custom property</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-properties-values-api/#dom-css-registerproperty">
+<meta name="assert" content="-webkit- prefixed image functions are rejected as an initial value when they contain light-dark().">
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script src="../../../imported/w3c/web-platform-tests/css/css-properties-values-api/resources/utils.js"></script>
+</head>
+<body>
+<script>
+test_initial_value_valid("<image>", "-webkit-linear-gradient(red, green)");
+test_initial_value_valid("<image>", "-webkit-repeating-linear-gradient(red, green 10px)");
+test_initial_value_valid("<image>", "-webkit-radial-gradient(red, green)");
+test_initial_value_valid("<image>", "-webkit-repeating-radial-gradient(red, green 10px)");
+test_initial_value_valid("<image>", "-webkit-gradient(linear, left top, left bottom, from(red), to(green))");
+test_initial_value_valid("<image>", "-webkit-cross-fade(url(a.png), url(c.png), 50%)");
+test_initial_value_valid("<image>", "-webkit-filter(url(a.png), blur(1px))");
+test_initial_value_invalid("<image>", "-webkit-linear-gradient(light-dark(red, blue), green)");
+test_initial_value_invalid("<image>", "-webkit-repeating-linear-gradient(light-dark(red, blue), green 10px)");
+test_initial_value_invalid("<image>", "-webkit-radial-gradient(light-dark(red, blue), green)");
+test_initial_value_invalid("<image>", "-webkit-repeating-radial-gradient(light-dark(red, blue), green 10px)");
+test_initial_value_invalid("<image>", "-webkit-gradient(linear, left top, left bottom, from(light-dark(red, blue)), to(green))");
+test_initial_value_invalid("<image>", "-webkit-cross-fade(light-dark(url(a.png), url(b.png)), url(c.png), 50%)");
+test_initial_value_invalid("<image>", "-webkit-filter(light-dark(url(a.png), url(b.png)), blur(1px))");
+</script>
+</body>
+</html>

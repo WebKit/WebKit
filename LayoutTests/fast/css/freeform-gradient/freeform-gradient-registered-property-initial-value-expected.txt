@@ -1,0 +1,4 @@
+
+PASS syntax:'<image>', initialValue:'freeform-gradient(red 0% 0%, green 100% 100%)' is valid
+PASS syntax:'<image>', initialValue:'freeform-gradient(light-dark(red, blue) 0% 0%, green 100% 100%)' is invalid
+

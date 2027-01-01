@@ -27,6 +27,8 @@
 #include "CSSLightDarkImageValue.h"
 
 #include "CSSKeywordValue.h"
+#include "CSSPropertyNames.h"
+#include "ComputedStyleDependencies.h"
 #include "Document.h"
 #include "StyleBuilderState.h"
 #include "StyleColorImage.h"
@@ -56,6 +58,16 @@ bool CSSLightDarkImageValue::equals(const CSSLightDarkImageValue& other) const
 {
     return compareCSSValue(m_lightValue, other.m_lightValue)
         && compareCSSValue(m_darkValue, other.m_darkValue);
+}
+
+void CSSLightDarkImageValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+#if ENABLE(DARK_MODE_CSS)
+    if (!compareCSSValue(m_lightValue, m_darkValue))
+        dependencies.properties.appendIfNotContains(CSSPropertyID::ColorScheme);
+#endif
+    m_lightValue->collectComputedStyleDependencies(dependencies);
+    m_darkValue->collectComputedStyleDependencies(dependencies);
 }
 
 static RefPtr<Style::Image> resolveImageOrNone(const CSSValue& value, const Style::BuilderState& state)

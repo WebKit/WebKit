@@ -27,6 +27,7 @@
 #include "CSSMeshGradientValue.h"
 
 #include "CSSPrimitiveNumericTypes+CSSValueVisitation.h"
+#include "CSSPrimitiveNumericTypes+ComputedStyleDependencies.h"
 #include "CSSPrimitiveNumericTypes+Serialization.h"
 #include "StyleBuilderState.h"
 #include "StyleMeshGradientImage.h"
@@ -47,6 +48,11 @@ String CSSMeshGradientValue::customCSSText(const CSS::SerializationContext& cont
 bool CSSMeshGradientValue::equals(const CSSMeshGradientValue& other) const
 {
     return m_gradient == other.m_gradient;
+}
+
+void CSSMeshGradientValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+    CSS::collectComputedStyleDependencies(dependencies, m_gradient);
 }
 
 IterationStatus CSSMeshGradientValue::customVisitChildren(NOESCAPE const Function<IterationStatus(CSSValue&)>& func) const

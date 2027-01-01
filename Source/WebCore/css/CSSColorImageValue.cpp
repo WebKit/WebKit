@@ -55,6 +55,11 @@ bool CSSColorImageValue::equals(const CSSColorImageValue& other) const
     return m_color == other.m_color;
 }
 
+void CSSColorImageValue::collectComputedStyleDependencies(ComputedStyleDependencies& dependencies) const
+{
+    CSS::collectComputedStyleDependencies(dependencies, m_color);
+}
+
 RefPtr<Style::Image> CSSColorImageValue::createStyleImage(const Style::BuilderState& state) const
 {
     return Style::ColorImage::create(Style::toStyle(m_color, state));

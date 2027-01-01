@@ -1,0 +1,18 @@
+<!DOCTYPE html><!-- webkit-test-runner [ CSSFreeformGradientsEnabled=true ] -->
+<html>
+<head>
+<meta charset="utf-8">
+<title>freeform-gradient() as the initial value of a registered custom property</title>
+<link rel="help" href="https://drafts.css-houdini.org/css-properties-values-api/#dom-css-registerproperty">
+<meta name="assert" content="freeform-gradient() is rejected as an initial value when it contains light-dark().">
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script src="../../../imported/w3c/web-platform-tests/css/css-properties-values-api/resources/utils.js"></script>
+</head>
+<body>
+<script>
+test_initial_value_valid("<image>", "freeform-gradient(red 0% 0%, green 100% 100%)");
+test_initial_value_invalid("<image>", "freeform-gradient(light-dark(red, blue) 0% 0%, green 100% 100%)");
+</script>
+</body>
+</html>

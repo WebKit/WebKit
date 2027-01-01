@@ -44,6 +44,7 @@ public:
     ~CSSCrossfadeValue();
 
     bool equals(const CSSCrossfadeValue&) const;
+    void collectComputedStyleDependencies(ComputedStyleDependencies&) const;
 
     String customCSSText(const CSS::SerializationContext&) const;
 
