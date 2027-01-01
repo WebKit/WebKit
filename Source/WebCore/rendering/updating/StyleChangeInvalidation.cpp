@@ -1468,8 +1468,7 @@ void StyleChangeInvalidation::invalidateAsFlexItemAfterChange(const Style::Compu
     CheckedRef box = downcast<RenderBox>(m_renderer);
     // Absolutely positioned children of a flex box are out-of-flow, and thus, not flex items. This means that we need to clear
     // any override content size set by our container, because it would likely be incorrect after the style change.
-    if (oldStyle.hasOutOfFlowPosition() != box->style().hasOutOfFlowPosition() && box->isOutOfFlowPositioned()
-        && (box->parent()->style().display().isFlexibleBox() || box->parent()->style().display().isDeprecatedFlexibleBox()))
+    if (oldStyle.hasOutOfFlowPosition() != box->style().hasOutOfFlowPosition() && box->isOutOfFlowPositioned())
         box->clearOverridingSize();
 }
 
