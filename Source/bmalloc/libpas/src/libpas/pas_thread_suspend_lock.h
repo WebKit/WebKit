@@ -27,12 +27,29 @@
 #define PAS_THREAD_SUSPEND_LOCK_H
 
 #include "pas_lock.h"
+#if PAS_OS(LINUX)
+#include <pthread.h>
+#include <signal.h>
+#endif
 
 PAS_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 PAS_BEGIN_EXTERN_C;
 
 PAS_DECLARE_LOCK(pas_thread_suspend);
+
+bool pas_thread_suspend_is_supported(void);
+
+#if PAS_OS(LINUX)
+/* libpas can install a signal handler for suspensions, or it can be
+ * driven by the client's signal handler, which calls pas_thread_suspend_try_handle_signal()
+ * first and carries on with its own suspension when that returns false. */
+PAS_API void pas_thread_suspend_set_signal(int signal);
+PAS_API void pas_thread_suspend_install_signal(int signal);
+PAS_API bool pas_thread_suspend_try_handle_signal(void);
+PAS_API void pas_thread_suspend_suspend(pthread_t thread);
+PAS_API void pas_thread_suspend_resume(pthread_t thread);
+#endif
 
 PAS_END_EXTERN_C;
 

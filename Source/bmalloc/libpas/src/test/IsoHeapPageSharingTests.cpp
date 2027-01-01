@@ -48,8 +48,13 @@
 #include "pas_scavenger.h"
 #include "pas_segregated_size_directory.h"
 #include "pas_thread_local_cache.h"
+#include "pas_thread_suspend_lock.h"
 #include <set>
 #include <vector>
+
+#if PAS_OS(LINUX)
+#include <signal.h>
+#endif
 
 using namespace std;
 
@@ -4444,6 +4449,10 @@ void testScavengerEventuallyReturnsMemory(unsigned objectSize,
 void testScavengerEventuallyReturnsMemoryEvenWithoutManualShrink(unsigned objectSize,
                                                                  size_t count)
 {
+#if PAS_OS(LINUX)
+    pas_thread_suspend_install_signal(SIGUSR1);
+#endif
+
     pas_heap_ref heapRef = ISO_HEAP_REF_INITIALIZER(objectSize);
     
     vector<void*> objectList;
