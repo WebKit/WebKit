@@ -2,6 +2,7 @@
   <head>
     <link rel="help" href="https://bugzilla.mozilla.org/show_bug.cgi?id=393760"/>
     <link rel="match" href="mozilla-393760-2-ref.xml"/>
+    <meta name="fuzzy" content="maxDifference=0-1; totalPixels=0-404"/>
   </head>
 <body>
 

@@ -1165,7 +1165,6 @@ accessibility/bezier-path-curves.html [ Failure ]
 accessibility/css-speech-speak.html [ Failure ]
 accessibility/heading-clickpoint.html [ Failure ]
 accessibility/index-for-zero-offset-text-marker.html [ Failure ]
-accessibility/large-text-area.html [ Failure ]
 accessibility/line-requests-starting-after-first-line.html [ Failure ]
 accessibility/list-marker-content-text.html [ Failure ]
 accessibility/listmarker-suffix.html [ Failure ]
@@ -1189,7 +1188,6 @@ accessibility/datetime [ Skip ]
 # Different roles
 accessibility/contenteditable-values.html [ Skip ]
 
-webkit.org/b/199860 accessibility/button-with-aria-haspopup-role.html [ Failure ]
 
 webkit.org/b/133148 accessibility/content-editable-set-inner-text-generates-axvalue-notification.html [ Timeout ]
 
@@ -1201,8 +1199,6 @@ webkit.org/b/139352 accessibility/inline-block-assertion.html [ Failure ]
 # Text marker tests are not supported
 webkit.org/b/153292 accessibility/text-marker [ Skip ]
 webkit.org/b/141072 accessibility/frame-disconnect-textmarker-cache-crash.html [ Skip ]
-
-webkit.org/b/163383 accessibility/meter-element.html [ Failure ]
 
 webkit.org/b/98363 accessibility/canvas-fallback-content-2.html [ Failure ]
 webkit.org/b/98372 accessibility/onclick-handlers.html [ Failure ]
@@ -1290,9 +1286,6 @@ accessibility/contenteditable-spinbutton-uses-arrow-keys.html [ Skip ]
 # Compositing tests
 #////////////////////////////////////////////////////////////////////////////////////////
 
-# Failures related with ENABLE_CSS_COMPOSITING=ON
-webkit.org/b/169916 css3/blending/blend-mode-clip-accelerated-blending-canvas.html [ Failure ]
-
 compositing/repaint/needs-no-display-volatile.html [ ImageOnlyFailure Pass ]
 
 compositing/repaint/copy-forward-dirty-region-purged-backbuffer.html [ ImageOnlyFailure Pass ]
@@ -1343,10 +1336,6 @@ imported/blink/fast/pagination/viewport-y-horizontal-tb-rtl.html [ ImageOnlyFail
 
 webkit.org/b/213114 fast/flexbox/line-clamp-with-anchor-content-only.html [ ImageOnlyFailure ]
 
-# fast/gradients are Skip in the top level Expectation. When fixing, change this to
-# Pass instead of removing this line.
-webkit.org/b/234606 fast/gradients/conic-gradient-alpha.html [ ImageOnlyFailure ]
-
 webkit.org/b/317853 fast/gradients/oklch-shorter-hue-wrap.html [ Skip ] # Cocoa-only gradient renderer bug
 
 webkit.org/b/216767 css3/font-feature-settings-stylistic-set.html [ ImageOnlyFailure ]
@@ -1377,8 +1366,6 @@ webkit.org/b/333683 imported/w3c/web-platform-tests/css/css-fonts/colr-foregroun
 webkit.org/b/230080 imported/w3c/web-platform-tests/css/css-transforms/individual-transform/animation/individual-transform-ordering.html [ ImageOnlyFailure ]
 
 webkit.org/b/233478 imported/w3c/web-platform-tests/css/css-transforms/backface-visibility-hidden-child-will-change-transform.html [ ImageOnlyFailure ]
-
-imported/w3c/web-platform-tests/css/css-transforms/css-scale-of-clip-path.html [ ImageOnlyFailure ]
 
 webkit.org/b/230277 imported/w3c/web-platform-tests/css/css-transforms/composited-under-rotateY-180deg-clip.html [ Skip ]
 webkit.org/b/230277 imported/w3c/web-platform-tests/css/css-transforms/composited-under-rotateY-180deg.html [ Skip ]
@@ -2199,8 +2186,6 @@ webkit.org/b/272582 [ arm64 ] fast/canvas/canvas-strokeRect-alpha-shadow.html [ 
 webkit.org/b/272582 [ arm64 ] fast/canvas/canvas-strokeRect-gradient-shadow.html [ Failure ]
 webkit.org/b/274513 imported/w3c/web-platform-tests/css/css-contain/content-visibility/content-visibility-canvas.html [ ImageOnlyFailure ]
 
-webkit.org/b/273766 fast/canvas/canvas-scale-shadowBlur.html [ Failure ]
-
 # Minor reftest image differences introduced with skia.
 imported/w3c/web-platform-tests/svg/painting/marker-005.svg [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/marker-006.svg [ ImageOnlyFailure ]
@@ -2225,8 +2210,6 @@ imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientati
 imported/w3c/web-platform-tests/css/css-images/image-orientation/image-orientation-background-position.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-text-decor/text-shadow/svg-fill-none.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-text-decor/text-shadow/svg-stroke-dasharray.html [ ImageOnlyFailure ]
-
-webkit.org/b/273480 imported/w3c/web-platform-tests/css/geometry/DOMMatrix2DInit-validate-fixup.html [ Failure ]
 
 webkit.org/b/273481 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/draw-generic-family/2d.text.draw.generic.family.html [ Failure ]
 
@@ -2300,16 +2283,6 @@ webkit.org/b/264805 imported/w3c/web-platform-tests/websockets/basic-auth.any.wo
 #////////////////////////////////////////////////////////////////////////////////////////
 
 #////////////////////////////////////////////////////////////////////////////////////////
-# Table-related bugs
-#////////////////////////////////////////////////////////////////////////////////////////
-
-fast/table/table-display-types-vertical.html [ Failure ]
-
-#////////////////////////////////////////////////////////////////////////////////////////
-# End of Table-related bugs
-#////////////////////////////////////////////////////////////////////////////////////////
-
-#////////////////////////////////////////////////////////////////////////////////////////
 # Media-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
 
@@ -2337,8 +2310,6 @@ webkit.org/b/325857 media/media-playback-in-background-after-pausing.html [ Pass
 # Repaint-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
 
-webkit.org/b/188218 fast/repaint/canvas-object-fit.html [ Failure ]
-
 webkit.org/b/170337 fast/repaint/obscured-background-no-repaint.html [ Failure ]
 
 webkit.org/b/176648 fast/repaint/inline-outline-repaint.html [ ImageOnlyFailure ]
@@ -2349,8 +2320,6 @@ webkit.org/b/308103 fast/repaint/svg-image-object-fit-animation-repaint.html [ I
 webkit.org/b/296727 fast/repaint/fixed-in-page-scale.html [ Skip ]
 webkit.org/b/296727 fast/repaint/fixed-right-bottom-in-page-scale.html [ Skip ]
 webkit.org/b/296727 fast/repaint/fixed-right-in-page-scale.html [ Skip ]
-
-webkit.org/b/160119 fast/repaint/selection-gap-fixed-child.html [ Failure ]
 
 webkit.org/b/296730 fast/repaint/no-animation-outside-viewport-subframe.html [ Failure Pass ]
 
@@ -2377,8 +2346,6 @@ webkit.org/b/151267 imported/blink/svg/animations/no-attr-radialgradient-spreadm
 webkit.org/b/189739 svg/gradients/spreadMethodClose2.svg [ ImageOnlyFailure ]
 
 webkit.org/b/107018 svg/animations/mozilla/animateMotion-mpath-pathLength-1.svg [ Pass ImageOnlyFailure ]
-
-webkit.org/b/203677 svg/W3C-SVG-1.1/painting-fill-05-b.svg [ Failure ]
 
 webkit.org/b/163831 svg/custom/acid3-test-77.html [ Failure ]
 
@@ -2428,8 +2395,6 @@ webkit.org/b/223416 fast/text/image-alt-text-bidi-2.html [ ImageOnlyFailure ]
 
 # Slightly different results, even if hyphenation happens, it probably needs to be checked.
 fast/text/simple-line-layout-hyphen-limit-before.html [ ImageOnlyFailure ]
-fast/text/simple-line-layout-hyphen-limit-lines.html [ ImageOnlyFailure ]
-fast/text/simple-line-layout-hyphenation-constrains.html [ ImageOnlyFailure ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Text-related bugs
@@ -2779,7 +2744,6 @@ webkit.org/b/258541 webrtc/vp9-profile2.html [ Timeout Pass Failure ]
 webkit.org/b/258541 webrtc/vp9-sw.html [ Failure ]
 
 imported/w3c/web-platform-tests/mediacapture-streams/GUM-required-constraint-with-ideal-value.https.html [ Failure ]
-imported/w3c/web-platform-tests/mediacapture-streams/MediaStream-MediaElement-preload-none.https.html [ Failure ]
 
 imported/w3c/web-platform-tests/mediacapture-insertable-streams/VideoTrackGenerator-with-window-tracks.https.html [ Skip ]
 
@@ -2791,7 +2755,6 @@ webkit.org/b/235885 webrtc/canvas-to-peer-connection-vp8.html [ Failure ]
 
 imported/w3c/web-platform-tests/webrtc/RTCDataChannel-worker-GC.html [ Skip ] # Timeout
 imported/w3c/web-platform-tests/webrtc/RTCPeerConnection-remote-track-currentTime.https.html [ Failure ]
-imported/w3c/web-platform-tests/webrtc/RTCRtpReceiver-track-settings.tentative.html [ Failure ]
 
 # The last promise test here fails because webrtcbin doesn't rely on a singleton signaling thread.
 # See also comments in:
@@ -3657,8 +3620,6 @@ webkit.org/b/160248 fast/text/synthetic-bold-transformed.html [ ImageOnlyFailure
 webkit.org/b/330430 fast/text/synthetic-bold [ Skip ]
 webkit.org/b/160249 fast/shrink-wrap/rect-shrink-wrap.html [ ImageOnlyFailure ]
 webkit.org/b/161583 accessibility/auto-fill-types.html [ Failure ]
-webkit.org/b/162815 fast/text/variations/font-face-clamp.html [ ImageOnlyFailure ]
-webkit.org/b/162815 fast/text/variations/font-selection-properties.html [ ImageOnlyFailure ]
 webkit.org/b/162815 fast/text/variations/skia-postscript-name.html [ ImageOnlyFailure ]
 webkit.org/b/163981 fast/css3-text/css3-text-decoration/text-underline-position/underline-visual-overflow-with-subpixel-position.html [ Failure ]
 
@@ -3883,8 +3844,6 @@ webkit.org/b/312714 [ Release ] media/media-source/media-source-webm-configurati
 # Failure Pass Crash Timeout
 webkit.org/b/207062 webkit.org/b/244776 imported/w3c/web-platform-tests/media-source/mediasource-replay.html [ Skip ]
 
-imported/w3c/web-platform-tests/mathml/relations/css-styling/mozilla-393760-2.xml [ ImageOnlyFailure ]
-
 fast/inline/overflowing-content-with-hypens.html [ ImageOnlyFailure ]
 fast/ruby/annotation-with-line-gap.html [ ImageOnlyFailure ]
 imported/blink/fast/backgrounds/root-background-with-page-scaled-out.html [ ImageOnlyFailure Pass ]
@@ -4054,7 +4013,6 @@ webkit.org/b/199002 compositing/repaint/scroller-with-foreground-layer-repaints.
 webkit.org/b/305509 compositing/repaint/needs-no-display-volatile-repaint.html [ ImageOnlyFailure Pass ]
 webkit.org/b/169918 compositing/text-on-scaled-layer.html [ ImageOnlyFailure ]
 webkit.org/b/169918 compositing/text-on-scaled-surface.html [ ImageOnlyFailure ]
-webkit.org/b/169918 compositing/tiling/huge-layer-canvas-resize.html [ Failure ]
 webkit.org/b/169918 compositing/video/video-border-radius-clipping.html [ ImageOnlyFailure Pass ]
 webkit.org/b/186667 compositing/repaint/iframes/composited-iframe-with-fixed-background-doc-repaint.html [ Failure ]
 compositing/canvas/hidpi-canvas-backing-store-invalidation-2.html [ Failure ]
@@ -4077,21 +4035,13 @@ imported/w3c/web-platform-tests/css/css-view-transitions/navigation/mismatched-s
 imported/w3c/web-platform-tests/css/css-view-transitions/navigation/skip-outbound-vt-before-reveal.html [ Failure Pass ]
 
 # Kerning for SVG not working as expected.
-webkit.org/b/156148 fast/text/svg-font-face-with-kerning.html [ Failure ]
-webkit.org/b/156148 svg/custom/glyph-selection-lang-attribute.svg [ Failure ]
 webkit.org/b/156148 svg/text/kerning.svg [ Failure ]
 webkit.org/b/156148 svg/text/multichar-glyph.svg [ Failure ]
 webkit.org/b/156148 svg/text/text-hkern.svg [ Failure ]
-webkit.org/b/156148 svg/text/text-text-04-t.svg [ Failure ]
 webkit.org/b/156148 svg/text/text-text-06-t.svg [ Failure ]
 webkit.org/b/156148 svg/text/text-vkern.svg [ Failure ]
-webkit.org/b/156148 svg/W3C-SVG-1.1/text-text-05-t.svg [ Failure ]
 webkit.org/b/156148 svg/W3C-SVG-1.1/text-text-06-t.svg [ Failure ]
 
-webkit.org/b/190990 fast/block/basic/inline-content-with-floating-image.html [ Failure ]
-
-
-webkit.org/b/191885 fast/inline/simple-intruding-floats3.html [ Failure ]
 
 webkit.org/b/195259 compositing/geometry/fixed-position-composited-page-scale-smaller-than-viewport.html [ ImageOnlyFailure Pass ]
 
@@ -4407,8 +4357,6 @@ imported/w3c/web-platform-tests/cookiestore/httponly_cookies.https.window.html [
 
 # Needs rebaseline.
 fast/text/glyph-display-lists [ Skip ]
-fast/repaint/table-in-inline-repaint.html [ Failure ]
-fast/repaint/block-in-inline-fast-path-repaint.html [ Failure ]
 
 # Depends on 'UIScriptController::singleTapAtPointWithModifiers', which is not implemented yet for GLIB.
 webkit.org/b/278719 fast/events/touch/touch-fractional-coordinates.html [ Skip ]
@@ -4431,7 +4379,6 @@ fullscreen/fullscreen-grid-item-container-type-crash.html [ Skip ]
 webkit.org/b/303539 imported/w3c/web-platform-tests/service-workers/service-worker/multipart-image.https.html [ Crash Failure Pass ]
 
 webkit.org/b/303856 fast/scrolling/rtl-scrollbars-positioning.html [ Pass ImageOnlyFailure ]
-webkit.org/b/303863 imported/w3c/web-platform-tests/css/css-view-transitions/transformed-element-scroll-transform.html [ Pass ImageOnlyFailure ]
 webkit.org/b/303865 imported/w3c/web-platform-tests/css/css-overflow/scrollbar-gutter-fixedpos-001.html [ Pass ImageOnlyFailure ]
 webkit.org/b/303865 imported/w3c/web-platform-tests/css/css-overflow/scrollbar-gutter-fixedpos-002.html [ Pass ImageOnlyFailure ]
 webkit.org/b/303865 imported/w3c/web-platform-tests/css/css-overflow/scrollbar-gutter-fixedpos-003.html [ Pass ImageOnlyFailure ]
@@ -4574,7 +4521,6 @@ webkit.org/b/195466 imported/w3c/web-platform-tests/html/semantics/embedded-cont
 webkit.org/b/311276 imported/w3c/web-platform-tests/css/selectors/media/media-playback-state.html [ Pass Failure ]
 webkit.org/b/311276 imported/w3c/web-platform-tests/css/selectors/invalidation/media-pseudo-classes-in-has.html [ Pass Failure ]
 
-webkit.org/b/261024 fast/multicol/pagination/RightToLeft-rl-hittest.html [ Failure ]
 webkit.org/b/197473 imported/w3c/web-platform-tests/resource-timing/resource-timing-level1.sub.html [ Failure ]
 webkit.org/b/257624 imported/blink/fast/text/international/vertical-positioning-with-combining-marks.html [ ImageOnlyFailure ]
 
@@ -4612,8 +4558,6 @@ webkit.org/b/313039 imported/w3c/web-platform-tests/speculation-rules/prefetch/n
 webkit.org/b/313056 fullscreen/full-screen-enter-while-exiting-fully.html [ Pass Timeout ]
 webkit.org/b/313058 media/media-vp8-webm.html [ Pass Timeout ImageOnlyFailure ]
 
-webkit.org/b/312985 svg/transforms/svg-transform-scale-with-and-without-layer.html [ ImageOnlyFailure ]
-
 # Anchor mouse-focusability quirk is Cocoa-only.
 webkit.org/b/312692 fast/events/anchor-mouse-focusable-quirk.html [ Skip ]
 
@@ -4634,7 +4578,6 @@ ipc/stream-sync-reply-shared-memory.html [ Skip ]
 webkit.org/b/314373 media/media-source/media-source-real-webm-fastseek.html [ Failure ]
 webkit.org/b/314373 media/media-source/media-source-real-webm-remove.html [ Failure ]
 webkit.org/b/314776 media/media-source/media-source-append-bframe-orphan-post-reset.html [ Failure ]
-webkit.org/b/314776 media/media-source/media-source-append-overlapping-equal-decode-key.html [ Failure ]
 webkit.org/b/314776 media/media-source/media-source-append-pt-collision-tail.html [ Failure ]
 
 webkit.org/b/314809 fast/repaint/table-row-move-after-content-change.html [ Pass ImageOnlyFailure ]

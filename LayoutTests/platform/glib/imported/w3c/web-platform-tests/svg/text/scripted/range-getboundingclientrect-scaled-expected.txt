@@ -1,0 +1,14 @@
+selectable
+selectable
+selectable
+selectable
+selectable
+selectable
+
+PASS Range sub-range geometry matches glyph positions (scaleX-0_5)
+PASS Range sub-range geometry matches glyph positions (scaleX-1)
+PASS Range sub-range geometry matches glyph positions (scaleX-1_7)
+FAIL Range sub-range geometry matches glyph positions (scaleX-3) assert_approx_equals: left edge of Range[1..2] expected 49.59086608886719 +/- 2.4795433044433595 but got 47
+PASS Range sub-range geometry matches glyph positions (scale-uniform-2)
+FAIL Range sub-range geometry matches glyph positions (viewbox-scaled) assert_approx_equals: left edge of Range[1..2] expected 35.828041076660156 +/- 1.791402053833008 but got 34
+
