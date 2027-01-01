@@ -181,10 +181,11 @@ static bool isFlexContainerChild(const RenderElement& renderer)
     return box && box->parent() && box->parent()->isFlexibleBoxIncludingDeprecated() && !box->isExcludedFromNormalLayout();
 }
 
-static bool isGridItem(const RenderElement& renderer)
+// Out-of-flow children are not grid items, but one that just went out of flow changes the grid's item placement and still has the sizes the grid gave it.
+static bool isGridContainerChild(const RenderElement& renderer)
 {
     CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
-    return box && box->isGridItem();
+    return box && box->parent() && box->parent()->isRenderGrid() && !box->isExcludedFromNormalLayout();
 }
 
 static bool isTablePart(const RenderElement& renderer)
@@ -357,7 +358,7 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle& 
     // style (LineLayout::styleWillChange()), and finds the boxes that need layout when it lays out.
     if (isFlexContainerChild(m_renderer))
         invalidateAsFlexItemAfterChange(oldStyle);
-    else if (isGridItem(m_renderer))
+    else if (isGridContainerChild(m_renderer))
         invalidateAsGridItemAfterChange(oldStyle);
     else if (isTablePart(m_renderer))
         invalidateAsTablePartAfterChange(oldStyle);
@@ -1474,7 +1475,7 @@ void StyleChangeInvalidation::invalidateAsFlexItemAfterChange(const Style::Compu
 // GFC, or RenderGrid when the grid can't use it: a grid item.
 void StyleChangeInvalidation::invalidateAsGridItemAfterChange(const Style::ComputedStyle& oldStyle)
 {
-    ASSERT(isGridItem(m_renderer));
+    ASSERT(isGridContainerChild(m_renderer));
     CheckedRef box = downcast<RenderBox>(m_renderer);
     CheckedRef newStyle = box->style();
     box->updateGridPositionAfterStyleChange(newStyle, oldStyle);
