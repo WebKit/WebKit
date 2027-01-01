@@ -145,10 +145,10 @@ void TimeInputType::setupLayoutParameters(DateTimeEditElement::LayoutParameters&
 
     if (layoutParameters.shouldHaveMillisecondField || shouldHaveSecondField(date)) {
         layoutParameters.dateTimeFormat = layoutParameters.locale->timeFormat();
-        layoutParameters.fallbackDateTimeFormat = "HH:mm:ss"_s;
+        layoutParameters.fallbackDateTimeFormat = "HH:mm:ss"_si;
     } else {
         layoutParameters.dateTimeFormat = layoutParameters.locale->shortTimeFormat();
-        layoutParameters.fallbackDateTimeFormat = "HH:mm"_s;
+        layoutParameters.fallbackDateTimeFormat = "HH:mm"_si;
     }
 }
 

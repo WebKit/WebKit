@@ -126,7 +126,7 @@ void BaseDateAndTimeInputType::DateTimeFormatValidator::visitField(DateTimeForma
     }
 }
 
-bool BaseDateAndTimeInputType::DateTimeFormatValidator::validateFormat(const String& format, const BaseDateAndTimeInputType& inputType)
+bool BaseDateAndTimeInputType::DateTimeFormatValidator::validateFormat(StringImpl* format, const BaseDateAndTimeInputType& inputType)
 {
     if (!DateTimeFormat::parse(format, *this))
         return false;

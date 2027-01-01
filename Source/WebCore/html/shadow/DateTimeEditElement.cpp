@@ -66,12 +66,12 @@ class DateTimeEditBuilder final : private DateTimeFormat::TokenHandler {
 public:
     DateTimeEditBuilder(DateTimeEditElement&, const DateTimeEditElement::LayoutParameters&);
 
-    bool build(const String&);
+    bool build(const RefPtr<StringImpl>&);
 
 private:
     // DateTimeFormat::TokenHandler functions:
     void visitField(DateTimeFormat::FieldType, int);
-    void visitLiteral(const String&);
+    void visitLiteral(StringImpl*);
 
     const Ref<DateTimeEditElement> m_editElement;
     const DateTimeEditElement::LayoutParameters& m_parameters;
@@ -83,7 +83,7 @@ DateTimeEditBuilder::DateTimeEditBuilder(DateTimeEditElement& element, const Dat
 {
 }
 
-bool DateTimeEditBuilder::build(const String& formatString)
+bool DateTimeEditBuilder::build(const RefPtr<StringImpl>& formatString)
 {
     m_editElement->resetFields();
     return DateTimeFormat::parse(formatString, *this);
@@ -163,7 +163,7 @@ void DateTimeEditBuilder::visitField(DateTimeFormat::FieldType fieldType, int co
         m_editElement->addField(DateTimeSecondFieldElement::create(document.get(), m_editElement));
 
         if (m_parameters.shouldHaveMillisecondField) {
-            visitLiteral(protect(m_parameters.locale)->localizedDecimalSeparator());
+            visitLiteral(protect(protect(m_parameters.locale)->localizedDecimalSeparator()));
             visitField(DateTimeFormat::FieldTypeFractionalSecond, 3);
         }
         return;
@@ -179,9 +179,9 @@ void DateTimeEditBuilder::visitField(DateTimeFormat::FieldType fieldType, int co
     }
 }
 
-void DateTimeEditBuilder::visitLiteral(const String& text)
+void DateTimeEditBuilder::visitLiteral(StringImpl* text)
 {
-    ASSERT(text.length());
+    ASSERT(length(text));
 
     Ref document = m_editElement->document();
     Ref element = HTMLDivElement::create(document.get());
@@ -193,9 +193,9 @@ void DateTimeEditBuilder::visitLiteral(const String& text)
     // make spaces appear up to 2px larger between fields. This padding is necessary to
     // prevent selected fields from appearing squished. To fix, pull fields closer
     // together by applying a negative margin.
-    if (text.startsWith(' '))
+    if (startsWith(text, ' '))
         element->setInlineStyleProperty(CSSPropertyID::MarginInlineStart, -1, CSSUnitType::Px);
-    if (text.endsWith(' '))
+    if (endsWith(text, ' '))
         element->setInlineStyleProperty(CSSPropertyID::MarginInlineEnd, -1, CSSUnitType::Px);
 
     element->appendChild(Text::create(document.get(), String { text }));

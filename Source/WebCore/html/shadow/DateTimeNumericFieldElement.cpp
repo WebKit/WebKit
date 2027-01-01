@@ -78,8 +78,8 @@ void DateTimeNumericFieldElement::adjustMinInlineSize(Style::ComputedStyle& styl
 
     float inlineSize = 0;
     for (char c = '0'; c <= '9'; ++c) {
-        auto numberString = locale->convertToLocalizedNumber(makeString(pad(c, length, makeString(c))));
-        auto textRun = Layout::TextUtil::textRunForMeasuring(numberString, style);
+        auto numberString = locale->convertToLocalizedNumber(makeStringImpl(pad(c, length, c)));
+        auto textRun = Layout::TextUtil::textRunForMeasuring(numberString.get(), style);
         inlineSize = std::max(inlineSize, font.width(textRun));
     }
 
@@ -91,15 +91,15 @@ int DateTimeNumericFieldElement::maximum() const
     return m_range.maximum;
 }
 
-String DateTimeNumericFieldElement::formatValue(int value) const
+RefPtr<StringImpl> DateTimeNumericFieldElement::formatValue(int value) const
 {
     CheckedRef locale = localeForOwner();
 
     if (m_range.maximum > 999)
-        return locale->convertToLocalizedNumber(makeString(pad('0', 4, value)));
+        return locale->convertToLocalizedNumber(makeStringImpl(pad('0', 4, value)));
     if (m_range.maximum > 99)
-        return locale->convertToLocalizedNumber(makeString(pad('0', 3, value)));
-    return locale->convertToLocalizedNumber(makeString(pad('0', 2, value)));
+        return locale->convertToLocalizedNumber(makeStringImpl(pad('0', 3, value)));
+    return locale->convertToLocalizedNumber(makeStringImpl(pad('0', 2, value)));
 }
 
 bool DateTimeNumericFieldElement::hasValue() const
@@ -153,14 +153,14 @@ void DateTimeNumericFieldElement::stepUp()
     setValueAsIntegerByStepping(newValue);
 }
 
-ValueOrReference<String> DateTimeNumericFieldElement::value() const
+ValueOrReference<RefPtr<StringImpl>> DateTimeNumericFieldElement::value() const
 {
     if (m_hasValue)
         return formatValue(m_value);
-    return emptyString();
+    return RefPtr { StringImpl::emptySingleton() };
 }
 
-String DateTimeNumericFieldElement::placeholderValue() const
+RefPtr<StringImpl> DateTimeNumericFieldElement::placeholderValue() const
 {
     return m_placeholder;
 }
@@ -171,8 +171,8 @@ void DateTimeNumericFieldElement::handleKeyboardEvent(KeyboardEvent& keyboardEve
         return;
 
     auto charCode = static_cast<char16_t>(keyboardEvent.charCode());
-    String number = protect(localeForOwner())->convertFromLocalizedNumber(span(charCode));
-    int digit = number[0] - '0';
+    RefPtr<StringImpl> number = protect(localeForOwner())->convertFromLocalizedNumber(StringImpl::create(span(charCode)).ptr());
+    int digit = codeUnitAt(number, 0) - '0';
     if (digit < 0 || digit > 9)
         return;
 
@@ -182,7 +182,7 @@ void DateTimeNumericFieldElement::handleKeyboardEvent(KeyboardEvent& keyboardEve
     if (timeSinceLastDigitChar > typeAheadTimeout) {
         m_typeAheadBuffer.clear();
     } else if (auto length = m_typeAheadBuffer.length()) {
-        unsigned maxLength = formatValue(m_range.maximum).length();
+        unsigned maxLength = WTF::length(formatValue(m_range.maximum));
         if (length == maxLength)
             m_typeAheadBuffer.clear();
     }

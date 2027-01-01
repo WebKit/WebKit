@@ -91,9 +91,9 @@ private:
         DateTimeFormatValidator() { }
 
         NODELETE void visitField(DateTimeFormat::FieldType, int);
-        void visitLiteral(const String&) { }
+        void visitLiteral(StringImpl*) { }
 
-        bool validateFormat(const String& format, const BaseDateAndTimeInputType&);
+        bool validateFormat(StringImpl* format, const BaseDateAndTimeInputType&);
 
     private:
         OptionSet<DateTimeFormatValidationResults> m_results;

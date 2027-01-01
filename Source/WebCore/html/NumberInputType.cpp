@@ -369,13 +369,13 @@ void NumberInputType::handleBeforeTextInsertedEvent(BeforeTextInsertedEvent& eve
     ASSERT(element());
     Ref element = *this->element();
     CheckedRef locale = element->locale();
-    auto& localizedSeparator = locale->localizedDecimalSeparator();
+    StringView localizedSeparator = locale->localizedDecimalSeparator();
 
     String updatedEventText;
     bool displayedTextUsesNonPeriodDecimalSeparator = false;
 
     if (localizedSeparator == "."_s) {
-        const auto localizedText = locale->convertFromLocalizedNumber(normalizedText);
+        const String localizedText = locale->convertFromLocalizedNumber(normalizedText.impl());
         updatedEventText = stripInvalidNumberCharacters(localizedText).get();
     } else {
         // In some locales where the decimal separator is not typically a period,
@@ -528,7 +528,7 @@ void NumberInputType::handleBeforeTextInsertedEvent(BeforeTextInsertedEvent& eve
         finalEventText.append(character);
     }
     LOG_WITH_STREAM(Editing, stream << "finalEventText: ["_s << finalEventText.toString() << "]"_s);
-    const auto displayedText = displayedTextUsesNonPeriodDecimalSeparator ? locale->localizeNumberCharacters(finalEventText.toString()) : finalEventText.toString();
+    const auto displayedText = displayedTextUsesNonPeriodDecimalSeparator ? String { locale->localizeNumberCharacters(finalEventText.toString().impl()) } : finalEventText.toString();
     event.setText(displayedText);
 }
 
@@ -540,7 +540,7 @@ String NumberInputType::localizeValue(const String& proposedValue) const
     if (proposedValue.find(isE) != notFound)
         return proposedValue;
     ASSERT(element());
-    return protect(protect(element())->locale())->convertToLocalizedNumber(proposedValue);
+    return protect(protect(element())->locale())->convertToLocalizedNumber(proposedValue.impl());
 }
 
 String NumberInputType::visibleValue() const
@@ -557,7 +557,7 @@ String NumberInputType::convertFromVisibleValue(const String& visibleValue) cons
     if (visibleValue.find(isE) != notFound)
         return visibleValue;
     ASSERT(element());
-    return protect(protect(element())->locale())->convertFromLocalizedNumber(visibleValue);
+    return protect(protect(element())->locale())->convertFromLocalizedNumber(visibleValue.impl());
 }
 
 ValueOrReference<String> NumberInputType::sanitizeValue(const String& proposedValue LIFETIME_BOUND) const
