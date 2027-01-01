@@ -50,8 +50,6 @@
 #include <unicode/unumberrangeformatter.h>
 #define U_HIDE_DRAFT_API 1
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC {
 
 const ClassInfo IntlNumberFormat::s_info = { "Object"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(IntlNumberFormat) };
@@ -654,7 +652,7 @@ JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, double start
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to format a range"_s);
 
-    return jsString(vm, StringImpl::create(std::span { string, static_cast<size_t>(length) }));
+    return jsString(vm, StringImpl::create(unsafeMakeSpan(string, static_cast<size_t>(length))));
 }
 
 JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, IntlMathematicalValue&& start, IntlMathematicalValue&& end)
@@ -692,7 +690,7 @@ JSValue IntlNumberFormat::formatRange(JSGlobalObject* globalObject, IntlMathemat
     if (U_FAILURE(status))
         return throwTypeError(globalObject, scope, "failed to format a range"_s);
 
-    return jsString(vm, StringImpl::create(std::span { string, static_cast<size_t>(length) }));
+    return jsString(vm, StringImpl::create(unsafeMakeSpan(string, static_cast<size_t>(length))));
 }
 
 static constexpr int32_t literalField = -1;
@@ -833,7 +831,7 @@ void IntlNumberFormat::formatRangeToPartsInternal(JSGlobalObject* globalObject, 
         throwTypeError(globalObject, scope, "Failed to format number range"_s);
         return;
     }
-    StringView resultStringView(std::span(formattedStringPointer, formattedStringLength));
+    StringView resultStringView(unsafeMakeSpan(formattedStringPointer, static_cast<size_t>(formattedStringLength)));
 
     // We care multiple categories (UFIELD_CATEGORY_DATE and UFIELD_CATEGORY_DATE_INTERVAL_SPAN).
     // So we do not constraint iterator.
@@ -1479,5 +1477,3 @@ IntlMathematicalValue IntlMathematicalValue::parseString(JSGlobalObject* globalO
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

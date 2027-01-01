@@ -321,9 +321,7 @@ JSValue IntlRelativeTimeFormat::formatToParts(JSGlobalObject* globalObject, doub
     const char16_t* formattedStringPointer = ufmtval_getString(formattedValue, &formattedStringLength, &status);
     if (U_FAILURE(status)) [[unlikely]]
         return throwTypeError(globalObject, scope, "failed to format relative time"_s);
-    WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-    RefPtr<StringImpl> formattedRelativeTime(StringImpl::create(std::span(formattedStringPointer, formattedStringLength)));
-    WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
+    RefPtr<StringImpl> formattedRelativeTime(StringImpl::create(unsafeMakeSpan(formattedStringPointer, static_cast<size_t>(formattedStringLength))));
 
     // Iterate all fields from the UFormattedValue in a single pass.
     // UFIELD_CATEGORY_RELATIVE_DATETIME fields delimit literal vs numeric regions.

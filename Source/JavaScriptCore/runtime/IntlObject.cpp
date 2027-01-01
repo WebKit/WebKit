@@ -83,8 +83,6 @@
 #include <wtf/text/StringParsingBuffer.h>
 #include <wtf/unicode/icu/ICUHelpers.h>
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC {
 
 STATIC_ASSERT_IS_TRIVIALLY_DESTRUCTIBLE(IntlObject);
@@ -1219,14 +1217,11 @@ NODELETE static VariantCode parseVariantCode(StringView string)
     ASSERT(string.containsOnlyASCII());
     ASSERT(string.length() <= 8);
     ASSERT(string.length() >= 1);
-    struct Code {
-        Latin1Character characters[8] { };
-    };
-    static_assert(sizeof(VariantCode) == sizeof(Code));
-    Code code { };
-    for (unsigned index = 0; index < string.length(); ++index)
-        code.characters[index] = toASCIILower(string[index]);
-    VariantCode result = std::bit_cast<VariantCode>(code);
+    std::array<Latin1Character, sizeof(VariantCode)> characters { };
+    size_t length = std::min<size_t>(string.length(), characters.size()); // So the loop needs no bounds check for characters.
+    for (size_t index = 0; index < length; ++index)
+        characters[index] = toASCIILower(string[index]);
+    VariantCode result = std::bit_cast<VariantCode>(characters);
     ASSERT(result); // Not possible since some characters exist.
     ASSERT(result != static_cast<VariantCode>(-1)); // Not possible since all characters are ASCII (not Latin-1).
     return result;
@@ -2050,7 +2045,7 @@ static const Vector<TimeZoneEntry>& intlAvailableTimeZoneEntries()
                 ASSERT(U_SUCCESS(status));
                 if (!name)
                     break;
-                std::span nameSpan { name, static_cast<size_t>(length) };
+                auto nameSpan = unsafeMakeSpan(name, static_cast<size_t>(length));
                 StringView nameView(nameSpan);
                 if (isNonIANA(nameView))
                     continue;
@@ -2125,11 +2120,10 @@ std::optional<TimeZoneID> intlResolveTimeZoneID(StringView name)
     unsigned primaryCount = primaryTimeZoneCount;
 
     auto findInRegion = [&](unsigned begin, unsigned end) -> std::optional<TimeZoneID> {
-        auto first = entries.begin() + begin;
-        auto last = entries.begin() + end;
-        auto it = std::ranges::lower_bound(first, last, name, WTF::codePointCompareLessThan, &TimeZoneEntry::identifier);
-        if (it != last && StringView(it->identifier) == name)
-            return static_cast<TimeZoneID>(it - entries.begin());
+        auto region = entries.subspan(begin, end - begin);
+        auto it = std::ranges::lower_bound(region, name, WTF::codePointCompareLessThan, &TimeZoneEntry::identifier);
+        if (it != region.end() && StringView(it->identifier) == name)
+            return static_cast<TimeZoneID>(begin + (it - region.begin()));
         return std::nullopt;
     };
     if (auto id = findInRegion(0, primaryCount))
@@ -2259,5 +2253,3 @@ JSC_DEFINE_HOST_FUNCTION(intlObjectFuncSupportedValuesOf, (JSGlobalObject* globa
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
