@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+input { appearance: none; display: block; width: 200px; height: 100px; margin: 0; padding: 0; border: 0; }
+#dynamic.out::-webkit-slider-container { position: absolute; top: 300px; left: 0; width: 200px; height: 20px; }
+#initial.out::-webkit-slider-container { position: absolute; top: 400px; left: 0; width: 200px; height: 20px; }
+input::-webkit-slider-runnable-track { height: 100%; background: green; }
+input::-webkit-slider-thumb { appearance: none; width: 10px; height: 10px; visibility: hidden; }
+</style>
+<input type="range" id="dynamic">
+<input type="range" id="initial" class="out">
+<script>
+document.body.offsetHeight;
+document.getElementById("dynamic").classList.add("out");
+</script>
