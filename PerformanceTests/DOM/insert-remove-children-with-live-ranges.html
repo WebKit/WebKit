@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="../resources/runner.js"></script>
+<script>
+const list = document.body.appendChild(document.createElement("div"));
+const last = list.appendChild(document.createElement("i"));
+const items = Array.from({ length: 2000 }, () => document.createElement("i"));
+const ranges = Array.from({ length: 10 }, () => {
+    const range = document.createRange();
+    range.selectNodeContents(list);
+    return range;
+});
+
+PerfTestRunner.measureRunsPerSecond({
+    description: "This benchmark inserts children one at a time before the last child of an element, then removes them, while live ranges end after that child.",
+    run: function() {
+        for (const item of items)
+            list.insertBefore(item, last);
+        for (const item of items)
+            item.remove();
+        if (ranges.some((range) => range.endOffset !== 1))
+            throw new Error("A range has a wrong end offset");
+    }
+});
+</script>
+</body>
+</html>

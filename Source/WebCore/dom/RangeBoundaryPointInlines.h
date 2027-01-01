@@ -33,8 +33,11 @@ namespace WebCore {
 void RangeBoundaryPoint::setToAfterContents(Ref<Node>&& container)
 {
     m_container = container;
-    m_offset = container->length();
     m_childBefore = container->lastChild();
+    if (m_childBefore)
+        m_offset = std::nullopt;
+    else
+        m_offset = container->length();
 }
 
 inline void RangeBoundaryPoint::set(Ref<Node>&& container, unsigned offset, RefPtr<Node>&& childBefore)
