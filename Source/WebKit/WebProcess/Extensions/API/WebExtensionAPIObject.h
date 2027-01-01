@@ -52,12 +52,14 @@ public:
     WebExtensionAPIObject(WebExtensionContentWorldType contentWorldType, WebExtensionContextProxy& context)
         : m_contentWorldType(contentWorldType)
         , m_extensionContext(&context)
+        , m_unloadCount(context.unloadCount())
     {
     }
 
     WebExtensionAPIObject(WebExtensionContentWorldType contentWorldType, WebExtensionAPIRuntimeBase& runtime, WebExtensionContextProxy& context)
         : m_contentWorldType(contentWorldType)
         , m_extensionContext(&context)
+        , m_unloadCount(context.unloadCount())
     {
         lazyInitialize(m_runtime, Ref { runtime });
     }
@@ -65,6 +67,7 @@ public:
     WebExtensionAPIObject(WebExtensionAPIObject& parentObject)
         : m_contentWorldType(parentObject.contentWorldType())
         , m_extensionContext(parentObject.m_extensionContext) // Using parentObject.extensionContext() is not safe for APIWebPage objects.
+        , m_unloadCount(parentObject.m_unloadCount)
     {
         lazyInitialize(m_runtime, Ref { parentObject.runtime() });
     }
@@ -82,6 +85,8 @@ public:
 
     WebExtensionContextProxy& extensionContext() const LIFETIME_BOUND { return *m_extensionContext; }
     bool hasExtensionContext() const { return !!m_extensionContext; }
+    uint64_t unloadCount() const { return m_unloadCount; }
+    bool isInvalidated() const { return m_extensionContext && m_extensionContext->unloadCount() != m_unloadCount; }
     bool usesStructuredCloneMessageSerialization() const { return m_extensionContext && contentWorldType() != WebExtensionContentWorldType::WebPage && m_extensionContext->usesStructuredCloneMessageSerialization(); }
 
     const String& propertyPath() const LIFETIME_BOUND { return m_propertyPath; }
@@ -99,6 +104,7 @@ private:
     WebExtensionContentWorldType m_contentWorldType { WebExtensionContentWorldType::Main };
     const RefPtr<WebExtensionAPIRuntimeBase> m_runtime;
     const RefPtr<WebExtensionContextProxy> m_extensionContext;
+    uint64_t m_unloadCount { 0 };
     String m_propertyPath;
 };
 

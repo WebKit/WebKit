@@ -3870,6 +3870,263 @@ struct WKWebExtensionAPIRuntimeTests {
         try await manager.waitForTestMessage("Installed Event Fired")
     }
 
+    private let invalidationReasonScript = "document.documentElement.dataset.invalidatedReason"
+
+    /// Has the content script record what it sees on the page's root element, and returns one of those values.
+    private func recordedState(_ name: String, in webView: WKWebView) async throws -> String? {
+        let script = "document.dispatchEvent(new Event('record-state')); document.documentElement.dataset.\(name)"
+        return try await webView.evaluateJavaScript(script) as? String
+    }
+
+    /// Serves an empty page, loads an extension whose content script records what it learns about its invalidation on the
+    /// page's root element, and calls `body` once the listeners are registered.
+    private func loadWithInvalidationListener(
+        sourceLocation: SourceLocation = #_sourceLocation,
+        body: (_ manager: TestWebExtensionManager, _ webView: WKWebView) async throws -> Void
+    ) async throws {
+        let backgroundScript = """
+            browser.runtime.onMessage.addListener((message) => {
+              if (message === 'Ping')
+                return Promise.resolve('Pong')
+            })
+
+            browser.test.onMessage.addListener(async (message) => {
+              if (message === 'Reload') {
+                browser.runtime.reload()
+                return
+              }
+
+              const [tab] = await browser.tabs.query({ active: true, currentWindow: true })
+              const [{ result }] = await browser.scripting.executeScript({
+                target: { tabId: tab.id },
+                func: async () => ({ isInvalidated: browser.runtime.isInvalidated, reply: await browser.runtime.sendMessage('Ping') })
+              })
+
+              browser.test.assertEq(result?.isInvalidated, false, 'A newly injected script should not be invalidated')
+              browser.test.assertEq(result?.reply, 'Pong', 'A newly injected script should be able to send messages')
+              browser.test.sendMessage('Injected')
+            })
+
+            browser.test.sendMessage('Load Tab')
+            """
+
+        let contentScript = """
+            // A reload injects this script again, into a world of its own, so only the first copy records.
+            if (!document.documentElement.dataset.invalidatedReason) {
+              document.documentElement.dataset.invalidatedReason = 'none'
+
+              browser.test.assertEq(typeof browser.runtime.onInvalidated, 'object', 'onInvalidated should be exposed to content scripts')
+
+              let invalidationCount = 0
+              browser.runtime.onInvalidated?.addListener((details) => {
+                document.documentElement.dataset.invalidatedReason = details.reason
+                document.documentElement.dataset.invalidationCount = ++invalidationCount
+                document.documentElement.dataset.isInvalidatedInListener = String(browser.runtime.isInvalidated)
+              })
+
+              browser.test.assertEq(browser.runtime.isInvalidated, false, 'isInvalidated should be false while the extension is loaded')
+
+              function recordState() {
+                const data = document.documentElement.dataset
+                data.isInvalidated = String(browser.runtime.isInvalidated)
+
+                try {
+                  browser.runtime.sendMessage('Ping')
+                  data.sendMessageError = 'none'
+                } catch (error) {
+                  data.sendMessageError = error.message
+                }
+
+                try {
+                  browser.runtime.connect()
+                  data.connectError = 'none'
+                } catch (error) {
+                  data.connectError = error.message
+                }
+              }
+
+              document.addEventListener('record-state', recordState)
+
+              window.addEventListener('pageshow', (event) => {
+                if (event.persisted)
+                  recordState()
+              })
+
+              browser.test.sendMessage('Listening')
+            }
+            """
+
+        var manifest = runtimeContentScriptManifest
+        manifest["permissions"] = ["scripting"]
+
+        var server = try HTTPServer(protocol: .http) {
+            Route("/", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+            Route("/second", headerFields: ["Content-Type": "text/html"]) {
+                ""
+            }
+        }
+
+        try await server.run { configuration in
+            let url = configuration.localhostAddress
+
+            let manager = try loadWebExtension(
+                manifest: manifest,
+                resources: ["background.js": backgroundScript, "content.js": contentScript]
+            )
+            let context = try #require(manager.context, sourceLocation: sourceLocation)
+            context.setPermissionStatus(.grantedExplicitly, for: url)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            let webView = try #require(manager.defaultTab?.webView, sourceLocation: sourceLocation)
+            webView.load(URLRequest(url: url))
+
+            try await manager.waitForTestMessage("Listening")
+
+            let reason = try await webView.evaluateJavaScript(invalidationReasonScript) as? String
+            #expect(reason == "none", sourceLocation: sourceLocation)
+
+            try await body(manager, webView)
+        }
+    }
+
+    @Test
+    func invalidatedEventWhenUnloaded() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            let context = try #require(manager.context)
+            try manager.controller.unload(context)
+
+            let reason = try await webView.evaluateJavaScript(invalidationReasonScript) as? String
+            #expect(reason == "unload")
+        }
+    }
+
+    @Test
+    func invalidatedEventWhenReloaded() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            manager.sendTestMessage("Reload")
+
+            // The reloaded background script asks for the tab again.
+            try await manager.waitForTestMessage("Load Tab")
+
+            let reason = try await webView.evaluateJavaScript(invalidationReasonScript) as? String
+            #expect(reason == "unload")
+        }
+    }
+
+    @Test
+    func invalidatedEventIsNotRepeatedAfterReload() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            manager.sendTestMessage("Reload")
+            try await manager.waitForTestMessage("Load Tab")
+
+            let context = try #require(manager.context)
+            try manager.controller.unload(context)
+
+            let count = try await webView.evaluateJavaScript("document.documentElement.dataset.invalidationCount") as? String
+            #expect(count == "1")
+        }
+    }
+
+    @Test
+    func isInvalidatedAfterUnload() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            #expect(try await recordedState("isInvalidated", in: webView) == "false")
+
+            let context = try #require(manager.context)
+            try manager.controller.unload(context)
+
+            #expect(try await recordedState("isInvalidated", in: webView) == "true")
+        }
+    }
+
+    @Test
+    func isInvalidatedInInvalidatedListener() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            let context = try #require(manager.context)
+            try manager.controller.unload(context)
+
+            let value = try await webView.evaluateJavaScript("document.documentElement.dataset.isInvalidatedInListener") as? String
+            #expect(value == "true")
+        }
+    }
+
+    @Test
+    func isInvalidatedAfterReload() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            manager.sendTestMessage("Reload")
+            try await manager.waitForTestMessage("Load Tab")
+
+            #expect(try await recordedState("isInvalidated", in: webView) == "true")
+        }
+    }
+
+    @Test
+    func isInvalidatedInPageRestoredFromBackForwardCache() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            let secondURL = try #require(webView.url).appending(path: "second")
+            webView.load(URLRequest(url: secondURL))
+            try await manager.waitForTestMessage("Listening")
+
+            let context = try #require(manager.context)
+            try manager.controller.unload(context)
+
+            webView.goBack()
+
+            var value: String?
+            for _ in 0..<50 where value != "true" {
+                try await Task.sleep(for: .milliseconds(100))
+                value = try await webView.evaluateJavaScript("document.documentElement.dataset.isInvalidated ?? 'none'") as? String
+            }
+
+            #expect(value == "true")
+        }
+    }
+
+    @Test
+    func sendMessageAndConnectThrowAfterInvalidation() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            #expect(try await recordedState("sendMessageError", in: webView) == "none")
+            #expect(try await recordedState("connectError", in: webView) == "none")
+
+            let context = try #require(manager.context)
+            try manager.controller.unload(context)
+
+            let sendMessageError = try await recordedState("sendMessageError", in: webView)
+            #expect(sendMessageError == "Invalid call to runtime.sendMessage(). The extension context has been invalidated.")
+
+            let connectError = try await recordedState("connectError", in: webView)
+            #expect(connectError == "Invalid call to runtime.connect(). The extension context has been invalidated.")
+        }
+    }
+
+    @Test
+    func scriptInjectedAfterReloadIsNotInvalidated() async throws {
+        try await loadWithInvalidationListener { manager, webView in
+            manager.sendTestMessage("Reload")
+            try await manager.waitForTestMessage("Load Tab")
+
+            manager.sendTestMessage("Inject")
+            try await manager.waitForTestMessage("Injected")
+        }
+    }
+
+    @Test
+    func invalidatedEventIsNotExposedToExtensionPages() async throws {
+        let backgroundScript = """
+            browser.test.assertEq(browser.runtime.onInvalidated, undefined, 'onInvalidated should only be exposed to content scripts')
+            browser.test.assertFalse('onInvalidated' in browser.runtime, 'onInvalidated should not be a property of runtime')
+            browser.test.assertEq(browser.runtime.isInvalidated, undefined, 'isInvalidated should only be exposed to content scripts')
+            browser.test.assertFalse('isInvalidated' in browser.runtime, 'isInvalidated should not be a property of runtime')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRun(backgroundScript: backgroundScript)
+    }
+
     @Test
     func openOptionsPage() async throws {
         let backgroundScript = """

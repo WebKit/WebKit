@@ -91,6 +91,7 @@ public:
 
     WebExtensionAPIEvent& onConnect() LIFETIME_BOUND;
     WebExtensionAPIEvent& onInstalled() LIFETIME_BOUND;
+    WebExtensionAPIEvent& onInvalidated() LIFETIME_BOUND;
     WebExtensionAPIEvent& onMessage() LIFETIME_BOUND;
     WebExtensionAPIEvent& onStartup() LIFETIME_BOUND;
     WebExtensionAPIEvent& onConnectExternal() LIFETIME_BOUND;
@@ -104,6 +105,7 @@ private:
 
     const RefPtr<WebExtensionAPIEvent> m_onConnect;
     const RefPtr<WebExtensionAPIEvent> m_onInstalled;
+    const RefPtr<WebExtensionAPIEvent> m_onInvalidated;
     const RefPtr<WebExtensionAPIEvent> m_onMessage;
     const RefPtr<WebExtensionAPIEvent> m_onStartup;
     const RefPtr<WebExtensionAPIEvent> m_onConnectExternal;

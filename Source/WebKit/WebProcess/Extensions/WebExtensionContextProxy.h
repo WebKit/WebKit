@@ -180,6 +180,10 @@ public:
         });
     }
 
+    // API objects remember this count, and are invalidated once it moves on.
+    uint64_t unloadCount() const { return m_unloadCount; }
+    void didUnload();
+
 private:
     explicit WebExtensionContextProxy(const WebExtensionContextParameters&);
 
@@ -305,6 +309,7 @@ private:
     mutable PermissionsMap m_grantedPermissions;
     mutable WallTime m_nextGrantedPermissionsExpirationDate { WallTime::nan() };
     RefPtr<WebCore::DOMWrapperWorld> m_contentScriptWorld;
+    uint64_t m_unloadCount { 0 };
     WeakFrameSet m_extensionContentFrames;
     WeakPtr<WebPage> m_backgroundPage;
 #if ENABLE(WK_WEB_EXTENSIONS_OFFSCREEN)

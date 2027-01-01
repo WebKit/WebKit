@@ -134,9 +134,18 @@ void WebExtensionControllerProxy::unload(WebExtensionContextIdentifier contextId
         return entry.value->unprivilegedIdentifier() == contextIdentifier;
     });
 
+    RefPtr<WebExtensionContextProxy> unloadedContext;
     m_extensionContexts.removeIf([&](auto& entry) {
-        return entry->unprivilegedIdentifier() == contextIdentifier;
+        if (entry->unprivilegedIdentifier() != contextIdentifier)
+            return false;
+
+        unloadedContext = entry.ptr();
+        return true;
     });
+
+    // Run listeners after the removal, so no new bindings are made for the unloaded context.
+    if (unloadedContext)
+        unloadedContext->didUnload();
 }
 
 void WebExtensionControllerProxy::updateEventListenerState(bool hasWebRequestListeners, bool hasWebNavigationListeners)

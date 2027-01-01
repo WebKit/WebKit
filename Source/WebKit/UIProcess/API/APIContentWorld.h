@@ -49,6 +49,9 @@ public:
 
     virtual ~ContentWorld();
 
+    // A later sharedWorldWithName() with this name makes a new world, even while this one is alive.
+    void stopSharingByName();
+
     WebKit::ContentWorldIdentifier identifier() const { return m_identifier; }
     const WTF::String& name() const LIFETIME_BOUND { return m_name; }
     WebKit::ContentWorldData worldDataForProcess(WebKit::WebProcessProxy&) const;
