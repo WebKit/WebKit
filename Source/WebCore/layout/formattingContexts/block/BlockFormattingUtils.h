@@ -59,7 +59,7 @@ public:
     static std::optional<LayoutUnit> emptyContentBlockSize(const RenderBox&);
     // The outer min-content and max-content contributions of a box (css-sizing-3 §5.2) from its intrinsic inline sizes and the border and padding of the geometry, where percentages are cyclic (§5.2.1).
     static IntrinsicWidthConstraints intrinsicInlineSizeContributions(const RenderBox&, IntrinsicWidthConstraints intrinsicInlineSizes, const BoxGeometry&, WritingMode);
-    // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7), or the block size a preferred aspect ratio gives the inline size. The geometry has the border, padding and inline size. Without the max-content block size, before the content is laid out, min-content, max-content and fit-content minimum and maximum block sizes and the automatic minimum of an aspect ratio do not apply.
+    // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7), or the block size a preferred aspect ratio gives the inline size. The geometry has the border, padding and inline size. Without the max-content block size, before the content is laid out, min-content, max-content, fit-content, intrinsic and min-intrinsic minimum and maximum block sizes and the automatic minimum of an aspect ratio do not apply.
     enum class ApplyMinimumAndMaximumBlockSizes : bool { No, Yes };
     static LayoutUnit borderBoxBlockSize(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent&, WritingMode, ApplyMinimumAndMaximumBlockSizes = ApplyMinimumAndMaximumBlockSizes::Yes);
     static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent&);

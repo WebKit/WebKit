@@ -219,6 +219,17 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
             [&](const typename SizeType::FitContentFunction& fitContent) -> std::optional<LayoutUnit> {
                 return fitContentBorderBoxInlineSize(stretchFunctionBorderBoxInlineSize(fitContent.parameters));
             },
+            [&](const CSS::Keyword::Intrinsic&) -> std::optional<LayoutUnit> {
+                // The legacy intrinsic keyword is the fit-content inline size, but the stretch-fit inline size as the min or max inline size.
+                if constexpr (std::same_as<SizeType, Style::PreferredSize>)
+                    return fitContentBorderBoxInlineSize(stretchFitInlineSize);
+                return stretchFitInlineSize;
+            },
+            [&](const CSS::Keyword::MinIntrinsic&) -> std::optional<LayoutUnit> {
+                // The legacy min-intrinsic keyword is the min-content inline size.
+                ASSERT(intrinsicInlineSizes);
+                return intrinsicBorderBoxInlineSize(intrinsicInlineSizes->minimum);
+            },
             [&](const auto&) -> std::optional<LayoutUnit> {
                 return sizingKeywordBorderBoxInlineSize(size);
             });
@@ -285,7 +296,9 @@ bool BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(const RenderBox& box, c
     auto writingMode = containingBlockStyle.writingMode();
     CheckedRef style = box.style();
     auto& inlineSize = style->logicalWidth(writingMode);
-    return inlineSize.isIntrinsic() || style->logicalMinWidth(writingMode).isIntrinsic() || style->logicalMaxWidth(writingMode).isIntrinsic() || (inlineSize.isAuto() && isAlignedByJustifySelf(box, containingBlockStyle));
+    auto& minimumInlineSize = style->logicalMinWidth(writingMode);
+    auto& maximumInlineSize = style->logicalMaxWidth(writingMode);
+    return inlineSize.isIntrinsic() || inlineSize.isIntrinsicKeyword() || inlineSize.isMinIntrinsic() || minimumInlineSize.isIntrinsic() || minimumInlineSize.isMinIntrinsic() || maximumInlineSize.isIntrinsic() || maximumInlineSize.isMinIntrinsic() || (inlineSize.isAuto() && isAlignedByJustifySelf(box, containingBlockStyle));
 }
 
 // "Anonymous block boxes always behave as normal" (css-align-3 §6.1.1), and so do the stretch and legacy values in block layout.
@@ -505,6 +518,10 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const 
                 // Clamped between the min-content and max-content block sizes, the block size of the content.
                 return maxContentBorderBoxBlockSize;
             },
+            [&](WTF::IsAnyOf<CSS::Keyword::Intrinsic, CSS::Keyword::MinIntrinsic> auto const&) -> std::optional<LayoutUnit> {
+                // The legacy intrinsic and min-intrinsic keywords are the fit-content and min-content block sizes, the block size of the content.
+                return maxContentBorderBoxBlockSize;
+            },
             [&](const auto&) -> std::optional<LayoutUnit> {
                 return sizingKeywordBorderBoxBlockSize(size);
             });
@@ -537,8 +554,8 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const 
 
 bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent& constraints)
 {
-    // min-content and max-content: "for a box's block size, unless otherwise specified, this is equivalent to its automatic size" (css-sizing-3 §3.2), and so is fit-content for a block container, and stretch without a stretch-fit block size (§4.2).
-    return blockSize.isAuto() || blockSize.isIntrinsic() || (isPercentageOfContainingBlock(blockSize) && !constraints.contentBoxBlockSizeForPercentages()) || (blockSize.isStretch() && !constraints.contentBoxBlockSize());
+    // min-content and max-content: "for a box's block size, unless otherwise specified, this is equivalent to its automatic size" (css-sizing-3 §3.2), and so are fit-content for a block container and the legacy intrinsic and min-intrinsic keywords, and stretch without a stretch-fit block size (§4.2).
+    return blockSize.isAuto() || blockSize.isIntrinsic() || blockSize.isIntrinsicKeyword() || blockSize.isMinIntrinsic() || (isPercentageOfContainingBlock(blockSize) && !constraints.contentBoxBlockSizeForPercentages()) || (blockSize.isStretch() && !constraints.contentBoxBlockSize());
 }
 
 // "Sizes the margin box to fill the containing block exactly", in "an axis where percentage sizes can resolve to a definite value" (css-sizing-3 §4.2), which a quirks mode percentage looking past an auto block size does not count as.

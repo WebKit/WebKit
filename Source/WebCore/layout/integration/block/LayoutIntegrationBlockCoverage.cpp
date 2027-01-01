@@ -147,14 +147,17 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         return BlockAvoidanceReason::ContentHasInlineContent;
 
     CheckedRef style = blockContainer->style();
-    // Lengths, percentages, calc(), min-content, max-content, fit-content, stretch, calc-size(), stretch() and fit-content(), but not -webkit-fill-available, for which isStretch() is true too, or the other legacy keywords, also as the basis of a calc-size().
-    auto isSupportedSize = [](const auto& size) {
-        return (size.isSpecified() || size.isIntrinsic() || size.isStretch() || size.isCalcSize()) && !size.isFillAvailable() && !size.isIntrinsicKeyword() && !size.isMinIntrinsic();
+    auto isLegacyIntrinsicKeyword = [](const auto& size) {
+        return size.isIntrinsicKeyword() || size.isMinIntrinsic();
+    };
+    // Lengths, percentages, calc(), min-content, max-content, fit-content, stretch, calc-size(), stretch(), fit-content() and the legacy intrinsic and min-intrinsic keywords, but not -webkit-fill-available, for which isStretch() is true too, and none of the legacy keywords as the basis of a calc-size().
+    auto isSupportedSize = [&](const auto& size) {
+        return (size.isSpecified() || size.isIntrinsic() || size.isStretch() || size.isCalcSize() || isLegacyIntrinsicKeyword(size)) && !size.isFillAvailable() && !(size.isCalcSize() && isLegacyIntrinsicKeyword(size));
     };
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
     };
-    // With a preferred aspect ratio, calc-size(), stretch() and fit-content() min and max sizes, and a calc-size() block size with a percentage basis, stay with render tree layout.
+    // With a preferred aspect ratio, calc-size(), stretch() and fit-content() min and max sizes, the legacy intrinsic and min-intrinsic keywords, and a calc-size() block size with a percentage basis, stay with render tree layout.
     auto hasSupportedAspectRatio = [&] {
         if (!style->aspectRatio().hasRatio())
             return true;
@@ -166,6 +169,8 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
             return size.isCalcSize() || size.isStretchFunction() || size.isFitContentFunction();
         };
         if (isDegenerateRatio(ratio) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(minimumBlockSize) || isFunctionalNotation(maximumBlockSize))
+            return false;
+        if (isLegacyIntrinsicKeyword(style->logicalWidth()) || isLegacyIntrinsicKeyword(style->logicalMinWidth()) || isLegacyIntrinsicKeyword(style->logicalMaxWidth()) || isLegacyIntrinsicKeyword(blockSize) || isLegacyIntrinsicKeyword(minimumBlockSize) || isLegacyIntrinsicKeyword(maximumBlockSize))
             return false;
         if (blockSize.isCalcSize() && blockSize.calcSize().basisHasPercentage())
             return false;
@@ -187,9 +192,12 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
             return false;
         return !dependsOnContainingBlock(minimumBlockSize) && !dependsOnContainingBlock(maximumBlockSize);
     };
-    // The render tree applies min-content, max-content and fit-content min and max block sizes to the percentage basis a stretch block size gives, with the block size laid out so far as the content block size (RenderBlock::availableLogicalHeightForPercentageComputation).
+    // The render tree applies min-content, max-content, fit-content and the legacy intrinsic and min-intrinsic min and max block sizes to the percentage basis a stretch block size gives, with the block size laid out so far as the content block size (RenderBlock::availableLogicalHeightForPercentageComputation).
     auto hasSupportedStretchBlockSize = [&] {
-        return !style->logicalHeight().isStretch() || !(style->logicalMinHeight().isIntrinsic() || style->logicalMaxHeight().isIntrinsic());
+        auto isSizingKeyword = [&](const auto& size) {
+            return size.isIntrinsic() || isLegacyIntrinsicKeyword(size);
+        };
+        return !style->logicalHeight().isStretch() || !(isSizingKeyword(style->logicalMinHeight()) || isSizingKeyword(style->logicalMaxHeight()));
     };
     if ((!isAuto(style->logicalWidth()) && !isSupportedSize(style->logicalWidth()))
         || (!isAuto(style->logicalMinWidth()) && !isSupportedSize(style->logicalMinWidth()))

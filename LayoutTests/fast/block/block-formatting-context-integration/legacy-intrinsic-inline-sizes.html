@@ -1,0 +1,23 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<!-- The legacy intrinsic keyword is the fit-content inline size, and the stretch-fit inline size as the min or max inline size. The legacy min-intrinsic keyword is the min-content inline size. -->
+<style>
+.root { display: flow-root; position: absolute; top: 10px; width: 300px; background: lightgray; }
+.box { background: lightblue; border: 3px solid blue; padding: 0 5px; margin: 0 0 4px; }
+.leaf { height: 4px; background: orange; }
+</style>
+<div class="root" style="left: 10px">
+  <div class="box" style="width: intrinsic"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: intrinsic"><div class="leaf" style="width: 400px"></div></div>
+  <div class="box" style="width: min-intrinsic"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: 100px; min-width: intrinsic"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: 500px; max-width: intrinsic"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: 10px; min-width: min-intrinsic"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: 500px; max-width: min-intrinsic"><div class="leaf" style="width: 120px"></div></div>
+  <div class="box" style="width: intrinsic; margin: 0 auto 4px"><div class="leaf" style="width: 100px"></div></div>
+  <div class="box" style="width: intrinsic; min-width: 130px"><div class="leaf" style="width: 120px"></div></div>
+  <div style="width: intrinsic; padding-right: 10px; background: green"><div class="box" style="width: min-intrinsic"><div class="leaf" style="width: 90px"></div></div></div>
+</div>
+<div class="root" style="left: 450px; direction: rtl">
+  <div class="box" style="width: intrinsic"><div class="leaf" style="width: 100px"></div></div>
+  <div class="box" style="width: 100px; min-width: intrinsic; margin-left: 40px"><div class="leaf" style="width: 100px"></div></div>
+</div>

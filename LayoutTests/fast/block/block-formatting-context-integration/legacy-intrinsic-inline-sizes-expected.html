@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<style>
+div { position: absolute; }
+.root { top: 10px; width: 300px; background: lightgray; }
+.box { background: lightblue; border: 3px solid blue; height: 4px; }
+.leaf { height: 4px; background: orange; }
+</style>
+<!-- Absolutely positioned boxes replace the boxes sized by the legacy keywords: fit-content for intrinsic, stretch-fit for an intrinsic min or max inline size, and min-content for min-intrinsic. -->
+<div class="root" style="left: 10px; height: 140px"></div>
+<div class="box" style="left: 10px; top: 10px; width: 130px"></div><div class="leaf" style="left: 18px; top: 13px; width: 120px"></div>
+<div class="box" style="left: 10px; top: 24px; width: 410px"></div><div class="leaf" style="left: 18px; top: 27px; width: 400px"></div>
+<div class="box" style="left: 10px; top: 38px; width: 130px"></div><div class="leaf" style="left: 18px; top: 41px; width: 120px"></div>
+<div class="box" style="left: 10px; top: 52px; width: 294px"></div><div class="leaf" style="left: 18px; top: 55px; width: 120px"></div>
+<div class="box" style="left: 10px; top: 66px; width: 294px"></div><div class="leaf" style="left: 18px; top: 69px; width: 120px"></div>
+<div class="box" style="left: 10px; top: 80px; width: 130px"></div><div class="leaf" style="left: 18px; top: 83px; width: 120px"></div>
+<div class="box" style="left: 10px; top: 94px; width: 130px"></div><div class="leaf" style="left: 18px; top: 97px; width: 120px"></div>
+<div class="box" style="left: 102px; top: 108px; width: 110px"></div><div class="leaf" style="left: 110px; top: 111px; width: 100px"></div>
+<div class="box" style="left: 10px; top: 122px; width: 140px"></div><div class="leaf" style="left: 18px; top: 125px; width: 120px"></div>
+<div style="left: 10px; top: 136px; width: 116px; height: 10px; background: green"></div>
+<div class="box" style="left: 10px; top: 136px; width: 100px"></div><div class="leaf" style="left: 18px; top: 139px; width: 90px"></div>
+<div class="root" style="left: 450px; height: 28px"></div>
+<div class="box" style="left: 634px; top: 10px; width: 110px"></div><div class="leaf" style="left: 642px; top: 13px; width: 100px"></div>
+<div class="box" style="left: 490px; top: 24px; width: 254px"></div><div class="leaf" style="left: 642px; top: 27px; width: 100px"></div>
