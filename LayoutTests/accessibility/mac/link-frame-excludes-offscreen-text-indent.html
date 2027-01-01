@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+#link { display: block; width: 100px; height: 20px; margin-left: 50px; text-indent: -9999px; background: black; }
+</style>
+</head>
+<body>
+<a id="link" href="#">Classic</a>
+
+<script>
+var output = "This test ensures an element's frame does not include text moved outside the document with a negative text-indent.\n\n";
+
+if (window.accessibilityController) {
+    var link = accessibilityController.accessibleElementById("link");
+    output += expect("link.width", "100");
+    output += expect("link.height", "20");
+    debug(output);
+}
+</script>
+</body>
+</html>
