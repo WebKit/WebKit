@@ -268,7 +268,7 @@ protected:
 
     void willBeDestroyed() override;
 
-    LayoutPoint adjustedPositionRelativeToOffsetParent(const LayoutPoint&) const;
+    LayoutPoint adjustedPositionRelativeToOffsetParent(const LayoutRect& borderBoxRect) const;
 
     bool hasVisibleBoxDecorationStyle() const;
 

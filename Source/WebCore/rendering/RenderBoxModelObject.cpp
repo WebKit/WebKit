@@ -465,15 +465,16 @@ LayoutSize RenderBoxModelObject::relativePositionOffset() const
     return offset;
 }
 
-LayoutPoint RenderBoxModelObject::adjustedPositionRelativeToOffsetParent(const LayoutPoint& startPoint) const
+LayoutPoint RenderBoxModelObject::adjustedPositionRelativeToOffsetParent(const LayoutRect& borderBoxRect) const
 {
     // If the element is the HTML body element or doesn't have a parent
     // return 0 and stop this algorithm.
     if (isBody() || !parent())
         return LayoutPoint();
 
-    LayoutPoint referencePoint = startPoint;
-    
+    LayoutPoint referencePoint = borderBoxRect.location();
+    auto borderBoxSize = borderBoxRect.size();
+
     // If the offsetParent of the element is null, or is the HTML body element,
     // return the distance between the canvas origin and the left border edge 
     // of the element and stop this algorithm.
@@ -498,8 +499,28 @@ LayoutPoint RenderBoxModelObject::adjustedPositionRelativeToOffsetParent(const L
                 // FIXME: What are we supposed to do inside SVG content?
                 
                 if (CheckedPtr renderMultiColumnFlow = dynamicDowncast<RenderMultiColumnFlow>(*ancestor)) {
-                    // Translate from the flow into the column the point falls in.
-                    if (CheckedPtr fragment = renderMultiColumnFlow->physicalTranslationFromFlowToFragment(referencePoint))
+                    // Translate from the flow into the column the box starts in. In flipped-blocks modes the top-left
+                    // corner is the block-end edge, so translate the block-start edge and measure back by the part
+                    // of the box that fits in that column.
+                    if (renderMultiColumnFlow->writingMode().isBlockFlipped()) {
+                        bool isHorizontal = renderMultiColumnFlow->isHorizontalWritingMode();
+                        auto blockSize = isHorizontal ? borderBoxSize.height() : borderBoxSize.width();
+                        auto blockStartPoint = referencePoint;
+                        if (isHorizontal)
+                            blockStartPoint.setY(blockStartPoint.y() + blockSize);
+                        else
+                            blockStartPoint.setX(blockStartPoint.x() + blockSize);
+                        auto logicalBlockStartPoint = renderMultiColumnFlow->physicalToBlockStartRelative(blockStartPoint);
+                        auto remainingColumnSize = renderMultiColumnFlow->pageRemainingLogicalHeightForOffset(isHorizontal ? logicalBlockStartPoint.y() : logicalBlockStartPoint.x(), RenderBlockFlow::ExcludePageBoundary);
+                        auto firstFragmentBlockSize = remainingColumnSize > 0 ? std::min(blockSize, remainingColumnSize) : blockSize;
+                        if (CheckedPtr fragment = renderMultiColumnFlow->physicalTranslationFromFlowToFragment(blockStartPoint)) {
+                            referencePoint = blockStartPoint + toLayoutSize(fragment->topLeftLocation());
+                            if (isHorizontal)
+                                referencePoint.setY(referencePoint.y() - firstFragmentBlockSize);
+                            else
+                                referencePoint.setX(referencePoint.x() - firstFragmentBlockSize);
+                        }
+                    } else if (CheckedPtr fragment = renderMultiColumnFlow->physicalTranslationFromFlowToFragment(referencePoint))
                         referencePoint.moveBy(fragment->topLeftLocation());
                 } else if (!isOutOfFlowPositioned()) {
                     if (CheckedPtr renderBox = dynamicDowncast<RenderBox>(*ancestor))
@@ -729,12 +750,12 @@ LayoutSize RenderBoxModelObject::offsetForInFlowPosition() const
 
 LayoutUnit RenderBoxModelObject::offsetLeft() const
 {
-    return adjustedPositionRelativeToOffsetParent(firstFragmentBorderBoxRect().location()).x();
+    return adjustedPositionRelativeToOffsetParent(firstFragmentBorderBoxRect()).x();
 }
 
 LayoutUnit RenderBoxModelObject::offsetTop() const
 {
-    return adjustedPositionRelativeToOffsetParent(firstFragmentBorderBoxRect().location()).y();
+    return adjustedPositionRelativeToOffsetParent(firstFragmentBorderBoxRect()).y();
 }
 
 LayoutSize RenderBoxModelObject::calculateImageIntrinsicDimensions(const Style::Image& image, const ImageSizingContext& sizing, ScaleByUsedZoom scaleByUsedZoom) const
