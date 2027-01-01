@@ -322,7 +322,8 @@ void WebExtensionSQLiteStore::createSavepoint(CompletionHandler<void(Markable<WT
 
     m_queue->dispatch([protectedThis = Ref { *this }, savepointIdentifier, completionHandler = WTF::move(completionHandler)] mutable {
         String errorMessage;
-        if (!protectedThis->openDatabaseIfNecessary(errorMessage, false)) {
+        // A savepoint precedes a write, which can be the first use of the database.
+        if (!protectedThis->openDatabaseIfNecessary(errorMessage, true)) {
             WorkQueue::mainSingleton().dispatch([errorMessage, completionHandler = WTF::move(completionHandler)] mutable {
                 completionHandler({ }, errorMessage);
             });
