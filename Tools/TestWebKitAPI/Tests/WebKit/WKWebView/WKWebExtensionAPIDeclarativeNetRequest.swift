@@ -1437,6 +1437,51 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
     }
 
     @Test
+    func updateDynamicRulesSucceedsAfterPermissionIsGrantedWhileLoaded() async throws {
+        let backgroundScript = """
+            browser.test.onMessage.addListener(async () => {
+              await browser.test.assertResolves(browser.declarativeNetRequest.updateDynamicRules({ addRules: [{ id: 1, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'tracker.example.com' } }] }))
+
+              const dynamicRules = await browser.declarativeNetRequest.getDynamicRules()
+              browser.test.assertEq(dynamicRules.length, 1)
+
+              browser.test.notifyPass()
+            })
+
+            browser.test.sendMessage('Grant Permission')
+            """
+
+        let declarativeNetRequestManifest: [String: Any] = [
+            "manifest_version": 3,
+            "optional_permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+        ]
+
+        let manager = parseWebExtension(
+            manifest: declarativeNetRequestManifest,
+            resources: ["background.js": backgroundScript],
+            configuration: ._temporary()
+        )
+        let context = try #require(manager.context)
+
+        // Give the extension a unique identifier so it opts into saving data in the temporary configuration.
+        context.uniqueIdentifier = "org.webkit.test.extension (9C2D41AF)"
+
+        manager.load()
+        try await manager.waitForTestMessage("Grant Permission")
+
+        // Without the permission at load, nothing has created the rules database yet.
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+        manager.sendTestMessage("Permission Granted")
+
+        try await manager.run()
+    }
+
+    @Test
     func removeDuplicatedDynamicRuleIDs() async throws {
         let backgroundScript = """
             await browser.declarativeNetRequest.updateDynamicRules({ addRules: [{ id: 1, priority: 1, action: {type: 'block'}, condition: { urlFilter: 'foo' } }] })
