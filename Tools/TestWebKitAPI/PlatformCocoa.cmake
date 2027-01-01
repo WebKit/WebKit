@@ -205,6 +205,7 @@ list(APPEND TestWebCore_SOURCES
     Tests/WebCore/cocoa/AudioStreamDescriptionCocoa.mm
     Tests/WebCore/cocoa/AudioVideoRendererAVFObjCTests.mm
     Tests/WebCore/cocoa/BifurcatedGraphicsContextTestsCG.cpp
+    Tests/WebCore/cocoa/COLRGlyphPaintingTests.cpp
     Tests/WebCore/cocoa/CaptionPreferencesTests.mm
     Tests/WebCore/cocoa/CertificateInfoCocoa.mm
     Tests/WebCore/cocoa/CoreMediaUtilities.mm

@@ -476,9 +476,9 @@ CGColorSpaceRef DrawGlyphsRecorder::colorSpace() const
     return m_owner.colorSpace().platformColorSpace();
 }
 
-static ColorSpace colorSpaceForOTSVGImageBuffer(const ColorSpace& ownerColorSpace)
+static ColorSpace colorSpaceForGlyphImageBuffer(const ColorSpace& ownerColorSpace)
 {
-    // The OT-SVG image buffer has 8-bit components, and CoreGraphics cannot create an 8-bit bitmap context
+    // The glyph image buffer has 8-bit components, and CoreGraphics cannot create an 8-bit bitmap context
     // in an extended-range color space, so use the corresponding standard-range color space.
     if (!ownerColorSpace.usesExtendedRange())
         return ownerColorSpace;
@@ -491,14 +491,14 @@ static ColorSpace colorSpaceForOTSVGImageBuffer(const ColorSpace& ownerColorSpac
     return ColorSpace::SRGB();
 }
 
-void DrawGlyphsRecorder::drawOTSVGRun(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
+void DrawGlyphsRecorder::drawImageBufferRun(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
 {
     FloatPoint penPosition = startPoint;
 
 #if USE(CORE_TEXT)
     auto glyphBounds = font.boundsForGlyphs(glyphs);
 #endif
-    auto colorSpace = colorSpaceForOTSVGImageBuffer(m_owner.colorSpace());
+    auto colorSpace = colorSpaceForGlyphImageBuffer(m_owner.colorSpace());
 
     for (size_t i = 0; i < glyphs.size(); ++i) {
 #if USE(CORE_TEXT)
@@ -507,8 +507,18 @@ void DrawGlyphsRecorder::drawOTSVGRun(const Font& font, std::span<const GlyphBuf
         auto bounds = font.boundsForGlyph(glyphs[i]);
 #endif
 
-        // Create a local ImageBuffer because decoding the SVG fonts has to happen in WebProcess.
         if (auto imageBuffer = m_owner.createAlignedImageBuffer(bounds, colorSpace, RenderingMethod::Local)) {
+            // CPAL 0xFFFF reads the context fill color. macOS Sequoia paints every COLRv1
+            // glyph in that color, including static palette paints, and the buffer's default
+            // fill is black. A single opaque palette color is installed as the fill instead.
+            if (font.hasCOLRv1Table()) {
+                if (font.imageBufferGlyphNeedsContextFillColor(glyphs[i]))
+                    imageBuffer->context().setFillColor(m_owner.fillColor());
+                else if (auto fallbackColor = font.colrStaticFallbackFillColor(glyphs[i]))
+                    imageBuffer->context().setFillColor(*fallbackColor);
+                else
+                    imageBuffer->context().leaveFillBrushUnapplied();
+            }
             imageBuffer->context().drawGlyphs(font, glyphs.subspan(i, 1), advances.subspan(i, 1), FloatPoint(), smoothingMode);
 
             FloatRect destinationRect = enclosingIntRect(bounds);
@@ -520,43 +530,43 @@ void DrawGlyphsRecorder::drawOTSVGRun(const Font& font, std::span<const GlyphBuf
     }
 }
 
-void DrawGlyphsRecorder::drawNonOTSVGRun(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
+void DrawGlyphsRecorder::drawRecordedRun(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
 {
     prepareInternalContext(font, smoothingMode);
     m_internalContext->drawGlyphs(font, glyphs, advances, startPoint, smoothingMode);
     concludeInternalContext();
 }
 
-void DrawGlyphsRecorder::drawBySplittingIntoOTSVGAndNonOTSVGRuns(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
+void DrawGlyphsRecorder::drawBySplittingIntoImageBufferAndRecordedRuns(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
 {
-    auto otsvgGlyphs = font.findOTSVGGlyphs(glyphs);
-    if (!otsvgGlyphs) {
-        drawNonOTSVGRun(font, glyphs, advances, startPoint, smoothingMode);
+    auto imageBufferGlyphs = font.findGlyphsRequiringImageBuffer(glyphs);
+    if (!imageBufferGlyphs) {
+        drawRecordedRun(font, glyphs, advances, startPoint, smoothingMode);
         return;
     }
 
-    RELEASE_ASSERT(otsvgGlyphs->size() >= glyphs.size());
+    RELEASE_ASSERT(imageBufferGlyphs->size() >= glyphs.size());
 
-    // We can't just partition the glyphs into OT-SVG glyphs and non-OT-SVG glyphs because glyphs are allowed to draw outside of their layout boxes.
+    // We can't just partition the glyphs into ImageBuffer glyphs and recorded glyphs because glyphs are allowed to draw outside of their layout boxes.
     // This means that glyphs can overlap, which means we have to get the z-order correct. We can't have an earlier run be drawn on top of a later run.
     FloatPoint runOrigin = startPoint;
     FloatPoint penPosition = startPoint;
     size_t glyphCountInRun = 0;
-    bool isOTSVGRun = false;
+    bool isImageBufferRun = false;
     size_t i;
-    auto draw = [&] () {
+    auto draw = [&] {
         if (!glyphCountInRun)
             return;
-        if (isOTSVGRun)
-            drawOTSVGRun(font, glyphs.subspan(i - glyphCountInRun, glyphCountInRun), advances.subspan(i - glyphCountInRun, glyphCountInRun), runOrigin, smoothingMode);
+        if (isImageBufferRun)
+            drawImageBufferRun(font, glyphs.subspan(i - glyphCountInRun, glyphCountInRun), advances.subspan(i - glyphCountInRun, glyphCountInRun), runOrigin, smoothingMode);
         else
-            drawNonOTSVGRun(font, glyphs.subspan(i - glyphCountInRun, glyphCountInRun), advances.subspan(i - glyphCountInRun, glyphCountInRun), runOrigin, smoothingMode);
+            drawRecordedRun(font, glyphs.subspan(i - glyphCountInRun, glyphCountInRun), advances.subspan(i - glyphCountInRun, glyphCountInRun), runOrigin, smoothingMode);
     };
     for (i = 0; i < glyphs.size(); ++i) {
-        bool isOTSVGGlyph = otsvgGlyphs->quickGet(i);
-        if (isOTSVGGlyph != isOTSVGRun) {
+        bool requiresImageBuffer = imageBufferGlyphs->quickGet(i);
+        if (requiresImageBuffer != isImageBufferRun) {
             draw();
-            isOTSVGRun = isOTSVGGlyph;
+            isImageBufferRun = requiresImageBuffer;
             glyphCountInRun = 0;
             runOrigin = penPosition;
         }
@@ -568,7 +578,7 @@ void DrawGlyphsRecorder::drawBySplittingIntoOTSVGAndNonOTSVGRuns(const Font& fon
 
 void DrawGlyphsRecorder::drawGlyphs(const Font& font, std::span<const GlyphBufferGlyph> glyphs, std::span<const GlyphBufferAdvance> advances, const FloatPoint& startPoint, FontSmoothingMode smoothingMode)
 {
-    drawBySplittingIntoOTSVGAndNonOTSVGRuns(font, glyphs, advances, startPoint, smoothingMode);
+    drawBySplittingIntoImageBufferAndRecordedRuns(font, glyphs, advances, startPoint, smoothingMode);
 }
 
 void DrawGlyphsRecorder::drawNativeText(CTFontRef font, CGFloat fontSize, CTLineRef line, CGRect lineRect)
