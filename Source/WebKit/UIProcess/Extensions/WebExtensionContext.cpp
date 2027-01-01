@@ -1793,8 +1793,8 @@ void WebExtensionContext::addDeclarativeNetRequestRules(WebUserContentController
         if (!ruleList)
             return;
 
-        // The extension could have been unloaded before this was called.
-        if (!isLoaded())
+        // The extension could have been unloaded, or lost the permission, before this was called.
+        if (!isLoaded() || !hasDeclarativeNetRequestPermission())
             return;
 
         controllerProxy->addContentRuleList(*ruleList, m_baseURL);
@@ -1807,8 +1807,8 @@ void WebExtensionContext::addDeclarativeNetRequestRulesToPrivateUserContentContr
         if (!ruleList)
             return;
 
-        // The extension could have been unloaded before this was called.
-        if (!isLoaded())
+        // The extension could have been unloaded, or lost the permission, before this was called.
+        if (!isLoaded() || !hasDeclarativeNetRequestPermission())
             return;
 
         for (Ref controller : extensionController()->allPrivateUserContentControllers())

@@ -6375,8 +6375,8 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
             }
         }
 
-        const waitUntilBlocked = async (path) => {
-            for (let i = 0; i < 100; ++i) {
+        const waitUntilBlocked = async (path, attempts = 100) => {
+            for (let i = 0; i < attempts; ++i) {
                 if (await isBlocked(path))
                     return true
 
@@ -6650,6 +6650,310 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
     }
     #endif
+
+    private func waitUntilAllowedScript(address: URL) -> String {
+        scopedRulesChecksScript(address: address)
+            + """
+            const waitUntilAllowed = async (path, attempts = 100) => {
+                for (let i = 0; i < attempts; ++i) {
+                    if (!await isBlocked(path))
+                        return true
+
+                    await new Promise(resolve => setTimeout(resolve, 50))
+                }
+
+                return false
+            }
+
+            """
+    }
+
+    @Test
+    func staticRulesApplyWhenPermissionIsGrantedWhileLoaded() async throws {
+        var server = try makeScopedRulesServer()
+
+        try await server.run { configuration in
+            let address = configuration.localhostAddress
+
+            let backgroundScript =
+                scopedRulesChecksScript(address: address)
+                    + """
+                    browser.test.onMessage.addListener(async () => {
+                        browser.test.assertTrue(await waitUntilBlocked('/blocked-by-self'), 'The static rules should apply')
+                        browser.test.assertFalse(await isBlocked('/allowed'), 'Unmatched requests should not be blocked')
+                        browser.test.notifyPass()
+                    })
+
+                    browser.test.assertFalse(await isBlocked('/blocked-by-self'), 'Rules should not apply without the permission')
+                    browser.test.sendMessage('Grant Permission')
+                    """
+
+            let manager = try loadWebExtension(
+                manifest: scopedRulesManifest(overriding: ["permissions": [String](), "optional_permissions": ["declarativeNetRequest"]]),
+                resources: ["background.js": backgroundScript, "rules.json": blockRules(forURLFilter: "blocked-by-self")]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: address)
+
+            try await manager.waitForTestMessage("Grant Permission")
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+            manager.sendTestMessage("Permission Granted")
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func dynamicRulesApplyWhenPermissionIsGrantedWhileLoaded() async throws {
+        var server = try makeScopedRulesServer()
+
+        try await server.run { configuration in
+            let address = configuration.localhostAddress
+
+            let backgroundScript =
+                scopedRulesChecksScript(address: address)
+                    + """
+                    browser.test.onMessage.addListener(async (message) => {
+                        if (message === 'Add Rule') {
+                            await browser.declarativeNetRequest.updateDynamicRules({ addRules: [{ id: 1, priority: 1, action: { type: 'block' }, condition: { urlFilter: 'blocked-by-self' } }] })
+                            browser.test.sendMessage('Rule Added')
+                            return
+                        }
+
+                        if (message === 'Check Without Permission') {
+                            browser.test.assertFalse(await waitUntilBlocked('/blocked-by-self', 20), 'The stored rule should not apply without the permission')
+                            browser.test.sendMessage('Grant Permission')
+                            return
+                        }
+
+                        browser.test.assertTrue(await waitUntilBlocked('/blocked-by-self'), 'The stored dynamic rule should apply')
+
+                        const dynamicRules = await browser.declarativeNetRequest.getDynamicRules()
+                        browser.test.assertEq(dynamicRules.length, 1)
+
+                        browser.test.notifyPass()
+                    })
+
+                    browser.test.sendMessage('Background Ready')
+                    """
+
+            let manager = parseWebExtension(
+                manifest: scopedRulesManifest(overriding: ["permissions": [String](), "optional_permissions": ["declarativeNetRequest"]]),
+                resources: ["background.js": backgroundScript, "rules.json": blockRules(forURLFilter: "blocked-by-other")],
+                configuration: ._temporary()
+            )
+            let context = try #require(manager.context)
+
+            // Give the extension a unique identifier so it opts into saving data in the temporary configuration.
+            context.uniqueIdentifier = "org.webkit.test.extension (4B7E19C3)"
+            context.setPermissionStatus(.grantedExplicitly, for: address)
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+            manager.load()
+            try await manager.waitForTestMessage("Background Ready")
+
+            manager.sendTestMessage("Add Rule")
+            try await manager.waitForTestMessage("Rule Added")
+
+            manager.unload()
+            context.setPermissionStatus(.unknown, for: WKWebExtension.Permission.declarativeNetRequest)
+
+            manager.load()
+            try await manager.waitForTestMessage("Background Ready")
+
+            manager.sendTestMessage("Check Without Permission")
+            try await manager.waitForTestMessage("Grant Permission")
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+            manager.sendTestMessage("Check Rule")
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func rulesStopApplyingWhenPermissionIsRevokedWhileLoaded() async throws {
+        var server = try makeScopedRulesServer()
+
+        try await server.run { configuration in
+            let address = configuration.localhostAddress
+
+            let backgroundScript =
+                waitUntilAllowedScript(address: address)
+                    + """
+                    browser.test.onMessage.addListener(async () => {
+                        browser.test.assertTrue(await waitUntilAllowed('/blocked-by-self'), 'The rules should stop applying')
+                        browser.test.notifyPass()
+                    })
+
+                    browser.test.assertTrue(await waitUntilBlocked('/blocked-by-self'), 'The rules should apply')
+                    browser.test.sendMessage('Revoke Permission')
+                    """
+
+            let manager = try loadWebExtension(
+                manifest: scopedRulesManifest(),
+                resources: ["background.js": backgroundScript, "rules.json": blockRules(forURLFilter: "blocked-by-self")]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: address)
+
+            try await manager.waitForTestMessage("Revoke Permission")
+
+            context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+            manager.sendTestMessage("Permission Revoked")
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func rulesKeepApplyingWhileAnotherPermissionStillAllowsThem() async throws {
+        var server = try makeScopedRulesServer()
+
+        try await server.run { configuration in
+            let address = configuration.localhostAddress
+
+            let backgroundScript =
+                waitUntilAllowedScript(address: address)
+                    + """
+                    browser.test.onMessage.addListener(async () => {
+                        browser.test.assertFalse(await waitUntilAllowed('/blocked-by-self', 20), 'The rules should keep applying')
+                        browser.test.notifyPass()
+                    })
+
+                    browser.test.assertTrue(await waitUntilBlocked('/blocked-by-self'), 'The rules should apply')
+                    browser.test.sendMessage('Revoke Permission')
+                    """
+
+            let bothPermissions = ["declarativeNetRequest", "declarativeNetRequestWithHostAccess"]
+            let manager = try loadWebExtension(
+                manifest: scopedRulesManifest(overriding: ["permissions": bothPermissions]),
+                resources: ["background.js": backgroundScript, "rules.json": blockRules(forURLFilter: "blocked-by-self")]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: address)
+
+            try await manager.waitForTestMessage("Revoke Permission")
+
+            context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+            manager.sendTestMessage("Permission Revoked")
+
+            try await manager.run()
+        }
+    }
+
+    @Test
+    func rulesDoNotApplyWhenPermissionIsRevokedWhileTheyLoad() async throws {
+        var server = try makeScopedRulesServer()
+
+        try await server.run { configuration in
+            let address = configuration.localhostAddress
+
+            let backgroundScript =
+                scopedRulesChecksScript(address: address)
+                    + """
+                    browser.test.onMessage.addListener(async () => {
+                        browser.test.assertFalse(await waitUntilBlocked('/blocked-by-self', 20), 'The rules should not apply')
+                        browser.test.notifyPass()
+                    })
+
+                    browser.test.sendMessage('Grant Permission')
+                    """
+
+            let manager = try loadWebExtension(
+                manifest: scopedRulesManifest(overriding: ["permissions": [String](), "optional_permissions": ["declarativeNetRequest"]]),
+                resources: ["background.js": backgroundScript, "rules.json": blockRules(forURLFilter: "blocked-by-self")]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: address)
+
+            try await manager.waitForTestMessage("Grant Permission")
+
+            context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+            context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+            manager.sendTestMessage("Permission Revoked")
+
+            try await manager.run()
+        }
+    }
+
+    // A test tab shares its user content controller with the other tabs, so make a web view with its own.
+    private func makeWebView(for manager: TestWebExtensionManager, websiteDataStore: WKWebsiteDataStore) -> WKWebView {
+        let webViewConfiguration = WKWebViewConfiguration()
+        webViewConfiguration.webExtensionController = manager.controller
+        webViewConfiguration.websiteDataStore = websiteDataStore
+
+        return WKWebView(frame: .zero, configuration: webViewConfiguration)
+    }
+
+    private func becomesBlocked(_ webView: WKWebView, path: String) async throws -> Bool {
+        // Rule lists are added to a web view asynchronously, so keep trying for a while.
+        let script = """
+            for (let i = 0; i < 20; ++i) {
+                try { await fetch(path, { cache: 'no-store' }) } catch { return true }
+                await new Promise(resolve => setTimeout(resolve, 50))
+            }
+            return false
+            """
+
+        let result = try await webView.callAsyncJavaScript(script, arguments: ["path": path], contentWorld: .page)
+        return try #require(result as? Bool)
+    }
+
+    private func runRevokedRulesCheck(usingPrivateBrowsing: Bool) async throws {
+        var server = try makeScopedRulesServer()
+
+        try await server.run { configuration in
+            let address = configuration.localhostAddress
+
+            let backgroundScript =
+                scopedRulesChecksScript(address: address)
+                    + """
+                    browser.test.assertTrue(await waitUntilBlocked('/blocked-by-self'), 'The rules should apply')
+                    browser.test.sendMessage('Revoke Permission')
+                    """
+
+            let manager = try loadWebExtension(
+                manifest: scopedRulesManifest(),
+                resources: ["background.js": backgroundScript, "rules.json": blockRules(forURLFilter: "blocked-by-self")]
+            )
+            let context = try #require(manager.context)
+
+            context.setPermissionStatus(.grantedExplicitly, for: address)
+
+            try await manager.waitForTestMessage("Revoke Permission")
+
+            context.setPermissionStatus(.deniedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+            let websiteDataStore: WKWebsiteDataStore =
+                usingPrivateBrowsing ? .nonPersistent() : manager.controller.configuration.defaultWebsiteDataStore
+            let webView = makeWebView(for: manager, websiteDataStore: websiteDataStore)
+            try await webView.loadAndWait(URLRequest(url: address.appending(path: "allowed")))
+
+            // Granting private access adds the rules to the private web views that are already open.
+            if usingPrivateBrowsing {
+                context.hasAccessToPrivateData = true
+            }
+
+            let wasBlocked = try await becomesBlocked(webView, path: "/blocked-by-self")
+            #expect(!wasBlocked, "A web view should not get the rules after the permission is revoked")
+        }
+    }
+
+    @Test
+    func revokedRulesAreNotAddedToNewWebViews() async throws {
+        try await runRevokedRulesCheck(usingPrivateBrowsing: false)
+    }
+
+    @Test
+    func revokedRulesAreNotAddedWhenPrivateAccessIsGranted() async throws {
+        try await runRevokedRulesCheck(usingPrivateBrowsing: true)
+    }
 
     @Test
     func dynamicRulesPreserveUTF8Characters() async throws {
