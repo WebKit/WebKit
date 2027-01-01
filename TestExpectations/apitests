@@ -417,7 +417,6 @@ webkit.org/b/293286 TestWebKitAPI.WKNavigation.PreferredHTTPSPolicyAutomaticHTTP
 webkit.org/b/330828 [ ios release ] TestWebKitAPI.WKWebExtensionAPICookiesTests/getAllAfterNetworkProcessTermination() [ Pass Timeout ]
 webkit.org/b/318265 [ ios debug ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/blockedLoadTest() [ Pass Timeout ]
 webkit.org/b/318265 [ ios debug ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/highPriorityStaticRedirectFavoredOverLowPrioritySessionRedirect() [ Timeout ]
-webkit.org/b/338086 [ mac debug ] TestWebKitAPI.WKWebExtensionAPIDeclarativeNetRequestTests/rulesMatchTheURLFragment() [ Pass Fail ]
 rdar://137268889 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/createPanel() [ Skip ]
 rdar://137268889 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/inspectedWindowEval() [ Skip ]
 rdar://137268889 [ mac ] TestWebKitAPI.WKWebExtensionAPIDevToolsTests/inspectedWindowReloadIgnoringCache() [ Skip ]
