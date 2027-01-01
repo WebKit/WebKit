@@ -148,12 +148,13 @@ void BlockFormattingContext::handleBlockContainerEnd(const RenderBlockFlow& box,
     m_marginCollapse.endBlockContainer(boxState, parent.boxState);
     // Nothing in its content separated its block-start margin from its block-end margin. Unless its own block size, block-end border or padding
     // does, the margins collapse through it.
-    if (!boxState.borderBoxBlockStart && !BlockMarginCollapse::marginsCollapseThrough(boxState, parent.constraintsForContent, root().writingMode()))
+    auto marginsSeparatedAtBlockEnd = !boxState.borderBoxBlockStart && !BlockMarginCollapse::marginsCollapseThrough(boxState, parent.constraintsForContent, root().writingMode()) ? MarginsSeparatedAtBlockEnd::Yes : MarginsSeparatedAtBlockEnd::No;
+    if (marginsSeparatedAtBlockEnd == MarginsSeparatedAtBlockEnd::Yes)
         resolveBorderBoxBlockStarts(boxState, constraintsForContent);
-    placeInContainingBlock(WTF::move(boxState), constraintsForContent, result);
+    placeInContainingBlock(WTF::move(boxState), constraintsForContent, marginsSeparatedAtBlockEnd, result);
 }
 
-void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const ConstraintsForBlockContent& constraintsForContent, BlockLayoutResult& result)
+void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const ConstraintsForBlockContent& constraintsForContent, MarginsSeparatedAtBlockEnd marginsSeparatedAtBlockEnd, BlockLayoutResult& result)
 {
     CheckedRef box = boxState.box;
     Borrow containingBlockChain = m_containingBlockChain;
@@ -190,7 +191,8 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
     CheckedRef style = box->style();
     auto writingMode = root().writingMode();
     // "For the purpose of margin collapsing, if the block axis is the ratio-dependent axis, it is not considered to have a computed block-size of auto." (css-sizing-4 §4.2.1)
-    auto blockEndMarginCollapsesWithChildren = !geometry.borderAndPaddingAfter() && BlockFormattingUtils::blockSizeBehavesAsAuto(style->logicalHeight(writingMode), parent.constraintsForContent)
+    // Without children, or with children whose margins all collapsed into its block-start margin, the block-end margin has none to collapse with and keeps its own quirk.
+    auto blockEndMarginCollapsesWithChildren = box->firstChild() && marginsSeparatedAtBlockEnd == MarginsSeparatedAtBlockEnd::No && !geometry.borderAndPaddingAfter() && BlockFormattingUtils::blockSizeBehavesAsAuto(style->logicalHeight(writingMode), parent.constraintsForContent)
         && !BlockFormattingUtils::isBlockAxisRatioDependent(box, parent.constraintsForContent, writingMode);
     // "the bottom edge of the bottom (possibly collapsed) margin of its last in-flow child, if the child's bottom margin does not collapse
     // with the element's bottom margin", "the bottom border edge of the last in-flow child whose top margin doesn't collapse with the
@@ -198,9 +200,11 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
     auto leavesOutBlockEndMargin = blockEndMarginCollapsesWithChildren || m_marginCollapse.leavesOutLastChildBlockEndMargin(box);
     auto contentBoxBlockEnd = leavesOutBlockEndMargin ? m_marginCollapse.adjoiningMarginsStart() : m_marginCollapse.collapsedMarginEnd();
     auto maxContentBlockSize = std::max(0_lu, contentBoxBlockEnd - boxState.contentBoxBlockStart(constraintsForContent));
-    computeBlockSize(box, maxContentBlockSize, parent.constraintsForContent, geometry);
+    // With size containment, "The intrinsic sizes of the size containment box are determined as if the element had no content" (css-contain-2 §3.1), so it is sized from its explicit intrinsic inner block size (css-sizing-4 §5.2), while its content still gives its scrollable overflow.
+    auto contentBlockSizeForSizing = box->shouldApplySizeContainment() ? box->explicitIntrinsicInnerLogicalHeight().value_or(0_lu) : maxContentBlockSize;
+    computeBlockSize(box, contentBlockSizeForSizing, parent.constraintsForContent, geometry);
     // "The bottom margin of an in-flow block box with a 'height' of 'auto' and a 'min-height' of zero collapses with its last in-flow block-level child's bottom margin" (CSS 2.2 §8.3.1). Any min-height or max-height that changes the block size separates them as well.
-    auto minimumOrMaximumBlockSizeSeparatesMargins = geometry.borderBoxHeight() != BlockFormattingUtils::borderBoxBlockSize(box, geometry, maxContentBlockSize, parent.constraintsForContent, writingMode, BlockFormattingUtils::ApplyMinimumAndMaximumBlockSizes::No);
+    auto minimumOrMaximumBlockSizeSeparatesMargins = geometry.borderBoxHeight() != BlockFormattingUtils::borderBoxBlockSize(box, geometry, contentBlockSizeForSizing, parent.constraintsForContent, writingMode, BlockFormattingUtils::ApplyMinimumAndMaximumBlockSizes::No);
     // Quirks mode: unlike min-height, filling the parent does not separate them. The body fills it within its min and max block sizes.
     if (box->stretchesToViewport()) {
         auto filledContentBoxBlockSize = BlockQuirks::bodyFillingContentBoxBlockSize(geometry, collapsedBlockStartMargins, blockEndMarginCollapsesWithChildren ? m_marginCollapse.adjoiningMargins() : AdjoiningMargins { }, parent.constraintsForContent);

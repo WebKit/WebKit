@@ -1,0 +1,18 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; }
+.contained { contain: size; background: lightblue; }
+.child { width: 50px; height: 10px; background: blue; }
+.bar { width: 100px; height: 10px; background: blue; }
+</style>
+<div class="root">
+  <div class="contained" style="contain-intrinsic-block-size: 40px"><div class="child"></div></div>
+  <div class="contained" style="margin-bottom: 10px"><div class="child"></div></div>
+  <div class="bar"></div>
+  <div class="contained" style="contain-intrinsic-block-size: 20px; margin: 10px 0"></div>
+  <div class="bar"></div>
+  <div class="contained" style="contain-intrinsic-block-size: 30px"><div class="child" style="margin-bottom: 40px"></div></div>
+  <div class="bar"></div>
+  <div class="contained" style="contain-intrinsic-block-size: 20px; max-height: 0; margin: 10px 0"></div>
+  <div class="bar"></div>
+</div>

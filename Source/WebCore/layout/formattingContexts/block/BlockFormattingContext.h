@@ -94,7 +94,8 @@ private:
     void layoutBlockItems(const BlockItemList&, BlockLayoutResult&);
     void handleBlockContainerStart(const RenderBlockFlow&);
     void handleBlockContainerEnd(const RenderBlockFlow&, BlockLayoutResult&);
-    void placeInContainingBlock(BoxState&&, const ConstraintsForBlockContent& constraintsForContent, BlockLayoutResult&);
+    enum class MarginsSeparatedAtBlockEnd : bool { No, Yes };
+    void placeInContainingBlock(BoxState&&, const ConstraintsForBlockContent& constraintsForContent, MarginsSeparatedAtBlockEnd, BlockLayoutResult&);
     void resolveBorderBoxBlockStarts(BoxState&, const ConstraintsForBlockContent& constraintsForContent);
 
     BoxState computeBoxState(const RenderBlockFlow&, const ConstraintsForBlockContent&, const Style::ComputedStyle& parentStyle) const;
