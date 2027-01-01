@@ -209,6 +209,43 @@ struct WKWebExtensionAPILocalizationTests {
     }
 
     @Test
+    func i18nWithHyphenatedDefaultLocale() async throws {
+        let backgroundScript = """
+            browser.test.assertEq(browser.i18n.getMessage('default_name'), 'Default String')
+            browser.test.notifyPass()
+            """
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Localization Test",
+            "description": "Localization Test",
+            "version": "1",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+
+            "default_locale": "pt-BR",
+        ]
+
+        let defaultMessages: [String: [String: String]] = [
+            "default_name": [
+                "message": "Default String",
+                "description": "The test name.",
+            ]
+        ]
+
+        let manager = try loadWebExtension(
+            manifest: manifest,
+            resources: ["background.js": backgroundScript, "_locales/pt_BR/messages.json": defaultMessages]
+        )
+        try await manager.run()
+    }
+
+    @Test
     func i18nWithFallback() async throws {
         try await withAppleLanguages(["en-US"]) {
             let preferredLocaleIdentifiers = NSLocale.preferredLanguages
