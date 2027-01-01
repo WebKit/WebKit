@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2026 Apple Inc. All rights reserved.
+ * Copyright (C) 2026 Igalia S.L.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -30,6 +31,8 @@
 
 #include <JavaScriptCore/CorpseProcess.h>
 #include <JavaScriptCore/CorpseSnapshot.h>
+#include <algorithm>
+#include <array>
 #include <errno.h>
 #include <pthread.h>
 #include <signal.h>
@@ -56,7 +59,7 @@ static Seconds s_totalSuiteTime;
 
 SuiteTracer::SuiteTracer(const char* name)
     : m_name(name)
-    , m_shouldRun(!suiteFilter || std::string_view(name).contains(std::string_view(suiteFilter)))
+    , m_shouldRun((!suiteFilter || std::string_view(name).contains(std::string_view(suiteFilter))) && !shouldSkipForPlatform(name))
 {
     if (!m_shouldRun)
         return;
@@ -89,6 +92,21 @@ void skipSuite(const char* name, const char* why)
 {
     ++suitesSkipped;
     dataLogLn("SKIP: ", name, ": ", why);
+}
+
+bool SuiteTracer::shouldSkipForPlatform(const char* name)
+{
+#if OS(LINUX)
+    // FIXME: Implement the corpse functionality these suites need on Linux.
+    static constexpr std::array<std::string_view, 4> skipped { "Region", "Snapshot", "Symbol", "Thread" };
+    if (std::ranges::find(skipped, std::string_view(name)) != skipped.end()) {
+        skipSuite(name, "not supported on this platform yet");
+        return true;
+    }
+#else
+    UNUSED_PARAM(name);
+#endif
+    return false;
 }
 
 #if OS(DARWIN)
@@ -172,7 +190,11 @@ struct ParkedThreads::Thread {
 static void* parkThread(void* argument)
 {
     auto* thread = static_cast<ParkedThreads::Thread*>(argument);
+#if OS(DARWIN)
     pthread_setname_np(thread->name.c_str());
+#else
+    pthread_setname_np(pthread_self(), thread->name.c_str());
+#endif
 
     pthread_mutex_lock(&parkMutex);
     ++parkedCount;

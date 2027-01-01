@@ -72,7 +72,7 @@ struct Command {
     // Runs the command with nothing after it, or with whatever follows when it
     // has no subcommands.
     CommandFunction run { nullptr };
-    Vector<Subcommand> subcommands;
+    Vector<Subcommand> subcommands { };
     // Runs the command when what follows names none of its subcommands (e.g.
     // `snapshot 3`). Null to say there is no such subcommand.
     CommandFunction runOther { nullptr };
