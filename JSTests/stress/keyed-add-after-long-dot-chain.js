@@ -18,6 +18,9 @@ function addKeyed(object, prefix, count) {
     for (let i = 0; i < count; ++i)
         object[prefix + i] = i * 10;
 }
+// DFG atomizes the key, and the PutByVal IC slow path treats an atom key as dot syntax.
+noInline(addKeyed);
+noDFG(addKeyed);
 
 {
     const a = new Big();
