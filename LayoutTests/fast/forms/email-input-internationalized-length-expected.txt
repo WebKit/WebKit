@@ -1,0 +1,49 @@
+Tests how maxlength and minlength apply to email addresses with an internationalized domain, whose value contains the ASCII form of the domain. See https://github.com/whatwg/html/pull/13481.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+Typing a@bücher.example with maxlength=23 should fit, as its value is 23 characters:
+PASS visibleText(input) is "a@bücher.example"
+PASS input.value is "a@xn--bcher-kva.example"
+PASS input.validity.tooLong is false
+
+Typing more should have no effect, although only 16 characters are visible:
+PASS visibleText(input) is "a@bücher.example"
+PASS input.value is "a@xn--bcher-kva.example"
+
+With maxlength=24, typing ü at the end should have no effect, as the ASCII form of the last label would be too long:
+PASS visibleText(input) is "a@bücher.example"
+PASS input.value is "a@xn--bcher-kva.example"
+
+Typing ü before the domain should add one character to the value:
+PASS visibleText(input) is "üa@bücher.example"
+PASS input.value is "üa@xn--bcher-kva.example"
+PASS input.validity.tooLong is false
+
+Typing a@bücher.example with maxlength=22 should stop before the last character:
+PASS visibleText(input) is "a@bücher.exampl"
+PASS input.value is "a@xn--bcher-kva.exampl"
+PASS input.validity.tooLong is false
+
+Pasting a@bücher.example with maxlength=22 should insert all but the last character:
+PASS visibleText(input) is "a@bücher.exampl"
+PASS input.value is "a@xn--bcher-kva.exampl"
+PASS input.validity.tooLong is false
+
+Typing a@ü.de,b@ü.de with multiple and maxlength=24 should stop before the last character:
+PASS visibleText(input) is "a@ü.de,b@ü.d"
+PASS input.value is "a@xn--tda.de,b@xn--tda.d"
+PASS input.validity.tooLong is false
+
+Typing a@bü.de with minlength=10 should not be too short, as its value is 14 characters:
+PASS visibleText(input) is "a@bü.de"
+PASS input.value is "a@xn--b-eha.de"
+PASS input.validity.tooShort is false
+
+Setting the value from script should display its domain in Unicode:
+PASS visibleText(input) is "a@bü.de"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

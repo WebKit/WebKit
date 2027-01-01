@@ -43,7 +43,7 @@ WTF_EXPORT_PRIVATE RefPtr<StringImpl> userVisibleURL(std::span<const char8_t> UR
 void loadIDNAllowedScriptList();
 void addScriptToIDNAllowedScriptList(const char* scriptName);
 NODELETE void initializeDefaultIDNAllowedScriptList();
-std::optional<RefPtr<StringImpl>> mapHostName(StringImpl*, URLDecodeFunction);
+WTF_EXPORT_PRIVATE std::optional<RefPtr<StringImpl>> mapHostName(StringImpl*, URLDecodeFunction);
 RefPtr<StringImpl> mapHostNames(StringImpl*, URLDecodeFunction);
 
 } // namespace WTF::URLHelpers

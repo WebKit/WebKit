@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<p id="description"></p>
+<div id="console"></div>
+<input type="email" id="attribute" value="Zoë@BÜCHER.example">
+<script>
+description('Tests that email inputs display internationalized domains in Unicode, while their value contains the ASCII form. See https://github.com/whatwg/html/pull/13481.');
+
+function createEmailInput()
+{
+    var input = document.createElement('input');
+    input.type = 'email';
+    document.body.appendChild(input);
+    return input;
+}
+
+function typeText(text)
+{
+    for (var character of text)
+        document.execCommand('insertText', false, character);
+}
+
+function visibleText(input)
+{
+    input.focus();
+    input.select();
+    var text = getSelection().toString();
+    getSelection().collapseToEnd();
+    return text;
+}
+
+var input;
+
+debug('A value from the content attribute should be displayed in Unicode:');
+input = document.getElementById('attribute');
+shouldBeEqualToString('input.value', 'Zoë@xn--bcher-kva.example');
+shouldBeEqualToString('visibleText(input)', 'Zoë@bücher.example');
+
+debug('');
+debug('A value set from script should be displayed in Unicode:');
+input = createEmailInput();
+input.value = 'a@xn--bcher-kva.example';
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.example');
+shouldBeEqualToString('visibleText(input)', 'a@bücher.example');
+input.value = '用户@例子.测试';
+shouldBeEqualToString('input.value', '用户@xn--fsqu00a.xn--0zwm56d');
+shouldBeEqualToString('visibleText(input)', '用户@例子.测试');
+
+debug('');
+debug('What the user typed should remain displayed, whether ASCII or not:');
+input = createEmailInput();
+input.focus();
+typeText('a@xn--bcher-kva.example');
+shouldBeEqualToString('visibleText(input)', 'a@xn--bcher-kva.example');
+input = createEmailInput();
+input.focus();
+typeText('a@BÜCHER.example');
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.example');
+shouldBeEqualToString('visibleText(input)', 'a@BÜCHER.example');
+
+debug('');
+debug('Setting the value from script afterwards should display it in Unicode:');
+input.value = input.value;
+shouldBeEqualToString('visibleText(input)', 'a@bücher.example');
+
+debug('');
+debug('Domains that the URL display policy does not allow should be displayed in ASCII:');
+input = createEmailInput();
+input.value = 'a@xn--pple-43d.com';
+shouldBeEqualToString('visibleText(input)', 'a@xn--pple-43d.com');
+input.value = 'a@xn--e1afmkfd.xn--p1ai';
+shouldBeEqualToString('visibleText(input)', 'a@пример.рф');
+
+debug('');
+debug('Each address should be displayed in Unicode with multiple:');
+input = createEmailInput();
+input.multiple = true;
+input.value = 'a@xn--bcher-kva.example, b@xn--tda.de, c@xn--a';
+shouldBeEqualToString('input.value', 'a@xn--bcher-kva.example,b@xn--tda.de,c@xn--a');
+shouldBeEqualToString('visibleText(input)', 'a@bücher.example,b@ü.de,c@xn--a');
+
+debug('');
+debug('An invalid address should be displayed as is:');
+input = createEmailInput();
+input.value = 'a@xn--a';
+shouldBeEqualToString('visibleText(input)', 'a@xn--a');
+</script>
+</body>
+</html>

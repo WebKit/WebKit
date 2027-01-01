@@ -481,7 +481,7 @@ void TextFieldInputType::createDataListDropdownIndicator()
     dataListDropdownIndicator->setInlineStyleProperty(CSSPropertyID::Display, CSSValueID::None, IsImportant::Yes);
 }
 
-static ValueOrReference<String> limitLength(const String& string LIFETIME_BOUND, unsigned maxLength)
+ValueOrReference<String> TextFieldInputType::limitLength(const String& string LIFETIME_BOUND, unsigned maxLength)
 {
     if (string.length() <= maxLength) [[likely]]
         return string;
@@ -589,26 +589,22 @@ void TextFieldInputType::handleBeforeTextInsertedEvent(BeforeTextInsertedEvent& 
     // because they can be mismatched by sanitizeValue() in
     // HTMLInputElement::subtreeHasChanged() in some cases.
     auto innerText = element->innerTextValue();
-    unsigned oldLength = innerText.length();
 
-    // selectionLength represents the selection length of this text field to be
-    // removed by this insertion.
+    // The inserted text replaces the selection of this text field.
     // If the text field has no focus, we don't need to take account of the
-    // selection length. The selection is the source of text drag-and-drop in
+    // selection. The selection is the source of text drag-and-drop in
     // that case, and nothing in the text field will be removed.
-    unsigned selectionLength = 0;
+    StringView textBeforeSelection = innerText;
+    StringView textAfterSelection;
     if (element->focused()) {
         ASSERT(enclosingTextFormControl(element->document().frame()->selection().selection().start()) == element.ptr());
         unsigned selectionStart = element->selectionStart();
-        ASSERT(selectionStart <= element->selectionEnd());
-        selectionLength = element->selectionEnd() - selectionStart;
+        unsigned selectionEnd = element->selectionEnd();
+        ASSERT(selectionStart <= selectionEnd);
+        ASSERT(selectionEnd <= innerText.length());
+        textBeforeSelection = StringView(innerText).left(selectionStart);
+        textAfterSelection = StringView(innerText).substring(selectionEnd);
     }
-    ASSERT(oldLength >= selectionLength);
-
-    // Selected characters will be removed by the next text event.
-    unsigned baseLength = oldLength - selectionLength;
-    unsigned maxLength = isTextType() ? element->effectiveMaxLength() : HTMLInputElement::maxEffectiveLength;
-    unsigned appendableLength = maxLength > baseLength ? maxLength - baseLength : 0;
 
     // Truncate the inserted text to avoid violating the maxLength and other constraints.
     // FIXME: This may cause a lot of String allocations in the worst case scenario.
@@ -619,7 +615,15 @@ void TextFieldInputType::handleBeforeTextInsertedEvent(BeforeTextInsertedEvent& 
     eventText = makeStringByReplacingAll(eventText.left(textLength), "\r\n"_s, " "_s);
     eventText = makeStringByReplacingAll(eventText, '\r', ' ');
     eventText = makeStringByReplacingAll(eventText, '\n', ' ');
-    event.setText(limitLength(eventText, appendableLength));
+    unsigned maxLength = isTextType() ? element->effectiveMaxLength() : HTMLInputElement::maxEffectiveLength;
+    event.setText(limitInsertedText(eventText, textBeforeSelection, textAfterSelection, maxLength));
+}
+
+String TextFieldInputType::limitInsertedText(const String& text, StringView textBeforeSelection, StringView textAfterSelection, unsigned maxLength) const
+{
+    unsigned baseLength = textBeforeSelection.length() + textAfterSelection.length();
+    unsigned appendableLength = maxLength > baseLength ? maxLength - baseLength : 0;
+    return limitLength(text, appendableLength).get();
 }
 
 bool TextFieldInputType::shouldRespectListAttribute()

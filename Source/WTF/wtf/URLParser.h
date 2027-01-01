@@ -68,6 +68,10 @@ public:
     NODELETE static std::optional<uint16_t> defaultPortForProtocol(StringView);
     WTF_EXPORT_PRIVATE static std::optional<RefPtr<StringImpl>> formURLDecode(StringView input);
 
+    enum class BeStrict : bool { No, Yes };
+    WTF_EXPORT_PRIVATE static std::optional<String> parseDomain(StringView, BeStrict);
+    NODELETE WTF_EXPORT_PRIVATE static bool endsInANumber(StringView);
+
 private:
     URLParser(RefPtr<StringImpl>&&, const URL& = { }, const URLTextEncoding* = nullptr);
     URL result() { return m_url; }
@@ -115,11 +119,11 @@ private:
     template<typename UnsignedIntegerType> void appendNumberToASCIIBuffer(UnsignedIntegerType);
     template<bool(*isInCodeSet)(char32_t), typename CharacterType> void utf8PercentEncode(const CodePointIterator<CharacterType>&);
     template<typename CharacterType> void utf8QueryEncode(const CodePointIterator<CharacterType>&);
-    template<typename CharacterType> std::optional<Latin1Buffer> domainToASCII(StringImpl&, const CodePointIterator<CharacterType>& iteratorForSyntaxViolationPosition);
+    static bool parseDomain(StringView, BeStrict, Latin1Buffer&);
+    static bool domainParserToASCII(StringView, BeStrict, Latin1Buffer&);
     template<typename SyntaxViolationHandler> static Latin1Buffer percentDecodeImpl(std::span<const Latin1Character>, NOESCAPE const SyntaxViolationHandler&);
     template<typename CharacterType> Latin1Buffer percentDecode(std::span<const Latin1Character>, const CodePointIterator<CharacterType>& iteratorForSyntaxViolationPosition);
     static Latin1Buffer percentDecode(std::span<const Latin1Character>);
-    NODELETE bool hasForbiddenHostCodePoint(const Latin1Buffer&);
     void percentEncodeByte(uint8_t);
     void appendToASCIIBuffer(char32_t);
     void appendToASCIIBuffer(std::span<const Latin1Character>);
