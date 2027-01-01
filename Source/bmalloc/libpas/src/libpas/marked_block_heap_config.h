@@ -133,6 +133,7 @@ PAS_HEAP_CONFIG_SPECIALIZATION_DECLARATIONS(marked_block_heap_config);
             .check_deallocation = true, \
             .enable_empty_word_eligibility_optimization_for_exclusive = false, \
             .enable_view_cache = false, \
+            .disable_page_lock_biasing = true, \
             .page_allocator = marked_block_medium_segregated_allocate_page, \
             PAS_SEGREGATED_PAGE_CONFIG_SPECIALIZATIONS(marked_block_medium_segregated_page_config) \
         }, \

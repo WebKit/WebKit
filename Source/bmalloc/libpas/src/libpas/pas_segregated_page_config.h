@@ -148,6 +148,12 @@ struct pas_segregated_page_config {
     /* Tells if we use the view cache for this size class. */
     bool enable_view_cache;
 
+    /* Set to true to keep pages of this kind locked by their view's ownership lock, rather than
+       rebiasing them to the page lock of the thread local cache that allocates out of them. Biasing
+       makes the owning thread's frees cheap, which is not worth having for pages whose objects are
+       big and rarely freed. */
+    bool disable_page_lock_biasing;
+
     /* This is the allocator used to create pages. */
     pas_segregated_page_config_page_allocator page_allocator;
 

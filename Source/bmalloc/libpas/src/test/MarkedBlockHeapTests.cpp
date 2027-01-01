@@ -38,6 +38,8 @@
 #include "pas_page_base.h"
 #include "pas_page_kind.h"
 #include "pas_scavenger.h"
+#include "pas_segregated_page.h"
+#include "pas_segregated_view.h"
 #include "pas_thread_local_cache.h"
 #include "pas_utils.h"
 
@@ -75,6 +77,32 @@ void testBlocksComeFromTheTailoredPageConfig()
     CHECK_EQUAL(pas_page_base_get_kind(pageBase), pas_medium_exclusive_segregated_page_kind);
 
     marked_block_heap_deallocate(block);
+}
+
+/* Blocks are big and rarely freed, so their pages never trade their view's ownership lock for the
+   page lock of the thread local cache allocating out of them. Check that from both ways a local
+   allocator takes a page: a fresh page, and restarting on the page it already had after some of
+   its blocks were freed. */
+void testPagesAreNotBiasedToThreadLocalCaches()
+{
+    vector<void*> blocks;
+    for (size_t i = MARKED_BLOCK_BLOCKS_PER_PAGE * 2; i--;) {
+        void* block = marked_block_heap_try_allocate();
+        CHECK(block);
+        blocks.push_back(block);
+        if (blocks.size() % 3 == 0) {
+            marked_block_heap_deallocate(blocks.back());
+            blocks.pop_back();
+        }
+    }
+
+    for (void* block : blocks) {
+        pas_segregated_page* page = pas_page_base_get_segregated(pas_get_page_base(block, MARKED_BLOCK_HEAP_CONFIG));
+        CHECK_EQUAL(page->lock_ptr, pas_segregated_view_get_ownership_lock(page->owner));
+    }
+
+    for (void* block : blocks)
+        marked_block_heap_deallocate(block);
 }
 
 constexpr size_t blocksPerPage = MARKED_BLOCK_BLOCKS_PER_PAGE;
@@ -185,6 +213,7 @@ void addMarkedBlockHeapTests()
 {
 #if PAS_ENABLE_MARKED_BLOCK
     ADD_TEST(testBlocksComeFromTheTailoredPageConfig());
+    ADD_TEST(testPagesAreNotBiasedToThreadLocalCaches());
     ADD_TEST(testBlocksAreBlockAlignedAndDistinct(1));
     ADD_TEST(testBlocksAreBlockAlignedAndDistinct(10));
     ADD_TEST(testBlocksAreBlockAlignedAndDistinct(100));
