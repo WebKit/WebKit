@@ -116,7 +116,7 @@ template<ColorType T, unsigned Index> constexpr float unpremultipliedComponent(f
 template<ColorTypeWithComponentType<float> ColorType> constexpr UnresolvedPremultiplied<ColorType> premultiplied(const UnresolvedColorType<ColorType>& color)
 {
     auto [c1, c2, c3, alpha] = color;
-    if (isNaNConstExpr(alpha))
+    if (std::isnan(alpha))
         return Premultiplied { color };
     return Premultiplied { ColorType { premultipliedComponent<ColorType, 0>(c1, alpha), premultipliedComponent<ColorType, 1>(c2, alpha), premultipliedComponent<ColorType, 2>(c3, alpha), alpha }.unresolved() };
 }
@@ -130,7 +130,7 @@ template<ColorTypeWithComponentType<float> ColorType> constexpr ResolvedPremulti
 template<ColorTypeWithComponentType<float> ColorType> constexpr UnresolvedColorType<ColorType> unpremultiplied(const UnresolvedPremultiplied<ColorType>& color)
 {
     auto [c1, c2, c3, alpha] = color;
-    if (!alpha || isNaNConstExpr(alpha))
+    if (!alpha || std::isnan(alpha))
         return ColorType { c1, c2, c3, alpha }.unresolved();
     return makeFromComponentsClampingExceptAlpha<ColorType>(unpremultipliedComponent<ColorType, 0>(c1, alpha), unpremultipliedComponent<ColorType, 1>(c2, alpha), unpremultipliedComponent<ColorType, 2>(c3, alpha), alpha).unresolved();
 }

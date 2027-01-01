@@ -166,12 +166,12 @@ template<HasComponentType<float> T> constexpr void assertInRange(T color)
 {
     auto components = asColorComponents(color.unresolved());
     for (unsigned i = 0; i < 3; ++i) {
-        if (isNaNConstExpr(components[i]))
+        if (std::isnan(components[i]))
             continue;
         ASSERT_WITH_MESSAGE(components[i] >= T::Model::componentInfo[i].min, "Component at index %d is %f and is less than the allowed minimum %f", i, components[i], T::Model::componentInfo[i].min);
         ASSERT_WITH_MESSAGE(components[i] <= T::Model::componentInfo[i].max, "Component at index %d is %f and is greater than the allowed maximum %f", i, components[i], T::Model::componentInfo[i].max);
     }
-    if (!isNaNConstExpr(components[3])) {
+    if (!std::isnan(components[3])) {
         ASSERT_WITH_MESSAGE(components[3] >= AlphaTraits<typename T::ComponentType>::transparent, "Alpha is %f and is less than the allowed minimum (transparent) %f", components[3], AlphaTraits<typename T::ComponentType>::transparent);
         ASSERT_WITH_MESSAGE(components[3] <= AlphaTraits<typename T::ComponentType>::opaque, "Alpha is %f and is greater than the allowed maximum (opaque) %f", components[3], AlphaTraits<typename T::ComponentType>::opaque);
     }
