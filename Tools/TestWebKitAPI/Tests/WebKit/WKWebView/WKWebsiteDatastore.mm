@@ -320,6 +320,41 @@ TEST(WKWebsiteDataStore, RemoveDataDoesNotWaitForSharedWorkerProcessInUse)
     EXPECT_LT((MonotonicTime::now() - start).seconds(), 2.0);
 }
 
+static constexpr auto failedSharedWorkerMainBytes = R"SWRESOURCE(
+<!DOCTYPE html>
+<script>
+async function startFailingWorker()
+{
+    await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    return new Promise(resolve => new SharedWorker('/not-a-script.html').onerror = () => resolve('error'));
+}
+</script>
+)SWRESOURCE"_s;
+
+TEST(WKWebsiteDataStore, RemoveDataDoesNotWaitForSharedWorkerThatFailedToLoad)
+{
+    HTTPServer server({
+        { "/"_s, { failedSharedWorkerMainBytes } },
+        { "/not-a-script.html"_s, { { { "Content-Type"_s, "text/html"_s } }, "not a script"_s } },
+        { "/sw.js"_s, { { { "Content-Type"_s, "application/javascript"_s } }, "onfetch = event => event.respondWith(fetch(event.request));"_s } }
+    });
+
+    RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
+    [configuration setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadRequest:server.request()];
+    EXPECT_WK_STREQ(@"error", [webView objectByCallingAsyncFunction:@"return await startFailingWorker()" withArguments:@{ }]);
+
+    __block bool done = false;
+    auto start = MonotonicTime::now();
+    [[configuration websiteDataStore] removeDataOfTypes:[NSSet setWithObject:WKWebsiteDataTypeServiceWorkerRegistrations] modifiedSince:[NSDate distantPast] completionHandler:^{
+        done = true;
+    }];
+    TestWebKitAPI::Util::run(&done);
+    EXPECT_LT((MonotonicTime::now() - start).seconds(), 2.0);
+}
+
 TEST(WKWebsiteDataStore, FetchNonPersistentCredentials)
 {
     HTTPServer server(HTTPServer::respondWithChallengeThenOK);
