@@ -3372,6 +3372,213 @@ void testFCCmpNegatedAndDouble(double a, double b, double c, double d)
     CHECK_EQ(compileAndRun<int32_t>(proc, a, b, c, d), expected);
 }
 
+void testAddBitAndDisjointLogicalImmediate64()
+{
+    auto runCase64 = [](uint64_t mask, int64_t constant, bool expectOrr, bool commuteAdd = false, bool commuteAnd = false) {
+        auto buildProc = [&](Procedure& proc) {
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t>(proc, root);
+            Value* maskVal = root->appendNew<Const64Value>(proc, Origin(), static_cast<int64_t>(mask));
+            Value* constVal = root->appendNew<Const64Value>(proc, Origin(), constant);
+            Value* masked = commuteAnd
+                ? root->appendNew<Value>(proc, BitAnd, Origin(), maskVal, arguments[0])
+                : root->appendNew<Value>(proc, BitAnd, Origin(), arguments[0], maskVal);
+            Value* result = commuteAdd
+                ? root->appendNew<Value>(proc, Add, Origin(), constVal, masked)
+                : root->appendNew<Value>(proc, Add, Origin(), masked, constVal);
+            root->appendNew<Value>(proc, Return, Origin(), result);
+        };
+
+        if (isARM64()) {
+            Procedure airProc;
+            buildProc(airProc);
+            lowerToAirForTesting(airProc);
+            unsigned orBitImmCount = 0;
+            for (Air::BasicBlock* block : airProc.code()) {
+                for (Air::Inst& inst : *block) {
+                    if (inst.kind.opcode == Air::Or64 && inst.args().size() == 3 && inst.args()[0].kind() == Air::Arg::BitImm64)
+                        ++orBitImmCount;
+                }
+            }
+            CHECK_EQ(orBitImmCount, expectOrr ? 1u : 0u);
+        }
+
+        Procedure proc;
+        buildProc(proc);
+        auto code = compileProc(proc);
+        if (isARM64()) {
+            if (expectOrr) {
+                checkUsesInstruction(*code, "orr");
+                checkDoesNotUseInstruction(*code, "add");
+            } else
+                checkUsesInstruction(*code, "add");
+        }
+
+        auto checkValue = [&](int64_t x) {
+            uint64_t expected = (static_cast<uint64_t>(x) & mask) + static_cast<uint64_t>(constant);
+            CHECK_EQ(invoke<int64_t>(*code, x), static_cast<int64_t>(expected));
+        };
+        for (auto operand : int64Operands())
+            checkValue(operand.value);
+        checkValue(static_cast<int64_t>(mask));
+        checkValue(static_cast<int64_t>(~0ULL));
+    };
+
+    runCase64(0xfffffffffULL, 0x8000000000LL, true);
+    runCase64(0xfffffffffULL, 0x8000000000LL, true, true, false);
+    runCase64(0xfffffffffULL, 0x8000000000LL, true, false, true);
+    runCase64(0x00ffffffffffffffULL, static_cast<int64_t>(0xff00000000000000ULL), true);
+    runCase64(0xffULL, 0x1800LL, true);
+
+    runCase64(0xffffffffffULL, 0x8000000000LL, false);
+    runCase64(0xffULL, 0x1000LL, false);
+    runCase64(0xfffffffffULL, 0x5000000000LL, false);
+
+    {
+        auto buildProc32 = [](Procedure& proc) {
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int32_t>(proc, root);
+            Value* masked = root->appendNew<Value>(proc, BitAnd, Origin(), arguments[0], root->appendNew<Const32Value>(proc, Origin(), 0xff));
+            Value* result = root->appendNew<Value>(proc, Add, Origin(), masked, root->appendNew<Const32Value>(proc, Origin(), 0x1800));
+            root->appendNew<Value>(proc, Return, Origin(), result);
+        };
+
+        if (isARM64()) {
+            Procedure airProc;
+            buildProc32(airProc);
+            lowerToAirForTesting(airProc);
+            for (Air::BasicBlock* block : airProc.code()) {
+                for (Air::Inst& inst : *block) {
+                    CHECK(inst.kind.opcode != Air::Or32);
+                    CHECK(inst.kind.opcode != Air::Or64);
+                }
+            }
+        }
+
+        Procedure proc;
+        buildProc32(proc);
+        auto code = compileProc(proc);
+        if (isARM64())
+            checkUsesInstruction(*code, "add");
+        for (auto operand : int32Operands()) {
+            int32_t expected = static_cast<int32_t>((static_cast<uint32_t>(operand.value) & 0xffU) + 0x1800U);
+            CHECK_EQ(invoke<int32_t>(*code, operand.value), expected);
+        }
+    }
+}
+
+void testAddBitAndDisjointFoldsInB3()
+{
+    {
+        auto buildAddFold = [](Procedure& proc) {
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t>(proc, root);
+            Value* masked = root->appendNew<Value>(proc, BitAnd, Origin(), arguments[0], root->appendNew<Const64Value>(proc, Origin(), 0xffffffLL));
+            Value* inner = root->appendNew<Value>(proc, Add, Origin(), masked, root->appendNew<Const64Value>(proc, Origin(), 0x1000000LL));
+            Value* outer = root->appendNew<Value>(proc, Add, Origin(), inner, root->appendNew<Const64Value>(proc, Origin(), -0xfffff0LL));
+            root->appendNew<Value>(proc, Return, Origin(), outer);
+        };
+
+        Procedure irProc;
+        buildAddFold(irProc);
+        irProc.resetReachability();
+        reduceStrength(irProc);
+        validate(irProc);
+        Value* retVal = irProc[0]->last()->child(0);
+        CHECK_EQ(retVal->opcode(), Add);
+        CHECK_EQ(retVal->child(0)->opcode(), BitAnd);
+        CHECK(retVal->child(1)->isInt64(16));
+
+        Procedure proc;
+        buildAddFold(proc);
+        auto code = compileProc(proc);
+        if (isARM64() && Options::defaultB3OptLevel() >= 1)
+            checkDoesNotUseInstruction(*code, "orr");
+        for (auto operand : int64Operands()) {
+            int64_t expected = static_cast<int64_t>((static_cast<uint64_t>(operand.value) & 0xffffffULL) + 16ULL);
+            CHECK_EQ(invoke<int64_t>(*code, operand.value), expected);
+        }
+    }
+
+    {
+        auto buildAddCancel = [](Procedure& proc) {
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t>(proc, root);
+            Value* masked = root->appendNew<Value>(proc, BitAnd, Origin(), arguments[0], root->appendNew<Const64Value>(proc, Origin(), 0xffffffLL));
+            Value* inner = root->appendNew<Value>(proc, Add, Origin(), masked, root->appendNew<Const64Value>(proc, Origin(), 0x1000000LL));
+            Value* outer = root->appendNew<Value>(proc, Add, Origin(), inner, root->appendNew<Const64Value>(proc, Origin(), -0x1000000LL));
+            root->appendNew<Value>(proc, Return, Origin(), outer);
+        };
+
+        Procedure irProc;
+        buildAddCancel(irProc);
+        irProc.resetReachability();
+        reduceStrength(irProc);
+        validate(irProc);
+        CHECK_EQ(irProc[0]->last()->child(0)->opcode(), BitAnd);
+
+        Procedure proc;
+        buildAddCancel(proc);
+        auto code = compileProc(proc);
+        if (isARM64() && Options::defaultB3OptLevel() >= 1)
+            checkDoesNotUseInstruction(*code, "orr");
+        for (auto operand : int64Operands()) {
+            int64_t expected = static_cast<int64_t>(static_cast<uint64_t>(operand.value) & 0xffffffULL);
+            CHECK_EQ(invoke<int64_t>(*code, operand.value), expected);
+        }
+    }
+
+    {
+        Procedure irProc;
+        BasicBlock* root = irProc.addBlock();
+        auto arguments = cCallArgumentValues<int64_t>(irProc, root);
+        Value* masked = root->appendNew<Value>(irProc, BitAnd, Origin(), arguments[0], root->appendNew<Const64Value>(irProc, Origin(), 0xffffffLL));
+        Value* inner = root->appendNew<Value>(irProc, Add, Origin(), masked, root->appendNew<Const64Value>(irProc, Origin(), 0x1000000LL));
+        Value* loaded = root->appendNew<MemoryValue>(irProc, Load, Int64, Origin(), inner, -0xfffff0);
+        root->appendNew<Value>(irProc, Return, Origin(), loaded);
+        irProc.resetReachability();
+        reduceStrength(irProc);
+        validate(irProc);
+        MemoryValue* mem = irProc[0]->last()->child(0)->as<MemoryValue>();
+        CHECK(mem);
+        CHECK_EQ(mem->offset(), 16);
+        CHECK_EQ(mem->child(0)->opcode(), BitAnd);
+    }
+
+    {
+        auto buildLoadOffset = [](Procedure& proc) {
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t>(proc, root);
+            Value* masked = root->appendNew<Value>(proc, BitAnd, Origin(), arguments[0], root->appendNew<Const64Value>(proc, Origin(), static_cast<int64_t>(~0x1fffULL)));
+            Value* addr = root->appendNew<Value>(proc, Add, Origin(), masked, root->appendNew<Const64Value>(proc, Origin(), 0x1800LL));
+            Value* loaded = root->appendNew<MemoryValue>(proc, Load, Int64, Origin(), addr, 0);
+            root->appendNew<Value>(proc, Return, Origin(), loaded);
+        };
+
+        Procedure irProc;
+        buildLoadOffset(irProc);
+        irProc.resetReachability();
+        reduceStrength(irProc);
+        validate(irProc);
+        MemoryValue* mem = irProc[0]->last()->child(0)->as<MemoryValue>();
+        CHECK(mem);
+        CHECK_EQ(mem->offset(), 0x1800);
+        CHECK_EQ(mem->child(0)->opcode(), BitAnd);
+
+        Procedure proc;
+        buildLoadOffset(proc);
+        auto code = compileProc(proc);
+        if (isARM64() && Options::defaultB3OptLevel() >= 1)
+            checkDoesNotUseInstruction(*code, "orr");
+
+        Vector<uint8_t> rawBuf(0x8000);
+        uintptr_t alignedBase = (reinterpret_cast<uintptr_t>(rawBuf.span().data()) + 0x3fff) & ~static_cast<uintptr_t>(0x3fff);
+        int64_t sentinel = 0x123456789abcdef0LL;
+        *reinterpret_cast<int64_t*>(alignedBase + 0x1800) = sentinel;
+        CHECK_EQ(invoke<int64_t>(*code, static_cast<int64_t>(alignedBase | 0x123ULL)), sentinel);
+    }
+}
+
 #endif // ENABLE(B3_JIT)
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

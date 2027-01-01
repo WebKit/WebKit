@@ -4232,6 +4232,35 @@ private:
             if (tryAppendAddWithExtend(left, right) || tryAppendAddWithExtend(right, left))
                 return;
 
+            // Lowering disjoint Add(BitAnd(x, mask), c) to Or64 here avoids materializing c
+            // on ARM64 without disrupting earlier B3 Add/MemoryValue constant folding.
+            auto tryAppendOrImmediate = [&](Value* maybeBitAnd, Value* maybeConstant) -> bool {
+                if constexpr (!isARM64())
+                    return false;
+                if (m_value->type() != Int64)
+                    return false;
+                if (!isValidForm(Or64, Arg::BitImm64, Arg::Tmp, Arg::Tmp))
+                    return false;
+                if (maybeBitAnd->opcode() != BitAnd || !maybeConstant->hasInt64())
+                    return false;
+                if (imm(maybeConstant))
+                    return false;
+                Arg bitImmArg = bitImm64(maybeConstant);
+                if (!bitImmArg)
+                    return false;
+                uint64_t constant = static_cast<uint64_t>(maybeConstant->asInt64());
+                auto hasDisjointMask = [&](Value* maskValue) {
+                    return maskValue->hasInt64() && !(static_cast<uint64_t>(maskValue->asInt64()) & constant);
+                };
+                if (!hasDisjointMask(maybeBitAnd->child(1)) && !hasDisjointMask(maybeBitAnd->child(0)))
+                    return false;
+                append(Or64, bitImmArg, tmp(maybeBitAnd), tmp(m_value));
+                return true;
+            };
+
+            if (tryAppendOrImmediate(left, right) || tryAppendOrImmediate(right, left))
+                return;
+
             appendBinOp<Add32, Add64, AddDouble, AddFloat, Commutative>(left, right);
             return;
         }

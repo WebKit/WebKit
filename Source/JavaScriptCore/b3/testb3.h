@@ -1660,4 +1660,7 @@ void testRotRFromShiftXorChainSharedShiftOperand(int32_t);
 void testShiftOrDifferentBasesNoRotate(int32_t, int32_t, int32_t);
 void testShiftOrMismatchedAmountsNoRotate(int32_t);
 
+void testAddBitAndDisjointLogicalImmediate64();
+void testAddBitAndDisjointFoldsInB3();
+
 #endif // ENABLE(B3_JIT)
