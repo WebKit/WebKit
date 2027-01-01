@@ -7030,12 +7030,12 @@ class YarrGenerator final : public YarrJITInfo {
     //   - Index = low nibble of character (bits 0-3)
     //   - Value = bitmask of valid high nibbles (bits 4-6)
     //
-    // For 16 input characters simultaneously:
+    // For each 16-byte vector (16 Latin-1 characters, or 8 UTF-16 code units matched by their low byte):
     //   1. Extract low nibbles -> TBL lookup gets row from nibble_table
     //   2. Extract high nibbles -> TBL lookup builds bitmask
     //   3. CMTST tests if (row & mask) is non-zero for each position
-    //   4. If any lane matches, fall through to scalar loop to find exact position
-    //   5. Otherwise advance by 16 and continue
+    //   4. If any lane matches, move index to the first matching character and report a match
+    //   5. Otherwise advance by one vector and continue
     //
     // Register allocation (ARM64):
     //   Pattern constants (set once, never modified):
@@ -7044,7 +7044,7 @@ class YarrGenerator final : public YarrJITInfo {
     //   - vectorTemp2 = hi-nibble lookup table (0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0,0,0,0,0,0,0,0)
     //
     //   Input/scratch (reloaded/clobbered each iteration):
-    //   - vectorInput0 = 16 input characters
+    //   - vectorInput0 = 16 input bytes
     //   - vectorScratch0-3 = computation scratch
     struct SkipBitInTableSIMDResult {
         MacroAssembler::Label simdLoopHead;
@@ -7053,9 +7053,11 @@ class YarrGenerator final : public YarrJITInfo {
 
     std::optional<SkipBitInTableSIMDResult> generateBitInTableSIMDSearch(const BoyerMooreBitmap::Map& bitmap, const BoyerMooreFastCandidates& charactersFastPath, unsigned strideLength, unsigned endIndex, unsigned checkedOffset, MacroAssembler::JumpList& matched)
     {
-        // Only for Latin1 (8-bit characters)
-        if (m_charSize != CharSize::Char8)
+        bool is16Bit = m_charSize != CharSize::Char8;
+#if !CPU(ARM64)
+        if (is16Bit)
             return std::nullopt;
+#endif
 
         // Only uses SIMD when advance_by == 1. For larger strides,
         // the scalar Boyer-Moore version can skip multiple characters per iteration,
@@ -7081,8 +7083,12 @@ class YarrGenerator final : public YarrJITInfo {
         if (baseOffset.hasOverflowed())
             return std::nullopt;
 
-        // Need at least 16 characters from the current position to use SIMD
-        int32_t minCharsNeeded = 16;
+        auto byteOffset = is16Bit ? (baseOffset * 2) : baseOffset;
+        if (byteOffset.hasOverflowed())
+            return std::nullopt;
+
+        // Need at least 16 (8-bit) or 8 (16-bit) characters from the current position to use SIMD
+        int32_t minCharsNeeded = is16Bit ? 8 : 16;
         auto totalOffset = minCharsNeeded + baseOffset;
         if (totalOffset.hasOverflowed())
             return std::nullopt;
@@ -7161,8 +7167,8 @@ class YarrGenerator final : public YarrJITInfo {
 
         auto simdLoopHead = m_jit.label();
 
-        // Load 16 input bytes
-        m_jit.loadVector(MacroAssembler::BaseIndex(m_regs.input, m_regs.index, MacroAssembler::TimesOne, baseOffset), m_regs.vectorInput0);
+        // Load 16 input bytes (16 Latin-1 chars or 8 UTF-16 code units)
+        m_jit.loadVector(MacroAssembler::BaseIndex(m_regs.input, m_regs.index, is16Bit ? MacroAssembler::TimesTwo : MacroAssembler::TimesOne, byteOffset), m_regs.vectorInput0);
 
         // Step 1: Extract low nibbles (input & 0x0F) -> vectorScratch0
         m_jit.vectorAnd(SIMDInfo { SIMDLane::v128, SIMDSignMode::None }, m_regs.vectorInput0, lowNibbleMaskFPR, m_regs.vectorScratch0);
@@ -7199,6 +7205,12 @@ class YarrGenerator final : public YarrJITInfo {
         // Extract the 64-bit result
         m_jit.moveDoubleTo64(m_regs.vectorScratch0, m_regs.regT0);
 
+        // For 16-bit inputs, each UTF-16 code unit occupies two bytes: the low nibble of each
+        // SHRN byte comes from the low input byte (character & 0xFF, which indexes the 128-bit
+        // bitmap) while the high nibble comes from the high input byte and must be cleared.
+        if (is16Bit)
+            m_jit.and64(MacroAssembler::TrustedImm64(0x0f0f0f0f'0f0f0f0fULL), m_regs.regT0);
+
         // Check if any match found
         auto matchInVector = m_jit.branchTest64(MacroAssembler::NonZero, m_regs.regT0);
 #elif CPU(X86_64)
@@ -7216,8 +7228,8 @@ class YarrGenerator final : public YarrJITInfo {
 
         // ==================== NO MATCH - ADVANCE ====================
 
-        // No match - advance by 16 and continue
-        m_jit.add32(MacroAssembler::TrustedImm32(16), m_regs.index);
+        // No match - advance by 16 (8-bit) or 8 (16-bit) and continue
+        m_jit.add32(MacroAssembler::TrustedImm32(minCharsNeeded), m_regs.index);
         m_jit.branch32(MacroAssembler::BelowOrEqual, m_regs.index, m_regs.regT1).linkTo(simdLoopHead, &m_jit);
         // Jump to scalar loop when bounds check fails
         scalarLoop.append(m_jit.jump());
@@ -7233,8 +7245,8 @@ class YarrGenerator final : public YarrJITInfo {
         m_jit.reverseBits64(m_regs.regT0, m_regs.regT0);
         m_jit.countLeadingZeros64(m_regs.regT0, m_regs.regT0);
 
-        // Character index = bit position / 4 (since SHRN compressed by 4)
-        m_jit.urshift64(MacroAssembler::TrustedImm32(2), m_regs.regT0);
+        // Character index = bit position / 4 (8-bit) or bit position / 8 (16-bit)
+        m_jit.urshift64(MacroAssembler::TrustedImm32(is16Bit ? 3 : 2), m_regs.regT0);
 #elif CPU(X86_64)
         // BSF/TZCNT directly gives the byte index (no division needed since PMOVMSKB gives one bit per byte)
         m_jit.countTrailingZeros32(m_regs.regT0, m_regs.regT0);
@@ -7243,14 +7255,15 @@ class YarrGenerator final : public YarrJITInfo {
         // Add to current index
         m_jit.add32(m_regs.regT0, m_regs.index);
 
-        // When baseOffset >= 0, totalOffset = 16 + baseOffset >= 16, and the SIMD loop bound
-        // (index <= length - totalOffset) guarantees index + p <= length - 1 - baseOffset <= length - 1.
+        // Let N = minCharsNeeded, the characters per vector. When baseOffset >= 0,
+        // totalOffset = N + baseOffset >= N, and the SIMD loop bound (index <= length - totalOffset)
+        // guarantees index + p <= length - 1 - baseOffset <= length - 1.
         // But when baseOffset < 0, the SIMD load starts at index + baseOffset (before index),
-        // so the loop bound allows index up to length - 16 - baseOffset = length - 16 + |baseOffset|.
-        // Adding the match offset p (0-15) gives index up to length - 1 + |baseOffset|, which
-        // exceeds length.
+        // so the loop bound allows index up to length - N - baseOffset = length - N + |baseOffset|.
+        // Adding the match offset p (0 to N - 1) gives index up to length - 1 + |baseOffset|, which
+        // can exceed length.
         //
-        // Example: /<([^>]+?)>[\s\S]*?<\/\1>/g
+        // Example with an 8-bit subject (N = 16): /<([^>]+?)>[\s\S]*?<\/\1>/g
         //   checkedOffset=6, endIndex=1 baseOffset = -6, totalOffset = 10
         //   SIMD loop bound: index <= length - 10 (= 185 when length = 195)
         //   At index=183, SIMD loads input[177..192] and finds '<' at vector offset 14
