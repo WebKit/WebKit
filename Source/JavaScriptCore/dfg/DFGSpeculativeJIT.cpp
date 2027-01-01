@@ -16349,23 +16349,27 @@ void SpeculativeJIT::compileToThis(Node* node)
     GPRReg thisValueGPR = thisValue.gpr();
     GPRReg tempGPR = temp.gpr();
 
+    if (node->ecmaMode().isStrict()) {
+        move(thisValueGPR, tempGPR);
+        JumpList done;
+        done.append(branchIfNotCell(thisValueGPR));
+        done.append(branchIfNotType(thisValueGPR, JSC::JSTypeRange { JSType(FirstScopeType), JSType(LastScopeType) }));
+        moveTrustedValue(jsUndefined(), tempGPR);
+        done.link(this);
+        jsValueResult(tempGPR, node);
+        return;
+    }
+
     JumpList slowCases;
     slowCases.append(branchIfNotCell(thisValueGPR));
     slowCases.append(branchIfNotObject(thisValueGPR));
 
     move(thisValueGPR, tempGPR);
     auto notScope = branchIfNotType(thisValueGPR, JSC::JSTypeRange { JSType(FirstScopeType), JSType(LastScopeType) });
-    if (node->ecmaMode().isStrict())
-        moveTrustedValue(jsUndefined(), tempGPR);
-    else {
-        loadLinkableConstant(LinkableConstant::globalObject(*this, node), tempGPR);
-        loadPtr(Address(tempGPR, JSGlobalObject::offsetOfGlobalThis()), tempGPR);
-    }
+    loadLinkableConstant(LinkableConstant::globalObject(*this, node), tempGPR);
+    loadPtr(Address(tempGPR, JSGlobalObject::offsetOfGlobalThis()), tempGPR);
 
-    auto function = &operationToThis;
-    if (node->ecmaMode().isStrict())
-        function = operationToThisStrict;
-    addSlowPathGenerator(slowPathCall(slowCases, this, function, tempGPR, LinkableConstant::globalObject(*this, node), thisValueGPR));
+    addSlowPathGenerator(slowPathCall(slowCases, this, operationToThis, tempGPR, LinkableConstant::globalObject(*this, node), thisValueGPR));
 
     notScope.link(this);
     jsValueResult(tempGPR, node);

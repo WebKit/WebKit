@@ -255,6 +255,11 @@ ExitMode mayExitImpl(Graph& graph, Node* node, StateType& state)
             break;
         return Exits;
 
+    case ToThis:
+        if (node->ecmaMode().isStrict())
+            break;
+        return Exits;
+
     case ArithSign:
         if (isInt32(node->child1().useKind()) || node->child1().useKind() == DoubleRepUse)
             break;

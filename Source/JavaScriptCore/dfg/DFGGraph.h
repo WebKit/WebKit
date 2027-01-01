@@ -1298,6 +1298,8 @@ public:
     // computed by tracking which conditions we track with watchCondition().
     bool isSafeToLoad(JSObject* base, PropertyOffset);
 
+    static unsigned numberOfFixedInternalFields(JSType);
+
     GetByOffsetMethod promoteToConstant(GetByOffsetMethod);
 
     // This uses either constant property inference or property type inference to derive a good abstract

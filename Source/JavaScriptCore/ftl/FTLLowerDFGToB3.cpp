@@ -2732,9 +2732,30 @@ private:
 
     void compileToThis()
     {
-        JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
-
         LValue value = lowJSValue(m_node->child1());
+
+        if (m_node->ecmaMode().isStrict()) {
+            LBasicBlock isCellCase = m_out.newBlock();
+            LBasicBlock scopeCase = m_out.newBlock();
+            LBasicBlock continuation = m_out.newBlock();
+
+            ValueFromBlock nonCellResult = m_out.anchor(value);
+            m_out.branch(isCell(value, provenType(m_node->child1())), usually(isCellCase), rarely(continuation));
+
+            LBasicBlock lastNext = m_out.appendTo(isCellCase, scopeCase);
+            ValueFromBlock nonScopeResult = m_out.anchor(value);
+            m_out.branch(isType(value, JSTypeRange { JSType(FirstScopeType), JSType(LastScopeType) }), rarely(scopeCase), usually(continuation));
+
+            m_out.appendTo(scopeCase, continuation);
+            ValueFromBlock scopeResult = m_out.anchor(m_out.constInt64(JSValue::encode(jsUndefined())));
+            m_out.jump(continuation);
+
+            m_out.appendTo(continuation, lastNext);
+            setJSValue(m_out.phi(Int64, nonCellResult, nonScopeResult, scopeResult));
+            return;
+        }
+
+        JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
 
         LBasicBlock isCellCase = m_out.newBlock();
         LBasicBlock isObjectCase = m_out.newBlock();
@@ -2752,18 +2773,11 @@ private:
         m_out.branch(isType(value, JSTypeRange { JSType(FirstScopeType), JSType(LastScopeType) }), rarely(scopeCase), usually(continuation));
 
         m_out.appendTo(scopeCase, slowCase);
-        ValueFromBlock scopeResult;
-        if (m_node->ecmaMode().isStrict())
-            scopeResult = m_out.anchor(m_out.constInt64(JSValue::encode(jsUndefined())));
-        else
-            scopeResult = m_out.anchor(m_out.loadPtr(m_out.absolute(globalObject->addressOfGlobalThis())));
+        ValueFromBlock scopeResult = m_out.anchor(m_out.loadPtr(m_out.absolute(globalObject->addressOfGlobalThis())));
         m_out.jump(continuation);
 
         m_out.appendTo(slowCase, continuation);
-        auto function = &operationToThis;
-        if (m_node->ecmaMode().isStrict())
-            function = operationToThisStrict;
-        ValueFromBlock slowResult = m_out.anchor(vmCall(Int64, function, weakPointer(globalObject), value));
+        ValueFromBlock slowResult = m_out.anchor(vmCall(Int64, operationToThis, weakPointer(globalObject), value));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);

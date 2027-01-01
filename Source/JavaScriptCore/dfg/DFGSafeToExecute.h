@@ -587,10 +587,12 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
         return isSafe;
     }
 
+    case ToThis:
+        return node->ecmaMode().isStrict();
+
     case EnumeratorNextUpdateIndexAndMode:
     case ExtractFromTuple:
     case EnumeratorNextUpdatePropertyName:
-    case ToThis:
     case CreateThis:
     case CreatePromise:
     case CreateGenerator:
@@ -825,7 +827,6 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case AtomicsXor:
     case InitializeEntrypointArguments:
     case ValueNegate:
-    case GetInternalField:
     case PutInternalField:
     case DataViewSet:
     case ResolvePromiseFirstResolving:
@@ -852,6 +853,18 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case DateSetTime:
     case ArraySplice:
         return false;
+
+    case GetInternalField: {
+        const AbstractValue& base = state.forNode(node->child1());
+        if (!isCellSpeculation(base.m_type) || !base.m_structure.isFinite() || base.m_structure.isClear())
+            return false;
+        unsigned index = node->internalFieldIndex();
+        for (unsigned i = base.m_structure.size(); i--;) {
+            if (index >= Graph::numberOfFixedInternalFields(base.m_structure[i]->typeInfo().type()))
+                return false;
+        }
+        return true;
+    }
 
     case StringReplaceString:
         return node->child3().useKind() == StringUse;

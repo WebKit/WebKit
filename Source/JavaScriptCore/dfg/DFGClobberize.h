@@ -726,6 +726,10 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
         return;
 
     case ToThis:
+        if (node->ecmaMode().isStrict()) {
+            def(PureValue(node, node->ecmaMode().value()));
+            return;
+        }
         read(MiscFields);
         read(HeapObjectCount);
         write(HeapObjectCount);

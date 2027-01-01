@@ -48,7 +48,17 @@
 #include "FunctionExecutableDump.h"
 #include "GetterSetter.h"
 #include "JIT.h"
+#include "JSArrayIterator.h"
+#include "JSAsyncFunctionGenerator.h"
+#include "JSAsyncGenerator.h"
+#include "JSGenerator.h"
+#include "JSIteratorHelper.h"
 #include "JSLexicalEnvironment.h"
+#include "JSMapIterator.h"
+#include "JSRegExpStringIterator.h"
+#include "JSSetIterator.h"
+#include "JSStringIterator.h"
+#include "JSWrapForValidIterator.h"
 #include "LinkBuffer.h"
 #include "MaxFrameExtentForSlowPathCall.h"
 #include "OperandsInlines.h"
@@ -1135,6 +1145,34 @@ bool Graph::watchConditions(const ObjectPropertyConditionSet& keys)
 bool Graph::isSafeToLoad(JSObject* base, PropertyOffset offset)
 {
     return m_safeToLoad.contains(std::make_pair(base, offset));
+}
+
+unsigned Graph::numberOfFixedInternalFields(JSType type)
+{
+    switch (type) {
+    case JSArrayIteratorType:
+        return JSArrayIterator::numberOfInternalFields;
+    case JSMapIteratorType:
+        return JSMapIterator::numberOfInternalFields;
+    case JSSetIteratorType:
+        return JSSetIterator::numberOfInternalFields;
+    case JSStringIteratorType:
+        return JSStringIterator::numberOfInternalFields;
+    case JSIteratorHelperType:
+        return JSIteratorHelper::numberOfInternalFields;
+    case JSWrapForValidIteratorType:
+        return JSWrapForValidIterator::numberOfInternalFields;
+    case JSRegExpStringIteratorType:
+        return JSRegExpStringIterator::numberOfInternalFields;
+    case JSGeneratorType:
+        return JSGenerator::numberOfInternalFields;
+    case JSAsyncFunctionGeneratorType:
+        return JSAsyncFunctionGenerator::numberOfInternalFields;
+    case JSAsyncGeneratorType:
+        return JSAsyncGenerator::numberOfInternalFields;
+    default:
+        return 0;
+    }
 }
 
 GetByOffsetMethod Graph::promoteToConstant(GetByOffsetMethod method)

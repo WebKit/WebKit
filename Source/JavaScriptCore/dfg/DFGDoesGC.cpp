@@ -406,7 +406,6 @@ bool doesGC(Graph& graph, Node* node)
     case ToPrimitive:
     case ToPropertyKey:
     case ToPropertyKeyOrNumber:
-    case ToThis:
     case CreateThis:
     case CreatePromise:
     case CreateGenerator:
@@ -534,6 +533,9 @@ bool doesGC(Graph& graph, Node* node)
     default:
 #endif // not ASSERT_ENABLED
         return true;
+
+    case ToThis:
+        return !node->ecmaMode().isStrict();
 
     case ToIntegerOrInfinity:
     case ToLength:

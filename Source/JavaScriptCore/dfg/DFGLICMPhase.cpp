@@ -315,11 +315,11 @@ private:
         NodeOrigin terminalOrigin = data.preHeader->terminal()->origin;
         Vector<Node*, 2> hoistedNodes; // This is sorted in the program order they will appear in the basic block we're hoisting to.
 
-        auto insertHoistedNode = [&] (Node* node) {
+        auto insertHoistedNode = [&](Node* node, bool isBlindSpeculation) {
             data.preHeader->insertBeforeTerminal(node);
             node->owner = data.preHeader;
             node->origin = terminalOrigin.withSemantic(node->origin.semantic);
-            node->origin.wasHoisted |= addsBlindSpeculation;
+            node->origin.wasHoisted |= addsBlindSpeculation || isBlindSpeculation;
             hoistedNodes.append(node);
         };
 
@@ -405,7 +405,7 @@ private:
                     if (!canSpeculateBlindly)
                         return;
                     Node* checkNotEmpty = m_graph.addNode(CheckNotEmpty, originalOrigin, Edge(edge.node(), UntypedUse));
-                    insertHoistedNode(checkNotEmpty);
+                    insertHoistedNode(checkNotEmpty, /* isBlindSpeculation */ true);
                 }
 
                 checks.append(edge);
@@ -429,7 +429,7 @@ private:
             }
 
             Node* check = m_graph.addNode(checkOp, originalOrigin, children);
-            insertHoistedNode(check);
+            insertHoistedNode(check, /* isBlindSpeculation */ false);
             updateAbstractState();
 
             if (verbose)
@@ -489,7 +489,7 @@ private:
                             return;
                         
                         Node* check = m_graph.addNode(CheckNotEmpty, originalOrigin, Edge(edge.node(), UntypedUse));
-                        insertHoistedNode(check);
+                        insertHoistedNode(check, /* isBlindSpeculation */ true);
                     });
             } else {
                 dataLogLnIf(verbose, "    Not hoisting ", node, " because it isn't safe to execute.");
@@ -499,7 +499,7 @@ private:
         
         dataLogLnIf(verbose, "    Hoisting ", node, " from ", *fromBlock, " to ", *data.preHeader);
 
-        insertHoistedNode(node);
+        insertHoistedNode(node, /* isBlindSpeculation */ false);
         updateAbstractState();
 
         if (node->flags() & NodeHasVarArgs)
