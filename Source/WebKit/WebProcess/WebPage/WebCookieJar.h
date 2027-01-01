@@ -71,6 +71,7 @@ public:
     void cookiesAdded(const String& host, Vector<WebCore::Cookie>&&);
     void cookiesDeleted(const String& host, Vector<WebCore::Cookie>&&);
     void allCookiesDeleted();
+    void httpOnlyCookiesAdded(const String& host);
 
     void clearCache() final;
 

@@ -39,6 +39,7 @@ messages -> NetworkProcessConnection WantsDispatchMessage {
     CookiesAdded(String host, Vector<WebCore::Cookie> cookies);
     CookiesDeleted(String host, Vector<WebCore::Cookie> cookies);
     AllCookiesDeleted();
+    HttpOnlyCookiesAdded(String host);
 #endif
 
 #if ENABLE(WEB_RTC)

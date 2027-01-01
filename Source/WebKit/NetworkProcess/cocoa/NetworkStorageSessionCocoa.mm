@@ -459,13 +459,17 @@ void NetworkStorageSession::registerCookieChangeListenersIfNecessary()
         auto it = cookieChangeObservers->find(host);
         if (it == cookieChangeObservers->end())
             return;
-        auto cookies = nsCookiesToCookieVector(addedCookies, [](NSHTTPCookie *cookie) {
+        bool hasHTTPOnlyCookie = false;
+        auto cookies = nsCookiesToCookieVector(addedCookies, [&hasHTTPOnlyCookie](NSHTTPCookie *cookie) {
+            hasHTTPOnlyCookie |= cookie.HTTPOnly;
             return !cookie.HTTPOnly;
         });
-        if (cookies.isEmpty())
-            return;
-        for (Ref observer : it->value)
-            observer->cookiesAdded(host, cookies);
+        for (Ref observer : it->value) {
+            if (!cookies.isEmpty())
+                observer->cookiesAdded(host, cookies);
+            if (hasHTTPOnlyCookie)
+                observer->httpOnlyCookiesAdded(host);
+        }
     }).get() onQueue:mainDispatchQueueSingleton()];
 
     [nsCookieStorage() _setCookiesRemovedHandler:makeBlockPtr([weakThis = WeakPtr { *this }](NSArray<NSHTTPCookie *> *removedCookies, NSString *domainForRemovedCookies, bool removeAllCookies) {
