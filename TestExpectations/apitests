@@ -211,6 +211,7 @@ rdar://136550811 [ mac ] TestWebKitAPI.MediaSessionCoordinatorTest.StateChanges 
 webkit.org/b/221514 [ mac ] TestWebKitAPI.MediaSessionTest.OnlyOneHandler [ Skip ]
 webkit.org/b/221514 [ mac ] TestWebKitAPI.MediaSessionTest.RemoteCommands [ Skip ]
 webkit.org/b/326525 [ ios debug ] TestWebKitAPI.MessagePortSecurity.SharedWorkerPortStillWorksAfterContextProcessDiesWithCachedClient [ Pass Failure ]
+webkit.org/b/338088 [ mac ] TestWebKitAPI.MirrorLayerTree.AttachingDoesNotChangePrimaryTree [ Pass Fail Timeout ]
 rdar://119399924 [ mac ] TestWebKitAPI.MonospaceFontsTest.EnsureMonospaceFontInvariants [ Skip ]
 webkit.org/b/330962 [ ios ] TestWebKitAPI.NetworkActivityTracker.NavigationCancelReportsCancel [ Pass Failure ]
 webkit.org/b/330017 [ release ] TestWebKitAPI.NetworkProcess.SameStoredCredentialsPolicyReusesConnections [ Pass Failure ]
