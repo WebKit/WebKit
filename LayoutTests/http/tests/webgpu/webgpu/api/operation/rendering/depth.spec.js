@@ -542,7 +542,7 @@ g.test('fragment_depth_qualifiers').
 desc(`Validates that less and greater qualifiers to @builtin(frag_depth) are accepted.`).
 params((u) => u.combine('mode', ['less', 'greater'])).
 fn((t) => {
-  t.skipIfLanguageFeatureNotSupported('fragment_depth');
+  t.skipIfLanguageFeatureNotSupported('conservative_depth');
 
   const { mode } = t.params;
 
@@ -567,7 +567,7 @@ fn((t) => {
     fragment: {
       module: t.device.createShaderModule({
         code: `
-            requires fragment_depth;
+            requires conservative_depth;
 
             struct Output {
               @location(0) color: vec4f,
