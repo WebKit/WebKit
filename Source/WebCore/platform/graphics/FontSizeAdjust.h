@@ -26,15 +26,14 @@
 #pragma once
 
 #include <WebCore/FontMetrics.h>
+#include <wtf/Hasher.h>
 #include <wtf/Markable.h>
-#include <wtf/text/TextStream.h>
 
 namespace WebCore {
 
 struct FontSizeAdjust {
     friend bool operator==(const FontSizeAdjust&, const FontSizeAdjust&) = default;
 
-    enum class ValueType : bool { Number, FromFont };
     enum class Metric : uint8_t {
         ExHeight,
         CapHeight,
@@ -78,51 +77,15 @@ struct FontSizeAdjust {
         return fontAspectValue ? size * (*value / *fontAspectValue) : size;
     }
 
-    bool isNone() const { return !value && type != ValueType::FromFont; }
-    bool isFromFont() const { return type == ValueType::FromFont; }
-    bool shouldResolveFromFont() const { return isFromFont() && !value; }
-
-    void resolveFromFontIfNeeded(float computedSize, const FontMetrics& fontMetrics)
-    {
-        if (shouldResolveFromFont())
-            value = aspectValue(computedSize, fontMetrics);
-    }
+    bool isNone() const { return !value; }
 
     Metric metric { Metric::ExHeight };
-    ValueType type { ValueType::Number };
     Markable<float> value { };
 };
 
 inline void add(Hasher& hasher, const FontSizeAdjust& fontSizeAdjust)
 {
-    add(hasher, fontSizeAdjust.metric, fontSizeAdjust.type, fontSizeAdjust.value.unsafeValue());
-}
-
-inline TextStream& operator<<(TextStream& ts, const FontSizeAdjust& fontSizeAdjust)
-{
-    switch (fontSizeAdjust.metric) {
-    case FontSizeAdjust::Metric::CapHeight:
-        ts << "cap-height"_s;
-        break;
-    case FontSizeAdjust::Metric::ChWidth:
-        ts << "ch-width"_s;
-        break;
-    case FontSizeAdjust::Metric::IcWidth:
-        ts << "ic-width"_s;
-        break;
-    case FontSizeAdjust::Metric::IcHeight:
-        ts << "ic-height"_s;
-        break;
-    case FontSizeAdjust::Metric::ExHeight:
-    default:
-        if (fontSizeAdjust.isFromFont())
-            return ts << "from-font"_s;
-        return ts << *fontSizeAdjust.value;
-    }
-
-    if (fontSizeAdjust.isFromFont())
-        return ts << ' ' << "from-font"_s;
-    return ts << ' ' << *fontSizeAdjust.value;
+    add(hasher, fontSizeAdjust.metric, fontSizeAdjust.value.unsafeValue());
 }
 
 }

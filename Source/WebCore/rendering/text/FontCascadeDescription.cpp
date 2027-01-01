@@ -49,7 +49,7 @@ struct SameSizeAsFontCascadeDescription {
     Vector<void*> vector2;
     Style::FontVariantAlternates alternates;
     Style::FontPalette palette;
-    FontSizeAdjust sizeAdjust;
+    Style::FontSizeAdjust sizeAdjust;
     FontSelectionRequest fontSelectionRequest;
     float size;
     float zoom;
@@ -66,6 +66,7 @@ FontCascadeDescription::FontCascadeDescription()
     : m_families(RefCountedFixedVector<FontFamily>::create(1))
     , m_variantAlternates(CSS::Keyword::Normal { })
     , m_fontPalette(CSS::Keyword::Normal { })
+    , m_sizeAdjust(CSS::Keyword::None { })
     , m_fontSelectionRequest { normalWeightValue(), normalWidthValue(), std::nullopt }
     , m_variantPosition(std::to_underlying(Style::FontVariantPosition::Normal))
     , m_variantCaps(std::to_underlying(Style::FontVariantCaps::Normal))
@@ -161,9 +162,7 @@ FontSmoothingMode FontCascadeDescription::usedFontSmoothing() const
 
 void FontCascadeDescription::resolveFontSizeAdjustFromFontIfNeeded(const Font& font)
 {
-    auto fontSizeAdjust = this->fontSizeAdjust();
-    fontSizeAdjust.resolveFromFontIfNeeded(usedSize(), font.fontMetrics());
-    setFontSizeAdjust(fontSizeAdjust);
+    m_sizeAdjust.resolveFromFontIfNeeded(usedSize(), font.fontMetrics());
 }
 
 static ResolvedOpticalSizing resolveOpticalSizing(const FontCascadeDescription& description)
@@ -206,7 +205,7 @@ FontDescription resolveFontDescription(const FontCascadeDescription& description
     result.setFontPalette(Style::toPlatform(description.fontPalette(), [](const AtomString&) -> const CustomFontPalette* {
         return nullptr;
     }));
-    result.setFontSizeAdjust(description.fontSizeAdjust());
+    result.setFontSizeAdjust(Style::toPlatform(description.fontSizeAdjust()));
     return result;
 }
 
