@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<input id="checkbox" type="checkbox"><label id="checkbox-label" for="checkbox">Check me</label>
+<input id="radio" type="radio"><label id="radio-label" for="radio">Pick me</label>
+<script>
+var output = "This test ensures pressing a label activates its labeled control.\n\n";
+var checkbox = document.getElementById("checkbox");
+var radio = document.getElementById("radio");
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.accessibleElementById("checkbox-label").press();
+    setTimeout(async function() {
+        output += await expectAsync("checkbox.checked", "true");
+        accessibilityController.accessibleElementById("radio-label").press();
+        output += await expectAsync("radio.checked", "true");
+
+        accessibilityController.accessibleElementById("checkbox-label").press();
+        output += await expectAsync("checkbox.checked", "false");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

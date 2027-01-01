@@ -1,0 +1,10 @@
+This test ensures pressing a label activates its labeled control.
+
+PASS: checkbox.checked === true
+PASS: radio.checked === true
+PASS: checkbox.checked === false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Check me Pick me
