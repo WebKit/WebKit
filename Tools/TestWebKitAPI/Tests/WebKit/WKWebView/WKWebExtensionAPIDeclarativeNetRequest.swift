@@ -35,6 +35,8 @@ private import WebKit_Private._WKWebExtensionDeclarativeNetRequestTranslator
 private import WebKit_Private.WKNavigationActionPrivate
 private import WebKit_Private.WKPreferencesPrivate
 private import WebKit_Private.WKWebExtensionControllerConfigurationPrivate
+private import WebKit_Private.WKWebsiteDataStorePrivate
+private import WebKit_Private._WKWebsiteDataStoreConfiguration
 
 import struct Foundation.URL
 import struct Swift.String
@@ -1691,6 +1693,106 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
             webView.load(urlRequest)
 
             try await manager.run()
+        }
+    }
+
+    @Test
+    func redirectRuleAfterServerRedirectInNewTab() async throws {
+        var server = try HTTPServer(protocol: .httpsProxy) {
+            Route("/start", statusCode: 301, headerFields: ["Location": "https://example.com/before-redirect"])
+            Route("/before-redirect", headerFields: ["Content-Type": "text/html"]) {
+                "<script>browser.test.notifyFail('The redirect rule should apply after the server redirect')</script>"
+            }
+            Route("/after-redirect", headerFields: ["Content-Type": "text/html"]) {
+                "<script>document.cookie = 'key=value'; browser.test.notifyPass()</script>"
+            }
+        }
+
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+
+            "name": "Test",
+            "description": "Test",
+            "version": "1",
+
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+
+            "permissions": ["declarativeNetRequestWithHostAccess"],
+            "host_permissions": ["*://example.com/*"],
+
+            "declarative_net_request": [
+                "rule_resources": [
+                    [
+                        "id": "redirectRule",
+                        "enabled": true,
+                        "path": "rules.json",
+                    ]
+                ]
+            ],
+        ]
+
+        let backgroundScript = """
+            browser.test.sendMessage('Load Tab')
+            """
+
+        try await server.run { configuration in
+            let rules: [[String: Any]] = [
+                [
+                    "id": 1,
+                    "priority": 1,
+
+                    "action": [
+                        "type": "redirect",
+                        "redirect": [
+                            "url": "https://webkit.org/after-redirect"
+                        ],
+                    ],
+
+                    "condition": [
+                        "urlFilter": "before-redirect",
+                        "resourceTypes": ["main_frame"],
+                    ],
+                ]
+            ]
+
+            let resources: [String: Any] = [
+                "background.js": backgroundScript,
+                "rules.json": rules,
+            ]
+
+            let storeConfiguration = _WKWebsiteDataStoreConfiguration(nonPersistentConfiguration: ())
+            storeConfiguration.httpsProxy = configuration.httpsProxy
+
+            let controllerConfiguration = WKWebExtensionController.Configuration.nonPersistent()
+            controllerConfiguration.defaultWebsiteDataStore = WKWebsiteDataStore._store(with: storeConfiguration)
+
+            let manager = try loadWebExtension(manifest: manifest, resources: resources, configuration: controllerConfiguration)
+            let context = try #require(manager.context)
+
+            let matchPattern = try #require(WKWebExtension.MatchPattern.cachedPattern(string: "*://example.com/*"))
+            context.setPermissionStatus(.grantedExplicitly, for: matchPattern)
+
+            try await manager.waitForTestMessage("Load Tab")
+
+            var didTerminateWebProcess = false
+            let navigationDelegate = TestNavigationDelegate()
+            navigationDelegate.allowAnyTLSCertificate()
+            navigationDelegate.webContentProcessDidTerminate = { _, _ in
+                didTerminateWebProcess = true
+                manager.done()
+            }
+
+            let webView = try #require(manager.defaultTab?.webView)
+            webView.navigationDelegate = navigationDelegate
+            webView.load(URLRequest(url: try #require(URL(string: "https://example.net/start"))))
+
+            try await manager.run()
+
+            #expect(!didTerminateWebProcess)
         }
     }
 

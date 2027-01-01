@@ -247,8 +247,12 @@ void SubresourceLoader::willSendRequestInternal(ResourceRequest&& newRequest, co
                 return completionHandler(WTF::move(request));
             }
 
-            if (m_resource->type() == CachedResource::Type::MainResource && !redirectResponse.isNull())
+            if (m_resource->type() == CachedResource::Type::MainResource && !redirectResponse.isNull()) {
+                if (redirectsMainFrameToUncheckedSite(request))
+                    return checkNavigationPolicyForRuleListRedirect(WTF::move(request), WTF::move(completionHandler));
+
                 protect(documentLoader())->willContinueMainResourceLoadAfterRedirect(request);
+            }
 
             SUBRESOURCELOADER_RELEASE_LOG(SubResourceLoaderWillSendRequestInternalResourceLoadFinished);
             completionHandler(WTF::move(request));
@@ -355,6 +359,33 @@ void SubresourceLoader::willSendRequestInternal(ResourceRequest&& newRequest, co
     }
 
     continueWillSendRequest(WTF::move(completionHandler), WTF::move(newRequest));
+}
+
+bool SubresourceLoader::redirectsMainFrameToUncheckedSite(const ResourceRequest& request) const
+{
+    RefPtr frame = m_frame;
+    if (!frame || !frame->isMainFrame() || !request.url().protocolIsInHTTPFamily())
+        return false;
+
+    return RegistrableDomain { request.url() } != RegistrableDomain { protect(documentLoader())->lastCheckedRequest().url() };
+}
+
+// A content rule list moved the load after the navigation policy check. Check it as another redirect, without applying the rules again.
+void SubresourceLoader::checkNavigationPolicyForRuleListRedirect(ResourceRequest&& request, CompletionHandler<void(ResourceRequest&&)>&& completionHandler)
+{
+    auto redirectResponse = ResourceResponse::syntheticRedirectResponse(protect(documentLoader())->lastCheckedRequest().url(), request.url());
+    protect(m_resource)->redirectReceived(WTF::move(request), redirectResponse, [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler)](ResourceRequest&& request) mutable {
+        if (reachedTerminalState())
+            return completionHandler(WTF::move(request));
+
+        if (request.isNull()) {
+            cancel();
+            return completionHandler(WTF::move(request));
+        }
+
+        protect(documentLoader())->willContinueMainResourceLoadAfterRedirect(request);
+        completionHandler(WTF::move(request));
+    });
 }
 
 void SubresourceLoader::didSendData(unsigned long long bytesSent, unsigned long long totalBytesToBeSent)
