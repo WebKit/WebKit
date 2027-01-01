@@ -172,11 +172,57 @@ private:
             break;
         }
 
+        case ArithMin:
+        case ArithMax: {
+            if (m_node->numChildren() == 2 && m_node->result() == NodeResultDouble) {
+                Edge edge0 = m_graph.varArgChild(m_node, 0);
+                Edge edge1 = m_graph.varArgChild(m_node, 1);
+                auto tryFoldAgainstInt32 = [&](Edge constEdge, Edge otherEdge) -> bool {
+                    if (!constEdge->isNumberConstant())
+                        return false;
+                    double bound = constEdge->asNumber();
+                    if (std::isnan(bound))
+                        return false;
+                    if (m_node->op() == ArithMax) {
+                        if (bound > static_cast<double>(std::numeric_limits<int32_t>::min()))
+                            return false;
+                    } else {
+                        if (bound < static_cast<double>(std::numeric_limits<int32_t>::max()))
+                            return false;
+                    }
+                    Node* other = otherEdge.node();
+                    while (other->op() == Identity)
+                        other = other->child1().node();
+                    if (other->op() != DoubleRep || !isInt32(other->child1().useKind()))
+                        return false;
+                    m_insertionSet.insertCheck(m_graph, m_nodeIndex, m_node);
+                    m_node->convertToIdentityOn(otherEdge.node());
+                    m_changed = true;
+                    return true;
+                };
+                if (tryFoldAgainstInt32(edge0, edge1) || tryFoldAgainstInt32(edge1, edge0))
+                    break;
+            }
+            break;
+        }
+
         case DoubleAsInt32: {
             if (hasBytecodeUseFlags() && bytecodeCanIgnoreNegativeZero(m_node->arithNodeFlags()))
                 relaxArithMode(Arith::CheckOverflow);
             if (foldPurifyNaNOnUnary(m_node))
                 m_changed = true;
+            Node* child = m_node->child1().node();
+            while (child->op() == Identity)
+                child = child->child1().node();
+            if (child->op() == DoubleRep && isInt32(child->child1().useKind())
+                && (child->child1().useKind() == KnownInt32Use || m_node->origin.exitOK)) {
+                m_insertionSet.insertCheck(m_graph, m_nodeIndex, m_node);
+                if (child->child1().useKind() != KnownInt32Use)
+                    m_insertionSet.insertCheck(m_nodeIndex, m_node->origin, child->child1());
+                m_node->convertToIdentityOn(child->child1().node());
+                m_node->setResult(NodeResultInt32);
+                m_changed = true;
+            }
             break;
         }
 
