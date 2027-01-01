@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>valueAsDate setter exception order for input types where valueAsDate does not apply</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/input.html#dom-input-valueasdate">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script>
+"use strict";
+
+for (const type of ["text", "number", "checkbox", "datetime-local"]) {
+  test(() => {
+    const input = document.createElement("input");
+    input.type = type;
+    assert_throws_dom("InvalidStateError", () => input.valueAsDate = {});
+  }, `valueAsDate setter with non-Date object throws InvalidStateError for input type ${type}`);
+
+  test(() => {
+    const input = document.createElement("input");
+    input.type = type;
+    assert_throws_js(TypeError, () => input.valueAsDate = 0);
+    assert_throws_js(TypeError, () => input.valueAsDate = "2010-01-01");
+  }, `valueAsDate setter with primitive value throws TypeError for input type ${type}`);
+}
+</script>

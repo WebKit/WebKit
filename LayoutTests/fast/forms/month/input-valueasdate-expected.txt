@@ -15,12 +15,13 @@ Sets an Epoch Date:
 PASS input.value is "1970-01"
 PASS input.valueAsDate.getTime() is 0
 Sets a number 0:
+PASS input.valueAsDate = 0 threw exception TypeError: The provided value is not a Date.
 PASS input.value is "1970-01"
-PASS input.valueAsDate.getTime() is 0
 Sets other types:
 PASS input.value is ""
 PASS input.value is ""
-PASS input.value is ""
+PASS input.valueAsDate = document threw exception TypeError: The provided value is not a Date.
+PASS input.value is "1970-01"
 PASS successfullyParsed is true
 
 TEST COMPLETE

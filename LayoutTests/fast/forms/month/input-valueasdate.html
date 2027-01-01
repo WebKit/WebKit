@@ -32,9 +32,8 @@ input.valueAsDate = date;
 shouldBe('input.value', '"1970-01"');
 shouldBe('input.valueAsDate.getTime()', '0');
 debug('Sets a number 0:');
-input.valueAsDate = 0;
+shouldThrowErrorName('input.valueAsDate = 0', 'TypeError');
 shouldBe('input.value', '"1970-01"');
-shouldBe('input.valueAsDate.getTime()', '0');
 debug('Sets other types:');
 input.value = '1970-01';
 input.valueAsDate = null;
@@ -43,8 +42,8 @@ input.value = '1970-01';
 input.valueAsDate = undefined;
 shouldBe('input.value', '""');
 input.value = '1970-01';
-input.valueAsDate = document;
-shouldBe('input.value', '""');
+shouldThrowErrorName('input.valueAsDate = document', 'TypeError');
+shouldBe('input.value', '"1970-01"');
 </script>
 <script src="../../../resources/js-test-post.js"></script>
 </body>
