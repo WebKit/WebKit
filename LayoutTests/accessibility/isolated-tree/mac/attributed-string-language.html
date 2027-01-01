@@ -1,0 +1,27 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+<p id="paragraph">Hello <span id="french" lang="fr">bonjour</span> world</p>
+<p id="english">Hello world</p>
+
+<script>
+var output = "This test ensures attributed strings expose the language of the text.\n\n";
+
+function attributedString(id) {
+    const webArea = accessibilityController.rootElement.childAtIndex(0);
+    const range = webArea.textMarkerRangeForElement(accessibilityController.accessibleElementById(id));
+    return webArea.attributedStringForTextMarkerRange(range);
+}
+
+if (window.accessibilityController) {
+    output += `paragraph:\n${attributedString("paragraph")}\n\n`;
+    output += `english:\n${attributedString("english")}\n`;
+    debug(output);
+}
+</script>
+</body>
+</html>
