@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+</head>
+<body>
+<script>
+
+const ruleCount = 5000;
+
+// The @namespace rule makes the parsed contents uncacheable, so every replaceSync() parses the text
+// again instead of hitting or growing the stylesheet contents cache.
+let text = "@namespace x url(x);\n";
+for (let i = 0; i < ruleCount; ++i)
+    text += ".c" + i + " { color: red; margin: " + (i % 10) + "px; display: block; }\n";
+
+// Check the parse on a separate sheet: reading cssRules creates CSSOM wrappers, which would move
+// later replaceSync() calls on the measured sheet off the path being measured.
+const checkSheet = new CSSStyleSheet();
+checkSheet.replaceSync(text);
+if (checkSheet.cssRules.length != ruleCount + 1)
+    PerfTestRunner.logFatalError("The stylesheet failed to parse.");
+
+const sheet = new CSSStyleSheet();
+
+PerfTestRunner.measureRunsPerSecond({
+    description: "Measures parsing a stylesheet with " + ruleCount + " style rules that have no nested rules.",
+    run: function() {
+        sheet.replaceSync(text);
+    }
+});
+</script>
+</body>
+</html>

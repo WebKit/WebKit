@@ -1790,7 +1790,8 @@ void CSSParser::consumeBlockContent(CSSParserTokenRange range, StyleRuleType rul
     }
 
     // Store trailing declarations if any
-    storeDeclarations();
+    if (initialDeclarationBlock || ruleType == StyleRuleType::Function)
+        storeDeclarations();
 
     // Restore the initial declaration block
     if (initialDeclarationBlock)
