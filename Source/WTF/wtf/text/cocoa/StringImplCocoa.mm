@@ -40,4 +40,12 @@ RetainPtr<NSString> StringImpl::createNSString()
     return bridge_cast(createCFString());
 }
 
+std::optional<RefPtr<StringImpl>> makeVectorElement(const RefPtr<StringImpl>*, id arrayElement)
+{
+    NSString *nsString = dynamic_objc_cast<NSString>(arrayElement);
+    if (!nsString)
+        return std::nullopt;
+    return { StringImpl::create(nsString) };
+}
+
 }

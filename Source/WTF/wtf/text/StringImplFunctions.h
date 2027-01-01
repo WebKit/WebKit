@@ -763,6 +763,8 @@ template<typename T> requires std::same_as<T, RefPtr<StringImpl>> inline RetainP
     return createNSString(vectorElement);
 }
 
+WTF_EXPORT_PRIVATE std::optional<RefPtr<StringImpl>> makeVectorElement(const RefPtr<StringImpl>*, id);
+
 // Used in a small number of places where the long standing behavior has been "nil if empty".
 template<StringImplPointerLike T> inline RetainPtr<NSString> nsStringNilIfEmpty(const T& string)
 {

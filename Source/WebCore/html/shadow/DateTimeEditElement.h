@@ -54,8 +54,8 @@ class DateTimeEditElement final : public HTMLDivElement, public DateTimeFieldEle
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(DateTimeEditElement);
 public:
     struct LayoutParameters {
-        String dateTimeFormat;
-        String fallbackDateTimeFormat;
+        RefPtr<StringImpl> dateTimeFormat;
+        RefPtr<StringImpl> fallbackDateTimeFormat;
         const CheckedRef<Locale> locale;
         bool shouldHaveMillisecondField { false };
 

@@ -188,7 +188,7 @@ AtomString DateTimeFieldElement::localeIdentifier() const
     return fieldOwner ? fieldOwner->localeIdentifier() : nullAtom();
 }
 
-String DateTimeFieldElement::visibleValue() const
+RefPtr<StringImpl> DateTimeFieldElement::visibleValue() const
 {
     if (hasValue())
         return value();
