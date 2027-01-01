@@ -23,29 +23,25 @@
  * THE POSSIBILITY OF SUCH DAMAGE.
  */
 
-#if !__has_feature(objc_arc)
-#error This file requires ARC. Add the "-fobjc-arc" compiler flag for this file.
-#endif
+#include "config.h"
+#include "WebExtensionAPIPort.h"
 
-#import "config.h"
-#import "WebExtensionAPIPort.h"
-#import <wtf/Borrow.h>
+#include <wtf/Borrow.h>
 
 #if ENABLE(WK_WEB_EXTENSIONS)
 
-#import "CocoaHelpers.h"
-#import "Logging.h"
-#import "MessageSenderInlines.h"
-#import "WebExtensionAPIEvent.h"
-#import "WebExtensionAPINamespace.h"
-#import "WebExtensionAPIRuntime.h"
-#import "WebExtensionContextMessages.h"
-#import "WebExtensionControllerProxy.h"
-#import "WebExtensionUtilities.h"
-#import "WebFrame.h"
-#import "WebProcess.h"
-#import <WebCore/LocalFrameInlines.h>
-#import <WebCore/UserGestureIndicator.h>
+#include "Logging.h"
+#include "MessageSenderInlines.h"
+#include "WebExtensionAPIEvent.h"
+#include "WebExtensionAPINamespace.h"
+#include "WebExtensionAPIRuntime.h"
+#include "WebExtensionContextMessages.h"
+#include "WebExtensionControllerProxy.h"
+#include "WebExtensionUtilities.h"
+#include "WebFrame.h"
+#include "WebProcess.h"
+#include <WebCore/LocalFrameInlines.h>
+#include <WebCore/UserGestureIndicator.h>
 
 namespace WebKit {
 
@@ -99,7 +95,7 @@ void WebExtensionAPIPort::add()
 
     addResult.iterator->value.add(*this);
 
-    RELEASE_LOG_DEBUG(Extensions, "Added port for channel %{public}llu in %{public}@ world", channelIdentifier().toUInt64(), toDebugString(contentWorldType()).createNSString().get());
+    RELEASE_LOG_DEBUG(Extensions, "Added port for channel " PUBLIC_LOG_STRING "%lu in " PUBLIC_LOG_STRING "%s world", channelIdentifier().toUInt64(), toDebugString(contentWorldType()));
 }
 
 void WebExtensionAPIPort::remove()
@@ -123,9 +119,9 @@ void WebExtensionAPIPort::remove()
     webExtensionPorts().remove(entry);
 }
 
-NSString *WebExtensionAPIPort::name()
+String WebExtensionAPIPort::name()
 {
-    return m_name.createNSString().autorelease();
+    return m_name;
 }
 
 JSValueRef WebExtensionAPIPort::sender(JSContextRef context)
@@ -133,11 +129,11 @@ JSValueRef WebExtensionAPIPort::sender(JSContextRef context)
     return m_senderParameters ? toWebAPI(context, m_senderParameters.value()) : JSValueMakeNull(context);
 }
 
-JSValue *WebExtensionAPIPort::error()
+JSValueRef WebExtensionAPIPort::error()
 {
     if (!m_error)
-        return nil;
-    return [JSValue valueWithJSValueRef:m_error.get() inContext:toJSContext(m_error.context().get())];
+        return nullptr;
+    return m_error.get();
 }
 
 void WebExtensionAPIPort::setError(JSContextRef context, JSValueRef error)
@@ -145,24 +141,24 @@ void WebExtensionAPIPort::setError(JSContextRef context, JSValueRef error)
     m_error = Protected(JSContextGetGlobalContext(context), error);
 }
 
-void WebExtensionAPIPort::postMessage(WebFrame& frame, const WebExtensionMessage& message, NSString **outExceptionString)
+void WebExtensionAPIPort::postMessage(WebFrame& frame, const WebExtensionMessage& message, String& outExceptionString)
 {
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/API/runtime/Port#postmessage
 
     if (isDisconnected()) {
-        *outExceptionString = toErrorString(nullString(), nullString(), @"the port is disconnected").createNSString().autorelease();
+        outExceptionString = toErrorString(nullString(), nullString(), "the port is disconnected"_s);
         return;
     }
 
     if (message.length() > webExtensionMaxMessageLength) {
-        *outExceptionString = toErrorString(nullString(), @"message", @"it exceeded the maximum allowed length").createNSString().autorelease();
+        outExceptionString = toErrorString(nullString(), "message"_s, "it exceeded the maximum allowed length"_s);
         return;
     }
 
     if (isQuarantined())
         return;
 
-    RELEASE_LOG_DEBUG(Extensions, "Sent port message for channel %{public}llu from %{public}@ world", channelIdentifier().toUInt64(), toDebugString(contentWorldType()).createNSString().get());
+    RELEASE_LOG_DEBUG(Extensions, "Sent port message for channel " PUBLIC_LOG_STRING "%lu from " PUBLIC_LOG_STRING "%s world", channelIdentifier().toUInt64(), toDebugString(contentWorldType()));
 
     bool userGesture = WebCore::UserGestureIndicator::processingUserGesture();
     WebProcess::singleton().send(Messages::WebExtensionContext::PortPostMessage(contentWorldType(), targetContentWorldType(), owningPageProxyIdentifier(), channelIdentifier(), message, userGesture), extensionContext().identifier());
@@ -175,7 +171,7 @@ void WebExtensionAPIPort::disconnect()
     if (isDisconnected())
         return;
 
-    RELEASE_LOG_DEBUG(Extensions, "Port channel %{public}llu disconnected in %{public}@ world", m_channelIdentifier ? m_channelIdentifier->toUInt64() : 0, toDebugString(contentWorldType()).createNSString().get());
+    RELEASE_LOG_DEBUG(Extensions, "Port channel " PUBLIC_LOG_STRING "%lu disconnected in " PUBLIC_LOG_STRING "%s world", m_channelIdentifier ? m_channelIdentifier->toUInt64() : 0, toDebugString(contentWorldType()));
 
     m_disconnected = true;
 
@@ -190,7 +186,7 @@ void WebExtensionAPIPort::fireMessageEventIfNeeded(const WebExtensionMessage& me
     if (isDisconnected() || isQuarantined() || !m_onMessage || m_onMessage->listeners().isEmpty())
         return;
 
-    RELEASE_LOG_DEBUG(Extensions, "Fired port message event for channel %{public}llu in %{public}@ world", channelIdentifier().toUInt64(), toDebugString(contentWorldType()).createNSString().get());
+    RELEASE_LOG_DEBUG(Extensions, "Fired port message event for channel " PUBLIC_LOG_STRING "%lu in " PUBLIC_LOG_STRING "%s world", channelIdentifier().toUInt64(), toDebugString(contentWorldType()));
 
     // Copy the listeners since call() can trigger a mutation of the listeners.
     auto listenersCopy = m_onMessage->listeners();
@@ -222,7 +218,7 @@ void WebExtensionAPIPort::fireDisconnectEventIfNeeded()
     if (!m_onDisconnect || m_onDisconnect->listeners().isEmpty())
         return;
 
-    RELEASE_LOG_DEBUG(Extensions, "Fired port disconnect event for channel %{public}llu in %{public}@ world", m_channelIdentifier ? m_channelIdentifier->toUInt64() : 0, toDebugString(contentWorldType()).createNSString().get());
+    RELEASE_LOG_DEBUG(Extensions, "Fired port disconnect event for channel " PUBLIC_LOG_STRING "%lu in " PUBLIC_LOG_STRING "%s world", m_channelIdentifier ? m_channelIdentifier->toUInt64() : 0, toDebugString(contentWorldType()));
 
     // Copy the listeners since call() can trigger a mutation of the listeners.
     auto listenersCopy = m_onDisconnect->listeners();

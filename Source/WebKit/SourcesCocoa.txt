@@ -631,7 +631,6 @@ WebProcess/Extensions/API/Cocoa/WebExtensionAPIMenusCocoa.mm
 WebProcess/Extensions/API/Cocoa/WebExtensionAPINotificationsCocoa.mm
 WebProcess/Extensions/API/Cocoa/WebExtensionAPIOffscreenCocoa.mm
 WebProcess/Extensions/API/Cocoa/WebExtensionAPIPermissionsCocoa.mm
-WebProcess/Extensions/API/Cocoa/WebExtensionAPIPortCocoa.mm
 WebProcess/Extensions/API/Cocoa/WebExtensionAPIRuntimeCocoa.mm
 WebProcess/Extensions/API/Cocoa/WebExtensionAPIScriptingCocoa.mm
 WebProcess/Extensions/API/Cocoa/WebExtensionAPISidebarActionCocoa.mm

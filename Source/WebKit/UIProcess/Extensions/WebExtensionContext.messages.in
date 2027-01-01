@@ -140,11 +140,13 @@ messages -> WebExtensionContext {
     [Validator=isLoaded] PermissionsContains(HashSet<String> permissions, HashSet<String> origins) -> (bool containsPermissions)
     [Validator=isLoaded] PermissionsRequest(HashSet<String> permissions, HashSet<String> origins) -> (bool success)
     [Validator=isLoaded] PermissionsRemove(HashSet<String> permissions, HashSet<String> origins) -> (bool success)
+#endif
 
     // Port APIs
     [Validator=isLoaded] PortPostMessage(WebKit::WebExtensionContentWorldType sourceContentWorldType, WebKit::WebExtensionContentWorldType targetContentWorldType, std::optional<WebKit::WebPageProxyIdentifier> sendingPageProxyIdentifier, WebKit::WebExtensionPortChannelIdentifier channelIdentifier, struct WebKit::WebExtensionMessage message, bool userGesture)
     [Validator=isLoaded] PortRemoved(WebKit::WebExtensionContentWorldType sourceContentWorldType, WebKit::WebExtensionContentWorldType targetContentWorldType, WebKit::WebPageProxyIdentifier pageProxyIdentifier, WebKit::WebExtensionPortChannelIdentifier channelIdentifier)
 
+#if PLATFORM(COCOA)
     // Runtime APIs
     [Validator=isLoaded] RuntimeGetBackgroundPage() -> (std::expected<std::optional<WebCore::PageIdentifier>, WebKit::WebExtensionError> result)
     [Validator=isLoaded] RuntimeOpenOptionsPage() -> (std::expected<void, WebKit::WebExtensionError> result)

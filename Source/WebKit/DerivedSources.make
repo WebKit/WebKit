@@ -1129,7 +1129,6 @@ EXTENSION_INTERFACES = \
     WebExtensionAPINotifications \
     WebExtensionAPIOffscreen \
     WebExtensionAPIPermissions \
-    WebExtensionAPIPort \
     WebExtensionAPIScripting \
     WebExtensionAPISidePanel \
     WebExtensionAPISidebarAction \
@@ -1154,6 +1153,7 @@ CPP_EXTENSION_INTERFACES = \
     WebExtensionAPIEvent \
     WebExtensionAPIExtensionTypes \
 	WebExtensionAPINamespace \
+    WebExtensionAPIPort \
     WebExtensionAPIRuntime \
     WebExtensionAPIStorage \
     WebExtensionAPIStorageArea \
