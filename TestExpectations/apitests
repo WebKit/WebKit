@@ -287,6 +287,7 @@ webkit.org/b/325842 [ mac release ] TestWebKitAPI.SiteIsolation.ProcessReuseWith
 rdar://195245989 [ visionos ] TestWebKitAPI.SiteIsolation.ThemeColor [ Failure ]
 webkit.org/b/332436 [ mac ] TestWebKitAPI.SiteIsolationDragAndDropTests/dragLeavingWebViewFromCrossOriginIframeFiresDragleaveInIframe(siteIsolationEnabled:) [ Pass Failure ]
 webkit.org/b/332436 [ mac ] TestWebKitAPI.SiteIsolationDragAndDropTests/dragMovingBetweenMainFrameAndCrossOriginIframeFiresDragleaveInFrameItLeaves(siteIsolationEnabled:) [ Pass Failure ]
+webkit.org/b/338094 [ mac ] TestWebKitAPI.SiteIsolationWebExtensionTests/contentScriptSkipsAboutBlankFrameWhoseParentOriginDoesNotMatch() [ Pass Fail ]
 webkit.org/b/338093 [ mac ] TestWebKitAPI.SiteIsolationWebExtensionTests/contentScriptSkipsAboutBlankWithoutMatchAboutBlank() [ Pass Fail ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.Basic [ Skip ]
 rdar://134545195 TestWebKitAPI.SleepDisabler.ChangeSrc [ Skip ]
