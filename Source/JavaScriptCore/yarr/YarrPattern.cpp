@@ -83,8 +83,7 @@ public:
             return;
         }
 
-        for (size_t i = 0; i < other->m_strings.size(); ++i)
-            m_strings.append(other->m_strings[i]);
+        unionStrings(other->m_strings);
         for (size_t i = 0; i < other->m_matches8.size(); ++i)
             addSorted(m_matches8, other->m_matches8[i]);
         for (size_t i = 0; i < other->m_ranges8.size(); ++i)
@@ -93,7 +92,6 @@ public:
             addSorted(m_matches32, other->m_matches32[i]);
         for (size_t i = 0; i < other->m_ranges32.size(); ++i)
             addSortedRange(m_ranges32, other->m_ranges32[i].begin, other->m_ranges32[i].end);
-        m_mayContainStrings |= other->hasStrings();
     }
 
     void appendInverted(const CharacterClass* other)
@@ -339,8 +337,9 @@ public:
     void putUnicodeIgnoreCase(const CharacterClass* other)
     {
         ASSERT(m_isCaseInsensitive && m_compileMode != CompileMode::Legacy && isUnionSetOp());
-        for (auto& string : other->m_strings)
-            m_strings.append(string);
+        auto strings = other->m_strings;
+        canonicalizeStrings(strings);
+        unionStrings(strings);
         for (char32_t ch : other->m_matches8)
             putChar(ch);
         for (auto& range : other->m_ranges8)
@@ -349,7 +348,6 @@ public:
             putChar(ch);
         for (auto& range : other->m_ranges32)
             putUnicodeRange(range.begin, range.end);
-        m_mayContainStrings |= other->hasStrings();
     }
 
     void atomClassStringDisjunction(Vector<Vector<char32_t>>& disjunctionStrings)
@@ -361,8 +359,6 @@ public:
         Vector<char32_t> matches32;
         Vector<CharacterRange> emptyRanges;
 
-        sort(disjunctionStrings);
-
         auto addCh = [&](char32_t ch) {
             if (isLatin1(ch))
                 matches8.append(ch);
@@ -370,7 +366,7 @@ public:
                 matches32.append(ch);
         };
 
-        for (auto string : disjunctionStrings) {
+        for (auto& string : disjunctionStrings) {
             if (string.size() == 1) {
                 char32_t ch = string[0];
                 if (!m_isCaseInsensitive) {
@@ -397,6 +393,7 @@ public:
             utf32Strings.append(string);
         }
 
+        canonicalizeStrings(utf32Strings);
         performSetOpWithStrings(utf32Strings);
         performSetOpWithMatches(matches8, emptyRanges, matches32, emptyRanges);
     }
@@ -480,19 +477,52 @@ public:
         return 0;
     }
 
-    static void sort(Vector<Vector<char32_t>>& utf32Strings)
+    // Returns the same representative for every character that matches ch when ignoring case.
+    NODELETE static char32_t canonicalizeUnicodeIgnoreCase(char32_t ch)
     {
+        const CanonicalizationRange* info = unicodeCanonicalRangeInfoFor(ch);
+        if (info->type == CanonicalizeUnique)
+            return ch;
+        if (info->type == CanonicalizeSet)
+            return *unicodeCanonicalCharacterSetInfo(info->value);
+        return std::min(ch, getCanonicalPair(info, ch));
+    }
+
+    // The set operations on strings walk both operands in parallel, so each operand has to be sorted
+    // and free of duplicates. When ignoring case, strings that match the same input also have to be
+    // represented by the same code points.
+    // https://tc39.es/ecma262/#sec-maybesimplecasefolding
+    void canonicalizeStrings(Vector<Vector<char32_t>>& utf32Strings)
+    {
+        if (m_isCaseInsensitive) {
+            for (auto& string : utf32Strings) {
+                for (auto& ch : string)
+                    ch = canonicalizeUnicodeIgnoreCase(ch);
+            }
+        }
+
         std::ranges::sort(utf32Strings, [](const auto& a, const auto& b) {
             return compareUTF32Strings(a, b) < 0;
         });
+
+        auto duplicates = std::ranges::unique(utf32Strings);
+        utf32Strings.shrink(utf32Strings.size() - duplicates.size());
+    }
+
+    NODELETE static bool areStringsSortedAndUnique(const Vector<Vector<char32_t>>& utf32Strings)
+    {
+        for (size_t i = 1; i < utf32Strings.size(); ++i) {
+            if (compareUTF32Strings(utf32Strings[i - 1], utf32Strings[i]) >= 0)
+                return false;
+        }
+        return true;
     }
 
     std::unique_ptr<CharacterClass> charClass()
     {
         coalesceTables();
 
-        if (!m_strings.isEmpty())
-            sort(m_strings);
+        ASSERT(areStringsSortedAndUnique(m_strings));
 
         auto characterClass = makeUnique<CharacterClass>();
 
@@ -730,6 +760,8 @@ private:
 
     void unionStrings(const Vector<Vector<char32_t>>& rhsStrings)
     {
+        ASSERT(areStringsSortedAndUnique(rhsStrings));
+
         // result should include strings in either the LHS or RHS
         Vector<Vector<char32_t>> result;
         size_t lhsIndex = 0;
@@ -764,6 +796,8 @@ private:
 
     void intersectionStrings(const Vector<Vector<char32_t>>& rhsStrings)
     {
+        ASSERT(areStringsSortedAndUnique(rhsStrings));
+
         // result should include strings that are in both the LHS and RHS.
         Vector<Vector<char32_t>> result;
         size_t lhsIndex = 0;
@@ -790,6 +824,8 @@ private:
 
     void subtractionStrings(const Vector<Vector<char32_t>>& rhsStrings)
     {
+        ASSERT(areStringsSortedAndUnique(rhsStrings));
+
         // result should include strings in LHS that are not in RHS.
         Vector<Vector<char32_t>> result;
         size_t lhsIndex = 0;
