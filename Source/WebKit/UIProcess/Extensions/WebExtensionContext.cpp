@@ -1789,6 +1789,12 @@ bool WebExtensionContext::purgeMatchedRulesFromBefore(const WallTime& startTime)
 
 void WebExtensionContext::addDeclarativeNetRequestRules(WebUserContentControllerProxy& controllerProxy)
 {
+    // Use the list from the last compile when there is one, since a lookup waits behind any compile in progress.
+    if (RefPtr ruleList = m_declarativeNetRequestContentRuleList) {
+        controllerProxy.addContentRuleList(*ruleList, m_baseURL);
+        return;
+    }
+
     API::ContentRuleListStore::defaultStoreSingleton().lookupContentRuleListFile(declarativeNetRequestContentRuleListFilePath(), String { uniqueIdentifier() }, WebCore::ContentExtensions::CSSSelectorsAllowed::No, [this, protectedThis = Ref { *this }, controllerProxy = Ref { controllerProxy }](RefPtr<API::ContentRuleList> ruleList, std::error_code) {
         if (!ruleList)
             return;
@@ -1803,6 +1809,13 @@ void WebExtensionContext::addDeclarativeNetRequestRules(WebUserContentController
 
 void WebExtensionContext::addDeclarativeNetRequestRulesToPrivateUserContentControllers()
 {
+    if (RefPtr ruleList = m_declarativeNetRequestContentRuleList) {
+        for (Ref controller : extensionController()->allPrivateUserContentControllers())
+            controller->addContentRuleList(*ruleList, m_baseURL);
+
+        return;
+    }
+
     API::ContentRuleListStore::defaultStoreSingleton().lookupContentRuleListFile(declarativeNetRequestContentRuleListFilePath(), String { uniqueIdentifier() }, WebCore::ContentExtensions::CSSSelectorsAllowed::No, [this, protectedThis = Ref { *this }](RefPtr<API::ContentRuleList> ruleList, std::error_code) {
         if (!ruleList)
             return;
