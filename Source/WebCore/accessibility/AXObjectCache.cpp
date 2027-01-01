@@ -4908,8 +4908,11 @@ void AXObjectCache::handleAttributeChange(Element* element, const QualifiedName&
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     else if (attrName == draggableAttr)
         postNotification(protect(get(*element)), AXNotification::DraggableStateChanged);
-    else if (attrName == langAttr)
+    else if (attrName == langAttr) {
         updateIsolatedTree(protect(get(*element)), AXNotification::LanguageChanged);
+        if (Ref document = element->document(); element == document->documentElement())
+            updateIsolatedTree(protect(get(document.get())), AXNotification::LanguageChanged);
+    }
     else if (attrName == nameAttr)
         postNotification(protect(get(*element)), AXNotification::NameChanged);
     else if (attrName == placeholderAttr)

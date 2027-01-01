@@ -1943,6 +1943,13 @@ String AccessibilityObject::language() const
     if (!lang.isEmpty())
         return lang;
 
+    if (isWebArea()) {
+        if (RefPtr document = this->document()) {
+            if (const auto& documentLanguage = document->effectiveDocumentElementLanguage(); !documentLanguage.isEmpty())
+                return documentLanguage;
+        }
+    }
+
     if (isScrollArea() && !parentObject()) {
         // If this is the root, use the content language specified in the meta tag.
         if (RefPtr document = this->document())
