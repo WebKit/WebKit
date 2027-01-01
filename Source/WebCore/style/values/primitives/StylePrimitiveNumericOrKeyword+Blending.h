@@ -52,6 +52,15 @@ template<PrimitiveNumericOrKeywordDerived StyleType> struct NumericOrKeywordBlen
     }
     auto blend(const StyleType& a, const StyleType& b, const BlendingContext& context) -> StyleType
     {
+        if constexpr (StyleType::tracksQuirkyEm) {
+            if (a.isDimension() && b.isDimension() && context.isReplace()) {
+                if (!context.progress)
+                    return a;
+                if (context.progress == 1)
+                    return b;
+            }
+        }
+
         return a.switchOnUsingNumeric(
             [&]<Numeric T>(const T& from) -> StyleType {
                 if (auto to = b.template tryGet<T>())

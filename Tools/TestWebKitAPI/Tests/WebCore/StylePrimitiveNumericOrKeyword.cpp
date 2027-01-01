@@ -25,6 +25,7 @@
 #include "config.h"
 
 #include "Helpers/Test.h"
+#include <WebCore/StyleMargin.h>
 #include <WebCore/StylePrimitiveNumericTypes.h>
 #include <WebCore/StyleSizeOrKeyword.h>
 
@@ -156,15 +157,55 @@ TEST(WebCore, StylePrimitiveNumericOrKeywordFloatBesideDouble)
     EXPECT_TRUE(length.isKnownPositive());
     EXPECT_FALSE(length.isKnownZero());
 
-    TrackBreadth quirky { TrackBreadth::Dimension { 1.1f }, true };
-    EXPECT_TRUE(quirky.hasQuirk());
-    EXPECT_TRUE(quirky.get<LengthPercentage>().hasQuirk());
-    EXPECT_TRUE(TrackBreadth { quirky.get<LengthPercentage>() }.hasQuirk());
-
     EXPECT_TRUE(TrackBreadth { 0_css_px }.isKnownZero());
     EXPECT_TRUE(TrackBreadth { 0_css_fr }.isKnownZero());
     EXPECT_FALSE(TrackBreadth { CSS::Keyword::Auto { } }.isKnownZero());
     EXPECT_TRUE(TrackBreadth { CSS::Keyword::Auto { } }.isPossiblyZero());
+}
+
+template<typename T> concept HasQuirk = requires (const T& value) { value.hasQuirk(); };
+static_assert(HasQuirk<Style::MarginEdge>);
+static_assert(!HasQuirk<Style::LengthPercentage<>>);
+static_assert(!HasQuirk<TrackBreadth>);
+static_assert(!HasQuirk<Style::PrimitiveNumericOrKeyword<Style::LengthPercentage<>, CSS::Keyword::Auto>>);
+static_assert(sizeof(Style::MarginEdge) == 8);
+
+TEST(WebCore, StylePrimitiveNumericOrKeywordTracksQuirkyEm)
+{
+    using MarginEdge = Style::MarginEdge;
+
+    MarginEdge quirky { MarginEdge::Dimension { 16.0f }, true };
+    MarginEdge normal { MarginEdge::Dimension { 16.0f }, false };
+
+    EXPECT_TRUE(quirky.hasQuirk());
+    EXPECT_FALSE(normal.hasQuirk());
+    EXPECT_FALSE(quirky == normal);
+    EXPECT_TRUE(normal == MarginEdge { 16_css_px });
+    EXPECT_TRUE(quirky.hasSameType(normal));
+
+    EXPECT_TRUE(quirky.isDimension());
+    EXPECT_FALSE(quirky.isPercentage());
+    EXPECT_FALSE(quirky.isCalc());
+    EXPECT_FALSE(quirky.isAuto());
+    EXPECT_TRUE(quirky.isNumeric());
+    EXPECT_TRUE(quirky.isKnownPositive());
+    EXPECT_TRUE(quirky.get<MarginEdge::Dimension>() == MarginEdge::Dimension { 16.0f });
+    EXPECT_TRUE(quirky.get<Style::LengthPercentage<>>() == Style::LengthPercentage<> { 16_css_px });
+
+    auto name = quirky.switchOn(
+        [](const MarginEdge::Dimension&) { return "dimension"_s; },
+        [](const MarginEdge::Percentage&) { return "percentage"_s; },
+        [](const MarginEdge::Calc&) { return "calc"_s; },
+        [](const CSS::Keyword::Auto&) { return "auto"_s; }
+    );
+    EXPECT_EQ(name, "dimension"_s);
+
+    auto copy = quirky;
+    EXPECT_TRUE(copy.hasQuirk());
+    EXPECT_TRUE(copy == quirky);
+
+    EXPECT_FALSE(MarginEdge { CSS::Keyword::Auto { } }.hasQuirk());
+    EXPECT_FALSE(MarginEdge { 50_css_percentage }.hasQuirk());
 }
 
 TEST(WebCore, StylePrimitiveNumericOrKeywordCopyAndMove)

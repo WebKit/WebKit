@@ -71,13 +71,11 @@ enum class PrimitiveDataEvaluationKind : uint8_t {
 
 struct PrimitiveDataBase {
     uint8_t type() const { return m_opaqueType; }
-    bool hasQuirk() const { return m_hasQuirk; }
 
 protected:
-    PrimitiveDataBase(uint8_t opaqueType, PrimitiveDataKind kind, bool hasQuirk = false)
+    PrimitiveDataBase(uint8_t opaqueType, PrimitiveDataKind kind)
         : m_opaqueType { opaqueType }
         , m_kind { kind }
-        , m_hasQuirk { hasQuirk }
     {
     }
 
@@ -121,7 +119,6 @@ protected:
 
     uint8_t m_opaqueType { 0 };
     PrimitiveDataKind m_kind { PrimitiveDataKind::None };
-    bool m_hasQuirk { false };
 };
 
 template<PrimitiveDataValue... Vs> struct PrimitiveData : PrimitiveDataBase {
@@ -132,8 +129,8 @@ template<PrimitiveDataValue... Vs> struct PrimitiveData : PrimitiveDataBase {
     {
     }
 
-    template<WTF::IsAnyOf<Vs...> V> PrimitiveData(uint8_t opaqueType, V value, bool hasQuirk = false)
-        : PrimitiveDataBase { opaqueType, kindForValue<V>(), hasQuirk }
+    template<WTF::IsAnyOf<Vs...> V> PrimitiveData(uint8_t opaqueType, V value)
+        : PrimitiveDataBase { opaqueType, kindForValue<V>() }
     {
         member<V>(m_storage) = value;
     }
@@ -244,7 +241,7 @@ template<PrimitiveDataValue... Vs> struct PrimitiveData : PrimitiveDataBase {
 
     bool operator==(const PrimitiveData& other) const
     {
-        if (m_opaqueType != other.m_opaqueType || m_kind != other.m_kind || m_hasQuirk != other.m_hasQuirk)
+        if (m_opaqueType != other.m_opaqueType || m_kind != other.m_kind)
             return false;
         if (usesHandle())
             return areHandlesEqual(m_storage.handle, other.m_storage.handle);

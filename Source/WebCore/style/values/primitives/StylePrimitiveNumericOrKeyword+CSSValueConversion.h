@@ -147,7 +147,7 @@ auto convertFromCSSValueIfUnitMatches(ConversionState& conversionState, const CS
                     return StyleType { toStyle(CSSPercentageRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...) };
                 if (auto unit = CSSDimensionRaw::UnitTraits::validate(raw.unit)) {
                     auto dimension = toStyle(CSSDimensionRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...);
-                    if constexpr (IsLengthPercentage<NumericType>)
+                    if constexpr (StyleType::tracksQuirkyEm)
                         return StyleType { dimension, *unit == CSS::LengthUnit::QuirkyEm };
                     else
                         return StyleType { dimension };

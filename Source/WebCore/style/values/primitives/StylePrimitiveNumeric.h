@@ -213,11 +213,6 @@ template<CSS::DimensionPercentageNumeric CSSType> struct PrimitiveNumeric<CSSTyp
     {
     }
 
-    PrimitiveNumeric(Dimension dimension, bool hasQuirk) requires (category == WebCore::CSS::Category::LengthPercentage)
-        : m_value(indexForType<Dimension>(), dimension.unresolvedValue(), hasQuirk)
-    {
-    }
-
     PrimitiveNumeric(Percentage percentage)
         : m_value(indexForType<Percentage>(), percentage.unresolvedValue())
     {
@@ -252,8 +247,6 @@ template<CSS::DimensionPercentageNumeric CSSType> struct PrimitiveNumeric<CSSTyp
         : m_value(token)
     {
     }
-
-    bool hasQuirk() const { return m_value.hasQuirk(); }
 
     ALWAYS_INLINE bool isDimension() const { return holdsAlternative<Dimension>(); }
     ALWAYS_INLINE bool isPercentage() const { return holdsAlternative<Percentage>(); }
