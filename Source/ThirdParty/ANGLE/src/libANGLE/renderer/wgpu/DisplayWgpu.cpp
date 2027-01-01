@@ -154,10 +154,8 @@ egl::Error DisplayWgpu::initialize(egl::Display *display)
 
     initializeFeatures();
 
-    const bool float32Filterable =
-        mProcTable.deviceHasFeature(mDevice.get(), WGPUFeatureName_Float32Filterable);
-    webgpu::GenerateCaps(mLimitsWgpu, float32Filterable, &mGLCaps, &mGLTextureCaps, &mGLExtensions,
-                         &mGLLimitations, &mEGLCaps, &mEGLExtensions, &mMaxSupportedClientVersion);
+    webgpu::GenerateCaps(*this, &mGLCaps, &mGLTextureCaps, &mGLExtensions, &mGLLimitations,
+                         &mEGLCaps, &mEGLExtensions, &mMaxSupportedClientVersion);
 
     return egl::NoError();
 }

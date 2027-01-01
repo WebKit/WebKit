@@ -2862,22 +2862,32 @@
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_DEPTH_COMPONENT_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_DEPTH_STENCIL_* = SKIP
 // The WebGPU backend creates its textures with the render attachment usage, which WebGPU doesn't
-// allow for these formats.
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R11F_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R8_SNORM_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RG8_SNORM_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGB8_SNORM_* = SKIP
+// allow for GL_RGB9_E5.
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGB9_* = SKIP
-42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGBA8_SNORM_* = SKIP
 // The WebGPU backend accepts uploads to the unsized sRGB formats, which the test expects to fail.
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_SRGB8_ALPHA8_GL_SRGB_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_SRGB8_GL_SRGB_* = SKIP
 // glTexSubImage2D() of these formats and types uploads incorrect values on the WebGPU backend.
+42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R11F_G11F_B10F_GL_RGB_GL_FLOAT_TexSubImage2D_* = SKIP
+42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R11F_G11F_B10F_GL_RGB_GL_HALF_*TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_R16F_GL_RED_GL_FLOAT_TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RG16F_GL_RG_GL_FLOAT_TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGB16F_GL_RGB_GL_FLOAT_TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGB5_A1_GL_RGBA_GL_UNSIGNED_INT_*TexSubImage2D_* = SKIP
 42266907 WGPU : TextureUploadFormatCombinationTest.Upload/ES3_WebGPU__GL_RGBA16F_GL_RGBA_GL_FLOAT_TexSubImage2D_* = SKIP
+// These tests need GL_EXT_color_buffer_float, and fail for reasons that the extension doesn't
+// change. A framebuffer with an unsized GL_DEPTH_COMPONENT texture is incomplete, and the WebGPU
+// backend samples depth textures as float textures, which WebGPU doesn't allow.
+42266907 WGPU : DepthWriteTest.Test/ES3_WebGPU__*_Clipped_* = SKIP
+// Eight GL_RGBA32F color attachments exceed maxColorAttachmentBytesPerSample of WebGPU.
+42266907 WGPU : NonMSAA/DrawBuffersAnyFormatTestES3.*ClearIterativeAttachmentCount/ES3_WebGPU__GL_RGBA32F_* = SKIP
+// CopyTextureCHROMIUM creates its destination textures with the render attachment usage, which
+// WebGPU doesn't allow for these formats.
+42266907 WGPU : CopyTextureTestES3.ES3FloatFormats/* = SKIP
+42266907 WGPU : CopyTextureTestES3.CopySubTextureOffsetNonRenderableFloat/* = SKIP
+// glCopyTexSubImage3D() into a 3D texture doesn't set the depth slice of the attachment, which
+// WebGPU requires.
+42266907 WGPU : CopyTexImageTestES3.Snorm3DTextureNonZeroOffset/* = SKIP
 // WebGPU draws points of one pixel, whatever gl_PointSize is.
 42266907 WGPU : MultisampleTest.Point/* = SKIP
 42266907 WGPU : BlitFramebufferTest.BlitLargeColorSmallDepthAttachments/* = SKIP
@@ -3177,7 +3187,6 @@
 // fail, crash or time out on the WebGPU backend.
 336559 WGPU : AttributeDataTypeMismatchTest.*/* = SKIP
 336559 WGPU : BlendIntegerTest.*/* = SKIP
-336559 WGPU : BlendMinMaxTest.RGBA16F/ES3_WebGPU = SKIP
 336559 WGPU : CopyTexImagePreRotationTest.NonZeroNonSquare/* = SKIP
 336559 WGPU : CopyTexImageTestES3.3DSubImageDrawMismatchedTextureTypes/* = SKIP
 336559 WGPU : CopyTexImageTestES3.3DSubImageDrawTextureData/* = SKIP
@@ -3430,7 +3439,6 @@
 336559 WGPU : PixelUnpackBufferOffsetTest.*/* = SKIP
 336559 WGPU : ProvokingVertexBufferUpdateTest.*/* = SKIP
 336559 WGPU : ProvokingVertexTest.*/* = SKIP
-336559 WGPU : ReadPixelsFloat32TypePBOTest.*/* = SKIP
 336559 WGPU : ReadPixelsMultipleColorAttachmentsTest.ReadFromEachIntegerAttachment/* = SKIP
 336559 WGPU : ReadPixelsPBODrawTest.*/* = SKIP
 336559 WGPU : Restart/DrawElementsVariantsTest.Draw/*_Flat_* = SKIP
@@ -3487,7 +3495,6 @@
 336559 WGPU : Texture2DTestES3.TextureCOMPRESSEDRGB8ETC2ImplicitAlpha1/* = SKIP
 336559 WGPU : Texture2DTestES3.TextureCOMPRESSEDSRGB8ETC2ImplicitAlpha1/* = SKIP
 336559 WGPU : Texture2DTestES3.TextureRGB9E5ImplicitAlpha1/* = SKIP
-336559 WGPU : Texture2DTestES3.TextureRGBSNORMImplicitAlpha1/* = SKIP
 336559 WGPU : Texture2DTestES3.UnpackImageHeight2DDepth/* = SKIP
 336559 WGPU : Texture2DTestES3PBORobustInit.DepthLevel0InitWithoutPBO/* = SKIP
 336559 WGPU : Texture2DTestES3RobustInit.CopyTexImagePartiallyOutOfBoundsSelf/* = SKIP
@@ -3513,7 +3520,6 @@
 336559 WGPU : Texture3DTestES3.LargeLevel0ThenSmallLevel1FBOAttach/* = SKIP
 336559 WGPU : Texture3DTestES3.NPOT17x17x17GenerateMipmapDrawThenRaiseBaseLevelAndPartialSubImage/* = SKIP
 336559 WGPU : Texture3DTestES3.NPOTGenerateMipmapDrawThenRaiseBaseLevelAndSubImage/* = SKIP
-336559 WGPU : Texture3DTestES3.PixelUnpackReloadTexImage/* = SKIP
 336559 WGPU : Texture3DTestES3.RGB3D/* = SKIP
 336559 WGPU : Texture3DTestES3.TexStorage3DNPOTWithNonZeroBaseLevel/* = SKIP
 336559 WGPU : Texture3DTestES3.UploadLayerThenBlend/* = SKIP
