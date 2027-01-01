@@ -90,8 +90,8 @@ struct PrimitiveData {
     }
 
     float value() const { ASSERT(!usesHandle()); return m_floatValue; }
-    NODELETE Calculation::Value& calculationValue() const;
-    NODELETE CalcSizeValue& calcSizeValue() const;
+    NODELETE WEBCORE_EXPORT Calculation::Value& calculationValue() const;
+    NODELETE WEBCORE_EXPORT CalcSizeValue& calcSizeValue() const;
 
     bool isKnownZero(PrimitiveDataEvaluationKind) const;
     bool isKnownPositive(PrimitiveDataEvaluationKind) const;
@@ -110,8 +110,8 @@ struct PrimitiveData {
 private:
     WEBCORE_EXPORT float nonNanCalculatedValue(CSS::Range, float maxValue, const ZoomFactor& usedZoom) const;
     WEBCORE_EXPORT double nonNanCalcSizeValue(CSS::Range, double maxValue, const ZoomFactor& usedZoom) const;
-    bool isCalculatedEqual(const PrimitiveData&) const;
-    bool isCalcSizeEqual(const PrimitiveData&) const;
+    WEBCORE_EXPORT bool isCalculatedEqual(const PrimitiveData&) const;
+    WEBCORE_EXPORT bool isCalcSizeEqual(const PrimitiveData&) const;
 
     // Both of these kinds store a handle in the union rather than a float, but into different maps.
     bool usesHandle() const { return m_kind == PrimitiveDataKind::Calculation || m_kind == PrimitiveDataKind::CalcSize; }

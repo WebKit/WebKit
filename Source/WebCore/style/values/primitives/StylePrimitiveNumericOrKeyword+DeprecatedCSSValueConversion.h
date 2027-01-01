@@ -32,7 +32,7 @@ namespace Style {
 
 // MARK: - Deprecated Conversions
 
-template<PrimitiveNumericOrKeywordDerived StyleType, typename... Rest>
+template<LengthPercentageOrKeywordDerived StyleType, typename... Rest>
 auto deprecatedConvertPrimitiveNumericOrKeywordFromCSSValue(const CSSPrimitiveValue& value, Rest&&... rest) -> std::optional<StyleType>
 {
     using CSSSpecified = typename StyleType::Specified::CSS;
@@ -55,7 +55,7 @@ auto deprecatedConvertPrimitiveNumericOrKeywordFromCSSValue(const CSSPrimitiveVa
     );
 }
 
-template<PrimitiveNumericOrKeywordDerived StyleType, typename... Rest>
+template<LengthPercentageOrKeywordDerived StyleType, typename... Rest>
 auto deprecatedConvertPrimitiveNumericOrKeywordFromCSSValue(const CSSValue& value, Rest&&... rest) -> std::optional<StyleType>
 {
     using namespace CSS::Literals;
@@ -78,7 +78,7 @@ auto deprecatedConvertPrimitiveNumericOrKeywordFromCSSValue(const CSSValue& valu
     }
 }
 
-template<PrimitiveNumericOrKeywordDerived StyleType> struct DeprecatedCSSValueConversion<StyleType> {
+template<LengthPercentageOrKeywordDerived StyleType> struct DeprecatedCSSValueConversion<StyleType> {
     template<typename... Rest> auto operator()(const CSSValue& value, Rest&&... rest) -> std::optional<StyleType>
     {
         return deprecatedConvertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(value, std::forward<Rest>(rest)...);

@@ -42,6 +42,9 @@ template<CSSValueID C> inline constexpr bool isSpecificKeyword<Constant<C>> = tr
 
 template<typename Keyword> concept SpecificKeyword = Detail::isSpecificKeyword<Keyword>;
 
+// For use with Brigand, which cannot take a concept.
+template<typename T> struct IsSpecificKeyword : std::bool_constant<SpecificKeyword<T>> { };
+
 // MARK: - Conversion
 
 template<> struct CSSValueCreation<Keyword> { NODELETE Ref<CSSValue> operator()(CSSValuePool&, const Keyword&); };

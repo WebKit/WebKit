@@ -28,7 +28,6 @@
 #include "StyleBuilderChecking.h"
 #include "StylePrimitiveNumericOrKeyword.h"
 #include "StylePrimitiveNumericTypes+Conversions.h"
-#include "StyleSizeOrKeyword.h"
 
 namespace WebCore::Style {
 
@@ -92,78 +91,93 @@ auto convertPrimitiveNumericOrKeywordFromCSSValue(const CSSToLengthConversionDat
     return convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(value, std::forward<Rest>(rest)...);
 }
 
-template<LengthPercentageOrKeywordDerived StyleType, typename... Rest>
+template<PrimitiveNumericOrKeywordDerived StyleType>
+auto invalidPrimitiveNumericOrKeyword() -> StyleType
+{
+    using NumericType = brigand::front<typename StyleType::NumericTypes>;
+    if constexpr (DimensionPercentageNumeric<NumericType>)
+        return StyleType { typename NumericType::Dimension { 0 } };
+    else
+        return StyleType { NumericType { 0 } };
+}
+
+template<PrimitiveNumericOrKeywordDerived StyleType, typename... Rest>
 auto convertPrimitiveNumericOrKeywordFromCSSValue(BuilderState& state, const CSSKeywordValue& value, Rest&&... rest) -> StyleType
 {
-    using namespace CSS::Literals;
-
     auto result = convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(value, std::forward<Rest>(rest)...);
     if (result)
         return *result;
 
     state.setCurrentPropertyInvalidAtComputedValueTime();
-    return 0_css_px;
+    return invalidPrimitiveNumericOrKeyword<StyleType>();
 }
 
-// MARK: <length-percentage> conversion
+// MARK: Numeric conversion
 
-template<LengthPercentageOrKeywordDerived StyleType, typename... Rest>
-auto convertPrimitiveNumericOrKeywordFromCSSValue(const CSSToLengthConversionData& conversionData, const CSSPrimitiveValue& value, Rest&&... rest) -> std::optional<StyleType>
+template<Numeric NumericType, PrimitiveNumericOrKeywordDerived StyleType, typename ConversionState, typename... Rest>
+auto convertFromCSSValueIfUnitMatches(ConversionState& conversionState, const CSSPrimitiveValue& value, Rest&&... rest) -> std::optional<StyleType>
 {
-    using CSSSpecified = typename StyleType::Specified::CSS;
-    using CSSRaw = typename CSSSpecified::Raw;
-    using CSSDimensionRaw = typename CSSRaw::Dimension;
-    using CSSPercentageRaw = typename CSSRaw::Percentage;
+    using CSSRaw = typename NumericType::CSS::Raw;
 
     return WTF::switchOn(value,
         [&](const CSSPrimitiveValue::Calc& calc) -> std::optional<StyleType> {
-            return StyleType { toStyle(CSS::UnevaluatedCalc<CSSRaw> { calc }, conversionData, std::forward<Rest>(rest)...) };
+            if constexpr (StyleType::numericTypeCount > 1) {
+                auto type = calc.primitiveType();
+                if (!CSSRaw::UnitTraits::validate(type) && !(IsLengthPercentage<NumericType> && type == CSSUnitType::CalcPercentageWithLength))
+                    return std::nullopt;
+            }
+            return StyleType { toStyle(CSS::UnevaluatedCalc<CSSRaw> { calc }, conversionState, std::forward<Rest>(rest)...) };
         },
         [&](const CSSPrimitiveValue::Raw& raw) -> std::optional<StyleType> {
-            if (auto unit = CSSPercentageRaw::UnitTraits::validate(raw.unit))
-                return StyleType { toStyle(CSSPercentageRaw(*unit, raw.value), conversionData, std::forward<Rest>(rest)...) };
-            if (auto unit = CSSDimensionRaw::UnitTraits::validate(raw.unit))
-                return StyleType { toStyle(CSSDimensionRaw(*unit, raw.value), conversionData, std::forward<Rest>(rest)...), *unit == CSS::LengthUnit::QuirkyEm };
+            if constexpr (IsLengthPercentage<NumericType>) {
+                using CSSDimensionRaw = typename CSSRaw::Dimension;
+                using CSSPercentageRaw = typename CSSRaw::Percentage;
 
+                if (auto unit = CSSPercentageRaw::UnitTraits::validate(raw.unit))
+                    return StyleType { toStyle(CSSPercentageRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...) };
+                if (auto unit = CSSDimensionRaw::UnitTraits::validate(raw.unit))
+                    return StyleType { toStyle(CSSDimensionRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...), *unit == CSS::LengthUnit::QuirkyEm };
+            } else {
+                if (auto unit = CSSRaw::UnitTraits::validate(raw.unit))
+                    return StyleType { toStyle(CSSRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...) };
+            }
             return std::nullopt;
         }
     );
 }
 
-template<LengthPercentageOrKeywordDerived StyleType, typename... Rest>
-auto convertPrimitiveNumericOrKeywordFromCSSValue(BuilderState& state, const CSSPrimitiveValue& value, Rest&&... rest) -> StyleType
+template<PrimitiveNumericOrKeywordDerived StyleType, typename ConversionState, typename... Rest>
+auto convertNumericAlternativesFromCSSValue(ConversionState& conversionState, const CSSPrimitiveValue& value, Rest&&... rest) -> std::optional<StyleType>
 {
-    using CSSSpecified = typename StyleType::Specified::CSS;
-    using CSSRaw = typename CSSSpecified::Raw;
-    using CSSDimensionRaw = typename CSSRaw::Dimension;
-    using CSSPercentageRaw = typename CSSRaw::Percentage;
-
-    using namespace CSS::Literals;
-
-    return WTF::switchOn(value,
-        [&](const CSSPrimitiveValue::Calc& calc) -> StyleType {
-            return StyleType { toStyle(CSS::UnevaluatedCalc<CSSRaw> { calc }, state, std::forward<Rest>(rest)...) };
-        },
-        [&](const CSSPrimitiveValue::Raw& raw) -> StyleType {
-            if (auto unit = CSSPercentageRaw::UnitTraits::validate(raw.unit))
-                return StyleType { toStyle(CSSPercentageRaw(*unit, raw.value), state, std::forward<Rest>(rest)...) };
-            if (auto unit = CSSDimensionRaw::UnitTraits::validate(raw.unit))
-                return StyleType { toStyle(CSSDimensionRaw(*unit, raw.value), state, std::forward<Rest>(rest)...), *unit == CSS::LengthUnit::QuirkyEm };
-
-            ASSERT_NOT_REACHED();
-            state.setCurrentPropertyInvalidAtComputedValueTime();
-            return 0_css_px;
-        }
-    );
+    return [&]<typename... NumericTypes>(brigand::list<NumericTypes...>) {
+        std::optional<StyleType> result;
+        ((result = convertFromCSSValueIfUnitMatches<NumericTypes, StyleType>(conversionState, value, std::forward<Rest>(rest)...)) || ...);
+        return result;
+    }(typename StyleType::NumericTypes { });
 }
 
-// MARK: <length-percentage> + keyword conversion
+template<PrimitiveNumericOrKeywordDerived StyleType, typename... Rest>
+auto convertPrimitiveNumericOrKeywordFromCSSValue(const CSSToLengthConversionData& conversionData, const CSSPrimitiveValue& value, Rest&&... rest) -> std::optional<StyleType>
+{
+    return convertNumericAlternativesFromCSSValue<StyleType>(conversionData, value, std::forward<Rest>(rest)...);
+}
 
-template<LengthPercentageOrKeywordDerived StyleType, typename... Rest>
+template<PrimitiveNumericOrKeywordDerived StyleType, typename... Rest>
+auto convertPrimitiveNumericOrKeywordFromCSSValue(BuilderState& state, const CSSPrimitiveValue& value, Rest&&... rest) -> StyleType
+{
+    if (auto result = convertNumericAlternativesFromCSSValue<StyleType>(state, value, std::forward<Rest>(rest)...))
+        return *result;
+
+    ASSERT_NOT_REACHED();
+    state.setCurrentPropertyInvalidAtComputedValueTime();
+    return invalidPrimitiveNumericOrKeyword<StyleType>();
+}
+
+// MARK: Numeric + keyword conversion
+
+template<PrimitiveNumericOrKeywordDerived StyleType, typename... Rest>
 auto convertPrimitiveNumericOrKeywordFromCSSValue(const CSSToLengthConversionData& conversionData, const CSSValue& value, Rest&&... rest) -> std::optional<StyleType>
 {
-    using namespace CSS::Literals;
-
     if constexpr (!StyleType::Keywords::count) {
         RefPtr primitiveValue = dynamicDowncast<CSSPrimitiveValue>(value);
         if (!primitiveValue)
@@ -180,15 +194,13 @@ auto convertPrimitiveNumericOrKeywordFromCSSValue(const CSSToLengthConversionDat
     }
 }
 
-template<LengthPercentageOrKeywordDerived StyleType, typename... Rest>
+template<PrimitiveNumericOrKeywordDerived StyleType, typename... Rest>
 auto convertPrimitiveNumericOrKeywordFromCSSValue(BuilderState& state, const CSSValue& value, Rest&&... rest) -> StyleType
 {
-    using namespace CSS::Literals;
-
     if constexpr (!StyleType::Keywords::count) {
         RefPtr primitiveValue = requiredDowncast<CSSPrimitiveValue>(state, value);
         if (!primitiveValue)
-            return 0_css_px;
+            return invalidPrimitiveNumericOrKeyword<StyleType>();
         return convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(state, *primitiveValue, std::forward<Rest>(rest)...);
     } else {
         if (RefPtr primitiveValue = dynamicDowncast<CSSPrimitiveValue>(value))
@@ -196,14 +208,14 @@ auto convertPrimitiveNumericOrKeywordFromCSSValue(BuilderState& state, const CSS
 
         RefPtr keywordValue = requiredDowncast<CSSKeywordValue>(state, value);
         if (!keywordValue)
-            return 0_css_px;
+            return invalidPrimitiveNumericOrKeyword<StyleType>();
         return convertPrimitiveNumericOrKeywordFromCSSValue<StyleType>(state, *keywordValue, std::forward<Rest>(rest)...);
     }
 }
 
 // Split out so that specializations can reuse the overloads they do not change.
-template<LengthPercentageOrKeywordDerived StyleType> struct NumericOrKeywordCSSValueConversion {
-    static StyleType invalidValue() { return StyleType { CSS::px(0) }; }
+template<PrimitiveNumericOrKeywordDerived StyleType> struct NumericOrKeywordCSSValueConversion {
+    static StyleType invalidValue() { return invalidPrimitiveNumericOrKeyword<StyleType>(); }
 
     template<typename... Rest> auto operator()(const CSSToLengthConversionData& conversionData, const CSSPrimitiveValue& value, Rest&&... rest) -> StyleType
     {
@@ -232,8 +244,6 @@ template<LengthPercentageOrKeywordDerived StyleType> struct NumericOrKeywordCSSV
     }
 };
 
-// The sizing properties have their own specialization.
-template<LengthPercentageOrKeywordDerived StyleType> requires (!SizeOrKeywordDerived<StyleType>)
-struct CSSValueConversion<StyleType> : NumericOrKeywordCSSValueConversion<StyleType> { };
+template<PrimitiveNumericOrKeywordDerived StyleType> struct CSSValueConversion<StyleType> : NumericOrKeywordCSSValueConversion<StyleType> { };
 
 } // namespace WebCore::Style

@@ -24,206 +24,223 @@
 
 #pragma once
 
+#include <WebCore/CSSKeywordList.h>
 #include <WebCore/StylePrimitiveNumeric.h>
 #include <WebCore/StyleUnevaluatedCalcSize.h>
+#include <algorithm>
+#include <array>
+#include <wtf/Brigand.h>
 
 namespace WebCore::Style {
 
-// `PrimitiveNumericOrKeyword` provides an efficient representation of `Variant<N, Ks...>`.
-// It should be preferred over `ValueOrKeyword<>` when the value is a numeric type.
+// `PrimitiveNumericOrKeyword` provides an efficient representation of `Variant<Ts...>`, where each of `Ts` is one of:
+//   - a numeric type, whose values are floats. <length-percentage> is the only composite one supported.
+//   - a `FunctionNotation` of one of those numeric types, such as stretch(<length-percentage>).
+//   - `UnevaluatedCalcSize`, for calc-size(). Use `SizeOrKeyword` for this, which also converts and blends it.
+//   - a keyword.
+// Types only pay for the alternatives they list.
+// Prefer it over `ValueOrKeyword<>` for a <length-percentage>, or for more than one alternative besides the keywords.
+// `ValueOrKeyword<>` can be smaller for any other single numeric type.
 
-// FIXME: Add support for non-LengthPercentage<> and non-float ResolveValueType numeric types.
+// FIXME: Add support for non-float ResolvedValueType numeric types.
 
-// Each adds the alternatives for one function that only the sizing properties accept: calc-size(),
-// stretch(<length-percentage>) and fit-content(<length-percentage>). Types without them pay nothing for them.
-enum class CalcSizeSupport : bool { No, Yes };
-enum class StretchNumericSupport : bool { No, Yes };
-enum class FitContentNumericSupport : bool { No, Yes };
+namespace Detail {
 
-// Match every kind of argument, for visitors that do not tell them apart.
-template<typename> inline constexpr bool isStretchFunctionType = false;
-template<typename T> inline constexpr bool isStretchFunctionType<FunctionNotation<CSSValueID::Stretch, T>> = true;
-template<typename T> concept IsStretchFunction = isStretchFunctionType<T>;
+// The types that switchOn() hands an alternative over as. Each has its own type index.
+template<typename T> struct StoredTypes {
+    using type = brigand::list<T>;
+};
+template<IsLengthPercentage T> struct StoredTypes<T> {
+    using type = brigand::list<typename T::Dimension, typename T::Percentage, typename T::Calc>;
+};
+template<CSSValueID Name, typename List> struct StoredFunctionTypes;
+template<CSSValueID Name, typename... Ts> struct StoredFunctionTypes<Name, brigand::list<Ts...>> {
+    using type = brigand::list<FunctionNotation<Name, Ts>...>;
+};
+template<CSSValueID Name, typename T> struct StoredTypes<FunctionNotation<Name, T>> {
+    using type = typename StoredFunctionTypes<Name, typename StoredTypes<T>::type>::type;
+};
 
-template<typename> inline constexpr bool isFitContentFunctionType = false;
-template<typename T> inline constexpr bool isFitContentFunctionType<FunctionNotation<CSSValueID::FitContent, T>> = true;
-template<typename T> concept IsFitContentFunction = isFitContentFunctionType<T>;
+template<typename T, typename List> concept ListContains = []<typename... Ts>(brigand::list<Ts...>) {
+    return (std::same_as<T, Ts> || ...);
+}(List { });
 
-// For visitors that treat an argument the same whether or not it is in a stretch().
-template<typename T> const auto& withoutStretch(const T& value LIFETIME_BOUND)
+template<typename T, typename... Ts> consteval size_t indexInList(brigand::list<Ts...>)
 {
-    if constexpr (IsStretchFunction<T>)
-        return value.parameters;
-    else
-        return value;
+    constexpr std::array matches { std::same_as<T, Ts>... };
+    return std::distance(matches.begin(), std::ranges::find(matches, true));
 }
 
-template<Numeric N, CalcSizeSupport calcSizeSupport, StretchNumericSupport stretchNumericSupport, FitContentNumericSupport fitContentNumericSupport, CSS::SpecificKeyword... Ks>
-struct PrimitiveNumericOrKeywordOrOptionalCalcSize;
+template<typename T, auto unit> concept HasCanonicalUnit = NonCompositeNumeric<T> && std::same_as<std::remove_cv_t<decltype(T::unit)>, decltype(unit)> && (T::unit == unit);
+template<auto unit, typename List> struct TypesForLiteral;
+template<auto unit, typename... Ts> struct TypesForLiteral<unit, brigand::list<Ts...>> {
+    using type = brigand::append<std::conditional_t<HasCanonicalUnit<Ts, unit>, brigand::list<Ts>, brigand::list<>>...>;
+};
 
-template<auto R, CalcSizeSupport calcSizeSupport, StretchNumericSupport stretchNumericSupport, FitContentNumericSupport fitContentNumericSupport, CSS::SpecificKeyword... Ks>
-struct PrimitiveNumericOrKeywordOrOptionalCalcSize<LengthPercentage<R, float>, calcSizeSupport, stretchNumericSupport, fitContentNumericSupport, Ks...> {
+// Names a numeric alternative after its type, so a Flex<R, V> is available as `Flex`.
+template<typename> struct AlternativeNames;
+template<auto R, typename V> struct AlternativeNames<Number<R, V>> { using Number = Style::Number<R, V>; };
+template<auto R, typename V> struct AlternativeNames<Percentage<R, V>> { using Percentage = Style::Percentage<R, V>; };
+template<auto R, typename V> struct AlternativeNames<Angle<R, V>> { using Angle = Style::Angle<R, V>; };
+template<auto R, typename V> struct AlternativeNames<Length<R, V>> { using Length = Style::Length<R, V>; };
+template<auto R, typename V> struct AlternativeNames<Time<R, V>> { using Time = Style::Time<R, V>; };
+template<auto R, typename V> struct AlternativeNames<Frequency<R, V>> { using Frequency = Style::Frequency<R, V>; };
+template<auto R, typename V> struct AlternativeNames<Resolution<R, V>> { using Resolution = Style::Resolution<R, V>; };
+template<auto R, typename V> struct AlternativeNames<Flex<R, V>> { using Flex = Style::Flex<R, V>; };
+template<auto R, typename V> struct AlternativeNames<LengthPercentage<R, V>> {
+    using LengthPercentage = Style::LengthPercentage<R, V>;
+    using Dimension = typename LengthPercentage::Dimension;
+    using Percentage = typename LengthPercentage::Percentage;
+    using Calc = typename LengthPercentage::Calc;
+
+    // Legacy name.
+    using Fixed = Dimension;
+};
+
+template<typename> struct NumericNames;
+template<typename... Ts> struct WTF_EMPTY_BASE_CLASS NumericNames<brigand::list<Ts...>> : AlternativeNames<Ts>... { };
+template<typename T> struct NumericNames<brigand::list<T>> : AlternativeNames<T> {
+    // Only expose a type alias called `Numeric` when there is a single numeric type, as it would be ambiguous otherwise.
+    using Numeric = T;
+
+    // Legacy name.
+    using Specified = T;
+};
+
+// Only expose a type alias called `CalcSize` when calc-size() is one of the alternatives.
+template<bool> struct CalcSizeName { };
+template<> struct CalcSizeName<true> { using CalcSize = UnevaluatedCalcSize; };
+
+template<typename> struct HasDistinctCategories;
+template<typename... Ts> struct HasDistinctCategories<brigand::list<Ts...>> {
+    template<typename T> static constexpr size_t countWithSameCategory = (size_t { 0 } + ... + HasSameCategory<T, Ts>);
+    static constexpr bool value = ((countWithSameCategory<Ts> <= 1) && ...);
+};
+
+template<typename... Ts> using NumericTypes = brigand::filter<brigand::list<Ts...>, IsNumeric<brigand::_1>>;
+
+} // namespace Detail
+
+template<typename... Ts>
+struct WTF_EMPTY_BASE_CLASS PrimitiveNumericOrKeyword : Detail::NumericNames<Detail::NumericTypes<Ts...>>, Detail::CalcSizeName<Detail::ListContains<UnevaluatedCalcSize, brigand::list<Ts...>>> {
 public:
-    static constexpr bool hasCalcSize = calcSizeSupport == CalcSizeSupport::Yes;
-    static constexpr bool hasStretchNumeric = stretchNumericSupport == StretchNumericSupport::Yes;
-    static constexpr bool hasFitContentNumeric = fitContentNumericSupport == FitContentNumericSupport::Yes;
+    using Base = PrimitiveNumericOrKeyword<Ts...>;
 
-    using Base = PrimitiveNumericOrKeywordOrOptionalCalcSize<LengthPercentage<R, float>, calcSizeSupport, stretchNumericSupport, fitContentNumericSupport, Ks...>;
+    using Keywords = WebCore::CSS::KeywordsIn<Ts...>;
+    using AlternativesWithoutKeywords = WebCore::CSS::NonKeywordsIn<Ts...>;
 
-    // Identifies this template for `PrimitiveNumericOrKeywordDerived`, which cannot use
-    // IsBaseOfTemplate because of the non-type parameter.
-    static constexpr bool isPrimitiveNumericOrKeyword = true;
+    using StoredTypesWithoutKeywords = brigand::append<std::conditional_t<WebCore::CSS::SpecificKeyword<Ts>, brigand::list<>, typename Detail::StoredTypes<Ts>::type>...>;
+    static_assert(brigand::is_set<Ts...>::value, "each alternative can only be listed once");
+    static_assert(Detail::HasDistinctCategories<StoredTypesWithoutKeywords>::value, "two numeric types accept the same values, such as LengthPercentage and Length, or one type with two ranges");
 
-    using Numeric = LengthPercentage<R, float>;
-    using Keywords = WebCore::CSS::KeywordList<Ks...>;
+    using NumericTypes = Detail::NumericTypes<Ts...>;
+    static constexpr auto numericTypeCount = brigand::size<NumericTypes>::value;
+    static_assert(numericTypeCount > 0);
 
-    using Calc = typename Numeric::Calc;
-    using CalcSize = UnevaluatedCalcSize;
-    static_assert(!hasCalcSize || CalcSize::range == Calc::range, "calc-size() clamps to the property's range");
-    using Dimension = typename Numeric::Dimension;
-    using Percentage = typename Numeric::Percentage;
+    static constexpr bool hasCalcSize = Detail::ListContains<UnevaluatedCalcSize, AlternativesWithoutKeywords>;
+    static_assert(!hasCalcSize || Detail::ListContains<LengthPercentage<UnevaluatedCalcSize::range, float>, AlternativesWithoutKeywords>, "calc-size() clamps to the range of the <length-percentage>");
 
-    // switchOn() hands over a stretch() or fit-content() as the one that matches its argument, and
-    // switchOnUsingNumeric() as the Function one, just as they do for a bare <length-percentage>.
-    using StretchDimension = FunctionNotation<CSSValueID::Stretch, Dimension>;
-    using StretchPercentage = FunctionNotation<CSSValueID::Stretch, Percentage>;
-    using StretchCalc = FunctionNotation<CSSValueID::Stretch, Calc>;
-    using StretchFunction = FunctionNotation<CSSValueID::Stretch, Numeric>;
-
-    using FitContentDimension = FunctionNotation<CSSValueID::FitContent, Dimension>;
-    using FitContentPercentage = FunctionNotation<CSSValueID::FitContent, Percentage>;
-    using FitContentCalc = FunctionNotation<CSSValueID::FitContent, Calc>;
-    using FitContentFunction = FunctionNotation<CSSValueID::FitContent, Numeric>;
+    static constexpr bool hasLengthPercentage = (IsLengthPercentage<Ts> + ...) == 1;
 
     template<WebCore::CSS::ValidKeywordForList<Keywords> Keyword>
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(Keyword)
+    PrimitiveNumericOrKeyword(Keyword)
         : m_value(indexForType<Keyword>())
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(Dimension dimension)
-        : m_value(indexForType<Dimension>(), dimension.unresolvedValue())
+    template<NonCompositeNumeric T>
+        requires (Detail::ListContains<T, StoredTypesWithoutKeywords>)
+    PrimitiveNumericOrKeyword(T numeric)
+        : m_value(indexForType<T>(), numeric.unresolvedValue())
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(Dimension dimension, bool hasQuirk)
-        : m_value(indexForType<Dimension>(), dimension.unresolvedValue(), hasQuirk)
+    template<auto R>
+        requires (Detail::ListContains<Length<R, float>, StoredTypesWithoutKeywords>)
+    PrimitiveNumericOrKeyword(Length<R, float> length, bool hasQuirk)
+        : m_value(indexForType<Length<R, float>>(), length.unresolvedValue(), hasQuirk)
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(Percentage percentage)
-        : m_value(indexForType<Percentage>(), percentage.unresolvedValue())
+    template<typename CSSType>
+        requires (Detail::ListContains<UnevaluatedCalculation<CSSType>, StoredTypesWithoutKeywords>)
+    PrimitiveNumericOrKeyword(UnevaluatedCalculation<CSSType>&& calc)
+        : m_value(indexForType<UnevaluatedCalculation<CSSType>>(), WTF::move(calc))
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(Calc&& calc)
-        : m_value(indexForType<Calc>(), WTF::move(calc))
+    template<typename CSSType>
+        requires (Detail::ListContains<UnevaluatedCalculation<CSSType>, StoredTypesWithoutKeywords>)
+    PrimitiveNumericOrKeyword(const UnevaluatedCalculation<CSSType>& calc)
+        : m_value(indexForType<UnevaluatedCalculation<CSSType>>(), calc)
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(CalcSize&& calcSize) requires (hasCalcSize)
-        : m_value(indexForCalcSize, WTF::move(calcSize))
+    template<IsLengthPercentage T>
+        requires (Detail::ListContains<T, AlternativesWithoutKeywords>)
+    PrimitiveNumericOrKeyword(const T& numeric)
+        : m_value(toRepresentation(numeric, indexForType<typename T::Dimension>()))
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(const CalcSize& calcSize) requires (hasCalcSize)
-        : m_value(indexForCalcSize, CalcSize { calcSize })
+    PrimitiveNumericOrKeyword(UnevaluatedCalcSize&& calcSize) requires (hasCalcSize)
+        : m_value(indexForType<UnevaluatedCalcSize>(), WTF::move(calcSize))
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(const StretchFunction& stretch) requires (hasStretchNumeric)
-        : m_value(toRepresentation(stretch.parameters, indexForFirstStretchFunction))
+    PrimitiveNumericOrKeyword(const UnevaluatedCalcSize& calcSize) requires (hasCalcSize)
+        : m_value(indexForType<UnevaluatedCalcSize>(), UnevaluatedCalcSize { calcSize })
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(const FitContentFunction& fitContent) requires (hasFitContentNumeric)
-        : m_value(toRepresentation(fitContent.parameters, indexForFirstFitContentFunction))
+    template<typename Function>
+        requires (IsFunctionNotation<Function> && Detail::ListContains<Function, AlternativesWithoutKeywords>)
+    PrimitiveNumericOrKeyword(const Function& function)
+        : m_value(toRepresentation(function))
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(Numeric&& numeric)
-        : m_value(toRepresentation(WTF::move(numeric)))
+    template<auto unit>
+        requires (brigand::size<typename Detail::TypesForLiteral<unit, StoredTypesWithoutKeywords>::type>::value == 1)
+    PrimitiveNumericOrKeyword(WebCore::CSS::ValueLiteral<unit> literal)
+        : PrimitiveNumericOrKeyword(brigand::front<typename Detail::TypesForLiteral<unit, StoredTypesWithoutKeywords>::type> { literal })
     {
     }
 
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(const Numeric& numeric)
-        : m_value(toRepresentation(numeric))
-    {
-    }
-
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(WebCore::CSS::ValueLiteral<WebCore::CSS::LengthUnit::Px> literal)
-        : PrimitiveNumericOrKeywordOrOptionalCalcSize(Dimension { literal })
-    {
-    }
-
-    PrimitiveNumericOrKeywordOrOptionalCalcSize(WebCore::CSS::ValueLiteral<WebCore::CSS::PercentageUnit::Percentage> literal)
-        : PrimitiveNumericOrKeywordOrOptionalCalcSize(Percentage { literal })
-    {
-    }
-
-    explicit PrimitiveNumericOrKeywordOrOptionalCalcSize(WTF::HashTableEmptyValueType token)
+    explicit PrimitiveNumericOrKeyword(WTF::HashTableEmptyValueType token)
         : m_value(token)
     {
     }
 
     bool hasQuirk() const { return m_value.hasQuirk(); }
 
-    // These are exact, so false for a stretch(). Use behavesAs() to include one, as the legacy names below do.
-    ALWAYS_INLINE bool isDimension() const { return holdsAlternative<Dimension>(); }
-    ALWAYS_INLINE bool isPercentage() const { return holdsAlternative<Percentage>(); }
-    ALWAYS_INLINE bool isCalc() const { return holdsAlternative<Calc>(); }
-    ALWAYS_INLINE bool isNumeric() const { return holdsAlternative<Numeric>(); }
+    ALWAYS_INLINE bool isDimension() const requires (hasLengthPercentage) { return holdsAlternative<typename Base::Dimension>(); }
+    ALWAYS_INLINE bool isPercentage() const requires (hasLengthPercentage) { return holdsAlternative<typename Base::Percentage>(); }
+    ALWAYS_INLINE bool isCalc() const requires (hasLengthPercentage) { return holdsAlternative<typename Base::Calc>(); }
+    ALWAYS_INLINE bool isNumeric() const requires (numericTypeCount == 1) { return holdsAlternative<typename Base::Numeric>(); }
+
+    // For a function, the following answer for its argument.
 
     // `isKnownZero` returns whether the value can be guaranteed to be `0`. Keywords and calc() return `false`.
-    ALWAYS_INLINE bool isKnownZero() const requires (Numeric::range.min <= 0 && Numeric::range.max >= 0) { return m_value.isKnownZero(evaluationKind()); }
+    ALWAYS_INLINE bool isKnownZero() const requires ((AllowsZero<Ts> || ...)) { return m_value.isKnownZero(evaluationKind()); }
     // `isKnownPositive` returns whether the value can be guaranteed to be more than `0`. Keywords and calc() return `false`.
-    ALWAYS_INLINE bool isKnownPositive() const requires (Numeric::range.max > 0) { return m_value.isKnownPositive(evaluationKind()); }
+    ALWAYS_INLINE bool isKnownPositive() const requires ((AllowsPositive<Ts> || ...)) { return m_value.isKnownPositive(evaluationKind()); }
     // `isKnownNegative` returns whether the value can be guaranteed to be less than `0`. Keywords and calc() return `false`.
-    ALWAYS_INLINE bool isKnownNegative() const requires (Numeric::range.min < 0) { return m_value.isKnownNegative(evaluationKind()); }
+    ALWAYS_INLINE bool isKnownNegative() const requires ((AllowsNegative<Ts> || ...)) { return m_value.isKnownNegative(evaluationKind()); }
 
     // `isPossiblyZero` returns whether the value can possibly be `0`. Keywords and calc() return `true`.
-    ALWAYS_INLINE bool isPossiblyZero() const requires (Numeric::range.min <= 0 && Numeric::range.max >= 0) { return m_value.isPossiblyZero(evaluationKind()); }
+    ALWAYS_INLINE bool isPossiblyZero() const requires ((AllowsZero<Ts> || ...)) { return m_value.isPossiblyZero(evaluationKind()); }
     // `isPossiblyPositive` returns whether the value can possibly be more than `0`. Keywords and calc() return `true.
-    ALWAYS_INLINE bool isPossiblyPositive() const requires (Numeric::range.max > 0) { return m_value.isPossiblyPositive(evaluationKind()); }
+    ALWAYS_INLINE bool isPossiblyPositive() const requires ((AllowsPositive<Ts> || ...)) { return m_value.isPossiblyPositive(evaluationKind()); }
     // `isPossiblyNegative` returns whether the value can possibly be less than `0`. Keywords and calc() return `true.
-    ALWAYS_INLINE bool isPossiblyNegative() const requires (Numeric::range.min < 0) { return m_value.isPossiblyNegative(evaluationKind()); }
+    ALWAYS_INLINE bool isPossiblyNegative() const requires ((AllowsNegative<Ts> || ...)) { return m_value.isPossiblyNegative(evaluationKind()); }
 
-    // Whether the value is stored as a `T`. Matches the alternative that switchOn() hands over, or switchOnUsingNumeric()
-    // for Numeric, StretchFunction and FitContentFunction.
+    // Whether the value is stored as a `T`. Matches the alternative that switchOn() or switchOnUsingNumeric() hands over.
     template<typename T> bool holdsAlternative() const
     {
-        if constexpr (std::same_as<T, Numeric>)
-            return m_value.type() <= indexForCalc;
-        else if constexpr (hasStretchNumeric && std::same_as<T, StretchFunction>)
-            return isStretchFunction(m_value.type());
-        else if constexpr (hasFitContentNumeric && std::same_as<T, FitContentFunction>)
-            return isFitContentFunction(m_value.type());
-        else
-            return m_value.type() == indexForType<T>();
-    }
-
-    // Whether layout can treat the value as a `T`, for everything except resolving the size. In addition to a `T` itself:
-    //   - a stretch() behaves as its argument.
-    //   - a fit-content() behaves as the fit-content keyword.
-    //   - a calc-size() with a keyword basis behaves as that keyword.
-    template<typename T> bool behavesAs() const
-    {
-        if constexpr (hasStretchNumeric && (std::same_as<T, Numeric> || std::same_as<T, Dimension> || std::same_as<T, Percentage> || std::same_as<T, Calc>)) {
-            if (holdsAlternative<FunctionNotation<CSSValueID::Stretch, T>>())
-                return true;
-        }
-
-        if constexpr (hasFitContentNumeric && std::same_as<T, WebCore::CSS::Keyword::FitContent>) {
-            if (holdsAlternative<FitContentFunction>())
-                return true;
-        }
-
-        if constexpr (hasCalcSize && WebCore::CSS::ValidKeywordForList<T, Keywords>) {
-            if (m_value.type() == indexForCalcSize)
-                SUPPRESS_FORWARD_DECL_ARG return calcSizeBasisKeyword(m_value.calcSizeValue()) == T::value;
-        }
-
-        return holdsAlternative<T>();
+        // The types an alternative is stored as follow each other.
+        using StoredTypes = typename Detail::StoredTypes<T>::type;
+        return m_value.type() >= indexForType<brigand::front<StoredTypes>>() && m_value.type() <= indexForType<brigand::back<StoredTypes>>();
     }
 
     template<typename Visitor> static decltype(auto) visitCalcSizeBasisKeyword(CSSValueID basisKeyword, NOESCAPE const Visitor& visitor) requires (Keywords::count > 0)
@@ -235,20 +252,6 @@ public:
         RELEASE_ASSERT_NOT_REACHED();
     }
 
-    template<CSSValueID Name, typename Visitor> decltype(auto) visitSizingFunction(NOESCAPE const Visitor& visitor) const requires (hasStretchNumeric || hasFitContentNumeric)
-    {
-        auto index = toNumericIndex(m_value.type());
-
-        if (index == indexForType<Dimension>())
-            return visitor(FunctionNotation<Name, Dimension> { Dimension { m_value.value() } });
-        if (index == indexForType<Percentage>())
-            return visitor(FunctionNotation<Name, Percentage> { Percentage { m_value.value() } });
-        if (index == indexForType<Calc>())
-            SUPPRESS_FORWARD_DECL_ARG return visitor(FunctionNotation<Name, Calc> { Calc { m_value.calculationValue() } });
-
-        RELEASE_ASSERT_NOT_REACHED();
-    }
-
     template<typename... F> decltype(auto) switchOn(NOESCAPE F&&... f) const
     {
         auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
@@ -256,41 +259,19 @@ public:
         auto opaqueType = m_value.type();
 
         if constexpr (hasKeywords) {
-             if (isKeyword(opaqueType))
+            if (isKeyword(opaqueType))
                 return Keywords::visitKeywordAtOffset(toKeywordListOffset(opaqueType), visitor);
         }
 
-        if constexpr (hasStretchNumeric) {
-            if (holdsAlternative<StretchFunction>())
-                return visitSizingFunction<CSSValueID::Stretch>(visitor);
-        }
-
-        if constexpr (hasFitContentNumeric) {
-            if (holdsAlternative<FitContentFunction>())
-                return visitSizingFunction<CSSValueID::FitContent>(visitor);
-        }
-
-        if (opaqueType == indexForType<Dimension>())
-            return visitor(Dimension { m_value.value() });
-        else if (opaqueType == indexForType<Percentage>())
-            return visitor(Percentage { m_value.value() });
-        else if (opaqueType == indexForType<Calc>())
-            SUPPRESS_FORWARD_DECL_ARG return visitor(Calc { m_value.calculationValue() });
-
-        if constexpr (hasCalcSize) {
-            if (opaqueType == indexForCalcSize)
-                SUPPRESS_FORWARD_DECL_ARG return visitor(CalcSize { m_value.calcSizeValue() });
-        }
-
-        RELEASE_ASSERT_NOT_REACHED();
+        return visitNonKeywordAlternatives(StoredTypesWithoutKeywords { }, visitor);
     }
 
     // Like switchOn(), except for a calc-size():
     //   - one with a keyword basis arrives as that keyword, so calc-size(auto, size * 2) goes to the Auto case.
-    //   - any other arrives as a CalcSize.
+    //   - any other arrives as an UnevaluatedCalcSize.
     template<typename... F> decltype(auto) switchOnWithCalcSizeAsKeyword(NOESCAPE F&&... f) const requires (hasCalcSize && Keywords::count > 0)
     {
-        if (m_value.type() == indexForCalcSize) {
+        if (m_value.type() == indexForType<UnevaluatedCalcSize>()) {
             SUPPRESS_FORWARD_DECL_ARG auto basisKeyword = calcSizeBasisKeyword(m_value.calcSizeValue());
             if (basisKeyword != CSSValueID::Invalid)
                 return visitCalcSizeBasisKeyword(basisKeyword, WTF::makeVisitor(std::forward<F>(f)...));
@@ -298,8 +279,8 @@ public:
         return switchOn(std::forward<F>(f)...);
     }
 
-    // Unlike switchOn(), hands the <length-percentage> alternatives over as one Numeric, and the stretch() and
-    // fit-content() ones as one StretchFunction or FitContentFunction. The Numeric is copied whole, so its quirk bit comes along.
+    // Unlike switchOn(), hands a <length-percentage> over as one LengthPercentage, and a function wrapping one as a
+    // FunctionNotation of LengthPercentage. It is copied whole, so its quirk bit comes along.
     template<typename... F> decltype(auto) switchOnUsingNumeric(NOESCAPE F&&... f) const
     {
         auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
@@ -307,29 +288,11 @@ public:
         auto opaqueType = m_value.type();
 
         if constexpr (hasKeywords) {
-             if (isKeyword(opaqueType))
+            if (isKeyword(opaqueType))
                 return Keywords::visitKeywordAtOffset(toKeywordListOffset(opaqueType), visitor);
         }
 
-        if constexpr (hasCalcSize) {
-            if (opaqueType == indexForCalcSize)
-                SUPPRESS_FORWARD_DECL_ARG return visitor(CalcSize { m_value.calcSizeValue() });
-        }
-
-        if constexpr (hasStretchNumeric) {
-            if (holdsAlternative<StretchFunction>())
-                return visitor(get<StretchFunction>());
-        }
-
-        if constexpr (hasFitContentNumeric) {
-            if (holdsAlternative<FitContentFunction>())
-                return visitor(get<FitContentFunction>());
-        }
-
-        // Due to following static assertion, the underlying Representation can be
-        // directly copied for conversion to Numeric.
-        static_assert(hasSameIndicesAsNumeric());
-        return visitor(Numeric { m_value });
+        return visitNonKeywordAlternatives(AlternativesWithoutKeywords { }, visitor);
     }
 
     template<typename T> T get() const
@@ -345,28 +308,36 @@ public:
         return getUnchecked<T>();
     }
 
-    bool hasSameType(const PrimitiveNumericOrKeywordOrOptionalCalcSize& other) const
+    bool hasSameType(const PrimitiveNumericOrKeyword& other) const
     {
         return m_value.type() == other.m_value.type();
     }
 
-    bool operator==(const PrimitiveNumericOrKeywordOrOptionalCalcSize&) const = default;
+    bool operator==(const PrimitiveNumericOrKeyword& other) const { return m_value == other.m_value; }
 
     // Legacy names.
-    using Fixed = Dimension;
-    using Specified = Numeric;
-    ALWAYS_INLINE bool isFixed() const { return behavesAs<Dimension>(); }
-    ALWAYS_INLINE bool isPercent() const { return behavesAs<Percentage>(); }
-    ALWAYS_INLINE bool isCalculated() const { return behavesAs<Calc>(); }
-    ALWAYS_INLINE bool isPercentOrCalculated() const { return behavesAs<Percentage>() || behavesAs<Calc>(); }
-    ALWAYS_INLINE bool isSpecified() const { return behavesAs<Numeric>(); }
-    std::optional<Dimension> tryFixed() const { return behavesAs<Dimension>() ? std::make_optional(getUnchecked<Dimension>()) : std::nullopt; }
-    std::optional<Percentage> tryPercentage() const { return behavesAs<Percentage>() ? std::make_optional(getUnchecked<Percentage>()) : std::nullopt; }
+    ALWAYS_INLINE bool isFixed() const requires (hasLengthPercentage) { return isDimension(); }
+    ALWAYS_INLINE bool isPercent() const requires (hasLengthPercentage) { return isPercentage(); }
+    ALWAYS_INLINE bool isCalculated() const requires (hasLengthPercentage) { return isCalc(); }
+    ALWAYS_INLINE bool isPercentOrCalculated() const requires (hasLengthPercentage) { return isPercentage() || isCalc(); }
+    ALWAYS_INLINE bool isSpecified() const requires (numericTypeCount == 1) { return isNumeric(); }
+    auto tryFixed() const requires (hasLengthPercentage) { return tryGet<typename Base::Dimension>(); }
+    auto tryPercentage() const requires (hasLengthPercentage) { return tryGet<typename Base::Percentage>(); }
 
 protected:
-    // For predicates that must not construct a CalcSize, since its Ref would run a destructor in
+    // For predicates that must not construct an UnevaluatedCalcSize, since its Ref would run a destructor in
     // callers annotated NODELETE.
     ALWAYS_INLINE CalcSizeValue& calcSizeValue() const requires (hasCalcSize) { return m_value.calcSizeValue(); }
+
+    PrimitiveDataEvaluationKind evaluationKind() const
+    {
+        if constexpr (hasKeywords) {
+            if (isKeyword(m_value.type()))
+                return PrimitiveDataEvaluationKind::Flag;
+        }
+
+        return evaluationKindForStoredTypes(StoredTypesWithoutKeywords { });
+    }
 
 private:
     template<typename> friend struct Blending;
@@ -377,27 +348,19 @@ private:
 
     static constexpr bool hasKeywords = Keywords::count > 0;
 
-    static constexpr uint8_t indexForDimension               = 0;
-    static constexpr uint8_t indexForPercentage              = 1;
-    static constexpr uint8_t indexForCalc                    = 2;
-    static constexpr uint8_t indexForCalcSize                = hasCalcSize ? indexForCalc + 1 : 0;
+    static constexpr uint8_t indexForFirstKeyword = brigand::size<StoredTypesWithoutKeywords>::value;
+    static constexpr uint8_t indexForLastKeyword = hasKeywords ? indexForFirstKeyword + Keywords::count - 1 : 0;
 
-    // A stretch() or fit-content() has an index for each kind of argument, in the same order as for a bare <length-percentage>.
-    static constexpr uint8_t indexForFirstStretchFunction    = hasStretchNumeric ? std::max(indexForCalc, indexForCalcSize) + 1 : 0;
-    static constexpr uint8_t indexForLastStretchFunction     = hasStretchNumeric ? indexForFirstStretchFunction + indexForCalc : 0;
-    static constexpr uint8_t indexForFirstFitContentFunction = hasFitContentNumeric ? std::max({ indexForCalc, indexForCalcSize, indexForLastStretchFunction }) + 1 : 0;
-    static constexpr uint8_t indexForLastFitContentFunction  = hasFitContentNumeric ? indexForFirstFitContentFunction + indexForCalc : 0;
-
-    static constexpr uint8_t maxIndexWithoutKeywords         = std::max({ indexForCalc, indexForCalcSize, indexForLastStretchFunction, indexForLastFitContentFunction });
-    static constexpr uint8_t indexForFirstKeyword            = hasKeywords ? maxIndexWithoutKeywords + 1 : 0;
-    static constexpr uint8_t indexForLastKeyword             = hasKeywords ? indexForFirstKeyword + Keywords::count - 1 : 0;
-    static constexpr uint8_t maxIndex                        = hasKeywords ? indexForLastKeyword : maxIndexWithoutKeywords;
-
-    static consteval bool hasSameIndicesAsNumeric()
+    template<typename T> static consteval bool isValidAlternative()
     {
-        return indexForDimension == Numeric::indexForDimension
-            && indexForPercentage == Numeric::indexForPercentage
-            && indexForCalc == Numeric::indexForCalc;
+        if constexpr (WebCore::CSS::SpecificKeyword<T> || std::same_as<T, UnevaluatedCalcSize>)
+            return true;
+        else if constexpr (IsFunctionNotation<T>)
+            return Detail::ListContains<decltype(T::parameters), AlternativesWithoutKeywords>;
+        else if constexpr (NonCompositeNumeric<T> || IsLengthPercentage<T>)
+            return std::same_as<typename T::ResolvedValueType, float>;
+        else
+            return false;
     }
 
     static constexpr bool isKeyword(uint8_t opaqueType) requires (hasKeywords)
@@ -413,133 +376,131 @@ private:
         return keywordListOffset + indexForFirstKeyword;
     }
 
-    static constexpr bool isStretchFunction(uint8_t opaqueType) requires (hasStretchNumeric)
-    {
-        return opaqueType >= indexForFirstStretchFunction && opaqueType <= indexForLastStretchFunction;
-    }
-    static constexpr bool isFitContentFunction(uint8_t opaqueType) requires (hasFitContentNumeric)
-    {
-        return opaqueType >= indexForFirstFitContentFunction && opaqueType <= indexForLastFitContentFunction;
-    }
-    // The index the argument of a stretch() or fit-content() has as a bare <length-percentage>. Any other index is unchanged.
-    static constexpr uint8_t toNumericIndex(uint8_t opaqueType)
-    {
-        if constexpr (hasStretchNumeric) {
-            if (isStretchFunction(opaqueType))
-                return opaqueType - indexForFirstStretchFunction;
-        }
-        if constexpr (hasFitContentNumeric) {
-            if (isFitContentFunction(opaqueType))
-                return opaqueType - indexForFirstFitContentFunction;
-        }
-        return opaqueType;
-    }
-
     template<typename T> static consteval uint8_t indexForType()
     {
+        static_assert((isValidAlternative<Ts>() && ...), "a numeric type must have float values and not be composite, other than <length-percentage>, and a function's argument must be an alternative as well");
+
         if constexpr (WebCore::CSS::ValidKeywordForList<T, Keywords>)
             return toKeywordIndex(Keywords::offsetForKeyword(T { }));
-        else if constexpr (std::same_as<T, Dimension>)
-            return indexForDimension;
-        else if constexpr (std::same_as<T, Percentage>)
-            return indexForPercentage;
-        else if constexpr (std::same_as<T, Calc>)
-            return indexForCalc;
-        else if constexpr (hasCalcSize && std::same_as<T, CalcSize>)
-            return indexForCalcSize;
-        else if constexpr (hasStretchNumeric && IsStretchFunction<T>)
-            return indexForFirstStretchFunction + indexForType<decltype(T::parameters)>();
-        else if constexpr (hasFitContentNumeric && IsFitContentFunction<T>)
-            return indexForFirstFitContentFunction + indexForType<decltype(T::parameters)>();
+        else {
+            static_assert(Detail::ListContains<T, StoredTypesWithoutKeywords>);
+            return Detail::indexInList<T>(StoredTypesWithoutKeywords { });
+        }
     }
 
-    // The value as a `T`, or the argument of a stretch() or fit-content() as one.
+    template<typename T, typename... Rest, typename Visitor> decltype(auto) visitNonKeywordAlternatives(brigand::list<T, Rest...>, NOESCAPE const Visitor& visitor) const
+    {
+        if constexpr (sizeof...(Rest) > 0) {
+            if (!holdsAlternative<T>())
+                return visitNonKeywordAlternatives(brigand::list<Rest...> { }, visitor);
+        } else
+            RELEASE_ASSERT(holdsAlternative<T>());
+        return visitor(getUnchecked<T>());
+    }
+
     template<typename T> T getUnchecked() const
     {
         if constexpr (WebCore::CSS::ValidKeywordForList<T, Keywords>)
             return T { };
-        else if constexpr (std::same_as<T, Dimension> || std::same_as<T, Percentage>)
-            return T { m_value.value() };
-        else if constexpr (std::same_as<T, Calc>)
-            SUPPRESS_FORWARD_DECL_ARG return T { m_value.calculationValue() };
-        else if constexpr (hasCalcSize && std::same_as<T, CalcSize>)
-            SUPPRESS_FORWARD_DECL_ARG return T { m_value.calcSizeValue() };
-        else if constexpr ((hasStretchNumeric && IsStretchFunction<T>) || (hasFitContentNumeric && IsFitContentFunction<T>))
-            return T { getUnchecked<decltype(T::parameters)>() };
-        else if constexpr (std::same_as<T, Numeric>) {
-            // Due to following static assertion, the underlying Representation can be directly copied for conversion to Numeric.
-            static_assert(hasSameIndicesAsNumeric());
-            if constexpr (hasStretchNumeric || hasFitContentNumeric)
-                return T { m_value.withType(toNumericIndex(m_value.type())) };
+        else if constexpr (IsLengthPercentage<T>)
+            return getUncheckedLengthPercentage<T>(indexForType<typename T::Dimension>());
+        else if constexpr (IsFunctionNotation<T>) {
+            using Argument = decltype(T::parameters);
+            if constexpr (IsLengthPercentage<Argument>)
+                return T { getUncheckedLengthPercentage<Argument>(indexForType<FunctionNotation<T::name, typename Argument::Dimension>>()) };
             else
-                return T { m_value };
-        }
+                return T { getUnchecked<Argument>() };
+        } else if constexpr (Style::Calc<T>)
+            SUPPRESS_FORWARD_DECL_ARG return T { m_value.calculationValue() };
+        else if constexpr (std::same_as<T, UnevaluatedCalcSize>)
+            SUPPRESS_FORWARD_DECL_ARG return T { m_value.calcSizeValue() };
+        else
+            return T { m_value.value() };
     }
 
-    static Representation toRepresentation(const Numeric& numeric)
+    // The types a <length-percentage> is stored as follow each other, in the order it uses itself. So its Representation can be
+    // copied whole, quirk bit included, by offsetting the type index by that of the dimension.
+
+    template<IsLengthPercentage T> T getUncheckedLengthPercentage(uint8_t indexForDimension) const
     {
-        // Due to following static assertion, the underlying Representation can be directly copied for conversion from Numeric.
-        static_assert(hasSameIndicesAsNumeric());
-        return Representation { numeric.m_value };
+        static_assert(hasSameOrderAsStoredTypes<T>());
+        return T { m_value.withType(m_value.type() - indexForDimension) };
     }
 
-    static Representation toRepresentation(const Numeric& numeric, uint8_t indexForFirstFunction)
+    template<IsLengthPercentage T> static Representation toRepresentation(const T& lengthPercentage, uint8_t indexForDimension)
     {
-        static_assert(hasSameIndicesAsNumeric());
-        return numeric.m_value.withType(indexForFirstFunction + numeric.m_value.type());
+        static_assert(hasSameOrderAsStoredTypes<T>());
+        return lengthPercentage.m_value.withType(indexForDimension + lengthPercentage.m_value.type());
     }
 
-    PrimitiveDataEvaluationKind evaluationKind() const
+    template<CSSValueID Name, typename Argument> static Representation toRepresentation(const FunctionNotation<Name, Argument>& function)
     {
-        auto opaqueType = m_value.type();
+        if constexpr (IsLengthPercentage<Argument>)
+            return toRepresentation(function.parameters, indexForType<FunctionNotation<Name, typename Argument::Dimension>>());
+        else
+            return Representation { indexForType<FunctionNotation<Name, Argument>>(), function.parameters.unresolvedValue() };
+    }
 
-        if constexpr (hasKeywords) {
-            if (isKeyword(opaqueType))
-                return PrimitiveDataEvaluationKind::Flag;
-        }
+    template<IsLengthPercentage T> static consteval bool hasSameOrderAsStoredTypes()
+    {
+        using List = typename Detail::StoredTypes<T>::type;
+        return T::indexForDimension == Detail::indexInList<typename T::Dimension>(List { })
+            && T::indexForPercentage == Detail::indexInList<typename T::Percentage>(List { })
+            && T::indexForCalc == Detail::indexInList<typename T::Calc>(List { });
+    }
 
-        if constexpr (hasCalcSize) {
-            if (opaqueType == indexForCalcSize) {
-                SUPPRESS_FORWARD_DECL_ARG auto basisKeyword = calcSizeBasisKeyword(m_value.calcSizeValue());
-                return basisKeyword != CSSValueID::Invalid ? PrimitiveDataEvaluationKind::Flag : PrimitiveDataEvaluationKind::CalcSize;
-            }
-        }
-
-        if constexpr (hasFitContentNumeric) {
-            if (holdsAlternative<FitContentFunction>())
-                return PrimitiveDataEvaluationKind::Flag;
-        }
-
-        auto index = toNumericIndex(opaqueType);
-        if (index == indexForType<Dimension>())
-            return PrimitiveDataEvaluationKind::Fixed;
-        if (index == indexForType<Percentage>())
+    template<typename T> static consteval PrimitiveDataEvaluationKind evaluationKindForStoredType()
+    {
+        if constexpr (IsFunctionNotation<T>)
+            return evaluationKindForStoredType<decltype(T::parameters)>();
+        else if constexpr (IsPercentage<T>)
             return PrimitiveDataEvaluationKind::Percentage;
-        if (index == indexForType<Calc>())
+        else if constexpr (Style::Calc<T>)
             return PrimitiveDataEvaluationKind::Calculation;
+        else if constexpr (std::same_as<T, UnevaluatedCalcSize>)
+            return PrimitiveDataEvaluationKind::CalcSize;
+        else
+            return PrimitiveDataEvaluationKind::Fixed;
+    }
 
-        RELEASE_ASSERT_NOT_REACHED();
+    template<typename T, typename... Rest> PrimitiveDataEvaluationKind evaluationKindForStoredTypes(brigand::list<T, Rest...>) const
+    {
+        if (m_value.type() == indexForType<T>())
+            return evaluationKindForStoredType<T>();
+        if constexpr (sizeof...(Rest) > 0)
+            return evaluationKindForStoredTypes(brigand::list<Rest...> { });
+        else
+            RELEASE_ASSERT_NOT_REACHED();
     }
 
     Representation m_value;
 };
 
-template<Numeric N, CSS::SpecificKeyword... Ks>
-using PrimitiveNumericOrKeyword = PrimitiveNumericOrKeywordOrOptionalCalcSize<N, CalcSizeSupport::No, StretchNumericSupport::No, FitContentNumericSupport::No, Ks...>;
+template<typename T> concept PrimitiveNumericOrKeywordDerived = VariantLike<T> && WTF::IsBaseOfTemplate<PrimitiveNumericOrKeyword, T>::value;
 
-template<typename T> concept HasPrimitiveNumericOrKeywordMarker = requires {
-    T::isPrimitiveNumericOrKeyword;
-};
-
-template<typename T> concept PrimitiveNumericOrKeywordDerived = HasPrimitiveNumericOrKeywordMarker<T> && VariantLike<T>;
-
-template<typename T> concept LengthPercentageOrKeywordDerived = PrimitiveNumericOrKeywordDerived<T> && T::Numeric::category == CSS::Category::LengthPercentage;
+// Types that also accept another numeric type, such as <flex>, are left out. They need their own evaluation.
+template<typename T> concept LengthPercentageOrKeywordDerived = PrimitiveNumericOrKeywordDerived<T> && IsLengthPercentage<typename T::Numeric>;
 
 template<typename T> T get(PrimitiveNumericOrKeywordDerived auto const& value)
 {
     return value.template get<T>();
 }
 
+// Defined in StylePrimitiveNumericOrKeyword+CSSValueConversion.h
+template<PrimitiveNumericOrKeywordDerived StyleType> struct CSSValueConversion<StyleType>;
+
+// Defined in StylePrimitiveNumericOrKeyword+DeprecatedCSSValueConversion.h
+template<LengthPercentageOrKeywordDerived StyleType> struct DeprecatedCSSValueConversion<StyleType>;
+
+// Defined in StylePrimitiveNumericOrKeyword+Blending.h
+template<PrimitiveNumericOrKeywordDerived StyleType> struct Blending<StyleType>;
+
+// Defined in StylePrimitiveNumericTypes+Evaluation.h
+template<LengthPercentageOrKeywordDerived StyleType, typename Result> struct Evaluation<StyleType, Result>;
+
+// Defined in StylePrimitiveNumericTypes+EvaluationMinimum.h
+template<LengthPercentageOrKeywordDerived StyleType, typename Result> struct EvaluationMinimum<StyleType, Result>;
+
 } // namespace WebCore::Style
 
-template<typename N, WebCore::Style::CalcSizeSupport C, WebCore::Style::StretchNumericSupport S, WebCore::Style::FitContentNumericSupport F, typename... Ks> inline constexpr auto WebCore::TreatAsVariantLike<WebCore::Style::PrimitiveNumericOrKeywordOrOptionalCalcSize<N, C, S, F, Ks...>> = true;
+template<typename... Ts> inline constexpr auto WebCore::TreatAsVariantLike<WebCore::Style::PrimitiveNumericOrKeyword<Ts...>> = true;

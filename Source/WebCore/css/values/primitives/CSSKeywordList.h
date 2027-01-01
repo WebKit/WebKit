@@ -80,4 +80,17 @@ template<> struct KeywordList<> {
     }
 };
 
+// MARK: - Keyword filtering
+
+template<typename> struct ToKeywordList;
+template<SpecificKeyword... Ks> struct ToKeywordList<brigand::list<Ks...>> {
+    using type = KeywordList<Ks...>;
+};
+
+// The keywords in `Ts`, as a `KeywordList`.
+template<typename... Ts> using KeywordsIn = typename ToKeywordList<brigand::filter<brigand::list<Ts...>, IsSpecificKeyword<brigand::_1>>>::type;
+
+// The types in `Ts` that are not keywords, as a `brigand::list`.
+template<typename... Ts> using NonKeywordsIn = brigand::remove_if<brigand::list<Ts...>, IsSpecificKeyword<brigand::_1>>;
+
 } // namespace WebCore::CSS

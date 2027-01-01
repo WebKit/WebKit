@@ -39,10 +39,7 @@
 namespace WebCore::Style {
 
 template<typename> struct DimensionPercentageMapping;
-enum class CalcSizeSupport : bool;
-enum class StretchNumericSupport : bool;
-enum class FitContentNumericSupport : bool;
-template<Numeric, CalcSizeSupport, StretchNumericSupport, FitContentNumericSupport, WebCore::CSS::SpecificKeyword...> struct PrimitiveNumericOrKeywordOrOptionalCalcSize;
+template<typename...> struct PrimitiveNumericOrKeyword;
 template<typename, typename> struct EvaluationMinimum;
 
 struct PrimitiveNumericEmptyToken { constexpr bool operator==(const PrimitiveNumericEmptyToken&) const = default; };
@@ -421,7 +418,7 @@ template<CSS::Range R, typename V> struct PrimitiveNumeric<CSS::LengthPercentage
     std::optional<Dimension> tryFixed() const { return tryGet<Dimension>(); }
 
 private:
-    template<Numeric, CalcSizeSupport, StretchNumericSupport, FitContentNumericSupport, WebCore::CSS::SpecificKeyword...> friend struct PrimitiveNumericOrKeywordOrOptionalCalcSize;
+    template<typename...> friend struct PrimitiveNumericOrKeyword;
     template<typename> friend struct Blending;
     template<typename, typename> friend struct Evaluation;
     template<typename, typename> friend struct EvaluationMinimum;
@@ -665,6 +662,7 @@ template<typename T> concept IsCalc = std::same_as<T, UnevaluatedCalculation<typ
 
 template<typename T> concept IsPercentageOrCalc = IsPercentage<T> || IsCalc<T>;
 
+template<typename T> concept IsLengthPercentage = std::same_as<T, LengthPercentage<T::range, typename T::ResolvedValueType>>;
 
 template<typename T> concept PrimitiveNumericWrapperBaseDerived = WTF::IsBaseOfTemplate<PrimitiveNumericWrapperBase, T>::value && TupleLike<T>;
 template<typename T, auto category> concept SpecificPrimitiveNumericWrapperBaseDerived = WTF::IsBaseOfTemplate<PrimitiveNumericWrapperBase, T>::value && TupleLike<T> && T::Wrapped::category == category;

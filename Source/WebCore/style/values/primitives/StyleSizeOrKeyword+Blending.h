@@ -59,6 +59,8 @@ template<SizeOrKeywordDerived StyleType> struct Blending<StyleType> : NumericOrK
     }
     auto requiresInterpolationForAccumulativeIteration(const StyleType& a, const StyleType& b, const ComputedStyle&, const ComputedStyle& toStyle) -> bool
     {
+        if (a.isStretchFunction() && b.isStretchFunction())
+            return Style::requiresInterpolationForAccumulativeIteration(*get<typename StyleType::StretchFunction>(a), *get<typename StyleType::StretchFunction>(b));
         if (interpolatesUsingCalcSize(a, b, toStyle.interpolateSize()))
             return true;
         return Base::requiresInterpolationForAccumulativeIteration(a, b);

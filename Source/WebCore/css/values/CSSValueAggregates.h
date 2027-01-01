@@ -240,6 +240,10 @@ template<CSSValueID C, typename T> bool operator==(const UniqueRef<FunctionNotat
     return arePointingToEqualData(a, b);
 }
 
+template<typename> inline constexpr bool isFunctionNotationType = false;
+template<CSSValueID C, typename T> inline constexpr bool isFunctionNotationType<FunctionNotation<C, T>> = true;
+template<typename T> concept IsFunctionNotation = isFunctionNotationType<T>;
+
 template<size_t, CSSValueID C, typename T> const auto& get(const FunctionNotation<C, T>& function LIFETIME_BOUND)
 {
     return function.parameters;

@@ -32,27 +32,40 @@ namespace WebCore::Style {
 // MARK: - Blending
 
 // Base class shared with the SizeOrKeywordDerived types, which also accept calc-size().
-template<LengthPercentageOrKeywordDerived StyleType> struct NumericOrKeywordBlending {
-    using Numeric = typename StyleType::Numeric;
-    using Calc = typename StyleType::Calc;
-
+template<PrimitiveNumericOrKeywordDerived StyleType> struct NumericOrKeywordBlending {
     auto canBlend(const StyleType& a, const StyleType& b) -> bool
     {
-        return a.hasSameType(b) || (WTF::holdsAlternative<Numeric>(a) && WTF::holdsAlternative<Numeric>(b));
+        if constexpr (StyleType::hasLengthPercentage) {
+            using LengthPercentage = typename StyleType::LengthPercentage;
+            if (WTF::holdsAlternative<LengthPercentage>(a) && WTF::holdsAlternative<LengthPercentage>(b))
+                return true;
+        }
+        return a.hasSameType(b);
     }
     auto requiresInterpolationForAccumulativeIteration(const StyleType& a, const StyleType& b) -> bool
     {
-        return !a.hasSameType(b) || a.template behavesAs<Calc>() || b.template behavesAs<Calc>();
+        if constexpr (StyleType::hasLengthPercentage) {
+            using Calc = typename StyleType::Calc;
+            if (WTF::holdsAlternative<Calc>(a) || WTF::holdsAlternative<Calc>(b))
+                return true;
+        }
+        return !a.hasSameType(b);
     }
     auto blend(const StyleType& a, const StyleType& b, const BlendingContext& context) -> StyleType
     {
-        if (!WTF::holdsAlternative<Numeric>(a) || !WTF::holdsAlternative<Numeric>(b))
-            return context.progress < 0.5 ? a : b;
-
-        return Style::blend(get<Numeric>(a), get<Numeric>(b), context);
+        return a.switchOnUsingNumeric(
+            [&]<Numeric T>(const T& from) -> StyleType {
+                if (auto to = b.template tryGet<T>())
+                    return Style::blend(from, *to, context);
+                return context.progress < 0.5 ? a : b;
+            },
+            [&](const auto&) -> StyleType {
+                return context.progress < 0.5 ? a : b;
+            }
+        );
     }
 };
 
-template<LengthPercentageOrKeywordDerived StyleType> struct Blending<StyleType> : NumericOrKeywordBlending<StyleType> { };
+template<PrimitiveNumericOrKeywordDerived StyleType> struct Blending<StyleType> : NumericOrKeywordBlending<StyleType> { };
 
 } // namespace WebCore::Style
