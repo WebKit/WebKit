@@ -46,6 +46,10 @@ private import WebKit_Private._WKWebExtensionSidebar
 
 @MainActor
 struct WKWebExtensionAPIDeclarativeNetRequestTests {
+    // Static rulesets compile after the extension loads, so a background script runs this before it asks for a page load.
+    private let waitForStaticRulesets =
+        "await browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: await browser.declarativeNetRequest.getEnabledRulesets() })"
+
     @Test
     func resourceTypeEnum() async throws {
         let backgroundScript = """
@@ -120,6 +124,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -183,6 +188,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -265,6 +271,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -339,6 +346,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -782,6 +790,8 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
+
             const [currentTab] = await browser.tabs.query({ active: true, currentWindow: true })
             browser.declarativeNetRequest.setExtensionActionOptions({ displayActionCountAsBadgeText: true })
 
@@ -862,6 +872,8 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
+
             setTimeout(async () => {
               const matchedRules = await browser.declarativeNetRequest.getMatchedRules()
               browser.test.assertEq(matchedRules.rulesMatchedInfo.length, 1)
@@ -1180,6 +1192,9 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
               browser.test.sendMessage('Unload extension')
             } else {
               browser.test.assertEq(dynamicRules.length, 1)
+
+              // Adding a second rule waits for the saved one to be applied too.
+              await browser.declarativeNetRequest.updateDynamicRules({ addRules: [{ id: 2, priority: 1, action: {type: 'block'}, condition: { urlFilter: 'unused' } }] })
 
               browser.test.sendMessage('Load Tab')
             }
@@ -1509,6 +1524,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -1748,6 +1764,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -1861,6 +1878,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -1983,6 +2001,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -2102,6 +2121,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -2245,6 +2265,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -2496,6 +2517,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -2605,6 +2627,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -2790,6 +2813,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         ]
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -2824,6 +2848,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Load Tab')
             """
 
@@ -3783,6 +3808,11 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
 
         try await manager.waitForTestMessage("Load Tab")
 
+        // The error is recorded when the ruleset loads, which can be after the background script runs.
+        while context.errors.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
         let errors = context.errors
         try #require(errors.count == 1)
         try #require(
@@ -3833,6 +3863,11 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
 
         try await manager.waitForTestMessage("Load Tab")
+
+        // The error is recorded when the ruleset loads, which can be after the background script runs.
+        while context.errors.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
 
         let errors = context.errors
         try #require(errors.count == 1)
@@ -6209,6 +6244,7 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
 
         let backgroundScript = """
+            \(waitForStaticRulesets)
             browser.test.sendMessage('Remove RuleLists and Load Tab')
             """
 
