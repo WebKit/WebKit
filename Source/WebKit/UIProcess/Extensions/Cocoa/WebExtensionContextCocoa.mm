@@ -3849,7 +3849,7 @@ void WebExtensionContext::compileDeclarativeNetRequestRules(NSDictionary *rulesD
 
 void WebExtensionContext::loadDeclarativeNetRequestRules(CompletionHandler<void(bool)>&& completionHandler)
 {
-    if (!hasPermission(WebExtensionPermission::declarativeNetRequest()) && !hasPermission(WebExtensionPermission::declarativeNetRequestWithHostAccess())) {
+    if (!hasDeclarativeNetRequestPermission()) {
         completionHandler(false);
         return;
     }
