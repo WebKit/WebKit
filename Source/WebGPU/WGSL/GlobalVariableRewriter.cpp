@@ -251,7 +251,7 @@ void RewriteGlobalVariables::visitCallee(const CallGraph::Callee& callee)
             lengthType.m_inferredType = m_shaderModule.types().u32Type();
 
             for (auto& length : it->value) {
-                RefPtr<StringImpl> lengthName = makeString("__"_s, length, "_ArrayLength"_s).releaseImpl();
+                RefPtr<StringImpl> lengthName = makeStringImpl("__"_s, length, "_ArrayLength"_s);
                 if (m_reads.contains(lengthName))
                     continue;
                 m_shaderModule.append(callee.target->parameters(), m_shaderModule.astBuilder().construct<AST::Parameter>(
@@ -287,7 +287,7 @@ void RewriteGlobalVariables::visitCallee(const CallGraph::Callee& callee)
             lengthType.m_inferredType = m_shaderModule.types().u32Type();
 
             for (auto& lengthParameter : it->value) {
-                RefPtr<StringImpl> lengthName = makeString("__"_s, lengthParameter, "_ArrayLength"_s).releaseImpl();
+                RefPtr<StringImpl> lengthName = makeStringImpl("__"_s, lengthParameter, "_ArrayLength"_s);
                 if (m_reads.contains(lengthName))
                     continue;
 
@@ -361,7 +361,7 @@ void RewriteGlobalVariables::visit(AST::Function& function)
     // https://www.w3.org/TR/WGSL/#limits
     constexpr unsigned maximumCombinedFunctionVariablesSize = 32768;
     if (m_combinedFunctionVariablesSize.hasOverflowed() || m_combinedFunctionVariablesSize.value() > maximumCombinedFunctionVariablesSize) [[unlikely]]
-        setError(Error(makeString("The combined byte size of all variables in this function exceeds "_s, String::number(maximumCombinedFunctionVariablesSize), " bytes"_s).releaseImpl(), function.span()));
+        setError(Error(makeStringImpl("The combined byte size of all variables in this function exceeds "_s, maximumCombinedFunctionVariablesSize, " bytes"_s), function.span()));
 }
 
 static bool isPackedPointerType(const Types::Pointer& ptr, bool usesBufferView)
@@ -963,7 +963,7 @@ AST::Expression& RewriteGlobalVariables::computeBufferByteLength(AST::Expression
         auto result = m_lengthParameters.add(callerFunction, OrderedHashSet<RefPtr<StringImpl>> { });
         result.iterator->value.add(identifier.id());
     }
-    RefPtr<StringImpl> lengthName = makeString("__"_s, identifier, "_ArrayLength"_s).releaseImpl();
+    RefPtr<StringImpl> lengthName = makeStringImpl("__"_s, identifier, "_ArrayLength"_s);
     auto& length = m_shaderModule.astBuilder().construct<AST::IdentifierExpression>(SourceSpan::empty(), AST::Identifier::make(lengthName.get()));
     length.m_inferredType = m_shaderModule.types().u32Type();
     if (callerFunction == m_currentFunction)
@@ -1139,7 +1139,7 @@ AST::Expression& RewriteGlobalVariables::computePointerRemainingByteLength(AST::
                 auto result = m_lengthParameters.add(callerFunction, OrderedHashSet<RefPtr<StringImpl>> { });
                 result.iterator->value.add(identifier.id());
             }
-            RefPtr<StringImpl> lengthName = makeString("__"_s, identifier, "_ArrayLength"_s).releaseImpl();
+            RefPtr<StringImpl> lengthName = makeStringImpl("__"_s, identifier, "_ArrayLength"_s);
             auto& length = m_shaderModule.astBuilder().construct<AST::IdentifierExpression>(SourceSpan::empty(), AST::Identifier::make(lengthName.get()));
             length.m_inferredType = m_shaderModule.types().u32Type();
             if (callerFunction == m_currentFunction) {
@@ -1196,7 +1196,7 @@ std::optional<Error> RewriteGlobalVariables::collectGlobals()
             unsigned bufferIndex = *globalVar->group();
             auto buffersCountForStage = buffersForStage(m_shaderModule.configuration(), m_stage);
             if (bufferIndex >= buffersCountForStage)
-                return Error(makeString("global has buffer index "_s, bufferIndex, " which exceeds the max allowed buffer index "_s, buffersCountForStage, " for this stage"_s).releaseImpl(), SourceSpan::empty());
+                return Error(makeStringImpl("global has buffer index "_s, bufferIndex, " which exceeds the max allowed buffer index "_s, buffersCountForStage, " for this stage"_s), SourceSpan::empty());
 
             resource = { *globalVar->group(), *globalVar->binding() };
         }
@@ -1234,7 +1234,7 @@ std::optional<Error> RewriteGlobalVariables::collectGlobals()
 
     if (!bufferLengths.isEmpty()) {
         for (const auto& [variable, group, webBinding] : borrow(bufferLengths)) {
-            auto name = AST::Identifier::make(makeString("__"_s, variable->name(), "_ArrayLength"_s).releaseImpl());
+            auto name = AST::Identifier::make(makeStringImpl("__"_s, variable->name(), "_ArrayLength"_s));
             auto& lengthVariable = m_shaderModule.astBuilder().construct<AST::Variable>(
                 SourceSpan::empty(),
                 AST::VariableFlavor::Var,
@@ -1433,7 +1433,7 @@ const Type* RewriteGlobalVariables::packStructType(const Types::Struct* structTy
     ASSERT(structType->structure.role() == AST::StructureRole::UserDefined);
     m_shaderModule.replace(&structType->structure.role(), AST::StructureRole::UserDefinedResource);
 
-    RefPtr<StringImpl> packedStructName = makeString("__"_s, structType->structure.name(), "_Packed"_s).releaseImpl();
+    RefPtr<StringImpl> packedStructName = makeStringImpl("__"_s, structType->structure.name(), "_Packed"_s);
 
     auto& packedStruct = m_shaderModule.astBuilder().construct<AST::Structure>(
         SourceSpan::empty(),
@@ -1994,7 +1994,7 @@ auto RewriteGlobalVariables::determineUsedGlobals(const CallGraph::EntryPoint& e
         auto groupResult = usedGlobals.resources.add(group, IndexMap<const Global*>());
         auto bindingResult = groupResult.iterator->value.add(binding, &global);
         if (!bindingResult.isNewEntry) [[unlikely]]
-            return makeUnexpected(Error(makeString("entry point '"_s, entryPoint.originalName, "' uses two variables with the same resource binding: @group("_s, group, ") @binding("_s, binding, ')').releaseImpl(), function.span()));
+            return makeUnexpected(Error(makeStringImpl("entry point '"_s, entryPoint.originalName, "' uses two variables with the same resource binding: @group("_s, group, ") @binding("_s, binding, ')'), function.span()));
     }
 
     unsigned minBufferSize = m_shaderModule.enabledExtensions().contains(Extension::F16) ? 2u : 4u;
@@ -2013,7 +2013,7 @@ auto RewriteGlobalVariables::determineUsedGlobals(const CallGraph::EntryPoint& e
                 combinedWorkgroupVariablesSize += type->size();
         }
         if (combinedWorkgroupVariablesSize.hasOverflowed() || combinedWorkgroupVariablesSize.value() > maximumCombinedWorkgroupVariablesSize) [[unlikely]]
-            return { Error(makeString("The combined byte size of all variables in the workgroup address space exceeds "_s, String::number(maximumCombinedWorkgroupVariablesSize), " bytes"_s).releaseImpl(), span) };
+            return { Error(makeStringImpl("The combined byte size of all variables in the workgroup address space exceeds "_s, maximumCombinedWorkgroupVariablesSize, " bytes"_s), span) };
         return std::nullopt;
     });
     m_shaderModule.addOverrideValidation([span = function.span(), variables = WTF::move(privateVariables)](auto&) -> std::optional<Error> {
@@ -2021,7 +2021,7 @@ auto RewriteGlobalVariables::determineUsedGlobals(const CallGraph::EntryPoint& e
         for (const Type* type : borrow(variables))
             combinedPrivateVariablesSize += type->size();
         if (combinedPrivateVariablesSize.hasOverflowed() || combinedPrivateVariablesSize.value() > maximumCombinedPrivateVariablesSize) [[unlikely]]
-            return { Error(makeString("The combined byte size of all variables in the private address space exceeds "_s, String::number(maximumCombinedPrivateVariablesSize), " bytes"_s).releaseImpl(), span) };
+            return { Error(makeStringImpl("The combined byte size of all variables in the private address space exceeds "_s, maximumCombinedPrivateVariablesSize, " bytes"_s), span) };
         return std::nullopt;
     });
 
@@ -2065,7 +2065,7 @@ void RewriteGlobalVariables::usesOverride(AST::Variable& variable)
 
     RefPtr<StringImpl> entryName = variable.originalName().id();
     if (variable.id())
-        entryName = String::number(*variable.id()).releaseImpl();
+        entryName = StringImpl::fromNumber(*variable.id());
     m_entryPointInformation->specializationConstants.add(entryName, Reflection::SpecializationConstant { variable.name().id(), constantType, variable.maybeInitializer() });
 }
 
@@ -2560,24 +2560,24 @@ static RefPtr<StringImpl> errorValidatingTexture(const AST::Variable& variable, 
     auto storeType = variable.storeType();
     auto bindingForType = bindingTypeForType(storeType);
     if (bindingForType != targetValue)
-        return makeString("types don't match: WGSL type "_s, nameForBindingType(bindingForType), " target type "_s, nameForBindingType(targetValue)).releaseImpl();
+        return makeStringImpl("types don't match: WGSL type "_s, nameForBindingType(bindingForType), " target type "_s, nameForBindingType(targetValue));
 
     auto sampleType = textureBinding.sampleType;
     const Types::Texture* possibleTexture = std::get_if<Types::Texture>(storeType);
     if (!possibleTexture) {
         const Types::TextureDepth* possibleTextureDepth = std::get_if<Types::TextureDepth>(storeType);
         if (!possibleTextureDepth || sampleType != TextureSampleType::Depth)
-            return makeString("depth validation failed: "_s, nameForTextureSampleType(sampleType)).releaseImpl();
+            return makeStringImpl("depth validation failed: "_s, nameForTextureSampleType(sampleType));
 
         bool result = depthTextureKindEqualsViewDimension(possibleTextureDepth->kind, textureBinding.viewDimension, isMultisampled);
         if (!result)
-            return makeString("viewDimensions don't match: "_s, nameForTextureDepthKind(possibleTextureDepth->kind), ", textureBinding view dimension "_s, nameForTextureViewDimension(textureBinding.viewDimension), ", multisampled = "_s, isMultisampled ? "yes"_s : "no"_s).releaseImpl();
+            return makeStringImpl("viewDimensions don't match: "_s, nameForTextureDepthKind(possibleTextureDepth->kind), ", textureBinding view dimension "_s, nameForTextureViewDimension(textureBinding.viewDimension), ", multisampled = "_s, isMultisampled ? "yes"_s : "no"_s);
 
         return StringImpl::emptySingleton();
     }
 
     if (!textureKindEqualsViewDimension(possibleTexture->kind, textureBinding.viewDimension, isMultisampled, sampleType) || !possibleTexture->element)
-        return makeString("viewDimensions don't match: "_s, nameForTextureKind(possibleTexture->kind), ", bindingViewDimension = "_s, nameForTextureViewDimension(textureBinding.viewDimension), ", multisampled = "_s, isMultisampled ? "yes"_s : "no"_s, ", bindingSampleType = "_s, nameForTextureSampleType(sampleType)).releaseImpl();
+        return makeStringImpl("viewDimensions don't match: "_s, nameForTextureKind(possibleTexture->kind), ", bindingViewDimension = "_s, nameForTextureViewDimension(textureBinding.viewDimension), ", multisampled = "_s, isMultisampled ? "yes"_s : "no"_s, ", bindingSampleType = "_s, nameForTextureSampleType(sampleType));
 
     bool result = false;
     if (const auto* primitive = std::get_if<Types::Primitive>(possibleTexture->element)) {
@@ -2597,11 +2597,11 @@ static RefPtr<StringImpl> errorValidatingTexture(const AST::Variable& variable, 
         }
 
         if (!result)
-            return makeString("element types don't match: sampleType "_s, nameForTextureSampleType(sampleType), ", primitive->kind "_s, nameForPrimitiveKind(primitive->kind)).releaseImpl();
+            return makeStringImpl("element types don't match: sampleType "_s, nameForTextureSampleType(sampleType), ", primitive->kind "_s, nameForPrimitiveKind(primitive->kind));
     }
 
     if (!result)
-        return makeString("WGSL texture has no elementType: sampleType "_s, nameForTextureSampleType(sampleType)).releaseImpl();
+        return makeStringImpl("WGSL texture has no elementType: sampleType "_s, nameForTextureSampleType(sampleType));
 
     return StringImpl::emptySingleton();
 }
@@ -2713,7 +2713,7 @@ std::optional<Error> RewriteGlobalVariables::errorValidatingTextureSamplerPairs(
         if (!textureBinding || textureBinding->sampleType == TextureSampleType::Float)
             continue;
 
-        return Error(makeString("Shader is incompatible with layout pipeline: entry point '"_s, entryPoint.originalName, "' uses the filtering sampler at @group("_s, pair.sampler.group, ") @binding("_s, pair.sampler.binding, ") with the texture at @group("_s, pair.texture.group, ") @binding("_s, pair.texture.binding, "), whose sample type is "_s, nameForTextureSampleType(textureBinding->sampleType)).releaseImpl(), SourceSpan::empty());
+        return Error(makeStringImpl("Shader is incompatible with layout pipeline: entry point '"_s, entryPoint.originalName, "' uses the filtering sampler at @group("_s, pair.sampler.group, ") @binding("_s, pair.sampler.binding, ") with the texture at @group("_s, pair.texture.group, ") @binding("_s, pair.texture.binding, "), whose sample type is "_s, nameForTextureSampleType(textureBinding->sampleType)), SourceSpan::empty());
     }
 
     return std::nullopt;
@@ -2873,7 +2873,7 @@ Result<Vector<unsigned>> RewriteGlobalVariables::insertStructs(PipelineLayout& l
 
                 entries.append({
                     *argumentBufferIndex,
-                    &createArgumentBufferEntry(*argumentBufferIndex, SourceSpan::empty(), makeString("__ArgumentBufferPlaceholder_"_s, String::number(*argumentBufferIndex)).releaseImpl(), type)
+                    &createArgumentBufferEntry(*argumentBufferIndex, SourceSpan::empty(), makeStringImpl("__ArgumentBufferPlaceholder_"_s, *argumentBufferIndex), type)
                 });
             }
 
@@ -2890,7 +2890,7 @@ Result<Vector<unsigned>> RewriteGlobalVariables::insertStructs(PipelineLayout& l
             } else {
                 entries.append({
                     binding,
-                    &createArgumentBufferEntry(binding, SourceSpan::empty(), makeString("__ArgumentBufferPlaceholder_"_s, String::number(binding)).releaseImpl(), bufferLengthType())
+                    &createArgumentBufferEntry(binding, SourceSpan::empty(), makeStringImpl("__ArgumentBufferPlaceholder_"_s, binding), bufferLengthType())
                 });
             }
         }
@@ -2909,7 +2909,7 @@ Result<Vector<unsigned>> RewriteGlobalVariables::insertStructs(PipelineLayout& l
             auto* variable = global->declaration;
             if (auto entryIt = serializedVariables.find(variable); entryIt != serializedVariables.end() && entryIt->value) {
                 if (auto error = errorValidatingVariableAndEntryMatch(*variable, *entryIt->value); length(error))
-                    return makeUnexpected(Error(makeString("Shader is incompatible with layout pipeline: "_s, error).releaseImpl(), SourceSpan::empty()));
+                    return makeUnexpected(Error(makeStringImpl("Shader is incompatible with layout pipeline: "_s, error), SourceSpan::empty()));
 
                 if (auto* bufferBindingLayout = std::get_if<BufferBindingLayout>(&entryIt->value->bindingMember))
                     bufferBindingLayout->minBindingSize = effectiveMinBindingSize(*variable);
@@ -2982,7 +2982,7 @@ void RewriteGlobalVariables::insertMaterializations(AST::Function& function, con
             RefPtr<StringImpl> fieldName = name.id();
             auto* storeType = global->declaration->storeType();
             if (isPrimitive(storeType, Types::Primitive::TextureExternal)) {
-                fieldName = makeString("__"_s, name).releaseImpl();
+                fieldName = makeStringImpl("__"_s, name);
                 m_shaderModule.setUsesExternalTextures();
             }
             auto& access = m_shaderModule.astBuilder().construct<AST::FieldAccessExpression>(
@@ -3180,7 +3180,7 @@ void RewriteGlobalVariables::storeInitialValue(AST::Expression& target, AST::Sta
     auto* type = target.inferredType();
     if (auto* arrayType = std::get_if<Types::Array>(type)) {
         RELEASE_ASSERT(!arrayType->isRuntimeSized());
-        RefPtr<StringImpl> indexVariableName = makeString("__i"_s, arrayDepth).releaseImpl();
+        RefPtr<StringImpl> indexVariableName = makeStringImpl("__i"_s, arrayDepth);
 
         auto& indexVariable = m_shaderModule.astBuilder().construct<AST::IdentifierExpression>(
             SourceSpan::empty(),
@@ -3394,12 +3394,12 @@ void RewriteGlobalVariables::insertBeforeCurrentStatement(AST::Statement& statem
 
 AST::Identifier RewriteGlobalVariables::argumentBufferParameterName(unsigned group)
 {
-    return AST::Identifier::make(makeString("__ArgumentBuffer_"_s, group).releaseImpl());
+    return AST::Identifier::make(makeStringImpl("__ArgumentBuffer_"_s, group));
 }
 
 AST::Identifier RewriteGlobalVariables::argumentBufferStructName(unsigned group)
 {
-    return AST::Identifier::make(makeString("__ArgumentBufferT_"_s, m_entryPointID, "_"_s, group).releaseImpl());
+    return AST::Identifier::make(makeStringImpl("__ArgumentBufferT_"_s, m_entryPointID, "_"_s, group));
 }
 
 AST::Identifier RewriteGlobalVariables::dynamicOffsetVariableName()

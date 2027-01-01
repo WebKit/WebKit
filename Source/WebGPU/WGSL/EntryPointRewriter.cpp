@@ -92,8 +92,8 @@ EntryPointRewriter::EntryPointRewriter(ShaderModule& shaderModule, const AST::Fu
 
 void EntryPointRewriter::rewrite()
 {
-    m_structTypeName = makeString("__"_s, m_function.name(), "_inT"_s).releaseImpl();
-    m_structParameterName = makeString("__"_s, m_function.name(), "_in"_s).releaseImpl();
+    m_structTypeName = makeStringImpl("__"_s, m_function.name(), "_inT"_s);
+    m_structParameterName = makeStringImpl("__"_s, m_function.name(), "_in"_s);
 
     collectParameters();
     checkReturnType();
@@ -137,7 +137,7 @@ void EntryPointRewriter::checkReturnType()
         if (auto* structType = std::get_if<Types::Struct>(namedTypeName->inferredType())) {
             const auto& duplicateStruct = [&] (AST::StructureRole role, ASCIILiteral suffix) {
                 ASSERT(structType->structure.role() == AST::StructureRole::UserDefined);
-                RefPtr<StringImpl> returnStructName = makeString("__"_s, structType->structure.name(), '_', suffix).releaseImpl();
+                RefPtr<StringImpl> returnStructName = makeStringImpl("__"_s, structType->structure.name(), '_', suffix);
                 auto& returnStruct = m_shaderModule.astBuilder().construct<AST::Structure>(
                     SourceSpan::empty(),
                     AST::Identifier::make(returnStructName),
@@ -168,7 +168,7 @@ void EntryPointRewriter::checkReturnType()
         return;
 
     auto stageName = m_stage == ShaderStage::Fragment ? "Fragment"_s : "Vertex"_s;
-    RefPtr<StringImpl> returnStructName = makeString("__"_s, m_function.name(), '_', stageName, "Output"_s).releaseImpl();
+    RefPtr<StringImpl> returnStructName = makeStringImpl("__"_s, m_function.name(), '_', stageName, "Output"_s);
     auto& fieldType = m_shaderModule.astBuilder().construct<AST::IdentifierExpression>(
         SourceSpan::empty(),
         AST::Identifier::make("__type"_si)
@@ -336,7 +336,7 @@ void EntryPointRewriter::visit(Vector<RefPtr<StringImpl>>& path, MemberOrParamet
             // ${path}.${data.name} = __builtin${builtinID}
             // Note that we don't use ${data.name} on the right-hand side because it's the name of a
             // struct field, and it might not be unique.
-            RefPtr<StringImpl> builtinName = makeString("__builtin"_s, String::number(m_builtinID++)).releaseImpl();
+            RefPtr<StringImpl> builtinName = makeStringImpl("__builtin"_s, m_builtinID++);
             materialize(path, data, IsBuiltin::Yes, &builtinName);
             m_builtins.append({
                 {

@@ -50,7 +50,7 @@ void wgpuQuerySetDestroy(WGPUQuerySet querySet)
 void wgpuQuerySetSetLabel(WGPUQuerySet querySet, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(querySet))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
+        protect(WebGPU::CAPI::fromAPI(querySet))->setLabel(WebGPU::CAPI::fromAPI(label));
     }
 }
 

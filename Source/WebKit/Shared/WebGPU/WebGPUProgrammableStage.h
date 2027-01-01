@@ -32,6 +32,7 @@
 #include <wtf/KeyValuePair.h>
 #include <wtf/Ref.h>
 #include <wtf/Vector.h>
+#include <wtf/text/StringImpl.h>
 
 namespace WebKit::WebGPU {
 
@@ -39,8 +40,8 @@ using PipelineConstantValue = double; // May represent WGSL’s bool, f32, i32, 
 
 struct ProgrammableStage {
     WebGPUShaderModuleIdentifier module;
-    String entryPoint;
-    Vector<KeyValuePair<String, PipelineConstantValue>> constants;
+    RefPtr<StringImpl> entryPoint;
+    Vector<KeyValuePair<RefPtr<StringImpl>, PipelineConstantValue>> constants;
 };
 
 } // namespace WebKit::WebGPU

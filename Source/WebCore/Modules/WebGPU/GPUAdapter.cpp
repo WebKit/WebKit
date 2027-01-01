@@ -43,7 +43,7 @@
 
 namespace WebCore {
 
-String GPUAdapter::name() const
+StringImpl* GPUAdapter::name() const
 {
     return m_adapterInfo.name;
 }

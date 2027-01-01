@@ -1362,7 +1362,7 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
     m_body.append(' ', functionDefinition.name(), '(');
     bool first = true;
     bool hasDynamicOffsetsParameter = false;
-    String sampleMaskInputParameterName;
+    RefPtr<StringImpl> sampleMaskInputParameterName;
     for (auto& parameter : functionDefinition.parameters()) {
         if (parameter.name() == "__DynamicOffsets"_s)
             hasDynamicOffsetsParameter = true;
@@ -1398,12 +1398,12 @@ void FunctionDefinitionWriter::visit(AST::Function& functionDefinition)
     m_currentFunction = &functionDefinition;
     m_shouldDeclareForwardProgress = functionDefinition.containsLoop();
     m_body.append(")\n"_s);
-    if (isFragmentWithSampleMask && (!sampleMaskInputParameterName.isEmpty() || needsSyntheticSampleMaskReturnStruct)) {
+    if (isFragmentWithSampleMask && (!isEmpty(sampleMaskInputParameterName) || needsSyntheticSampleMaskReturnStruct)) {
         m_body.append("{\n"_s);
         {
             IndentationScope scope(m_indent);
             writeLoopForwardProgressDeclarationIfNeeded();
-            if (!sampleMaskInputParameterName.isEmpty())
+            if (!isEmpty(sampleMaskInputParameterName))
                 m_body.append(m_indent, sampleMaskInputParameterName, " &= __DynamicOffsets[2];\n"_s);
             visitStatements(functionDefinition.body().statements());
             if (needsSyntheticSampleMaskReturnStruct)
@@ -1432,7 +1432,7 @@ void FunctionDefinitionWriter::visit(AST::Structure& structDecl)
         bool shouldPack = structDecl.role() == AST::StructureRole::PackedResource;
         const auto& addPadding = [&](unsigned paddingSize) {
             ASSERT(shouldPack);
-            m_body.append(m_indent, "uint8_t __padding"_s, ++paddingID, '[', String::number(paddingSize), "]; \n"_s);
+            m_body.append(m_indent, "uint8_t __padding"_s, ++paddingID, '[', paddingSize, "]; \n"_s);
         };
 
         for (auto& member : structDecl.members()) {
@@ -2345,7 +2345,7 @@ bool FunctionDefinitionWriter::outlineConstant(const Type* type, AST::Expression
     if (!maybeArrayValue)
         return false;
 
-    auto constantName = makeString("__wgslConst"_s, m_constID++);
+    RefPtr<StringImpl> constantName = makeStringImpl("__wgslConst"_s, m_constID++);
 
     std::swap(m_body, m_constants);
 
@@ -2456,7 +2456,7 @@ static void emitTextureDimensions(FunctionDefinitionWriter* writer, AST::CallExp
 
     auto size = vector->size;
     ASSERT(size >= 2 && size <= 3);
-    writer->stringBuilder().append("uint"_s, makeString(static_cast<int>(size)), '(');
+    writer->stringBuilder().append("uint"_s, static_cast<int>(size), '(');
     get("width"_s);
     writer->stringBuilder().append(", "_s);
     get("height"_s);
@@ -3113,7 +3113,7 @@ static void emitDegrees(FunctionDefinitionWriter* writer, AST::CallExpression& c
     writer->visit(call.inferredType());
     writer->stringBuilder().append(">("_s);
     writer->visit(call.arguments()[0]);
-    writer->stringBuilder().append(" * "_s, String::number(180 / std::numbers::pi), ')');
+    writer->stringBuilder().append(" * "_s, 180 / std::numbers::pi, ')');
 }
 
 static void emitDynamicOffset(FunctionDefinitionWriter* writer, AST::CallExpression& call)
@@ -3194,7 +3194,7 @@ static void emitQuantizeToF16(FunctionDefinitionWriter* writer, AST::CallExpress
     auto& argument = call.arguments()[0];
     RefPtr<StringImpl> suffix = ""_si;
     if (auto* vectorType = std::get_if<Types::Vector>(argument.inferredType()))
-        suffix = String::number(vectorType->size).releaseImpl();
+        suffix = StringImpl::fromNumber(vectorType->size);
     writer->stringBuilder().append("float"_s, suffix, "(half"_s, suffix, '(');
     writer->visit(argument);
     writer->stringBuilder().append("))"_s);
@@ -3206,7 +3206,7 @@ static void emitRadians(FunctionDefinitionWriter* writer, AST::CallExpression& c
     writer->visit(call.inferredType());
     writer->stringBuilder().append(">("_s);
     writer->visit(call.arguments()[0]);
-    writer->stringBuilder().append(" * "_s, String::number(std::numbers::pi / 180), ')');
+    writer->stringBuilder().append(" * "_s, std::numbers::pi / 180, ')');
 }
 
 static void emitUnpack4xU8(FunctionDefinitionWriter* writer, AST::CallExpression& call)
@@ -3450,7 +3450,7 @@ void FunctionDefinitionWriter::visit(const Type* type, AST::CallExpression& call
                     }
                     if (argBinding) {
                         if (!m_activeBufferViewBounds.contains(argBinding->bufferViewCall)) {
-                            RefPtr<StringImpl> bvName = makeString("__wgslBV"_s, m_bufferViewBindingCounter++).releaseImpl();
+                            RefPtr<StringImpl> bvName = makeStringImpl("__wgslBV"_s, m_bufferViewBindingCounter++);
                             m_body.append("__wgsl_bv_bounds "_s, bvName, " = "_s);
                             visit(*argBinding->boundsExpr);
                             m_body.append("; "_s);
@@ -3458,7 +3458,7 @@ void FunctionDefinitionWriter::visit(const Type* type, AST::CallExpression& call
                             newlyBound.append(argBinding->bufferViewCall);
                         }
                     } else if (i < maxArgIndex) {
-                        RefPtr<StringImpl> argName = makeString("__wgslArg"_s, m_bufferViewBindingCounter++).releaseImpl();
+                        RefPtr<StringImpl> argName = makeStringImpl("__wgslArg"_s, m_bufferViewBindingCounter++);
                         m_body.append("auto "_s, argName, " = "_s);
                         visit(call.arguments()[i]);
                         m_body.append("; "_s);
@@ -3862,7 +3862,7 @@ void FunctionDefinitionWriter::visit(AST::IndexAccessExpression& access)
     const auto* bvBinding = m_shaderModule.boundBufferViewForIndexAccess(&access);
     bool emitBoundScope = bvBinding && !m_activeBufferViewBounds.contains(bvBinding->bufferViewCall);
     if (emitBoundScope) {
-        RefPtr<StringImpl> bvName = makeString("__wgslBV"_s, m_bufferViewBindingCounter++).releaseImpl();
+        RefPtr<StringImpl> bvName = makeStringImpl("__wgslBV"_s, m_bufferViewBindingCounter++);
         m_body.append("(*({ __wgsl_bv_bounds "_s, bvName, " = "_s);
         visit(*bvBinding->boundsExpr);
         m_body.append("; &("_s);
@@ -4042,7 +4042,7 @@ static void emitPaddingSafeAssign(StringBuilder& body, StringImpl* dstPath, Stri
         AST::Structure& layoutStruct = structType->structure.original() ? *structType->structure.original() : structType->structure;
         for (auto& member : layoutStruct.members()) {
             RefPtr<StringImpl> memberName = member.name().id();
-            emitPaddingSafeAssign(body, makeString(dstPath, '.', memberName).releaseImpl(), makeString(srcPath, '.', memberName).releaseImpl(), member.type().inferredType(), depth + 1, false);
+            emitPaddingSafeAssign(body, makeStringImpl(dstPath, '.', memberName), makeStringImpl(srcPath, '.', memberName), member.type().inferredType(), depth + 1, false);
         }
         return;
     }
@@ -4056,12 +4056,12 @@ static void emitPaddingSafeAssign(StringBuilder& body, StringImpl* dstPath, Stri
     }
     if (auto* arrayType = std::get_if<Types::Array>(type); arrayType && arrayType->isCreationFixed() && typeHasPadding(type)) {
         unsigned count = std::get<unsigned>(arrayType->size);
-        RefPtr<StringImpl> idxVar = makeString("__padIdx"_s, depth).releaseImpl();
+        RefPtr<StringImpl> idxVar = makeStringImpl("__padIdx"_s, depth);
         bool elemIsPackedVec3 = false;
         if (auto* vecType = std::get_if<Types::Vector>(arrayType->element))
             elemIsPackedVec3 = vecType->size == 3;
         body.append("for (unsigned "_s, idxVar, " = 0u; "_s, idxVar, " < "_s, count, "u; ++"_s, idxVar, ") { "_s);
-        emitPaddingSafeAssign(body, makeString(dstPath, '[', idxVar, ']').releaseImpl(), makeString(srcPath, '[', idxVar, ']').releaseImpl(), arrayType->element, depth + 1, elemIsPackedVec3);
+        emitPaddingSafeAssign(body, makeStringImpl(dstPath, '[', idxVar, ']'), makeStringImpl(srcPath, '[', idxVar, ']'), arrayType->element, depth + 1, elemIsPackedVec3);
         body.append(" } "_s);
         return;
     }
@@ -4339,7 +4339,7 @@ void FunctionDefinitionWriter::visit(AST::ReturnStatement& statement)
 
     auto fragDepthIdentifier = returnIdentifierForFunction(WGSL::Builtin::FragDepth, m_currentFunction);
     auto sampleMaskIdentifier = returnIdentifierForFunction(WGSL::Builtin::SampleMask, m_currentFunction);
-    std::optional<String> injectedSampleMaskStructName;
+    std::optional<RefPtr<StringImpl>> injectedSampleMaskStructName;
     if (!sampleMaskIdentifier && m_deviceState.applySampleMask && m_currentFunction && m_currentFunction->stage() == ShaderStage::Fragment) {
         if (auto* expression = m_currentFunction->maybeReturnType()) {
             if (auto* inferredType = expression->inferredType()) {

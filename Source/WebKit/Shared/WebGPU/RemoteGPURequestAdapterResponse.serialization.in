@@ -23,7 +23,7 @@
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 
 [AdditionalEncoder=StreamConnectionEncoder] struct WebKit::RemoteGPURequestAdapterResponse {
-    String name;
+    RefPtr<WTF::StringImpl> name;
     Vector<::WebGPU::FeatureName> features;
     WebKit::WebGPU::SupportedLimits limits;
     bool isFallbackAdapter;

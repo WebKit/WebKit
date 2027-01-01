@@ -52,7 +52,7 @@ static constexpr bool shouldDumpInferredTypes = false;
 static constexpr bool shouldDumpConstantValues = false;
 
 #define TYPE_ERROR(__span, ...) \
-    return makeUnexpected(Error(makeString(__VA_ARGS__).releaseImpl(), __span))
+    return makeUnexpected(Error(makeStringImpl(__VA_ARGS__), __span))
 
 #define UNWRAP(__target, ...) \
     auto __target##Expected = __VA_ARGS__; \
@@ -1384,7 +1384,7 @@ Result<void> TypeChecker::visit(AST::SwitchStatement& statement)
                 TYPE_ERROR(selector.span(), "case selector must be a const-expression"_s);
             auto value = constantValue->integerValue();
             if (selectorValues.contains(value)) [[unlikely]]
-                TYPE_ERROR(selector.span(), "the case selector value '"_s, String::number(value), "' appears more than once in the switch statement"_s);
+                TYPE_ERROR(selector.span(), "the case selector value '"_s, value, "' appears more than once in the switch statement"_s);
             selectorValues.append(value);
         }
         CHECK(visit(clause.body));
@@ -1534,7 +1534,7 @@ Result<void> TypeChecker::visit(AST::IndexAccessExpression& access)
 
         auto index = constantIndex->integerValue();
         if (index < 0 || (size && static_cast<size_t>(index) >= size)) [[unlikely]] {
-            RefPtr<StringImpl> bounds = size ?  makeString(" [0.."_s, size - 1, "]"_s).releaseImpl() : ""_si;
+            RefPtr<StringImpl> bounds = size ?  makeStringImpl(" [0.."_s, size - 1, "]"_s) : ""_si;
             TYPE_ERROR(access.span(), "index "_s, index, " is out of bounds"_s, bounds);
         }
 
@@ -1784,7 +1784,7 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
 
             if (auto* matrixType = std::get_if<Types::Matrix>(targetBinding->type)) {
                 typeArguments.append(matrixType->element);
-                targetName = makeString("mat"_s, matrixType->columns, 'x', matrixType->rows).releaseImpl();
+                targetName = makeStringImpl("mat"_s, matrixType->columns, 'x', matrixType->rows);
             }
 
             if (std::holds_alternative<Types::Primitive>(*targetBinding->type))
@@ -1921,7 +1921,7 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
                         else {
                             auto componentValue = constant->integerValue();
                             if (componentValue < 0 || componentValue > 3) [[unlikely]]
-                                TYPE_ERROR(component.span(), "the component argument must be at least 0 and at most 3. component is "_s, String::number(componentValue));
+                                TYPE_ERROR(component.span(), "the component argument must be at least 0 and at most 3. component is "_s, componentValue);
                         }
                     }
                 }
@@ -1941,7 +1941,7 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
                 for (unsigned i = 0; i < vectorType->size; ++i) {
                     auto& i32 = std::get<int32_t>(vector.elements[i]);
                     if (i32 < -8 || i32 > 7) [[unlikely]]
-                        TYPE_ERROR(lastArg.span(), "each component of the offset argument must be at least -8 and at most 7. offset component "_s, String::number(i), " is "_s, String::number(i32));
+                        TYPE_ERROR(lastArg.span(), "each component of the offset argument must be at least -8 and at most 7. offset component "_s, i, " is "_s, i32);
                 }
             }
             return { };
@@ -2087,7 +2087,7 @@ Result<void> TypeChecker::visit(AST::CallExpression& call)
             // https://www.w3.org/TR/WGSL/#limits
             constexpr unsigned maximumConstantArraySize = 2047;
             if (argumentCount > maximumConstantArraySize) [[unlikely]]
-                TYPE_ERROR(call.span(), "constant array cannot have more than "_s, String::number(maximumConstantArraySize), " elements"_s);
+                TYPE_ERROR(call.span(), "constant array cannot have more than "_s, maximumConstantArraySize, " elements"_s);
             CHECK(setConstantValue(call, result, ConstantArray(WTF::move(arguments))));
         } else
             CHECK(setConstantValue(call, result, zeroValue(result)));

@@ -543,10 +543,10 @@ std::optional<Error> UniformityGraph::processFunction(AST::Function& function)
                 if (auto it = m_functions.find(callName); it != m_functions.end())
                     callName = it->value.astNode->originalName();
 
-                auto message = makeString("call to '"_s, callName, "' requires uniform control flow"_s);
+                RefPtr<StringImpl> message = makeStringImpl("call to '"_s, callName, "' requires uniform control flow"_s);
                 if (severity == SeverityControl::Error)
-                    return Error { message.releaseImpl(), callAst->span() };
-                m_warnings.append(Warning { message.releaseImpl(), callAst->span() });
+                    return Error { WTF::move(message), callAst->span() };
+                m_warnings.append(Warning { WTF::move(message), callAst->span() });
             }
 
             if (reachable.contains(info.cfStart) && info.callSiteTag.tag == CallSiteTag::NoRestriction)

@@ -43,6 +43,6 @@ void wgpuTextureViewRelease(WGPUTextureView textureView)
 void wgpuTextureViewSetLabel(WGPUTextureView textureView, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(textureView))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
+        protect(WebGPU::CAPI::fromAPI(textureView))->setLabel(WebGPU::CAPI::fromAPI(label));
     }
 }

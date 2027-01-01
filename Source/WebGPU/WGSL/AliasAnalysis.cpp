@@ -336,7 +336,7 @@ void AliasAnalysis::visit(AST::CallExpression& call)
         bool isParameterRead = function.readParameters.contains(parameter);
         bool isParameterWritten = function.writtenParameters.contains(parameter);
 
-        dataLogLnIf(shouldLogAliasAnalysis, '@', String::number(i), " arg:"_s, *argumentLocation, " param:"_s, parameter);
+        dataLogLnIf(shouldLogAliasAnalysis, '@', i, " arg:"_s, *argumentLocation, " param:"_s, parameter);
 
         if (isParameterWritten)
             write(*argumentLocation);

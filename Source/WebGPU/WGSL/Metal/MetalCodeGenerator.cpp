@@ -66,7 +66,7 @@ static void dumpMetalCodeIfNeeded(StringBuilder& stringBuilder)
 
     if (dumpMetalCode) {
         dataLogLn("Generated Metal code:");
-        dataLogLn(stringBuilder.toString());
+        dataLogLn(StringView { stringBuilder });
     }
 }
 #endif

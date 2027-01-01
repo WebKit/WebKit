@@ -94,7 +94,7 @@ void VisibilityValidator::visit(AST::DiscardStatement& statement)
 template<typename... Arguments>
 void VisibilityValidator::error(const SourceSpan& span, Arguments&&... arguments)
 {
-    setError({ makeString(std::forward<Arguments>(arguments)...).releaseImpl(), span });
+    setError({ makeStringImpl(std::forward<Arguments>(arguments)...), span });
 }
 
 std::optional<FailedCheck> validateVisibility(ShaderModule& shaderModule)

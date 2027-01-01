@@ -60,7 +60,7 @@ private:
     { }
 
     Identifier(const SourceSpan& span, StringView id)
-        : Identifier(span, id.toString().releaseImpl())
+        : Identifier(span, id.toStringImpl())
     { }
 
     RefPtr<StringImpl> m_id;

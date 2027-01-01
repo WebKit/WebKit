@@ -101,11 +101,11 @@ struct TemplateTypes<TT> {
 #define CONSUME_TYPE_NAMED(name, type) \
     auto name##Expected = consumeType(TokenType::type); \
     if (!name##Expected) { \
-        auto error = makeString("Expected a "_s, \
+        auto error = makeStringImpl("Expected a "_s, \
             toString(TokenType::type), \
             ", but got a "_s, \
             toString(name##Expected.error())); \
-        FAIL(error.releaseImpl()); \
+        FAIL(WTF::move(error)); \
     } \
     auto& name = *name##Expected;
 
@@ -113,11 +113,11 @@ struct TemplateTypes<TT> {
     do { \
         auto expectedToken = consumeType(TokenType::type); \
         if (!expectedToken) { \
-            auto error = makeString("Expected a "_s, \
+            auto error = makeStringImpl("Expected a "_s, \
                 toString(TokenType::type), \
                 ", but got a "_s, \
                 toString(expectedToken.error())); \
-            FAIL(error.releaseImpl()); \
+            FAIL(WTF::move(error)); \
         } \
     } while (false)
 
@@ -144,7 +144,7 @@ struct TemplateTypes<TT> {
     static constexpr unsigned maximumCompositeTypeNestingDepth = 15; \
     SetForScope compositeTypeDepthScope(m_compositeTypeDepth, m_compositeTypeDepth + 1); \
     if (m_compositeTypeDepth > maximumCompositeTypeNestingDepth) [[unlikely]] \
-        FAIL(makeString("composite type may not be nested more than "_s, String::number(maximumCompositeTypeNestingDepth), " levels"_s).releaseImpl());
+        FAIL(makeStringImpl("composite type may not be nested more than "_s, maximumCompositeTypeNestingDepth, " levels"_s));
 
 template<typename Lexer>
 void Parser<Lexer>::splitMinusMinus()
@@ -893,7 +893,7 @@ Result<std::optional<AST::Diagnostic>> Parser<Lexer>::parseDiagnostic()
     CONSUME_TYPE(ParenRight);
 
     if (!triggeringRule) {
-        m_warnings.append(Warning { makeString("unrecognized diagnostic rule "_s, name).releaseImpl(), name.span() });
+        m_warnings.append(Warning { makeStringImpl("unrecognized diagnostic rule "_s, name), name.span() });
         return { std::nullopt };
     }
 
@@ -915,13 +915,13 @@ Result<AST::Structure::Ref> Parser<Lexer>::parseStructure()
         PARSE(member, StructureMember);
         auto result = seenMembers.add(member.get().name().id());
         if (!result.isNewEntry)
-            FAIL(makeString("duplicate member '"_s, member.get().name(), "' in struct '"_s, name, '\'').releaseImpl());
+            FAIL(makeStringImpl("duplicate member '"_s, member.get().name(), "' in struct '"_s, name, '\''));
         members.append(member);
 
         // https://www.w3.org/TR/WGSL/#limits
         static constexpr unsigned maximumNumberOfStructMembers = 1023;
         if (members.size() > maximumNumberOfStructMembers) [[unlikely]]
-            FAIL(makeString("struct cannot have more than "_s, String::number(maximumNumberOfStructMembers), " members"_s).releaseImpl());
+            FAIL(makeStringImpl("struct cannot have more than "_s, maximumNumberOfStructMembers, " members"_s));
 
         if (current().type == TokenType::Comma)
             consume();
@@ -1105,7 +1105,7 @@ Result<AST::Variable::Ref> Parser<Lexer>::parseVariableWithAttributes(AST::Attri
                 return "var"_s;
             }
         }();
-        FAIL(makeString(flavor, " declaration requires a type or initializer"_s).releaseImpl());
+        FAIL(makeStringImpl(flavor, " declaration requires a type or initializer"_s));
     }
 
     RETURN_ARENA_NODE(Variable, varFlavor, WTF::move(name), WTF::move(maybeQualifier), WTF::move(maybeType), WTF::move(maybeInitializer), WTF::move(attributes));
@@ -1200,7 +1200,7 @@ Result<AST::Function::Ref> Parser<Lexer>::parseFunction(AST::Attribute::List&& a
         // https://www.w3.org/TR/WGSL/#limits
         static constexpr unsigned maximumNumberOfFunctionParameters = 255;
         if (parameters.size() > maximumNumberOfFunctionParameters) [[unlikely]]
-            FAIL(makeString("function cannot have more than "_s, String::number(maximumNumberOfFunctionParameters), " parameters"_s).releaseImpl());
+            FAIL(makeStringImpl("function cannot have more than "_s, maximumNumberOfFunctionParameters, " parameters"_s));
 
         if (current().type == TokenType::Comma)
             consume();
@@ -1597,7 +1597,7 @@ Result<AST::Statement::Ref> Parser<Lexer>::parseSwitchStatement(AST::Attribute::
         // https://www.w3.org/TR/WGSL/#limits
         static constexpr unsigned maximumNumberOfCaseSelectors = 1023;
         if (selectorCount > maximumNumberOfCaseSelectors) [[unlikely]]
-            FAIL(makeString("switch statement cannot have more than "_s, String::number(maximumNumberOfCaseSelectors), " case selector values"_s).releaseImpl());
+            FAIL(makeStringImpl("switch statement cannot have more than "_s, maximumNumberOfCaseSelectors, " case selector values"_s));
     }
     CONSUME_TYPE(BraceRight);
 

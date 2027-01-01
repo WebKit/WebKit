@@ -50,7 +50,7 @@ public:
         return adoptRef(*new GPUAdapter(WTF::move(backing), WTF::move(gpu)));
     }
 
-    NODELETE String name() const;
+    NODELETE StringImpl* name() const LIFETIME_BOUND;
     NODELETE Ref<GPUSupportedFeatures> features() const;
     NODELETE Ref<GPUSupportedLimits> limits() const;
     NODELETE bool isFallbackAdapter() const;

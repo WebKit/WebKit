@@ -165,7 +165,7 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
     wgslPipelineLayouts.reserveCapacity(suppliedHints.size());
     for (const auto& hint : suppliedHints) {
         Ref layout = metal(hint.layout.get());
-        hints.add(hint.entryPoint.impl(), layout);
+        hints.add(hint.entryPoint, layout);
         if (layout->describesBindGroupLayouts())
             wgslPipelineLayouts.append(ShaderModule::convertPipelineLayout(layout));
     }
@@ -175,7 +175,7 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
         WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
         if (protect(metal(hint.layout.get()))->describesBindGroupLayouts())
             convertedPipelineLayout = &borrowedWGSLPipelineLayouts[wgslPipelineLayoutIndex++];
-        wgslHints.add(hint.entryPoint.impl(), WTF::move(convertedPipelineLayout));
+        wgslHints.add(hint.entryPoint, WTF::move(convertedPipelineLayout));
     }
 
     auto& shaderModule = successfulCheck.ast;
@@ -283,7 +283,7 @@ static dispatch_queue_t wgslCompilationQueue()
 static RefPtr<StringImpl> formatFailedCheckMessage(const WGSL::FailedCheck& failedCheck)
 {
     StringPrintStream message;
-    message.print(String::number(failedCheck.errors.size()), " error", failedCheck.errors.size() != 1 ? "s" : "", " generated while compiling the shader:"_s);
+    message.print(failedCheck.errors.size(), " error", failedCheck.errors.size() != 1 ? "s" : "", " generated while compiling the shader:"_s);
     for (const auto& error : borrow(failedCheck.errors))
         message.print("\n"_s, error);
     return message.toString();
@@ -298,7 +298,7 @@ static Ref<ShaderModule> handleShaderSuccessOrFailure(WebGPU::Metal::Device &obj
             UNUSED_PARAM(earlyCompileShaderModule);
         }
 
-        return ShaderModule::create(WTF::move(*successfulCheck), RefPtr { descriptor.code.impl() }, WTF::move(configuration), { }, { }, nil, object);
+        return ShaderModule::create(WTF::move(*successfulCheck), RefPtr { descriptor.code }, WTF::move(configuration), { }, { }, nil, object);
     }
 
     auto& failedCheck = std::get<WGSL::FailedCheck>(checkResult);
@@ -348,8 +348,8 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
             .scopeOperationIndex = scopeOpIndex,
             .suppressErrors = m_supressAllErrors,
         });
-        Ref pendingCheck = ShaderModule::PendingCheck::create(RefPtr { descriptor.code.impl() }, WTF::move(isolatedConfig));
-        Ref shaderModule = ShaderModule::createPending(RefPtr { descriptor.code.impl() }, WTF::move(configuration), pendingCheck.copyRef(), WTF::move(pendingValidationState), *this);
+        Ref pendingCheck = ShaderModule::PendingCheck::create(RefPtr { descriptor.code }, WTF::move(isolatedConfig));
+        Ref shaderModule = ShaderModule::createPending(RefPtr { descriptor.code }, WTF::move(configuration), pendingCheck.copyRef(), WTF::move(pendingValidationState), *this);
         ThreadSafeWeakPtr<ShaderModule> weakShaderModule { shaderModule.get() };
         ThreadSafeWeakPtr<Device> weakDevice { *this };
         m_pendingShaderModules.append(weakShaderModule);
@@ -378,7 +378,7 @@ RefPtr<WebGPU::ShaderModule> Device::createShaderModule(const WebGPU::ShaderModu
         return shaderModule;
     }
 
-    auto checkResult = WGSL::staticCheck(descriptor.code.impl(), std::nullopt, configuration);
+    auto checkResult = WGSL::staticCheck(protect(descriptor.code), std::nullopt, configuration);
 
     return handleShaderSuccessOrFailure(*this, checkResult, descriptor, WTF::move(configuration));
 }

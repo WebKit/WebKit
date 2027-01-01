@@ -180,7 +180,7 @@ void EvaluationOrderRewriter::hoistBufferViewCall(AST::CallExpression& call)
     for (unsigned i = 1; i < newArguments.size(); ++i) {
         if (mayHaveSideEffects(newArguments[i])) {
             AST::Expression& arg = newArguments[i];
-            RefPtr<StringImpl> name = makeString("__evalOrder"_s, m_hoistCount++).releaseImpl();
+            RefPtr<StringImpl> name = makeStringImpl("__evalOrder"_s, m_hoistCount++);
             auto& variable = m_shaderModule.astBuilder().construct<AST::Variable>(
                 SourceSpan::empty(),
                 AST::VariableFlavor::Let,
@@ -273,7 +273,7 @@ bool EvaluationOrderRewriter::mayHaveSideEffects(AST::Expression& expression)
 void EvaluationOrderRewriter::hoist(AST::IndexAccessExpression& access)
 {
     auto& index = access.index();
-    RefPtr<StringImpl> name = makeString("__evalOrder"_s, m_hoistCount++).releaseImpl();
+    RefPtr<StringImpl> name = makeStringImpl("__evalOrder"_s, m_hoistCount++);
 
     auto& variable = m_shaderModule.astBuilder().construct<AST::Variable>(
         SourceSpan::empty(),

@@ -49,7 +49,7 @@ Result<ConstantValue> ShaderModule::ensureOverrideValue(const AST::Expression& e
 std::optional<Error> ShaderModule::validateOverrides(const PrepareResult& prepareResult, HashMap<RefPtr<StringImpl>, ConstantValue>& overrideValues)
 {
     for (auto* variable : borrow(m_overrides)) {
-        RefPtr<StringImpl> name = variable->id().has_value() ? String::number(*variable->id()).releaseImpl() : RefPtr<StringImpl> { variable->originalName().id() };
+        RefPtr<StringImpl> name = variable->id().has_value() ? StringImpl::fromNumber(*variable->id()) : RefPtr<StringImpl> { variable->originalName().id() };
         auto userDefinedValue = overrideValues.find(name);
         if (userDefinedValue != overrideValues.end()) {
             auto value = userDefinedValue->value;
@@ -72,7 +72,7 @@ std::optional<Error> ShaderModule::validateOverrides(const PrepareResult& prepar
         auto* initializer = variable->maybeInitializer();
         if (!initializer) {
             if (isUsed)
-                return { Error(makeString("override "_s, variable->originalName(), " is used in shader but not provided"_s).releaseImpl(), variable->span()) };
+                return { Error(makeStringImpl("override "_s, variable->originalName(), " is used in shader but not provided"_s), variable->span()) };
             continue;
         }
 
@@ -94,7 +94,7 @@ std::optional<Error> ShaderModule::validateOverrides(const PrepareResult& prepar
 bool ShaderModule::containsOverride(StringImpl* key) const
 {
     for (auto* variable : borrow(m_overrides)) {
-        RefPtr<StringImpl> name = variable->id().has_value() ? String::number(*variable->id()).releaseImpl() : RefPtr<StringImpl> { variable->originalName().id() };
+        RefPtr<StringImpl> name = variable->id().has_value() ? StringImpl::fromNumber(*variable->id()) : RefPtr<StringImpl> { variable->originalName().id() };
         if (equal(name, key))
             return true;
     }
@@ -139,15 +139,15 @@ std::optional<Error> ShaderModule::validateBufferViewBounds(const BufferViewChec
         return Error("buffer view minimum type size overflows u32"_s, check.span);
 
     if (bufferSize && *bufferSize < check.minBytes) [[unlikely]]
-        return Error(makeString("buffer size ("_s, *bufferSize, ") is smaller than minimum view size ("_s, check.minBytes, ')').releaseImpl(), check.span);
+        return Error(makeStringImpl("buffer size ("_s, *bufferSize, ") is smaller than minimum view size ("_s, check.minBytes, ')'), check.span);
 
     std::optional<uint64_t> validatedOffset;
     if (rawOffset) {
         if (*rawOffset < 0 || *rawOffset > std::numeric_limits<uint32_t>::max()) [[unlikely]]
-            return Error(makeString("buffer view offset ("_s, *rawOffset, ") is out of range"_s).releaseImpl(), check.span);
+            return Error(makeStringImpl("buffer view offset ("_s, *rawOffset, ") is out of range"_s), check.span);
         uint64_t uOffset = static_cast<uint64_t>(*rawOffset);
         if (uOffset % check.requiredAlign) [[unlikely]]
-            return Error(makeString("buffer view offset ("_s, uOffset, ") must be a multiple of "_s, check.requiredAlign).releaseImpl(), check.span);
+            return Error(makeStringImpl("buffer view offset ("_s, uOffset, ") must be a multiple of "_s, check.requiredAlign), check.span);
         if (uOffset + check.minBytes > std::numeric_limits<uint32_t>::max()) [[unlikely]]
             return Error("buffer view offset + type size overflows u32"_s, check.span);
         if (bufferSize && uOffset + check.minBytes > *bufferSize) [[unlikely]]
@@ -157,10 +157,10 @@ std::optional<Error> ShaderModule::validateBufferViewBounds(const BufferViewChec
 
     if (check.isArrayView && rawSize) {
         if (*rawSize < static_cast<int64_t>(check.minBytes) || *rawSize > std::numeric_limits<uint32_t>::max()) [[unlikely]]
-            return Error(makeString("bufferArrayView size ("_s, *rawSize, ") is out of range"_s).releaseImpl(), check.span);
+            return Error(makeStringImpl("bufferArrayView size ("_s, *rawSize, ") is out of range"_s), check.span);
         uint64_t uSize = static_cast<uint64_t>(*rawSize);
         if ((uSize - check.arrayOffset) % check.arrayStride) [[unlikely]]
-            return Error(makeString("bufferArrayView trailing array byte size must be a multiple of stride ("_s, check.arrayStride, ')').releaseImpl(), check.span);
+            return Error(makeStringImpl("bufferArrayView trailing array byte size must be a multiple of stride ("_s, check.arrayStride, ')'), check.span);
         if (bufferSize && uSize > *bufferSize) [[unlikely]]
             return Error("bufferArrayView size exceeds buffer size"_s, check.span);
         if (validatedOffset) {
