@@ -32,10 +32,13 @@
 #include <thread>
 #include <wtf/Condition.h>
 #include <wtf/Lock.h>
+#include <wtf/NumberOfCores.h>
+#include <wtf/ParkingLot.h>
 #include <wtf/RunLoop.h>
 #include <wtf/Threading.h>
 #include <wtf/Vector.h>
 #include <wtf/WorkQueue.h>
+#include <wtf/threads/BinarySemaphore.h>
 
 namespace TestWebKitAPI {
 
@@ -379,5 +382,87 @@ TEST(WTF_WorkQueue, MAYBE_MainWorkQueueIsCurrent)
         EXPECT_FALSE(WorkQueue::mainSingleton().isCurrent());
     });
 }
+
+#if !PLATFORM(COCOA)
+TEST(WTF_WorkQueue, ConcurrentApplyWaitsUntilWorkerReleasedLock)
+{
+    if (WTF::numberOfProcessorCores() < 2)
+        return;
+
+    // The threads do not stop where they should in every attempt, so repeat it until that happened a few times.
+    unsigned successfulAttempts = 0;
+    for (auto endTime = MonotonicTime::now() + 2_s; successfulAttempts < 5 && !HasFailure() && MonotonicTime::now() < endTime;) {
+        std::atomic<uintptr_t> callerID { 0 };
+        std::atomic<const void*> callerAddress { nullptr };
+        std::atomic<bool> isWakingUpCaller { false };
+        std::atomic<bool> canWorkerReturn { false };
+        std::atomic<bool> didApplyReturn { false };
+        BinarySemaphore workerStarted;
+        RefPtr<Thread> worker;
+
+        auto caller = Thread::create("Caller"_s, [&] {
+            auto currentID = ParkingLot::currentThreadID();
+            ConcurrentWorkQueue::apply(2, [&](size_t) {
+                if (ParkingLot::currentThreadID() == currentID) {
+                    workerStarted.wait();
+                    callerID = currentID;
+                    return;
+                }
+                worker = &Thread::currentSingleton();
+                workerStarted.signal();
+                while (!callerAddress)
+                    Thread::yield();
+                ParkingLot::unparkOne(callerAddress, [&](ParkingLot::UnparkResult) -> intptr_t {
+                    isWakingUpCaller = true;
+                    std::this_thread::sleep_for(1ms);
+                    return 0;
+                });
+                while (!canWorkerReturn)
+                    Thread::yield();
+            });
+            didApplyReturn = true;
+        });
+
+        while (!callerAddress) {
+            ParkingLot::forEach([&](uintptr_t threadID, const void* address) {
+                if (threadID == callerID)
+                    callerAddress = address;
+            });
+        }
+
+        // No thread can start or stop waiting during forEach(), which begins right when the caller wakes up. The caller
+        // takes the lock and cannot wait again, so the worker stops at the lock. Suspend the worker there.
+        while (!isWakingUpCaller)
+            Thread::yield();
+        bool isCallerWaiting = false;
+        bool isWorkerSuspended = false;
+        ParkingLot::forEach([&](uintptr_t threadID, const void*) {
+            if (threadID == callerID)
+                isCallerWaiting = true;
+            if (canWorkerReturn)
+                return;
+            std::this_thread::sleep_for(1ms);
+            canWorkerReturn = true;
+            std::this_thread::sleep_for(1ms);
+            ThreadSuspendLocker locker;
+            isWorkerSuspended = worker->suspend(locker).has_value();
+        });
+        canWorkerReturn = true;
+
+        // Keep waking up the caller. It must not return while the worker still needs the lock.
+        if (isWorkerSuspended) {
+            if (!isCallerWaiting) {
+                ++successfulAttempts;
+                for (auto wakeEndTime = MonotonicTime::now() + 5_ms; !didApplyReturn && MonotonicTime::now() < wakeEndTime;)
+                    ParkingLot::unparkAll(callerAddress);
+            }
+            EXPECT_FALSE(didApplyReturn);
+            ThreadSuspendLocker locker;
+            worker->resume(locker);
+        }
+        caller->waitForCompletion();
+    }
+}
+#endif // !PLATFORM(COCOA)
 
 } // namespace TestWebKitAPI

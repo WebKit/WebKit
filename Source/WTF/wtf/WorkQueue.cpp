@@ -136,7 +136,7 @@ void ConcurrentWorkQueue::apply(size_t iterations, WTF::Function<void(size_t ind
     const size_t workerCount = std::min(iterations - 1, threadPool->workerCount());
 
     std::atomic<size_t> currentIndex(0);
-    std::atomic<size_t> activeThreads(workerCount + 1);
+    size_t activeThreads = workerCount + 1;
 
     Condition condition;
     Lock lock;
@@ -148,11 +148,11 @@ void ConcurrentWorkQueue::apply(size_t iterations, WTF::Function<void(size_t ind
         while ((index = currentIndex++) < iterations)
             function(index);
 
-        // If there are no active threads left, signal the caller.
-        if (!--activeThreads) {
-            Locker locker { lock };
+        // If there are no active threads left, signal the caller. The lock has to be held already when
+        // decrementing, because the caller returns and destroys the lock once it sees no active threads.
+        Locker locker { lock };
+        if (!--activeThreads)
             condition.notifyOne();
-        }
     };
 
     for (size_t i = 0; i < workerCount; ++i)
