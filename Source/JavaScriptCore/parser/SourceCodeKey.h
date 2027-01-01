@@ -83,6 +83,7 @@ public:
             , m_flags(codeType, lexicallyScopedFeatures, scriptMode, derivedContextType, evalContextType, isArrowFunctionContext, codeGenerationMode)
             , m_functionConstructorParametersEndPosition(functionConstructorParametersEndPosition.value_or(-1))
             , m_hash(sourceCode.hash() ^ m_flags.bits())
+            , m_codeType(codeType)
     {
     }
 
@@ -109,6 +110,9 @@ public:
 
     int functionConstructorParametersEndPosition() const { return m_functionConstructorParametersEndPosition; }
 
+    // The kind of code cached under this key, and so the type of the cell the code cache keeps for it.
+    SourceCodeType codeType() const { return m_codeType; }
+
     bool operator==(const SourceCodeKey& other) const
     {
         return m_hash == other.m_hash
@@ -131,6 +135,7 @@ private:
     SourceCodeFlags m_flags;
     int m_functionConstructorParametersEndPosition;
     unsigned m_hash;
+    SourceCodeType m_codeType;
 };
 
 } // namespace JSC

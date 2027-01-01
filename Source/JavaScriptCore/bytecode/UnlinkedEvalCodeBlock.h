@@ -30,8 +30,6 @@
 
 namespace JSC {
 
-class CachedEvalCodeBlock;
-
 class UnlinkedEvalCodeBlock final : public UnlinkedGlobalCodeBlock {
 public:
     typedef UnlinkedGlobalCodeBlock Base;
@@ -70,14 +68,10 @@ public:
         m_functionHoistingCandidates = FixedVector<Identifier>(WTF::move(functionHoistingCandidates));
     }
 private:
-    friend CachedEvalCodeBlock;
-
     UnlinkedEvalCodeBlock(VM& vm, Structure* structure, const ExecutableInfo& info, OptionSet<CodeGenerationMode> codeGenerationMode)
         : Base(vm, structure, EvalCode, info, codeGenerationMode)
     {
     }
-
-    UnlinkedEvalCodeBlock(Decoder&, const CachedEvalCodeBlock&);
 
     FixedVector<Identifier> m_variables;
     FixedVector<Identifier> m_functionHoistingCandidates;

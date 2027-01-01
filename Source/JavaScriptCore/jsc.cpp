@@ -1339,6 +1339,7 @@ public:
     {
         if (!cacheEnabled())
             return;
+        RELEASE_ASSERT(!Options::forceDiskCache());
         if (!m_cachedBytecode)
             m_cachedBytecode = CachedBytecode::create();
         auto update = generator();
