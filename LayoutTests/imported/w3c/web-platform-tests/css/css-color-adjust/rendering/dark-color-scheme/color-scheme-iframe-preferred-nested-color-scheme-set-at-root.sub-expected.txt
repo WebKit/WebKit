@@ -1,0 +1,22 @@
+
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 1
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 2
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 3
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 4
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 5
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 6
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 7
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 8
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 9
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 10
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 11
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 12
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 13
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 14
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 15
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 16
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 17
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 18
+PASS prefers-color-scheme in nested iframes works, when nested iframes specify color-scheme at the root 19
+
