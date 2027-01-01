@@ -1,0 +1,20 @@
+a
+a
+a
+a
+a
+a b
+a
+a
+a b
+
+PASS .float 1
+PASS .float 2
+PASS .float 3
+PASS .float 4
+PASS .float 5
+PASS .float 6
+PASS .float 7
+PASS .float 8
+PASS .float 9
+
