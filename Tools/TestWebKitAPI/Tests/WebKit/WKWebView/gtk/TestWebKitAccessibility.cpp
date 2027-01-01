@@ -1567,6 +1567,73 @@ static void testTextAttributes(AccessibilityTest* test, gconstpointer)
     g_assert_cmpint(endOffset, ==, 22);
 }
 
+static void testTextAttributeRunLimits(AccessibilityTest* test, gconstpointer)
+{
+    test->showInWindow(800, 600);
+    test->loadHtml(
+        "<html>"
+        "  <head><style>sup::before { content: '\342\200\271'; }</style></head>"
+        "  <body>"
+        "    <p>This is a plain test sentence.</p>"
+        "    <div role='group'>\n<span>Size:</span><button>Less</button></div>"
+        "    <p>\342\200\234Quoted\342\200\235 text<!-- comment --></p>"
+        "    <p>A note<a href='#'><sup>1</sup></a></p>"
+        "    <p>He said <q>yes</q> and left</p>"
+        "    <p><input type='text' value='some word' style='font: inherit; color: inherit; background: transparent'> and more</p>"
+        "  </body>"
+        "</html>",
+        nullptr);
+    test->waitUntilLoadFinished();
+
+    auto testApp = test->findTestApplication();
+    g_assert_true(ATSPI_IS_ACCESSIBLE(testApp.get()));
+
+    auto documentWeb = test->findDocumentWeb(testApp.get());
+    g_assert_true(ATSPI_IS_ACCESSIBLE(documentWeb.get()));
+    g_assert_cmpint(atspi_accessible_get_child_count(documentWeb.get(), nullptr), ==, 6);
+
+    // The text around these objects has the same attributes, but it is not part of the run.
+    auto attributeRun = [](AtspiAccessible* object, int offset) -> std::pair<int, int> {
+        g_assert_true(ATSPI_IS_TEXT(object));
+        int startOffset, endOffset;
+        GUniqueOutPtr<GError> error;
+        GRefPtr<GHashTable> attributes = adoptGRef(atspi_text_get_attribute_run(ATSPI_TEXT(object), offset, TRUE, &startOffset, &endOffset, &error.outPtr()));
+        g_assert_no_error(error.get());
+        g_assert_nonnull(attributes.get());
+        return { startOffset, endOffset };
+    };
+    GRefPtr<AtspiAccessible> group = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), 1, nullptr));
+    GRefPtr<AtspiAccessible> quote = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), 2, nullptr));
+    for (int offset : { 0, 1 }) {
+        auto [groupStart, groupEnd] = attributeRun(group.get(), offset);
+        g_assert_cmpint(groupStart, ==, 0);
+        g_assert_cmpint(groupEnd, ==, 5);
+        auto [quoteStart, quoteEnd] = attributeRun(quote.get(), offset);
+        g_assert_cmpint(quoteStart, ==, 0);
+        g_assert_cmpint(quoteEnd, ==, 13);
+    }
+
+    GRefPtr<AtspiAccessible> note = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), 3, nullptr));
+    GRefPtr<AtspiAccessible> link = adoptGRef(atspi_accessible_get_child_at_index(note.get(), 0, nullptr));
+    GRefPtr<AtspiAccessible> superscript = adoptGRef(atspi_accessible_get_child_at_index(link.get(), 0, nullptr));
+    g_assert_cmpint(attributeRun(superscript.get(), 0).first, ==, 0);
+
+    // Generated content in the object does not end the run.
+    GRefPtr<AtspiAccessible> paragraph = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), 4, nullptr));
+    for (int offset : { 0, 13 }) {
+        auto [start, end] = attributeRun(paragraph.get(), offset);
+        g_assert_cmpint(start, ==, 0);
+        g_assert_cmpint(end, ==, 20);
+    }
+
+    // The text after the field has the same attributes as the text in it.
+    paragraph = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), 5, nullptr));
+    GRefPtr<AtspiAccessible> entry = adoptGRef(atspi_accessible_get_child_at_index(paragraph.get(), 0, nullptr));
+    auto [entryStart, entryEnd] = attributeRun(entry.get(), 0);
+    g_assert_cmpint(entryStart, ==, 0);
+    g_assert_cmpint(entryEnd, ==, 9);
+}
+
 static void testTextStateChanged(AccessibilityTest* test, gconstpointer)
 {
     test->showInWindow(800, 600);
@@ -3691,6 +3758,7 @@ void beforeAll()
     AccessibilityTest::add("WebKitAccessibility", "text/extents", testTextExtents);
     AccessibilityTest::add("WebKitAccessibility", "text/selections", testTextSelections);
     AccessibilityTest::add("WebKitAccessibility", "text/attributes", testTextAttributes);
+    AccessibilityTest::add("WebKitAccessibility", "text/attribute-run-limits", testTextAttributeRunLimits);
     AccessibilityTest::add("WebKitAccessibility", "text/state-changed", testTextStateChanged);
     AccessibilityTest::add("WebKitAccessibility", "text/replaced-objects", testTextReplacedObjects);
     AccessibilityTest::add("WebKitAccessibility", "text/list-markers", testTextListMarkers);

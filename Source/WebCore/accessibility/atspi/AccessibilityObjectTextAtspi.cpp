@@ -852,13 +852,16 @@ AccessibilityObjectAtspi::TextAttributes AccessibilityObjectAtspi::textAttribute
         return { WTF::move(defaultAttributes), -1, -1 };
 
     auto attributes = accessibilityTextAttributes(*childAxObject, defaultAttributes);
-    auto firstValidPosition = firstPositionInOrBeforeNode(m_coreObject->node()->firstDescendant());
-    auto lastValidPosition = lastPositionInOrAfterNode(m_coreObject->node()->lastDescendant());
+    // Generated content has no position in the document, so it cannot be a limit of the run.
+    auto isOutsideObject = [&](const RenderObject& renderer) {
+        RefPtr node = renderer.nonPseudoNode();
+        return node && !m_coreObject->node()->contains(*node);
+    };
 
     auto* startRenderer = childRenderer;
     auto startPosition = firstPositionInOrBeforeNode(startRenderer->node());
-    for (RenderObject* r = childRenderer->previousInPreOrder(); r && startPosition > firstValidPosition; r = r->previousInPreOrder()) {
-        if (r->firstChildSlow())
+    for (RenderObject* r = childRenderer->previousInPreOrder(); r && !isOutsideObject(*r); r = r->previousInPreOrder()) {
+        if (r->firstChildSlow() || !r->nonPseudoNode())
             continue;
 
         auto* axObject = r->document().axObjectCache()->get(r);
@@ -875,8 +878,8 @@ AccessibilityObjectAtspi::TextAttributes AccessibilityObjectAtspi::textAttribute
 
     auto* endRenderer = childRenderer;
     auto endPosition = lastPositionInOrAfterNode(endRenderer->node());
-    for (RenderObject* r = childRenderer->nextInPreOrder(); r && endPosition < lastValidPosition; r = r->nextInPreOrder()) {
-        if (r->firstChildSlow())
+    for (RenderObject* r = childRenderer->nextInPreOrder(); r && !isOutsideObject(*r); r = r->nextInPreOrder()) {
+        if (r->firstChildSlow() || !r->nonPseudoNode())
             continue;
 
         auto* axObject = r->document().axObjectCache()->get(r);
@@ -891,7 +894,9 @@ AccessibilityObjectAtspi::TextAttributes AccessibilityObjectAtspi::textAttribute
         endPosition = lastPositionInOrAfterNode(endRenderer->node());
     }
 
-    auto startOffset = adjustOutputOffset(m_coreObject->indexForVisiblePosition(VisiblePosition(startPosition, VisiblePosition::defaultAffinity, AllowUserSelectNone::Yes)), m_hasListMarkerAtStart);
+    // The first position of the object can be the same as the end of the text before it.
+    VisiblePosition startVisiblePosition(startPosition, VisiblePosition::defaultAffinity, AllowUserSelectNone::Yes);
+    auto startOffset = adjustOutputOffset(startVisiblePosition <= m_coreObject->visiblePositionForIndex(0) ? 0 : m_coreObject->indexForVisiblePosition(startVisiblePosition), m_hasListMarkerAtStart);
     auto endOffset = adjustOutputOffset(m_coreObject->indexForVisiblePosition(VisiblePosition(endPosition, VisiblePosition::defaultAffinity, AllowUserSelectNone::Yes)), m_hasListMarkerAtStart);
     if (!includeDefault)
         return { WTF::move(attributes), startOffset, endOffset };
