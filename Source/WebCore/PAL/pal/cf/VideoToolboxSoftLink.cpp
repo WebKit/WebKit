@@ -28,6 +28,7 @@
 
 #include <VideoToolbox/VTCompressionSession.h>
 
+#include <pal/spi/cf/VideoToolboxDecoderSPI.h>
 #include <pal/spi/cf/VideoToolboxSPI.h>
 #include <wtf/SoftLinking.h>
 
@@ -95,5 +96,14 @@ SOFT_LINK_FUNCTION_FOR_SOURCE(PAL, VideoToolbox, VTCompressionSessionInvalidate,
 SOFT_LINK_FUNCTION_FOR_SOURCE(PAL, VideoToolbox, VTGetDefaultColorAttributesWithHints, OSStatus, (OSType codecTypeHint, CFStringRef colorSpaceNameHint, size_t widthHint, size_t heightHint, CFStringRef* colorPrimariesOut, CFStringRef* transferFunctionOut, CFStringRef* yCbCrMatrixOut), (codecTypeHint, colorSpaceNameHint, widthHint, heightHint, colorPrimariesOut, transferFunctionOut, yCbCrMatrixOut))
 
 SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(PAL, VideoToolbox, VTRestrictVideoDecoders, OSStatus, (VTVideoDecoderRestrictions restrictionFlags, const CMVideoCodecType* allowedCodecTypeList, CMItemCount allowedCodecTypeCount), (restrictionFlags, allowedCodecTypeList, allowedCodecTypeCount), PAL_EXPORT);
+
+#if PLATFORM(MAC)
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(PAL, VideoToolbox, VTRegisterVideoDecoder, OSStatus, (CMVideoCodecType codecType, VTVideoDecoderFunction_CreateInstance createInstance), (codecType, createInstance), PAL_EXPORT);
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(PAL, VideoToolbox, VTVideoDecoderGetClassID, CMBaseClassID, (void), (), PAL_EXPORT);
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(PAL, VideoToolbox, VTDecoderSessionEmitDecodedFrame, OSStatus, (VTVideoDecoderSession session, VTVideoDecoderFrame frame, OSStatus status, VTDecodeInfoFlags infoFlags, CVImageBufferRef imageBuffer), (session, frame, status, infoFlags, imageBuffer), PAL_EXPORT);
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(PAL, VideoToolbox, VTDecoderSessionGetDestinationPixelBufferAttributes, CFDictionaryRef, (VTVideoDecoderSession session), (session), PAL_EXPORT);
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(PAL, VideoToolbox, VTDecoderSessionSetPixelBufferAttributes, OSStatus, (VTVideoDecoderSession session, CFDictionaryRef attributes), (session, attributes), PAL_EXPORT);
+SOFT_LINK_FUNCTION_MAY_FAIL_FOR_SOURCE_WITH_EXPORT(PAL, VideoToolbox, VTDecoderSessionCreatePixelBuffer, OSStatus, (VTVideoDecoderSession session, VTVideoDecoderFrame frame, CF_RETURNS_RETAINED CVPixelBufferRef* pixelBufferOut), (session, frame, pixelBufferOut), PAL_EXPORT);
+#endif
 
 #endif // USE(AVFOUNDATION)

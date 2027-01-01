@@ -47,6 +47,7 @@
 #include "RemoteMediaEngineConfigurationFactory.h"
 #include "RemoteMediaPlayerManager.h"
 #include "RemoteSharedResourceCacheProxy.h"
+#include "RemoteVideoToolboxPluginDecoderProxy.h"
 #include "SampleBufferDisplayLayerManager.h"
 #include "SampleBufferDisplayLayerMessages.h"
 #include "WebPage.h"
@@ -130,6 +131,10 @@ GPUProcessConnection::GPUProcessConnection(Ref<IPC::Connection>&& connection)
 {
     Ref { WTF::move(connection) }->open(*this);
 
+#if PLATFORM(MAC)
+    updateVideoToolboxPluginDecoderProxy();
+#endif
+
     if (WebProcess::singleton().shouldUseRemoteRenderingFor(RenderingPurpose::MediaPainting)) {
     }
 }
@@ -141,8 +146,11 @@ GPUProcessConnection::~GPUProcessConnection()
     if (m_audioSourceProviderManager)
         m_audioSourceProviderManager->stopListeningForIPC();
 #endif
+#if PLATFORM(MAC)
+    if (m_videoToolboxPluginDecoderProxy)
+        m_videoToolboxPluginDecoderProxy->stopListeningForIPC();
+#endif
 }
-
 
 void GPUProcessConnection::didBecomeUnresponsive()
 {
@@ -261,6 +269,15 @@ RemoteAudioSourceProviderManager& GPUProcessConnection::audioSourceProviderManag
     if (!m_audioSourceProviderManager)
         lazyInitialize(m_audioSourceProviderManager, RemoteAudioSourceProviderManager::create(m_connection));
     return *m_audioSourceProviderManager;
+}
+#endif
+
+#if PLATFORM(MAC)
+void GPUProcessConnection::updateVideoToolboxPluginDecoderProxy()
+{
+    if (m_videoToolboxPluginDecoderProxy || !WebProcess::singleton().sharedPreferencesForWebProcessValue().videoToolboxDecodingInContentProcessEnabled)
+        return;
+    lazyInitialize(m_videoToolboxPluginDecoderProxy, RemoteVideoToolboxPluginDecoderProxy::create(m_connection));
 }
 #endif
 

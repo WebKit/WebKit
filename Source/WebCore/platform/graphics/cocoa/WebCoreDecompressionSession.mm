@@ -144,6 +144,13 @@ Ref<WebCoreDecompressionSession> WebCoreDecompressionSession::createRGB(Guarante
     }, dispatcher));
 }
 
+static std::atomic<bool> s_videoDecoderFallbackDisabled;
+
+void WebCoreDecompressionSession::disableVideoDecoderFallback()
+{
+    s_videoDecoderFallbackDisabled = true;
+}
+
 namespace {
 
 struct DecodedPixelFormat {
@@ -482,6 +489,10 @@ std::expected<RefPtr<VideoDecoderVTBSession>, OSStatus> WebCoreDecompressionSess
         m_videoDecoderVTB = VideoDecoderVTBSession::create(videoFormatDescription, bridge_cast(WTF::move(attributes)), requiresHardware ? VideoDecoderVTBSession::HardwareDecoder::Required : VideoDecoderVTBSession::HardwareDecoder::Enabled);
         if (!m_videoDecoderVTB && requiresHardware) {
             RELEASE_LOG_ERROR(Media, "Couldn't create a hardware VTDecompressionSession");
+            return makeUnexpected(kVTCouldNotFindVideoDecoderErr);
+        }
+        if (!m_videoDecoderVTB && s_videoDecoderFallbackDisabled) {
+            RELEASE_LOG_ERROR(Media, "Couldn't create a VTDecompressionSession");
             return makeUnexpected(kVTCouldNotFindVideoDecoderErr);
         }
         if (m_dispatcher->isCurrent()) {
