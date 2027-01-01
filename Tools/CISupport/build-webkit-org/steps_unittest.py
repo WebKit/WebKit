@@ -32,11 +32,12 @@ from buildbot.process.results import SUCCESS, FAILURE, WARNINGS, SKIPPED, EXCEPT
 from buildbot.test.fake.fakebuild import FakeBuild
 from buildbot.test.reactor import TestReactorMixin
 from buildbot.test.steps import Expect, ExpectShell
-from buildbot.test.steps import TestBuildStepMixin as BuildStepMixin
 from buildbot.util import identifiers as buildbot_identifiers
 from twisted.internet import defer, error, reactor
 from twisted.python import failure, log
 from twisted.trial import unittest
+
+from Shared.step_test_support import BuildStepMixin
 
 from .steps import *
 
@@ -680,7 +681,6 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
     def tearDown(self):
         return self.tear_down_test_build_step()
 
-    @defer.inlineCallbacks
     def test_success(self):
         self.setup_step(ShowIdentifier())
         self.setProperty('got_revision', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b')
@@ -693,9 +693,8 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Identifier: 233939@main')
-        rc = yield self.run_step()
         self.expect_property('identifier', '233939@main')
-        defer.returnValue(rc)
+        return self.run_step()
 
     def test_failure(self):
         self.setup_step(ShowIdentifier())
@@ -711,7 +710,6 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
         self.expect_outcome(result=FAILURE, state_string='Failed to find identifier')
         return self.run_step()
 
-    @defer.inlineCallbacks
     def test_branch_identifier(self):
         self.setup_step(ShowIdentifier())
         self.setProperty('got_revision', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b')
@@ -724,11 +722,9 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Identifier: 305877.1210@webkitglib/2.52')
-        rc = yield self.run_step()
         self.expect_property('archive_revision', '305877.1210@webkitglib/2.52')
-        defer.returnValue(rc)
+        return self.run_step()
 
-    @defer.inlineCallbacks
     def test_invalid_identifier(self):
         self.setup_step(ShowIdentifier())
         self.setProperty('got_revision', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b')
@@ -741,9 +737,8 @@ class TestShowIdentifier(BuildStepMixinAdditions, unittest.TestCase):
             .exit(0),
         )
         self.expect_outcome(result=SUCCESS, state_string='Invalid identifier')
-        rc = yield self.run_step()
         self.expect_property('archive_revision', 'd3f2b739b65eda1eeb651991a3554dfaeebdfe0b')
-        defer.returnValue(rc)
+        return self.run_step()
 
     def test_invalid_identifier_and_revision(self):
         self.setup_step(ShowIdentifier())
