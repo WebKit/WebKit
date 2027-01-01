@@ -5083,6 +5083,7 @@ webkit.org/b/307143 imported/w3c/web-platform-tests/preload/preload-in-data-doc.
 webkit.org/b/337059 imported/w3c/web-platform-tests/media-source/mediasource-endofstream.html [ Pass Timeout ]
 webkit.org/b/337493 [ x86_64 ] webanimations/css-transition-retargeting-during-ready-promise.html [ Failure Pass ]
 webkit.org/b/337983 imported/w3c/web-platform-tests/css/css-content/element-replacement-image-alt-dynamic.html [ ImageOnlyFailure Pass ]
+webkit.org/b/327675 webanimations/custom-effect/animation-progress-event.html [ Failure Pass ]
 
 # End: Common failures between GTK and WPE.
 
