@@ -552,6 +552,9 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
     if (backingObject->supportsKeyShortcuts())
         [additional addObject:NSAccessibilityKeyShortcutsAttribute];
 
+    if (backingObject->isListItem() && backingObject->ariaLevel())
+        [additional addObject:NSAccessibilityDisclosureLevelAttribute];
+
     if (backingObject->supportsLiveRegion()) {
         [additional addObject:NSAccessibilityARIALiveAttribute];
         [additional addObject:NSAccessibilityARIARelevantAttribute];

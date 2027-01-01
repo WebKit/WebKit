@@ -1,0 +1,15 @@
+This test ensures aria-level on a list item is exposed as its disclosure level.
+
+PASS: accessibilityController.accessibleElementById('item1').hierarchicalLevel === 0
+PASS: accessibilityController.accessibleElementById('item2').hierarchicalLevel === 2
+PASS: accessibilityController.accessibleElementById('item3').hierarchicalLevel === 0
+PASS: accessibilityController.accessibleElementById('item4').hierarchicalLevel === 1
+PASS: accessibilityController.accessibleElementById('item3').hierarchicalLevel === 3
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+One
+Two
+Three
+Four
