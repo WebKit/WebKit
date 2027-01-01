@@ -173,6 +173,15 @@ FloatRect SVGUseElement::getBBox(StyleUpdateStrategy styleUpdateStrategy)
     return bbox;
 }
 
+static bool isAutoSize(SVGLengthMode lengthMode, const AtomString& value)
+{
+    if (value.isEmpty())
+        return true;
+    auto parseError = SVGParsingError::None;
+    SVGLengthValue::construct(lengthMode, value, parseError, SVGLengthNegativeValuesMode::Forbid);
+    return parseError != SVGParsingError::None;
+}
+
 void SVGUseElement::transferSizeAttributesToTargetClone(SVGElement& shadowElement) const
 {
     // Use |shadowElement| for checking the element type, because we will
@@ -191,8 +200,10 @@ void SVGUseElement::transferSizeAttributesToTargetClone(SVGElement& shadowElemen
     // https://svgwg.org/svg2-draft/struct.html#UseElement
 
     RefPtr correspondingElement = shadowElement.correspondingElement();
-    shadowElement.setAttribute(SVGNames::widthAttr, width().valueInSpecifiedUnits() ? width().valueAsAtomString() : (correspondingElement ? correspondingElement->getAttribute(SVGNames::widthAttr) : nullAtom()));
-    shadowElement.setAttribute(SVGNames::heightAttr, height().valueInSpecifiedUnits() ? height().valueAsAtomString() : (correspondingElement ? correspondingElement->getAttribute(SVGNames::heightAttr) : nullAtom()));
+    bool widthIsAuto = !m_width->isAnimating() && isAutoSize(SVGLengthMode::Width, getAttribute(SVGNames::widthAttr));
+    bool heightIsAuto = !m_height->isAnimating() && isAutoSize(SVGLengthMode::Height, getAttribute(SVGNames::heightAttr));
+    shadowElement.setAttribute(SVGNames::widthAttr, widthIsAuto ? (correspondingElement ? correspondingElement->getAttribute(SVGNames::widthAttr) : nullAtom()) : width().valueAsAtomString());
+    shadowElement.setAttribute(SVGNames::heightAttr, heightIsAuto ? (correspondingElement ? correspondingElement->getAttribute(SVGNames::heightAttr) : nullAtom()) : height().valueAsAtomString());
 }
 
 void SVGUseElement::svgAttributeChanged(const QualifiedName& attrName)
