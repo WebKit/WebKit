@@ -62,7 +62,7 @@ typedef NS_ENUM(NSInteger, WKWebpagePreferencesUpgradeToHTTPSPolicy) {
  @enum WKSecurityRestrictionMode
  @abstract Security restriction modes for WebView content.
  @constant WKSecurityRestrictionModeNone No additional security restrictions beyond WebKit defaults.
- @constant WKSecurityRestrictionModeMaximizeCompatibility Enhanced security protections optimized for maintaining web compatibility. Disables JIT compilation and enables increased MTE adoption.
+ @constant WKSecurityRestrictionModeMaximizeCompatibility Enhanced security protections optimized for maintaining web compatibility. Disables optimizing JIT compilation and enables increased MTE adoption.
  @constant WKSecurityRestrictionModeLockdown Maximum security restrictions including feature disablement. Applied automatically by the system in Lockdown Mode.
  */
 typedef NS_ENUM(NSInteger, WKSecurityRestrictionMode) {
@@ -119,7 +119,7 @@ WK_CLASS_AVAILABLE(macos(10.15), ios(13.0))
 /*! @abstract Security restriction mode for this navigation.
  @discussion Security restriction modes provide different levels of security hardening for high-risk browsing contexts.
  WKSecurityRestrictionModeMaximizeCompatibility provides additional hardening while maintaining full web compatibility:
- - JavaScript JIT compilation disabled (interpreter-only execution)
+ - Optimizing JIT compilation disabled
  - Increased Memory Tagging Extension (MTE) coverage across allocations in the WebContent process
  Setting a security restriction mode creates separate, isolated WebContent processes for the specified protection level.
  This preference only applies to main frame navigations and will be ignored for subframe navigations. When set for a main frame, all subframe content and opened windows inherit the same security restrictions.
