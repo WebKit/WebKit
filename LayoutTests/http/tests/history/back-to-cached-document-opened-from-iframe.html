@@ -1,0 +1,24 @@
+<!DOCTYPE html><!-- webkit-test-runner [ UsesBackForwardCache=true ] -->
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function openFromIframe()
+{
+    document.open();
+    document.write(`<!DOCTYPE html><pre id="log">URL after document.open(): ${location.pathname}</pre><script>
+window.addEventListener("pageshow", event => {
+    if (!event.persisted)
+        return;
+    document.getElementById("log").textContent += "\\nRestored from the back/forward cache, URL: " + location.pathname;
+    if (window.testRunner)
+        testRunner.notifyDone();
+});
+setTimeout(() => location.href = "/navigation/resources/page-cache-helper.html", 0);
+<\/script>`);
+    document.close();
+}
+</script>
+<iframe src="resources/document-opener-iframe.html"></iframe>

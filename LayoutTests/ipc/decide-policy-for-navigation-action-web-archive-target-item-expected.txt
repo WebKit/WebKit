@@ -1,6 +1,7 @@
 
 PASS First party checks apply before the navigation
 PASS The page has a current back/forward item
-PASS The navigation continues in another process
+PASS A back/forward navigation whose URL is not its target item's does not continue in another process
+PASS Another type of navigation whose URL is not its target item's does not continue in another process
 PASS First party checks apply after the navigation
 

@@ -7,6 +7,8 @@
 const UNVISITED_ORIGIN = "https://never-visited.example/";
 const NULLOPT = { };
 const POLICY_ACTION_NAMES = ["Use", "Download", "Ignore", "LoadWillContinueInAnotherProcess"];
+const NAVIGATION_TYPE_BACK_FORWARD = 2;
+const NAVIGATION_TYPE_OTHER = 5;
 
 let CoreIPC;
 let ArgumentSerializer;
@@ -81,11 +83,11 @@ function currentBackForwardItemIdentifier()
     return parsed.frameState.optionalValue?.itemID;
 }
 
-function decidePolicyForBackForwardNavigation(archiveURL, targetItem)
+function decidePolicyForNavigationToItem(archiveURL, targetItem, navigationType)
 {
     const message = IPC.messages.WebPageProxy_DecidePolicyForNavigationActionAsync;
     const data = {
-        navigationType: 2 /* BackForward */, modifiers: 0, mouseButton: 254, syntheticClickType: 0,
+        navigationType, modifiers: 0, mouseButton: 254, syntheticClickType: 0,
         userGestureTokenIdentifier: NULLOPT, userGestureAuthorizationToken: NULLOPT,
         canHandleRequest: true, shouldOpenExternalURLsPolicy: 0,
         downloadAttribute: null,
@@ -131,10 +133,11 @@ const resultPromise = (async () => {
     const before = cookiesForDOMMessageCheck(UNVISITED_ORIGIN);
     const targetItem = currentBackForwardItemIdentifier();
     const archiveURL = new URL("does-not-exist.webarchive", location.href).href;
-    const policyAction = await decidePolicyForBackForwardNavigation(archiveURL, targetItem);
+    const backForwardPolicyAction = await decidePolicyForNavigationToItem(archiveURL, targetItem, NAVIGATION_TYPE_BACK_FORWARD);
+    const otherPolicyAction = await decidePolicyForNavigationToItem(archiveURL, targetItem, NAVIGATION_TYPE_OTHER);
     await new Promise(resolve => setTimeout(resolve, 500));
     const after = cookiesForDOMMessageCheck(UNVISITED_ORIGIN);
-    return { before, after, policyAction, targetItem };
+    return { before, after, backForwardPolicyAction, otherPolicyAction, targetItem };
 })();
 
 function archiveTest(name, body)
@@ -154,8 +157,12 @@ archiveTest("The page has a current back/forward item", result => {
     assert_true(!!result.targetItem, "there is a current back/forward item");
 });
 
-archiveTest("The navigation continues in another process", result => {
-    assert_equals(result.policyAction, "LoadWillContinueInAnotherProcess");
+archiveTest("A back/forward navigation whose URL is not its target item's does not continue in another process", result => {
+    assert_equals(result.backForwardPolicyAction, "Ignore");
+});
+
+archiveTest("Another type of navigation whose URL is not its target item's does not continue in another process", result => {
+    assert_equals(result.otherPolicyAction, "Ignore");
 });
 
 archiveTest("First party checks apply after the navigation", result => {
