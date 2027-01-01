@@ -79,12 +79,18 @@ IDBError SQLiteMemoryIDBBackingStore::getOrEstablishDatabaseInfo(IDBDatabaseInfo
 
         // Set up the IDBKEY collation function for proper IndexedDB key sorting
         db->setCollationFunction("IDBKEY"_s, [](int aLength, const void* a, int bLength, const void* b) {
+            auto aBuffer = unsafeMakeSpan(static_cast<const uint8_t*>(a), aLength);
+            auto bBuffer = unsafeMakeSpan(static_cast<const uint8_t*>(b), bLength);
+            // For performance, skip deserializing identical keys (e.g. a record looked up by its own key).
+            if (equalSpans(aBuffer, bBuffer))
+                return 0;
+
             IDBKeyData aKey, bKey;
-            if (!deserializeIDBKeyData(unsafeMakeSpan(static_cast<const uint8_t*>(a), aLength), aKey)) {
+            if (!deserializeIDBKeyData(aBuffer, aKey)) {
                 LOG_ERROR("Unable to deserialize key A in collation function.");
                 return 1;
             }
-            if (!deserializeIDBKeyData(unsafeMakeSpan(static_cast<const uint8_t*>(b), bLength), bKey)) {
+            if (!deserializeIDBKeyData(bBuffer, bKey)) {
                 LOG_ERROR("Unable to deserialize key B in collation function.");
                 return -1;
             }

@@ -371,6 +371,9 @@ fast/frames/frame-append-body-child-crash.html [ Slow ]
 # release builds, so it is unavoidably slow to walk in a debug build.
 [ Debug ] accessibility/accessible-name-chain-depth-no-crash.html [ Slow ]
 
+# Updates a record keyed by a 150000-element array many times, which is slow to process in debug builds.
+[ Debug ] storage/indexeddb/cursor-wrappers-on-worker-terminate.html [ Slow ]
+
 # Looks up 10005 ids, and each lookup checks the whole id map's consistency in debug builds.
 [ Debug ] imported/w3c/web-platform-tests/dom/xpath-evaluation-detached-nodes.html [ Skip ]
 

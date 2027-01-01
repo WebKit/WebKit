@@ -86,6 +86,10 @@ static const uint64_t maxGeneratorValue = 0x20000000000000;
 
 static int idbKeyCollate(std::span<const uint8_t> aBuffer, std::span<const uint8_t> bBuffer)
 {
+    // For performance, skip deserializing identical keys (e.g. a record looked up by its own key).
+    if (equalSpans(aBuffer, bBuffer))
+        return 0;
+
     IDBKeyData a, b;
     if (!deserializeIDBKeyData(aBuffer, a)) {
         LOG_ERROR("Unable to deserialize key A in collation function.");
