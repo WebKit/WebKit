@@ -725,6 +725,94 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         }
     }
 
+    // Loading fails when `malformed` is the only enabled ruleset, since there are no rules to compile.
+    private func loadAndRunWithMalformedRuleset(enabled malformedRulesetEnabled: Bool, backgroundScript: String) async throws {
+        let declarativeNetRequestManifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "declarative_net_request": [
+                "rule_resources": [
+                    [
+                        "id": "blockFrame",
+                        "enabled": true,
+                        "path": "rules.json",
+                    ],
+                    [
+                        "id": "blockImage",
+                        "enabled": false,
+                        "path": "rules.json",
+                    ],
+                    [
+                        "id": "malformed",
+                        "enabled": malformedRulesetEnabled,
+                        "path": "malformed.json",
+                    ],
+                ]
+            ],
+        ]
+
+        let rules =
+            "[ { \"id\" : 1, \"priority\": 1, \"action\" : { \"type\" : \"block\" }, \"condition\" : { \"urlFilter\" : \"frame\" } } ]"
+
+        let manager = try loadWebExtension(
+            manifest: declarativeNetRequestManifest,
+            resources: ["background.js": backgroundScript, "rules.json": rules, "malformed.json": "["]
+        )
+        let context = try #require(manager.context)
+
+        // Grant the declarativeNetRequest permission.
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+        try await manager.run()
+    }
+
+    @Test
+    func failedRulesetUpdateKeepsEnabledRulesetEnabled() async throws {
+        let backgroundScript = """
+            await browser.test.assertRejects(browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['malformed'], disableRulesetIds: ['blockFrame'] }), /Failed to apply rules/i)
+
+            const enabledRulesets = (await browser.declarativeNetRequest.getEnabledRulesets()).sort()
+            browser.test.assertDeepEq(enabledRulesets, ['blockFrame', 'malformed'], 'malformed was already enabled, so it should stay enabled')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithMalformedRuleset(enabled: true, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func failedRulesetUpdateKeepsDisabledRulesetDisabled() async throws {
+        let backgroundScript = """
+            await browser.test.assertRejects(browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['malformed'], disableRulesetIds: ['blockFrame', 'blockImage'] }), /Failed to apply rules/i)
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertDeepEq(enabledRulesets, ['blockFrame'], 'blockImage was already disabled, so it should stay disabled')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithMalformedRuleset(enabled: false, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func failedRulesetUpdateRestoresChangedRulesets() async throws {
+        let backgroundScript = """
+            await browser.test.assertRejects(browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['malformed'], disableRulesetIds: ['blockFrame'] }), /Failed to apply rules/i)
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertDeepEq(enabledRulesets, ['blockFrame'], 'The failed update should change nothing')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithMalformedRuleset(enabled: false, backgroundScript: backgroundScript)
+    }
+
     @Test
     func isRegexSupported() async throws {
         let backgroundScript = """
