@@ -101,6 +101,7 @@ http/tests/security/isolatedWorld/userGestureEvents.html [ Skip ] # Timeout
 
 # Moved these from wpe as they are only failing with the legacy API
 
+webkit.org/b/313036 imported/w3c/web-platform-tests/editing/other/copy-elements-with-css-vars.tentative.html [ Failure ]
 webkit.org/b/188509 fast/dom/Window/window-property-invalid-characters-ignored.html [ Failure ]
 webkit.org/b/216650 fast/events/mouse-cursor-hidden-when-out-of-bounds.html [ Failure ]
 webkit.org/b/109469 fast/events/mouse-cursor-image-set.html [ Failure ]

@@ -1049,8 +1049,6 @@ accessibility/text-stitching-end-text-marker.html [ Skip ]
 accessibility/text-stitching-inside-links.html [ Skip ]
 accessibility/text-stitching-line-break.html [ Skip ]
 
-webkit.org/b/316359 accessibility/aria-hidden-deep-dom-no-crash.html [ Timeout Pass ]
-
 # Timed out since it was introduced.
 accessibility/css-content-alt-text.html [ Skip ]
 
@@ -1191,9 +1189,6 @@ accessibility/datetime [ Skip ]
 # Different roles
 accessibility/contenteditable-values.html [ Skip ]
 
-# Started failing on [313982@main..313983@main].
-webkit.org/b/315858 [ Release ] accessibility/aria-owns-deep-chain-no-timeout.html [ Timeout Pass ]
-
 webkit.org/b/199860 accessibility/button-with-aria-haspopup-role.html [ Failure ]
 
 webkit.org/b/133148 accessibility/content-editable-set-inner-text-generates-axvalue-notification.html [ Timeout ]
@@ -1276,8 +1271,6 @@ fast/repaint/overflow-scroll-touch-repaint.html [ Skip ]
 
 # On GTK, arrow keys are incrementing date fields by 2 steps, both with and without this change, so this test doesn't need to run since the code is guarded with PLATFORM(COCOA).
 accessibility/contenteditable-spinbutton-uses-arrow-keys.html [ Skip ]
-
-webkit.org/b/325851 accessibility/element-reflection-ariaowns.html [ Pass Failure ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of Accessibility-related bugs
@@ -1441,7 +1434,8 @@ webkit.org/b/219530 fast/dom/HTMLAnchorElement/anchor-nodownload-set.html [ Fail
 
 webkit.org/b/185913 fast/dom/HTMLAnchorElement/anchor-file-blob-download-then-revoke.html [ Failure ]
 
-webkit.org/b/305744 imported/w3c/web-platform-tests/html/dom/idlharness.https.html? [ Failure Pass ]
+webkit.org/b/305744 imported/w3c/web-platform-tests/html/dom/idlharness.https.html?include=HTML.+ [ Failure ]
+webkit.org/b/305744 imported/w3c/web-platform-tests/html/dom/idlharness.https.html?exclude=(Document|Window|HTML.+) [ Failure Pass ]
 
 webkit.org/b/325853 [ x86_64 ] imported/w3c/web-platform-tests/xml/xslt/encoding-single-chunk.html [ ImageOnlyFailure Pass ]
 
@@ -1763,9 +1757,8 @@ imported/w3c/web-platform-tests/video-rvfc [ Pass ]
 imported/w3c/web-platform-tests/video-rvfc/request-video-frame-callback-before-xr-session.https.html [ Skip ]
 imported/w3c/web-platform-tests/video-rvfc/request-video-frame-callback-during-xr-session.https.html [ Skip ]
 
-webkit.org/b/233836 http/tests/media/media-blocked-by-willsendrequest.html [ Pass Timeout ]
+webkit.org/b/131546 media/track/track-in-band-cues-added-once.html [ Timeout ]
 
-webkit.org/b/131546 media/track/track-in-band-cues-added-once.html [ Pass Timeout ]
 
 # Even with playbin3 enabled there is still a failure here, h264parse is unable
 # to calculate the framerate of test.mp4 and the calculated bitrate tag is too
@@ -2146,7 +2139,7 @@ css3/scroll-snap/scroll-snap-discrete-wheel-event-in-mainframe.html [ Skip ]
 # Security-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
 
-webkit.org/b/257624 http/tests/security/video-cross-origin-caching.html [ Pass Timeout ]
+webkit.org/b/257624 http/tests/security/video-cross-origin-caching.html [ Timeout ]
 
 webkit.org/b/201270 http/tests/security/navigate-when-restoring-cached-page.html [ Timeout ]
 webkit.org/b/201270 http/tests/security/showModalDialog-sync-cross-origin-page-load2.html [ Timeout ]
@@ -2243,8 +2236,6 @@ webkit.org/b/273487 svg/zoom/page/zoom-zoom-coords.xhtml [ Failure ]
 # The box is moved by 0.2s transitions sampled with 250ms timers; under load the dump sees it before it has moved back.
 compositing/repaint/become-overlay-composited-layer.html [ Pass Failure ]
 
-
-imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/adopt-from-image-document.html [ Pass ImageOnlyFailure ]
 
 fast/mediastream/camera-powerEfficient-track.html [ Failure ]
 fast/mediastream/multi-microphone.html [ Skip ]
@@ -2785,7 +2776,7 @@ webkit.org/b/235885 webrtc/video-maxFramerate.html [ Failure ]
 http/tests/webrtc/muted-video-mediastream-invisible-autoplay.html [ Failure Timeout Pass ]
 
 webkit.org/b/258541 webrtc/vp9-profile2.html [ Timeout Pass Failure ]
-webkit.org/b/258541 webrtc/vp9-sw.html [ Timeout Pass Failure ]
+webkit.org/b/258541 webrtc/vp9-sw.html [ Failure ]
 
 imported/w3c/web-platform-tests/mediacapture-streams/GUM-required-constraint-with-ideal-value.https.html [ Failure ]
 imported/w3c/web-platform-tests/mediacapture-streams/MediaStream-MediaElement-preload-none.https.html [ Failure ]
@@ -2846,7 +2837,7 @@ imported/w3c/web-platform-tests/webrtc/RTCDTMFSender-ontonechange-long.https.htm
 # Also skipped on mac, timing out because relying on MediaStream::onactive event which is not exposed.
 webkit.org/b/151344 fast/mediastream/MediaStream-add-ended-tracks.html [ Skip ]
 
-webkit.org/b/320603 webrtc/multi-video.html [ Failure Pass ]
+webkit.org/b/320603 [ Debug ] webrtc/multi-video.html [ Failure Pass ]
 
 webkit.org/b/329574 webrtc/captureCanvas-webrtc-with-video-scaling-adaptation.html [ Failure Pass ]
 webkit.org/b/296344 imported/w3c/web-platform-tests/webrtc/RTCRtpSender-replaceTrack.https.html?interop-2026 [ Failure Pass ]
@@ -2939,9 +2930,6 @@ webkit.org/b/203240 imported/w3c/web-platform-tests/css/css-shapes/shape-outside
 imported/w3c/web-platform-tests/content-security-policy/generic/src-trailing-dot.sub.any.sharedworker.html [ Failure ]
 
 webkit.org/b/231083 imported/w3c/web-platform-tests/content-security-policy/generic/policy-inherited-correctly-by-plznavigate.html [ Failure Pass ]
-
-# Started to fail more on interval [318765@main-318767@main]
-webkit.org/b/321358 imported/w3c/web-platform-tests/content-security-policy/inheritance/history.sub.html [ Pass Crash Failure Timeout ]
 
 # Failing since deferred async loading enabled until document is loaded enabled.
 webkit.org/b/208104 imported/w3c/web-platform-tests/html/semantics/scripting-1/the-script-element/execution-timing/085.html [ Failure Pass ]
@@ -3575,8 +3563,6 @@ webkit.org/b/328406 http/tests/history/back-with-fragment-change.py [ Failure ]
 # NEEDS TRIAGING. If unsure, put it in this section.
 #////////////////////////////////////////////////////////////////////////////////////////
 
-webkit.org/b/264933 fast/mediastream/image-capture-take-photo.html [ Pass Failure Crash ]
-
 
 webkit.org/b/264574 imported/w3c/web-platform-tests/css/css-pseudo/backdrop-animate-002.html [ ImageOnlyFailure ]
 
@@ -3901,13 +3887,12 @@ imported/w3c/web-platform-tests/mathml/relations/css-styling/mozilla-393760-2.xm
 
 fast/inline/overflowing-content-with-hypens.html [ ImageOnlyFailure ]
 fast/ruby/annotation-with-line-gap.html [ ImageOnlyFailure ]
-fast/scrolling/rtl-scrollbars-alternate-body-dir-attr-does-not-update-scrollbar-placement-2.html [ ImageOnlyFailure Pass ]
 imported/blink/fast/backgrounds/root-background-with-page-scaled-out.html [ ImageOnlyFailure Pass ]
 imported/w3c/web-platform-tests/css/css-transforms/animation/transform-non-invertible-discrete-interpolation.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-021.svg [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-022.svg [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/svg/painting/reftests/marker-path-023.svg [ ImageOnlyFailure ]
-media/media-vp9-yuv422p10.html [ ImageOnlyFailure Pass Timeout ]
+media/media-vp9-yuv422p10.html [ ImageOnlyFailure Timeout ]
 
 webkit.org/b/223830 inspector/debugger/csp-exceptions.html [ Timeout ]
 webkit.org/b/304278 inspector/worker/debugger-pause-subworker.html [ Timeout ]
@@ -4045,10 +4030,10 @@ webkit.org/b/265942 imported/w3c/web-platform-tests/editing/run [ Slow ]
 
 webkit.org/b/266719 fast/canvas/offscreen-giant.html [ ImageOnlyFailure ]
 
-# Tests that fail after unskipping imported/w3c/web-platform-tests/html/cross-origin-opener-policy.
-imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coep-navigate-popup.https.html?0-1 [ Pass Failure ]
-imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coep-navigate-popup.https.html?2-3 [ Pass Failure ]
-imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coep-navigate-popup.https.html?4-last [ Pass Failure ]
+# Keep these tests running in Debug, where the rest of the directory is skipped.
+imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coep-navigate-popup.https.html?0-1 [ Pass ]
+imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coep-navigate-popup.https.html?2-3 [ Pass ]
+imported/w3c/web-platform-tests/html/cross-origin-opener-policy/coep-navigate-popup.https.html?4-last [ Pass ]
 
 # Flaky crashes in Debug.
 webkit.org/b/268068 [ Debug ] imported/w3c/web-platform-tests/html/cross-origin-opener-policy [ Skip ]
@@ -4222,9 +4207,6 @@ imported/w3c/web-platform-tests/css/css-viewport/zoom/translate-matrix-zoom-anim
 
 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/read-media/pageload-video.html [ Failure ]
 
-# Flaky since 280917@main.
-webkit.org/b/277255 fast/forms/datalist/datalist-searchinput-appearance.html [ Failure Pass ]
-
 # Touch events related layout tests failing
 webkit.org/b/278719 fast/events/touch/document-create-touch.html [ Failure ]
 webkit.org/b/278719 fast/events/touch/document-create-touch-list.html [ Failure ]
@@ -4257,8 +4239,6 @@ webkit.org/b/210374 http/tests/media/user-gesture-preserved-across-xmlhttpreques
 webkit.org/b/213331 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/mediaElementAudioSourceToScriptProcessorTest.html [ Failure ]
 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-mediaelementaudiosourcenode-interface/mediaElementAudioSource_volumeChange.html [ Skip ] # timeout
 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-audiocontext-interface/callback-detached-buffer.html [ Skip ] # timeout
-
-webkit.org/b/213783 webanimations/accelerated-animation-with-easing.html [ Pass ImageOnlyFailure ]
 
 # Seek on live streams not implemented.
 
@@ -4436,9 +4416,6 @@ webkit.org/b/278719 fast/events/touch/touch-fractional-coordinates.html [ Skip ]
 # Need rebaseline
 svg/zoom/page/ [ Skip ]
 
-# Navigation API flaky tests
-webkit.org/b/299333 http/wpt/navigation-api/ [ Failure Pass ]
-
 webkit.org/b/302326 fast/dom/rtl-scroll-to-leftmost-and-resize.html [ Failure Timeout Pass ]
 
 webkit.org/b/298463 accessibility/crash-deleting-dynamically-updated-text-input.html [ Skip ]
@@ -4453,9 +4430,7 @@ fullscreen/fullscreen-grid-item-container-type-crash.html [ Skip ]
 
 webkit.org/b/303539 imported/w3c/web-platform-tests/service-workers/service-worker/multipart-image.https.html [ Crash Failure Pass ]
 
-webkit.org/b/303855 fast/css/view-transitions-scrolling-position-fixed.html [ Pass ImageOnlyFailure ]
 webkit.org/b/303856 fast/scrolling/rtl-scrollbars-positioning.html [ Pass ImageOnlyFailure ]
-webkit.org/b/303856 fast/scrolling/rtl-scrollbars-sticky-document.html [ Pass ImageOnlyFailure ]
 webkit.org/b/303863 imported/w3c/web-platform-tests/css/css-view-transitions/transformed-element-scroll-transform.html [ Pass ImageOnlyFailure ]
 webkit.org/b/303865 imported/w3c/web-platform-tests/css/css-overflow/scrollbar-gutter-fixedpos-001.html [ Pass ImageOnlyFailure ]
 webkit.org/b/303865 imported/w3c/web-platform-tests/css/css-overflow/scrollbar-gutter-fixedpos-002.html [ Pass ImageOnlyFailure ]
@@ -4489,10 +4464,7 @@ webkit.org/b/305503 imported/w3c/web-platform-tests/service-workers/service-work
 webkit.org/b/305514 compositing/patterns/direct-pattern-compositing-change.html [ ImageOnlyFailure Pass ]
 webkit.org/b/305514 compositing/patterns/direct-pattern-compositing-load.html [ ImageOnlyFailure Pass ]
 webkit.org/b/305514 fast/backgrounds/obscured-background-child-style-change.html [ ImageOnlyFailure Pass ]
-webkit.org/b/305514 fast/images/imagebitmap-memory.html [ ImageOnlyFailure Pass ]
 webkit.org/b/305514 http/tests/security/offscreen-canvas-remote-read-remote-image.html [ Failure Pass ]
-webkit.org/b/305514 http/wpt/mediarecorder/MediaRecorder-audio-bitrate-mp4-opus.html [ Failure Pass ]
-webkit.org/b/305514 http/wpt/mediarecorder/MediaRecorder-audio-samplingrate-change.html [ Failure Pass ]
 webkit.org/b/305514 http/wpt/mediastream/getDisplayMedia-deviceid-persistency.html [ Failure Pass ]
 webkit.org/b/305514 http/wpt/service-workers/form-data-upload.html [ Failure Pass ]
 webkit.org/b/305514 imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/media_fragment_seek.html [ Failure Pass ]
@@ -4502,8 +4474,6 @@ webkit.org/b/305514 webgl/2.0.y/conformance/textures/misc/video-rotation.html [ 
 webkit.org/b/305514 fullscreen/fullscreen-zero-height-element-with-non-zero-children.html [ Failure Pass ]
 
 webkit.org/b/310418 http/wpt/mediastream/getUserMedia-odd-size.html [ Failure Pass ]
-
-webkit.org/b/305538 fast/images/async-image-multiple-clients-repaint.html [ Pass Failure ]
 
 webkit.org/b/306256 editing/selection/modify-up-on-rtl-wrapping-text.html [ Failure ]
 
@@ -4515,8 +4485,6 @@ webkit.org/b/306342 http/wpt/service-workers/fetch-service-worker-navigation-pre
 webkit.org/b/306342 http/wpt/service-workers/service-worker-crashing-while-fetching.https.html [ Pass Failure Timeout ]
 webkit.org/b/306345 [ Release ] imported/w3c/web-platform-tests/html/semantics/embedded-content/media-elements/track/track-element/track-remove-by-setting-innerHTML.html [ Pass Failure ]
 
-webkit.org/b/306384 css3/masking/mask-svg-no-fragmentId.html [ ImageOnlyFailure Pass ]
-webkit.org/b/306384 css3/masking/mask-svg-no-fragmentId-tiled.html [ ImageOnlyFailure Pass ]
 webkit.org/b/306384 fast/css-generated-content/initial-letter-first-line-wrapping.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-transforms/fractional-scale-gradient-bg-obscure-red-bg.html [ Pass ]
 
@@ -4531,12 +4499,10 @@ webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-cache.
 webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-changing-request.https.html [ Pass Failure ]
 webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-download-through-direct-preload.https.html [ Pass Failure Timeout ]
 
-webkit.org/b/116277 [ Release ] media/video-buffered.html [ Pass Failure Timeout ]
+webkit.org/b/116277 [ Release ] media/video-buffered.html [ Pass Timeout ]
 
 webkit.org/b/306472 fast/repaint/selection-gap-absolute-child.html [ Pass Failure ]
 webkit.org/b/306474 imported/w3c/web-platform-tests/fetch/range/sw-416.https.window.html [ Pass Failure ]
-
-webkit.org/b/307087 http/tests/workers/service/postmessage-after-terminate.https.html [ Pass Timeout ]
 
 webkit.org/b/307290 http/wpt/service-workers/service-worker-iframe-preload.https.html [ Pass Failure ]
 
@@ -4551,12 +4517,8 @@ imported/w3c/web-platform-tests/css/CSS2/normal-flow/canvas-paint-order.html [ I
 
 webkit.org/b/307657 [ Release ] imported/w3c/web-platform-tests/resource-timing/status-codes-create-entry.html [ Pass Failure ]
 
-webkit.org/b/308139 imported/w3c/web-platform-tests/css/css-sizing/intrinsic-percent-replaced-019.html [ Pass ImageOnlyFailure ]
-
 webkit.org/b/308971 fast/canvas/canvas-strokePath-round-lineCap.html [ Pass ImageOnlyFailure ]
 webkit.org/b/308972 fast/repaint/search-field-cancel.html [ Pass ImageOnlyFailure Failure ]
-
-webkit.org/b/308262 [ Release ] fast/css/view-transitions-hide-under-page-background-color.html [ Pass ImageOnlyFailure Timeout ]
 
 webkit.org/b/308480 http/wpt/service-workers/navigation-preload-without-worker-connection.https.html [ Failure Pass ]
 
@@ -4657,9 +4619,6 @@ webkit.org/b/312692 fast/events/anchor-mouse-focusable-quirk.html [ Skip ]
 
 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-iframe-element/iframe_sandbox_allow_top_navigation_by_user_activation_without_user_gesture.html [ Skip ]
 
-webkit.org/b/313419 media/track/audio-track-configuration.html [ Failure Pass ]
-webkit.org/b/313419 media/track/audio-track-configuration-webm.html [ Failure Pass ]
-
 webkit.org/b/313511 media/media-source/media-source-real-fastseek.html [ Failure ]
 
 webkit.org/b/314089 media/media-source/media-source-append-media-before-init.html [ Failure ]
@@ -4690,8 +4649,6 @@ media/media-visible-in-viewport-in-fullscreen.html [ Skip ]
 webkit.org/b/316712 fast/forms/validation-message-clone.html [ Failure ]
 webkit.org/b/292843 fast/dom/Window/open-window-min-size.html [ Failure ]
 
-webkit.org/b/316575 [ x86_64 ] http/tests/IndexedDB/collect-IDB-objects.https.html [ Pass Crash Timeout ]
-
 webkit.org/b/317007 fast/replaced/replaced-percentage-size-in-aspect-ratio-shrink-to-fit.html [ ImageOnlyFailure ]
 webkit.org/b/317008 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/sizes/sizes-auto-resize-observer-removes-auto.html [ Pass Failure ]
 webkit.org/b/317011 imported/w3c/web-platform-tests/css/css-shapes/shape-outside/shape-image/shape-image-018.html [ Pass Timeout ]
@@ -4700,8 +4657,6 @@ webkit.org/b/317119 fast/repaint/align-content-center-in-composited-layer.html [
 webkit.org/b/317119 fast/repaint/layer-repaint-with-layout-delta-1.html [ Pass ImageOnlyFailure ]
 webkit.org/b/317119 fast/repaint/layer-repaint-with-layout-delta-2.html [ Pass ImageOnlyFailure ]
 
-webkit.org/b/318872 fullscreen/full-screen-request-removed.html [ Pass Crash Timeout ]
-webkit.org/b/318872 fullscreen/full-screen-restrictions.html [ Pass Crash ]
 webkit.org/b/318872 fullscreen/full-screen-disables-viewport-clipping.html [ Pass Crash ImageOnlyFailure ]
 
 imported/w3c/web-platform-tests/preload/prefetch-document.html [ Failure Pass ]
@@ -4714,7 +4669,6 @@ webkit.org/b/317607 http/tests/media/track/track-removal-clears-pending-list.htm
 webkit.org/b/319954 imported/w3c/web-platform-tests/css/css-text/white-space/white-space-trim-inline-block.html [ Pass ImageOnlyFailure ]
 
 webkit.org/b/317966 http/tests/web-locks/web-lock-in-serviceworker.html [ Crash Failure Pass ]
-webkit.org/b/320245 [ x86_64 ] imported/w3c/web-platform-tests/web-locks/bfcache/abort.tentative.https.html [ Pass Failure ]
 webkit.org/b/317968 [ x86_64 ] imported/w3c/web-platform-tests/navigation-timing/nav2-test-redirect-server.html [ Pass Failure ]
 webkit.org/b/321706 imported/w3c/web-platform-tests/web-locks/acquire.https.any.sharedworker.html [ Failure Pass ]
 
@@ -4838,12 +4792,11 @@ webkit.org/b/326318 imported/w3c/web-platform-tests/fullscreen/api/document-full
 
 # Gardening 2026-09-15
 webkit.org/b/324248 [ Release ] media/video-seek-with-negative-playback.html [ Timeout Failure Pass ]
-webkit.org/b/324244 fast/workers/worker-terminate-wasm-atomic-wait.html [ Failure Pass ]
+webkit.org/b/324244 [ x86_64 ] fast/workers/worker-terminate-wasm-atomic-wait.html [ Failure Pass ]
 webkit.org/b/324245 imported/w3c/web-platform-tests/workers/semantics/structured-clone/shared.html [ Failure Pass ]
 webkit.org/b/324247 webaudio/MediaElementAudioSource/mediaelementaudiosourcenode-channel-count-on-src-change.html [ Failure Pass ]
 
 # Gardening 2026-09-16
-webkit.org/b/324335 [ Debug ] accessibility/accessible-name-chain-depth-no-crash.html [ Timeout Pass ]
 webkit.org/b/324339 imported/w3c/web-platform-tests/html/canvas/offscreen/manual/text/canvas.2d.fillText.html [ ImageOnlyFailure Pass ]
 
 webkit.org/b/206652 imported/w3c/web-platform-tests/websockets/close-invalid.any.html?wpt_flags=h2 [ Pass ]
@@ -4897,7 +4850,6 @@ webkit.org/b/326358 media/W3C/audio/currentSrc/currentSrc_nonempty_after_adding_
 webkit.org/b/326554 [ Debug ] webgl/webgl2-default-framebuffer-read-buffer-none.html [ Failure Pass ]
 webkit.org/b/326555 [ Debug ] http/wpt/webcodecs/webgl-texImage2D-videoFrame-I420.html [ Failure Pass ]
 webkit.org/b/326558 fast/canvas/webgl/texImage2D-mse-in-dom-flipY-false.html [ Failure Pass ]
-webkit.org/b/326561 [ x86_64 Release ] cssom/crash-font-family-invalid.html [ Pass Timeout ]
 webkit.org/b/322652 [ Debug ] workers/btoa-oom.html [ Pass Timeout ]
 
 webkit.org/b/327264 imported/w3c/web-platform-tests/css/css-view-transitions/navigation/two-phase/preview-finished-before-swap.tentative.https.html [ Failure Pass ]
@@ -4907,7 +4859,6 @@ webkit.org/b/327264 imported/w3c/web-platform-tests/css/css-view-transitions/nav
 # Spatial video support is not currently implemented
 media/modern-media-controls/spatial-video-support [ Skip ]
 
-webkit.org/b/309894 [ Release ] http/tests/inspector/target/pause-on-inline-debugger-statement.html [ Pass Timeout Crash ]
 webkit.org/b/320214 [ Debug ] inspector/debugger/async-stack-trace-truncate.html [ Failure Pass Timeout ]
 
 webkit.org/b/329535 imported/w3c/web-platform-tests/html/canvas/element/manual/draw-element-image/moved-nested-content-drawable-canvas.tentative.html [ Skip ]
@@ -4978,14 +4929,12 @@ imported/w3c/web-platform-tests/css/css-inline/text-box-trim/text-box-trim-start
 
 webkit.org/b/329572 fast/history/site-isolation/history-back-initial-vs-final-url.html [ Pass Timeout ]
 webkit.org/b/329573 http/tests/webgl/webgl-in-service-worker-separate-process.html [ Pass Timeout ]
-webkit.org/b/310413 compositing/backing/animate-into-view.html [ Failure Pass ]
+webkit.org/b/310413 [ Release ] compositing/backing/animate-into-view.html [ Failure Pass ]
 
 # macOS-specific
 http/tests/secure-input/ [ Skip ]
 
 webkit.org/b/329824 imported/w3c/web-platform-tests/css/css-pseudo/active-selection-014.html [ ImageOnlyFailure ]
-
-webkit.org/b/329969 [ Debug ] ipc/back-forward-list-item-for-id-cross-page.html [ Failure Pass ]
 
 webkit.org/b/329971 http/wpt/service-workers/service-worker-fetch-task-cancel-on-redirect.https.html [ Failure Pass ]
 
@@ -5006,19 +4955,17 @@ webkit.org/b/333533 imported/w3c/web-platform-tests/webaudio/the-audio-api/the-m
 webkit.org/b/327259 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/history-traversal/pagereveal/order-in-new-document-navigation-iframe.html [ Failure Pass ]
 webkit.org/b/331423 imported/w3c/web-platform-tests/gpc/navigator-globalPrivacyControl.https.html [ Failure Pass ]
 webkit.org/b/331425 http/tests/workers/service/Client-properties-subframe.html [ Crash Pass ]
-webkit.org/b/297001 http/tests/local/blob/navigate-blob.html [ Crash Failure Pass ]
+webkit.org/b/297001 http/tests/local/blob/navigate-blob.html [ DumpJSConsoleLogInStdErr Failure Pass ]
 
 webkit.org/b/332135 inspector/layers/layerTreeDidChange.html [ Failure Pass ]
 
 webkit.org/b/332823 ipc/serialized-type-info.html [ Failure ]
 webkit.org/b/333698 http/wpt/webcodecs/videoDecoder-hevc-alpha.html [ Failure ]
 webkit.org/b/332824 http/wpt/webcodecs/videoEncoder-high-bit-depth.html [ Failure ]
-webkit.org/b/332825 imported/w3c/web-platform-tests/scroll-animations/crashtests/viewport-100vh.html [ Crash Pass ]
 
 webkit.org/b/329970 [ Debug ] media/video-orientation.html [ Failure Pass ]
 
 webkit.org/b/333729 webaudio/audioworklet-bad-array-type.html [ Pass Crash ]
-webkit.org/b/334135 [ x86_64 ] webaudio/crashtest/audioworklet-register-processor-after-gc-crash.html [ Crash Pass ]
 webkit.org/b/334137 webrtc/disable-encryption.html [ Pass Timeout ]
 
 # These tests are not spec compliant, they should re-negotiate H.264 levels, something similar is done
