@@ -907,6 +907,8 @@ private:
     UserStyleSheetVector allInjectedUserStyleSheets() const;
 
     // DeclarativeNetRequest methods.
+    bool hasDeclarativeNetRequestPermission();
+
     // Loading/unloading static rules
     void loadDeclarativeNetRequestRules(CompletionHandler<void(bool)>&&);
     void compileDeclarativeNetRequestRules(NSDictionary *, CompletionHandler<void(bool)>&&);

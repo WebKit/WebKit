@@ -37,9 +37,14 @@
 
 namespace WebKit {
 
+bool WebExtensionContext::hasDeclarativeNetRequestPermission()
+{
+    return hasPermission(WebExtensionPermission::declarativeNetRequest()) || hasPermission(WebExtensionPermission::declarativeNetRequestWithHostAccess());
+}
+
 bool WebExtensionContext::isDeclarativeNetRequestMessageAllowed(IPC::Decoder& message)
 {
-    return isLoadedAndPrivilegedMessage(message) && (hasPermission(WebExtensionPermission::declarativeNetRequest()) || hasPermission(WebExtensionPermission::declarativeNetRequestWithHostAccess()));
+    return isLoadedAndPrivilegedMessage(message) && hasDeclarativeNetRequestPermission();
 }
 
 void WebExtensionContext::declarativeNetRequestGetEnabledRulesets(CompletionHandler<void(Vector<String>&&)>&& completionHandler)

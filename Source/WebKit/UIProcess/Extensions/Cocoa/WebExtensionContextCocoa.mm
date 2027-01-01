@@ -660,6 +660,14 @@ void WebExtensionContext::permissionsDidChange(PermissionNotification notificati
             });
         }
 
+        if (permissions.contains(WebExtensionPermission::declarativeNetRequest()) || permissions.contains(WebExtensionPermission::declarativeNetRequestWithHostAccess())) {
+            // A grant that arrives before it is safe to inject content is covered by the load in load().
+            if (!hasDeclarativeNetRequestPermission())
+                removeDeclarativeNetRequestRules();
+            else if (notification == PermissionNotification::PermissionsWereGranted && safeToInjectContent())
+                loadDeclarativeNetRequestRules([](bool) { });
+        }
+
         if (notification == PermissionNotification::PermissionsWereGranted)
             firePermissionsEventListenerIfNecessary(WebExtensionEventListenerType::PermissionsOnAdded, permissions, { });
         else if (notification == PermissionNotification::GrantedPermissionsWereRemoved)
@@ -3813,8 +3821,11 @@ void WebExtensionContext::compileDeclarativeNetRequestRules(NSDictionary *rulesD
                 if (foundRuleList) {
                     RetainPtr previouslyLoadedHash = objectForKey<NSString>(m_state, lastLoadedDeclarativeNetRequestHashStateKey);
                     if ([previouslyLoadedHash isEqualToString:hashOfWebKitRules.get()]) {
-                        for (Ref userContentController : userContentControllers())
-                            userContentController->addContentRuleList(*foundRuleList, m_baseURL);
+                        // The permission could have been removed while the rules were loading.
+                        if (hasDeclarativeNetRequestPermission()) {
+                            for (Ref userContentController : userContentControllers())
+                                userContentController->addContentRuleList(*foundRuleList, m_baseURL);
+                        }
 
                         completionHandler(true);
                         return;
@@ -3837,8 +3848,10 @@ void WebExtensionContext::compileDeclarativeNetRequestRules(NSDictionary *rulesD
                     [m_state setObject:hashOfWebKitRules.get() forKey:lastLoadedDeclarativeNetRequestHashStateKey];
                     writeStateToStorage();
 
-                    for (Ref userContentController : userContentControllers())
-                        userContentController->addContentRuleList(*ruleList, m_baseURL);
+                    if (hasDeclarativeNetRequestPermission()) {
+                        for (Ref userContentController : userContentControllers())
+                            userContentController->addContentRuleList(*ruleList, m_baseURL);
+                    }
 
                     completionHandler(true);
                 });
@@ -3849,7 +3862,7 @@ void WebExtensionContext::compileDeclarativeNetRequestRules(NSDictionary *rulesD
 
 void WebExtensionContext::loadDeclarativeNetRequestRules(CompletionHandler<void(bool)>&& completionHandler)
 {
-    if (!hasPermission(WebExtensionPermission::declarativeNetRequest()) && !hasPermission(WebExtensionPermission::declarativeNetRequestWithHostAccess())) {
+    if (!hasDeclarativeNetRequestPermission()) {
         completionHandler(false);
         return;
     }
