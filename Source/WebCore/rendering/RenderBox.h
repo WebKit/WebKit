@@ -591,7 +591,7 @@ public:
     inline void markShapeOutsideDependentsForLayout();
 
     bool isGridItem() const { return parent() && parent()->isRenderGrid() && !isExcludedFromNormalLayout(); }
-    bool isFlexItem() const { return parent() && parent()->isRenderFlexibleBox() && !isExcludedFromNormalLayout(); }
+    bool isFlexItem() const { return parent() && parent()->isRenderFlexibleBox() && !isOutOfFlowPositioned() && !isExcludedFromNormalLayout(); }
 
     inline bool isColumnSpanner() const;
 

@@ -299,15 +299,9 @@ static bool isLayoutDependent(CSSPropertyID propertyID, const Style::ComputedSty
         return renderer.isInline() && !renderer.isBlockLevelReplacedOrAtomicInline();
     };
 
-    auto formattingContextRootStyle = [](auto& renderer) -> const Style::ComputedStyle& {
-        if (auto* ancestorToUse = (renderer.isFlexItem() || renderer.isGridItem()) ? renderer.parent() : renderer.containingBlock())
-            return ancestorToUse->style();
-        ASSERT_NOT_REACHED();
-        return renderer.style();
-    };
-
     auto mapLogicalToPhysicalPaddingProperty = [&](auto direction, auto& renderer) -> CSSPropertyID {
-        switch (mapSideLogicalToPhysical(formattingContextRootStyle(renderer).writingMode(), direction)) {
+        // Same mapping as the value itself: logical properties resolve with the box's own writing mode.
+        switch (mapSideLogicalToPhysical(renderer.writingMode(), direction)) {
         case PhysicalDirection::Top:
             return CSSPropertyID::PaddingTop;
         case PhysicalDirection::Right:
