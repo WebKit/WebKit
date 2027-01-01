@@ -1,0 +1,3 @@
+
+PASS Downward inline overflow of a vertical-rl rtl upright root is scrollable
+
