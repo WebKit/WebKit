@@ -1,0 +1,18 @@
+
+PASS horizontal1 offsetLeft and offsetTop
+PASS horizontal2 offsetLeft and offsetTop
+PASS horizontalSpan offsetLeft and offsetTop
+PASS horizontal3 offsetLeft and offsetTop
+PASS horizontal4 offsetLeft and offsetTop
+PASS verticalLR1 offsetLeft and offsetTop
+PASS verticalLR2 offsetLeft and offsetTop
+PASS verticalLRSpan offsetLeft and offsetTop
+PASS verticalLR3 offsetLeft and offsetTop
+PASS verticalLR4 offsetLeft and offsetTop
+PASS verticalRL1 offsetLeft and offsetTop
+PASS verticalRL2 offsetLeft and offsetTop
+PASS verticalRLSpan offsetLeft and offsetTop
+PASS verticalRL3 offsetLeft and offsetTop
+PASS verticalRL4 offsetLeft and offsetTop
+PASS verticalRLFragmented offsetLeft and offsetTop
+

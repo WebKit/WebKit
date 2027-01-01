@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<title>offsetTop and offsetLeft of boxes in multi-column containers in every writing mode</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-htmlelement-offsettop">
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#dom-htmlelement-offsetleft">
+<link rel="help" href="https://drafts.csswg.org/css-multicol/">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body {
+    margin: 10px;
+}
+.columns {
+    column-count: 2;
+    column-gap: 60px;
+    column-rule: 1px solid maroon;
+    inline-size: 254px;
+    block-size: 149px;
+    margin: 20px;
+    border: 2px solid black;
+    padding: 5px;
+    box-sizing: border-box;
+}
+.columns > div {
+    block-size: 50px;
+    background-color: green;
+}
+.columns > .span {
+    column-span: all;
+    margin-block: 5px;
+    block-size: 25px;
+    background-color: orange;
+}
+.break-after {
+    break-after: column;
+}
+.vertical-lr {
+    writing-mode: vertical-lr;
+}
+.vertical-rl {
+    writing-mode: vertical-rl;
+}
+.fill-auto {
+    column-fill: auto;
+}
+.columns > #verticalRLFragmented {
+    block-size: 200px;
+}
+</style>
+<div class="columns">
+    <div id="horizontal1" class="break-after"></div>
+    <div id="horizontal2"></div>
+    <div id="horizontalSpan" class="span"></div>
+    <div><span id="horizontal3"></span></div>
+    <div><span id="horizontal4"></span></div>
+</div>
+<div class="columns vertical-lr">
+    <div id="verticalLR1" class="break-after"></div>
+    <div id="verticalLR2"></div>
+    <div id="verticalLRSpan" class="span"></div>
+    <div><span id="verticalLR3"></span></div>
+    <div><span id="verticalLR4"></span></div>
+</div>
+<div class="columns vertical-rl">
+    <div id="verticalRL1"></div>
+    <div id="verticalRL2"></div>
+    <div id="verticalRLSpan" class="span"></div>
+    <div id="verticalRL3"></div>
+    <div id="verticalRL4"></div>
+</div>
+<div class="columns vertical-rl fill-auto">
+    <div id="verticalRLFragmented"></div>
+</div>
+<script>
+const expectations = [
+    // Top margins of the containers collapse with the body's margin; the 20px gaps between containers come from the collapsed margins between them.
+    ["horizontal1", 37, 27],
+    ["horizontal2", 187, 27],
+    ["horizontalSpan", 37, 82],
+    ["horizontal3", 37, 112],
+    ["horizontal4", 187, 112],
+
+    ["verticalLR1", 37, 196],
+    ["verticalLR2", 37, 346],
+    ["verticalLRSpan", 92, 196],
+    ["verticalLR3", 122, 196],
+    ["verticalLR4", 122, 346],
+
+    ["verticalRL1", 122, 470],
+    ["verticalRL2", 122, 620],
+    ["verticalRLSpan", 92, 470],
+    ["verticalRL3", 37, 470],
+    ["verticalRL4", 37, 620],
+
+    // 135px of the 200px block size fits in the first column, so the first fragment's left edge is the content edge.
+    ["verticalRLFragmented", 37, 744],
+];
+
+for (const [id, left, top] of expectations) {
+    test(() => {
+        const element = document.getElementById(id);
+        assert_equals(element.offsetLeft, left, "offsetLeft");
+        assert_equals(element.offsetTop, top, "offsetTop");
+    }, `${id} offsetLeft and offsetTop`);
+}
+</script>
