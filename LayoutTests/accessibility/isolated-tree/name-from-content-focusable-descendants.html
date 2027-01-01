@@ -1,0 +1,36 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div role="menu">
+<div id="menuitem" role="menuitem" tabindex="0">Save <button>Edit</button> <button>Help</button> End</div>
+</div>
+<div role="tablist">
+<div id="tab" role="tab" tabindex="0">Inbox <a href="#">3 new</a></div>
+</div>
+<a id="link" href="#">Open <span tabindex="0">Settings</span></a>
+<h2 id="heading">Chapter <a href="#">One</a></h2>
+
+<script>
+var output = "This test verifies that focusable descendants contribute to an element's name from content.\n\n";
+
+function nameOf(id) {
+    const element = accessibilityController.accessibleElementById(id);
+    const title = accessibilityController.platformName == "ios" ? "" : element.title.split(": ")[1];
+    return title || element.description.split(": ")[1];
+}
+
+if (window.accessibilityController) {
+    output += expect("nameOf('menuitem')", "'Save Edit Help End'");
+    output += expect("nameOf('tab')", "'Inbox 3 new'");
+    output += expect("nameOf('link')", "'Open Settings'");
+    output += expect("nameOf('heading')", "'Chapter One'");
+    debug(output);
+}
+</script>
+</body>
+</html>

@@ -350,7 +350,6 @@ struct TextUnderElementMode {
     };
 
     Children childrenInclusion { Children::SkipIgnoredChildren };
-    bool includeFocusableContent { false };
     bool considerHiddenState { true };
     bool inHiddenSubtree { false };
     IncludeListMarkerText includeListMarkers { IncludeListMarkerText::No };

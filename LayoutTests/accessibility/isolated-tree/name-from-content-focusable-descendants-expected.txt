@@ -1,0 +1,14 @@
+This test verifies that focusable descendants contribute to an element's name from content.
+
+PASS: nameOf('menuitem') === 'Save Edit Help End'
+PASS: nameOf('tab') === 'Inbox 3 new'
+PASS: nameOf('link') === 'Open Settings'
+PASS: nameOf('heading') === 'Chapter One'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Save Edit Help End
+Inbox 3 new
+Open Settings
+Chapter One
