@@ -57,16 +57,6 @@ void WebExtensionContextProxy::dispatchPermissionsEvent(WebExtensionEventListene
     notImplemented();
 }
 
-void WebExtensionContextProxy::dispatchPortMessageEvent(WebExtensionContentWorldType, WebExtensionContentWorldType, std::optional<WebPageProxyIdentifier>, WebExtensionPortChannelIdentifier, const WebExtensionMessage&, bool)
-{
-    notImplemented();
-}
-
-void WebExtensionContextProxy::dispatchPortDisconnectEvent(WebExtensionPortChannelIdentifier)
-{
-    notImplemented();
-}
-
 void WebExtensionContextProxy::internalDispatchRuntimeMessageEvent(WebExtensionContentWorldType, const WebExtensionMessage&, const std::optional<WebExtensionMessageTargetParameters>&, const WebExtensionMessageSenderParameters&, bool, CompletionHandler<void(std::optional<WebExtensionMessage>&& reply)>&& completionHandler)
 {
     notImplemented();

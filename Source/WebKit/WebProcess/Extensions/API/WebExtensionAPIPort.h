@@ -13,7 +13,7 @@
  * THIS SOFTWARE IS PROVIDED BY APPLE INC. AND ITS CONTRIBUTORS ``AS IS''
  * AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO,
  * THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
- * PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
+ * PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR ITS CONTRIBUTORS
  * BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
  * CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
  * SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
@@ -36,17 +36,12 @@
 #include "WebPageProxyIdentifier.h"
 #include <wtf/WeakPtr.h>
 
-OBJC_CLASS NSDictionary;
-OBJC_CLASS NSObject;
-OBJC_CLASS NSString;
-
 namespace WebKit {
 
 class WebExtensionAPIPort : public WebExtensionAPIObject, public JSWebExtensionWrappable, public CanMakeWeakPtr<WebExtensionAPIPort> {
     WEB_EXTENSION_DECLARE_JS_WRAPPER_CLASS(WebExtensionAPIPort, port, port);
 
 public:
-#if PLATFORM(COCOA)
     using PortSet = HashSet<Ref<WebExtensionAPIPort>>;
 
     static PortSet get(WebExtensionPortChannelIdentifier);
@@ -57,7 +52,7 @@ public:
     std::optional<WebPageProxyIdentifier> owningPageProxyIdentifier() const { return m_owningPageProxyIdentifier; }
     const std::optional<WebExtensionMessageSenderParameters>& senderParameters() const LIFETIME_BOUND { return m_senderParameters; }
 
-    void postMessage(WebFrame&, const WebExtensionMessage&, NSString **outExceptionString);
+    void postMessage(WebFrame&, const WebExtensionMessage&, String& outExceptionString);
     void disconnect();
     void fireDisconnectEventIfNeeded();
 
@@ -65,15 +60,13 @@ public:
     bool usesStructuredCloneMessageSerialization() const { return m_usesStructuredCloneMessageSerialization && targetContentWorldType() != WebExtensionContentWorldType::Native; }
 
     bool isDisconnected() const { return m_disconnected; }
-#endif
     bool isQuarantined() const { return !m_channelIdentifier; }
     void setUsesStructuredCloneMessageSerialization(bool usesStructuredClone) { m_usesStructuredCloneMessageSerialization = usesStructuredClone; }
 
-#if PLATFORM(COCOA)
-    NSString *name();
+    String name();
     JSValueRef sender(JSContextRef);
 
-    JSValue *error();
+    JSValueRef error();
     void setError(JSContextRef, JSValueRef);
 
     WebExtensionAPIEvent& onMessage() LIFETIME_BOUND;
@@ -87,7 +80,6 @@ public:
 
         remove();
     }
-#endif
 
 private:
     friend class WebExtensionContextProxy;
@@ -147,9 +139,7 @@ private:
     void add();
     void remove();
 
-#if PLATFORM(COCOA)
     void fireMessageEventIfNeeded(const WebExtensionMessage&, bool userGesture);
-#endif
 
     WebExtensionContentWorldType m_targetContentWorldType;
     Markable<WebPageProxyIdentifier> m_owningPageProxyIdentifier;
