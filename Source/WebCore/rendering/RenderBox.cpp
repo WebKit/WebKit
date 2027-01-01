@@ -2795,6 +2795,14 @@ void RenderBox::computeInlineDirectionMargins(const RenderBoxModelObject& contai
         // (or normal/stretch) value yields to that folding instead.
         // https://drafts.csswg.org/css-align-3/#justify-block
         auto justifySelfYieldsToTextAlign = !is<RenderBlockFlow>(containingBlock) || isAnonymous() || style().justifySelf().resolve(&containingBlockStyle).isNormalStretchOrLegacy();
+        // CSS 2.1 (10.3.3): "If 'width' is not 'auto' and 'border-left-width' + 'padding-left' + 'width' + 'padding-right' + 'border-right-width'
+        // (plus any of 'margin-left' or 'margin-right' that are not 'auto') is larger than the width of the containing block, then any 'auto'
+        // values for 'margin-left' or 'margin-right' are, for the following rules, treated as zero."
+        auto marginBoxWidthWithoutAutoMargins = childWidth;
+        if (!marginStartLength.isAuto())
+            marginBoxWidthWithoutAutoMargins += Style::evaluateMinimum<LayoutUnit>(marginStartLength, containerWidthForMarginAuto, zoomFactor);
+        if (!marginEndLength.isAuto())
+            marginBoxWidthWithoutAutoMargins += Style::evaluateMinimum<LayoutUnit>(marginEndLength, containerWidthForMarginAuto, zoomFactor);
         // Case One: The object is being centered in the containing block's available logical width.
         auto marginAutoCenter = marginStartLength.isAuto() && marginEndLength.isAuto() && childWidth < containerWidthForMarginAuto;
         auto alignModeCenter = justifySelfYieldsToTextAlign && containingBlock.style().textAlign() == Style::TextAlign::WebKitCenter && !marginStartLength.isAuto() && !marginEndLength.isAuto();
@@ -2809,7 +2817,7 @@ void RenderBox::computeInlineDirectionMargins(const RenderBoxModelObject& contai
         }
 
         // Case Two: The object is being pushed to the start of the containing block's available logical width.
-        if (marginEndLength.isAuto() && childWidth < containerWidthForMarginAuto) {
+        if (marginEndLength.isAuto() && marginBoxWidthWithoutAutoMargins < containerWidthForMarginAuto) {
             marginStart = Style::evaluate<LayoutUnit>(marginStartLength, containerWidthForMarginAuto, zoomFactor);
             marginEnd = containerWidthForMarginAuto - childWidth - marginStart;
             return true;
@@ -2818,7 +2826,7 @@ void RenderBox::computeInlineDirectionMargins(const RenderBoxModelObject& contai
         // Case Three: The object is being pushed to the end of the containing block's available logical width.
         auto pushToEndFromTextAlign = justifySelfYieldsToTextAlign && !marginEndLength.isAuto() && ((!containingBlockStyle.writingMode().isBidiLTR() && containingBlockStyle.textAlign() == Style::TextAlign::WebKitLeft)
             || (containingBlockStyle.writingMode().isBidiLTR() && containingBlockStyle.textAlign() == Style::TextAlign::WebKitRight));
-        if ((marginStartLength.isAuto() || pushToEndFromTextAlign) && childWidth < containerWidthForMarginAuto) {
+        if ((marginStartLength.isAuto() && marginBoxWidthWithoutAutoMargins < containerWidthForMarginAuto) || (pushToEndFromTextAlign && childWidth < containerWidthForMarginAuto)) {
             marginEnd = Style::evaluate<LayoutUnit>(marginEndLength, containerWidthForMarginAuto, zoomFactor);
             marginStart = containerWidthForMarginAuto - childWidth - marginEnd;
             return true;

@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Test: 'auto' inline margins are zero when the rest of the margin box is wider than the containing block</title>
+<link rel="help" href="https://www.w3.org/TR/CSS21/visudet.html#blockwidth">
+<link rel="match" href="auto-margin-wider-than-containing-block-001-ref.html">
+<meta name="assert" content="If 'width' is not 'auto' and the border box plus the margins that are not 'auto' is wider than the containing block, 'auto' values for 'margin-left' or 'margin-right' are treated as zero.">
+<style>
+.container { width: 200px; margin-bottom: 10px; }
+.box { width: 150px; height: 20px; background: green; }
+</style>
+<div class="container"><div class="box" style="margin-left: auto; margin-right: 100px"></div></div>
+<div class="container"><div class="box" style="margin-left: auto; margin-right: 50%"></div></div>
+<div class="container" style="direction: rtl"><div class="box" style="margin-left: 100px; margin-right: auto"></div></div>
