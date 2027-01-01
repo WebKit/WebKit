@@ -28,10 +28,14 @@
 
 #if ENABLE(DFG_JIT)
 
+#include "DFGBlockSet.h"
+#include "DFGCFG.h"
 #include "DFGGraph.h"
 #include "DFGNaturalLoops.h"
 #include "DFGPhase.h"
 #include "JSCJSValueInlines.h"
+#include <wtf/Borrow.h>
+#include <wtf/GraphOrdering.h>
 
 namespace JSC::DFG {
 
@@ -44,7 +48,7 @@ public:
     
     bool run()
     {
-        m_graph.ensureCPSNaturalLoops();
+        CPSNaturalLoops* loops = hasCycle() ? &m_graph.ensureCPSNaturalLoops() : nullptr;
         
         // Estimate basic block execution counts based on loop depth.
         for (BlockIndex blockIndex = m_graph.numBlocks(); blockIndex--;) {
@@ -52,7 +56,7 @@ public:
             if (!block)
                 continue;
 
-            block->executionCount = pow(10, m_graph.m_cpsNaturalLoops->loopDepth(block));
+            block->executionCount = loops ? pow(10, loops->loopDepth(block)) : 1;
         }
         
         // Estimate branch weights based on execution counts. This isn't quite correct. It'll
@@ -94,6 +98,24 @@ public:
     }
 
 private:
+    bool hasCycle()
+    {
+        Vector<BasicBlock*, 32> postOrder;
+        CFG cfg(m_graph);
+        appendNodesInOrder(cfg, m_graph.m_roots, GraphOrder::PostOrder, postOrder);
+
+        // The graph is acyclic if and only if every block comes after all of its successors.
+        BlockSet finished;
+        for (BasicBlock* block : borrow(postOrder)) {
+            for (BasicBlock* successor : block->successors()) {
+                if (!finished.contains(successor))
+                    return true;
+            }
+            finished.add(block);
+        }
+        return false;
+    }
+
     NODELETE void applyCounts(BranchTarget& target)
     {
         target.count = target.block->executionCount;
