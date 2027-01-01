@@ -26,6 +26,7 @@
 #ifndef PAS_LOCAL_ALLOCATOR_INLINES_H
 #define PAS_LOCAL_ALLOCATOR_INLINES_H
 
+#include "pas_race_test_hooks.h"
 #include "pas_allocator_counts.h"
 #include "pas_bitfit_directory.h"
 #include "pas_bitfit_size_class.h"
@@ -1263,7 +1264,9 @@ pas_local_allocator_try_allocate(pas_local_allocator* allocator,
             allocator, counts, result_filter);
         if (verbose)
             pas_log("in small segregated slow return - result.begin = %p\n", (void*)result.begin);
-        PAS_TESTING_ASSERT(size <= allocator->object_size);
+        pas_race_test_hook(pas_race_test_hook_local_allocator_try_allocate_after_slow_path);
+        /* The slow path gave the allocator back to the scavenger, which may have stopped and decommitted it. */
+        PAS_TESTING_ASSERT(size <= allocator->object_size || !allocator->object_size);
         return result;
     }
 
@@ -1271,7 +1274,8 @@ pas_local_allocator_try_allocate(pas_local_allocator* allocator,
         allocator, size, alignment, counts, result_filter);
     if (verbose)
         pas_log("in generic return - result.begin = %p\n", (void*)result.begin);
-    PAS_TESTING_ASSERT(size <= allocator->object_size);
+    pas_race_test_hook(pas_race_test_hook_local_allocator_try_allocate_after_slow_path);
+    PAS_TESTING_ASSERT(size <= allocator->object_size || !allocator->object_size);
     return result;
 }
 
