@@ -121,7 +121,7 @@ inline void ComputedStyleProperties::setTextSpacingTrim(TextSpacingTrim value)
 inline void ComputedStyleProperties::setTextAutospace(TextAutospace value)
 {
     auto description = fontDescription();
-    description.setTextAutospace(toPlatform(value));
+    description.setTextAutospace(value);
     setFontDescription(WTF::move(description));
 }
 

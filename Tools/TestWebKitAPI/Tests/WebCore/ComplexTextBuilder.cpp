@@ -800,7 +800,7 @@ TEST_F(ComplexTextBuilderTest, TextAutospaceBelongsToTheSecondCharacter)
     FontCascadeDescription description;
     description.setOneFamily("Times"_s);
     description.setUsedSize(80);
-    description.setTextAutospace(TextAutospace { TextAutospace::Type::Normal });
+    description.setTextAutospace(CSS::Keyword::Normal { });
     FontCascade font(WTF::move(description));
     font.update();
 

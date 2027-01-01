@@ -41,9 +41,9 @@
 #include <WebCore/StyleFontVariantLigatures.h>
 #include <WebCore/StyleFontVariantNumeric.h>
 #include <WebCore/StyleFontVariantPosition.h>
+#include <WebCore/StyleTextAutospace.h>
 #include <WebCore/StyleTextRendering.h>
 #include <WebCore/StyleTextSpacingTrim.h>
-#include <WebCore/TextSpacing.h>
 #include <wtf/Platform.h>
 #include <wtf/RefCountedFixedVector.h>
 
@@ -103,7 +103,7 @@ public:
     Style::TextRendering textRenderingMode() const { return static_cast<Style::TextRendering>(m_textRendering); }
     Style::FontOpticalSizing opticalSizing() const { return static_cast<Style::FontOpticalSizing>(m_opticalSizing); }
     Style::TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
-    TextAutospace textAutospace() const { return m_textAutospace; }
+    Style::TextAutospace textAutospace() const { return m_textAutospace; }
     const FontFeatureSettings& featureSettings() const LIFETIME_BOUND { return m_featureSettings; }
     const FontVariationSettings& variationSettings() const LIFETIME_BOUND { return m_variationSettings; }
     const Style::FontPalette& fontPalette() const LIFETIME_BOUND { return m_fontPalette; }
@@ -164,7 +164,7 @@ public:
     void setTextRenderingMode(Style::TextRendering rendering) { m_textRendering = std::to_underlying(rendering); }
     void setOpticalSizing(Style::FontOpticalSizing sizing) { m_opticalSizing = std::to_underlying(sizing); }
     void setTextSpacingTrim(Style::TextSpacingTrim v) { m_textSpacingTrim = v; }
-    void setTextAutospace(TextAutospace v) { m_textAutospace = v; }
+    void setTextAutospace(Style::TextAutospace v) { m_textAutospace = v; }
     void setFeatureSettings(FontFeatureSettings&& settings) { m_featureSettings = WTF::move(settings); }
     void setVariationSettings(FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
     void setFontPalette(Style::FontPalette&& palette) { m_fontPalette = WTF::move(palette); }
@@ -266,7 +266,7 @@ private:
     Style::FontVariantEastAsian m_variantEastAsian;
 
     Style::TextSpacingTrim m_textSpacingTrim;
-    TextAutospace m_textAutospace;
+    Style::TextAutospace m_textAutospace;
 };
 
 inline bool FontCascadeDescription::operator==(const FontCascadeDescription& other) const

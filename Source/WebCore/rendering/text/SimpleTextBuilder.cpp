@@ -348,7 +348,7 @@ TextSpacing::CharacterClass SimpleTextBuilder::applyTextAutospace(unsigned chara
     auto& fontDescription = m_fontCascade.fontDescription();
     auto characterClass = TextSpacing::characterClass(m_run.text().codePointAt(characterIndex));
     if (fontDescription.textAutospace().shouldApplySpacing(characterClass, previousCharacterClass)) {
-        auto spacing = TextAutospace::textAutospaceSize(m_glyphBuffer.fontAt(glyphRange.first));
+        auto spacing = Style::TextAutospace::textAutospaceSize(m_glyphBuffer.fontAt(glyphRange.first));
         m_glyphBuffer.expandAdvanceToLogicalRight(glyphRange.first, spacing);
         m_result.width += spacing;
     }
