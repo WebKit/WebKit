@@ -508,7 +508,7 @@ JSC_DEFINE_HOST_FUNCTION(temporalPlainDateTimePrototypeFuncToJSON, (JSGlobalObje
     if (!plainDateTime) [[unlikely]]
         return throwVMTypeError(globalObject, scope, "Temporal.PlainDateTime.prototype.toJSON called on value that's not a PlainDateTime"_s);
 
-    return JSValue::encode(jsString(vm, plainDateTime->toString()));
+    RELEASE_AND_RETURN(scope, JSValue::encode(jsString(vm, plainDateTime->toString(globalObject, jsUndefined()))));
 }
 
 // https://tc39.es/proposal-temporal/#sup-temporal.plaindatetime.prototype.tolocalestring
