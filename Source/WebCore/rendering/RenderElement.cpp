@@ -1924,139 +1924,109 @@ FloatRect RenderElement::strokeBoundingBoxInLocalCoordinates() const
     return boundingBox;
 }
 
-bool RenderElement::getLeadingCorner(FloatPoint& point, bool& insideFixed) const
+auto RenderElement::leadingCornerForAnchorRect() const -> std::optional<AnchorRectCorner>
 {
-    if (isSVGRenderer()) {
-        point = localToAbsoluteQuad(strokeBoundingBoxInLocalCoordinates(), MapCoordinatesMode::UseTransforms).boundingBox().minXMinYCorner();
-        return true;
-    }
+    auto absoluteCorner = [](const RenderObject& renderer, const FloatPoint& localPoint) {
+        AnchorRectCorner corner;
+        corner.point = renderer.localToAbsolute(localPoint, MapCoordinatesMode::UseTransforms, &corner.isInsideFixed);
+        return corner;
+    };
 
-    if (!isInline() || isBlockLevelReplacedOrAtomicInline()) {
-        point = localToAbsolute(FloatPoint(), MapCoordinatesMode::UseTransforms, &insideFixed);
-        return true;
-    }
+    if (isSVGRenderer())
+        return AnchorRectCorner { localToAbsoluteQuad(strokeBoundingBoxInLocalCoordinates(), MapCoordinatesMode::UseTransforms).boundingBox().minXMinYCorner() };
 
-    // find the next text/image child, to get a position
-    const RenderObject* o = this;
-    while (o) {
-        CheckedPtr p = o;
-        if (RenderObject* child = o->firstChildSlow())
-            o = child;
-        else if (o->nextSibling())
-            o = o->nextSibling();
-        else {
-            RenderObject* next = 0;
-            while (!next && o->parent()) {
-                o = o->parent();
-                next = o->nextSibling();
-            }
-            o = next;
+    if (!isInline() || isBlockLevelReplacedOrAtomicInline())
+        return absoluteCorner(*this, { });
 
-            if (!o)
-                break;
-        }
-        ASSERT(o);
+    // Find the next text or box in pre-order, to get a position.
+    const RenderObject* current = this;
+    while (current) {
+        CheckedPtr previous = current;
+        current = current->nextInPreOrder();
+        if (!current)
+            break;
 
-        if (!o->isInline() || o->isBlockLevelReplacedOrAtomicInline()) {
-            point = o->localToAbsolute(FloatPoint(), MapCoordinatesMode::UseTransforms, &insideFixed);
-            return true;
-        }
+        if (!current->isInline() || current->isBlockLevelReplacedOrAtomicInline())
+            return absoluteCorner(*current, { });
 
-        if (p->node() && p->node() == element() && is<RenderText>(*o) && !InlineIterator::lineLeftmostTextBoxFor(downcast<RenderText>(*o))) {
-            // do nothing - skip unrendered whitespace that is a child or next sibling of the anchor
-        } else if (is<RenderText>(*o) || o->isBlockLevelReplacedOrAtomicInline()) {
-            point = FloatPoint();
-            if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(*o)) {
-                // Use the text's own bounding box rather than the line box top, so that an inline
-                // element sharing a tall line (e.g. with a large image) scrolls to its actual
-                // position. This mirrors getTrailingCorner()'s use of linesBoundingBox().
-                if (InlineIterator::lineLeftmostTextBoxFor(*textRenderer))
-                    point.moveBy(textRenderer->linesBoundingBox().location());
-            } else if (auto* box = dynamicDowncast<RenderBox>(*o))
-                point.moveBy(box->location());
-            point = protect(o->container())->localToAbsolute(point, MapCoordinatesMode::UseTransforms, &insideFixed);
-            return true;
-        }
+        CheckedPtr textRenderer = dynamicDowncast<RenderText>(*current);
+        if (!textRenderer)
+            continue;
+
+        bool hasTextBoxes = !!InlineIterator::lineLeftmostTextBoxFor(*textRenderer);
+        // Skip unrendered whitespace that is a child or next sibling of the anchor.
+        if (!hasTextBoxes && previous->node() && previous->node() == element())
+            continue;
+
+        // Use the text's own bounding box rather than the line box top, so that an inline
+        // element sharing a tall line (e.g. with a large image) scrolls to its actual
+        // position. This mirrors trailingCornerForAnchorRect()'s use of linesBoundingBox().
+        auto position = hasTextBoxes ? FloatPoint { textRenderer->linesBoundingBox().location() } : FloatPoint { };
+        return absoluteCorner(*protect(textRenderer->parent()), position);
     }
 
     // If the target doesn't have any children or siblings that could be used to calculate the scroll position, we must be
     // at the end of the document. Scroll to the bottom. FIXME: who said anything about scrolling?
-    if (!o && document().view()) {
-        point = FloatPoint(0, protect(document().view())->contentsHeight());
-        return true;
-    }
-    return false;
+    if (RefPtr view = document().view())
+        return AnchorRectCorner { FloatPoint(0, view->contentsHeight()) };
+
+    return { };
 }
 
-bool RenderElement::getTrailingCorner(FloatPoint& point, bool& insideFixed) const
+std::optional<FloatPoint> RenderElement::trailingCornerForAnchorRect() const
 {
-    if (isSVGRenderer()) {
-        point = localToAbsoluteQuad(strokeBoundingBoxInLocalCoordinates(), MapCoordinatesMode::UseTransforms).boundingBox().maxXMaxYCorner();
-        return true;
-    }
+    if (isSVGRenderer())
+        return localToAbsoluteQuad(strokeBoundingBoxInLocalCoordinates(), MapCoordinatesMode::UseTransforms).boundingBox().maxXMaxYCorner();
 
-    if (!isInline() || isBlockLevelReplacedOrAtomicInline()) {
-        point = localToAbsolute(LayoutPoint(downcast<RenderBox>(*this).borderBoxSize()), MapCoordinatesMode::UseTransforms, &insideFixed);
-        return true;
-    }
+    if (!isInline() || isBlockLevelReplacedOrAtomicInline())
+        return localToAbsolute(LayoutPoint(downcast<RenderBox>(*this).borderBoxSize()), MapCoordinatesMode::UseTransforms);
 
-    // find the last text/image child, to get a position
-    const RenderObject* o = this;
-    while (o) {
-        if (RenderObject* child = o->lastChildSlow())
-            o = child;
-        else if (o->previousSibling())
-            o = o->previousSibling();
-        else {
-            RenderObject* prev = 0;
-            while (!prev) {
-                o = o->parent();
-                if (!o)
-                    return false;
-                prev = o->previousSibling();
-            }
-            o = prev;
+    // Pre-order traversal that visits children last to first.
+    auto nextLastChildFirst = [](const RenderObject& renderer) -> const RenderObject* {
+        if (auto* lastChild = renderer.lastChildSlow())
+            return lastChild;
+        for (const RenderObject* ancestorOrSelf = &renderer; ancestorOrSelf; ancestorOrSelf = ancestorOrSelf->parent()) {
+            if (auto* previousSibling = ancestorOrSelf->previousSibling())
+                return previousSibling;
         }
-        ASSERT(o);
-        if (is<RenderText>(*o) || o->isBlockLevelReplacedOrAtomicInline()) {
-            point = FloatPoint();
-            if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(*o)) {
-                LayoutRect linesBox = textRenderer->linesBoundingBox();
-                if (!linesBox.maxX() && !linesBox.maxY())
-                    continue;
-                point.moveBy(linesBox.maxXMaxYCorner());
-                point = protect(o->container())->localToAbsolute(point, MapCoordinatesMode::UseTransforms, &insideFixed);
-                return true;
-            }
+        return nullptr;
+    };
+
+    // Find the last text or box in that order, to get a position.
+    for (auto* current = nextLastChildFirst(*this); current; current = nextLastChildFirst(*current)) {
+        if (CheckedPtr textRenderer = dynamicDowncast<RenderText>(*current)) {
+            LayoutRect linesBoundingBox = textRenderer->linesBoundingBox();
+            if (!linesBoundingBox.maxX() && !linesBoundingBox.maxY())
+                continue;
+            return protect(textRenderer->parent())->localToAbsolute(linesBoundingBox.maxXMaxYCorner(), MapCoordinatesMode::UseTransforms);
+        }
+        if (current->isBlockLevelReplacedOrAtomicInline()) {
             // Like the leading corner, map from the box itself, whose location may not be in the coordinate space of its container (e.g. an
             // out-of-flow box positioned relative to an inline box).
-            point = o->localToAbsolute(LayoutPoint(downcast<RenderBox>(*o).borderBoxSize()), MapCoordinatesMode::UseTransforms, &insideFixed);
-            return true;
+            return current->localToAbsolute(LayoutPoint(downcast<RenderBox>(*current).borderBoxSize()), MapCoordinatesMode::UseTransforms);
         }
     }
-    return true;
+    return std::nullopt;
 }
 
 LayoutRect RenderElement::absoluteAnchorRect(bool* insideFixed) const
 {
-    FloatPoint leading, trailing;
-    bool leadingInFixed = false;
-    bool trailingInFixed = false;
-    getLeadingCorner(leading, leadingInFixed);
-    getTrailingCorner(trailing, trailingInFixed);
+    auto leadingCorner = leadingCornerForAnchorRect().value_or(AnchorRectCorner { });
+    auto leading = leadingCorner.point;
+    auto trailing = trailingCornerForAnchorRect().value_or(FloatPoint { });
 
-    FloatPoint upperLeft = leading;
-    FloatPoint lowerRight = trailing;
+    auto upperLeft = leading;
+    auto lowerRight = trailing;
 
     // Vertical writing modes might mean the leading point is not in the top left
     if (!isInline() || isBlockLevelReplacedOrAtomicInline()) {
-        upperLeft = FloatPoint(std::min(leading.x(), trailing.x()), std::min(leading.y(), trailing.y()));
-        lowerRight = FloatPoint(std::max(leading.x(), trailing.x()), std::max(leading.y(), trailing.y()));
+        upperLeft = leading.shrunkTo(trailing);
+        lowerRight = leading.expandedTo(trailing);
     } // Otherwise, it's not obvious what to do.
 
     if (insideFixed) {
         // For now, just look at the leading corner. Handling one inside fixed and one not would be tricky.
-        *insideFixed = leadingInFixed;
+        *insideFixed = leadingCorner.isInsideFixed;
     }
 
     return enclosingLayoutRect(FloatRect(upperLeft, lowerRight.expandedTo(upperLeft) - upperLeft));
