@@ -43,7 +43,16 @@ SQLiteStatementAutoResetScope::SQLiteStatementAutoResetScope(CheckedPtr<SQLiteSt
 
 SQLiteStatementAutoResetScope::SQLiteStatementAutoResetScope(SQLiteStatementAutoResetScope&&) = default;
 
-SQLiteStatementAutoResetScope& SQLiteStatementAutoResetScope::operator=(SQLiteStatementAutoResetScope&&) = default;
+SQLiteStatementAutoResetScope& SQLiteStatementAutoResetScope::operator=(SQLiteStatementAutoResetScope&& other)
+{
+    if (this == &other)
+        return *this;
+
+    if (CheckedPtr statement = m_statement)
+        statement->reset();
+    m_statement = std::exchange(other.m_statement, nullptr);
+    return *this;
+}
 
 SQLiteStatementAutoResetScope::~SQLiteStatementAutoResetScope()
 {
@@ -51,7 +60,7 @@ SQLiteStatementAutoResetScope::~SQLiteStatementAutoResetScope()
         statement->reset();
 }
 
-CheckedPtr<SQLiteStatement> SQLiteStatementAutoResetScope::get()
+CheckedPtr<SQLiteStatement> SQLiteStatementAutoResetScope::get() const &
 {
     return m_statement;
 }
@@ -61,7 +70,7 @@ CheckedPtr<SQLiteStatement> SQLiteStatementAutoResetScope::operator->()
     return m_statement;
 }
 
-SQLiteStatement& SQLiteStatementAutoResetScope::operator*() const
+SQLiteStatement& SQLiteStatementAutoResetScope::operator*() const &
 {
     ASSERT(m_statement);
     return *m_statement;

@@ -123,7 +123,7 @@ bool SQLiteStorageArea::isEmpty()
     if (!m_database)
         return true;
 
-    CheckedPtr statement = cachedStatement(StatementType::CountItems).get();
+    auto statement = cachedStatement(StatementType::CountItems);
     if (!statement || statement->step() != SQLITE_ROW) {
         RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::isEmpty failed on executing statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
         return true;
@@ -285,7 +285,7 @@ std::expected<String, StorageError> SQLiteStorageArea::getItemFromDatabase(const
     int result = SQLITE_OK;
     // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
     {
-        CheckedPtr statement = cachedStatement(StatementType::GetItem).get();
+        auto statement = cachedStatement(StatementType::GetItem);
         if (!statement || statement->bindText(1, key)) {
             RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::getItemFromDatabase failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
             return makeUnexpected(StorageError::Database);
@@ -346,7 +346,7 @@ HashMap<String, String> SQLiteStorageArea::allItems()
     int result = SQLITE_OK;
     // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
     {
-        CheckedPtr statement = cachedStatement(StatementType::GetAllItems).get();
+        auto statement = cachedStatement(StatementType::GetAllItems);
         if (!statement) {
             RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::allItems failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
             return { };
@@ -398,7 +398,7 @@ std::expected<void, StorageError> SQLiteStorageArea::setItem(std::optional<IPC::
     int result = SQLITE_OK;
     // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
     {
-        CheckedPtr statement = cachedStatement(StatementType::SetItem).get();
+        auto statement = cachedStatement(StatementType::SetItem);
         if (!statement || statement->bindText(1, key) || statement->bindBlob(2, value)) {
             RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::setItem failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
             return makeUnexpected(StorageError::Database);
@@ -440,7 +440,7 @@ std::expected<void, StorageError> SQLiteStorageArea::removeItem(IPC::Connection:
     int result = SQLITE_OK;
     // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
     {
-        CheckedPtr statement = cachedStatement(StatementType::DeleteItem).get();
+        auto statement = cachedStatement(StatementType::DeleteItem);
         if (!statement || statement->bindText(1, key)) {
             RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::removeItem failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
             return makeUnexpected(StorageError::Database);
@@ -485,7 +485,7 @@ std::expected<void, StorageError> SQLiteStorageArea::clear(IPC::Connection::Uniq
     int result = SQLITE_OK;
     // Ensure that statement goes out of scope before handleDatabaseErrorIfNeeded(). Otherwise, we may get a CheckedPtr verification failure.
     {
-        CheckedPtr statement = cachedStatement(StatementType::DeleteAllItems).get();
+        auto statement = cachedStatement(StatementType::DeleteAllItems);
         if (!statement) {
             RELEASE_LOG_ERROR(Storage, "SQLiteStorageArea::clear failed on creating statement (%d) - %" PUBLIC_LOG_STRING, m_database->lastError(), m_database->lastErrorMsg());
             return makeUnexpected(StorageError::Database);
