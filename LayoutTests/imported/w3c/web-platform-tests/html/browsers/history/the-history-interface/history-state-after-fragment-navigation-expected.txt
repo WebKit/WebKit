@@ -1,0 +1,3 @@
+
+PASS history.state is null after a fragment navigation and restored by back
+

@@ -1,0 +1,4 @@
+
+
+PASS Same-document navigation during commit-time focus restoration blur is ignored
+

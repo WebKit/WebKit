@@ -1,0 +1,4 @@
+
+
+PASS Mutating document.domain in about:blank child makes the parent sharing its origin cross-origin-domain to top
+

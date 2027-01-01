@@ -2,4 +2,12 @@
 PASS A document sandboxed with allow-forms can submit a form
 PASS A document sandboxed without allow-forms cannot submit a form
 PASS A document sandboxed without allow-forms cannot perform a form submission built in a data document
+FAIL Sandboxed GET submit() without allow-forms does not fire formdata assert_equals: expected false but got true
+PASS Sandboxed GET submit() with allow-forms fires formdata
+FAIL Sandboxed POST submit() without allow-forms does not fire formdata assert_equals: expected false but got true
+PASS Sandboxed POST submit() with allow-forms fires formdata
+FAIL Sandboxed submit() without allow-forms does not close a dialog assert_equals: expected true but got false
+FAIL A form adopted during formdata into a live sandboxed document without allow-forms cannot submit assert_equals: expected (object) null but got (string) "submitted"
+PASS Sandboxed submit() with allow-forms closes a dialog
+PASS A form adopted during formdata into a live sandboxed document with allow-forms can submit
 

@@ -1,0 +1,4 @@
+
+PASS Location assignment before load completes replaces without transient activation
+FAIL Location assignment before load completes pushes with transient activation assert_equals: With transient activation, navigating before load completes should push expected 3 but got 2
+

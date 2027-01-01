@@ -1947,6 +1947,8 @@ imported/w3c/web-platform-tests/html/anonymous-iframe/local-storage.tentative.ht
 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/javascript-url-return-value-handling-dynamic.html [ Pass Failure ]
 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/window-stop-cross-origin-pipe-near-stack-limit.sub.html [ Skip ]
 imported/w3c/web-platform-tests/html/browsers/windows/auxiliary-browsing-contexts/named-lookup-noopener.html [ Skip ]
+webkit.org/b/338002 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-cross-frame.html [ Skip ]
+webkit.org/b/338002 imported/w3c/web-platform-tests/html/browsers/browsing-the-web/navigating-across-documents/replace-before-load/form-submit-popup.html [ Skip ]
 
 #////////////////////////////////////////////////////////////////////////////////////////
 # End of HTML-related bugs
