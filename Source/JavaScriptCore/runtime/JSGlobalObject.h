@@ -1131,7 +1131,8 @@ public:
     inline GetterSetter* arrayBufferSpeciesGetterSetter(ArrayBufferSharingMode) const;
 
 #define DEFINE_ACCESSORS_FOR_SIMPLE_TYPE(capitalName, lowerName, properName, instanceType, jsName, prototypeBase, featureFlag) \
-    Structure* properName ## Structure() { return m_ ## properName ## Structure.get(); }
+    Structure* properName ## Structure() { return m_ ## properName ## Structure.get(); } \
+    StructureID properName ## StructureID() const { return m_ ## properName ## Structure.value(); }
 
     FOR_EACH_SIMPLE_BUILTIN_TYPE(DEFINE_ACCESSORS_FOR_SIMPLE_TYPE)
     FOR_EACH_BUILTIN_DERIVED_ITERATOR_TYPE(DEFINE_ACCESSORS_FOR_SIMPLE_TYPE)

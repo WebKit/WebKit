@@ -88,11 +88,10 @@ template<typename... Args> requires (std::is_convertible_v<Args, JSValue> && ...
 static NEVER_INLINE JSValue callMicrotaskGeneric(JSGlobalObject*, JSValue functionObject, JSValue thisValue, JSCell* context, ASCIILiteral message, MicrotaskCallCache*, Args...);
 
 template<typename... Args> requires (std::is_convertible_v<Args, JSValue> && ...)
-static ALWAYS_INLINE JSValue callMicrotask(JSGlobalObject* globalObject, JSValue functionObject, JSValue thisValue, JSCell* context, ASCIILiteral message, MicrotaskCallCache* microtaskCallCache, Args... args)
+static ALWAYS_INLINE JSValue callMicrotask(JSGlobalObject* globalObject, VM& vm, JSValue functionObject, JSValue thisValue, JSCell* context, ASCIILiteral message, MicrotaskCallCache* microtaskCallCache, Args... args)
 {
     NO_TAIL_CALLS();
 
-    VM& vm = globalObject->vm();
     auto scope = DECLARE_THROW_SCOPE(vm);
     static_assert(sizeof...(args) <= MicrotaskCall::maxCallArguments);
 
@@ -296,7 +295,7 @@ static void promiseResolveThenableJob(JSGlobalObject* globalObject, JSValue prom
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
     {
-        callMicrotask(globalObject, then, promise, dynamicCastToCell(then), "|then| is not a function"_s, microtaskCallCache, resolve, reject);
+        callMicrotask(globalObject, vm, then, promise, dynamicCastToCell(then), "|then| is not a function"_s, microtaskCallCache, resolve, reject);
         if (!scope.exception()) [[likely]]
             return;
     }
@@ -371,7 +370,7 @@ static void asyncFromSyncIteratorContinueOrDone(JSGlobalObject* globalObject, VM
             auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
             JSValue returnMethod = syncIterator->get(globalObject, Identifiers::returnAtom());
             if (!catchScope.exception() && returnMethod.isCallable())
-                callMicrotask(globalObject, returnMethod, syncIterator, dynamicCastToCell(returnMethod), "return is not a function"_s, microtaskCallCache);
+                callMicrotask(globalObject, vm, returnMethod, syncIterator, dynamicCastToCell(returnMethod), "return is not a function"_s, microtaskCallCache);
             if (!catchScope.clearExceptionExceptTermination()) [[unlikely]] {
                 scope.release();
                 return;
@@ -427,24 +426,18 @@ static void runPromiseRaceResolveJob(JSGlobalObject*, VM& vm, InternalMicrotask,
     }
 }
 
-static void runPromiseAllResolveJob(JSGlobalObject*, VM& vm, InternalMicrotask, uint8_t payload, JSValue argument0, JSValue argument1, JSValue argument2, MicrotaskCallCache*)
+static NEVER_INLINE void promiseAllResolveJobSlow(VM& vm, JSPromiseCombinatorsGlobalContext* globalContext, JSPromise::Status status, JSValue resolution, uint64_t index)
 {
     auto scope = DECLARE_THROW_SCOPE(vm);
-
-    auto* globalContext = uncheckedDowncast<JSPromiseCombinatorsGlobalContext>(argument0);
-    JSGlobalObject* globalObject = uncheckedDowncast<JSPromise>(globalContext->promise())->realm();
-    JSValue resolution = argument1;
-    uint64_t index = static_cast<uint64_t>(argument2.asAnyInt());
-    auto status = static_cast<JSPromise::Status>(payload);
+    auto* promise = uncheckedDowncast<JSPromise>(globalContext->promise());
+    JSGlobalObject* globalObject = promise->realm();
 
     switch (status) {
-    case JSPromise::Status::Pending: {
+    case JSPromise::Status::Pending:
         RELEASE_ASSERT_NOT_REACHED();
         break;
-    }
     case JSPromise::Status::Fulfilled: {
         auto* values = uncheckedDowncast<JSArray>(globalContext->values());
-
         values->putDirectIndex(globalObject, index, resolution);
         RETURN_IF_EXCEPTION(scope, void());
 
@@ -456,13 +449,59 @@ static void runPromiseAllResolveJob(JSGlobalObject*, VM& vm, InternalMicrotask, 
         }
         break;
     }
-    case JSPromise::Status::Rejected: {
-        auto* promise = uncheckedDowncast<JSPromise>(globalContext->promise());
+    case JSPromise::Status::Rejected:
         scope.release();
         promise->reject(vm, resolution);
         break;
     }
+}
+
+static NEVER_INLINE void promiseAllResolveJobComplete(JSPromiseCombinatorsGlobalContext* globalContext)
+{
+    auto* promise = uncheckedDowncast<JSPromise>(globalContext->promise());
+    resolvePromiseCombinator(promise->realm(), globalContext);
+}
+
+static NEVER_INLINE void promiseAllResolveJobWriteBarrierAndComplete(VM& vm, JSPromiseCombinatorsGlobalContext* globalContext, JSArray* values, JSCell* resolution)
+{
+    vm.writeBarrier(values, resolution);
+    promiseAllResolveJobComplete(globalContext);
+}
+
+static void runPromiseAllResolveJob(JSGlobalObject*, VM& vm, InternalMicrotask, uint8_t payload, JSValue argument0, JSValue argument1, JSValue argument2, MicrotaskCallCache*)
+{
+    auto* globalContext = uncheckedDowncast<JSPromiseCombinatorsGlobalContext>(argument0);
+    JSValue resolution = argument1;
+    uint64_t index = static_cast<uint64_t>(argument2.asAnyInt());
+    auto status = static_cast<JSPromise::Status>(payload);
+
+    if (status == JSPromise::Status::Fulfilled) [[likely]] {
+        auto* values = uncheckedDowncast<JSArray>(globalContext->values());
+        if (values->indexingMode() == ArrayWithContiguous) [[likely]] {
+            Butterfly* butterfly = values->butterfly();
+            if (index < butterfly->vectorLength()) [[likely]] {
+                uint32_t idx = static_cast<uint32_t>(index);
+                if (idx >= butterfly->publicLength())
+                    butterfly->setPublicLength(idx + 1);
+                butterfly->contiguous().at(values, idx).setWithoutWriteBarrier(resolution);
+                uint32_t count = globalContext->remainingElementsCount() - 1;
+                globalContext->setRemainingElementsCount(count);
+                if (resolution.isCell()) {
+                    if (!count) [[unlikely]] {
+                        promiseAllResolveJobWriteBarrierAndComplete(vm, globalContext, values, resolution.asCell());
+                        return;
+                    }
+                    vm.writeBarrier(values, resolution.asCell());
+                    return;
+                }
+                if (!count) [[unlikely]]
+                    promiseAllResolveJobComplete(globalContext);
+                return;
+            }
+        }
     }
+
+    promiseAllResolveJobSlow(vm, globalContext, status, resolution, index);
 }
 
 static void runPromiseAllSettledResolveJob(JSGlobalObject*, VM& vm, InternalMicrotask, uint8_t payload, JSValue argument0, JSValue argument1, JSValue argument2, MicrotaskCallCache*)
@@ -635,7 +674,7 @@ static void asyncGeneratorBodyCall(JSGlobalObject* globalObject, JSAsyncGenerato
     JSValue error;
     {
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-        value = callMicrotask(globalObject, generatorFunction, generatorThis, generator, "handler is not a function"_s, microtaskCallCache,
+        value = callMicrotask(globalObject, vm, generatorFunction, generatorThis, generator, "handler is not a function"_s, microtaskCallCache,
             generator, jsNumber(state >> JSAsyncGenerator::reasonShift), resumeValue, jsNumber(resumeMode));
         if (catchScope.exception()) [[unlikely]] {
             error = catchScope.exception()->value();
@@ -926,7 +965,7 @@ static void runPromiseFinallyReactionJob(JSGlobalObject*, VM& vm, InternalMicrot
     JSValue error;
     {
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-        result = callMicrotask(globalObject, onFinally, jsUndefined(), resultPromise, "onFinally is not a function"_s, microtaskCallCache);
+        result = callMicrotask(globalObject, vm, onFinally, jsUndefined(), resultPromise, "onFinally is not a function"_s, microtaskCallCache);
         if (catchScope.exception()) {
             error = catchScope.exception()->value();
             if (!catchScope.clearExceptionExceptTermination()) [[unlikely]] {
@@ -1744,7 +1783,7 @@ static void runWebAssemblyInstantiateStreaming(JSGlobalObject* globalObject, VM&
 
 static void asyncFunctionArrangeAwaitResume(JSGlobalObject* globalObject, VM& vm, JSAsyncFunctionGenerator* generator, JSValue value)
 {
-    if (value.isCell() && value.asCell()->structureID() == globalObject->promiseStructure()->id() && globalObject->promiseSpeciesWatchpointSet().state() == IsWatched) [[likely]] {
+    if (value.isCell() && value.asCell()->structureID() == globalObject->promiseStructureID() && globalObject->promiseSpeciesWatchpointSet().state() == IsWatched) [[likely]] {
         auto* promise = uncheckedDowncast<JSPromise>(value);
         if (promise->status() == JSPromise::Status::Fulfilled) [[likely]] {
             globalObject->queueMicrotask(vm, InternalMicrotask::AsyncFunctionResume, static_cast<uint8_t>(JSPromise::Status::Fulfilled), jsUndefined(), promise->settlementValue(), generator);
@@ -1773,7 +1812,7 @@ static void asyncFunctionGeneratorBodyCall(JSGlobalObject* generatorGlobalObject
     JSValue error;
     {
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-        value = callMicrotask(generatorGlobalObject, next, thisValue, generator, "handler is not a function"_s, microtaskCallCache,
+        value = callMicrotask(generatorGlobalObject, vm, next, thisValue, generator, "handler is not a function"_s, microtaskCallCache,
             generator, jsNumber(state), resolution, jsNumber(static_cast<int32_t>(resumeMode)));
         if (catchScope.exception()) {
             error = catchScope.exception()->value();
@@ -1869,7 +1908,7 @@ static void runPromiseResolveThenableJobFast(JSGlobalObject* globalObject, VM& v
     auto* promiseToResolve = uncheckedDowncast<JSPromise>(argument1);
     globalObject->microtaskQueue().prefetchUpcomingJobs();
 
-    if (promise->structureID() == globalObject->promiseStructure()->id() && globalObject->promiseSpeciesWatchpointSet().state() == IsWatched && promise->status() == JSPromise::Status::Fulfilled) [[likely]] {
+    if (promise->structureID() == globalObject->promiseStructureID() && globalObject->promiseSpeciesWatchpointSet().state() == IsWatched && promise->status() == JSPromise::Status::Fulfilled) [[likely]] {
         globalObject->queueMicrotask(vm, InternalMicrotask::PromiseResolveWithoutHandlerJob, static_cast<uint8_t>(JSPromise::Status::Fulfilled), promiseToResolve, promise->settlementValue(), jsUndefined());
         return;
     }
@@ -1940,7 +1979,7 @@ static void runPromiseReactionJob(JSGlobalObject* globalObject, VM& vm, Internal
     JSValue error;
     {
         auto catchScope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
-        result = callMicrotask(globalObject, handler, jsUndefined(), exceptionContext, "handler is not a function"_s, microtaskCallCache, argument2);
+        result = callMicrotask(globalObject, vm, handler, jsUndefined(), exceptionContext, "handler is not a function"_s, microtaskCallCache, argument2);
         if (catchScope.exception()) {
             if (promiseOrCapability.isUndefinedOrNull()) {
                 scope.release();
@@ -1978,7 +2017,7 @@ static void runPromiseReactionJob(JSGlobalObject* globalObject, VM& vm, Internal
 
     if (auto* promise = dynamicDowncast<JSPromise>(promiseOrCapability)) {
         scope.release();
-        if (result.isCell() && result.asCell()->structureID() == globalObject->promiseStructure()->id() && result != promise && globalObject->promiseThenWatchpointSet().isStillValid()) [[likely]] {
+        if (result.isCell() && result.asCell()->structureID() == globalObject->promiseStructureID() && result != promise && globalObject->promiseThenWatchpointSet().isStillValid()) [[likely]] {
             globalObject->queueMicrotask(vm, InternalMicrotask::PromiseResolveThenableJobFast, 0, result, promise, jsUndefined());
             return;
         }
@@ -2000,10 +2039,10 @@ static void runPromiseReactionJob(JSGlobalObject* globalObject, VM& vm, Internal
     call(globalObject, resolve, jsUndefined(), ArgList { arguments.data(), arguments.size() }, "resolve is not a function"_s);
 }
 
-static void runInvokeFunctionJob(JSGlobalObject* globalObject, VM&, InternalMicrotask, uint8_t, JSValue argument0, JSValue, JSValue, MicrotaskCallCache* microtaskCallCache)
+static void runInvokeFunctionJob(JSGlobalObject* globalObject, VM& vm, InternalMicrotask, uint8_t, JSValue argument0, JSValue, JSValue, MicrotaskCallCache* microtaskCallCache)
 {
     JSValue handler = argument0;
-    callMicrotask(globalObject, handler, jsUndefined(), nullptr, "handler is not a function"_s, microtaskCallCache);
+    callMicrotask(globalObject, vm, handler, jsUndefined(), nullptr, "handler is not a function"_s, microtaskCallCache);
 }
 
 static void runAsyncFunctionResume(JSGlobalObject*, VM& vm, InternalMicrotask, uint8_t payload, JSValue, JSValue argument1, JSValue argument2, MicrotaskCallCache* microtaskCallCache)

@@ -159,6 +159,28 @@ public:
 
     void performPromiseThenWithInternalMicrotask(VM&, InternalMicrotask, JSCell*, JSValue context);
 
+    ALWAYS_INLINE bool trySetInlineMicrotaskReactionWithNonCellContext(VM& vm, InternalMicrotask task, JSCell* cell, JSValue context)
+    {
+        ASSERT(!context.isCell());
+#if CPU(ADDRESS64)
+        constexpr unsigned pointerBits = CompactPointerTuple<JSCell*, uint16_t>::maxNumberOfBitsInPointer;
+        constexpr uint64_t pointerMask = CompactPointerTuple<JSCell*, uint16_t>::pointerMask;
+        constexpr uint64_t flagMask = static_cast<uint64_t>(stateMask | inlineReactionKindMask) << pointerBits;
+        if (m_packed.data() & (pointerMask | flagMask)) [[unlikely]]
+            return false;
+#else
+        if (payloadCell() || (flags() & (stateMask | inlineReactionKindMask))) [[unlikely]]
+            return false;
+#endif
+        uint16_t newFlags = flags()
+            | isHandledFlag
+            | (static_cast<uint16_t>(InlineReactionKind::InternalMicrotask) << inlineReactionKindShift)
+            | (static_cast<uint16_t>(task) << inlineReactionMicrotaskShift);
+        m_slot.setWithoutWriteBarrier(context);
+        setPackedCell(vm, newFlags, cell);
+        return true;
+    }
+
     bool isThenFastAndNonObservable();
 
     std::tuple<JSFunction*, JSFunction*> createResolvingFunctions(VM&, JSGlobalObject*);

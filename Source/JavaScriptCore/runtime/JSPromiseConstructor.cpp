@@ -181,7 +181,7 @@ static ALWAYS_INLINE JSPromise* dynamicCastToPlainPromise(JSGlobalObject* global
     if (!value.isCell())
         return nullptr;
     JSCell* cell = value.asCell();
-    if (cell->structureID() != globalObject->promiseStructure()->id()) [[unlikely]]
+    if (cell->structureID() != globalObject->promiseStructureID()) [[unlikely]]
         return nullptr;
     if (globalObject->promiseSpeciesWatchpointSet().state() != IsWatched) [[unlikely]]
         return nullptr;
@@ -221,20 +221,25 @@ static ALWAYS_INLINE bool tryEnsureCombinatorSlot(VM& vm, JSGlobalObject* global
     return true;
 }
 
+static ALWAYS_INLINE void reserveCombinatorSlotAndCall(VM& vm, JSGlobalObject* globalObject, JSArray* values, JSValue value, uint64_t index, NOESCAPE const Invocable<void(VM&, JSGlobalObject*, JSValue, uint64_t)> auto& callback)
+{
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (!tryEnsureCombinatorSlot(vm, globalObject, scope, values, index)) [[unlikely]] {
+        RETURN_IF_EXCEPTION(scope, void());
+        values->putDirectIndex(globalObject, index, jsUndefined());
+        RETURN_IF_EXCEPTION(scope, void());
+    }
+
+    scope.release();
+    callback(vm, globalObject, value, index);
+}
+
 static ALWAYS_INLINE void forEachInIterablePromiseCombinatorInput(JSGlobalObject* globalObject, JSValue promises, JSArray* values, NOESCAPE const Invocable<void(VM&, JSGlobalObject*, JSValue, uint64_t)> auto& callback)
 {
     uint64_t index = 0;
     forEachInIterable(globalObject, promises, [&](VM& vm, JSGlobalObject* globalObject, JSValue value) {
-        auto scope = DECLARE_THROW_SCOPE(vm);
-
-        if (!tryEnsureCombinatorSlot(vm, globalObject, scope, values, index)) [[unlikely]] {
-            RETURN_IF_EXCEPTION(scope, void());
-            values->putDirectIndex(globalObject, index, jsUndefined());
-            RETURN_IF_EXCEPTION(scope, void());
-        }
-
-        scope.release();
-        callback(vm, globalObject, value, index++);
+        reserveCombinatorSlotAndCall(vm, globalObject, values, value, index++, callback);
     });
 }
 
@@ -614,6 +619,30 @@ static JSObject* promiseAllSlow(JSGlobalObject* globalObject, CallFrame* callFra
     return promise;
 }
 
+static ALWAYS_INLINE std::optional<unsigned> tryAttachFastContiguousArrayPromiseAllReactions(VM& vm, JSGlobalObject* globalObject, JSArray* array, JSArray* values, JSPromiseCombinatorsGlobalContext* globalContext)
+{
+    if (!hasContiguous(array->indexingType()) || values->indexingMode() != ArrayWithContiguous) [[unlikely]]
+        return std::nullopt;
+    unsigned length = array->length();
+    Butterfly* arrayButterfly = array->butterfly();
+    if (length > arrayButterfly->vectorLength() || length > values->butterfly()->vectorLength()) [[unlikely]]
+        return std::nullopt;
+    StructureID promiseStructureID = globalObject->promiseStructureID();
+    auto contiguous = arrayButterfly->contiguous();
+    unsigned i = 0;
+    for (; i < length; ++i) {
+        JSValue value = contiguous.at(array, i).get();
+        if (!value || !value.isCell()) [[unlikely]]
+            break;
+        JSCell* cell = value.asCell();
+        if (cell->structureID() != promiseStructureID) [[unlikely]]
+            break;
+        if (!uncheckedDowncast<JSPromise>(cell)->trySetInlineMicrotaskReactionWithNonCellContext(vm, InternalMicrotask::PromiseAllResolveJob, globalContext, jsNumber(i))) [[unlikely]]
+            break;
+    }
+    return i;
+}
+
 template<PromiseCombinatorMode mode>
 static ALWAYS_INLINE EncodedJSValue promiseAll(JSGlobalObject* globalObject, CallFrame* callFrame)
 {
@@ -650,7 +679,7 @@ static ALWAYS_INLINE EncodedJSValue promiseAll(JSGlobalObject* globalObject, Cal
 
     JSFunction* onRejected = nullptr;
 
-    forEachInPromiseCombinatorInput<mode>(globalObject, promises, values, [&](VM& vm, JSGlobalObject* globalObject, JSValue value, uint64_t index) {
+    auto processElement = [&](VM& vm, JSGlobalObject* globalObject, JSValue value, uint64_t index) {
         auto scope = DECLARE_THROW_SCOPE(vm);
 
         if (auto* plainPromise = dynamicCastToPlainPromise(globalObject, value)) [[likely]] {
@@ -702,7 +731,39 @@ static ALWAYS_INLINE EncodedJSValue promiseAll(JSGlobalObject* globalObject, Cal
         });
         scope.release();
         call(globalObject, then, thenCallData, nextPromise, ArgList { thenArguments.data(), thenArguments.size() });
-    });
+    };
+
+    bool iterated = false;
+    if constexpr (mode == PromiseCombinatorMode::Iterable) {
+        if (getIterationMode(promises) == IterationMode::FastArray
+            && globalObject->promiseSpeciesWatchpointSet().state() == IsWatched
+            && globalObject->promiseThenWatchpointSet().isStillValid()) [[likely]] {
+            auto* array = uncheckedDowncast<JSArray>(promises);
+            if (auto attachedCount = tryAttachFastContiguousArrayPromiseAllReactions(vm, globalObject, array, values, globalContext)) [[likely]] {
+                unsigned i = *attachedCount;
+                unsigned length = array->length();
+                if (i == length) [[likely]] {
+                    if (!length) {
+                        scope.release();
+                        promise->resolve(globalObject, vm, values);
+                        return JSValue::encode(promise);
+                    }
+                    globalContext->setRemainingElementsCount(length);
+                    return JSValue::encode(promise);
+                }
+                if (i)
+                    globalContext->setRemainingElementsCount(globalContext->remainingElementsCount() + i);
+                uint64_t index = i;
+                forEachInFastArray(globalObject, promises, array, [&](VM& vm, JSGlobalObject* globalObject, JSValue value) {
+                    reserveCombinatorSlotAndCall(vm, globalObject, values, value, index++, processElement);
+                }, i);
+                iterated = true;
+            }
+        }
+    }
+
+    if (!iterated)
+        forEachInPromiseCombinatorInput<mode>(globalObject, promises, values, processElement);
 
     if (scope.exception()) [[unlikely]] {
         callReject();

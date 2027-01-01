@@ -210,7 +210,7 @@ static ALWAYS_INLINE void forEachInSetStorage(VM& vm, JSGlobalObject* globalObje
     forEachInSetStorage(vm, globalObject, storageCell, startEntry, callback, [](JSCell*, JSSet::Helper::Entry) { });
 }
 
-static ALWAYS_INLINE void forEachInFastArray(JSGlobalObject* globalObject, JSValue iterable, JSArray* array, NOESCAPE const Invocable<void(VM&, JSGlobalObject*, JSValue)> auto& callback)
+static ALWAYS_INLINE void forEachInFastArray(JSGlobalObject* globalObject, JSValue iterable, JSArray* array, NOESCAPE const Invocable<void(VM&, JSGlobalObject*, JSValue)> auto& callback, unsigned startIndex = 0)
 {
     UNUSED_PARAM(iterable);
 
@@ -219,7 +219,7 @@ static ALWAYS_INLINE void forEachInFastArray(JSGlobalObject* globalObject, JSVal
 
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    for (unsigned index = 0; index < array->length(); ++index) {
+    for (unsigned index = startIndex; index < array->length(); ++index) {
         JSValue nextValue = array->tryGetIndexQuickly(index);
         if (!nextValue) [[unlikely]] {
             nextValue = array->getIndex(globalObject, index);
