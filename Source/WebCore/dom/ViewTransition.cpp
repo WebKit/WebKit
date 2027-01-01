@@ -509,10 +509,8 @@ LayoutRect ViewTransition::captureOverflowRect(RenderLayerModelObject& renderer)
 // of an inline box. Manually add an extra offset to adjust for it.
 static LayoutPoint layerToLayoutOffset(const RenderLayerModelObject& renderer)
 {
-    if (renderer.isInlineBox()) {
-        auto boundingBox = downcast<RenderBoxModelObject>(renderer).borderBoxRectInContainer();
-        return LayoutPoint { boundingBox.x(), boundingBox.y() };
-    }
+    if (renderer.isInlineBox())
+        return flooredIntPoint(downcast<RenderBoxModelObject>(renderer).borderBoxRectInContainer().location());
     return { };
 }
 

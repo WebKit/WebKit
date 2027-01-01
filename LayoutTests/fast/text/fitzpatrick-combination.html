@@ -17,7 +17,7 @@ var cover = document.createElement("div");
 cover.style.position = "absolute";
 cover.style.left = target.offsetLeft.toString() + "px";
 cover.style.top = (target.offsetTop - fudge).toString() + "px";
-cover.style.width = target.offsetWidth.toString() + "px";
+cover.style.width = Math.ceil(target.getBoundingClientRect().width).toString() + "px";
 cover.style.height = (target.offsetHeight + fudge).toString() + "px";
 cover.style.backgroundColor = "white";
 container.appendChild(cover);

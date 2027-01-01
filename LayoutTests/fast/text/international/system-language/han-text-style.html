@@ -13,7 +13,7 @@ The test passes if this text you're reading right now is the only text on this p
 <script>
 let target = document.getElementById("target");
 let overlay = document.getElementById("overlay");
-overlay.style.width = target.offsetWidth + "px";
+overlay.style.width = Math.ceil(target.getBoundingClientRect().width) + "px";
 overlay.style.height = (target.offsetHeight * 2) + "px";
 </script>
 </body>

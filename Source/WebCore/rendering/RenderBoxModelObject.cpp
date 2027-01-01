@@ -1410,7 +1410,7 @@ void RenderBoxModelObject::mapLocalToContainer(const RenderLayerModelObject* anc
 
 LayoutRect RenderBoxModelObject::borderBoxRectInContainer() const
 {
-    auto boundingBoxOfFragments = [&]() -> IntRect {
+    auto boundingBoxOfFragments = [&] -> LayoutRect {
         if (CheckedPtr layout = LayoutIntegration::LineLayout::containing(*this)) {
             if (!layout->contains(*this)) {
                 // Repaint may be issued on subtrees during content mutation with newly inserted renderers
@@ -1426,7 +1426,7 @@ LayoutRect RenderBoxModelObject::borderBoxRectInContainer() const
                     result.unite(box.blockStartRelativePhysicalRect());
                 return enclosingIntRect(result);
             }
-            return enclosingIntRect(layout->enclosingBorderBoxRectFor(*this));
+            return layout->enclosingBorderBoxRectFor(*this);
         }
         return { };
     };
