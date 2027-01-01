@@ -61,9 +61,9 @@ template<CSSValueID Name, typename T> struct StoredTypes<FunctionNotation<Name, 
     using type = typename StoredFunctionTypes<Name, typename StoredTypes<T>::type>::type;
 };
 
-template<typename T, typename List> concept ListContains = []<typename... Ts>(brigand::list<Ts...>) {
-    return (std::same_as<T, Ts> || ...);
-}(List { });
+template<typename T, typename List> struct ListContainsImpl : std::false_type { };
+template<typename T, typename... Ts> struct ListContainsImpl<T, brigand::list<Ts...>> : std::bool_constant<(std::same_as<T, Ts> || ...)> { };
+template<typename T, typename List> concept ListContains = ListContainsImpl<T, List>::value;
 
 template<typename T, typename... Ts> consteval size_t indexInList(brigand::list<Ts...>)
 {
