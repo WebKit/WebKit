@@ -3859,8 +3859,11 @@ void WebExtensionContext::loadDeclarativeNetRequestRules(CompletionHandler<void(
     auto applyDeclarativeNetRequestRules = [this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler), allJSONData = RetainPtr { allJSONData }] () mutable {
         if (!allJSONData.get().allKeys.count) {
             removeDeclarativeNetRequestRules();
-            API::ContentRuleListStore::defaultStoreSingleton().removeContentRuleListFile(declarativeNetRequestContentRuleListFilePath(), [completionHandler = WTF::move(completionHandler)](std::error_code error) mutable {
-                completionHandler(!error);
+
+            auto filePath = declarativeNetRequestContentRuleListFilePath();
+            API::ContentRuleListStore::defaultStoreSingleton().removeContentRuleListFile(String { filePath }, [completionHandler = WTF::move(completionHandler), filePath](std::error_code error) mutable {
+                // Removal also fails when there was no compiled list to remove.
+                completionHandler(!error || !FileSystem::fileExists(filePath.impl()));
             });
             return;
         }

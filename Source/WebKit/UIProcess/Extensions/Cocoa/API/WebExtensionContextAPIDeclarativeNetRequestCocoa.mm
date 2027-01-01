@@ -123,7 +123,15 @@ void WebExtensionContext::declarativeNetRequestUpdateEnabledRulesets(const Vecto
         return;
     }
 
-    if (declarativeNetRequestEnabledRulesetCount() - rulesetIdentifiersToDisable.size() + rulesetIdentifiersToEnable.size() > webExtensionDeclarativeNetRequestMaximumNumberOfEnabledRulesets) {
+    // The lists can repeat rulesets or name ones already in that state, so count the resulting set.
+    auto rulesetIdentifiersAfterUpdate = m_enabledStaticRulesetIDs;
+    for (auto& identifier : borrow(rulesetIdentifiersToDisable))
+        rulesetIdentifiersAfterUpdate.remove(identifier);
+
+    for (auto& identifier : borrow(rulesetIdentifiersToEnable))
+        rulesetIdentifiersAfterUpdate.add(identifier);
+
+    if (rulesetIdentifiersAfterUpdate.size() > webExtensionDeclarativeNetRequestMaximumNumberOfEnabledRulesets) {
         completionHandler(toWebExtensionError(@"declarativeNetRequest.updateEnabledRulesets()", nullString(), makeString("The number of enabled static rulesets exceeds the limit. Only "_s, webExtensionDeclarativeNetRequestMaximumNumberOfEnabledRulesets, " rulesets can be enabled at once."_s)));
         return;
     }
