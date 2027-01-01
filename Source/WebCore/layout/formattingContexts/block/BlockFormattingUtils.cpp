@@ -28,6 +28,7 @@
 
 #include "BlockFormattingConstraints.h"
 #include "LayoutBoxGeometry.h"
+#include "RenderBlock.h"
 #include "RenderBox.h"
 #include "RenderElementStyleInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
@@ -306,6 +307,16 @@ LayoutUnit BlockFormattingUtils::justifySelfOffset(const RenderBox& box, const B
     if (justifySelf.overflow() == OverflowAlignment::Safe)
         freeSpace = std::max(0_lu, freeSpace);
     return StyleSelfAlignmentData::adjustmentFromStartEdge(freeSpace, justifySelf.position(), LogicalBoxAxis::Inline, writingMode, box.writingMode());
+}
+
+// An empty editing host has a line for the caret, as tall as its first line would be.
+std::optional<LayoutUnit> BlockFormattingUtils::emptyContentBlockSize(const RenderBox& box)
+{
+    CheckedPtr blockContainer = dynamicDowncast<RenderBlock>(box);
+    if (!blockContainer || blockContainer->firstChild() || !blockContainer->hasLineIfEmpty())
+        return { };
+    CheckedRef firstLineStyle = box.firstLineStyle();
+    return LayoutUnit::fromFloatCeil(firstLineStyle->usedLineHeight());
 }
 
 IntrinsicWidthConstraints BlockFormattingUtils::intrinsicInlineSizeContributions(const RenderBox& box, IntrinsicWidthConstraints intrinsicInlineSizes, const BoxGeometry& geometry, WritingMode writingMode)

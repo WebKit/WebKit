@@ -200,6 +200,8 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
     auto leavesOutBlockEndMargin = blockEndMarginCollapsesWithChildren || m_marginCollapse.leavesOutLastChildBlockEndMargin(box);
     auto contentBoxBlockEnd = leavesOutBlockEndMargin ? m_marginCollapse.adjoiningMarginsStart() : m_marginCollapse.collapsedMarginEnd();
     auto maxContentBlockSize = std::max(0_lu, contentBoxBlockEnd - boxState.contentBoxBlockStart(constraintsForContent));
+    if (auto emptyContentBlockSize = BlockFormattingUtils::emptyContentBlockSize(box))
+        maxContentBlockSize = *emptyContentBlockSize;
     // With size containment, "The intrinsic sizes of the size containment box are determined as if the element had no content" (css-contain-2 §3.1), so it is sized from its explicit intrinsic inner block size (css-sizing-4 §5.2), while its content still gives its scrollable overflow.
     auto contentBlockSizeForSizing = box->shouldApplySizeContainment() ? box->explicitIntrinsicInnerLogicalHeight().value_or(0_lu) : maxContentBlockSize;
     computeBlockSize(box, contentBlockSizeForSizing, parent.constraintsForContent, geometry);

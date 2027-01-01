@@ -1,0 +1,20 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; width: 300px; background: lightgray; }
+.editable { background: lightblue; }
+.first::first-line { line-height: 40px; }
+.bar { width: 100px; height: 10px; background: blue; }
+</style>
+<div class="root">
+  <div class="editable" contenteditable style="line-height: 30px"></div>
+  <div class="bar"></div>
+  <div class="editable" contenteditable style="line-height: 20px; margin: 10px 0"></div>
+  <div class="bar"></div>
+  <div class="editable first" contenteditable style="line-height: 10px"></div>
+  <div class="editable" style="line-height: 30px"></div>
+  <div class="bar"></div>
+  <div class="editable" contenteditable style="line-height: 20px; max-height: 0; margin: 10px 0"></div>
+  <div class="bar"></div>
+  <div style="margin-top: 20px"><div class="editable" contenteditable style="line-height: 20px; margin-top: 10px"></div></div>
+  <div class="bar"></div>
+</div>

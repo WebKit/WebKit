@@ -59,8 +59,9 @@ bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, const
     // "For the purpose of margin collapsing, if the block axis is the ratio-dependent axis, it is not considered to have a computed block-size of auto." (css-sizing-4 §4.2.1)
     if (BlockFormattingUtils::isBlockAxisRatioDependent(box, constraints, writingMode))
         return false;
-    // Where size containment gives an empty box a positive block size, its margins stay apart.
-    if (box->shouldApplySizeContainment() && BlockFormattingUtils::borderBoxBlockSize(box, geometry, box->explicitIntrinsicInnerLogicalHeight().value_or(0_lu), constraints, writingMode) > 0)
+    // Where size containment or an empty editing host gives an empty box a positive block size, its margins stay apart, like a line box keeps them (CSS 2.2 §8.3.1).
+    auto contentBlockSize = box->shouldApplySizeContainment() ? std::optional { box->explicitIntrinsicInnerLogicalHeight().value_or(0_lu) } : BlockFormattingUtils::emptyContentBlockSize(box);
+    if (contentBlockSize && BlockFormattingUtils::borderBoxBlockSize(box, geometry, *contentBlockSize, constraints, writingMode) > 0)
         return false;
     // CSS 2.2 §8.3.1 predates calc-size(), which "acts like this keyword" (css-sizing-4 §7) but can size a box without content: a positive size keeps the margins apart, and a calc-size() height without a keyword basis that resolves to zero counts as zero.
     if (blockSize.isCalcSize() || minimumBlockSize.isCalcSize()) {

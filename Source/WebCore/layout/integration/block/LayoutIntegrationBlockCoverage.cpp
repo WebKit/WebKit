@@ -199,8 +199,7 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         || (!style->logicalMaxHeight().isNone() && !isSupportedSize(style->logicalMaxHeight()))
         || !hasSupportedAspectRatio() || !hasSupportedStretchBlockSize())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
-    // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
-    if (style->clear() != Clear::None || !style->marginTrim().isNone() || blockContainer->hasLineIfEmpty())
+    if (style->clear() != Clear::None || !style->marginTrim().isNone())
         return BlockAvoidanceReason::ContentHasUnsupportedStyle;
     return { };
 }
