@@ -2850,3 +2850,4 @@ webkit.org/b/338085 [ Debug ] media/now-playing-eligibility-page-search-count.ht
 webkit.org/b/338096 [ Debug ] media/media-source/media-source-rvfc-playing.html [ Pass Failure ]
 webkit.org/b/338103 [ Release ] fast/forms/datetimelocal/datetimelocal-editable-components/picker-keyboard-accessibility.html [ Pass Failure ]
 webkit.org/b/338116 [ Debug ] imported/w3c/web-platform-tests/html/browsers/browsing-the-web/history-traversal/history-traversal-navigate-parent-while-child-loading.html [ Pass Failure ]
+webkit.org/b/338117 imported/w3c/web-platform-tests/speech-api/SpeechSynthesis-pause-resume.tentative.html [ Pass Failure ]
