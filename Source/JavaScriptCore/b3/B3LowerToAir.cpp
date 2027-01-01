@@ -195,6 +195,10 @@ public:
 
         m_procedure.resetValueOwners(); // Used by crossesInterference().
 
+        // At O0 no phase removes the move of a constant that every use has folded.
+        if (isARM64() && m_procedure.optLevel())
+            findConstantsToCompareInTwoHalves();
+
         // Lower defs before uses on a global level. This is a good heuristic to lock down a
         // hoisted address expression before we duplicate it back into the loop.
         for (B3::BasicBlock* block : m_procedure.blocksInPreOrder()) {
@@ -240,6 +244,37 @@ public:
     }
 
 private:
+    // A constant in a register costs two instructions where it is materialized and one per compare. In two halves it costs two per compare.
+    void findConstantsToCompareInTwoHalves()
+    {
+        auto isCandidate = [](Value* value) {
+            return value->hasInt32() && isARM64TwoHalvesCompareImmediate(static_cast<uint32_t>(value->asInt32()));
+        };
+
+        HashMap<Value*, double> compareFrequency;
+        IndexSet<Value*> hasOtherUse;
+        for (B3::BasicBlock* block : m_procedure) {
+            for (Value* value : *block) {
+                bool isEqualityCompare = value->opcode() == Equal || value->opcode() == NotEqual;
+                for (unsigned i = value->numChildren(); i--;) {
+                    Value* child = value->child(i);
+                    if (!isCandidate(child))
+                        continue;
+                    if (isEqualityCompare && i == 1)
+                        compareFrequency.add(child, 0).iterator->value += block->frequency();
+                    else
+                        hasOtherUse.add(child);
+                }
+            }
+        }
+
+        for (auto& entry : compareFrequency) {
+            Value* constant = entry.key;
+            if (!hasOtherUse.contains(constant) && entry.value <= 2 * constant->owner->frequency())
+                m_constantsToCompareInTwoHalves.add(constant);
+        }
+    }
+
     NODELETE bool shouldCopyPropagate(Value* value)
     {
         switch (value->opcode()) {
@@ -2223,6 +2258,16 @@ private:
                 if (rightImm && rightImm.isRepresentableAs<int32_t>()) {
                     if (Inst result = tryCompare(width, tmpPromise(left), rightImm))
                         return result;
+                }
+
+                if (m_constantsToCompareInTwoHalves.contains(right)) {
+                    ASSERT(width == Width32 && (relCond.asRelationalCondition() == MacroAssembler::Equal || relCond.asRelationalCondition() == MacroAssembler::NotEqual));
+                    uint32_t constant = right->asInt32();
+                    Tmp difference = m_code.newTmp(GP);
+                    if (Inst result = tryCompare(width, Arg(difference), Arg::imm(constant & 0xfff))) {
+                        append(Air::Sub32, tmp(left), Arg::imm(constant & ~0xfff), difference);
+                        return result;
+                    }
                 }
 
                 // Finally, handle comparison between tmps.
@@ -7229,6 +7274,7 @@ private:
     }
     
     IndexSet<Value*> m_locked; // These are values that will have no Tmp in Air.
+    IndexSet<Value*> m_constantsToCompareInTwoHalves;
     IndexMap<Value*, Tmp> m_valueToTmp; // These are values that must have a Tmp in Air. We say that a Value* with a non-null Tmp is "pinned".
     IndexMap<Value*, Tmp> m_phiToTmp; // Each Phi gets its own Tmp.
     HashMap<Value*, Vector<Tmp>> m_tupleValueToTmps; // This is the same as m_valueToTmp for Values that are Tuples.
