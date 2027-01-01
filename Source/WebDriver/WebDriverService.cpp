@@ -692,6 +692,12 @@ void WebDriverService::handleMessage(WebSocketMessageHandler::Message&& message,
     }
 
     ASSERT(isRemoteSessionBoundCommand);
+
+#if PLATFORM(COCOA)
+    if (method == "browser.setDownloadBehavior"_s)
+        m_session->willSetDownloadBehavior(*parameters);
+#endif
+
     RELEASE_LOG(WebDriverBiDi, "Relaying BiDi command to the browser: %s", method);
     m_session->relayBidiCommand(makeString(message.payload), *commandId, [completionHandler = WTF::move(completionHandler), connection](WebSocketMessageHandler::Message&& resultMessage) mutable {
         resultMessage.connection = connection;

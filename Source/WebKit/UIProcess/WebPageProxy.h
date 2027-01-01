@@ -3465,6 +3465,8 @@ private:
     void applyForceLockdownModeChangeIfNeeded();
 
     void recordFirstPartyVisit(const URL&);
+
+    bool automationSessionHandlesDownload(DownloadProxy&);
     void didDetectPossibleLogin(IPC::Connection&, WebCore::FrameIdentifier, LoginDetectionMethod);
 
     bool attachmentElementEnabled();

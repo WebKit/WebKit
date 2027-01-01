@@ -40,6 +40,7 @@
 #include <pal/SessionID.h>
 #include <wtf/Borrow.h>
 #include <wtf/FastMalloc.h>
+#include <wtf/FileSystem.h>
 #include <wtf/HashSet.h>
 #include <wtf/HexNumber.h>
 #include <wtf/MathExtras.h>
@@ -191,6 +192,13 @@ String BidiBrowserAgent::userContextForPage(const WebPageProxy& page) const
     return defaultUserContextID();
 }
 
+std::optional<BidiDownloadBehavior> BidiBrowserAgent::downloadBehaviorForPage(const WebPageProxy& page) const
+{
+    if (auto behavior = m_downloadBehaviorsForUserContexts.getOptional(userContextForPage(page).impl()))
+        return behavior;
+    return m_downloadBehavior;
+}
+
 RefPtr<WebsiteDataStore> BidiBrowserAgent::dataStoreForUserContext(const String& userContextID)
 {
     if (userContextID != defaultUserContextID()) {
@@ -305,6 +313,7 @@ void BidiBrowserAgent::removeUserContext(StringImpl* userContextID, CommandCallb
     // https://www.w3.org/TR/webdriver-bidi/#command-browser-removeUserContext step 4.
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!userContext, InvalidParameter, "no such user context"_s);
 
+    m_downloadBehaviorsForUserContexts.remove(userContextID);
     size_t pageCount = userContext->allPages().size();
     if (!pageCount) {
         callback({ });
@@ -312,6 +321,57 @@ void BidiBrowserAgent::removeUserContext(StringImpl* userContextID, CommandCallb
     }
 
     m_userContextsPendingDeletion.set(userContextID, makeUnique<BidiUserContextDeletionRecord>(WTF::move(userContext), pageCount, WTF::move(callback)));
+}
+
+CommandResult<void> BidiBrowserAgent::setDownloadBehavior(Ref<JSON::Value>&& downloadBehaviorValue, RefPtr<JSON::Array>&& optionalUserContexts)
+{
+    std::optional<BidiDownloadBehavior> downloadBehavior;
+    if (downloadBehaviorValue->type() != JSON::Value::Type::Null) {
+        RefPtr object = downloadBehaviorValue->asObject();
+        SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!object, InvalidParameter, "The parameter 'downloadBehavior' must be an object or null."_s);
+
+        String type = object->getString("type"_s);
+        if (type == "denied"_s)
+            downloadBehavior = BidiDownloadBehavior { };
+        else if (type == "allowed"_s) {
+            String destinationFolder = object->getString("destinationFolder"_s);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(destinationFolder.isNull(), InvalidParameter, "The parameter 'downloadBehavior.destinationFolder' must be a string."_s);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!destinationFolder.startsWith('/'), InvalidParameter, "The parameter 'downloadBehavior.destinationFolder' must be an absolute path."_s);
+            downloadBehavior = BidiDownloadBehavior { WTF::move(destinationFolder) };
+        } else
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(InvalidParameter, "The parameter 'downloadBehavior.type' must be \"allowed\" or \"denied\"."_s);
+    }
+
+    HashSet<String> userContexts;
+    if (optionalUserContexts) {
+        SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalUserContexts->length(), InvalidParameter, "The parameter 'userContexts' cannot be empty."_s);
+        for (const auto& userContextValue : *optionalUserContexts) {
+            String userContext = userContextValue->asString();
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContext.isNull(), InvalidParameter, "The parameter 'userContexts' must contain strings."_s);
+            userContexts.add(WTF::move(userContext));
+        }
+    }
+
+    for (auto& userContext : userContexts)
+        SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!isValidUserContext(userContext.impl()), NoSuchUserContext);
+
+    if (downloadBehavior && downloadBehavior->isAllowed()) {
+        FileSystem::makeAllDirectories(downloadBehavior->destinationFolder.impl());
+        SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!WebAutomationSession::canSaveDownloadsInFolder(downloadBehavior->destinationFolder), NotImplemented, "The browser can't save downloads in 'downloadBehavior.destinationFolder'."_s);
+    }
+
+    if (!optionalUserContexts) {
+        m_downloadBehavior = WTF::move(downloadBehavior);
+        return { };
+    }
+
+    for (auto& userContext : userContexts) {
+        if (downloadBehavior)
+            m_downloadBehaviorsForUserContexts.set(userContext.impl(), *downloadBehavior);
+        else
+            m_downloadBehaviorsForUserContexts.remove(userContext.impl());
+    }
+    return { };
 }
 
 #if !USE(GLIB)

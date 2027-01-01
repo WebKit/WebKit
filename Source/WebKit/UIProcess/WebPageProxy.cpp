@@ -3782,6 +3782,17 @@ RefPtr<WebAutomationSession> WebPageProxy::activeAutomationSession() const
     return m_configuration->processPool().automationSession();
 }
 
+bool WebPageProxy::automationSessionHandlesDownload(DownloadProxy& download)
+{
+#if ENABLE(WEBDRIVER_BIDI)
+    if (RefPtr automationSession = activeAutomationSession())
+        return automationSession->handleNewDownload(*this, download);
+#else
+    UNUSED_PARAM(download);
+#endif
+    return false;
+}
+
 RefPtr<WebAutomationSession> WebPageProxy::automationSessionToNotify() const
 {
     RefPtr automationSession = m_configuration->processPool().automationSession();
@@ -7699,6 +7710,8 @@ void WebPageProxy::receivedPolicyDecision(WebProcessProxy& processReceivingPolic
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || !downloadProxy)
                 return;
+            if (protectedThis->automationSessionHandlesDownload(*downloadProxy))
+                return;
             protectedThis->m_navigationClient->navigationActionDidBecomeDownload(*protectedThis, navigationAction, *downloadProxy);
         });
         if (navigation) {
@@ -7776,6 +7789,8 @@ void WebPageProxy::receivedNavigationResponsePolicyDecision(WebProcessProxy& pro
                 return;
             if (!navigationResponse->downloadAttribute().isNull())
                 downloadProxy->setSuggestedFilename(navigationResponse->downloadAttribute());
+            if (protectedThis->automationSessionHandlesDownload(*downloadProxy))
+                return;
             protectedThis->m_navigationClient->navigationResponseDidBecomeDownload(*protectedThis, navigationResponse, *downloadProxy);
         });
         if (navigation) {
@@ -16986,6 +17001,8 @@ void WebPageProxy::contextMenuItemSelected(const WebContextMenuItemData& item, c
         download->setDidStartCallback([weakThis = WeakPtr { *this }] (auto* download) {
             RefPtr protectedThis = weakThis.get();
             if (!protectedThis || !download)
+                return;
+            if (protectedThis->automationSessionHandlesDownload(*download))
                 return;
             protectedThis->m_navigationClient->contextMenuDidCreateDownload(*protectedThis, *download);
         });

@@ -89,6 +89,16 @@
             "parameters": [
                 { "name": "userContext", "$ref": "BidiBrowser.UserContext", "description": "User context id." }
             ]
+        },
+        {
+            "name": "setDownloadBehavior",
+            "description": "Allows or denies downloads, and picks the folder they are saved in, in the given user contexts or everywhere.",
+            "spec": "https://w3c.github.io/webdriver-bidi/#command-browser-setDownloadBehavior",
+            "wpt": "https://github.com/web-platform-tests/wpt/tree/master/webdriver/tests/bidi/browser/set_download_behavior",
+            "parameters": [
+                { "name": "downloadBehavior", "type": "any", "description": "{ type: \"allowed\", destinationFolder } or { type: \"denied\" }, or null to remove the override." },
+                { "name": "userContexts", "type": "array", "items": { "$ref": "BidiBrowser.UserContext" }, "optional": true, "description": "User contexts to set the download behavior for." }
+            ]
         }
     ]
 }

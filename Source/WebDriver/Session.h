@@ -161,6 +161,10 @@ public:
 #if ENABLE(WEBDRIVER_BIDI)
     void dispatchBidiMessage(RefPtr<JSON::Object>&&);
     void relayBidiCommand(const String&, unsigned commandId, Function<void(WebSocketMessageHandler::Message&&)>&&);
+#if PLATFORM(COCOA)
+    // Called before browser.setDownloadBehavior is relayed, to give the browser access to the client's folder.
+    void willSetDownloadBehavior(const JSON::Object& parameters);
+#endif
 #endif
 
 private:

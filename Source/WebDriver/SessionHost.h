@@ -107,6 +107,12 @@ public:
     void setBidiHandler(WeakPtr<BidiMessageHandler>&& handler) { m_bidiHandler = WTF::move(handler); }
 #endif
 
+#if PLATFORM(COCOA) && ENABLE(WEBDRIVER_BIDI)
+    // The browser is sandboxed, and the driver runs with the client's access to files, so the driver gives the
+    // browser access to a folder that the client picked for downloads.
+    void allowBrowserToSaveDownloadsInFolder(const String&);
+#endif
+
 private:
 
     explicit SessionHost(Capabilities&& capabilities)
