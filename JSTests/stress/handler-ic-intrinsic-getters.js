@@ -3,17 +3,6 @@ function shouldBe(actual, expected) {
         throw new Error(`bad value: ${String(actual)}, expected: ${String(expected)}`);
 }
 
-function shouldThrowTypeError(fn) {
-    let threw = false;
-    try {
-        fn();
-    } catch (e) {
-        threw = e instanceof TypeError;
-    }
-    if (!threw)
-        throw new Error("Expected TypeError");
-}
-
 function getLen(ta) { return ta.length; }
 function getByteLen(ta) { return ta.byteLength; }
 function getByteOff(ta) { return ta.byteOffset; }
@@ -123,7 +112,7 @@ const detachable = new ArrayBuffer(16);
 const detachedDV = new DataView(detachable);
 shouldBe(getDVByteLen(detachedDV), 16);
 transferArrayBuffer(detachable);
-shouldThrowTypeError(() => getDVByteLen(detachedDV));
+shouldBe(getDVByteLen(detachedDV), 0);
 
 {
     const set = new Set([1, 2, 3, 4]);

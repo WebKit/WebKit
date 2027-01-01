@@ -91,9 +91,7 @@ noInline(test3);
     shouldBe(test3(arrayView2), 42);
     shouldBe(arrayView2.byteLength, 1024);
     arrayView2.buffer.resize(0);
-    shouldThrow(() => {
-        arrayView2.byteLength;
-    }, `TypeError: Underlying ArrayBuffer has been detached from the view or out-of-bounds`);
+    shouldBe(arrayView2.byteLength, 0);
     shouldThrow(() => {
         test3(arrayView2);
     }, `TypeError: Underlying ArrayBuffer has been detached from the view or out-of-bounds`);

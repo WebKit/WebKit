@@ -127,10 +127,10 @@ load("./resources/v8-typedarray-helpers.js", "caller relative");
 
   rab.resize(2);
 
-  assertThrows(() => { fixedLength.byteLength; }, TypeError);
+  assertEquals(0, fixedLength.byteLength);
   assertEquals(2, lengthTracking.byteLength);
 
-  assertThrows(() => { fixedLength.byteOffset; }, TypeError);
+  assertEquals(0, fixedLength.byteOffset);
   assertEquals(0, lengthTracking.byteOffset);
 
   rab.resize(8);
@@ -151,10 +151,10 @@ load("./resources/v8-typedarray-helpers.js", "caller relative");
 
   rab.resize(0);
 
-  assertThrows(() => { fixedLength.byteLength; }, TypeError);
+  assertEquals(0, fixedLength.byteLength);
   assertEquals(0, lengthTracking.byteLength);
 
-  assertThrows(() => { fixedLength.byteOffset; }, TypeError);
+  assertEquals(0, fixedLength.byteOffset);
   assertEquals(0, lengthTracking.byteOffset);
 })();
 
@@ -173,10 +173,10 @@ load("./resources/v8-typedarray-helpers.js", "caller relative");
 
   rab.resize(10);
 
-  assertThrows(() => { fixedLengthWithOffset.byteLength }, TypeError);
+  assertEquals(0, fixedLengthWithOffset.byteLength);
   assertEquals(2, lengthTrackingWithOffset.byteLength);
 
-  assertThrows(() => { fixedLengthWithOffset.byteOffset }, TypeError);
+  assertEquals(0, fixedLengthWithOffset.byteOffset);
   assertEquals(8, lengthTrackingWithOffset.byteOffset);
 
   rab.resize(16);
@@ -197,11 +197,11 @@ load("./resources/v8-typedarray-helpers.js", "caller relative");
 
   rab.resize(6);
 
-  assertThrows(() => { fixedLengthWithOffset.byteLength }, TypeError);
-  assertThrows(() => { lengthTrackingWithOffset.byteLength }, TypeError);
+  assertEquals(0, fixedLengthWithOffset.byteLength);
+  assertEquals(0, lengthTrackingWithOffset.byteLength);
 
-  assertThrows(() => { fixedLengthWithOffset.byteOffset }, TypeError);
-  assertThrows(() => { lengthTrackingWithOffset.byteOffset }, TypeError);
+  assertEquals(0, fixedLengthWithOffset.byteOffset);
+  assertEquals(0, lengthTrackingWithOffset.byteOffset);
 })();
 
 (function GetAndSet() {

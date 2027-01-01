@@ -247,7 +247,7 @@ JSC_DEFINE_HOST_FUNCTION(dataViewProtoGetterByteLength, (JSGlobalObject* globalO
     IdempotentArrayBufferByteLengthGetter<std::memory_order_seq_cst> getter;
     auto byteLengthValue = view->viewByteLength(getter);
     if (!byteLengthValue) [[unlikely]]
-        return throwVMTypeError(globalObject, scope, typedArrayBufferHasBeenDetachedErrorMessage);
+        return JSValue::encode(jsNumber(0));
 
     return JSValue::encode(jsNumber(byteLengthValue.value()));
 }
@@ -264,7 +264,7 @@ JSC_DEFINE_CUSTOM_GETTER(dataViewProtoGetterByteOffset, (JSGlobalObject* globalO
     IdempotentArrayBufferByteLengthGetter<std::memory_order_seq_cst> getter;
     auto byteLengthValue = view->viewByteLength(getter);
     if (!byteLengthValue) [[unlikely]]
-        return throwVMTypeError(globalObject, scope, typedArrayBufferHasBeenDetachedErrorMessage);
+        return JSValue::encode(jsNumber(0));
 
     return JSValue::encode(jsNumber(view->byteOffsetRaw()));
 }
