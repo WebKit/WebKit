@@ -366,10 +366,6 @@ private:
     // care about it. 
     RegisterMap<CachedRecovery*> m_registers;
 
-    mutable GPRReg m_numberTagRegister;
-
-    bool tryAcquireNumberTagRegister();
-
     // This stores, for each register, information about the recovery
     // for the value that should eventually go into that register. The
     // only registers that have a target recovery will be callee-save
@@ -400,12 +396,6 @@ private:
             }
         }
 
-        if (!nonTemp && m_numberTagRegister != InvalidGPRReg && check(Reg { m_numberTagRegister })) {
-            ASSERT(m_lockedRegisters.contains(m_numberTagRegister, IgnoreVectors));
-            m_lockedRegisters.remove(m_numberTagRegister);
-            nonTemp = Reg { m_numberTagRegister };
-            m_numberTagRegister = InvalidGPRReg;
-        }
         return nonTemp;
     }
 

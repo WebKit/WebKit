@@ -451,13 +451,13 @@ OrFloat U:F:32, U:F:32, D:F:32
 x86_64: OrFloat U:F:32, UD:F:32
     Tmp, Tmp
 
-x86_64: XorDouble U:F:64, U:F:64, D:F:64
+XorDouble U:F:64, U:F:64, D:F:64
     Tmp, Tmp, Tmp
 
 x86_64: XorDouble U:F:64, UD:F:64
     Tmp, Tmp
 
-x86_64: XorFloat U:F:32, U:F:32, D:F:32
+XorFloat U:F:32, U:F:32, D:F:32
     Tmp, Tmp, Tmp
 
 x86_64: XorFloat U:F:32, UD:F:32
@@ -535,6 +535,9 @@ x86_64: RotateLeft64 U:G:64, UD:G:64
     Tmp*, Tmp
     Imm, Tmp
 
+x86_64: SetBit64 U:G:32, UD:G:64
+    Imm, Tmp
+
 Or32 U:G:32, U:G:32, ZD:G:32
     Tmp, Tmp, Tmp
     arm64: BitImm, Tmp, Tmp
@@ -610,6 +613,12 @@ x86_64: Not64 UD:G:64
     Tmp
     Addr
     Index
+
+arm64: NotDouble U:F:64, D:F:64
+    Tmp, Tmp
+
+x86_64: NotDouble U:F:64, D:F:64, S:F:64
+    Tmp, Tmp, Tmp
 
 arm64: AbsDouble U:F:64, D:F:64
     Tmp, Tmp
@@ -1577,6 +1586,11 @@ Branch32 U:G:32, U:G:32, U:G:32 /branch
     x86_64: RelCond, Addr, Tmp
     x86_64: RelCond, Addr, Imm
     x86_64: RelCond, Index, Tmp
+
+# Branches on the signed comparison RelCond(left, (right >>> amount) | (1 << 63)), where RelCond is
+# LessThan or GreaterThanOrEqual and amount is in [1, 63].
+arm64: Branch64SignBitOrUnsignedRightShift U:G:32, U:G:64, U:G:64, U:G:32 /branch
+    RelCond, Tmp, Tmp, Imm
 
 BranchTest8 U:G:32, U:G:8, U:G:8 /branch
     x86_64: ResCond, Addr, BitImm

@@ -45,12 +45,20 @@ MacroAssemblerCodeRef<JITThunkPtrTag> osrExitGenerationThunkGenerator(VM& vm)
 {
     CCallHelpers jit(nullptr);
 
-    jit.preserveReturnAddressAfterCall(GPRInfo::numberTagRegister);
+#if CPU(ARM64) || CPU(RISCV64)
+    jit.storePtr(CCallHelpers::linkRegister, &vm.osrExitReturnPC);
+#elif CPU(X86_64)
+    jit.pushToSave(GPRInfo::regT0);
+    jit.loadPtr(CCallHelpers::Address(CCallHelpers::stackPointerRegister, CCallHelpers::pushToSaveByteOffset()), GPRInfo::regT0);
+    jit.storePtr(GPRInfo::regT0, &vm.osrExitReturnPC);
+    jit.popToRestore(GPRInfo::regT0);
+    jit.addPtr(CCallHelpers::TrustedImm32(sizeof(void*)), CCallHelpers::stackPointerRegister);
+#else
+    UNREACHABLE_FOR_PLATFORM();
+#endif
 
     // This needs to happen before we use the scratch buffer because this function also uses the scratch buffer.
     adjustFrameAndStackInOSRExitCompilerThunk<DFG::JITCode>(jit, vm, JITType::DFGJIT);
-
-    jit.storePtr(GPRInfo::numberTagRegister, &vm.osrExitReturnPC);
 
     size_t scratchSize = sizeof(EncodedJSValue) * (GPRInfo::numberOfRegisters + FPRInfo::numberOfRegisters);
     ScratchBuffer* scratchBuffer = vm.scratchBufferForSize(scratchSize);
@@ -158,7 +166,6 @@ MacroAssemblerCodeRef<JITThunkPtrTag> osrEntryThunkGenerator(VM& vm)
     jit.jitAssertCodeBlockOnCallFrameIsOptimizingJIT(GPRInfo::regT2);
 
     jit.restoreCalleeSavesFromEntryFrameCalleeSavesBuffer(vm.topEntryFrame);
-    jit.emitMaterializeTagCheckRegisters();
     jit.emitGetFromCallFrameHeaderPtr(CallFrameSlot::codeBlock, GPRInfo::jitDataRegister);
     jit.loadPtr(CCallHelpers::Address(GPRInfo::jitDataRegister, CodeBlock::offsetOfJITData()), GPRInfo::jitDataRegister);
 

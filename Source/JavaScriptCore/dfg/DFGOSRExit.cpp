@@ -405,19 +405,19 @@ void OSRExit::compileExit(CCallHelpers& jit, VM& vm, const OSRExit& exit, const 
         switch (recovery->type()) {
         case SpeculativeAdd:
             jit.sub32(recovery->src(), recovery->dest());
-            jit.or64(AssemblyHelpers::TrustedImm64(JSValue::NumberTag), recovery->dest());
+            jit.boxInt32(recovery->dest(), recovery->dest());
             break;
 
         case SpeculativeAddSelf:
             // If A + A = A (int32_t) overflows, A can be recovered by ((static_cast<int32_t>(A) >> 1) ^ 0x8000000).
             jit.rshift32(AssemblyHelpers::TrustedImm32(1), recovery->dest());
             jit.xor32(AssemblyHelpers::TrustedImm32(0x80000000), recovery->dest());
-            jit.or64(AssemblyHelpers::TrustedImm64(JSValue::NumberTag), recovery->dest());
+            jit.boxInt32(recovery->dest(), recovery->dest());
             break;
 
         case SpeculativeAddImmediate:
             jit.sub32(AssemblyHelpers::Imm32(recovery->immediate()), recovery->dest());
-            jit.or64(AssemblyHelpers::TrustedImm64(JSValue::NumberTag), recovery->dest());
+            jit.boxInt32(recovery->dest(), recovery->dest());
             break;
 
         case BooleanSpeculationCheck:
@@ -499,19 +499,18 @@ void OSRExit::compileExit(CCallHelpers& jit, VM& vm, const OSRExit& exit, const 
         }
 
         if (MethodOfGettingAValueProfile profile = exit.m_valueProfile) {
+            GPRReg usedRegister = exit.m_jsValueSource.isAddress() ? exit.m_jsValueSource.base() : exit.m_jsValueSource.gpr();
+            GPRReg scratch1 = AssemblyHelpers::selectScratchGPR(usedRegister);
             if (exit.m_jsValueSource.isAddress()) {
-                // We can't be sure that we have a spare register. So use the numberTagRegister,
-                // since we know how to restore it.
-                jit.load64(AssemblyHelpers::Address(exit.m_jsValueSource.asAddress()), GPRInfo::numberTagRegister);
-                // We also use the notCellMaskRegister as the scratch register, for the same reason.
-                // FIXME: find a less gross way of doing this, maybe through delaying these operations until we actually have some spare registers around?
-                profile.emitReportValue(jit, jit.codeBlock(), GPRInfo::numberTagRegister, GPRInfo::notCellMaskRegister, DoNotHaveTagRegisters);
-                jit.emitMaterializeTagCheckRegisters();
+                GPRReg scratch2 = AssemblyHelpers::selectScratchGPR(usedRegister, scratch1);
+                jit.pushPair(scratch1, scratch2);
+                jit.load64(AssemblyHelpers::Address(exit.m_jsValueSource.asAddress()), scratch1);
+                profile.emitReportValue(jit, jit.codeBlock(), scratch1, scratch2);
+                jit.popPair(scratch1, scratch2);
             } else {
-                profile.emitReportValue(jit, jit.codeBlock(), exit.m_jsValueSource.gpr(), GPRInfo::notCellMaskRegister, DoNotHaveTagRegisters);
-#if !CPU(ARM64)
-                jit.move(AssemblyHelpers::TrustedImm64(JSValue::NotCellMask), GPRInfo::notCellMaskRegister);
-#endif
+                jit.pushToSave(scratch1);
+                profile.emitReportValue(jit, jit.codeBlock(), exit.m_jsValueSource.gpr(), scratch1);
+                jit.popToRestore(scratch1);
             }
         }
     }
@@ -604,9 +603,6 @@ void OSRExit::compileExit(CCallHelpers& jit, VM& vm, const OSRExit& exit, const 
     size_t firstTmpToRestoreEarly = operands.size() - operands.numberOfTmps();
     if (!inlineStackContainsActiveCheckpoint)
         firstTmpToRestoreEarly = operands.size(); // Don't eagerly restore.
-
-    // The tag registers are needed to materialize recoveries below.
-    jit.emitMaterializeTagCheckRegisters();
 
     for (size_t index = 0; index < operands.size(); ++index) {
         const ValueRecovery& recovery = operands[index];
@@ -725,9 +721,6 @@ void OSRExit::compileExit(CCallHelpers& jit, VM& vm, const OSRExit& exit, const 
     // Restore the DFG callee saves and then save the ones the baseline JIT uses.
     jit.emitRestoreCalleeSavesFor(jit.codeBlock()->jitCode()->calleeSaveRegisters());
     jit.emitSaveCalleeSavesFor(jit.baselineCodeBlock()->jitCode()->calleeSaveRegisters());
-
-    // The tag registers are needed to materialize recoveries below.
-    jit.emitMaterializeTagCheckRegisters();
 
     if (exit.m_kind == WillThrowOutOfMemoryError) {
         jit.store32(CCallHelpers::TrustedImm32(exit.m_exitCallSiteIndex.bits()), CCallHelpers::highWordFor(CallFrameSlot::argumentCountIncludingThis));

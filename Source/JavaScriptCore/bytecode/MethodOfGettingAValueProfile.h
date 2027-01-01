@@ -37,7 +37,6 @@
 #include <JavaScriptCore/CodeOrigin.h>
 #include <JavaScriptCore/GPRInfo.h>
 #include <JavaScriptCore/Operands.h>
-#include <JavaScriptCore/TagRegistersMode.h>
 
 namespace JSC {
 
@@ -111,7 +110,7 @@ public:
 
     explicit operator bool() const { return m_kind != Kind::None; }
 
-    void emitReportValue(CCallHelpers&, CodeBlock* optimizedCodeBlock, GPRReg, GPRReg tempGPR, TagRegistersMode = HaveTagRegisters) const;
+    void emitReportValue(CCallHelpers&, CodeBlock* optimizedCodeBlock, GPRReg, GPRReg tempGPR) const;
     void emitReportGeneratorLocals(CCallHelpers&, VM&, const CodeOrigin& exitOrigin) const;
 
 private:

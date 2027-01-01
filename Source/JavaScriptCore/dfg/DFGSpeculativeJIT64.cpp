@@ -95,7 +95,7 @@ GPRReg SpeculativeJIT::fillJSValue(Edge edge)
 
         if (edge->hasConstant()) {
             JSValue jsValue = edge->asJSValue();
-            moveTrustedValue(jsValue, gpr, HaveTagRegisters);
+            moveTrustedValue(jsValue, gpr);
             info.fillJSValue(m_stream, gpr, DataFormatJS);
             m_gprs.retain(gpr, virtualRegister, SpillOrderConstant);
         } else {
@@ -272,7 +272,7 @@ void SpeculativeJIT::nonSpeculativeNonPeepholeCompareNullOrUndefined(Edge operan
     }
  
     if (!isKnownNotOther(operand.node())) {
-        and64(TrustedImm32(~JSValue::UndefinedTag), argGPR, resultGPR);
+        and64(TrustedImm64(~JSValue::UndefinedTag), argGPR, resultGPR);
         compare64(Equal, resultGPR, TrustedImm32(JSValue::ValueNull), resultGPR);
     }
 
@@ -333,7 +333,7 @@ void SpeculativeJIT::nonSpeculativePeepholeBranchNullOrUndefined(Edge operand, N
             condition = NotEqual;
             std::swap(taken, notTaken);
         }
-        and64(TrustedImm32(~JSValue::UndefinedTag), argGPR, resultGPR);
+        and64(TrustedImm64(~JSValue::UndefinedTag), argGPR, resultGPR);
         branch64(condition, resultGPR, TrustedImm64(JSValue::ValueNull), taken);
         jump(notTaken);
     }
@@ -471,18 +471,7 @@ void SpeculativeJIT::nonSpeculativePeepholeStrictEq(Node* node, Node* branchNode
 
         JumpList slowPathCases;
 
-        // This fragment implements (left is Double || right is Double), with a single branch instead of the 4 that would be naively required if we used branchIfInt32/branchIfNumber
-        // The trick is that if a JSValue is an Int32, then adding 1<<49 to it will make it overflow, leaving all high bits at 0
-        // If it is not a number at all, then 1<<49 will be its only high bit set
-        // Leaving only doubles above or equal 1<<50.
-        GPRTemporary scratch(this);
-        move(arg1GPR, resultGPR);
-        move(arg2GPR, scratch.gpr());
-        add64(TrustedImm64(JSValue::LowestOfHighBits), resultGPR);
-        add64(TrustedImm64(JSValue::LowestOfHighBits), scratch.gpr());
-        or64(scratch.gpr(), resultGPR, resultGPR);
-        constexpr uint64_t nextLowestOfHighBits = JSValue::LowestOfHighBits << 1;
-        slowPathCases.append(branch64(AboveOrEqual, resultGPR, TrustedImm64(nextLowestOfHighBits)));
+        slowPathCases.append(branchIfEitherDouble(arg1GPR, arg2GPR, resultGPR));
 
         branch64(Equal, arg1GPR, arg2GPR, invert ? notTaken : taken);
         
@@ -548,18 +537,7 @@ void SpeculativeJIT::genericJSValueNonPeepholeStrictEq(Node* node, bool invert)
 
     JumpList slowPathCases;
 
-    // This fragment implements (left is Double || right is Double), with a single branch instead of the 4 that would be naively required if we used branchIfInt32/branchIfNumber
-    // The trick is that if a JSValue is an Int32, then adding 1<<49 to it will make it overflow, leaving all high bits at 0
-    // If it is not a number at all, then 1<<49 will be its only high bit set
-    // Leaving only doubles above or equal 1<<50.
-    GPRTemporary scratch(this);
-    move(arg1GPR, resultGPR);
-    move(arg2GPR, scratch.gpr());
-    add64(TrustedImm64(JSValue::LowestOfHighBits), resultGPR);
-    add64(TrustedImm64(JSValue::LowestOfHighBits), scratch.gpr());
-    or64(scratch.gpr(), resultGPR, resultGPR);
-    constexpr uint64_t nextLowestOfHighBits = JSValue::LowestOfHighBits << 1;
-    slowPathCases.append(branch64(AboveOrEqual, resultGPR, TrustedImm64(nextLowestOfHighBits)));
+    slowPathCases.append(branchIfEitherDouble(arg1GPR, arg2GPR, resultGPR));
 
     compare64(Equal, arg1GPR, arg2GPR, resultGPR);
     Jump done = branchTest64(NonZero, resultGPR);
@@ -911,7 +889,6 @@ void SpeculativeJIT::emitCall(Node* node)
             if (!isDirect)
                 callee.use();
 
-            shuffleData.numberTagRegister = GPRInfo::numberTagRegister;
             shuffleData.numLocals = m_graph.frameRegisterCount();
             shuffleData.callee = ValueRecovery::inGPR(calleeGPR, DataFormatJS);
             shuffleData.args.resize(numAllocatedArgs);
@@ -1791,7 +1768,7 @@ void SpeculativeJIT::compileObjectToObjectOrOtherEquality(Edge leftChild, Edge r
     // We know that within this branch, rightChild must not be a cell. Check if that is enough to
     // prove that it is either null or undefined.
     if (needsTypeCheck(rightChild, SpecCellCheck | SpecOther)) {
-        and64(TrustedImm32(~JSValue::UndefinedTag), op2GPR, resultGPR);
+        and64(TrustedImm64(~JSValue::UndefinedTag), op2GPR, resultGPR);
         
         typeCheck(
             JSValueSource(op2GPR), rightChild, SpecCellCheck | SpecOther,
@@ -1866,7 +1843,7 @@ void SpeculativeJIT::compilePeepHoleObjectToObjectOrOtherEquality(Edge leftChild
         jump(notTaken, ForceJump);
         
         rightNotCell.link(this);
-        and64(TrustedImm32(~JSValue::UndefinedTag), op2GPR, resultGPR);
+        and64(TrustedImm64(~JSValue::UndefinedTag), op2GPR, resultGPR);
         
         typeCheck(
             JSValueSource(op2GPR), rightChild, SpecCellCheck | SpecOther, branch64(
@@ -1990,7 +1967,7 @@ void SpeculativeJIT::compileToBooleanObjectOrOther(Edge nodeUse, bool invert)
     notCell.link(this);
 
     if (needsTypeCheck(nodeUse, SpecCellCheck | SpecOther)) {
-        and64(TrustedImm32(~JSValue::UndefinedTag), valueGPR, resultGPR);
+        and64(TrustedImm64(~JSValue::UndefinedTag), valueGPR, resultGPR);
         typeCheck(
             JSValueSource(valueGPR), nodeUse, SpecCellCheck | SpecOther, branch64(
                 NotEqual,
@@ -2149,7 +2126,7 @@ void SpeculativeJIT::emitObjectOrOtherBranch(Edge nodeUse, BasicBlock* taken, Ba
     notCell.link(this);
     
     if (needsTypeCheck(nodeUse, SpecCellCheck | SpecOther)) {
-        and64(TrustedImm32(~JSValue::UndefinedTag), valueGPR, scratchGPR);
+        and64(TrustedImm64(~JSValue::UndefinedTag), valueGPR, scratchGPR);
         typeCheck(
             JSValueSource(valueGPR), nodeUse, SpecCellCheck | SpecOther, branch64(
                 NotEqual, scratchGPR, TrustedImm64(JSValue::ValueNull)));
@@ -2242,15 +2219,17 @@ void SpeculativeJIT::emitUntypedBranch(Edge nodeUse, BasicBlock* taken, BasicBlo
     }
 
     if (needsTypeCheck(nodeUse, ~SpecInt32Only)) {
-        branch64(Above, valueGPR, GPRInfo::numberTagRegister, taken);
-        branch64(Equal, valueGPR, GPRInfo::numberTagRegister, notTaken);
+        Jump notInt32 = branchIfNotInt32(valueGPR);
+        branchTest32(NonZero, valueGPR, taken);
+        jump(notTaken, ForceJump);
+        notInt32.link(this);
     }
 
     if (needsTypeCheck(nodeUse, ~SpecFullDouble)) {
         bool isDefinitelyDouble = !needsTypeCheck(nodeUse, SpecCell | SpecBoolean | SpecInt32Only | SpecFullDouble);
         Jump skipDoubleCase;
         if (!isDefinitelyDouble)
-            skipDoubleCase = branchIfNotNumber(valueGPR);
+            skipDoubleCase = branchIfNotDouble(valueGPR);
 
         unboxDouble(valueGPR, temp1GPR, valueFPR);
         branchDoubleZeroOrNaN(valueFPR, tempFPR, notTaken);
@@ -5343,7 +5322,7 @@ void SpeculativeJIT::compile(Node* node)
         GPRReg valueGPR = value.gpr();
         GPRReg resultGPR = result.gpr();
 
-        and64(TrustedImm32(~JSValue::UndefinedTag), valueGPR, resultGPR);
+        and64(TrustedImm64(~JSValue::UndefinedTag), valueGPR, resultGPR);
         compare64(Equal, resultGPR, TrustedImm32(JSValue::ValueNull), resultGPR);
 
         unblessedBooleanResult(resultGPR, node);
@@ -8844,26 +8823,23 @@ void SpeculativeJIT::unboxNumberAsDouble(Node* node, FPRReg boxedFPR, FPRReg res
     if (!m_compileOkay)
         return;
 
-    move64ToDouble(GPRInfo::numberTagRegister, resultFPR);
-    add64(boxedFPR, resultFPR, resultFPR);
+    notDouble(boxedFPR, resultFPR);
 
     Jump fuzzJump = emitOSRExitFuzzCheck();
-    Jump notDouble = branchIfNaN(resultFPR);
+    Jump nanCase = branchDoubleUnordered(resultFPR, resultFPR);
     OSRExitJumpPlaceholder notNumber = speculationCheck(BadType, JSValueSource { }, node);
     Label done = label();
     addSlowPathGeneratorLambda([=, this] {
-        notDouble.link(this);
+        nanCase.link(this);
         moveDoubleTo64(boxedFPR, scratchGPR);
-        Jump notInt32 = branchIfNotInt32(scratchGPR);
-        convertInt32ToDouble(scratchGPR, resultFPR);
-        jump().linkTo(done, this);
-
-        notInt32.link(this);
-        JumpList notNumberJumps(branchIfNotNumber(scratchGPR));
+        Jump isRealNaN = branchIfDouble(scratchGPR);
+        JumpList notNumberJumps(branchIfNotInt32KnownNotDouble(scratchGPR));
         if (fuzzJump.isSet())
             notNumberJumps.append(fuzzJump);
         notNumber.fill(this, notNumberJumps);
+        convertInt32ToDouble(scratchGPR, resultFPR);
         jump().linkTo(done, this);
+        isRealNaN.linkTo(done, this);
     });
 }
 
@@ -8874,8 +8850,7 @@ void SpeculativeJIT::boxDoubleAsDouble(Edge valueEdge, FPRReg inputFPR, FPRReg r
         purifyNaN(inputFPR, resultFPR);
         inputFPR = resultFPR;
     }
-    move64ToDouble(GPRInfo::numberTagRegister, fpTempRegister);
-    sub64(inputFPR, fpTempRegister, resultFPR);
+    notDouble(inputFPR, resultFPR);
 }
 
 void SpeculativeJIT::compileMapStorage(Node* node)
@@ -9738,9 +9713,13 @@ void SpeculativeJIT::compileMultiPutByVal(Node* node)
     GPRReg boxedValueGPR = InvalidGPRReg;
     std::optional<GPRTemporary> boxedValueScratch;
     if (needsBoxedValue) {
-        boxedValueScratch.emplace(this);
-        boxedValueGPR = boxedValueScratch->gpr();
-        boxInt32(valueGPR, boxedValueGPR);
+        if (value.format() == DataFormatJSInt32)
+            boxedValueGPR = valueGPR;
+        else {
+            boxedValueScratch.emplace(this);
+            boxedValueGPR = boxedValueScratch->gpr();
+            boxInt32(valueGPR, boxedValueGPR);
+        }
     }
 
     bool needsDoubleValue = arrayModes & (asArrayModesIgnoringTypedArrays(ArrayWithDouble) | Float32ArrayMode | Float64ArrayMode);

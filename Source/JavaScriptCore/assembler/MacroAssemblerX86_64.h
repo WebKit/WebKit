@@ -32,6 +32,7 @@
 #include <JavaScriptCore/AbstractMacroAssembler.h>
 #include <JavaScriptCore/X86Assembler.h>
 #include <array>
+#include <wtf/MathExtras.h>
 #include <wtf/TZoneMalloc.h>
 
 #define REPATCH_OFFSET_CALL_R11 3
@@ -2459,6 +2460,57 @@ public:
                 m_assembler.ucomisd_rr(right, left);
         }
         return jumpAfterFloatingPointCompare(cond, left, right);
+    }
+
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        if (supportsAVX())
+            m_assembler.vucomisd_rr(right, left);
+        else
+            m_assembler.ucomisd_rr(right, left);
+        return Jump(m_assembler.jp());
+    }
+
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        if (src != dest) {
+            if (supportsAVX()) {
+                m_assembler.vpcmpeqd_rrr(dest, dest, dest);
+                m_assembler.vpxor_rrr(src, dest, dest);
+            } else {
+                m_assembler.pcmpeqd_rr(dest, dest);
+                m_assembler.pxor_rr(src, dest);
+            }
+            return;
+        }
+        ASSERT(dest != fpTempRegister);
+        if (supportsAVX()) {
+            m_assembler.vpcmpeqd_rrr(fpTempRegister, fpTempRegister, fpTempRegister);
+            m_assembler.vpxor_rrr(src, fpTempRegister, dest);
+        } else {
+            m_assembler.pcmpeqd_rr(fpTempRegister, fpTempRegister);
+            m_assembler.pxor_rr(fpTempRegister, dest);
+        }
+    }
+
+    void notDouble(FPRegisterID src, FPRegisterID dest, FPRegisterID scratch)
+    {
+        ASSERT(scratch != src && scratch != dest);
+        if (supportsAVX()) {
+            m_assembler.vpcmpeqd_rrr(scratch, scratch, scratch);
+            m_assembler.vpxor_rrr(src, scratch, dest);
+        } else if (src == dest) {
+            m_assembler.pcmpeqd_rr(scratch, scratch);
+            m_assembler.pxor_rr(scratch, dest);
+        } else {
+            m_assembler.pcmpeqd_rr(dest, dest);
+            m_assembler.pxor_rr(src, dest);
+        }
+    }
+
+    void notDouble(FPRegisterID srcDest)
+    {
+        notDouble(srcDest, srcDest);
     }
 
     Jump branchFloat(DoubleCondition cond, FPRegisterID left, FPRegisterID right)
@@ -6042,6 +6094,17 @@ public:
         m_assembler.notq_r(srcDest);
     }
 
+    void not64(RegisterID src, RegisterID dest)
+    {
+        move(src, dest);
+        m_assembler.notq_r(dest);
+    }
+
+    void setBit64(TrustedImm32 bit, RegisterID dest)
+    {
+        m_assembler.btsq_ir(bit.m_value, dest);
+    }
+
     void not64(Address dest)
     {
         m_assembler.notq_m(dest.offset, dest.base);
@@ -6842,6 +6905,15 @@ public:
 
     Jump branchTest64(ResultCondition cond, RegisterID reg, TrustedImm64 mask)
     {
+        uint64_t maskBits = static_cast<uint64_t>(mask.m_value);
+        if (maskBits && (cond == Zero || cond == NonZero)) {
+            unsigned shift = WTF::ctz(maskBits);
+            if (shift && (~0ULL << shift) == maskBits) {
+                move(reg, scratchRegister());
+                m_assembler.shrq_i8r(shift, scratchRegister());
+                return Jump(m_assembler.jCC(x86Condition(cond)));
+            }
+        }
         move(mask, scratchRegister());
         return branchTest64(cond, reg, scratchRegister());
     }
@@ -6880,7 +6952,7 @@ public:
     {
         if (mask.m_value == -1)
             m_assembler.testq_rr(reg, reg);
-        else if ((mask.m_value & ~0x7f) == 0)
+        else if (!(mask.m_value & ~0x7f))
             m_assembler.testb_i8r(mask.m_value, reg);
         else
             m_assembler.testq_i32r(mask.m_value, reg);
@@ -6891,6 +6963,22 @@ public:
     {
         m_assembler.testq_rr(reg, mask);
         set32(x86Condition(cond), dest);
+    }
+
+    void test64(ResultCondition cond, RegisterID reg, TrustedImm64 mask, RegisterID dest)
+    {
+        uint64_t maskBits = static_cast<uint64_t>(mask.m_value);
+        if (maskBits && (cond == Zero || cond == NonZero)) {
+            unsigned shift = WTF::ctz(maskBits);
+            if (shift && (~0ULL << shift) == maskBits) {
+                move(reg, scratchRegister());
+                m_assembler.shrq_i8r(shift, scratchRegister());
+                set32(x86Condition(cond), dest);
+                return;
+            }
+        }
+        move(mask, scratchRegister());
+        test64(cond, reg, scratchRegister(), dest);
     }
 
     Jump branchTest64(ResultCondition cond, AbsoluteAddress address, TrustedImm32 mask = TrustedImm32(-1))

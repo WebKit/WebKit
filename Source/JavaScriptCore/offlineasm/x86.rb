@@ -39,8 +39,8 @@ require "config"
 # rbx =>                 csr0 (callee-save, wasmInstance)
 # r12 =>                 csr1 (callee-save, metadataTable)
 # r13 =>                 csr2 (callee-save, PB)
-# r14 =>                 csr3 (callee-save, tagTypeNumber)
-# r15 =>                 csr4 (callee-save, tagMask)
+# r14 =>                 csr3 (callee-save)
+# r15 =>                 csr4 (callee-save)
 # rsp => sp
 # rbp => cfr
 # r11 =>                       (scratch)
@@ -1039,7 +1039,29 @@ class Instruction
         when "noti"
             $asm.puts "not#{x86Suffix(:int)} #{x86Operands(:int)}"
         when "notq"
-            $asm.puts "not#{x86Suffix(:quad)} #{x86Operands(:quad)}"
+            if operands.size == 1
+                $asm.puts "not#{x86Suffix(:quad)} #{x86Operands(:quad)}"
+            else
+                if operands[0].x86Operand(:quad) != operands[1].x86Operand(:quad)
+                    $asm.puts "mov#{x86Suffix(:quad)} #{orderOperands(operands[0].x86Operand(:quad), operands[1].x86Operand(:quad))}"
+                end
+                $asm.puts "not#{x86Suffix(:quad)} #{operands[1].x86Operand(:quad)}"
+            end
+        when "btsq"
+            $asm.puts "bts#{x86Suffix(:quad)} #{orderOperands(operands[0].x86Operand(:quad), operands[1].x86Operand(:quad))}"
+        when "x86_urshiftq_btqz", "x86_urshiftq_btqnz"
+            $asm.puts "movq #{orderOperands(operands[0].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "shrq #{orderOperands(operands[1].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "#{opcode == 'x86_urshiftq_btqnz' ? 'jnz' : 'jz'} #{operands[2].asmLabel}"
+        when "x86_rotlq_btiz", "x86_rotlq_btinz"
+            $asm.puts "movq #{orderOperands(operands[0].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "rolq #{orderOperands(operands[1].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "testl #{orderOperands(operands[2].x86Operand(:int), X64_SCRATCH_REGISTER.x86Operand(:int))}"
+            $asm.puts "#{opcode == 'x86_rotlq_btinz' ? 'jnz' : 'jz'} #{operands[3].asmLabel}"
+        when "x86_urshiftq_tqnz"
+            $asm.puts "movq #{orderOperands(operands[0].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            $asm.puts "shrq #{orderOperands(operands[1].x86Operand(:quad), X64_SCRATCH_REGISTER.x86Operand(:quad))}"
+            handleX86Set("setnz", operands[2])
         when "ori"
             handleX86Op("or#{x86Suffix(:int)}", :int)
         when "orp"

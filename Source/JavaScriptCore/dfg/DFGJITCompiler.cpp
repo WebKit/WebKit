@@ -102,7 +102,8 @@ void JITCompiler::linkOSRExits()
 
         if (m_graph.m_plan.isUnlinked()) {
             jitAssertHasValidCallFrame();
-            move(TrustedImm32(i), GPRInfo::numberTagRegister);
+            pushToSave(GPRInfo::regT0);
+            move(TrustedImm32(i), GPRInfo::regT0);
             if (info.m_replacementDestination.isSet())
                 dispatchCasesWithoutLinkedFailures.append(jump());
             else
@@ -117,26 +118,36 @@ void JITCompiler::linkOSRExits()
         nearCallThunk(osrExitThunk);
     }
 
-    if (m_graph.m_plan.isUnlinked()) {
+    if (m_graph.m_plan.isUnlinked() && (!dispatchCases.empty() || !dispatchCasesWithoutLinkedFailures.empty())) {
         // When jumping to OSR exit handler via exception, we do not have proper callFrameRegister and jitDataRegister.
         // We should reload appropriate callFrameRegister from VM::callFrameForCatch to materialize constants buffer register.
         // FIXME: The following code can be a DFG Thunk.
         if (!dispatchCasesWithoutLinkedFailures.empty()) {
             dispatchCasesWithoutLinkedFailures.link(this);
-            loadPtr(vm().addressOfCallFrameForCatch(), GPRInfo::notCellMaskRegister);
-            MacroAssembler::Jump didNotHaveException = branchTestPtr(MacroAssembler::Zero, GPRInfo::notCellMaskRegister);
-            move(GPRInfo::notCellMaskRegister, GPRInfo::jitDataRegister);
-            emitGetFromCallFrameHeaderPtr(CallFrameSlot::codeBlock, GPRInfo::jitDataRegister, GPRInfo::jitDataRegister);
+            store32(GPRInfo::regT0, &vm().osrExitIndex);
+            loadPtr(vm().addressOfCallFrameForCatch(), GPRInfo::regT0);
+            MacroAssembler::Jump didNotHaveException = branchTestPtr(MacroAssembler::Zero, GPRInfo::regT0);
+            emitGetFromCallFrameHeaderPtr(CallFrameSlot::codeBlock, GPRInfo::jitDataRegister, GPRInfo::regT0);
             loadPtr(Address(GPRInfo::jitDataRegister, CodeBlock::offsetOfJITData()), GPRInfo::jitDataRegister);
             didNotHaveException.link(this);
+            load32(&vm().osrExitIndex, GPRInfo::regT0);
+            Jump dispatch = jump();
+
+            dispatchCases.link(this);
+            store32(GPRInfo::regT0, &vm().osrExitIndex);
+
+            dispatch.link(this);
+        } else {
+            dispatchCases.link(this);
+            store32(GPRInfo::regT0, &vm().osrExitIndex);
         }
-        dispatchCases.link(this);
         loadPtr(Address(GPRInfo::jitDataRegister, JITData::offsetOfExitJumpTable()), GPRInfo::jitDataRegister);
         static_assert(sizeof(JITData::ExitJumpTable::value_type) == 8);
-        lshiftPtr(GPRInfo::numberTagRegister, TrustedImm32(3), GPRInfo::notCellMaskRegister);
-        addPtr(GPRInfo::notCellMaskRegister, GPRInfo::jitDataRegister);
-        store32(GPRInfo::numberTagRegister, &vm().osrExitIndex);
-        farJump(Address(GPRInfo::jitDataRegister, JITData::ExitJumpTable::Storage::offsetOfData()), OSRExitPtrTag);
+        lshiftPtr(GPRInfo::regT0, TrustedImm32(3), GPRInfo::regT0);
+        addPtr(GPRInfo::regT0, GPRInfo::jitDataRegister);
+        loadPtr(Address(GPRInfo::jitDataRegister, JITData::ExitJumpTable::Storage::offsetOfData()), GPRInfo::jitDataRegister);
+        popToRestore(GPRInfo::regT0);
+        farJump(GPRInfo::jitDataRegister, OSRExitPtrTag);
     }
 }
 
@@ -157,9 +168,7 @@ void JITCompiler::compileEntry()
 void JITCompiler::compileSetupRegistersForEntry()
 {
     emitSaveCalleeSaves();
-    // Use numberTagRegister as a scratch since it is recovered after this.
-    jitAssertCodeBlockOnCallFrameWithType(GPRInfo::numberTagRegister, JITType::DFGJIT);
-    emitMaterializeTagCheckRegisters();
+    jitAssertCodeBlockOnCallFrameWithType(GPRInfo::jitDataRegister, JITType::DFGJIT);
     emitGetFromCallFrameHeaderPtr(CallFrameSlot::codeBlock, GPRInfo::jitDataRegister);
     loadPtr(Address(GPRInfo::jitDataRegister, CodeBlock::offsetOfJITData()), GPRInfo::jitDataRegister);
 }

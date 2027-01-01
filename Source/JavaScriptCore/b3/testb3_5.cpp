@@ -347,6 +347,312 @@ void testCheckLessThan()
     CHECK_EQ(invoke<int>(*code, -1), 42);
 }
 
+static Vector<int64_t> signBitOrUnsignedRightShiftOperands()
+{
+    static constexpr std::array<uint64_t, 12> edgeCases {
+        0x8000000000000001ULL, 0x80000000ffffffffULL, 0x8000000100000000ULL, 0x8001000000000000ULL,
+        0x8001000200000000ULL, 0x8001ffffffffffffULL, 0x8002000000000000ULL, 0x7ffe000000000000ULL,
+        0xfffe000000000000ULL, 0x0001000000000000ULL, 0x0001ffffffffffffULL, 0xfffffffffffffffeULL,
+    };
+    Vector<int64_t> result;
+    for (auto& operand : int64Operands())
+        result.append(operand.value);
+    for (uint64_t bits : edgeCases)
+        result.append(static_cast<int64_t>(bits));
+    return result;
+}
+
+static int64_t signBitOrUnsignedRightShift(int64_t value, int32_t amount)
+{
+    return static_cast<int64_t>((static_cast<uint64_t>(value) >> amount) | (1ULL << 63));
+}
+
+static bool evaluateSignBitOrUnsignedRightShiftCompare(B3::Opcode opcode, int64_t left, int64_t biased)
+{
+    switch (opcode) {
+    case LessThan:
+        return left < biased;
+    case GreaterEqual:
+        return left >= biased;
+    case GreaterThan:
+        return biased > left;
+    case LessEqual:
+        return biased <= left;
+    default:
+        RELEASE_ASSERT_NOT_REACHED();
+        return false;
+    }
+}
+
+static Value* appendSignBitOrUnsignedRightShiftCompare(Procedure& proc, BasicBlock* block, B3::Opcode opcode, Value* left, Value* right, int32_t amount)
+{
+    Value* biased = block->appendNew<Value>(proc, BitOr, Origin(),
+        block->appendNew<Value>(proc, ZShr, Origin(), right, block->appendNew<Const32Value>(proc, Origin(), amount)),
+        block->appendNew<Const64Value>(proc, Origin(), std::numeric_limits<int64_t>::min()));
+    if (opcode == GreaterThan || opcode == LessEqual)
+        return block->appendNew<Value>(proc, opcode, Origin(), biased, left);
+    return block->appendNew<Value>(proc, opcode, Origin(), left, biased);
+}
+
+void testBranch64SignBitOrUnsignedRightShift(int32_t amount)
+{
+    auto operands = signBitOrUnsignedRightShiftOperands();
+    for (B3::Opcode opcode : { LessThan, GreaterEqual, GreaterThan, LessEqual }) {
+        for (bool sameOperand : { true, false }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            BasicBlock* thenCase = proc.addBlock();
+            BasicBlock* elseCase = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+            Value* left = arguments[0];
+            Value* right = sameOperand ? arguments[0] : arguments[1];
+
+            root->setSuccessors(FrequentedBlock(thenCase), FrequentedBlock(elseCase));
+            root->appendNew<Value>(proc, Branch, Origin(), appendSignBitOrUnsignedRightShiftCompare(proc, root, opcode, left, right, amount));
+            thenCase->appendNew<Value>(proc, Return, Origin(), thenCase->appendNew<Const32Value>(proc, Origin(), 1));
+            elseCase->appendNew<Value>(proc, Return, Origin(), elseCase->appendNew<Const32Value>(proc, Origin(), 0));
+
+            auto code = compileProc(proc);
+            if (isARM64() && proc.optLevel() >= 1)
+                checkUsesInstruction(*code, "b.v");
+
+            for (int64_t leftValue : operands) {
+                for (int64_t rightValue : operands) {
+                    int64_t actualRight = sameOperand ? leftValue : rightValue;
+                    bool expected = evaluateSignBitOrUnsignedRightShiftCompare(opcode, leftValue, signBitOrUnsignedRightShift(actualRight, amount));
+                    CHECK_EQ(invoke<int>(*code, leftValue, rightValue), expected ? 1 : 0);
+                }
+            }
+        }
+    }
+}
+
+void testCheck64SignBitOrUnsignedRightShift(int32_t amount)
+{
+    auto operands = signBitOrUnsignedRightShiftOperands();
+    for (B3::Opcode opcode : { LessThan, GreaterEqual }) {
+        Procedure proc;
+        if (proc.optLevel() < 1)
+            return;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+        CheckValue* check = root->appendNew<CheckValue>(proc, Check, Origin(),
+            appendSignBitOrUnsignedRightShiftCompare(proc, root, opcode, arguments[0], arguments[1], amount));
+        check->setGenerator(
+            [&](CCallHelpers& jit, const StackmapGenerationParams& params) {
+                AllowMacroScratchRegisterUsage allowScratch(jit);
+                CHECK(!params.size());
+                jit.move(CCallHelpers::TrustedImm32(42), GPRInfo::returnValueGPR);
+                jit.emitFunctionEpilogue();
+                jit.ret();
+            });
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Const32Value>(proc, Origin(), 0));
+
+        auto code = compileProc(proc);
+        if (isARM64())
+            checkUsesInstruction(*code, "b.v");
+
+        for (int64_t leftValue : operands) {
+            for (int64_t rightValue : operands) {
+                bool expected = evaluateSignBitOrUnsignedRightShiftCompare(opcode, leftValue, signBitOrUnsignedRightShift(rightValue, amount));
+                CHECK_EQ(invoke<int>(*code, leftValue, rightValue), expected ? 42 : 0);
+            }
+        }
+    }
+}
+
+void testBranch64SignBitOrUnsignedRightShiftSharedOperand()
+{
+    constexpr int32_t amount = 15;
+    auto operands = signBitOrUnsignedRightShiftOperands();
+    Procedure proc;
+    BasicBlock* root = proc.addBlock();
+    BasicBlock* thenCase = proc.addBlock();
+    BasicBlock* elseCase = proc.addBlock();
+    auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+    Value* compare = appendSignBitOrUnsignedRightShiftCompare(proc, root, LessThan, arguments[0], arguments[1], amount);
+    Value* biased = compare->child(1);
+
+    root->setSuccessors(FrequentedBlock(thenCase), FrequentedBlock(elseCase));
+    root->appendNew<Value>(proc, Branch, Origin(), compare);
+    thenCase->appendNew<Value>(proc, Return, Origin(), biased);
+    elseCase->appendNew<Value>(proc, Return, Origin(),
+        elseCase->appendNew<Value>(proc, Add, Origin(), biased, elseCase->appendNew<Const64Value>(proc, Origin(), 1)));
+
+    auto code = compileProc(proc);
+    for (int64_t leftValue : operands) {
+        for (int64_t rightValue : operands) {
+            int64_t biasedValue = signBitOrUnsignedRightShift(rightValue, amount);
+            int64_t expected = leftValue < biasedValue ? biasedValue : static_cast<int64_t>(static_cast<uint64_t>(biasedValue) + 1);
+            CHECK_EQ(invoke<int64_t>(*code, leftValue, rightValue), expected);
+        }
+    }
+}
+
+void testCompare64SignBitOrUnsignedRightShiftValueForm()
+{
+    auto operands = signBitOrUnsignedRightShiftOperands();
+    for (int32_t amount : { 15, 49 }) {
+        for (B3::Opcode opcode : { LessThan, GreaterEqual, GreaterThan, LessEqual }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t, int64_t>(proc, root);
+            root->appendNew<Value>(proc, Return, Origin(),
+                appendSignBitOrUnsignedRightShiftCompare(proc, root, opcode, arguments[0], arguments[1], amount));
+            auto code = compileProc(proc);
+            for (int64_t leftValue : operands) {
+                for (int64_t rightValue : operands) {
+                    bool expected = evaluateSignBitOrUnsignedRightShiftCompare(opcode, leftValue, signBitOrUnsignedRightShift(rightValue, amount));
+                    CHECK_EQ(invoke<int>(*code, leftValue, rightValue), expected ? 1 : 0);
+                }
+            }
+        }
+    }
+}
+
+void testBitOrSetBit64()
+{
+    for (unsigned bit : { 30u, 31u, 32u, 48u, 62u, 63u }) {
+        int64_t mask = static_cast<int64_t>(1ULL << bit);
+        for (bool maskOnRight : { true, false }) {
+            Procedure proc;
+            BasicBlock* root = proc.addBlock();
+            auto arguments = cCallArgumentValues<int64_t>(proc, root);
+            Value* maskValue = root->appendNew<Const64Value>(proc, Origin(), mask);
+            Value* left = maskOnRight ? arguments[0] : maskValue;
+            Value* right = maskOnRight ? maskValue : arguments[0];
+            root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, BitOr, Origin(), left, right));
+
+            auto code = compileProc(proc);
+            if (isX86_64()) {
+                if (bit == 30)
+                    checkDoesNotUseInstruction(*code, "bts");
+                else
+                    checkUsesInstruction(*code, "bts");
+            }
+
+            for (auto& operand : int64Operands())
+                CHECK_EQ(invoke<int64_t>(*code, operand.value), operand.value | mask);
+        }
+    }
+}
+
+void testBitXorDoubleNot()
+{
+    static constexpr double allOnes = std::bit_cast<double>(~0ULL);
+    static constexpr std::array<uint64_t, 12> bitPatterns {
+        0x0000000000000000ULL,
+        0x8000000000000000ULL,
+        0x3ff0000000000000ULL,
+        0xbff0000000000000ULL,
+        0x4045400000000000ULL,
+        0x7ff0000000000000ULL,
+        0xfff0000000000000ULL,
+        PNaNAsBits,
+        ImpureNaNAsBits,
+        0x7ffe000000000000ULL,
+        0xffff000000000001ULL,
+        0xffffffffffffffffULL,
+    };
+
+    for (bool maskOnRight : { true, false }) {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        Value* mask = root->appendNew<ConstDoubleValue>(proc, Origin(), allOnes);
+        Value* left = maskOnRight ? arguments[0] : mask;
+        Value* right = maskOnRight ? mask : arguments[0];
+        root->appendNew<Value>(proc, Return, Origin(), root->appendNew<Value>(proc, BitXor, Origin(), left, right));
+
+        auto code = compileProc(proc);
+        if (isARM64())
+            checkUsesInstruction(*code, "mvn");
+        else if (isX86_64())
+            checkUsesInstruction(*code, "pxor");
+
+        for (uint64_t bits : bitPatterns) {
+            double result = invoke<double>(*code, std::bit_cast<double>(bits));
+            CHECK_EQ(std::bit_cast<uint64_t>(result), ~bits);
+        }
+    }
+
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        Value* first = root->appendNew<Value>(proc, BitXor, Origin(), arguments[0], root->appendNew<ConstDoubleValue>(proc, Origin(), allOnes));
+        Value* second = root->appendNew<Value>(proc, BitXor, Origin(), first, root->appendNew<ConstDoubleValue>(proc, Origin(), allOnes));
+        root->appendNew<Value>(proc, Return, Origin(), second);
+
+        auto code = compileProc(proc);
+        if (proc.optLevel() >= 1) {
+            if (isARM64())
+                checkDoesNotUseInstruction(*code, "mvn");
+            else if (isX86_64())
+                checkDoesNotUseInstruction(*code, "pxor");
+        }
+
+        for (uint64_t bits : bitPatterns) {
+            double result = invoke<double>(*code, std::bit_cast<double>(bits));
+            CHECK_EQ(std::bit_cast<uint64_t>(result), bits);
+        }
+    }
+
+    for (uint64_t bits : std::array<uint64_t, 4> { 0x0000000000000000ULL, 0x8000000000000000ULL, 0x4045400000000000ULL, PNaNAsBits }) {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        Value* inverted = root->appendNew<Value>(proc, BitXor, Origin(),
+            root->appendNew<ConstDoubleValue>(proc, Origin(), std::bit_cast<double>(bits)),
+            root->appendNew<ConstDoubleValue>(proc, Origin(), allOnes));
+        root->appendNew<Value>(proc, Return, Origin(), inverted);
+
+        auto code = compileProc(proc);
+        if (proc.optLevel() >= 1) {
+            if (isARM64())
+                checkDoesNotUseInstruction(*code, "mvn");
+            else if (isX86_64())
+                checkDoesNotUseInstruction(*code, "pxor");
+        }
+
+        CHECK_EQ(std::bit_cast<uint64_t>(invoke<double>(*code)), ~bits);
+    }
+
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->appendNew<Value>(proc, Return, Origin(),
+            root->appendNew<Value>(proc, BitXor, Origin(), arguments[0], root->appendNew<ConstDoubleValue>(proc, Origin(), -0.0)));
+
+        auto code = compileProc(proc);
+        for (uint64_t bits : bitPatterns) {
+            double result = invoke<double>(*code, std::bit_cast<double>(bits));
+            CHECK_EQ(std::bit_cast<uint64_t>(result), bits ^ (1ULL << 63));
+        }
+    }
+
+    {
+        Procedure proc;
+        BasicBlock* root = proc.addBlock();
+        auto arguments = cCallArgumentValues<double>(proc, root);
+        root->appendNew<Value>(proc, Return, Origin(),
+            root->appendNew<Value>(proc, BitXor, Origin(), arguments[0], root->appendNew<ConstDoubleValue>(proc, Origin(), 0.0)));
+
+        auto code = compileProc(proc);
+        if (proc.optLevel() >= 1) {
+            if (isARM64())
+                checkDoesNotUseInstruction(*code, "eor");
+            else if (isX86_64())
+                checkDoesNotUseInstruction(*code, "xor");
+        }
+
+        for (uint64_t bits : bitPatterns) {
+            double result = invoke<double>(*code, std::bit_cast<double>(bits));
+            CHECK_EQ(std::bit_cast<uint64_t>(result), bits);
+        }
+    }
+}
+
 void testCheckMegaCombo()
 {
     Procedure proc;

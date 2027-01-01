@@ -258,7 +258,6 @@ public:
     NODELETE JS_EXPORT_PRIVATE static RegisterSet reservedHardwareRegisters();
     NODELETE JS_EXPORT_PRIVATE static RegisterSet macroClobberedGPRs();
     NODELETE JS_EXPORT_PRIVATE static RegisterSet macroClobberedFPRs();
-    NODELETE JS_EXPORT_PRIVATE static RegisterSet runtimeTagRegisters();
     NODELETE JS_EXPORT_PRIVATE static RegisterSet specialRegisters();
     NODELETE JS_EXPORT_PRIVATE static RegisterSet calleeSaveRegisters();
     NODELETE JS_EXPORT_PRIVATE static RegisterSet vmCalleeSaveRegisters();

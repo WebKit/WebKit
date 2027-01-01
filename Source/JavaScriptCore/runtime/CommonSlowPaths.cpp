@@ -1305,8 +1305,8 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_next)
     Register& indexRegister = GET(bytecode.m_index);
     Register& nameRegister = GET(bytecode.m_propertyName);
 
-    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(modeRegister.jsValue().asUInt32());
-    uint32_t index = indexRegister.jsValue().asUInt32();
+    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(modeRegister.jsValue().asUInt32AsAnyInt());
+    uint32_t index = indexRegister.jsValue().asUInt32AsAnyInt();
 
     JSPropertyNameEnumerator* enumerator = uncheckedDowncast<JSPropertyNameEnumerator>(GET(bytecode.m_enumerator).jsValue());
     JSValue baseValue = GET(bytecode.m_base).jsValue();
@@ -1332,10 +1332,10 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_get_by_val)
     JSValue baseValue = GET_C(bytecode.m_base).jsValue();
     JSValue propertyName = GET(bytecode.m_propertyName).jsValue();
     auto& metadata = bytecode.metadata(codeBlock);
-    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32());
+    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32AsAnyInt());
     metadata.m_enumeratorMetadata |= static_cast<uint8_t>(mode);
     JSPropertyNameEnumerator* enumerator = uncheckedDowncast<JSPropertyNameEnumerator>(GET(bytecode.m_enumerator).jsValue());
-    unsigned index = GET(bytecode.m_index).jsValue().asInt32();
+    unsigned index = GET(bytecode.m_index).jsValue().asUInt32AsAnyInt();
 
     RETURN_PROFILED(CommonSlowPaths::opEnumeratorGetByVal(globalObject, baseValue, propertyName, index, mode, enumerator, &metadata.m_arrayProfile, &metadata.m_enumeratorMetadata));
 }
@@ -1346,7 +1346,7 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_in_by_val)
     auto bytecode = pc->as<OpEnumeratorInByVal>();
     JSValue baseValue = GET_C(bytecode.m_base).jsValue();
     auto& metadata = bytecode.metadata(codeBlock);
-    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32());
+    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32AsAnyInt());
     metadata.m_enumeratorMetadata |= static_cast<uint8_t>(mode);
 
     CHECK_EXCEPTION();
@@ -1356,7 +1356,7 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_in_by_val)
             RETURN(jsBoolean(true));
 
         if (mode == JSPropertyNameEnumerator::IndexedMode)
-            RETURN(jsBoolean(base->hasProperty(globalObject, GET(bytecode.m_index).jsValue().asUInt32())));
+            RETURN(jsBoolean(base->hasProperty(globalObject, GET(bytecode.m_index).jsValue().asUInt32AsAnyInt())));
     }
 
     JSString* string = asString(GET(bytecode.m_propertyName).jsValue());
@@ -1371,10 +1371,10 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_put_by_val)
     JSValue propertyName = GET(bytecode.m_propertyName).jsValue();
     JSValue value = GET_C(bytecode.m_value).jsValue();
     auto& metadata = bytecode.metadata(codeBlock);
-    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32());
+    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32AsAnyInt());
     metadata.m_enumeratorMetadata |= static_cast<uint8_t>(mode);
     JSPropertyNameEnumerator* enumerator = uncheckedDowncast<JSPropertyNameEnumerator>(GET(bytecode.m_enumerator).jsValue());
-    unsigned index = GET(bytecode.m_index).jsValue().asInt32();
+    unsigned index = GET(bytecode.m_index).jsValue().asUInt32AsAnyInt();
 
     CommonSlowPaths::opEnumeratorPutByVal(globalObject, baseValue, propertyName, value, bytecode.m_ecmaMode, index, mode, enumerator, &metadata.m_arrayProfile, &metadata.m_enumeratorMetadata);
     END();
@@ -1386,7 +1386,7 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_has_own_property)
     auto bytecode = pc->as<OpEnumeratorHasOwnProperty>();
     JSValue baseValue = GET_C(bytecode.m_base).jsValue();
     auto& metadata = bytecode.metadata(codeBlock);
-    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32());
+    auto mode = static_cast<JSPropertyNameEnumerator::Flag>(GET(bytecode.m_mode).jsValue().asUInt32AsAnyInt());
     metadata.m_enumeratorMetadata |= static_cast<uint8_t>(mode);
 
     JSPropertyNameEnumerator* enumerator = uncheckedDowncast<JSPropertyNameEnumerator>(GET(bytecode.m_enumerator).jsValue());
@@ -1395,7 +1395,7 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_enumerator_has_own_property)
             RETURN(jsBoolean(true));
 
         if (mode == JSPropertyNameEnumerator::IndexedMode)
-            RETURN(jsBoolean(base->hasOwnProperty(globalObject, GET(bytecode.m_index).jsValue().asUInt32())));
+            RETURN(jsBoolean(base->hasOwnProperty(globalObject, GET(bytecode.m_index).jsValue().asUInt32AsAnyInt())));
     }
 
     JSString* string = asString(GET(bytecode.m_propertyName).jsValue());

@@ -272,6 +272,16 @@ LValue Output::lShr(LValue left, LValue right)
     return m_block->appendNew<B3::Value>(m_proc, B3::ZShr, origin(), left, right);
 }
 
+LValue Output::rotL(LValue left, LValue right)
+{
+    right = castToInt32(right);
+    if (Value* result = left->rotLConstant(m_proc, right)) {
+        m_block->append(result);
+        return result;
+    }
+    return m_block->appendNew<B3::Value>(m_proc, B3::RotL, origin(), left, right);
+}
+
 LValue Output::bitNot(LValue value)
 {
     return m_block->appendNew<B3::Value>(m_proc, B3::BitXor, origin(),

@@ -204,9 +204,6 @@ public:
     BackwardsCFG& backwardsCFG();
     JS_EXPORT_PRIVATE BackwardsDominators& backwardsDominators();
 
-    void addFastConstant(const ValueKey&);
-    NODELETE bool isFastConstant(const ValueKey&);
-    
     unsigned numEntrypoints() const { return m_numEntrypoints; }
     JS_EXPORT_PRIVATE void setNumEntrypoints(unsigned);
 
@@ -350,7 +347,6 @@ private:
     std::unique_ptr<NaturalLoops> m_naturalLoops;
     std::unique_ptr<BackwardsCFG> m_backwardsCFG;
     std::unique_ptr<BackwardsDominators> m_backwardsDominators;
-    HashSet<ValueKey> m_fastConstants;
     const char* m_lastPhaseName;
     std::unique_ptr<OpaqueByproducts> m_byproducts;
     std::unique_ptr<Air::Code> m_code;

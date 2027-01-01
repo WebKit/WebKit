@@ -1952,7 +1952,9 @@ private:
 
             // Turn this: BitXor(value, zero-constant)
             // Into this: value.
-            if (m_value->child(1)->isInt(0)) {
+            if (m_value->child(1)->isInt(0)
+                || (m_value->child(1)->hasDouble() && !std::bit_cast<uint64_t>(m_value->child(1)->asDouble()))
+                || (m_value->child(1)->hasFloat() && !std::bit_cast<uint32_t>(m_value->child(1)->asFloat()))) {
                 replaceWithIdentity(m_value->child(0));
                 break;
             }

@@ -1840,6 +1840,16 @@ public:
         m_assembler.mvn<64>(srcDst, srcDst);
     }
 
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        m_assembler.vectorNot<64>(dest, src);
+    }
+
+    void notDouble(FPRegisterID srcDst)
+    {
+        m_assembler.vectorNot<64>(srcDst, srcDst);
+    }
+
     // Memory access operations:
     Assembler::ExtendType indexExtendType(BaseIndex address)
     {
@@ -3041,6 +3051,12 @@ public:
         return jumpAfterFloatingPointCompare(cond);
     }
 
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        m_assembler.fcmp<64>(left, right);
+        return Jump(makeBranch(Assembler::ConditionVS));
+    }
+
     Jump branchFloat(DoubleCondition cond, FPRegisterID left, FPRegisterID right)
     {
         m_assembler.fcmp<32>(left, right);
@@ -4037,6 +4053,16 @@ public:
         orDouble(op1, op2, dest);
     }
 
+    void xorDouble(FPRegisterID op1, FPRegisterID op2, FPRegisterID dest)
+    {
+        m_assembler.vectorEor<64>(dest, op1, op2);
+    }
+
+    void xorFloat(FPRegisterID op1, FPRegisterID op2, FPRegisterID dest)
+    {
+        xorDouble(op1, op2, dest);
+    }
+
     void floatMax(FPRegisterID op1, FPRegisterID op2, FPRegisterID dest)
     {
         m_assembler.fmax<32>(dest, op1, op2);
@@ -4798,6 +4824,19 @@ public:
         ASSERT(right != ARM64Registers::sp);
         m_assembler.cmp<64>(left, right, Assembler::LSL, amount.m_value);
         return Jump(makeBranch(cond));
+    }
+
+    // Because amount >= 1, (right >>> amount) is non-negative, so signed
+    // left - (right >>> amount) overflows (VS) iff left < INT64_MIN + (right >>> amount),
+    // i.e. left < ((right >>> amount) | (1 << 63)).
+    Jump branch64SignBitOrUnsignedRightShift(RelationalCondition cond, RegisterID left, RegisterID right, TrustedImm32 amount)
+    {
+        ASSERT(cond == LessThan || cond == GreaterThanOrEqual);
+        ASSERT(amount.m_value >= 1 && amount.m_value <= 63);
+        ASSERT(left != ARM64Registers::sp);
+        ASSERT(right != ARM64Registers::sp);
+        m_assembler.cmp<64>(left, right, Assembler::LSR, amount.m_value);
+        return Jump(makeBranch(cond == LessThan ? Assembler::ConditionVS : Assembler::ConditionVC));
     }
 
     Jump branch64(RelationalCondition cond, RegisterID left, TrustedImm32 right)
@@ -5745,8 +5784,18 @@ public:
         m_assembler.fcmp<64>(left, right);
     }
 
-    // ARM64 conditional compare (ccmp) instructions
+    void testOnFlags64(RegisterID reg, TrustedImm64 mask)
+    {
+        test64(reg, mask);
+    }
+
+    // ARM64 conditional compare (ccmp / ccmn) instructions
     // These conditionally update flags based on a condition
+    void addConditionallyOnFlags64(RegisterID left, RegisterID right, TrustedImm32 nzcv, ResultCondition cond)
+    {
+        ASSERT(left != ARM64Registers::sp && right != ARM64Registers::sp);
+        m_assembler.ccmn<64>(left, right, nzcv.m_value, ARM64Condition(cond));
+    }
     void compareConditionallyOnFlags32(RegisterID left, RegisterID right, TrustedImm32 nzcv, RelationalCondition cond)
     {
         m_assembler.ccmp<32>(left, right, nzcv.m_value, ARM64Condition(cond));
@@ -5802,6 +5851,16 @@ public:
     Jump branchOnFlags(RelationalCondition cond)
     {
         return Jump(makeBranch(cond));
+    }
+
+    Jump branchOnFlags(ResultCondition cond)
+    {
+        return Jump(makeBranch(cond));
+    }
+
+    Jump branchOnNotCarry()
+    {
+        return Jump(makeBranch(Assembler::ConditionCC));
     }
 
     void setOnFlags(RelationalCondition cond, RegisterID dest)

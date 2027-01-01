@@ -186,7 +186,7 @@ bool JITMulGenerator::generateFastPath(CCallHelpers& jit, CCallHelpers::JumpList
         }
 
         done.link(&jit);
-        jit.sub64(GPRInfo::numberTagRegister, m_result); // Box the double.
+        jit.not64(m_result); // Box the double.
     }
 
     return true;

@@ -1673,9 +1673,9 @@ public:
             if (~value <= 0xff)
                 return false;
 
+            if ((value >> 32) == (JSValue::Int32Tag >> 32))
+                return shouldBlind(Imm32(static_cast<int32_t>(value)));
             JSValue jsValue = JSValue::decode(value);
-            if (jsValue.isInt32())
-                return shouldBlind(Imm32(jsValue.asInt32()));
             if (jsValue.isDouble() && !shouldBlindDouble(jsValue.asDouble()))
                 return false;
 

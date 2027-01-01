@@ -43,7 +43,6 @@ namespace JSC {
             : JSInterfaceJIT(&vm)
         {
             emitFunctionPrologue();
-            emitSaveThenMaterializeTagRegisters();
             // Check that we have the expected number of arguments
             m_failures.append(branch32(NotEqual, lowWordFor(CallFrameSlot::argumentCountIncludingThis), TrustedImm32(expectedArgCount + 1)));
         }
@@ -52,7 +51,6 @@ namespace JSC {
             : JSInterfaceJIT(&vm)
         {
             emitFunctionPrologue();
-            emitSaveThenMaterializeTagRegisters();
         }
 
         void loadJSArgument(int argument, GPRReg dst)
@@ -101,7 +99,6 @@ namespace JSC {
             if (src != GPRInfo::returnValueGPR)
                 move(src, GPRInfo::returnValueGPR);
 
-            emitRestoreSavedTagRegisters();
             emitFunctionEpilogue();
             ret();
         }
@@ -110,12 +107,11 @@ namespace JSC {
         {
             moveDoubleTo64(src, regT0);
             Jump zero = branchTest64(Zero, regT0);
-            sub64(numberTagRegister, regT0);
+            not64(regT0);
             Jump done = jump();
             zero.link(this);
-            move(numberTagRegister, regT0);
+            move(TrustedImm64(JSValue::Int32Tag), regT0);
             done.link(this);
-            emitRestoreSavedTagRegisters();
             emitFunctionEpilogue();
             ret();
         }
@@ -125,7 +121,6 @@ namespace JSC {
             if (src != regT0)
                 move(src, regT0);
             tagReturnAsInt32();
-            emitRestoreSavedTagRegisters();
             emitFunctionEpilogue();
             ret();
         }
@@ -135,7 +130,6 @@ namespace JSC {
             if (src != regT0)
                 move(src, regT0);
             tagReturnAsJSCell();
-            emitRestoreSavedTagRegisters();
             emitFunctionEpilogue();
             ret();
         }

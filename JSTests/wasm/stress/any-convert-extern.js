@@ -22,8 +22,13 @@ function test() {
     assert.eq(pass(object), object);
     assert.eq(pass(null), null);
 
+    const doubleInputs = new Float64Array([0.0, -0.0, 5.0, 2 ** 30 - 1, -(2 ** 30)]);
     for (let i = 0; i < wasmTestLoopCount; i++) {
         assert.eq(toI31(i & 0xff), i & 0xff);
+        assert.eq(toI31(doubleInputs[0]), 0);
+        assert.eq(toI31(doubleInputs[2]), 5);
+        assert.eq(toI31(doubleInputs[3]), 2 ** 30 - 1);
+        assert.eq(toI31(doubleInputs[4]), -(2 ** 30));
         assert.eq(pass(object), object);
         assert.eq(pass(null), null);
     }

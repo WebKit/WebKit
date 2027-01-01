@@ -193,7 +193,6 @@ void JIT::emit_op_unsigned(const JSInstruction* currentInstruction)
     emitGetVirtualRegister(op1, regT0);
     emitJumpSlowCaseIfNotInt(regT0);
     addSlowCase(branch32(LessThan, regT0, TrustedImm32(0)));
-    boxInt32(regT0, regT0);
     emitPutVirtualRegister(result, regT0);
 }
 
@@ -501,7 +500,7 @@ bool JIT::emitModByPowerOfTwoConstant(VirtualRegister result, VirtualRegister op
             sub32(regT2, regT1, regT2);
             boxInt32(regT2, regT2);
         } else
-            move(GPRInfo::numberTagRegister, regT2);
+            move(TrustedImm64(JSValue::Int32Tag), regT2);
         // The result is -0 exactly when the dividend is negative and a multiple of the divisor.
         xor32(TrustedImm32(std::numeric_limits<int32_t>::min()), regT0, regT1);
         moveValue(jsDoubleNumber(-0.0), regT0);
@@ -522,7 +521,7 @@ bool JIT::emitModByPowerOfTwoConstant(VirtualRegister result, VirtualRegister op
     convertInt32ToDouble(regT2, fpRegT2);
     moveDoubleTo64(fpRegT2, regT1);
     boxInt32(regT2, regT2);
-    sub64(regT3, GPRInfo::numberTagRegister, regT0);
+    not64(regT3, regT0);
     moveConditionally64(Equal, regT3, regT1, regT2, regT0);
 
     done.link(this);

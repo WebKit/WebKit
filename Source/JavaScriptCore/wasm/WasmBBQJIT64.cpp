@@ -1366,7 +1366,7 @@ void BBQJIT::truncInBounds(TruncationKind truncationKind, Location operandLocati
 {
     if (value.isConst()) {
         uint32_t lo32 = (value.asI32() << 1) >> 1;
-        result = Value::fromI64(lo32 | JSValue::NumberTag);
+        result = Value::fromI64(lo32 | JSValue::Int32Tag);
         LOG_INSTRUCTION("RefI31", value, RESULT(result));
         return { };
     }
@@ -1381,7 +1381,7 @@ void BBQJIT::truncInBounds(TruncationKind truncationKind, Location operandLocati
 
     m_jit.lshift32(initialValue.asGPR(), TrustedImm32(1), resultLocation.asGPR());
     m_jit.rshift32(TrustedImm32(1), resultLocation.asGPR());
-    m_jit.or64(TrustedImm64(JSValue::NumberTag), resultLocation.asGPR());
+    m_jit.boxInt32(resultLocation.asGPR(), resultLocation.asGPR());
     return { };
 }
 
@@ -2369,20 +2369,20 @@ void BBQJIT::emitRefTestOrCast(CastKind castKind, const TypedExpression& typedVa
             failureCases.append(m_jit.jump());
             break;
         case Wasm::TypeKind::Eqref: {
-            auto checkObjectCase = m_jit.branchIfNotInt32(valueGPR, DoNotHaveTagRegisters);
+            auto checkObjectCase = m_jit.branchIfNotInt32(valueGPR);
             failureCases.append(m_jit.branch32(CCallHelpers::GreaterThan, valueGPR, TrustedImm32(Wasm::maxI31ref)));
             failureCases.append(m_jit.branch32(CCallHelpers::LessThan, valueGPR, TrustedImm32(Wasm::minI31ref)));
             doneCases.append(m_jit.jump());
 
             checkObjectCase.link(m_jit);
             if (!typedValue.type().definitelyIsCellOrNull())
-                failureCases.append(m_jit.branchIfNotCell(valueGPR, DoNotHaveTagRegisters));
+                failureCases.append(m_jit.branchIfNotCell(valueGPR));
             if (!typedValue.type().definitelyIsWasmGCObjectOrNull())
                 failureCases.append(m_jit.branchIfNotType(valueGPR, JSType::WebAssemblyGCObjectType));
             break;
         }
         case Wasm::TypeKind::I31ref: {
-            failureCases.append(m_jit.branchIfNotInt32(valueGPR, DoNotHaveTagRegisters));
+            failureCases.append(m_jit.branchIfNotInt32(valueGPR));
             failureCases.append(m_jit.branch32(CCallHelpers::GreaterThan, valueGPR, TrustedImm32(Wasm::maxI31ref)));
             failureCases.append(m_jit.branch32(CCallHelpers::LessThan, valueGPR, TrustedImm32(Wasm::minI31ref)));
             break;
@@ -2390,7 +2390,7 @@ void BBQJIT::emitRefTestOrCast(CastKind castKind, const TypedExpression& typedVa
         case Wasm::TypeKind::Arrayref:
         case Wasm::TypeKind::Structref: {
             if (!typedValue.type().definitelyIsCellOrNull())
-                failureCases.append(m_jit.branchIfNotCell(valueGPR, DoNotHaveTagRegisters));
+                failureCases.append(m_jit.branchIfNotCell(valueGPR));
             if (!typedValue.type().definitelyIsWasmGCObjectOrNull())
                 failureCases.append(m_jit.branchIfNotType(valueGPR, JSType::WebAssemblyGCObjectType));
             m_jit.emitLoadStructure(valueGPR, wasmScratchGPR);
@@ -2409,7 +2409,7 @@ void BBQJIT::emitRefTestOrCast(CastKind castKind, const TypedExpression& typedVa
             else {
                 // The cell check is only needed for non-functions, as the typechecker does not allow non-Cell values for funcref casts.
                 if (!typedValue.type().definitelyIsCellOrNull())
-                    failureCases.append(m_jit.branchIfNotCell(valueGPR, DoNotHaveTagRegisters));
+                    failureCases.append(m_jit.branchIfNotCell(valueGPR));
                 if (!typedValue.type().definitelyIsWasmGCObjectOrNull())
                     failureCases.append(m_jit.branchIfNotType(valueGPR, JSType::WebAssemblyGCObjectType));
 

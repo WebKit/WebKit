@@ -303,7 +303,6 @@ JSValue CLoop::execute(OpcodeID entryOpcodeID, void* executableAddress, VM* vm, 
     // 3. 64 bit result values are in t0.
 
     CLoopRegister t0, t1, t2, t3, t5, t6, t7, sp, cfr, lr, pc;
-    CLoopRegister numberTag, notCellMask;
     CLoopRegister pcBase;
     CLoopRegister metadataTable;
     CLoopDoubleRegister d0, d1;
@@ -347,11 +346,6 @@ JSValue CLoop::execute(OpcodeID entryOpcodeID, void* executableAddress, VM* vm, 
     t0 = executableAddress;
     t1 = vm;
     t2 = protoCallFrame;
-
-    // For the ASM llint, JITStubs takes care of this initialization. We do
-    // it explicitly here for the C loop:
-    numberTag = JSValue::NumberTag;
-    notCellMask = JSValue::NotCellMask;
 
     // Interpreter variables for value passing between opcodes and/or helpers:
     NativeFunction nativeFunc = nullptr;

@@ -54,8 +54,7 @@ JITMathICInlineResult JITNegGenerator::generateInline(CCallHelpers& jit, MathICG
         return JITMathICInlineResult::GeneratedFastPath;
     }
     if (observedTypes.isOnlyNumber()) {
-        state.slowPathJumps.append(jit.branchIfInt32(m_src));
-        state.slowPathJumps.append(jit.branchIfNotNumber(m_src));
+        state.slowPathJumps.append(jit.branchIfNotDouble(m_src));
         jit.xor64(CCallHelpers::TrustedImm64(static_cast<int64_t>(1ull << 63)), m_src, m_result);
         return JITMathICInlineResult::GeneratedFastPath;
     }

@@ -178,6 +178,7 @@ public:
     LValue shl(LValue, LValue shiftAmount);
     LValue aShr(LValue, LValue shiftAmount);
     LValue lShr(LValue, LValue shiftAmount);
+    LValue rotL(LValue, LValue shiftAmount);
     LValue bitNot(LValue);
     LValue logicalNot(LValue);
 

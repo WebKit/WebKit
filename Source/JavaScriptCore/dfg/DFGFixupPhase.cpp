@@ -1147,8 +1147,8 @@ private:
         }
 
         case EnumeratorGetByVal: {
-            fixEdge<KnownInt32Use>(m_graph.varArgChild(node, 3));
-            fixEdge<KnownInt32Use>(m_graph.varArgChild(node, 4));
+            fixEdge<Int32Use>(m_graph.varArgChild(node, 3));
+            fixEdge<Int32Use>(m_graph.varArgChild(node, 4));
             fixEdge<KnownCellUse>(m_graph.varArgChild(node, 5));
             [[fallthrough]];
         }
@@ -1377,8 +1377,8 @@ private:
 
         case EnumeratorPutByVal: {
             fixEdge<CellUse>(m_graph.varArgChild(node, 0));
-            fixEdge<KnownInt32Use>(m_graph.varArgChild(node, 4));
-            fixEdge<KnownInt32Use>(m_graph.varArgChild(node, 5));
+            fixEdge<Int32Use>(m_graph.varArgChild(node, 4));
+            fixEdge<Int32Use>(m_graph.varArgChild(node, 5));
             fixEdge<KnownCellUse>(m_graph.varArgChild(node, 6));
             break;
         }
@@ -3003,8 +3003,8 @@ private:
             if (node->enumeratorMetadata() == JSPropertyNameEnumerator::OwnStructureMode && !m_graph.hasExitSite(node->origin.semantic, BadCache))
                 fixEdge<CellUse>(base);
 
-            fixEdge<KnownInt32Use>(index);
-            fixEdge<KnownInt32Use>(m_graph.varArgChild(node, 2));
+            fixEdge<Int32Use>(index);
+            fixEdge<Int32Use>(m_graph.varArgChild(node, 2));
             fixEdge<KnownCellUse>(m_graph.varArgChild(node, 3));
 
             m_graph.m_tupleData.at(node->tupleOffset()).resultFlags = NodeResultInt32;
@@ -3038,8 +3038,8 @@ private:
         case EnumeratorInByVal: {
             if (m_graph.varArgChild(node, 0)->shouldSpeculateCell())
                 fixEdge<CellUse>(m_graph.varArgChild(node, 0));
-            fixEdge<KnownInt32Use>(m_graph.varArgChild(node, 2));
-            fixEdge<KnownInt32Use>(m_graph.varArgChild(node, 3));
+            fixEdge<Int32Use>(m_graph.varArgChild(node, 2));
+            fixEdge<Int32Use>(m_graph.varArgChild(node, 3));
             fixEdge<KnownCellUse>(m_graph.varArgChild(node, 4));
             break;
         }

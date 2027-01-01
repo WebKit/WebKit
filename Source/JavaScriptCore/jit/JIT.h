@@ -352,7 +352,7 @@ namespace JSC {
         void emitLoadVirtualRegister(VirtualRegister src, GPRReg dst);
         void emitGetVirtualRegisterWithReusableResult(VirtualRegister src, GPRReg dst);
 
-        Jump emitJumpIfNotInt(GPRReg, GPRReg, GPRReg scratch);
+        JumpList emitJumpIfNotInt(GPRReg, GPRReg, GPRReg scratch);
         void emitJumpSlowCaseIfNotInt(GPRReg, GPRReg, GPRReg scratch);
         void emitJumpSlowCaseIfNotInt(GPRReg);
 

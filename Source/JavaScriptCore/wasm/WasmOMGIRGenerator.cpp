@@ -3761,7 +3761,7 @@ auto OMGIRGenerator::addRefI31(ExpressionType value, ExpressionType& result) -> 
     Value* shiftLeft = m_currentBlock->appendNew<Value>(m_proc, B3::Shl, origin(), get(value), constant(Int32, 0x1));
     Value* shiftRight = m_currentBlock->appendNew<Value>(m_proc, B3::SShr, origin(), shiftLeft, constant(Int32, 0x1));
     Value* extended = m_currentBlock->appendNew<Value>(m_proc, B3::ZExt32, origin(), shiftRight);
-    result = push(m_currentBlock->appendNew<Value>(m_proc, B3::BitOr, origin(), extended, constant(Int64, JSValue::NumberTag)));
+    result = push(m_currentBlock->appendNew<Value>(m_proc, B3::BitOr, origin(), extended, constant(Int64, JSValue::Int32Tag)));
 
     return { };
 }
@@ -4440,10 +4440,7 @@ void OMGIRGenerator::mutatorFence()
 auto OMGIRGenerator::addAnyConvertExtern(ExpressionType reference, ExpressionType& result) -> PartialResult
 {
     Value* bits = get(reference);
-    Value* numberTag = constant(Int64, JSValue::NumberTag);
-    Value* isInt32 = m_currentBlock->appendNew<Value>(m_proc, AboveEqual, origin(), bits, numberTag);
-    Value* isNumber = m_currentBlock->appendNew<Value>(m_proc, NotEqual, origin(), m_currentBlock->appendNew<Value>(m_proc, BitAnd, origin(), bits, numberTag), constant(Int64, 0));
-    Value* isDouble = m_currentBlock->appendNew<Value>(m_proc, BitAnd, origin(), isNumber, m_currentBlock->appendNew<Value>(m_proc, Equal, origin(), isInt32, constant(Int32, 0)));
+    Value* isDouble = m_currentBlock->appendNew<Value>(m_proc, BitAnd, origin(), bits, constant(Int64, JSValue::DoubleMask));
 
     auto* slowPath = m_proc.addBlock();
     auto* continuation = m_proc.addBlock();

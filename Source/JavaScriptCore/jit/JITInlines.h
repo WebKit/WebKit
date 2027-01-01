@@ -378,7 +378,7 @@ ALWAYS_INLINE void JIT::emitLoadVirtualRegister(VirtualRegister src, GPRReg dst)
 {
     if (src.isConstant()) {
         if (m_profiledCodeBlock->isConstantOwnedByUnlinkedCodeBlock(src))
-            moveValue(m_unlinkedCodeBlock->getConstant(src), dst, HaveTagRegisters);
+            moveValue(m_unlinkedCodeBlock->getConstant(src), dst);
         else
             loadCodeBlockConstant(src, dst);
         return;
@@ -414,10 +414,9 @@ ALWAYS_INLINE void JIT::noteVirtualRegisterIsInRegister(VirtualRegister virtualR
         m_resultInRegister = ResultInRegister { virtualRegister, gpr, fallThroughPoint() };
 }
 
-ALWAYS_INLINE JIT::Jump JIT::emitJumpIfNotInt(GPRReg reg1, GPRReg reg2, GPRReg scratch)
+ALWAYS_INLINE JIT::JumpList JIT::emitJumpIfNotInt(GPRReg reg1, GPRReg reg2, GPRReg scratch)
 {
-    and64(reg1, reg2, scratch);
-    return branchIfNotInt32(scratch);
+    return branchIfNotBothInt32(reg1, reg2, scratch);
 }
 
 ALWAYS_INLINE void JIT::emitJumpSlowCaseIfNotInt(GPRReg reg1, GPRReg reg2, GPRReg scratch)

@@ -332,7 +332,6 @@ class NativeExecutable;
     macro(NativeCall, nativeCallGenerator) \
     macro(NativeConstruct, nativeConstructGenerator) \
     macro(NativeTailCall, nativeTailCallGenerator) \
-    macro(NativeTailCallWithoutSavedTags, nativeTailCallWithoutSavedTagsGenerator) \
     macro(InternalFunctionCall, internalFunctionCallGenerator) \
     macro(InternalFunctionConstruct, internalFunctionConstructGenerator) \
     macro(ThrowExceptionFromCall, throwExceptionFromCallGenerator) \
@@ -443,7 +442,6 @@ public:
     CodePtr<JITThunkPtrTag> ctiNativeConstruct(VM&);
     CodePtr<JITThunkPtrTag> ctiNativeConstructWithDebuggerHook(VM&);
     CodePtr<JITThunkPtrTag> ctiNativeTailCall(VM&);
-    CodePtr<JITThunkPtrTag> ctiNativeTailCallWithoutSavedTags(VM&);
     CodePtr<JITThunkPtrTag> ctiInternalFunctionCall(VM&);
     CodePtr<JITThunkPtrTag> ctiInternalFunctionConstruct(VM&);
 

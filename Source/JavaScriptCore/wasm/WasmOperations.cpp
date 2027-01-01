@@ -353,13 +353,13 @@ JSC_DEFINE_JIT_OPERATION(operationWasmToJSExitMarshalArguments, void, (void* sp,
             if (wasmParam.isStack()) {
                 uint64_t raw = *access.operator()<UCPURegister>(callFrame, wasmParam.offsetFromFP());
                 if (argType.isI32())
-                    *access.operator()<uint64_t>(calleeFrame, dst) = static_cast<uint32_t>(raw) | JSValue::NumberTag;
+                    *access.operator()<EncodedJSValue>(calleeFrame, dst) = JSValue::encode(jsNumber(static_cast<int32_t>(raw)));
                 else
                     *access.operator()<uint64_t>(calleeFrame, dst) = raw;
             } else {
                 auto raw = *access.operator()<UCPURegister>(argumentRegisters, GPRInfo::toArgumentIndex(wasmParam.gpr()) * sizeof(UCPURegister));
                 if (argType.isI32())
-                    *access.operator()<uint64_t>(calleeFrame, dst) = static_cast<uint32_t>(raw) | JSValue::NumberTag;
+                    *access.operator()<EncodedJSValue>(calleeFrame, dst) = JSValue::encode(jsNumber(static_cast<int32_t>(raw)));
                 else
                     *access.operator()<uint64_t>(calleeFrame, dst) = raw;
             }
@@ -385,9 +385,7 @@ JSC_DEFINE_JIT_OPERATION(operationWasmToJSExitMarshalArguments, void, (void* sp,
                 val = *access.operator()<float>(argumentRegisters, GPRInfo::numberOfArgumentRegisters * sizeof(UCPURegister) + FPRInfo::toArgumentIndex(wasmParam.fpr()) * bytesForWidth(Width::Width64));
 
             double marshalled = purifyNaN(val);
-            uint64_t raw = std::bit_cast<uint64_t>(marshalled);
-            raw += JSValue::DoubleEncodeOffset;
-            *access.operator()<uint64_t>(calleeFrame, dst) = raw;
+            *access.operator()<EncodedJSValue>(calleeFrame, dst) = JSValue::encode(jsDoubleNumber(marshalled));
             break;
         }
         case TypeKind::F64:
@@ -398,9 +396,7 @@ JSC_DEFINE_JIT_OPERATION(operationWasmToJSExitMarshalArguments, void, (void* sp,
                 val = *access.operator()<double>(argumentRegisters, GPRInfo::numberOfArgumentRegisters * sizeof(UCPURegister) + FPRInfo::toArgumentIndex(wasmParam.fpr()) * bytesForWidth(Width::Width64));
 
             double marshalled = purifyNaN(val);
-            uint64_t raw = std::bit_cast<uint64_t>(marshalled);
-            raw += JSValue::DoubleEncodeOffset;
-            *access.operator()<uint64_t>(calleeFrame, dst) = raw;
+            *access.operator()<EncodedJSValue>(calleeFrame, dst) = JSValue::encode(jsDoubleNumber(marshalled));
             break;
         }
     }
@@ -487,11 +483,10 @@ JSC_DEFINE_JIT_OPERATION(operationWasmToJSExitMarshalReturnValues, void, (void* 
             auto offset = GPRInfo::numberOfArgumentRegisters * sizeof(UCPURegister) + FPRInfo::toArgumentIndex(dest) * bytesForWidth(Width::Width64);
             if (returned.isNumber()) {
                 if (returned.isInt32()) {
-                    float result = static_cast<float>(*access.operator()<int32_t>(registerSpace, 0));
+                    float result = static_cast<float>(returned.asInt32());
                     *access.operator()<float>(registerSpace, offset) = result;
                 } else {
-                    uint64_t intermediate = *access.operator()<uint64_t>(registerSpace, 0) + JSValue::NumberTag;
-                    double d = std::bit_cast<double>(intermediate);
+                    double d = returned.asDouble();
                     *access.operator()<uint64_t>(registerSpace, offset) = static_cast<uint64_t>(std::bit_cast<uint32_t>(static_cast<float>(d)));
                 }
             } else {
@@ -506,13 +501,10 @@ JSC_DEFINE_JIT_OPERATION(operationWasmToJSExitMarshalReturnValues, void, (void* 
             auto offset = GPRInfo::numberOfArgumentRegisters * sizeof(UCPURegister) + FPRInfo::toArgumentIndex(dest) * bytesForWidth(Width::Width64);
             if (returned.isNumber()) {
                 if (returned.isInt32()) {
-                    double result = static_cast<double>(*access.operator()<int32_t>(registerSpace, 0));
+                    double result = static_cast<double>(returned.asInt32());
                     *access.operator()<double>(registerSpace, offset) = result;
-                } else {
-                    uint64_t intermediate = *access.operator()<uint64_t>(registerSpace, 0) + JSValue::NumberTag;
-                    double d = std::bit_cast<double>(intermediate);
-                    *access.operator()<double>(registerSpace, offset) = d;
-                }
+                } else
+                    *access.operator()<double>(registerSpace, offset) = returned.asDouble();
             } else {
                 double result = static_cast<double>(JSValue::decode(std::bit_cast<EncodedJSValue>(returned)).toNumber(globalObject));
                 OPERATION_RETURN_IF_EXCEPTION(scope);

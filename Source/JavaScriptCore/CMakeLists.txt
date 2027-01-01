@@ -1005,7 +1005,6 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     jit/SnippetParams.h
     jit/SnippetSlowPathCalls.h
     jit/SpillRegistersMode.h
-    jit/TagRegistersMode.h
     jit/ThunkGenerator.h
     jit/Width.h
 

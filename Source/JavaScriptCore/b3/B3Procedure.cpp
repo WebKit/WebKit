@@ -369,19 +369,6 @@ BackwardsDominators& Procedure::backwardsDominators()
     return *m_backwardsDominators;
 }
 
-void Procedure::addFastConstant(const ValueKey& constant)
-{
-    RELEASE_ASSERT(constant.isConstant());
-    m_fastConstants.add(constant);
-}
-
-bool Procedure::isFastConstant(const ValueKey& constant)
-{
-    if (!constant)
-        return false;
-    return m_fastConstants.contains(constant);
-}
-
 void* Procedure::addDataSection(size_t size)
 {
     if (!size)
@@ -477,7 +464,6 @@ void Procedure::freeUnneededB3ValuesAfterLowering()
     m_naturalLoops = nullptr;
     m_backwardsCFG = nullptr;
     m_backwardsDominators = nullptr;
-    m_fastConstants.clear();
 
     if (m_code->shouldPreserveB3Origins())
         return;

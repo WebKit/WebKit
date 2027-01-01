@@ -101,8 +101,8 @@ elsif RISCV64
 
     const sc0 = ws0
     const sc1 = ws1
-    const sc2 = csr9
-    const sc3 = csr10
+    const sc2 = csr3
+    const sc3 = csr4
 else
     const PC = invalidGPR
     const MC = invalidGPR

@@ -45,7 +45,7 @@ static constexpr EncodedJSValue poisonedDeadOSRExitValue = 0xdeadbee0;
 // Must look like a JSCell pointer so that property accesses on a dead variable dereference it and crash.
 static_assert(!(poisonedDeadOSRExitValue & JSValue::NotCellMask), "poisonedDeadOSRExitValue must be classified as a cell pointer");
 // Must not collide with the special empty/deleted sentinels, and must be cell-aligned.
-static_assert(poisonedDeadOSRExitValue != JSValue::ValueEmpty && poisonedDeadOSRExitValue != JSValue::ValueDeleted);
+static_assert(static_cast<uint64_t>(poisonedDeadOSRExitValue) != JSValue::ValueEmpty && static_cast<uint64_t>(poisonedDeadOSRExitValue) != JSValue::ValueDeleted);
 static_assert(MarkedBlock::isAtomAligned(poisonedDeadOSRExitValue), "poisonedDeadOSRExitValue must be cell-aligned");
 
 struct DumpContext;

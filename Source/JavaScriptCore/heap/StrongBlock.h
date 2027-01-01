@@ -187,19 +187,19 @@ inline HandleSlot StrongBlock::slotAtIndex(unsigned index) const
 }
 
 // A slot address is at most 48 significant bits on every supported 64-bit
-// target and NumberTag occupies bits 49 through 63, so the tag strips back off
-// exactly. isCell() is !(bits & NotCellMask) and NotCellMask includes NumberTag,
+// target and NumberMask occupies bits 49 through 63, so the tag strips back off
+// exactly. isCell() is !(bits & NotCellMask) and NotCellMask includes NumberMask,
 // so a tagged link can never be read as a cell; a bare pointer would be.
 inline JSValue StrongBlock::encodeFreeListEntry(HandleSlot next)
 {
     uint64_t bits = static_cast<uint64_t>(std::bit_cast<uintptr_t>(next));
-    RELEASE_ASSERT(!(bits & static_cast<uint64_t>(JSValue::NumberTag)));
-    return JSValue::decode(static_cast<EncodedJSValue>(bits | static_cast<uint64_t>(JSValue::NumberTag)));
+    RELEASE_ASSERT(!(bits & JSValue::NumberMask));
+    return JSValue::decode(static_cast<EncodedJSValue>(bits | JSValue::NumberMask));
 }
 
 inline HandleSlot StrongBlock::decodeFreeListEntry(JSValue value)
 {
-    uint64_t bits = static_cast<uint64_t>(JSValue::encode(value)) & ~static_cast<uint64_t>(JSValue::NumberTag);
+    uint64_t bits = static_cast<uint64_t>(JSValue::encode(value)) & ~JSValue::NumberMask;
     return std::bit_cast<HandleSlot>(static_cast<uintptr_t>(bits));
 }
 

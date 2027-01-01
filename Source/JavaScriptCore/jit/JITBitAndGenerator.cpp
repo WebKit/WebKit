@@ -66,9 +66,8 @@ void JITBitAndGenerator::generateFastPath(CCallHelpers& jit)
     ASSERT(!m_leftOperand.isConstInt32() && !m_rightOperand.isConstInt32());
 
     // Try to do intVar & intVar.
-    jit.and64(m_left, m_right, m_scratchGPR);
-    m_slowPathJumpList.append(jit.branchIfNotInt32(m_scratchGPR));
-    jit.move(m_scratchGPR, m_result);
+    m_slowPathJumpList.append(jit.branchIfNotBothInt32(m_left, m_right, m_scratchGPR));
+    jit.and64(m_left, m_right, m_result);
 }
 
 } // namespace JSC

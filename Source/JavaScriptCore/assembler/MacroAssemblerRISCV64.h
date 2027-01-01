@@ -2081,6 +2081,19 @@ public:
         move64ToDouble(temp.data(), dest);
     }
 
+    void notDouble(FPRegisterID src, FPRegisterID dest)
+    {
+        auto temp = temps<Data>();
+        moveDoubleTo64(src, temp.data());
+        not64(temp.data());
+        move64ToDouble(temp.data(), dest);
+    }
+
+    void notDouble(FPRegisterID srcDst)
+    {
+        notDouble(srcDst, srcDst);
+    }
+
     static bool supportsCountPopulation() { return false; }
     MACRO_ASSEMBLER_RISCV64_TEMPLATED_NOOP_METHOD(countPopulation32);
     MACRO_ASSEMBLER_RISCV64_TEMPLATED_NOOP_METHOD(countPopulation64);
@@ -2460,6 +2473,17 @@ public:
     }
 
     void test64(ResultCondition cond, RegisterID lhs, TrustedImm32 imm, RegisterID dest)
+    {
+        auto temp = temps<Data>();
+        if (!Imm::isValid<Imm::IType>(imm.m_value)) {
+            loadImmediate(imm, temp.data());
+            m_assembler.andInsn(dest, lhs, temp.data());
+        } else
+            m_assembler.andiInsn(dest, lhs, Imm::I(imm.m_value));
+        testFinalize(cond, dest, dest);
+    }
+
+    void test64(ResultCondition cond, RegisterID lhs, TrustedImm64 imm, RegisterID dest)
     {
         auto temp = temps<Data>();
         if (!Imm::isValid<Imm::IType>(imm.m_value)) {
@@ -3281,6 +3305,19 @@ public:
     Jump branchDouble(DoubleCondition cond, FPRegisterID lhs, FPRegisterID rhs)
     {
         return branchFP<64>(cond, lhs, rhs);
+    }
+
+    Jump branchDoubleUnordered(FPRegisterID left, FPRegisterID right)
+    {
+        auto temp = temps<Data>();
+        m_assembler.fclassInsn<64>(temp.data(), left);
+        if (left != right) {
+            auto temp2 = temps<Memory>();
+            m_assembler.fclassInsn<64>(temp2.memory(), right);
+            m_assembler.orInsn(temp.data(), temp.data(), temp2.memory());
+        }
+        m_assembler.andiInsn(temp.data(), temp.data(), Imm::I<0b1100000000>());
+        return makeBranch(NotEqual, temp.data(), RISCV64Registers::zero);
     }
 
     Jump branchDoubleWithZero(DoubleCondition cond, FPRegisterID left)

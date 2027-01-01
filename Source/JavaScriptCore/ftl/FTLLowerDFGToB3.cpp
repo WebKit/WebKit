@@ -321,23 +321,15 @@ public:
 
         m_callFrame = m_out.framePointer();
         m_vmValue = m_out.constIntPtr(vm);
-        m_numberTag = m_out.constInt64(JSValue::NumberTag);
-        m_numberTagAsDouble = m_out.bitCast(m_numberTag, Double);
+        m_numberMask = m_out.constInt64(JSValue::NumberMask);
+        m_int32Tag = m_out.constInt64(JSValue::Int32Tag);
+        m_doubleMask = m_out.constInt64(JSValue::DoubleMask);
         m_notCellMask = m_out.constInt64(JSValue::NotCellMask);
 
         if (m_graph.m_codeBlock->couldBeTainted())
             m_out.store32As8(m_out.int32One, m_out.absolute(vm->addressOfMightBeExecutingTaintedCode()));
         if (Options::validateDFGClobberize())
             m_out.store32As8(m_out.int32Zero, m_out.absolute(reinterpret_cast<char*>(vm) + OBJECT_OFFSETOF(VM, didEnterVM)));
-
-        // Make sure that B3 knows that we really care about the mask registers. This forces the
-        // constants to be materialized in registers.
-        m_proc.addFastConstant(m_numberTag->key());
-        // On ARM64, NotCellMask is only used in bitwise tests, which encode it as a logical
-        // immediate, so it does not need a register.
-#if !CPU(ARM64)
-        m_proc.addFastConstant(m_notCellMask->key());
-#endif
 
         // When running FTL code, we already store CodeBlock to CallFrameSlot::codeBlock.
 
@@ -2369,31 +2361,12 @@ private:
 
     LValue boxDoubleAsDouble(LValue value)
     {
-        PatchpointValue* result = m_out.patchpoint(Double);
-        result->append(value, ValueRep::SomeRegister);
-        result->append(m_numberTagAsDouble, ValueRep::SomeRegister);
-        if (isX86_64() && !isX86_64_AVX())
-            result->clobber(RegisterSet::macroClobberedFPRs());
-        result->setGenerator(
-            [](CCallHelpers& jit, const StackmapGenerationParams& params) {
-                AllowMacroScratchRegisterUsageIf allowScratchIf(jit, isX86_64() && !isX86_64_AVX());
-                jit.sub64(params[1].fpr(), params[2].fpr(), params[0].fpr());
-            });
-        result->effects = Effects::none();
-        return result;
+        return m_out.bitXor(value, m_out.constDouble(std::bit_cast<double>(~0ULL)));
     }
 
     LValue unboxDoubleAsDouble(LValue value)
     {
-        PatchpointValue* result = m_out.patchpoint(Double);
-        result->append(value, ValueRep::SomeRegister);
-        result->append(m_numberTagAsDouble, ValueRep::SomeRegister);
-        result->setGenerator(
-            [](CCallHelpers& jit, const StackmapGenerationParams& params) {
-                jit.add64(params[1].fpr(), params[2].fpr(), params[0].fpr());
-            });
-        result->effects = Effects::none();
-        return result;
+        return m_out.bitXor(value, m_out.constDouble(std::bit_cast<double>(~0ULL)));
     }
 
     LValue tryDoubleToInt32AsDouble(LValue value)
@@ -2602,8 +2575,7 @@ private:
                 unsure(booleanCase), unsure(continuation));
 
             LBasicBlock lastNext = m_out.appendTo(booleanCase, continuation);
-            ValueFromBlock booleanResult = m_out.anchor(m_out.bitOr(
-                m_out.zeroExt(unboxBoolean(value), Int64), m_numberTag));
+            ValueFromBlock booleanResult = m_out.anchor(boxInt32(unboxBoolean(value)));
             m_out.jump(continuation);
 
             m_out.appendTo(continuation, lastNext);
@@ -2886,7 +2858,6 @@ private:
 
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(operand);
-        appendTagRegistersLate(patchpoint);
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
         patchpoint->numGPScratchRegisters = 1;
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
@@ -2976,7 +2947,6 @@ private:
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(left);
         patchpoint->appendSomeRegister(right);
-        appendTagRegistersLate(patchpoint);
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
             preparePatchpointForExceptions(patchpoint);
         patchpoint->numGPScratchRegisters = 1;
@@ -4457,7 +4427,6 @@ private:
 
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(cell);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 4;
 
@@ -4536,7 +4505,6 @@ private:
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(subscript);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 4;
 
@@ -4638,7 +4606,6 @@ private:
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(cell);
         patchpoint->appendSomeRegister(thisValue);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 3;
 
@@ -4712,7 +4679,6 @@ private:
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(thisValue);
         patchpoint->appendSomeRegister(property);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->clobber(RegisterSet::macroClobberedFPRs());
 
@@ -4793,7 +4759,6 @@ private:
         patchpoint->appendSomeRegister(cell);
         patchpoint->appendSomeRegister(subscript);
         patchpoint->appendSomeRegister(thisValue);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 4;
 
@@ -4854,7 +4819,6 @@ private:
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(property);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
@@ -4986,7 +4950,6 @@ private:
         PatchpointValue* patchpoint = m_out.patchpoint(Void);
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(brand);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
@@ -5122,7 +5085,6 @@ private:
         patchpoint->appendSomeRegister(cell);
         patchpoint->appendSomeRegister(subscript);
         patchpoint->appendSomeRegister(value);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 4;
 
@@ -5218,7 +5180,6 @@ private:
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(property);
         patchpoint->appendSomeRegister(value);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
@@ -5623,7 +5584,6 @@ private:
         PatchpointValue* patchpoint = m_out.patchpoint(Void);
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(value);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
         // FIXME: If this is a PutByIdFlush, we might want to late-clobber volatile registers.
@@ -5703,7 +5663,6 @@ private:
         PatchpointValue* patchpoint = m_out.patchpoint(Void);
         patchpoint->appendSomeRegister(cell);
         patchpoint->appendSomeRegister(value);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 3;
 
@@ -6612,7 +6571,6 @@ IGNORE_CLANG_WARNINGS_END
             PatchpointValue* patchpoint = m_out.patchpoint(Int64);
             patchpoint->appendSomeRegister(base);
             patchpoint->appendSomeRegister(property);
-            appendTagRegistersLate(patchpoint);
             patchpoint->clobber(RegisterSet::macroClobberedGPRs());
             patchpoint->clobber(RegisterSet::macroClobberedFPRs());
 
@@ -7330,7 +7288,6 @@ IGNORE_CLANG_WARNINGS_END
             patchpoint->appendSomeRegister(base);
             patchpoint->appendSomeRegister(property);
             patchpoint->appendSomeRegister(value);
-            appendTagRegistersLate(patchpoint);
             patchpoint->clobber(RegisterSet::macroClobberedGPRs());
             if (isX86_64())
                 patchpoint->clobber(RegisterSet::macroClobberedFPRs());
@@ -7940,7 +7897,6 @@ IGNORE_CLANG_WARNINGS_END
             patchpoint->append(ConstrainedValue(base, ValueRep::SomeLateRegister));
             patchpoint->append(ConstrainedValue(subscriptValue, ValueRep::SomeLateRegister));
         }
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
@@ -8616,7 +8572,7 @@ IGNORE_CLANG_WARNINGS_END
             ValueFromBlock foundResult = isArrayIncludes ? m_out.anchor(m_out.constBool(true)) : m_out.anchor(m_out.castToInt32(index));
             switch (searchElementEdge.useKind()) {
             case Int32Use: {
-                // Empty value is ignored because of JSValue::NumberTag.
+                // Empty value is ignored because of JSValue::Int32Tag.
                 LValue value = m_out.load64(m_out.baseIndex(m_heaps.indexedInt32Properties, storage, index));
                 m_out.branch(m_out.equal(value, searchElement), rarely(continuation), usually(loopNext));
                 break;
@@ -13843,17 +13799,8 @@ IGNORE_CLANG_WARNINGS_END
         LBasicBlock slowPath = m_out.newBlock();
         LBasicBlock continuation = m_out.newBlock();
 
-        // If a JSValue is an Int32, then adding 1<<49 will overflow, leaving all high bits at 0.
-        // If it is not a number at all (Cell/Other), then 1<<49 will be its only high bit set.
-        // Only Doubles end up above or equal to 1<<50 after this transformation.
-        // This lets us detect "either is Double" with a single branch instead of four.
-        LValue lowestOfHighBits = m_out.constInt64(JSValue::LowestOfHighBits);
-        LValue leftAdjusted = m_out.add(left, lowestOfHighBits);
-        LValue rightAdjusted = m_out.add(right, lowestOfHighBits);
-        LValue combined = m_out.bitOr(leftAdjusted, rightAdjusted);
-        m_out.branch(
-            m_out.aboveOrEqual(combined, m_out.constInt64(JSValue::LowestOfHighBits << 1)),
-            rarely(slowPath), usually(notDoubleCase));
+        LValue combined = m_out.bitOr(left, right);
+        m_out.branch(isBoxedDouble(combined), rarely(slowPath), usually(notDoubleCase));
 
         LBasicBlock lastNext = m_out.appendTo(notDoubleCase, checkCellCase);
         ValueFromBlock fastTrue = m_out.anchor(m_out.booleanTrue);
@@ -14151,7 +14098,6 @@ IGNORE_CLANG_WARNINGS_END
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
             preparePatchpointForExceptions(patchpoint);
 
-        appendTagRegisters(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->clobberLate(RegisterSet::registersToSaveForJSCall(RegisterSet::allScalarRegisters()));
         patchpoint->resultConstraints = { ValueRep::reg(GPRInfo::returnValueGPR) };
@@ -14236,11 +14182,6 @@ IGNORE_CLANG_WARNINGS_END
         patchpoint->appendVector(arguments);
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
-
-        if (isTail) {
-            // The shuffler needs tags.
-            appendTagRegisters(patchpoint);
-        }
 
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         if (!isTail) {
@@ -14451,7 +14392,6 @@ IGNORE_CLANG_WARNINGS_END
         PatchpointValue* patchpoint = m_out.patchpoint(Void);
         patchpoint->appendVector(arguments);
 
-        appendTagRegisters(patchpoint);
 
         // Prevent any of the arguments from using the scratch register.
         patchpoint->clobberEarly(RegisterSet::macroClobberedGPRs());
@@ -14642,7 +14582,6 @@ IGNORE_CLANG_WARNINGS_END
         patchpoint->append(thisArg, ValueRep::WarmAny);
         patchpoint->append(argumentCountIncludingThis, ValueRep::WarmAny);
         patchpoint->appendVectorWithRep(patchpointArguments, ValueRep::WarmAny);
-        appendTagRegisters(patchpoint);
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
 
@@ -14904,7 +14843,6 @@ IGNORE_CLANG_WARNINGS_END
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
             preparePatchpointForExceptions(patchpoint);
 
-        appendTagRegisters(patchpoint);
 
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->clobberLate(RegisterSet::registersToSaveForJSCall(RegisterSet::allScalarRegisters()));
@@ -15205,7 +15143,6 @@ IGNORE_CLANG_WARNINGS_END
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
 
-        appendTagRegisters(patchpoint);
 
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         // Clobbering the volatile registers early as well as late keeps every operand out of them. The
@@ -15403,7 +15340,6 @@ IGNORE_CLANG_WARNINGS_END
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
 
-        appendTagRegisters(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->clobberLate(RegisterSet::registersToSaveForJSCall(RegisterSet::allScalarRegisters()));
         patchpoint->resultConstraints = { ValueRep::reg(GPRInfo::returnValueGPR) };
@@ -17792,7 +17728,6 @@ IGNORE_CLANG_WARNINGS_END
         patchpoint->appendSomeRegister(base);
         if constexpr (type != AccessType::InById)
             patchpoint->appendSomeRegister(subscriptValue);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
@@ -17913,7 +17848,6 @@ IGNORE_CLANG_WARNINGS_END
 
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(cell);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 3;
 
@@ -17987,7 +17921,6 @@ IGNORE_CLANG_WARNINGS_END
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(cell);
         patchpoint->appendSomeRegister(subscript);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = 4;
 
@@ -18390,7 +18323,6 @@ IGNORE_CLANG_WARNINGS_END
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(value);
         patchpoint->appendSomeRegister(prototype);
-        appendTagRegistersLate(patchpoint);
         patchpoint->resultConstraints = { ValueRep::SomeEarlyRegister };
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
@@ -19334,7 +19266,6 @@ IGNORE_CLANG_WARNINGS_END
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(lowJSValue(propertyNameEdge));
         patchpoint->appendSomeRegister(value);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         if (isX86_64())
             patchpoint->clobber(RegisterSet::macroClobberedFPRs());
@@ -21759,7 +21690,6 @@ IGNORE_CLANG_WARNINGS_END
 
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(base);
-        appendTagRegistersLate(patchpoint);
 
         // FIXME: If this is a GetByIdFlush/GetByIdDirectFlush, we might get some performance boost if we claim that it
         // clobbers volatile registers late. It's not necessary for correctness, though, since the
@@ -21835,7 +21765,6 @@ IGNORE_CLANG_WARNINGS_END
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(base);
         patchpoint->appendSomeRegister(thisValue);
-        appendTagRegistersLate(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
 
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
@@ -22618,7 +22547,6 @@ IGNORE_CLANG_WARNINGS_END
         RefPtr<Snippet> domJIT = classInfo->checkSubClassSnippet();
         PatchpointValue* patchpoint = m_out.patchpoint(Void);
         patchpoint->appendSomeRegister(cell);
-        appendTagRegisters(patchpoint);
 
         NodeOrigin origin = m_origin;
         unsigned osrExitArgumentOffset = patchpoint->numChildren();
@@ -22764,7 +22692,6 @@ IGNORE_CLANG_WARNINGS_END
         patchpoint->appendSomeRegister(base);
         if (domJIT->requireGlobalObject)
             patchpoint->appendSomeRegister(globalObject);
-        appendTagRegisters(patchpoint);
         RefPtr<PatchpointExceptionHandle> exceptionHandle = preparePatchpointForExceptions(patchpoint);
         patchpoint->clobber(RegisterSet::macroClobberedGPRs());
         patchpoint->numGPScratchRegisters = domJIT->numGPScratchRegisters;
@@ -24100,7 +24027,6 @@ IGNORE_CLANG_WARNINGS_END
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(left);
         patchpoint->appendSomeRegister(right);
-        appendTagRegistersLate(patchpoint);
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
             preparePatchpointForExceptions(patchpoint);
         patchpoint->numGPScratchRegisters = 1;
@@ -24171,7 +24097,6 @@ IGNORE_CLANG_WARNINGS_END
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(left);
         patchpoint->appendSomeRegister(right);
-        appendTagRegistersLate(patchpoint);
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
             preparePatchpointForExceptions(patchpoint);
         patchpoint->numGPScratchRegisters = BinaryBitOpGenerator::needsScratchGPR ? 1 : 0;
@@ -24235,7 +24160,6 @@ IGNORE_CLANG_WARNINGS_END
         PatchpointValue* patchpoint = m_out.patchpoint(Int64);
         patchpoint->appendSomeRegister(left);
         patchpoint->appendSomeRegister(right);
-        appendTagRegistersLate(patchpoint);
         RefPtr<PatchpointExceptionHandle> exceptionHandle =
             preparePatchpointForExceptions(patchpoint);
         patchpoint->numGPScratchRegisters = 1;
@@ -26711,24 +26635,96 @@ IGNORE_CLANG_WARNINGS_END
         return m_out.aShr(value, m_out.constInt64(JSValue::int52ShiftAmount));
     }
 
+#if CPU(X86_64)
+    LValue rotatedTag(LValue jsValue)
+    {
+        return m_out.castToInt32(m_out.rotL(jsValue, m_out.constInt32(JSValue::TagRotationAmount)));
+    }
+#endif
+    LValue shiftedTag(LValue jsValue)
+    {
+        return m_out.lShr(jsValue, m_out.constInt32(JSValue::NumberTagShift));
+    }
+    LValue isBoxedDouble(LValue jsValue, SpeculatedType type = SpecFullTop)
+    {
+        if (LValue proven = isProvenValue(type, SpecFullDouble))
+            return proven;
+#if CPU(X86_64)
+        return m_out.testNonZero32(rotatedTag(jsValue), m_out.constInt32(JSValue::RotatedDoubleMask));
+#else
+        return m_out.testNonZero64(jsValue, m_doubleMask);
+#endif
+    }
+    LValue isNotBoxedDouble(LValue jsValue, SpeculatedType type = SpecFullTop)
+    {
+        if (LValue proven = isProvenValue(type, ~SpecFullDouble))
+            return proven;
+#if CPU(X86_64)
+        return m_out.testIsZero32(rotatedTag(jsValue), m_out.constInt32(JSValue::RotatedDoubleMask));
+#else
+        return m_out.testIsZero64(jsValue, m_doubleMask);
+#endif
+    }
+#if CPU(ARM64)
+    // B3 lowers signed LessThan/GreaterEqual against this bound to one shifted cmp and overflow branch;
+    // a boxed Int32 is the only encoding signed less than its own bound.
+    LValue int32UpperBoundFor(LValue value)
+    {
+        return m_out.bitOr(m_out.lShr(value, m_out.constInt32(JSValue::TagRotationAmount)), m_int32Tag);
+    }
+#endif
     LValue isInt32(LValue jsValue, SpeculatedType type = SpecFullTop)
     {
         if (LValue proven = isProvenValue(type, SpecInt32Only))
             return proven;
-        return m_out.aboveOrEqual(jsValue, m_numberTag);
+        if (!(type & ~SpecFullNumber))
+            return isNotBoxedDouble(jsValue);
+        if (!(type & SpecFullDouble)) {
+#if CPU(X86_64)
+            return m_out.lessThan(jsValue, m_out.int64Zero);
+#else
+            return m_out.testNonZero64(jsValue, m_int32Tag);
+#endif
+        }
+#if CPU(ARM64)
+        return m_out.lessThan(jsValue, int32UpperBoundFor(jsValue));
+#else
+        return m_out.equal(m_out.castToInt32(shiftedTag(jsValue)), m_out.constInt32(static_cast<int32_t>(JSValue::ShiftedInt32Tag)));
+#endif
     }
     LValue isNotInt32(LValue jsValue, SpeculatedType type = SpecFullTop)
     {
         if (LValue proven = isProvenValue(type, ~SpecInt32Only))
             return proven;
-        return m_out.below(jsValue, m_numberTag);
+        if (!(type & ~SpecFullNumber))
+            return isBoxedDouble(jsValue);
+        if (!(type & SpecFullDouble)) {
+#if CPU(X86_64)
+            return m_out.greaterThanOrEqual(jsValue, m_out.int64Zero);
+#else
+            return m_out.testIsZero64(jsValue, m_int32Tag);
+#endif
+        }
+#if CPU(ARM64)
+        return m_out.greaterThanOrEqual(jsValue, int32UpperBoundFor(jsValue));
+#else
+        return m_out.notEqual(m_out.castToInt32(shiftedTag(jsValue)), m_out.constInt32(static_cast<int32_t>(JSValue::ShiftedInt32Tag)));
+#endif
     }
     LValue areNotBothInt32(LValue left, SpeculatedType leftType, LValue right, SpeculatedType rightType)
     {
         if (isProvenValue(leftType, ~SpecInt32Only) || isProvenValue(rightType, ~SpecInt32Only))
             return m_out.bitOr(isNotInt32(left, leftType), isNotInt32(right, rightType));
-        // A boxed int32 has every bit of m_numberTag set, so both are int32 iff their AND does.
-        return m_out.below(m_out.bitAnd(left, right), m_numberTag);
+        if (!((leftType | rightType) & ~SpecFullNumber))
+            return isBoxedDouble(m_out.bitOr(left, right));
+#if CPU(ARM64)
+        auto needsFullInt32Check = [](SpeculatedType type) {
+            return (type & SpecFullDouble) && (type & ~SpecFullNumber);
+        };
+        if (needsFullInt32Check(leftType) && needsFullInt32Check(rightType))
+            return m_out.greaterThanOrEqual(m_out.bitOr(left, right), int32UpperBoundFor(m_out.bitAnd(left, right)));
+#endif
+        return m_out.bitOr(isNotInt32(left, leftType), isNotInt32(right, rightType));
     }
     LValue unboxInt32(LValue jsValue)
     {
@@ -26736,7 +26732,7 @@ IGNORE_CLANG_WARNINGS_END
     }
     LValue boxInt32(LValue value)
     {
-        return m_out.add(m_out.zeroExt(value, Int64), m_numberTag);
+        return m_out.bitOr(m_out.zeroExt(value, Int64), m_int32Tag);
     }
 
     LValue isCellOrMisc(LValue jsValue, SpeculatedType type = SpecFullTop)
@@ -26744,26 +26740,34 @@ IGNORE_CLANG_WARNINGS_END
         SpeculatedType filter = SpecCellCheck | SpecMisc;
         if (LValue proven = isProvenValue(type, filter))
             return proven;
-        return m_out.testIsZero64(jsValue, m_numberTag);
+#if CPU(X86_64)
+        return m_out.isZero64(shiftedTag(jsValue));
+#else
+        return m_out.testIsZero64(jsValue, m_numberMask);
+#endif
     }
     LValue isNotCellOrMisc(LValue jsValue, SpeculatedType type = SpecFullTop)
     {
         SpeculatedType filter = SpecCellCheck | SpecMisc;
         if (LValue proven = isProvenValue(type, ~filter))
             return proven;
-        return m_out.testNonZero64(jsValue, m_numberTag);
+#if CPU(X86_64)
+        return m_out.notZero64(shiftedTag(jsValue));
+#else
+        return m_out.testNonZero64(jsValue, m_numberMask);
+#endif
     }
 
     LValue unboxDouble(LValue jsValue, LValue* unboxedAsInt = nullptr)
     {
-        LValue asInt = m_out.add(jsValue, m_numberTag);
+        LValue asInt = m_out.bitNot(jsValue);
         if (unboxedAsInt)
             *unboxedAsInt = asInt;
         return m_out.bitCast(asInt, Double);
     }
     LValue boxDouble(LValue doubleValue)
     {
-        return m_out.sub(m_out.bitCast(doubleValue, Int64), m_numberTag);
+        return m_out.bitNot(m_out.bitCast(doubleValue, Int64));
     }
 
     LValue jsValueToStrictInt52(Edge edge, LValue boxedValue, bool canIgnoreNegativeZero)
@@ -26884,14 +26888,22 @@ IGNORE_CLANG_WARNINGS_END
     {
         if (LValue proven = isProvenValue(type, ~SpecCellCheck))
             return proven;
+#if CPU(X86_64)
+        return m_out.testNonZero32(rotatedTag(jsValue), m_out.constInt32(JSValue::RotatedNotCellMask));
+#else
         return m_out.testNonZero64(jsValue, m_notCellMask);
+#endif
     }
 
     LValue isCell(LValue jsValue, SpeculatedType type = SpecFullTop)
     {
         if (LValue proven = isProvenValue(type, SpecCellCheck))
             return proven;
+#if CPU(X86_64)
+        return m_out.testIsZero32(rotatedTag(jsValue), m_out.constInt32(JSValue::RotatedNotCellMask));
+#else
         return m_out.testIsZero64(jsValue, m_notCellMask);
+#endif
     }
 
     LValue isNotMisc(LValue value, SpeculatedType type = SpecFullTop)
@@ -28282,22 +28294,6 @@ IGNORE_CLANG_WARNINGS_END
         m_out.appendTo(continuation);
     }
 
-    void appendTagRegisters(PatchpointValue* patchpoint)
-    {
-#if !CPU(ARM64)
-        patchpoint->append(m_notCellMask, ValueRep::reg(GPRInfo::notCellMaskRegister));
-#endif
-        patchpoint->append(m_numberTag, ValueRep::reg(GPRInfo::numberTagRegister));
-    }
-
-    void appendTagRegistersLate(PatchpointValue* patchpoint)
-    {
-#if !CPU(ARM64)
-        patchpoint->append(m_notCellMask, ValueRep::lateReg(GPRInfo::notCellMaskRegister));
-#endif
-        patchpoint->append(m_numberTag, ValueRep::lateReg(GPRInfo::numberTagRegister));
-    }
-
     RefPtr<PatchpointExceptionHandle> preparePatchpointForExceptions(PatchpointValue* value)
     {
         if (Options::validateDFGMayExit()) [[unlikely]] {
@@ -29018,8 +29014,9 @@ IGNORE_CLANG_WARNINGS_END
     LValue m_callFrame;
     LValue m_vmValue;
     LValue m_captured;
-    LValue m_numberTag;
-    LValue m_numberTagAsDouble;
+    LValue m_numberMask;
+    LValue m_int32Tag;
+    LValue m_doubleMask;
     LValue m_notCellMask;
 
     HashMap<Node*, LoweredNodeValue> m_int32Values;

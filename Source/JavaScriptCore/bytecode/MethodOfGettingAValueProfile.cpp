@@ -66,7 +66,7 @@ void MethodOfGettingAValueProfile::emitReportGeneratorLocals(CCallHelpers& jit, 
     jit.call(GPRInfo::nonArgGPR0, OperationPtrTag);
 }
 
-void MethodOfGettingAValueProfile::emitReportValue(CCallHelpers& jit, CodeBlock* optimizedCodeBlock, GPRReg valueGPR, GPRReg tempGPR, TagRegistersMode mode) const
+void MethodOfGettingAValueProfile::emitReportValue(CCallHelpers& jit, CodeBlock* optimizedCodeBlock, GPRReg valueGPR, GPRReg tempGPR) const
 {
     if (m_kind == Kind::None)
         return;
@@ -91,13 +91,13 @@ void MethodOfGettingAValueProfile::emitReportValue(CCallHelpers& jit, CodeBlock*
         
     case Kind::UnaryArithProfile: {
         if (UnaryArithProfile* result = profiledBlock->unaryArithProfileForBytecodeIndex(m_codeOrigin.bytecodeIndex()))
-            result->emitObserveResult(jit, valueGPR, tempGPR, mode);
+            result->emitObserveResult(jit, valueGPR, tempGPR);
         return;
     }
 
     case Kind::BinaryArithProfile: {
         if (BinaryArithProfile* result = profiledBlock->binaryArithProfileForBytecodeIndex(m_codeOrigin.bytecodeIndex()))
-            result->emitObserveResult(jit, valueGPR, tempGPR, mode);
+            result->emitObserveResult(jit, valueGPR, tempGPR);
         return;
     }
 

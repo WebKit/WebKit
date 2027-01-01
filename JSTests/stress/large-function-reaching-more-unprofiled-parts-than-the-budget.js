@@ -29,13 +29,14 @@ for (let i = 0; i < 4; ++i) {
         object["p" + part + "_" + i] = part * 10 + i + 0.5;
 }
 
+let compiles = 0;
 for (let stage = 0; stage <= parts; ++stage) {
     let expected = test({ ...object }, 2, stage);
-    for (let i = 0; i < testLoopCount / 10; ++i)
+    for (let i = 0; i < testLoopCount && numberOfDFGCompiles(test) <= compiles; ++i)
         shouldBe(test(object, 2, stage), expected);
+    compiles = numberOfDFGCompiles(test);
 }
 
-let compiles = numberOfDFGCompiles(test);
 let retries = reoptimizationRetryCount(test);
 if (compiles - retries < 2)
     throw new Error("backed off for most newly reached parts: " + compiles + " compiles, retry count " + retries);

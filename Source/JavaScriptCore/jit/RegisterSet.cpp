@@ -85,20 +85,11 @@ RegisterSet RegisterSet::reservedHardwareRegisters()
     return result;
 }
 
-RegisterSet RegisterSet::runtimeTagRegisters()
-{
-    RegisterSet result;
-    result.add(GPRInfo::numberTagRegister);
-    result.add(GPRInfo::notCellMaskRegister);
-    return result;
-}
-
 RegisterSet RegisterSet::specialRegisters()
 {
     RegisterSet result;
     result.merge(stackRegisters());
     result.merge(reservedHardwareRegisters());
-    result.merge(runtimeTagRegisters());
     return result;
 }
 
@@ -217,21 +208,13 @@ RegisterSet RegisterSet::llintBaselineCalleeSaveRegisters()
 #if CPU(X86_64)
     static_assert(GPRInfo::regCS1 == GPRInfo::metadataTableRegister);
     static_assert(GPRInfo::regCS2 == GPRInfo::jitDataRegister);
-    static_assert(GPRInfo::regCS3 == GPRInfo::numberTagRegister);
-    static_assert(GPRInfo::regCS4 == GPRInfo::notCellMaskRegister);
     result.add(GPRInfo::regCS1);
     result.add(GPRInfo::regCS2);
-    result.add(GPRInfo::regCS3);
-    result.add(GPRInfo::regCS4);
 #elif CPU(ARM64) || CPU(RISCV64)
     static_assert(GPRInfo::regCS6 == GPRInfo::metadataTableRegister);
     static_assert(GPRInfo::regCS7 == GPRInfo::jitDataRegister);
-    static_assert(GPRInfo::regCS8 == GPRInfo::numberTagRegister);
-    static_assert(GPRInfo::regCS9 == GPRInfo::notCellMaskRegister);
     result.add(GPRInfo::regCS6);
     result.add(GPRInfo::regCS7);
-    result.add(GPRInfo::regCS8);
-    result.add(GPRInfo::regCS9);
 #else
     UNREACHABLE_FOR_PLATFORM();
 #endif
@@ -245,18 +228,12 @@ RegisterSet RegisterSet::dfgCalleeSaveRegisters()
     result.add(GPRInfo::regCS0);
     result.add(GPRInfo::regCS1);
     static_assert(GPRInfo::regCS2 == GPRInfo::jitDataRegister);
-    static_assert(GPRInfo::regCS3 == GPRInfo::numberTagRegister);
-    static_assert(GPRInfo::regCS4 == GPRInfo::notCellMaskRegister);
     result.add(GPRInfo::regCS2);
     result.add(GPRInfo::regCS3);
     result.add(GPRInfo::regCS4);
 #elif CPU(ARM64) || CPU(RISCV64)
     static_assert(GPRInfo::regCS7 == GPRInfo::jitDataRegister);
-    static_assert(GPRInfo::regCS8 == GPRInfo::numberTagRegister);
-    static_assert(GPRInfo::regCS9 == GPRInfo::notCellMaskRegister);
     result.add(GPRInfo::regCS7);
-    result.add(GPRInfo::regCS8);
-    result.add(GPRInfo::regCS9);
 #else
     UNREACHABLE_FOR_PLATFORM();
 #endif
@@ -271,8 +248,6 @@ RegisterSet RegisterSet::ftlCalleeSaveRegisters()
     result.add(GPRInfo::regCS0);
     result.add(GPRInfo::regCS1);
     static_assert(GPRInfo::regCS2 == GPRInfo::jitDataRegister);
-    static_assert(GPRInfo::regCS3 == GPRInfo::numberTagRegister);
-    static_assert(GPRInfo::regCS4 == GPRInfo::notCellMaskRegister);
     result.add(GPRInfo::regCS2);
     result.add(GPRInfo::regCS3);
     result.add(GPRInfo::regCS4);
@@ -286,8 +261,6 @@ RegisterSet RegisterSet::ftlCalleeSaveRegisters()
     result.add(GPRInfo::regCS5);
     result.add(GPRInfo::regCS6);
     static_assert(GPRInfo::regCS7 == GPRInfo::jitDataRegister);
-    static_assert(GPRInfo::regCS8 == GPRInfo::numberTagRegister);
-    static_assert(GPRInfo::regCS9 == GPRInfo::notCellMaskRegister);
     result.add(GPRInfo::regCS7);
     result.add(GPRInfo::regCS8);
     result.add(GPRInfo::regCS9);
@@ -308,8 +281,6 @@ RegisterSet RegisterSet::ftlCalleeSaveRegisters()
     result.add(GPRInfo::regCS5);
     result.add(GPRInfo::regCS6);
     static_assert(GPRInfo::regCS7 == GPRInfo::jitDataRegister);
-    static_assert(GPRInfo::regCS8 == GPRInfo::numberTagRegister);
-    static_assert(GPRInfo::regCS9 == GPRInfo::notCellMaskRegister);
     result.add(GPRInfo::regCS7);
     result.add(GPRInfo::regCS8);
     result.add(GPRInfo::regCS9);
