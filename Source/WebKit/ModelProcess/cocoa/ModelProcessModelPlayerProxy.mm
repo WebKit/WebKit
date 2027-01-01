@@ -1439,6 +1439,10 @@ void ModelProcessModelPlayerProxy::setEntityTransform(WebCore::NodeIdentifier no
             RESRT childSRT = childEntityTransformSRT(tracked);
             [entity setTransform:WKEntityTransform({ childSRT.scale, childSRT.rotation, childSRT.translation })];
             updateAnchoredPortalChildTransforms();
+#if HAVE(CORE_RE)
+            if (effectiveStageModeOperation() != WebCore::StageModeOperation::None && !stageModeInteractionInProgress())
+                [m_stageModeInteractionDriver setContainerTransformInPortal];
+#endif
         }
         return;
     }
@@ -1801,6 +1805,10 @@ void ModelProcessModelPlayerProxy::setPortalTransform(const WebCore::UsedPortalT
     computeTransform(effectiveStageModeOperation() == WebCore::StageModeOperation::None);
     updateTransform();
     updatePortalSceneLayerGeometry();
+#if HAVE(CORE_RE)
+    if (effectiveStageModeOperation() != WebCore::StageModeOperation::None && !stageModeInteractionInProgress())
+        [m_stageModeInteractionDriver setContainerTransformInPortal];
+#endif
 }
 
 void ModelProcessModelPlayerProxy::setPortalAction(WebCore::PortalActionKind kind)
@@ -2894,6 +2902,8 @@ void ModelProcessModelPlayerProxy::sceneGraphAsTextForTesting(std::optional<WebC
 #endif
 
     REEntityRef rootEntity = rootNode ? [entityForNode(*rootNode) coreEntity] : m_containerEntity.get();
+    if (!rootNode && m_stageModeInteractionDriver)
+        rootEntity = [m_stageModeInteractionDriver interactionContainerRef];
     if (!rootEntity) {
         completionHandler({ });
         return;
