@@ -285,14 +285,22 @@ ALWAYS_INLINE static double parseIntString(JSGlobalObject* globalObject, JSStrin
     // used again, so allocating a StringImpl for it would only add work for the allocator and the sweeper.
     constexpr unsigned maxLengthForStackCopy = 64;
     if (string->isNonSubstringRope() && string->length() <= maxLengthForStackCopy) {
+        unsigned length = string->length();
+        if (!length)
+            return PNaN;
         if (string->is8Bit()) {
+            if (radix == 10 || !radix) {
+                Latin1Character firstChar = static_cast<Latin1Character>(string->firstCharacter());
+                if (!isASCIIDigit(firstChar) && firstChar != '-' && firstChar != '+' && !isStrWhiteSpace(firstChar))
+                    return PNaN;
+            }
             std::array<Latin1Character, maxLengthForStackCopy> buffer;
-            auto characters = std::span { buffer }.first(string->length());
+            auto characters = std::span { buffer }.first(length);
             string->resolveToBuffer(characters);
             return parseInt(StringView { characters }, radix);
         }
         std::array<char16_t, maxLengthForStackCopy> buffer;
-        auto characters = std::span { buffer }.first(string->length());
+        auto characters = std::span { buffer }.first(length);
         string->resolveToBuffer(characters);
         return parseInt(StringView { characters }, radix);
     }

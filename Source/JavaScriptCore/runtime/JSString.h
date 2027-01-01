@@ -245,6 +245,7 @@ public:
     GCOwnedDataScope<const RefPtr<StringImpl>&> tryGetValueWithoutGC() const;
     StringImpl* getValueImpl() const;
     StringImpl* tryGetValueImpl() const;
+    ALWAYS_INLINE char16_t firstCharacter() const;
     ALWAYS_INLINE unsigned length() const;
 
     NODELETE JSValue toPrimitive(JSGlobalObject*, PreferredPrimitiveType) const;
@@ -827,6 +828,27 @@ inline StringImpl* JSString::tryGetValueImpl() const
     if (pointer & isRopeInPointer)
         return nullptr;
     return std::bit_cast<StringImpl*>(pointer);
+}
+
+ALWAYS_INLINE char16_t JSString::firstCharacter() const
+{
+    ASSERT(length());
+    const JSString* current = this;
+    while (current->isRope()) {
+        const auto* rope = static_cast<const JSRopeString*>(current);
+        if (rope->isSubstring())
+            return rope->substringBase()->getValueImpl()->at(rope->substringOffset());
+        if (JSString* fiber0 = rope->fiber0(); fiber0->length()) {
+            current = fiber0;
+            continue;
+        }
+        if (JSString* fiber1 = rope->fiber1(); fiber1 && fiber1->length()) {
+            current = fiber1;
+            continue;
+        }
+        current = rope->fiber2();
+    }
+    return current->getValueImpl()->at(0);
 }
 
 inline JSString* asString(JSValue value)
