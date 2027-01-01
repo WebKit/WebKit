@@ -42,6 +42,7 @@
 #include <WebCore/StyleFontVariantNumeric.h>
 #include <WebCore/StyleFontVariantPosition.h>
 #include <WebCore/StyleTextRendering.h>
+#include <WebCore/StyleTextSpacingTrim.h>
 #include <WebCore/TextSpacing.h>
 #include <wtf/Platform.h>
 #include <wtf/RefCountedFixedVector.h>
@@ -101,7 +102,7 @@ public:
     FontWidthVariant widthVariant() const { return static_cast<FontWidthVariant>(m_widthVariant); }
     Style::TextRendering textRenderingMode() const { return static_cast<Style::TextRendering>(m_textRendering); }
     Style::FontOpticalSizing opticalSizing() const { return static_cast<Style::FontOpticalSizing>(m_opticalSizing); }
-    TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
+    Style::TextSpacingTrim textSpacingTrim() const { return m_textSpacingTrim; }
     TextAutospace textAutospace() const { return m_textAutospace; }
     const FontFeatureSettings& featureSettings() const LIFETIME_BOUND { return m_featureSettings; }
     const FontVariationSettings& variationSettings() const LIFETIME_BOUND { return m_variationSettings; }
@@ -162,7 +163,7 @@ public:
     void setWidthVariant(FontWidthVariant variant) { m_widthVariant = std::to_underlying(variant); } // Make sure new callers of this sync with FontPlatformData::isForTextCombine()!
     void setTextRenderingMode(Style::TextRendering rendering) { m_textRendering = std::to_underlying(rendering); }
     void setOpticalSizing(Style::FontOpticalSizing sizing) { m_opticalSizing = std::to_underlying(sizing); }
-    void setTextSpacingTrim(TextSpacingTrim v) { m_textSpacingTrim = v; }
+    void setTextSpacingTrim(Style::TextSpacingTrim v) { m_textSpacingTrim = v; }
     void setTextAutospace(TextAutospace v) { m_textAutospace = v; }
     void setFeatureSettings(FontFeatureSettings&& settings) { m_featureSettings = WTF::move(settings); }
     void setVariationSettings(FontVariationSettings&& settings) { m_variationSettings = WTF::move(settings); }
@@ -264,7 +265,7 @@ private:
     Style::FontVariantNumeric m_variantNumeric;
     Style::FontVariantEastAsian m_variantEastAsian;
 
-    TextSpacingTrim m_textSpacingTrim;
+    Style::TextSpacingTrim m_textSpacingTrim;
     TextAutospace m_textAutospace;
 };
 

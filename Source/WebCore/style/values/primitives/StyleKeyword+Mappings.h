@@ -69,6 +69,7 @@
 #include "StyleTextDecorationLine.h"
 #include "StyleTextEmphasisPosition.h"
 #include "StyleTextRendering.h"
+#include "StyleTextSpacingTrim.h"
 #include "StyleTextTransform.h"
 #include "StyleTextUnderlinePosition.h"
 #include "StyleTouchAction.h"
@@ -78,7 +79,6 @@
 #include "StyleWebKitTouchCallout.h"
 #include "StyleWhiteSpaceTrim.h"
 #include "TextFlags.h"
-#include "TextSpacing.h"
 #include "ThemeTypes.h"
 #include "UnicodeBidi.h"
 #include "WritingMode.h"
@@ -2452,7 +2452,7 @@ DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE
 #undef FOR_EACH
 
-#define TYPE TextSpacingTrim::TrimType
+#define TYPE Style::TextSpacingTrim::Type
 #define FOR_EACH(CASE) CASE(SpaceAll) CASE(TrimAll) CASE(Auto)
 DEFINE_TO_FROM_CSS_VALUE_ID_FUNCTIONS
 #undef TYPE

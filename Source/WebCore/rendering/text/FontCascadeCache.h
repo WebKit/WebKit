@@ -65,7 +65,7 @@ struct FontCascadeCacheKey {
     bool hasComplexFontSelector { true };
     Style::FontKerning kerning { Style::FontKerning::Auto };
     Style::TextRendering textRenderingMode { Style::TextRendering::Auto };
-    TextSpacingTrim textSpacingTrim { TextSpacingTrim::TrimType::SpaceAll };
+    Style::TextSpacingTrim textSpacingTrim { CSS::Keyword::SpaceAll { } };
     UScriptCode script { USCRIPT_COMMON };
     NonCJKGlyphOrientation nonCJKGlyphOrientation { NonCJKGlyphOrientation::Mixed };
     Style::FontSynthesisSmallCaps fontSynthesisSmallCaps { Style::FontSynthesisSmallCaps::Auto };

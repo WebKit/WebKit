@@ -26,6 +26,7 @@
 
 #include <WebCore/StyleValueTypes.h>
 #include <WebCore/TextSpacing.h>
+#include <wtf/Hasher.h>
 
 namespace WebCore::Style {
 
@@ -33,20 +34,33 @@ namespace WebCore::Style {
 // FIXME: Only `space-all`, `trim-all` and `auto` are currently supported.
 // https://drafts.csswg.org/css-text-4/#propdef-text-spacing-trim
 struct TextSpacingTrim {
-    constexpr TextSpacingTrim(CSS::Keyword::SpaceAll) : value { WebCore::TextSpacingTrim::TrimType::SpaceAll } { }
-    constexpr TextSpacingTrim(CSS::Keyword::TrimAll) : value { WebCore::TextSpacingTrim::TrimType::TrimAll } { }
-    constexpr TextSpacingTrim(CSS::Keyword::Auto) : value { WebCore::TextSpacingTrim::TrimType::Auto } { }
+    enum class Type : uint8_t { SpaceAll, TrimAll, Auto };
 
-    constexpr TextSpacingTrim(WebCore::TextSpacingTrim platform) : value { platform.type() } { }
-    constexpr TextSpacingTrim(WebCore::TextSpacingTrim::TrimType platformType) : value { platformType } { }
+    constexpr TextSpacingTrim(CSS::Keyword::SpaceAll) : value { Type::SpaceAll } { }
+    constexpr TextSpacingTrim(CSS::Keyword::TrimAll) : value { Type::TrimAll } { }
+    constexpr TextSpacingTrim(CSS::Keyword::Auto) : value { Type::Auto } { }
 
-    constexpr WebCore::TextSpacingTrim::TrimType platform() const { return value; }
+    constexpr TextSpacingTrim(Type type) : value { type } { }
+
+    constexpr bool isSpaceAll() const { return value == Type::SpaceAll; }
+
+    constexpr bool shouldTrimSpacing(TextSpacing::CharacterClass characterClass) const
+    {
+        using enum TextSpacing::CharacterClass;
+        return value == Type::TrimAll
+            && (characterClass == FullWidthOpeningPunctuation || characterClass == FullWidthClosingPunctuation || characterClass == FullWidthMiddleDotPunctuation);
+    }
 
     constexpr bool operator==(const TextSpacingTrim&) const = default;
 
-    WebCore::TextSpacingTrim::TrimType value;
+    Type value;
 };
 DEFINE_TYPE_WRAPPER_GET(TextSpacingTrim, value);
+
+inline void add(Hasher& hasher, const TextSpacingTrim& textSpacingTrim)
+{
+    add(hasher, textSpacingTrim.value);
+}
 
 } // namespace WebCore::Style
 

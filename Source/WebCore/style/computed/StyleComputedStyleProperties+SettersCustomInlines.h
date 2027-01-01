@@ -114,7 +114,7 @@ inline void ComputedStyleProperties::setCursor(Cursor cursor)
 inline void ComputedStyleProperties::setTextSpacingTrim(TextSpacingTrim value)
 {
     auto description = fontDescription();
-    description.setTextSpacingTrim(value.platform());
+    description.setTextSpacingTrim(value);
     setFontDescription(WTF::move(description));
 }
 
