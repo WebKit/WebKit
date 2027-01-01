@@ -2125,7 +2125,25 @@ LayoutUnit RenderBlockFlow::handleAfterSideOfBlock(MarginInfo& marginInfo, Layou
     }
 
     // Now add in our bottom border/padding.
-    borderBoxLogicalHeight += borderAndPaddingAfter() + scrollbarLogicalHeight();
+    auto afterSideLogicalHeight = borderAndPaddingAfter() + scrollbarLogicalHeight();
+    auto paginationStrutForAfterSide = [&] -> LayoutUnit {
+        if (!afterSideLogicalHeight || isRenderTableCell() || !logicalHeightBehavesAsAuto())
+            return { };
+        auto& logicalMinHeight = style().logicalMinHeight();
+        if (!style().logicalMaxHeight().isNone() || !(logicalMinHeight.isAuto() || logicalMinHeight.isKnownZero()))
+            return { };
+        if (!pageLogicalHeightForOffset(borderBoxLogicalHeight) || !hasNextPage(borderBoxLogicalHeight))
+            return { };
+        auto remainingLogicalHeight = pageRemainingLogicalHeightForOffset(borderBoxLogicalHeight, IncludePageBoundary);
+        if (!remainingLogicalHeight || remainingLogicalHeight >= afterSideLogicalHeight)
+            return { };
+        if (afterSideLogicalHeight > pageLogicalHeightForOffset(borderBoxLogicalHeight + remainingLogicalHeight) || !hasPossibleBreakPointAt(borderBoxLogicalHeight))
+            return { };
+        setPageBreak(borderBoxLogicalHeight, afterSideLogicalHeight - remainingLogicalHeight);
+        updateMinimumPageHeight(borderBoxLogicalHeight, afterSideLogicalHeight);
+        return remainingLogicalHeight;
+    };
+    borderBoxLogicalHeight += paginationStrutForAfterSide() + afterSideLogicalHeight;
 
     // Negative margins can cause our height to shrink below our minimal height (border/padding).
     // If this happens, ensure that the computed height is increased to the minimal height.
@@ -2135,6 +2153,36 @@ LayoutUnit RenderBlockFlow::handleAfterSideOfBlock(MarginInfo& marginInfo, Layou
     setCollapsedBottomMargin(marginInfo);
 
     return borderBoxLogicalHeight;
+}
+
+// https://drafts.csswg.org/css-break-3/#possible-breaks
+bool RenderBlockFlow::hasPossibleBreakPointAt(LayoutUnit logicalOffset) const
+{
+    if (childrenInline())
+        return hasContentfulInlineOrBlockLine() && logicalOffset > borderAndPaddingBefore() + inlineLayout()->contentLogicalHeight();
+
+    bool hasFollowingSibling = false;
+    for (CheckedPtr child = lastInFlowChildBox(); child; child = child->previousInFlowSiblingBox()) {
+        if (child->isExcludedFromNormalLayout() || child->isForceHiddenByLineClamp())
+            continue;
+        auto childLogicalTop = logicalTopForChild(*child);
+        auto childLogicalBottom = childLogicalTop + logicalHeightForChild(*child);
+        if (hasFollowingSibling ? logicalOffset >= childLogicalBottom : logicalOffset > childLogicalBottom + std::max(0_lu, marginAfterForChild(*child)))
+            return true;
+        if (logicalOffset > childLogicalBottom)
+            return false;
+        if (logicalOffset < childLogicalTop || childLogicalTop == childLogicalBottom) {
+            hasFollowingSibling = true;
+            continue;
+        }
+        CheckedPtr childBlock = dynamicDowncast<RenderBlockFlow>(*child);
+        if (!childBlock || childBoxIsUnsplittableForFragmentation(*child))
+            return false;
+        auto childOffset = logicalOffset - childLogicalTop;
+        return childOffset <= childBlock->logicalHeight() - childBlock->borderAndPaddingAfter() - childBlock->scrollbarLogicalHeight()
+            && childBlock->hasPossibleBreakPointAt(childOffset);
+    }
+    return false;
 }
 
 void RenderBlockFlow::setMaxMarginBeforeValues(LayoutUnit pos, LayoutUnit neg)

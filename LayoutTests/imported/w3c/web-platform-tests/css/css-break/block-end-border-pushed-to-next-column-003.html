@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<link rel="author" title="Ahmad Saleem" href="mailto:ahmad.saleem792+github@gmail.com">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/#possible-breaks">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/#unforced-breaks">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<meta name="assert" content="A block-end border is not split when the Class C break point that precedes it is inside a descendant that ends flush with the block's content edge, but is pushed to the next column.">
+<p>Test passes if there is a filled green square.</p>
+<div style="margin-left:-100px; columns:2; column-fill:auto; column-gap:0; width:200px; height:100px;">
+  <div style="border-bottom:100px solid green;">
+    <div>
+      <div style="height:10px;">
+        <div style="height:5px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
