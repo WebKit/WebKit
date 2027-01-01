@@ -31,6 +31,18 @@
 
 PAS_BEGIN_EXTERN_C;
 
+/* An immutable vector replaces its array each time it grows and never frees the old one, so every array it outgrows
+   stays allocated for good. The arrays come from the immortal heap's overaligned chunk rather than its plain one: the
+   plain chunk is carved from the part of the compact heap reservation that PAS_DEFINE_COMPACT_PTR can reach, which is
+   the scarce part. The vector's own pointer is a compact atomic pointer, which reaches the whole reservation.
+
+   Overaligned allocations are aligned to PAS_IMMUTABLE_VECTOR_ALIGNMENT bytes, so an array that isn't a multiple of
+   that size wastes the rest. Capacities are therefore multiples of PAS_IMMUTABLE_VECTOR_CAPACITY_UNIT(type)
+   elements: the first array holds one unit, and growing from c elements to (c + unit / 2) * 2 keeps it a multiple
+   (for 4-byte elements: 4, 12, 28, 60, ... elements, which is 16, 48, 112, 240, ... bytes). */
+#define PAS_IMMUTABLE_VECTOR_ALIGNMENT PAS_OVERALIGNED_COMPACT_PTR_ALIGN
+#define PAS_IMMUTABLE_VECTOR_CAPACITY_UNIT(type) (PAS_IMMUTABLE_VECTOR_ALIGNMENT / sizeof(type))
+
 #define PAS_IMMUTABLE_VECTOR_INITIALIZER \
     { .array = PAS_COMPACT_ATOMIC_PTR_INITIALIZER, .size = 0, .capacity = 0 }
 
@@ -70,11 +82,12 @@ PAS_BEGIN_EXTERN_C;
             \
             PAS_ASSERT(vector->size == vector->capacity); \
             \
-            new_array_capacity = (vector->capacity + 1) << 1; \
+            new_array_capacity = (vector->capacity + PAS_IMMUTABLE_VECTOR_CAPACITY_UNIT(type) / 2) * 2; \
             PAS_ASSERT(vector->size < new_array_capacity); \
+            PAS_ASSERT(!(new_array_capacity * sizeof(type) % PAS_IMMUTABLE_VECTOR_ALIGNMENT)); \
             \
-            new_array = (type*)pas_immortal_heap_allocate_with_heap_lock_hold_mode( \
-                new_array_capacity * sizeof(type), \
+            new_array = (type*)pas_immortal_heap_allocate_with_alignment_and_heap_lock_hold_mode( \
+                new_array_capacity * sizeof(type), PAS_IMMUTABLE_VECTOR_ALIGNMENT, \
                 #name "/array", pas_object_allocation, \
                 heap_lock_hold_mode); \
             \
