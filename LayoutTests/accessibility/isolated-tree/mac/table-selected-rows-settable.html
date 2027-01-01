@@ -1,0 +1,33 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+<table id="table" border="1">
+<tr id="table-row"><th>Name</th><th>Value</th></tr>
+<tr><td>A</td><td>1</td></tr>
+</table>
+
+<div id="grid" role="grid">
+<div id="grid-row" role="row"><div role="gridcell">A</div><div role="gridcell">1</div></div>
+</div>
+
+<div id="tree" role="tree">
+<div role="treeitem">Item</div>
+</div>
+
+<script>
+var output = "This test ensures AXSelectedRows is only settable on elements that support it.\n\n";
+
+if (window.accessibilityController) {
+    for (const id of ["table", "table-row", "grid", "grid-row", "tree"]) {
+        const element = accessibilityController.accessibleElementById(id);
+        output += `${id}: supported ${element.isAttributeSupported("AXSelectedRows")}, settable ${element.isAttributeSettable("AXSelectedRows")}\n`;
+    }
+    debug(output);
+}
+</script>
+</body>
+</html>

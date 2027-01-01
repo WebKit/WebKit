@@ -2910,7 +2910,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
         return backingObject->canSetExpandedAttribute();
 
     if ([attributeName isEqualToString:NSAccessibilitySelectedRowsAttribute])
-        return YES;
+        return backingObject->isTree() || (backingObject->isExposableTable() && backingObject->supportsSelectedRows());
 
     if ([attributeName isEqualToString:NSAccessibilitySelectedTextAttribute]
         || [attributeName isEqualToString:NSAccessibilitySelectedTextRangeAttribute])
