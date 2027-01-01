@@ -1362,6 +1362,44 @@ static void testTextExtents(AccessibilityTest* test, gconstpointer)
     g_assert_cmpint(offset, ==, 4);
 }
 
+static void testTextExtentsGeneratedContent(AccessibilityTest* test, gconstpointer)
+{
+    test->showInWindow(800, 600);
+    test->loadHtml(
+        "<html>"
+        "  <body>"
+        "    <style>section::after { content: 'new'; display: block; }</style>"
+        "    <section><p>First</p></section>"
+        "  </body>"
+        "</html>",
+        nullptr);
+    test->waitUntilLoadFinished();
+
+    auto testApp = test->findTestApplication();
+    g_assert_true(ATSPI_IS_ACCESSIBLE(testApp.get()));
+
+    auto documentWeb = test->findDocumentWeb(testApp.get());
+    g_assert_true(ATSPI_IS_ACCESSIBLE(documentWeb.get()));
+    g_assert_cmpint(atspi_accessible_get_child_count(documentWeb.get(), nullptr), ==, 2);
+
+    GRefPtr<AtspiAccessible> generated = adoptGRef(atspi_accessible_get_child_at_index(documentWeb.get(), 1, nullptr));
+    g_assert_true(ATSPI_IS_TEXT(generated.get()));
+    GUniquePtr<char> text(atspi_text_get_text(ATSPI_TEXT(generated.get()), 0, -1, nullptr));
+    g_assert_cmpstr(text.get(), ==, "new");
+
+    GUniqueOutPtr<GError> error;
+    GUniquePtr<AtspiRect> rect(atspi_text_get_range_extents(ATSPI_TEXT(generated.get()), 0, 3, ATSPI_COORD_TYPE_WINDOW, &error.outPtr()));
+    g_assert_no_error(error.get());
+    g_assert_cmpint(rect->width, >, 10);
+    g_assert_cmpint(rect->height, >, 10);
+    rect.reset(atspi_text_get_character_extents(ATSPI_TEXT(generated.get()), 0, ATSPI_COORD_TYPE_WINDOW, &error.outPtr()));
+    g_assert_no_error(error.get());
+    g_assert_cmpint(rect->width, >, 0);
+    g_assert_cmpint(rect->height, >, 0);
+    g_assert_true(atspi_text_scroll_substring_to(ATSPI_TEXT(generated.get()), 0, 3, ATSPI_SCROLL_ANYWHERE, &error.outPtr()));
+    g_assert_no_error(error.get());
+}
+
 static void testTextSelections(AccessibilityTest* test, gconstpointer)
 {
     test->showInWindow(800, 600);
@@ -3689,6 +3727,7 @@ void beforeAll()
     AccessibilityTest::add("WebKitAccessibility", "text/surrogate-pair", testTextSurrogatePair);
     AccessibilityTest::add("WebKitAccessibility", "text/iterator", testTextIterator);
     AccessibilityTest::add("WebKitAccessibility", "text/extents", testTextExtents);
+    AccessibilityTest::add("WebKitAccessibility", "text/extents-generated-content", testTextExtentsGeneratedContent);
     AccessibilityTest::add("WebKitAccessibility", "text/selections", testTextSelections);
     AccessibilityTest::add("WebKitAccessibility", "text/attributes", testTextAttributes);
     AccessibilityTest::add("WebKitAccessibility", "text/state-changed", testTextStateChanged);

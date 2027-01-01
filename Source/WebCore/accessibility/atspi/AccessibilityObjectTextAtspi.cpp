@@ -542,12 +542,21 @@ std::optional<unsigned> AccessibilityObjectAtspi::characterIndex(char16_t charac
     return index;
 }
 
+IntRect AccessibilityObjectAtspi::rectForTextRange(unsigned utf16Offset, unsigned length) const
+{
+    Ref coreObject = *m_coreObject;
+    // Positions in generated content have no range in the document, so any range in it gets the box of the generated content.
+    if (RefPtr node = coreObject->node(); node && node->isPseudoElement())
+        return snappedIntRect(coreObject->elementRect());
+    return coreObject->doAXBoundsForRange(CharacterRange(utf16Offset, length));
+}
+
 IntRect AccessibilityObjectAtspi::boundsForRange(unsigned utf16Offset, unsigned length, Atspi::CoordinateType coordinateType) const
 {
     if (!m_coreObject)
         return { };
 
-    auto extents = m_coreObject->doAXBoundsForRange(CharacterRange(utf16Offset, length));
+    auto extents = rectForTextRange(utf16Offset, length);
 
     auto* frameView = m_coreObject->documentFrameView();
     if (!frameView)
@@ -949,7 +958,7 @@ bool AccessibilityObjectAtspi::scrollToMakeVisible(int startOffset, int endOffse
     if (!m_coreObject->renderer())
         return true;
 
-    IntRect rect = m_coreObject->doAXBoundsForRange(CharacterRange(utf16StartOffset, utf16EndOffset - utf16StartOffset));
+    IntRect rect = rectForTextRange(utf16StartOffset, utf16EndOffset - utf16StartOffset);
 
     if (m_coreObject->isScrollArea()) {
         if (auto* parent = m_coreObject->parentObject())
@@ -1009,7 +1018,7 @@ bool AccessibilityObjectAtspi::scrollToPoint(int startOffset, int endOffset, Ats
             point = frameView->contentsToWindow(frameView->screenToContents(point));
     }
 
-    IntRect rect = m_coreObject->doAXBoundsForRange(CharacterRange(utf16StartOffset, utf16EndOffset - utf16StartOffset));
+    IntRect rect = rectForTextRange(utf16StartOffset, utf16EndOffset - utf16StartOffset);
     point.move(-rect.x(), -rect.y());
     m_coreObject->scrollToGlobalPoint(WTF::move(point));
     return true;
