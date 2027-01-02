@@ -1,0 +1,3 @@
+This test passes if looking up and removing many radio button groups finishes without timing out.
+
+PASS

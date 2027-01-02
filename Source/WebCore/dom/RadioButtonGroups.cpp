@@ -248,7 +248,6 @@ void RadioButtonGroups::requiredStateChanged(HTMLInputElement& element)
 
 RefPtr<HTMLInputElement> RadioButtonGroups::checkedButtonForGroup(const AtomString& name) const
 {
-    m_nameToGroupMap.checkConsistency();
     Borrow nameToGroupMap { m_nameToGroupMap };
     auto* group = nameToGroupMap->get(name.impl());
     return group ? group->checkedButton() : nullptr;
@@ -282,7 +281,6 @@ void RadioButtonGroups::removeButton(HTMLInputElement& element)
     if (element.name().isEmpty())
         return;
 
-    m_nameToGroupMap.checkConsistency();
     auto it = m_nameToGroupMap.find(element.name());
     if (it == m_nameToGroupMap.end())
         return;
