@@ -25,6 +25,8 @@
 
 #import "config.h"
 
+#import "Helpers/PlatformUtilities.h"
+#import "Helpers/Test.h"
 #import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/cocoa/TestNSBundleExtras.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
@@ -32,6 +34,7 @@
 #import <WebKit/WKWebViewConfigurationPrivate.h>
 #import <WebKit/WKWebViewPrivate.h>
 #import <wtf/RetainPtr.h>
+#import <wtf/text/MakeString.h>
 
 TEST(WKWebView, SetOverrideContentSecurityPolicyWithEmptyStringForPageWithCSP)
 {
@@ -126,4 +129,54 @@ TEST(ContentSecurityPolicy, InvalidRequireTrustedTypesFor)
     RetainPtr webView = adoptNS([WKWebView new]);
     [webView loadRequest:server.request()];
     [webView _test_waitForDidFinishNavigation];
+}
+
+TEST(ContentSecurityPolicy, NetworkProcessCSPChecksStillEnforced)
+{
+    using namespace TestWebKitAPI;
+
+    HTTPServer otherServer({
+        { "/blocked"_s, { { { "Access-Control-Allow-Origin"_s, "*"_s } }, "secret"_s } },
+        { "/blocked-import.js"_s, { { { "Content-Type"_s, "text/javascript"_s } }, "self.imported = true;"_s } },
+    });
+
+    auto blockedURL = makeString(otherServer.origin(), "/blocked"_s);
+    auto blockedImportURL = makeString(otherServer.origin(), "/blocked-import.js"_s);
+    auto workerBody = makeString("try { importScripts('"_s, blockedImportURL, "'); postMessage('allowed'); } catch (e) { postMessage('blocked'); }"_s);
+
+    HTTPServer server({
+        { "/"_s, { {
+            { "Content-Type"_s, "text/html"_s },
+            { "Content-Security-Policy"_s, "default-src 'self'; connect-src 'self'; script-src 'self'; worker-src 'self'"_s },
+        }, "<!DOCTYPE html><body>csp</body>"_s } },
+        { "/redirect-to-blocked"_s, { 302, { { "Location"_s, blockedURL } } } },
+        { "/worker.js"_s, { {
+            { "Content-Type"_s, "text/javascript"_s },
+            { "Content-Security-Policy"_s, "script-src 'self'"_s },
+        }, workerBody } },
+    });
+
+    RetainPtr configuration = adoptNS([WKWebViewConfiguration new]);
+    [configuration setWebsiteDataStore:[WKWebsiteDataStore nonPersistentDataStore]];
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600) configuration:configuration.get()]);
+    [webView synchronouslyLoadRequest:server.request("/"_s)];
+
+    auto evalAsync = [&](NSString *script) -> RetainPtr<NSString> {
+        __block bool done = false;
+        __block RetainPtr<NSString> resultString;
+        [webView callAsyncJavaScript:script arguments:nil inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result, NSError *error) {
+            EXPECT_FALSE(error);
+            if ([result isKindOfClass:NSString.class])
+                resultString = result;
+            done = true;
+        }];
+        Util::run(&done);
+        return resultString;
+    };
+
+    // Redirected fetch to cross-origin URL must still be blocked by connect-src in NetworkProcess.
+    EXPECT_WK_STREQ(evalAsync(@"return await fetch('/redirect-to-blocked').then(() => 'allowed').catch(() => 'blocked')").get(), "blocked");
+
+    // importScripts() inside a worker must still be blocked by script-src in NetworkProcess.
+    EXPECT_WK_STREQ(evalAsync(@"return await new Promise(resolve => { const w = new Worker('/worker.js'); w.onmessage = e => resolve(e.data); w.onerror = () => resolve('error'); })").get(), "blocked");
 }

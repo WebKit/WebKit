@@ -325,14 +325,15 @@ void NetworkLoadChecker::checkRequest(ResourceRequest&& request, ContentSecurity
 {
     ResourceRequest originalRequest = request;
 
-    if (CheckedPtr contentSecurityPolicy = this->contentSecurityPolicy()) {
+    if (m_cspResponseHeaders && !m_cspResponseHeaders->headers().isEmpty()) {
         if (this->isRedirected()) {
-            auto type = m_options.mode == FetchOptions::Mode::Navigate ? ContentSecurityPolicy::InsecureRequestType::Navigation : ContentSecurityPolicy::InsecureRequestType::Load;
-            contentSecurityPolicy->upgradeInsecureRequestIfNeeded(request, type);
+            if (CheckedPtr contentSecurityPolicy = this->contentSecurityPolicy()) {
+                auto type = m_options.mode == FetchOptions::Mode::Navigate ? ContentSecurityPolicy::InsecureRequestType::Navigation : ContentSecurityPolicy::InsecureRequestType::Load;
+                contentSecurityPolicy->upgradeInsecureRequestIfNeeded(request, type);
+            }
         }
 
         if (!this->isAllowedByContentSecurityPolicy(request, client)) {
-            contentSecurityPolicy = nullptr;
             handler(this->accessControlErrorForValidationHandler("Blocked by Content Security Policy."_s));
             return;
         }
@@ -474,33 +475,49 @@ void NetworkLoadChecker::continueCheckingRequestOrDoSyntheticRedirect(ResourceRe
 
 bool NetworkLoadChecker::isAllowedByContentSecurityPolicy(const ResourceRequest& request, WebCore::ContentSecurityPolicyClient* client)
 {
-    CheckedPtr contentSecurityPolicy = this->contentSecurityPolicy();
-    contentSecurityPolicy->setClient(client);
-    auto clearContentSecurityPolicyClient = makeScopeExit([&] {
-        contentSecurityPolicy->setClient(nullptr);
-    });
+    auto checkWithPolicy = [&](NOESCAPE const auto& check) -> bool {
+        CheckedPtr contentSecurityPolicy = this->contentSecurityPolicy();
+        if (!contentSecurityPolicy)
+            return true;
 
-    auto preRedirectURL = m_networkResourceLoader ? m_networkResourceLoader->originalRequest().url() : URL();
-    auto redirectResponseReceived = isRedirected() ? ContentSecurityPolicy::RedirectResponseReceived::Yes : ContentSecurityPolicy::RedirectResponseReceived::No;
+        contentSecurityPolicy->setClient(client);
+        auto clearContentSecurityPolicyClient = makeScopeExit([&] {
+            contentSecurityPolicy->setClient(nullptr);
+        });
+
+        auto preRedirectURL = m_networkResourceLoader ? m_networkResourceLoader->originalRequest().url() : URL();
+        auto redirectResponseReceived = isRedirected() ? ContentSecurityPolicy::RedirectResponseReceived::Yes : ContentSecurityPolicy::RedirectResponseReceived::No;
+        return check(*contentSecurityPolicy, redirectResponseReceived, preRedirectURL);
+    };
+
     switch (m_options.destination) {
     case FetchOptions::Destination::Audioworklet:
     case FetchOptions::Destination::Paintworklet:
-        return contentSecurityPolicy->allowScriptFromSource(request.url(), { }, redirectResponseReceived, preRedirectURL);
+        return checkWithPolicy([&](auto& contentSecurityPolicy, auto redirectResponseReceived, const auto& preRedirectURL) {
+            return contentSecurityPolicy.allowScriptFromSource(request.url(), { }, redirectResponseReceived, preRedirectURL);
+        });
     case FetchOptions::Destination::Worker:
     case FetchOptions::Destination::Serviceworker:
     case FetchOptions::Destination::Sharedworker:
-        return contentSecurityPolicy->allowWorkerFromSource(request.url(), { }, redirectResponseReceived, preRedirectURL);
+        return checkWithPolicy([&](auto& contentSecurityPolicy, auto redirectResponseReceived, const auto& preRedirectURL) {
+            return contentSecurityPolicy.allowWorkerFromSource(request.url(), { }, redirectResponseReceived, preRedirectURL);
+        });
     case FetchOptions::Destination::Text:
     case FetchOptions::Destination::Json:
     case FetchOptions::Destination::Script:
     case FetchOptions::Destination::Speculationrules:
-        if (request.requester() == ResourceRequestRequester::ImportScripts && !contentSecurityPolicy->allowScriptFromSource(request.url(), { }, redirectResponseReceived, preRedirectURL))
-            return false;
+        if (request.requester() == ResourceRequestRequester::ImportScripts) {
+            return checkWithPolicy([&](auto& contentSecurityPolicy, auto redirectResponseReceived, const auto& preRedirectURL) {
+                return contentSecurityPolicy.allowScriptFromSource(request.url(), { }, redirectResponseReceived, preRedirectURL);
+            });
+        }
         // FIXME: Check CSP for non-importScripts() initiated loads.
         return true;
     case FetchOptions::Destination::CompressionDictionary:
     case FetchOptions::Destination::EmptyString:
-        return contentSecurityPolicy->allowConnectToSource(request.url(), { }, redirectResponseReceived, preRedirectURL);
+        return checkWithPolicy([&](auto& contentSecurityPolicy, auto redirectResponseReceived, const auto& preRedirectURL) {
+            return contentSecurityPolicy.allowConnectToSource(request.url(), { }, redirectResponseReceived, preRedirectURL);
+        });
     case FetchOptions::Destination::Audio:
     case FetchOptions::Destination::Document:
     case FetchOptions::Destination::Embed:
@@ -689,7 +706,7 @@ bool NetworkLoadChecker::doesNotNeedCORSCheck(const URL& url) const
 
 ContentSecurityPolicy* NetworkLoadChecker::contentSecurityPolicy()
 {
-    if (!m_contentSecurityPolicy && m_cspResponseHeaders) {
+    if (!m_contentSecurityPolicy && m_cspResponseHeaders && !m_cspResponseHeaders->headers().isEmpty()) {
         // FIXME: Pass the URL of the protected resource instead of its origin.
         lazyInitialize(m_contentSecurityPolicy, makeUnique<ContentSecurityPolicy>(URL { protect(origin())->toRawString().releaseImpl() }, nullptr, m_networkResourceLoader.get()));
         CheckedPtr checkedContentSecurityPolicy = m_contentSecurityPolicy.get();
