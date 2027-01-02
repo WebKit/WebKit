@@ -65,6 +65,9 @@ option_parser.add_option('--site-isolation', action='store_true',
                          help='Run the tests with Site Isolation, and use its expectations (Mac only)')
 option_parser.add_option("--test-list", action="append",
                          help="Read list of tests to run from file", metavar="FILE")
+option_parser.add_option('--child-processes', '-j', type='int',
+                         help='Number of test files to run in parallel, each with a driver and browser of its own. '
+                              'Tests listed in WebDriverTests/SerialTests.txt run one at a time, or alone after the others.')
 
 configuration_group = optparse.OptionGroup(option_parser, 'Configuration options')
 configuration_group.add_options(configuration_options())
@@ -74,55 +77,63 @@ upload_group = optparse.OptionGroup(option_parser, 'Upload options')
 upload_group.add_options(upload_options())
 option_parser.add_option_group(upload_group)
 
-options, args = option_parser.parse_args()
 
-configure_logging(logging.DEBUG if options.verbose else logging.INFO)
+def main():
+    # Workers send their output to this process, which writes it to stdout without flushing. When stdout is a pipe, as
+    # on a bot, that output would come out long after the logging around it.
+    sys.stdout.reconfigure(line_buffering=True)
+    options, args = option_parser.parse_args()
 
-if options.test_list:
-    for test_list_file in options.test_list:
-        try:
-            with open(test_list_file) as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith('#'):
-                        args.append(line)
-        except Exception as e:
-            _log.error(f'Failed to read test list "{test_list_file}": "{e}". Aborting')
-            sys.exit(1)
+    configure_logging(logging.DEBUG if options.verbose else logging.INFO)
 
-try:
-    port = Host().port_factory.get(options.platform, options)
-except NotImplementedError as e:
-    _log.error(str(e))
-    sys.exit(-1)
+    if options.test_list:
+        for test_list_file in options.test_list:
+            try:
+                with open(test_list_file) as f:
+                    for line in f:
+                        line = line.strip()
+                        if line and not line.startswith('#'):
+                            args.append(line)
+            except Exception as e:
+                _log.error(f'Failed to read test list "{test_list_file}": "{e}". Aborting')
+                sys.exit(1)
 
-if options.site_isolation and port.port_name != 'mac':
-    _log.error('--site-isolation is only supported on Mac')
-    sys.exit(-1)
-
-if options.site_isolation:
-    if options.result_report_flavor:
-        _log.error('--site-isolation sets the result flavor, so it can\'t be combined with --result-report-flavor')
+    try:
+        port = Host().port_factory.get(options.platform, options)
+    except NotImplementedError as e:
+        _log.error(str(e))
         sys.exit(-1)
-    options.result_report_flavor = 'site-isolation'
 
-runner = WebDriverTestRunner(port)
+    if options.site_isolation and port.port_name != 'mac':
+        _log.error('--site-isolation is only supported on Mac')
+        sys.exit(-1)
 
-# By default, SIGTERM ends this process without running the finally blocks that stop the driver and the WPT
-# server. The driver has a process group of its own, so it and its browser would be left running.
-signal.signal(signal.SIGTERM, lambda signal_number, frame: sys.exit(128 + signal_number))
+    if options.site_isolation:
+        if options.result_report_flavor:
+            _log.error('--site-isolation sets the result flavor, so it can\'t be combined with --result-report-flavor')
+            sys.exit(-1)
+        options.result_report_flavor = 'site-isolation'
 
-try:
-    runner.run(args)
-finally:
-    runner.teardown()
-retval = runner.process_results()
+    runner = WebDriverTestRunner(port)
 
-if options.json_output is not None:
-    runner.dump_results_to_json_file(options.json_output)
+    # By default, SIGTERM ends this process without running the finally blocks that stop the driver and the WPT
+    # server. The driver has a process group of its own, so it and its browser would be left running.
+    signal.signal(signal.SIGTERM, lambda signal_number, frame: sys.exit(128 + signal_number))
 
-if options.report_urls and not runner.upload_results(options):
-    retval = retval or 1
+    try:
+        runner.run(args)
+    finally:
+        runner.teardown()
+    retval = runner.process_results()
 
-sys.exit(retval)
+    if options.json_output is not None:
+        runner.dump_results_to_json_file(options.json_output)
 
+    if options.report_urls and not runner.upload_results(options):
+        retval = retval or 1
+
+    return retval
+
+
+if __name__ == '__main__':
+    sys.exit(main())
