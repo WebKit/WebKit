@@ -1755,6 +1755,9 @@ RefPtr<Element> AccessibilityNodeObject::actionElement() const
     if (RefPtr clickableObject = this->clickableSelfOrAncestor())
         return clickableObject->element();
 
+    if (RefPtr label = labelElementContainer(); label && label->control())
+        return label;
+
     return nullptr;
 }
 
