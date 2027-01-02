@@ -257,8 +257,11 @@ static void attributeStringSetStyle(NSMutableAttributedString *attrString, Rende
     // Set basic font info.
     attributedStringSetFont(attrString, protect(style->primaryFont().ctFont()), range);
 
-    if (style->textDecorationLineInEffectOutOfLine().hasUnderline())
+    auto decorations = style->textDecorationLineInEffectOutOfLine();
+    if (decorations.hasUnderline())
         attributedStringSetNumber(attrString, PAL::UIAccessibilityTokenUnderline, @YES, range);
+    if (decorations.hasLineThrough())
+        attributedStringSetNumber(attrString, PAL::UIAccessibilityTokenStrikethrough, @YES, range);
 
     // Add code context if this node is within a <code> block.
     RefPtr object = protect(protect(renderer->document())->axObjectCache())->getOrCreate(*renderer);
@@ -268,6 +271,12 @@ static void attributeStringSetStyle(NSMutableAttributedString *attrString, Rende
 
     if (Accessibility::findAncestor<AccessibilityObject>(*object, true, WTF::move(matchFunc)))
         [attrString addAttribute:PAL::get_UIKit_UIAccessibilityTextAttributeContextSingleton() value:PAL::get_UIKit_UIAccessibilityTextualContextSourceCodeSingleton() range:range];
+
+    RefPtr scriptAncestor = Accessibility::findAncestor<AccessibilityObject>(*object, true, [](const auto& axObject) {
+        return axObject.isSuperscript() || axObject.isSubscript();
+    });
+    if (scriptAncestor)
+        attributedStringSetNumber(attrString, PAL::UIAccessibilityTokenSuperscript, scriptAncestor->isSuperscript() ? @1 : @(-1), range);
 
     bool isHighlighted = Accessibility::findAncestor<AccessibilityObject>(*object, true, [](const auto& axObject) {
         return axObject.hasMarkTag() || axObject.role() == AccessibilityRole::Mark;

@@ -1,0 +1,45 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="content">
+<div id="struck"><s>struck</s></div>
+<div id="deleted"><del>deleted</del></div>
+<div id="line-through"><span style="text-decoration: line-through">line-through</span></div>
+<div id="underlined"><u>underlined</u></div>
+<div id="superscript"><sup>2</sup></div>
+<div id="subscript"><sub>2</sub></div>
+<div id="marked"><mark>marked</mark></div>
+<div id="plain">plain</div>
+</div>
+
+<script>
+description("This test ensures that the attributed string of web text includes strikethrough, underline, superscript, subscript and highlight attributes.");
+
+function hasAttribute(id, attribute) {
+    var element = accessibilityController.accessibleElementById(id);
+    return element.attributedStringForTextMarkerRangeContainsAttribute(attribute, element.textMarkerRangeForElement(element));
+}
+
+if (window.accessibilityController) {
+    shouldBeTrue("hasAttribute('struck', 'AXStrikethrough')");
+    shouldBeTrue("hasAttribute('deleted', 'AXStrikethrough')");
+    shouldBeTrue("hasAttribute('line-through', 'AXStrikethrough')");
+    shouldBeTrue("hasAttribute('underlined', 'AXUnderline')");
+    shouldBeFalse("hasAttribute('underlined', 'AXStrikethrough')");
+    shouldBeTrue("hasAttribute('superscript', 'AXSuperscript')");
+    shouldBeTrue("hasAttribute('subscript', 'AXSuperscript')");
+    shouldBeTrue("hasAttribute('marked', 'AXHighlight')");
+    shouldBeFalse("hasAttribute('plain', 'AXStrikethrough')");
+    shouldBeFalse("hasAttribute('plain', 'AXUnderline')");
+    shouldBeFalse("hasAttribute('plain', 'AXSuperscript')");
+    shouldBeFalse("hasAttribute('plain', 'AXHighlight')");
+
+    document.getElementById("content").style.display = "none";
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+This test ensures that the attributed string of web text includes strikethrough, underline, superscript, subscript and highlight attributes.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS hasAttribute('struck', 'AXStrikethrough') is true
+PASS hasAttribute('deleted', 'AXStrikethrough') is true
+PASS hasAttribute('line-through', 'AXStrikethrough') is true
+PASS hasAttribute('underlined', 'AXUnderline') is true
+PASS hasAttribute('underlined', 'AXStrikethrough') is false
+PASS hasAttribute('superscript', 'AXSuperscript') is true
+PASS hasAttribute('subscript', 'AXSuperscript') is true
+PASS hasAttribute('marked', 'AXHighlight') is true
+PASS hasAttribute('plain', 'AXStrikethrough') is false
+PASS hasAttribute('plain', 'AXUnderline') is false
+PASS hasAttribute('plain', 'AXSuperscript') is false
+PASS hasAttribute('plain', 'AXHighlight') is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
