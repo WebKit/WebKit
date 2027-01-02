@@ -372,16 +372,19 @@ void Buffer::destroy()
 
     // https://gpuweb.github.io/gpuweb/#dom-gpubuffer-destroy
 
+    Ref protectedThis { *this };
+    Ref device = m_device;
+
     if (m_state != State::Unmapped && m_state != State::Destroyed) {
         // FIXME: ASSERT() that this call doesn't fail.
         unmap();
     }
 
     setState(State::Destroyed);
-    m_device->didFreeBuffer(std::exchange(m_allocatedSize, 0));
-    m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
-    m_device->removeBufferFromCache(m_buffer.gpuAddress);
-    id<MTLBuffer> destroyedBuffer = std::exchange(m_buffer, m_device->placeholderBuffer());
+    device->didFreeBuffer(std::exchange(m_allocatedSize, 0));
+    device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
+    device->removeBufferFromCache(m_buffer.gpuAddress);
+    id<MTLBuffer> destroyedBuffer = std::exchange(m_buffer, device->placeholderBuffer());
 
     for (Ref bindGroup : m_bindGroups.values())
         bindGroup->releaseDestroyedResources();
@@ -390,7 +393,7 @@ void Buffer::destroy()
         renderBundle->releaseDestroyedResources();
     m_renderBundles.clear();
 
-    m_device->recycleBuffer(destroyedBuffer);
+    device->recycleBuffer(destroyedBuffer);
 }
 
 void Buffer::addResourceHolder(const BindGroup& bindGroup) const

@@ -1,0 +1,12 @@
+Tests that createRenderPipeline() rejects a fragment stage referencing a clip_distances vertex-only shader module with an omitted or empty entryPoint instead of crashing the GPU process.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS omitted fragment.entryPoint on clip_distances vertex-only module: rejected with validation error
+PASS empty fragment.entryPoint on clip_distances vertex-only module: rejected with validation error
+PASS valid clip_distances render pipeline succeeded
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

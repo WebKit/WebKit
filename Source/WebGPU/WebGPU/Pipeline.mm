@@ -93,6 +93,8 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
 
     for (const auto& entry : constants) {
         auto& keyEntry = entry.key;
+        if (!length(keyEntry.impl()))
+            return { };
         auto indexIterator = entryPointInformation.specializationConstants.find(keyEntry.impl());
         if (indexIterator == entryPointInformation.specializationConstants.end()) {
             // Per WebGPU spec: providing a value for an override declared in the

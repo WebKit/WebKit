@@ -3622,8 +3622,10 @@ void Texture::destroy()
     // https://gpuweb.github.io/gpuweb/#dom-gputexture-destroy
     if (!isValid())
         return;
+    Ref protectedThis { *this };
+    Ref device = m_device;
     if (!m_canvasBacking)
-        m_texture = protect(m_device)->placeholderTexture(format());
+        m_texture = device->placeholderTexture(format());
     m_destroyed = true;
     if (!m_canvasBacking) {
         for (Ref view : m_textureViews.values())
@@ -3636,7 +3638,7 @@ void Texture::destroy()
         m_renderBundles.clear();
     }
     if (!m_canvasBacking)
-        m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
+        device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
 
     m_commandEncoders.clear();
 

@@ -679,6 +679,7 @@ if (ENABLE_WEBGPU)
         Tests/WebGPU/DeviceLostTests.cpp
         Tests/WebGPU/FutureTests.cpp
         Tests/WebGPU/InstanceDestroyTests.cpp
+        Tests/WebGPU/PipelineValidationTests.cpp
         Tests/WebGPU/UncapturedErrorCallbackTests.cpp
     )
 

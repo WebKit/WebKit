@@ -1657,6 +1657,7 @@
 				WebGPU/DeviceLostTests.cpp,
 				WebGPU/FutureTests.cpp,
 				WebGPU/InstanceDestroyTests.cpp,
+				WebGPU/PipelineValidationTests.cpp,
 				WebGPU/UncapturedErrorCallbackTests.cpp,
 				WGSL/ASTStringDumperTests.cpp,
 				WGSL/ConstLiteralTests.cpp,

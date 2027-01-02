@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<script src="../../resources/js-test.js"></script>
+<script>
+jsTestIsAsync = true;
+
+description("Tests that createRenderPipeline() rejects a fragment stage referencing a clip_distances vertex-only shader module with an omitted or empty entryPoint instead of crashing the GPU process.");
+
+async function main() {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) {
+        testFailed("No WebGPU adapter available");
+        return;
+    }
+
+    if (!adapter.features.has("clip-distances")) {
+        testPassed("clip-distances feature not supported on this adapter");
+        return;
+    }
+
+    const device = await adapter.requestDevice({
+        requiredFeatures: ["clip-distances"],
+    });
+
+    const vertexOnlyModule = device.createShaderModule({
+        code: `
+            enable clip_distances;
+            struct VSOut {
+                @builtin(position) pos: vec4f,
+                @builtin(clip_distances) clips: array<f32, 1>,
+            }
+            @vertex fn vsMain() -> VSOut {
+                var out: VSOut;
+                out.pos = vec4f(0.0, 0.0, 0.0, 1.0);
+                out.clips[0] = 0.0;
+                return out;
+            }
+        `,
+    });
+
+    const validFragmentModule = device.createShaderModule({
+        code: `
+            @fragment fn fsMain() -> @location(0) vec4f {
+                return vec4f(1.0);
+            }
+        `,
+    });
+
+    async function expectValidationError(label, descriptor) {
+        device.pushErrorScope("validation");
+        device.createRenderPipeline(descriptor);
+        const error = await device.popErrorScope();
+        if (error)
+            testPassed(`${label}: rejected with validation error`);
+        else
+            testFailed(`${label}: unexpectedly accepted`);
+    }
+
+    await expectValidationError("omitted fragment.entryPoint on clip_distances vertex-only module", {
+        layout: "auto",
+        vertex: { module: vertexOnlyModule },
+        fragment: {
+            module: vertexOnlyModule,
+            targets: [{ format: "bgra8unorm" }],
+        },
+    });
+
+    await expectValidationError("empty fragment.entryPoint on clip_distances vertex-only module", {
+        layout: "auto",
+        vertex: { module: vertexOnlyModule },
+        fragment: {
+            module: vertexOnlyModule,
+            entryPoint: "",
+            targets: [{ format: "bgra8unorm" }],
+        },
+    });
+
+    // Confirm the GPU process and device remain healthy and a valid pipeline still succeeds.
+    device.pushErrorScope("validation");
+    device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: vertexOnlyModule },
+        fragment: {
+            module: validFragmentModule,
+            targets: [{ format: "bgra8unorm" }],
+        },
+    });
+    const validError = await device.popErrorScope();
+    if (!validError)
+        testPassed("valid clip_distances render pipeline succeeded");
+    else
+        testFailed(`valid clip_distances render pipeline failed: ${validError.message}`);
+}
+
+main().catch(e => testFailed("Exception: " + e)).finally(() => finishJSTest());
+</script>

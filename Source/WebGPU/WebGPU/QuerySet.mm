@@ -115,12 +115,14 @@ bool QuerySet::isDestroyed() const
 
 void QuerySet::destroy()
 {
+    Ref protectedThis { *this };
+    Ref device = m_device;
     m_destroyed = true;
     QuerySet::destroyQuerySet(*this);
     // https://gpuweb.github.io/gpuweb/#dom-gpuqueryset-destroy
     m_visibilityBuffer = nil;
     m_timestampBufferWithOffset.buffer = nil;
-    m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
+    device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
 }
 
 void QuerySet::setLabel(RefPtr<StringImpl>&& label)
