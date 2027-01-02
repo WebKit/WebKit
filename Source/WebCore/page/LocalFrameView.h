@@ -779,6 +779,14 @@ public:
     int scrollbarGutterWidth(bool isHorizontalWritingMode = true) const;
     int insetForLeftScrollbarSpace() const final;
 
+#if !HAVE(RUBBER_BANDING)
+    struct ScrollbarGutterRects {
+        IntRect left;
+        IntRect right;
+    };
+    ScrollbarGutterRects emptyScrollbarGutterRects() const;
+#endif
+
     TemporarySelectionChange revealRangeWithTemporarySelection(const SimpleRange&, OptionSet<TemporarySelectionOption> extraOptions = { });
 
 #if ASSERT_ENABLED

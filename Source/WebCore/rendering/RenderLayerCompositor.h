@@ -539,6 +539,10 @@ private:
     void rootLayerAttachmentChanged();
 
     void updateOverflowControlsLayers();
+#if !HAVE(RUBBER_BANDING)
+    void updateScrollbarGutterLayers();
+    void updateScrollbarGutterLayersBackgroundColor();
+#endif
 
     void updateScrollLayerPosition();
     void updateScrollLayerClipping();
@@ -721,6 +725,10 @@ private:
     RefPtr<GraphicsLayer> m_layerForBottomOverhangArea;
     RefPtr<GraphicsLayer> m_layerForHeader;
     RefPtr<GraphicsLayer> m_layerForFooter;
+#else
+    // With rubber banding, m_layerForOverhangAreas already fills an empty scrollbar gutter.
+    RefPtr<GraphicsLayer> m_layerForLeftScrollbarGutter;
+    RefPtr<GraphicsLayer> m_layerForRightScrollbarGutter;
 #endif
 
     bool m_viewBackgroundIsTransparent { false };

@@ -7813,6 +7813,28 @@ int LocalFrameView::insetForLeftScrollbarSpace() const
     return 0;
 }
 
+#if !HAVE(RUBBER_BANDING)
+auto LocalFrameView::emptyScrollbarGutterRects() const -> ScrollbarGutterRects
+{
+    if (scrollbarGutterStyle().isAuto())
+        return { };
+
+    auto visibleSize = sizeForVisibleContent();
+    int leftWidth = insetForLeftScrollbarSpace();
+    int visibleMaxX = leftWidth + visibleSize.width();
+
+    IntRect leftRect { 0, 0, leftWidth, visibleSize.height() };
+    IntRect rightRect { visibleMaxX, 0, width() - visibleMaxX, visibleSize.height() };
+    if (verticalScrollbar()) {
+        if (shouldPlaceVerticalScrollbarOnLeft())
+            leftRect = IntRect();
+        else
+            rightRect = IntRect();
+    }
+    return { leftRect, rightRect };
+}
+#endif
+
 } // namespace WebCore
 
 #undef PAGE_ID
