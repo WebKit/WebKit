@@ -67,6 +67,7 @@ inline WeakImpl* WeakSet::allocate(JSValue jsValue, WeakHandleOwner* weakHandleO
 {
     CellContainer container = jsValue.asCell()->cellContainer();
     ASSERT(container.vm().currentThreadIsHoldingAPILock());
+
     WeakSet& weakSet = container.weakSet();
     weakSet.assertIsExclusiveAccessHolder();
     WeakBlock* block = weakSet.m_currentBlock;

@@ -257,28 +257,23 @@ void printInternal(PrintStream& out, double value)
     out.printf("%lf", value);
 }
 
+#if OS(WINDOWS)
+#define HEX_PREFIX "0x"
+#else
+#define HEX_PREFIX
+#endif
+
 void printInternal(PrintStream& out, RawHex value)
 {
-#if !CPU(ADDRESS64)
-    if (value.is64Bit()) {
-        out.printf("0x%" PRIx64, value.u64());
-        return;
-    }
-#endif
-#if OS(WINDOWS)
-    out.printf("0x%p", value.ptr());
-#else
-    out.printf("%p", value.ptr());
-#endif
+    if (uint8_t hexDigits = value.hexDigits())
+        out.printf("0x%0*" PRIx64, hexDigits, value.value());
+    else
+        out.printf("0x%" PRIx64, value.value());
 }
 
 void printInternal(PrintStream& out, RawPointer value)
 {
-#if OS(WINDOWS)
-    out.printf("0x%p", value.value());
-#else
-    out.printf("%p", value.value());
-#endif
+    out.printf(HEX_PREFIX "%p", value.value());
 }
 
 void printInternal(PrintStream& out, MemoryDump value)

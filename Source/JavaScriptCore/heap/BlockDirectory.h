@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include <JavaScriptCore/BlockDirectoryBits.h>
+#include <JavaScriptCore/BlockDirectoryBitsAndBlocks.h>
 #include <JavaScriptCore/CellAttributes.h>
 #include <JavaScriptCore/FreeList.h>
 #include <JavaScriptCore/JSExportMacros.h>
@@ -35,7 +35,6 @@
 #include <wtf/DataLog.h>
 #include <wtf/DebugHeap.h>
 #include <wtf/Lock.h>
-#include <wtf/ReadWriteLock.h>
 #include <wtf/SharedTask.h>
 #include <wtf/Vector.h>
 #include <wtf/VersionedField.h>
@@ -48,22 +47,6 @@ class IsoCellSet;
 class MarkedSpace;
 class LLIntOffsetsExtractor;
 
-DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(BlockDirectory);
-
-// ReadWriteLock with its methods/types renamed for how BlockDirectory uses them; see the comment above m_bits.
-class WTF_CAPABILITY_LOCK MutateGrowLock : private ReadWriteLock {
-public:
-    void mutateLock() WTF_ACQUIRES_SHARED_LOCK() { readLock(); }
-    void mutateUnlock() WTF_RELEASES_SHARED_LOCK() { readUnlock(); }
-    void growLock() WTF_ACQUIRES_LOCK() { writeLock(); }
-    void growUnlock() WTF_RELEASES_LOCK() { writeUnlock(); }
-
-    using MutateLockView = WTF::ReadLockView;
-    using GrowLockView = WTF::WriteLockView;
-    MutateLockView& mutate() WTF_RETURNS_LOCK(*this) { return read(); }
-    GrowLockView& grow() WTF_RETURNS_LOCK(*this) { return write(); }
-};
-
 class BlockDirectory {
     WTF_MAKE_NONCOPYABLE(BlockDirectory);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(BlockDirectory, BlockDirectory);
@@ -71,6 +54,9 @@ class BlockDirectory {
     friend class LLIntOffsetsExtractor;
 
 public:
+    using BitsAndBlocks = BlockDirectoryDetail::BitsAndBlocks;
+    using Slot = BitsAndBlocks::Slot;
+
     BlockDirectory(size_t cellSize);
     ~BlockDirectory();
     NODELETE void setSubspace(Subspace*);
@@ -81,8 +67,8 @@ public:
     void resumeAllocating();
     NODELETE void beginMarkingForFullCollection();
     void endMarking();
-    NODELETE void snapshotUnsweptForEdenCollection();
-    NODELETE void snapshotUnsweptForFullCollection();
+    void snapshotUnsweptForEdenCollection();
+    void snapshotUnsweptForFullCollection();
     void sweepAll();
     void shrink();
     void assertNoUnswept();
@@ -91,8 +77,8 @@ public:
     DestructionMode destruction() const { return m_attributes.destruction; }
     HeapCell::Kind cellKind() const { return m_attributes.cellKind; }
 
-    inline void forEachBlock(NOESCAPE const std::invocable<MarkedBlock::Handle*> auto&);
-    inline void forEachNotEmptyBlock(NOESCAPE const std::invocable<MarkedBlock::Handle*> auto&);
+    inline void forEachBlock(NOESCAPE const WTF::Invocable<void(MarkedBlock::Handle*)> auto&);
+    inline void forEachNotEmptyBlock(NOESCAPE const WTF::Invocable<void(MarkedBlock::Handle*)> auto&);
 
     // Intended for diagnostics only (rdar://157153895)
     bool isFreeListedCell(const void*);
@@ -100,104 +86,105 @@ public:
     RefPtr<SharedTask<MarkedBlock::Handle*()>> parallelNotEmptyBlockSource();
     
     void addBlock(MarkedBlock::Handle*);
-    enum class WillDeleteBlock : bool { No, Yes };
-    // If WillDeleteBlock::Yes is passed then the block will be left in an invalid state. We do this, however, to avoid potentially paging in / decompressing old blocks to update their handle just before freeing them.
-    void removeBlock(MarkedBlock::Handle*, WillDeleteBlock = WillDeleteBlock::No);
+    enum class RemoveBlockMode : bool {
+        // Leaves MarkedBlock::Header untouched; the caller must immediately add the block to another directory.
+        Reassign,
+        // Leaves the block in an invalid state to avoid potentially paging in / decompressing old
+        // blocks to update their handle just before freeing them.
+        Delete,
+    };
+    void removeBlock(MarkedBlock::Handle*, RemoveBlockMode);
 
 #if ASSERT_ENABLED
-    JS_EXPORT_PRIVATE void assertMayAccessBitsUnlocked() const WTF_ASSERTS_ACQUIRED_SHARED_LOCK(m_bitvectorLock);
+    JS_EXPORT_PRIVATE void assertMayAccessBitsUnlocked() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess);
+    JS_EXPORT_PRIVATE void assertSweeperIsSuspended() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess);
 #else
-    ALWAYS_INLINE void assertMayAccessBitsUnlocked() const WTF_ASSERTS_ACQUIRED_SHARED_LOCK(m_bitvectorLock) { }
+    ALWAYS_INLINE void assertMayAccessBitsUnlocked() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess) { }
+    ALWAYS_INLINE void assertSweeperIsSuspended() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess) { }
 #endif
-    MutateGrowLock& bitvectorLock() LIFETIME_BOUND WTF_RETURNS_LOCK(m_bitvectorLock) { return m_bitvectorLock; }
 
-    void assertInUse(size_t index) const WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership)
-    {
-        ASSERT_UNUSED(index, isInUse(index));
-    }
+    ALWAYS_INLINE void assertHasExclusiveAccess(const MarkedBlock::Handle* block) const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership) { ASSERT_UNUSED(block, !isAvailable(block)); }
+    ALWAYS_INLINE void assertHasExclusiveAccess(Slot slot) const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership) { ASSERT_UNUSED(slot, !isAvailable(slot)); }
 
 #if ASSERT_ENABLED
-    JS_EXPORT_PRIVATE void assertWorldIsStopped() const WTF_ASSERTS_ACQUIRED_LOCK(m_bitvectorLock) WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership);
+    JS_EXPORT_PRIVATE void assertWorldIsStopped() const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_bulkBitAccess) WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership);
 #else
-    ALWAYS_INLINE void assertWorldIsStopped() const WTF_ASSERTS_ACQUIRED_LOCK(m_bitvectorLock) WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership) { }
+    ALWAYS_INLINE void assertWorldIsStopped() const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_bulkBitAccess) WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership) { }
 #endif
 
-    // HeapCell::notifyNeedsDestruction() may set a block's destructible bit without holding its inUse bit.
-    // It's only used in MayNeedDestruction subspaces, where the owner clears the bit only when it sweeps an
+    // HeapCell::notifyNeedsDestruction() may set a block's destructible bit without holding exclusive access.
+    // It's only used in MayNeedDestructionCanBeConcurrent subspaces, where the owner clears the bit only when it sweeps an
     // empty block. A cell being notified is live, so its block isn't empty and the two can't race.
     void assertMayNotifyNeedsDestruction() const WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership) { }
 
-    // Writing a BlockOwned bit also requires m_blockOwnership. Bulk reads don't: a reader racing with the
-    // owner either fails to claim the block or fails the recheck after claiming it.
+    ALWAYS_INLINE Slot slotFor(const MarkedBlock::Handle* block) const
+    {
+        ASSERT(block->directory() == this);
+        return Slot(block->directoryChunk(), block->index());
+    }
+
+    // Bulk writes require exclusive m_bulkBitAccess (world stopped); bulk bit-view scans require shared
+    // m_bulkBitAccess (assertMayAccessBitsUnlocked()); single-bit writes to BlockOwned bits require m_blockOwnership.
 #define BLOCK_DIRECTORY_BIT_OWNERSHIP_BlockOwned WTF_REQUIRES_LOCK(m_blockOwnership)
 #define BLOCK_DIRECTORY_BIT_OWNERSHIP_Unowned
 #define BLOCK_DIRECTORY_BIT_ACCESSORS(lowerBitName, capitalBitName, ownership)     \
-    bool is ## capitalBitName(size_t index) const WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) { return m_bits.bit<BlockDirectoryBits::Kind::capitalBitName>(index).concurrentGet<MemoryOrder::Relaxed>(); } \
-    bool is ## capitalBitName(MarkedBlock::Handle* block) const WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) { return is ## capitalBitName(block->index()); } \
-    BlockDirectoryBits::BlockDirectoryBitVectorView<BlockDirectoryBits::Kind::capitalBitName> lowerBitName ## BitsView() const WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) { return m_bits.lowerBitName(); } \
+    ALWAYS_INLINE bool is ## capitalBitName(Slot slot) const { return slot.bit<BitsAndBlocks::Kind::capitalBitName>().concurrentGet<MemoryOrder::Relaxed>(); } \
+    ALWAYS_INLINE bool is ## capitalBitName(const MarkedBlock::Handle* block) const { return is ## capitalBitName(slotFor(block)); } \
+    ALWAYS_INLINE auto lowerBitName ## BitsView() const WTF_REQUIRES_SHARED_CAPABILITY(m_bulkBitAccess) { return m_bitsAndBlocks.view<BitsAndBlocks::Kind::capitalBitName>(); } \
+    ALWAYS_INLINE auto lowerBitName ## Bits() WTF_REQUIRES_CAPABILITY(m_bulkBitAccess) { return m_bitsAndBlocks.ref<BitsAndBlocks::Kind::capitalBitName>(); } \
     \
-    void setIs ## capitalBitName(size_t index, bool value) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) BLOCK_DIRECTORY_BIT_OWNERSHIP_ ## ownership { m_bits.bit<BlockDirectoryBits::Kind::capitalBitName>(index).concurrentSet<MemoryOrder::Relaxed>(value); } \
-    void setIs ## capitalBitName(MarkedBlock::Handle* block, bool value) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) BLOCK_DIRECTORY_BIT_OWNERSHIP_ ## ownership { setIs ## capitalBitName(block->index(), value); } \
-    bool testAndClearIs ## capitalBitName(size_t index) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) BLOCK_DIRECTORY_BIT_OWNERSHIP_ ## ownership { return m_bits.bit<BlockDirectoryBits::Kind::capitalBitName>(index).concurrentTestAndClear<MemoryOrder::Relaxed>(); } \
-    BlockDirectoryBits::BlockDirectoryBitVectorRef<BlockDirectoryBits::Kind::capitalBitName> lowerBitName ## Bits() WTF_REQUIRES_LOCK(m_bitvectorLock) { return m_bits.lowerBitName(); }
+    ALWAYS_INLINE void setIs ## capitalBitName(Slot slot, bool value) BLOCK_DIRECTORY_BIT_OWNERSHIP_ ## ownership { slot.bit<BitsAndBlocks::Kind::capitalBitName>().concurrentSet<MemoryOrder::Relaxed>(value); } \
+    ALWAYS_INLINE void setIs ## capitalBitName(const MarkedBlock::Handle* block, bool value) BLOCK_DIRECTORY_BIT_OWNERSHIP_ ## ownership { setIs ## capitalBitName(slotFor(block), value); } \
+    ALWAYS_INLINE bool testAndClearIs ## capitalBitName(Slot slot) BLOCK_DIRECTORY_BIT_OWNERSHIP_ ## ownership { return slot.bit<BitsAndBlocks::Kind::capitalBitName>().concurrentTestAndClear<MemoryOrder::Relaxed>(); } \
+    ALWAYS_INLINE bool testAndClearIs ## capitalBitName(const MarkedBlock::Handle* block) BLOCK_DIRECTORY_BIT_OWNERSHIP_ ## ownership { return testAndClearIs ## capitalBitName(slotFor(block)); }
 
     FOR_EACH_BLOCK_DIRECTORY_BIT(BLOCK_DIRECTORY_BIT_ACCESSORS)
 #undef BLOCK_DIRECTORY_BIT_ACCESSORS
 #undef BLOCK_DIRECTORY_BIT_OWNERSHIP_Unowned
 #undef BLOCK_DIRECTORY_BIT_OWNERSHIP_BlockOwned
 
-    // The inUse bit acts as a per-block lock; holding it allows writing that block's BlockOwned bits.
-    // Callers that pick a block by scanning the bits must recheck those bits after this returns true.
-    [[nodiscard]] bool claimInUse(size_t index) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock)
-    {
-        return !m_bits.bit<BlockDirectoryBits::Kind::InUse>(index).concurrentTestAndSet<MemoryOrder::Acquire>();
-    }
+    // The available bit acts as an inverted per-block lock (1 = available, 0 = held or ~isLive);
+    // clearing it acquires exclusive access and allows writing that block's BlockOwned bits.
+    // Callers that pick a block by scanning the bits must recheck those bits after this returns true to avoid TOCTOU bugs.
+    [[nodiscard]] ALWAYS_INLINE bool acquireExclusiveAccess(Slot slot) { return slot.bit<BitsAndBlocks::Kind::Available>().concurrentTestAndClear<MemoryOrder::Acquire>(); }
+    [[nodiscard]] ALWAYS_INLINE bool acquireExclusiveAccess(const MarkedBlock::Handle* block) { return acquireExclusiveAccess(slotFor(block)); }
 
-    void claimInUseOrCrash(size_t index) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership)
+    void acquireExclusiveAccessOrCrash(const MarkedBlock::Handle* block) WTF_ASSERTS_ACQUIRED_CAPABILITY(m_blockOwnership)
     {
-        bool claimed = claimInUse(index);
-        RELEASE_ASSERT(claimed);
+        bool acquired = acquireExclusiveAccess(block);
+        RELEASE_ASSERT(acquired);
     }
 
     template<MemoryOrder order = MemoryOrder::Release>
-    void releaseInUse(size_t index) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock)
-    {
-        m_bits.bit<BlockDirectoryBits::Kind::InUse>(index).concurrentSet<order>(false);
-    }
+    ALWAYS_INLINE void releaseExclusiveAccess(Slot slot) { slot.bit<BitsAndBlocks::Kind::Available>().concurrentSet<order>(true); }
+
+    template<MemoryOrder order = MemoryOrder::Release>
+    ALWAYS_INLINE void releaseExclusiveAccess(const MarkedBlock::Handle* block) { releaseExclusiveAccess<order>(slotFor(block)); }
 
     // A destructible block still owes its old owner a destructor pass over every one of its cells,
     // and whoever took it would have to pay that inline, so it stays with the sweeper until the bit
     // says the destructors have run.
-    auto stealableBits() const WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) { return emptyBitsView() & ~destructibleBitsView(); }
-    bool isStealable(size_t index) const WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock) { return stealableBits()[index]; }
+    ALWAYS_INLINE auto stealableBits() const WTF_REQUIRES_SHARED_CAPABILITY(m_bulkBitAccess) { return emptyBitsView() & ~destructibleBitsView(); }
+    ALWAYS_INLINE bool isStealable(Slot slot) const { return isEmpty(slot) && !isDestructible(slot); }
+    ALWAYS_INLINE bool isStealable(const MarkedBlock::Handle* block) const { return isStealable(slotFor(block)); }
 
-    template<typename Func>
-    void forEachBitVector(NOESCAPE const Func& func) WTF_REQUIRES_LOCK(m_bitvectorLock)
+    void clearBitsForRemovedBlock(Slot slot) WTF_REQUIRES_LOCK(m_blockOwnership)
     {
-#define BLOCK_DIRECTORY_BIT_CALLBACK(lowerBitName, capitalBitName, ownership) \
-        func(lowerBitName ## Bits());
-        FOR_EACH_BLOCK_DIRECTORY_BIT(BLOCK_DIRECTORY_BIT_CALLBACK);
-#undef BLOCK_DIRECTORY_BIT_CALLBACK
-    }
-
-    void clearBitsForRemovedBlock(size_t index) WTF_REQUIRES_LOCK(m_bitvectorLock) WTF_REQUIRES_LOCK(m_blockOwnership)
-    {
-        // We don't have to clear inUse last here because we're holding the exclusive growth lock.
+        ASSERT(!isAvailable(slot));
 #define BLOCK_DIRECTORY_BIT_CLEAR(lowerBitName, capitalBitName, ownership) \
-        lowerBitName##Bits()[index] = false;
+        setIs ## capitalBitName(slot, false);
         FOR_EACH_BLOCK_DIRECTORY_BIT(BLOCK_DIRECTORY_BIT_CLEAR)
 #undef BLOCK_DIRECTORY_BIT_CLEAR
     }
 
-    template<typename Func>
-    void forEachBitVectorWithName(NOESCAPE const Func& func) const WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock)
+    void forEachBitVectorWithName(NOESCAPE const WTF::Invocable<void(BitsAndBlocks::DynamicBitView, const char*)> auto& func) const
     {
 #define BLOCK_DIRECTORY_BIT_CALLBACK(lowerBitName, capitalBitName, ownership) \
-        func(lowerBitName ## BitsView(), #capitalBitName);
-        FOR_EACH_BLOCK_DIRECTORY_BIT(BLOCK_DIRECTORY_BIT_CALLBACK);
+        func(m_bitsAndBlocks.view(BitsAndBlocks::Kind::capitalBitName), #capitalBitName);
+        FOR_EACH_BLOCK_DIRECTORY_BIT(BLOCK_DIRECTORY_BIT_CALLBACK)
 #undef BLOCK_DIRECTORY_BIT_CALLBACK
     }
-    
+
     BlockDirectory* nextDirectory() const { return m_nextDirectory; }
     BlockDirectory* nextDirectoryInSubspace() const { return m_nextDirectoryInSubspace; }
 
@@ -206,23 +193,37 @@ public:
 
     MarkedBlock::Handle* findEmptyBlockToSteal();
 
-    // Call while holding the block's inUse bit; this releases it.
-    void releaseAndNoteIfStealable(unsigned index) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock);
+    void releaseAndNoteIfStealable(Slot);
+
+    struct BlockToSweep {
+        MarkedBlock::Handle* handle { nullptr };
+        MarkedBlock::Handle::EmptyMode emptyMode { MarkedBlock::Handle::NotEmpty };
+        bool needsDestruction { false };
+        explicit operator bool() const { return !!handle; }
+    };
 
     inline MarkedBlock::Handle* findBlockToSweep();
-    MarkedBlock::Handle* findBlockToSweep(unsigned& unsweptCursor);
+    MarkedBlock::Handle* findBlockToSweep(VersionedField& unsweptCursor);
+    inline BlockToSweep findBlockToEagerlySweep();
+    BlockToSweep findBlockToEagerlySweep(VersionedField& unsweptCursor);
 
     // FIXME: rdar://139998916
     NODELETE MarkedBlock::Handle* findMarkedBlockHandleDebug(MarkedBlock*);
 
     void didFinishUsingBlock(MarkedBlock::Handle*);
-    void didFinishUsingBlock(AbstractLocker&, MarkedBlock::Handle*) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock);
+    void didFinishUsingUnstealableBlock(MarkedBlock::Handle*);
 
     Subspace* subspace() const { return m_subspace; }
     NODELETE MarkedSpace& markedSpace() const;
     
     void dump(PrintStream&) const;
-    void dumpBits(PrintStream& = WTF::dataFile()) WTF_REQUIRES_SHARED_LOCK(m_bitvectorLock);
+    void dumpBits(PrintStream& = WTF::dataFile());
+
+    unsigned bitsCapacity() const { return m_bitsAndBlocks.capacity(); }
+
+    unsigned concurrentSweeperIndex() const { return m_concurrentSweeperIndex; }
+    void setConcurrentSweeperIndex(unsigned index) { m_concurrentSweeperIndex = index; }
+    bool canDestroyConcurrently() const { return JSC::canDestroyConcurrently(m_attributes.destruction); }
 
 private:
     friend class AlignedMemoryAllocator;
@@ -230,56 +231,53 @@ private:
     friend class LocalAllocator;
     friend class LocalSideAllocator;
     friend class MarkedBlock;
-    
-    MarkedBlock::Handle* findBlockForAllocation(LocalAllocator&);
-    
+
+#if ASSERT_ENABLED
+    void assertMaySweepConcurrently() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess);
+#else
+    ALWAYS_INLINE void assertMaySweepConcurrently() const WTF_ASSERTS_ACQUIRED_SHARED_CAPABILITY(m_bulkBitAccess) { }
+#endif
+
+    MarkedBlock::Handle* findBlockForAllocation();
+    template<typename Result, typename Functor>
+    Result findUnsweptBlock(VersionedField&, NOESCAPE const Functor&) WTF_REQUIRES_SHARED_CAPABILITY(m_bulkBitAccess);
+
     MarkedBlock::Handle* tryAllocateBlock(Heap&);
-    
-    // The MarkedBlock is stored next to its Handle so that we can prefetch its header without chasing through
-    // the Handle first. MarkedBlocks are often cold when first accessed so this can accelerate sweeping.
-    Vector<std::pair<MarkedBlock::Handle*, MarkedBlock*>> m_blocks;
-    Vector<unsigned> m_freeBlockIndices;
 
-    // How the bits are synchronized:
-    //
-    // - m_bitvectorLock.grow() (exclusive) is taken only to resize or restructure the vectors: addBlock()
-    //   and removeBlock(). Everything else that touches the bits holds m_bitvectorLock.mutate() (shared),
-    //   which keeps the storage from moving. Neither side is recursive.
-    // - A block's inUse bit is a per-block lock: claimInUse() (acquire) and releaseInUse() (release).
-    //   Only its holder may write that block's BlockOwned bits, and releasing must be its last write.
-    //   Callers that choose a block by scanning must recheck the bits after claiming it.
-    // - Shared holders can write different bits of the same word at once, so single-bit accessors are
-    //   relaxed atomics; the inUse acquire/release is what orders an owner's writes for the next owner.
-    // - Unowned bits: inUse itself, and the marking bits, which any marker thread may set under mutate().
-    // - Bulk rewrites of whole vectors are plain stores and happen only with the world stopped
-    //   (assertWorldIsStopped()).
-    // - Exception: notifyNeedsDestruction() may set a block's destructible bit without holding inUse;
-    //   see assertMayNotifyNeedsDestruction().
-    // - Exception: growth only happens on the thread with access (addBlock() and removeBlock() assert it),
-    //   and one thread at a time has access, so that thread, or the conductor and its marking helpers while
-    //   the world is stopped, may read and write single bits without mutate(); see assertMayAccessBitsUnlocked().
-    BlockDirectoryBits m_bits WTF_GUARDED_BY_LOCK(m_bitvectorLock); // Don't access this directly use one of the accessors above.
-    MutateGrowLock m_bitvectorLock;
-    NO_UNIQUE_ADDRESS BlockOwnership m_blockOwnership;
-    Lock m_localAllocatorsLock;
-    CellAttributes m_attributes;
-
+    unsigned m_concurrentSweeperIndex { 0 };
     unsigned m_cellSize;
-    
-    // After you do something to a block based on one of these cursors, you clear the bit in the
-    // corresponding bitvector and leave the cursor where it was. We can use unsigned instead of size_t since
-    // this number is bound by capacity of Vector m_blocks, which must be within unsigned.
+    CellAttributes m_attributes;
+    NO_UNIQUE_ADDRESS BlockDirectoryDetail::BlockOwnership m_blockOwnership;
+    NO_UNIQUE_ADDRESS BlockDirectoryDetail::BulkBitAccess m_bulkBitAccess;
+
+    VersionedField m_allocationCursor { 0 };
     VersionedField m_emptyCursor { 0 };
-    VersionedField m_unsweptCursor { 0 }; // Points to the next block that is a candidate for incremental sweeping.
 
     // FIXME: All of these should probably be references.
     // https://bugs.webkit.org/show_bug.cgi?id=166988
     Subspace* m_subspace { nullptr };
     BlockDirectory* m_nextDirectory { nullptr };
     BlockDirectory* m_nextDirectoryInSubspace { nullptr };
+
+    // Single-bit writes use relaxed atomics and are ordered by acquiring/releasing the block's
+    // available bit, so releasing exclusive access must be the holder's last write to that block's
+    // BlockOwned bits.
+    BitsAndBlocks m_bitsAndBlocks;
+
+    // Use a sentinel instead of m_bitsAndBlocks.numBlocks() so newly added blocks do not trigger
+    // concurrent sweeper demand.
+    static constexpr uint32_t noUnsweptBlocks = std::numeric_limits<uint32_t>::max();
+    static_assert(BitsAndBlocks::blockCapacityForSegmentCount(BitsAndBlocks::maxSegments) < noUnsweptBlocks);
+
+    // Placed after m_bitsAndBlocks so the cold tail of m_bitsAndBlocks.m_spine separates sweeper writes from
+    // mutator-hot fields and avoids false sharing.
+    VersionedField m_unsweptCursor { noUnsweptBlocks };
     BlockDirectory* m_nextDirectoryWithEmptyBlocks { nullptr };
     Atomic<bool> m_isOnEmptyBlocksList { false };
-    
+    Lock m_localAllocatorsLock;
+    // FIXME: Replace with a free-block cursor (or cursor + count) and scan ~live under growLock()
+    // instead of keeping a Vector whose buffer never shrinks.
+    Vector<unsigned> m_freeBlockIndices WTF_GUARDED_BY_LOCK(m_bitsAndBlocks.growLock());
     SentinelLinkedList<LocalAllocator, BasicRawSentinelNode<LocalAllocator>> m_localAllocators;
 };
 

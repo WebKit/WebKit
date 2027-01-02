@@ -67,6 +67,7 @@ class CodeBlock;
 class CodeBlockSet;
 class CollectingScope;
 class Collector;
+class ConcurrentSweeper;
 class ConservativeRoots;
 class GCDeferralContext;
 class EdenGCActivityCallback;
@@ -371,6 +372,8 @@ public:
     JS_EXPORT_PRIVATE void scheduleOpportunisticFullCollection();
 
     IncrementalSweeper& sweeper() LIFETIME_BOUND { return m_sweeper.get(); }
+    ConcurrentSweeper* concurrentSweeper() { return m_concurrentSweeper.get(); }
+    void stopConcurrentSweeper();
 
     void addObserver(HeapObserver* observer) { m_observers.append(observer); }
     void removeObserver(HeapObserver* observer) { m_observers.removeFirst(observer); }
@@ -405,6 +408,9 @@ public:
     // helping heap.
     JS_EXPORT_PRIVATE bool currentThreadIsDoingGCWork();
     
+    // Finalizers follow the same rules as JSCell::destroy / WeakHandleOwner::finalize: no entering JS,
+    // no GC allocations, no reading GC member values, and if the cell's DestructionMode allows concurrent
+    // destruction, the finalizer may run off the mutator thread without JSLock.
     typedef void (*CFinalizer)(JSCell*);
     JS_EXPORT_PRIVATE void addFinalizer(JSCell*, CFinalizer);
     using LambdaFinalizer = WTF::Function<void(JSCell*)>;
@@ -484,6 +490,7 @@ public:
     JS_EXPORT_PRIVATE size_t extraMemorySize(); // Non-GC memory referenced by GC objects.
     JS_EXPORT_PRIVATE size_t size();
     JS_EXPORT_PRIVATE size_t capacity();
+    bool shouldReclaimEmptyBlocks() { return capacity() > m_maxHeapSize || overCriticalMemoryThreshold(); }
     JS_EXPORT_PRIVATE size_t objectCount();
     JS_EXPORT_PRIVATE size_t globalObjectCount();
     JS_EXPORT_PRIVATE size_t protectedObjectCount();
@@ -922,6 +929,7 @@ private:
     RefPtr<GCActivityCallback> m_fullActivityCallback;
     RefPtr<GCActivityCallback> m_edenActivityCallback;
     const Ref<IncrementalSweeper> m_sweeper;
+    std::unique_ptr<ConcurrentSweeper> m_concurrentSweeper;
     const Ref<StopIfNecessaryTimer> m_stopIfNecessaryTimer;
 
     Vector<HeapObserver*> m_observers;

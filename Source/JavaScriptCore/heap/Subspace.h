@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2017-2023 Apple Inc. All rights reserved.
+ * Copyright (C) 2017-2024 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -60,6 +60,7 @@ public:
     AlignedMemoryAllocator* alignedMemoryAllocator() const { return m_alignedMemoryAllocator; }
     
     void finishSweep(MarkedBlock::Handle&, FreeList*);
+    void finishSweepConcurrently(MarkedBlock::Handle&, MarkedBlock::Handle::EmptyMode);
     void destroy(VM&, JSCell*);
 
     void prepareForAllocation();
@@ -89,7 +90,7 @@ public:
     template<typename Func>
     void forEachLiveCell(NOESCAPE const Func&);
     
-    JS_EXPORT_PRIVATE void sweepBlocks();
+    JS_EXPORT_PRIVATE void sweepBlocksSynchronously();
     
     virtual void didResizeBits(unsigned newSize);
     virtual void didRemoveBlock(unsigned blockIndex);
@@ -98,6 +99,8 @@ public:
     SubspaceKind kind() const { return m_kind; }
     bool isIsoSubspace() const { return kind() == SubspaceKind::IsoSubspace; }
     bool isPreciseOnly() const { return kind() == SubspaceKind::PreciseSubspace; }
+    JS_EXPORT_PRIVATE bool canDestroyConcurrently() const;
+    bool hasCellSets() const { return m_hasCellSets; }
 
 protected:
     Subspace(SubspaceKind, ASCIICString name, Heap&);
@@ -113,6 +116,7 @@ protected:
     SentinelLinkedList<PreciseAllocation, BasicRawSentinelNode<PreciseAllocation>> m_preciseAllocations;
 
     SubspaceKind m_kind;
+    bool m_hasCellSets { false };
     uint8_t m_remainingLowerTierPreciseCount { 0 }; // Lower tier is a precise allocation but we use the term lower to avoid confusion with precise-only.
 
     ASCIICString m_name;

@@ -27,6 +27,8 @@
 
 #include <wtf/DataLog.h>
 #include <wtf/LockAlgorithm.h>
+#include <wtf/Locker.h>
+#include <wtf/ThreadSafetyAnalysis.h>
 #include <wtf/ThreadSanitizerSupport.h>
 
 namespace WTF {
@@ -54,8 +56,7 @@ namespace WTF {
 //   x86 and ARM.
 //
 // The latter is important for us because some GC paths are known to be sensitive to fences on ARM.
-
-class CountingLock final {
+class WTF_CAPABILITY_LOCK CountingLock final {
     WTF_MAKE_NONCOPYABLE(CountingLock);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(CountingLock);
 
@@ -82,8 +83,22 @@ class CountingLock final {
     
 public:
     CountingLock() = default;
-    
-    bool tryLock()
+
+    void lockWithoutAnalysis()
+    {
+        if (!ExclusiveAlgorithm::lockFast(m_word)) [[unlikely]]
+            lockSlow();
+        TSAN_ANNOTATE_HAPPENS_AFTER(this);
+    }
+
+    void unlockWithoutAnalysis()
+    {
+        TSAN_ANNOTATE_HAPPENS_BEFORE(this);
+        if (!ExclusiveAlgorithm::unlockFast(m_word)) [[unlikely]]
+            unlockSlow();
+    }
+
+    bool tryLock() WTF_ACQUIRES_LOCK_IF(true)
     {
         bool success = ExclusiveAlgorithm::tryLock(m_word);
         if (success)
@@ -91,19 +106,8 @@ public:
         return success;
     }
 
-    void lock()
-    {
-        if (!ExclusiveAlgorithm::lockFast(m_word)) [[unlikely]]
-            lockSlow();
-        TSAN_ANNOTATE_HAPPENS_AFTER(this);
-    }
-    
-    void unlock()
-    {
-        TSAN_ANNOTATE_HAPPENS_BEFORE(this);
-        if (!ExclusiveAlgorithm::unlockFast(m_word)) [[unlikely]]
-            unlockSlow();
-    }
+    void lock() WTF_ACQUIRES_LOCK() { lockWithoutAnalysis(); }
+    void unlock() WTF_RELEASES_LOCK() { unlockWithoutAnalysis(); }
     
     bool isHeld() const
     {
@@ -114,7 +118,10 @@ public:
     {
         return isHeld();
     }
-    
+
+    ALWAYS_INLINE void assertIsHeldWhen(bool isNeeded) const WTF_ASSERTS_ACQUIRED_LOCK() { ASSERT_UNUSED(isNeeded, !isNeeded || isHeld()); }
+    ALWAYS_INLINE void assertIsOwner() const WTF_ASSERTS_ACQUIRED_LOCK() { ASSERT_WITH_SECURITY_IMPLICATION(isHeld()); }
+
     // The only thing you're allowed to infer from this value is that if it's zero, then you didn't get
     // a real count.
     class Count {

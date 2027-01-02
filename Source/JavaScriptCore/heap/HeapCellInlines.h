@@ -100,8 +100,8 @@ ALWAYS_INLINE Subspace* HeapCell::subspace() const
 ALWAYS_INLINE void HeapCell::notifyNeedsDestruction() const
 {
     ASSERT(!isPreciseAllocation());
-    ASSERT(destructionMode() == MayNeedDestruction);
-    markedBlock().handle().noteNeedsDestruction();
+    ASSERT(destructionMode() == MayNeedDestructionCanBeConcurrent);
+    markedBlock().noteNeedsDestruction();
 }
 
 } // namespace JSC

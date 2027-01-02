@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016 Apple Inc. All rights reserved.
+ * Copyright (C) 2016, 2026 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -29,13 +29,27 @@
 
 namespace JSC {
 
+// Empty-block sweeps do not zap cells so they stay read-only on payload cache lines. Blocks
+// swept while empty must therefore keep their destructible bit clear until reallocated, and
+// concurrent destructors (e.g. JSString::destroy) may avoid writing back to dead cells.
 enum class DestructionMode : uint8_t {
     DoesNotNeedDestruction,
     NeedsDestruction,
-    MayNeedDestruction,
+    NeedsDestructionCanBeConcurrent,
+    MayNeedDestructionCanBeConcurrent,
 };
 
 using enum DestructionMode;
+
+constexpr bool canDestroyConcurrently(DestructionMode mode)
+{
+    return mode == NeedsDestructionCanBeConcurrent || mode == MayNeedDestructionCanBeConcurrent;
+}
+
+constexpr bool alwaysNeedsDestruction(DestructionMode mode)
+{
+    return mode == NeedsDestruction || mode == NeedsDestructionCanBeConcurrent;
+}
 
 } // namespace JSC
 

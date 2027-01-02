@@ -46,7 +46,8 @@ public:
 
 private:
     enum class SweepTrigger : bool { Timer, OpportunisticTask };
-    bool sweepNextBlock(VM&, SweepTrigger);
+    bool startSweep(VM&, ApproximateTime deadline, SweepTrigger);
+    bool sweepNextBlock(VM&, bool shouldReclaimEmptyBlocks);
     void doSweep(VM&, ApproximateTime deadline, SweepTrigger);
     void scheduleTimer();
     

@@ -27,6 +27,7 @@
 #include "IncrementalSweeper.h"
 
 #include "BlockDirectoryInlines.h"
+#include "ConcurrentSweeper.h"
 #include "DeferGCInlines.h"
 #include "HeapInlines.h"
 #include "MarkedBlockInlines.h"
@@ -49,23 +50,36 @@ IncrementalSweeper::IncrementalSweeper(JSC::Heap* heap)
 {
 }
 
-void IncrementalSweeper::doWorkUntil(VM& vm, ApproximateTime deadline)
+bool IncrementalSweeper::startSweep(VM& vm, ApproximateTime deadline, SweepTrigger trigger)
 {
+    if (auto* concurrentSweeper = vm.heap.concurrentSweeper())
+        concurrentSweeper->noteBackgroundWorkAvailable();
+
     if (!m_currentDirectory)
         m_currentDirectory = vm.heap.objectSpace().firstDirectory();
 
-    if (m_currentDirectory)
-        doSweep(vm, deadline, SweepTrigger::OpportunisticTask);
+    if (!m_currentDirectory)
+        return false;
+
+    doSweep(vm, deadline, trigger);
+    return true;
+}
+
+void IncrementalSweeper::doWorkUntil(VM& vm, ApproximateTime deadline)
+{
+    startSweep(vm, deadline, SweepTrigger::OpportunisticTask);
 }
 
 void IncrementalSweeper::doWork(VM& vm)
 {
-    if (m_lastOpportunisticTaskDidFinishSweeping) {
+    if (!vm.heap.concurrentSweeper() && m_lastOpportunisticTaskDidFinishSweeping) {
         m_lastOpportunisticTaskDidFinishSweeping = false;
         scheduleTimer();
         return;
     }
-    doSweep(vm, ApproximateTime::now() + sweepTimeSlice, SweepTrigger::Timer);
+    m_lastOpportunisticTaskDidFinishSweeping = false;
+    if (!startSweep(vm, ApproximateTime::now() + sweepTimeSlice, SweepTrigger::Timer))
+        cancelTimer();
 }
 
 void IncrementalSweeper::doSweep(VM& vm, ApproximateTime deadline, SweepTrigger trigger)
@@ -76,7 +90,8 @@ void IncrementalSweeper::doSweep(VM& vm, ApproximateTime deadline, SweepTrigger 
 
     vm.heap.clearConcurrentRetainedDataIfPossible();
 
-    while (sweepNextBlock(vm, trigger)) {
+    bool shouldReclaimEmptyBlocks = trigger == SweepTrigger::Timer || vm.heap.shouldReclaimEmptyBlocks();
+    while (sweepNextBlock(vm, shouldReclaimEmptyBlocks)) {
         if (ApproximateTime::now() < deadline)
             continue;
 
@@ -86,13 +101,16 @@ void IncrementalSweeper::doSweep(VM& vm, ApproximateTime deadline, SweepTrigger 
             m_lastOpportunisticTaskDidFinishSweeping = false;
         return;
     }
-    if (trigger == SweepTrigger::OpportunisticTask)
+    if (trigger == SweepTrigger::OpportunisticTask) {
         m_lastOpportunisticTaskDidFinishSweeping = true;
+        if (vm.heap.concurrentSweeper())
+            return;
+    }
 
     cancelTimer();
 }
 
-bool IncrementalSweeper::sweepNextBlock(VM& vm, SweepTrigger trigger)
+bool IncrementalSweeper::sweepNextBlock(VM& vm, bool shouldReclaimEmptyBlocks)
 {
     vm.heap.stopIfNecessary();
 
@@ -102,6 +120,15 @@ bool IncrementalSweeper::sweepNextBlock(VM& vm, SweepTrigger trigger)
         block = m_currentDirectory->findBlockToSweep();
         if (block)
             break;
+        if (shouldReclaimEmptyBlocks) {
+            block = m_currentDirectory->findEmptyBlockToSteal();
+            if (block) {
+                DeferGCForAWhile deferGC(vm);
+                block->sweepWeakSetIfNeeded();
+                vm.heap.objectSpace().freeBlock(block);
+                return true;
+            }
+        }
     }
     
     if (block) {
@@ -109,7 +136,7 @@ bool IncrementalSweeper::sweepNextBlock(VM& vm, SweepTrigger trigger)
         block->sweep(nullptr);
 
         bool blockIsFreed = false;
-        if (trigger == SweepTrigger::Timer) {
+        if (shouldReclaimEmptyBlocks) {
             if (!block->isEmpty())
                 block->shrink();
             else {

@@ -1,7 +1,7 @@
 /*
  *  Copyright (C) 1999-2000 Harri Porten (porten@kde.org)
  *  Copyright (C) 2001 Peter Kelly (pmk@post.com)
- *  Copyright (C) 2003-2024 Apple Inc. All rights reserved.
+ *  Copyright (C) 2003-2025 Apple Inc. All rights reserved.
  *
  *  This library is free software; you can redistribute it and/or
  *  modify it under the terms of the GNU Lesser General Public
@@ -45,8 +45,6 @@ class LLIntOffsetsExtractor;
 class Subspace;
 class WeakSet;
 
-typedef uint32_t HeapVersion;
-
 class MarkedSpace {
     WTF_MAKE_NONCOPYABLE(MarkedSpace);
 public:
@@ -70,17 +68,16 @@ public:
     static constexpr size_t numSizeClasses = largeCutoff / sizeStep + 1;
     
     // Versions identify which collection a block's bits belong to. A heap's versions start
-    // at initialVersion and wrap back to it, never reaching nullVersion, so a block at
-    // nullVersion (new, or reset at a wrap) never looks current. initialVersion is
-    // nextVersion(nullVersion), so a block a wrap resets is one version behind the
+    // at initialVersion and wrap back to it, never reaching nullHeapVersion, so a block at
+    // nullHeapVersion (new, or reset at a wrap) never looks current. initialVersion is
+    // nextVersion(nullHeapVersion), so a block a wrap resets is one version behind the
     // version the wrap moves to, and its kept marks still record the survivors.
-    static constexpr HeapVersion nullVersion = 0;
     static constexpr HeapVersion initialVersion = 1;
     
     static constexpr HeapVersion nextVersion(HeapVersion version)
     {
         version++;
-        if (version == nullVersion)
+        if (version == nullHeapVersion) [[unlikely]]
             version = initialVersion;
         return version;
     }

@@ -22,14 +22,14 @@ fullGC();
 let statistics;
 for (let i = 0; i < 1000; ++i) {
     statistics = $vm.helperThreadPoolStatistics();
-    if (!statistics.running)
+    if (!statistics.running && !statistics.idle.running)
         break;
     sleepSeconds(0.01);
 }
 
-if (statistics.running || statistics.blocked)
+if (statistics.running || statistics.blocked || statistics.idle.running)
     throw new Error(`Pool did not become idle: ${JSON.stringify(statistics)}`);
-for (let name of ["GC", "JIT", "Wasm"]) {
+for (let name of ["GC", "JIT", "Wasm", "Sweep"]) {
     if (statistics[name].running)
         throw new Error(`${name} is still running tasks: ${JSON.stringify(statistics)}`);
 }

@@ -1,7 +1,7 @@
 /*
  *  Copyright (C) 1999-2000 Harri Porten (porten@kde.org)
  *  Copyright (C) 2001 Peter Kelly (pmk@post.com)
- *  Copyright (C) 2003-2023 Apple Inc. All rights reserved.
+ *  Copyright (C) 2003-2025 Apple Inc. All rights reserved.
  *
  *  This library is free software; you can redistribute it and/or
  *  modify it under the terms of the GNU Lesser General Public
@@ -22,6 +22,7 @@
 #pragma once
 
 #include <JavaScriptCore/CellAttributes.h>
+#include <JavaScriptCore/CellContainer.h>
 #include <JavaScriptCore/DestructionMode.h>
 #include <JavaScriptCore/HeapCell.h>
 #include <JavaScriptCore/JSExportMacros.h>
@@ -46,11 +47,12 @@ class FreeList;
 class Heap;
 class JSCell;
 class BlockDirectory;
+namespace BlockDirectoryDetail {
+struct Chunk;
+}
 class MarkedSpace;
 class SlotVisitor;
 class Subspace;
-
-typedef uint32_t HeapVersion;
 
 // A marked block is a page-aligned container for heap-allocated objects.
 // Objects are allocated within cells of the marked block. For a given
@@ -94,6 +96,7 @@ public:
     
     static_assert(!(atomSize & (atomSize - 1)), "MarkedBlock::atomSize must be a power of two.");
     static_assert(!(blockSize & (blockSize - 1)), "MarkedBlock::blockSize must be a power of two.");
+    static_assert(atomsPerBlock == WeakBlock::blockSize || atomsPerBlock == WeakBlock::blockSize * 4);
 
     struct VoidFunctor {
         typedef void ReturnType;
@@ -124,13 +127,13 @@ public:
             
         ~Handle();
             
-        MarkedBlock& block();
-        MarkedBlock::Header& blockHeader();
+        MarkedBlock& block() const;
+        MarkedBlock::Header& blockHeader() const;
             
         void* cellAlign(void*);
             
         bool isEmpty();
-        void noteNeedsDestruction();
+        JS_EXPORT_PRIVATE NEVER_INLINE void noteNeedsDestructionSlow();
 
         void lastChanceToFinalize();
 
@@ -142,7 +145,8 @@ public:
         VM& vm() const;
         WeakSet& weakSet();
             
-        enum SweepMode { SweepOnly, SweepToFreeList };
+        enum class EmptyMode { IsEmpty, NotEmpty };
+        using enum EmptyMode;
 
         // Sweeping ensures that destructors get called and removes the block from the unswept
         // set. Sweeping to free list also removes the block from the empty set, if it was in that
@@ -151,14 +155,22 @@ public:
         //
         // Note that you need to make sure that the empty bit reflects reality. If it's not set
         // and the block is freshly created, then we'll make the mistake of running destructors in
-        // the block. If it's not set and the block has nothing marked, then we'll make the
-        // mistake of making a pop freelist rather than a bump freelist.
-        // Takes bitvectorLock().mutate() itself, so callers must not hold it.
+        // the block.
         void sweep(FreeList*);
-        
+        void sweepConcurrently(EmptyMode, bool needsDestruction);
+        void sweepWeakSetIfNeeded()
+        {
+            if (m_weakSet.isOnList()) [[unlikely]]
+                sweep(nullptr);
+        }
+
         // This is to be called by Subspace.
-        template<typename DestroyFunc>
-        void finishSweepKnowingHeapCellType(FreeList*, NOESCAPE const DestroyFunc&);
+        template<unsigned atomsPerCell = 0>
+        void finishSweepKnowingHeapCellType(FreeList*, NOESCAPE const auto&);
+
+        // Releases exclusive access to the block after updating its directory bits.
+        template<unsigned atomsPerCell = 0>
+        void finishSweepConcurrentlyKnowingHeapCellType(EmptyMode, NOESCAPE const auto&);
         
         void unsweepWithNoNewlyAllocated();
         
@@ -174,8 +186,8 @@ public:
         void stopAllocating(const FreeList&, StopAllocatingMode = StopAllocatingMode::Resumable);
         void resumeAllocating(FreeList&); // Call this if you canonicalized a block for some non-collection related purpose.
             
-        size_t cellSize();
-        inline unsigned cellsPerBlock();
+        size_t cellSize() const;
+        inline unsigned cellsPerBlock() const;
 
         CellAttributes attributes() const;
         DestructionMode destruction() const;
@@ -186,14 +198,12 @@ public:
         inline size_t size();
 
         size_t backingStorageSize() { return std::bit_cast<uintptr_t>(end()) - std::bit_cast<uintptr_t>(pageStart()); }
-        
-        bool isAllocated();
-        
-        bool isLive(HeapVersion markingVersion, HeapVersion newlyAllocatedVersion, bool isMarking, const HeapCell*);
-        inline bool isLiveCell(HeapVersion markingVersion, HeapVersion newlyAllocatedVersion, bool isMarking, const void*);
 
-        bool isLive(const HeapCell*);
-        bool isLiveCell(const void*);
+        inline bool isAllocated();
+
+        inline bool isPendingDestruction(const HeapCell*);
+        inline bool isLiveCell(HeapVersion markingVersion, HeapVersion newlyAllocatedVersion, bool isMarking, const void*);
+        inline bool isLiveCell(const void*);
 
         template <typename Functor> IterationStatus forEachCell(NOESCAPE const Functor&);
         template <typename Functor> inline IterationStatus forEachLiveCell(NOESCAPE const Functor&);
@@ -202,16 +212,13 @@ public:
             
         NODELETE JS_EXPORT_PRIVATE bool areMarksStale();
         bool areMarksStaleForSweep();
-        
-        void assertMarksNotStale();
-            
+
         bool isFreeListed() const { return m_isFreeListed; }
         
         unsigned index() const { return m_index; }
+        BlockDirectoryDetail::Chunk* directoryChunk() const { return m_directoryChunk; }
         
-        void removeFromDirectory();
-        
-        NODELETE void didAddToDirectory(BlockDirectory*, unsigned index);
+        NODELETE void didAddToDirectory(BlockDirectory*, unsigned index, BlockDirectoryDetail::Chunk*);
         NODELETE void didRemoveFromDirectory();
         
         void* start() const LIFETIME_BOUND { return &m_block->atoms()[m_startAtom]; }
@@ -220,35 +227,67 @@ public:
         bool contains(void* p) const { return start() <= p && p < end(); }
         void* pageStart() const LIFETIME_BOUND { return &m_block->atoms()[0]; }
 
-        void dumpState(PrintStream&);
+        void dumpState(PrintStream&) const;
         
+        static constexpr unsigned atomsPerCellForCellSize(size_t cellSize) { return (cellSize + atomSize - 1) / atomSize; }
+        static constexpr unsigned startAtomForAtomsPerCell(unsigned atomsPerCell);
+
     private:
+        friend class IsoCellSet;
+        friend class HeapUtil;
+        inline bool isLive(const HeapCell*);
+        inline bool isLive(HeapVersion markingVersion, HeapVersion newlyAllocatedVersion, bool isMarking, const HeapCell*);
+
         Handle(Heap&, AlignedMemoryAllocator*, void*);
-        
-        enum SweepDestructionMode { BlockHasNoDestructors, BlockHasDestructors };
-        enum ScribbleMode { DontScribble, Scribble };
-        enum EmptyMode { IsEmpty, NotEmpty };
-        enum NewlyAllocatedMode { HasNewlyAllocated, DoesNotHaveNewlyAllocated };
-        enum MarksMode { MarksStale, MarksNotStale };
-        
+
+        enum class SweepMode { SweepOnly, SweepOnlyAndRelease, SweepToFreeList };
+        using enum SweepMode;
+        enum class SweepDestructionMode { BlockHasNoDestructors, BlockHasDestructors };
+        using enum SweepDestructionMode;
+        enum class ScribbleMode { DontScribble, Scribble };
+        using enum ScribbleMode;
+        enum class NewlyAllocatedMode { HasNewlyAllocated, DoesNotHaveNewlyAllocated };
+        using enum NewlyAllocatedMode;
+        enum class MarksMode { MarksStale, MarksNotStale };
+        using enum MarksMode;
+
+        SweepMode sweepMode(FreeList*);
+
         SweepDestructionMode sweepDestructionMode();
         EmptyMode emptyMode();
         ScribbleMode scribbleMode();
         NewlyAllocatedMode newlyAllocatedMode();
         MarksMode marksMode();
+
+        struct SpecializedSweepData {
+            EmptyMode emptyMode { IsEmpty };
+            SweepMode sweepMode { SweepToFreeList };
+            SweepDestructionMode destructionMode { BlockHasNoDestructors };
+            ScribbleMode scribbleMode { DontScribble };
+            NewlyAllocatedMode newlyAllocatedMode { HasNewlyAllocated };
+            MarksMode marksMode { MarksStale };
+            unsigned atomsPerCell { 0 };
+        };
         
-        template<bool, EmptyMode, SweepMode, SweepDestructionMode, ScribbleMode, NewlyAllocatedMode, MarksMode, typename DestroyFunc>
-        void specializedSweep(FreeList*, EmptyMode, SweepMode, SweepDestructionMode, ScribbleMode, NewlyAllocatedMode, MarksMode, NOESCAPE const DestroyFunc&);
-        
+        template<SweepMode, SweepDestructionMode, unsigned atomsPerCell>
+        ALWAYS_INLINE void dispatchSpecializedSweep(FreeList*, EmptyMode, MarksMode, NOESCAPE const auto&);
+
+        template<unsigned atomsPerCell, bool releaseExclusiveAccess>
+        void finishSweepKnowingHeapCellTypeImpl(FreeList*, EmptyMode, NOESCAPE const auto&);
+
+        template<bool, SpecializedSweepData>
+        void specializedSweep(FreeList*, EmptyMode, SweepMode, SweepDestructionMode, ScribbleMode, NewlyAllocatedMode, MarksMode, NOESCAPE const auto&);
+
         unsigned m_atomsPerCell { std::numeric_limits<unsigned>::max() };
         unsigned m_startAtom { std::numeric_limits<unsigned>::max() }; // Exact location of the first allocatable atom.
-            
+
         CellAttributes m_attributes;
         bool m_isFreeListed { false };
         unsigned m_index { std::numeric_limits<unsigned>::max() };
 
         AlignedMemoryAllocator* m_alignedMemoryAllocator { nullptr };
         BlockDirectory* m_directory { nullptr };
+        BlockDirectoryDetail::Chunk* m_directoryChunk { nullptr };
         MarkedBlock* const m_block { nullptr };
 
         // WeakSet is rarely accessed so keep it after the other members.
@@ -276,6 +315,15 @@ public:
     private:
         friend class LLIntOffsetsExtractor;
         friend class MarkedBlock;
+        friend class BlockDirectory;
+        friend class IsoCellSet;
+
+#if ASSERT_ENABLED
+        void assertConcurrentWriteAccess() const WTF_ASSERTS_ACQUIRED_LOCK(m_lock);
+#else
+        ALWAYS_INLINE void assertConcurrentWriteAccess() const WTF_ASSERTS_ACQUIRED_LOCK(m_lock) { }
+#endif
+        ALWAYS_INLINE void assertConcurrentReadAccess() const WTF_ASSERTS_ACQUIRED_SHARED_LOCK(m_lock) { }
         
         Handle& m_handle;
         // m_vm must remain a pointer (instead of a reference) because JSCLLIntOffsetsExtractor
@@ -283,7 +331,7 @@ public:
         VM* const m_vm;
         Subspace* m_subspace;
 
-        CountingLock m_lock;
+        mutable CountingLock m_lock;
     
         // The actual mark count can be computed by doing: m_biasedMarkCount - m_markCountBias. Note
         // that this count is racy. It will accurately detect whether or not exactly zero things were
@@ -347,13 +395,14 @@ public:
         // - At every collection's End it stops being current, and until the block is
         //   allocated from again the marks alone say which cells are live.
         //
-        // nullVersion means a bit set is not current: the block is new, or its bits were
+        // nullHeapVersion means a bit set is not current: the block is new, or its bits were
         // reset when the heap's version counter wrapped.
-        HeapVersion m_markingVersion;
-        HeapVersion m_newlyAllocatedVersion;
+        HeapVersion m_markingVersion WTF_GUARDED_BY_LOCK(m_lock) { nullHeapVersion };
+        HeapVersion m_newlyAllocatedVersion WTF_GUARDED_BY_LOCK(m_lock) { nullHeapVersion };
+        Atomic<bool> m_needsDestruction { false };
 
-        WTF::BitSet<atomsPerBlock> m_marks;
-        WTF::BitSet<atomsPerBlock> m_newlyAllocated;
+        WTF::BitSet<atomsPerBlock> m_marks WTF_GUARDED_BY_LOCK(m_lock);
+        WTF::BitSet<atomsPerBlock> m_newlyAllocated WTF_GUARDED_BY_LOCK(m_lock);
         void* m_verifierMemo { nullptr };
     };
     
@@ -392,36 +441,36 @@ public:
     static bool isAtomAligned(const void*);
     static constexpr bool isAtomAligned(uintptr_t);
     static MarkedBlock* blockFor(const void*);
-    unsigned atomNumber(const void*);
-    size_t candidateAtomNumber(const void*);
-        
+    unsigned atomNumber(const void*) const;
+    size_t candidateAtomNumber(const void*) const;
+
     JS_EXPORT_PRIVATE size_t markCount();
 
-    JS_EXPORT_PRIVATE bool isMarked(const void*);
-    bool isMarked(HeapVersion markingVersion, const void*);
-    bool isMarked(const void*, Dependency);
+    JS_EXPORT_PRIVATE bool isMarked(const void*) const;
+    bool isMarked(HeapVersion markingVersion, const void*) const;
+    bool isMarked(const void*, Dependency) const;
     bool testAndSetMarked(const void*, Dependency);
         
     bool isAtom(const void*);
     void clearMarked(const void*);
     
-    bool isNewlyAllocated(const void*);
-    void setNewlyAllocated(const void*);
-    void clearNewlyAllocated(const void*);
-    const WTF::BitSet<atomsPerBlock>& newlyAllocated() const;
-    
-    HeapVersion newlyAllocatedVersion() const { return header().m_newlyAllocatedVersion; }
+    void setNewlyAllocated(const void*) WTF_REQUIRES_LOCK(header().m_lock);
+    void clearNewlyAllocated(const void*) WTF_REQUIRES_LOCK(header().m_lock);
+    bool isNewlyAllocated(const void*) const;
+
+    HeapVersion newlyAllocatedVersion() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return header().m_newlyAllocatedVersion; }
     
     inline bool isNewlyAllocatedStale() const;
     
     inline bool hasAnyNewlyAllocated();
     void resetNewlyAllocatedForVersionWrap();
         
-    size_t cellSize();
+    size_t cellSize() const;
     CellAttributes attributes() const;
 
     bool hasAnyMarked() const;
     inline void noteMarked();
+    inline void noteNeedsDestruction();
 #if ASSERT_ENABLED
     JS_EXPORT_PRIVATE void assertValidCell(VM&, HeapCell*) const;
 #else
@@ -434,21 +483,17 @@ public:
     bool areMarksStale(HeapVersion markingVersion);
     
     Dependency aboutToMark(HeapVersion markingVersion, HeapCell*);
-        
+
 #if ASSERT_ENABLED
-    JS_EXPORT_PRIVATE void assertMarksNotStale();
+    JS_EXPORT_PRIVATE void assertMarksNotStale() const;
 #else
-    void assertMarksNotStale() { }
+    ALWAYS_INLINE void assertMarksNotStale() const { }
 #endif
-        
+
     void resetMarksForVersionWrap();
     
-    bool isMarkedRaw(const void* p);
-    HeapVersion markingVersion() const { return header().m_markingVersion; }
-    
-    const WTF::BitSet<atomsPerBlock>& marks() const;
-    
-    CountingLock& lock() { return header().m_lock; }
+    bool isMarkedRaw(const void* p) const;
+    HeapVersion markingVersion() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return header().m_markingVersion; }
     
     Subspace* subspace() const { return header().m_subspace; }
 
@@ -459,6 +504,8 @@ public:
     
     void setVerifierMemo(void*);
     template<typename T> T verifierMemo() const;
+
+    void dumpBits(PrintStream&) const;
 
 private:
     MarkedBlock(VM&, Handle&);
@@ -499,12 +546,12 @@ inline const MarkedBlock::Handle& MarkedBlock::handle() const
     return const_cast<MarkedBlock*>(this)->handle();
 }
 
-inline MarkedBlock& MarkedBlock::Handle::block()
+inline MarkedBlock& MarkedBlock::Handle::block() const
 {
     return *m_block;
 }
 
-inline MarkedBlock::Header& MarkedBlock::Handle::blockHeader()
+inline MarkedBlock::Header& MarkedBlock::Handle::blockHeader() const
 {
     return block().header();
 }
@@ -574,12 +621,12 @@ inline WeakSet& MarkedBlock::weakSet()
     return handle().weakSet();
 }
 
-inline size_t MarkedBlock::Handle::cellSize()
+inline size_t MarkedBlock::Handle::cellSize() const
 {
     return m_atomsPerCell * atomSize;
 }
 
-inline size_t MarkedBlock::cellSize()
+inline size_t MarkedBlock::cellSize() const
 {
     return handle().cellSize();
 }
@@ -609,14 +656,14 @@ inline HeapCell::Kind MarkedBlock::Handle::cellKind() const
     return m_attributes.cellKind;
 }
 
-inline size_t MarkedBlock::candidateAtomNumber(const void* p)
+inline size_t MarkedBlock::candidateAtomNumber(const void* p) const
 {
     // This function must return size_t instead of unsigned since pointer |p| is not guaranteed that this is within MarkedBlock.
     // See MarkedBlock::isAtom which can accept out-of-bound pointers.
     return (reinterpret_cast<uintptr_t>(p) - reinterpret_cast<uintptr_t>(this)) / atomSize;
 }
 
-inline unsigned MarkedBlock::atomNumber(const void* p)
+inline unsigned MarkedBlock::atomNumber(const void* p) const
 {
     size_t atomNumber = candidateAtomNumber(p);
     ASSERT(atomNumber >= handle().m_startAtom);
@@ -626,11 +673,13 @@ inline unsigned MarkedBlock::atomNumber(const void* p)
 
 inline bool MarkedBlock::areMarksStale(HeapVersion markingVersion)
 {
+    header().assertConcurrentReadAccess();
     return markingVersion != header().m_markingVersion;
 }
 
 inline Dependency MarkedBlock::aboutToMark(HeapVersion markingVersion, HeapCell* cell)
 {
+    header().assertConcurrentReadAccess();
     HeapVersion version;
     Dependency dependency = Dependency::loadAndFence(&header().m_markingVersion, version);
     if (version != markingVersion) [[unlikely]]
@@ -638,18 +687,15 @@ inline Dependency MarkedBlock::aboutToMark(HeapVersion markingVersion, HeapCell*
     return dependency;
 }
 
-inline void MarkedBlock::Handle::assertMarksNotStale()
+inline bool MarkedBlock::isMarkedRaw(const void* p) const
 {
-    block().assertMarksNotStale();
-}
-
-inline bool MarkedBlock::isMarkedRaw(const void* p)
-{
+    header().assertConcurrentReadAccess();
     return header().m_marks.get(atomNumber(p));
 }
 
-inline bool MarkedBlock::isMarked(HeapVersion markingVersion, const void* p)
+inline bool MarkedBlock::isMarked(HeapVersion markingVersion, const void* p) const
 {
+    header().assertConcurrentReadAccess();
     HeapVersion version;
     Dependency dependency = Dependency::loadAndFence(&header().m_markingVersion, version);
     if (version != markingVersion) [[unlikely]]
@@ -657,25 +703,16 @@ inline bool MarkedBlock::isMarked(HeapVersion markingVersion, const void* p)
     return header().m_marks.concurrentGet(atomNumber(p), dependency);
 }
 
-inline bool MarkedBlock::isMarked(const void* p, Dependency dependency)
+inline bool MarkedBlock::isMarked(const void* p, Dependency dependency) const
 {
+    header().assertConcurrentReadAccess();
     assertMarksNotStale();
     return header().m_marks.concurrentGet(atomNumber(p), dependency);
 }
 
-inline bool MarkedBlock::testAndSetMarked(const void* p, Dependency dependency)
+inline bool MarkedBlock::isNewlyAllocated(const void* p) const
 {
-    assertMarksNotStale();
-    return header().m_marks.concurrentTestAndSet(atomNumber(p), dependency);
-}
-
-inline const WTF::BitSet<MarkedBlock::atomsPerBlock>& MarkedBlock::marks() const
-{
-    return header().m_marks;
-}
-
-inline bool MarkedBlock::isNewlyAllocated(const void* p)
-{
+    header().assertConcurrentReadAccess();
     return header().m_newlyAllocated.get(atomNumber(p));
 }
 
@@ -687,11 +724,6 @@ inline void MarkedBlock::setNewlyAllocated(const void* p)
 inline void MarkedBlock::clearNewlyAllocated(const void* p)
 {
     header().m_newlyAllocated.clear(atomNumber(p));
-}
-
-inline const WTF::BitSet<MarkedBlock::atomsPerBlock>& MarkedBlock::newlyAllocated() const
-{
-    return header().m_newlyAllocated;
 }
 
 inline bool MarkedBlock::isAtom(const void* p)
@@ -725,6 +757,13 @@ inline bool MarkedBlock::hasAnyMarked() const
     return header().m_biasedMarkCount != header().m_markCountBias;
 }
 
+ALWAYS_INLINE void MarkedBlock::noteNeedsDestruction()
+{
+    if (header().m_needsDestruction.loadRelaxed()) [[likely]]
+        return;
+    handle().noteNeedsDestructionSlow();
+}
+
 inline void MarkedBlock::setVerifierMemo(void* p)
 {
     header().m_verifierMemo = p;
@@ -743,16 +782,11 @@ namespace WTF {
 struct MarkedBlockHash : PtrHash<JSC::MarkedBlock*> {
     static unsigned hash(JSC::MarkedBlock* const& key)
     {
-        // Aligned VM regions tend to be monotonically increasing integers,
-        // which is a great hash function, but we have to remove the low bits,
-        // since they're always zero, which is a terrible hash function!
-        return reinterpret_cast<uintptr_t>(key) / JSC::MarkedBlock::blockSize;
+        return intHash(static_cast<uint64_t>(reinterpret_cast<uintptr_t>(key) / JSC::MarkedBlock::blockSize));
     }
 };
 
 template<> struct DefaultHash<JSC::MarkedBlock*> : MarkedBlockHash { };
-
-void printInternal(PrintStream& out, JSC::MarkedBlock::Handle::SweepMode);
 
 } // namespace WTF
 

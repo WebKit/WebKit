@@ -36,13 +36,14 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 namespace JSC {
 
-inline unsigned MarkedBlock::Handle::cellsPerBlock()
+inline unsigned MarkedBlock::Handle::cellsPerBlock() const
 {
     return MarkedSpace::blockPayload / cellSize();
 }
 
 inline bool MarkedBlock::isNewlyAllocatedStale() const
 {
+    header().assertConcurrentReadAccess();
     return header().m_newlyAllocatedVersion != space()->newlyAllocatedVersion();
 }
 
@@ -68,6 +69,7 @@ inline MarkedSpace* MarkedBlock::Handle::space() const
 
 inline bool MarkedBlock::staleMarksStillRecordSurvivors(HeapVersion markingVersion)
 {
+    header().assertConcurrentReadAccess();
     return staleMarksStillRecordSurvivors(header().m_markingVersion, markingVersion);
 }
 
@@ -77,14 +79,16 @@ inline bool MarkedBlock::staleMarksStillRecordSurvivors(HeapVersion myMarkingVer
     // collection, whose Begin made them stale:
     // - Exactly one version behind: yes. These are the marks made since the previous Full
     //   collection began, which are the survivors. That includes a block this collection's
-    //   version wrap reset to nullVersion, one behind initialVersion; a new block counts
+    //   version wrap reset to nullHeapVersion, one behind initialVersion; a new block counts
     //   too in that collection, which is harmless, since its marks are clear.
     // - Anything older: no. The block has no survivors.
     // An Eden collection does not advance the marking version, so marks stale then
     // predate the last Full collection. Between collections, marks one version behind
     // mean the last Full collection did not mark that block. Neither records survivors.
     ASSERT(space()->isMarking());
-    if (heap()->collectionScope() != CollectionScope::Full)
+    // This method makes no sense if the marking version is not stale.
+    ASSERT(myMarkingVersion != markingVersion);
+    if (heap()->collectionScope() == CollectionScope::Eden)
         return false;
     return MarkedSpace::nextVersion(myMarkingVersion) == markingVersion;
 }
@@ -100,9 +104,11 @@ inline bool MarkedBlock::Handle::isAllocated()
 // until the block is swept. Must not be called while the block is free-listed.
 ALWAYS_INLINE bool MarkedBlock::Handle::isLive(HeapVersion markingVersion, HeapVersion newlyAllocatedVersion, bool isMarking, const HeapCell* cell)
 {
+    ASSERT(!isFreeListed());
     // Besides the bits, isLive() relies on no allocator having the block free-listed, which holds only while the caller
     // is the one thread with access or the world is stopped.
     m_directory->assertMayAccessBitsUnlocked();
+    ASSERT(m_directory->isAvailable(this));
     if (m_directory->isAllocated(this))
         return true;
 
@@ -141,10 +147,20 @@ ALWAYS_INLINE bool MarkedBlock::Handle::isLive(HeapVersion markingVersion, HeapV
     // need to ensure that everything is ALWAYS_INLINE. It's hard to do that when using lambdas. It's
     // more reliable to write it inline instead. Empirically, it seems like how inline this is has some
     // impact on perf - around 2% on splay if you get it wrong.
+    //
+    // FIXME: We could try the lambda-based API with ALWAYS_INLINE_LAMBDA.
+
+// FIXME: Make this work with thread safety analysis. The problem is that it can't see through Dependency.
+#if defined(__clang__)
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wthread-safety-analysis"
+#pragma clang diagnostic ignored "-Wthread-safety-precise"
+#endif
+
 
     MarkedBlock& block = this->block();
     MarkedBlock::Header& header = block.header();
-
+    size_t atomNumber = block.atomNumber(cell);
     auto count = header.m_lock.tryOptimisticFencelessRead();
     if (count.value) {
         Dependency fenceBefore = Dependency::fence(count.input);
@@ -156,7 +172,7 @@ ALWAYS_INLINE bool MarkedBlock::Handle::isLive(HeapVersion markingVersion, HeapV
 
         HeapVersion myNewlyAllocatedVersion = fencedHeader.m_newlyAllocatedVersion;
         if (myNewlyAllocatedVersion == newlyAllocatedVersion) {
-            bool result = fencedBlock.isNewlyAllocated(cell);
+            bool result = fencedHeader.m_newlyAllocated.get(atomNumber);
             if (header.m_lock.fencelessValidate(count.value, Dependency::fence(result)))
                 return result;
         } else {
@@ -172,6 +188,9 @@ ALWAYS_INLINE bool MarkedBlock::Handle::isLive(HeapVersion markingVersion, HeapV
             }
         }
     }
+#if defined(__clang__)
+#pragma clang diagnostic pop
+#endif
 
     Locker locker { header.m_lock };
 
@@ -179,7 +198,7 @@ ALWAYS_INLINE bool MarkedBlock::Handle::isLive(HeapVersion markingVersion, HeapV
 
     HeapVersion myNewlyAllocatedVersion = header.m_newlyAllocatedVersion;
     if (myNewlyAllocatedVersion == newlyAllocatedVersion)
-        return block.isNewlyAllocated(cell);
+        return header.m_newlyAllocated.get(atomNumber);
 
     if (block.areMarksStale(markingVersion)) {
         // Both of these cases mean nothing survived the last collection, and since
@@ -191,7 +210,26 @@ ALWAYS_INLINE bool MarkedBlock::Handle::isLive(HeapVersion markingVersion, HeapV
             return false;
     }
 
-    return header.m_marks.get(block.atomNumber(cell));
+    return header.m_marks.get(atomNumber);
+}
+
+inline bool MarkedBlock::Handle::isLive(const HeapCell* cell)
+{
+    return isLive(space()->markingVersion(), space()->newlyAllocatedVersion(), space()->isMarking(), cell);
+}
+
+inline bool MarkedBlock::Handle::isPendingDestruction(const HeapCell* cell)
+{
+    // If the block is freelisted then either:
+    // (1) The cell is not on the FreeList, in which case it is newly allocated or
+    // (2) The cell is on the FreeList, in which case it has already been swept.
+    // In either case, the destructor is not pending.
+
+    ASSERT(!canDestroyConcurrently(m_attributes.destruction));
+    if (isFreeListed())
+        return false;
+
+    return !isLive(cell);
 }
 
 inline bool MarkedBlock::Handle::isLiveCell(HeapVersion markingVersion, HeapVersion newlyAllocatedVersion, bool isMarking, const void* p)
@@ -199,11 +237,6 @@ inline bool MarkedBlock::Handle::isLiveCell(HeapVersion markingVersion, HeapVers
     if (!m_block->isAtom(p))
         return false;
     return isLive(markingVersion, newlyAllocatedVersion, isMarking, static_cast<const HeapCell*>(p));
-}
-
-inline bool MarkedBlock::Handle::isLive(const HeapCell* cell)
-{
-    return isLive(space()->markingVersion(), space()->newlyAllocatedVersion(), space()->isMarking(), cell);
 }
 
 inline bool MarkedBlock::Handle::isLiveCell(const void* p)
@@ -230,26 +263,36 @@ inline bool MarkedBlock::Handle::areMarksStaleForSweep()
 //     destructionMode = DoesNotNeedDestruction
 //         marksMode = MarksNotStale (3)
 //         marksMode = MarksStale (4)
-//     destructionMode = NeedsDestruction
+//     destructionMode = NeedsDestruction || NeedsDestructionCanBeConcurrent
 //         marksMode = MarksNotStale (5)
 //         marksMode = MarksStale (6)
 //
 // Only the DoesNotNeedDestruction one should be specialized by MarkedBlock.
 
-template<bool specialize, MarkedBlock::Handle::EmptyMode specializedEmptyMode, MarkedBlock::Handle::SweepMode specializedSweepMode, MarkedBlock::Handle::SweepDestructionMode specializedDestructionMode, MarkedBlock::Handle::ScribbleMode specializedScribbleMode, MarkedBlock::Handle::NewlyAllocatedMode specializedNewlyAllocatedMode, MarkedBlock::Handle::MarksMode specializedMarksMode, typename DestroyFunc>
-void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Handle::EmptyMode emptyMode, MarkedBlock::Handle::SweepMode sweepMode, MarkedBlock::Handle::SweepDestructionMode destructionMode, MarkedBlock::Handle::ScribbleMode scribbleMode, MarkedBlock::Handle::NewlyAllocatedMode newlyAllocatedMode, MarkedBlock::Handle::MarksMode marksMode, NOESCAPE const DestroyFunc& destroyFunc)
+template<bool specialize, MarkedBlock::Handle::SpecializedSweepData specializedSweepData>
+void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Handle::EmptyMode emptyMode, MarkedBlock::Handle::SweepMode sweepMode, MarkedBlock::Handle::SweepDestructionMode destructionMode, MarkedBlock::Handle::ScribbleMode scribbleMode, MarkedBlock::Handle::NewlyAllocatedMode newlyAllocatedMode, MarkedBlock::Handle::MarksMode marksMode, NOESCAPE const auto& destroyFunc)
 {
     constexpr bool verbose = false;
-    if (specialize) {
-        emptyMode = specializedEmptyMode;
-        sweepMode = specializedSweepMode;
-        destructionMode = specializedDestructionMode;
-        scribbleMode = specializedScribbleMode;
-        newlyAllocatedMode = specializedNewlyAllocatedMode;
-        marksMode = specializedMarksMode;
+    size_t atomsPerCell = m_atomsPerCell;
+    size_t startAtom = m_startAtom;
+
+    if constexpr (specialize) {
+        emptyMode = specializedSweepData.emptyMode;
+        sweepMode = specializedSweepData.sweepMode;
+        destructionMode = specializedSweepData.destructionMode;
+        scribbleMode = specializedSweepData.scribbleMode;
+        newlyAllocatedMode = specializedSweepData.newlyAllocatedMode;
+        marksMode = specializedSweepData.marksMode;
+        if constexpr (specializedSweepData.atomsPerCell) {
+            constexpr unsigned specializedStartAtom = startAtomForAtomsPerCell(specializedSweepData.atomsPerCell);
+            RELEASE_ASSERT(atomsPerCell == specializedSweepData.atomsPerCell);
+            RELEASE_ASSERT(startAtom == specializedStartAtom);
+            atomsPerCell = specializedSweepData.atomsPerCell;
+            startAtom = specializedStartAtom;
+        }
     }
 
-    RELEASE_ASSERT(!(destructionMode == BlockHasNoDestructors && sweepMode == SweepOnly));
+    RELEASE_ASSERT(!(destructionMode == BlockHasNoDestructors && sweepMode != SweepToFreeList));
 
     SuperSamplerScope superSamplerScope(false);
 
@@ -258,16 +301,17 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
 
     dataLogLnIf(verbose, RawPointer(this), "/", RawPointer(&block), ": MarkedBlock::Handle::specializedSweep!");
 
-    unsigned cellSize = this->cellSize();
+    unsigned cellSize = atomsPerCell * atomSize;
     char* payloadEnd = std::bit_cast<char*>(block.atoms() + numberOfAtoms);
-    char* payloadBegin = std::bit_cast<char*>(block.atoms() + m_startAtom);
-    RELEASE_ASSERT(static_cast<size_t>(payloadEnd - payloadBegin) <= payloadSize, payloadBegin, payloadEnd, &block, cellSize, m_startAtom);
+    char* payloadBegin = std::bit_cast<char*>(block.atoms() + startAtom);
+    RELEASE_ASSERT(static_cast<size_t>(payloadEnd - payloadBegin) <= payloadSize, payloadBegin, payloadEnd, &block, cellSize, startAtom);
 
     VM& vm = this->vm();
     bool isMarking = space()->isMarking();
-    uint64_t secret = vm.heapRandom().getUint64();
+    header.m_lock.assertIsHeldWhen(isMarking);
+    uint64_t secret = sweepMode == SweepToFreeList ? vm.heapRandom().getUint64() : 0;
 
-    auto destroy = [&] (void* cell) {
+    auto destroy = [&] (void* cell) ALWAYS_INLINE_LAMBDA {
         JSCell* jsCell = static_cast<JSCell*>(cell);
         if (!jsCell->isZapped()) {
             destroyFunc(vm, jsCell);
@@ -275,23 +319,31 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
         }
     };
 
-    auto setBits = [&] (bool isEmpty) ALWAYS_INLINE_LAMBDA {
-        Locker locker { m_directory->bitvectorLock().mutate() };
-        m_directory->assertInUse(index());
-        m_directory->setIsEmpty(index(), sweepMode != SweepToFreeList && isEmpty);
-        ASSERT_IMPLIES(destructionMode == BlockHasDestructors, m_directory->isDestructible(index()));
+    auto setBits = [&] (bool isEmpty) ALWAYS_INLINE_LAMBDA -> bool {
+        m_directory->assertHasExclusiveAccess(this);
+        m_directory->setIsEmpty(this, sweepMode != SweepToFreeList && isEmpty);
+        ASSERT_IMPLIES(destructionMode == BlockHasDestructors, m_directory->isDestructible(this));
         if (destructionMode == BlockHasDestructors) {
-            bool mayStillNeedDestruction = m_attributes.destruction == DestructionMode::MayNeedDestruction && !isEmpty;
-            if (!mayStillNeedDestruction)
-                m_directory->setIsDestructible(index(), false);
+            ASSERT_IMPLIES(isEmpty || m_attributes.destruction != DestructionMode::MayNeedDestructionCanBeConcurrent, header.m_needsDestruction.loadRelaxed());
+            bool mayStillNeedDestruction = m_attributes.destruction == DestructionMode::MayNeedDestructionCanBeConcurrent && !isEmpty;
+            if (!mayStillNeedDestruction) {
+                if (m_attributes.destruction == DestructionMode::MayNeedDestructionCanBeConcurrent)
+                    header.m_needsDestruction.storeRelaxed(false);
+                m_directory->setIsDestructible(this, false);
+            }
         }
-        bool wasUnswept = m_directory->testAndClearIsUnswept(index());
+        bool wasUnswept = m_directory->testAndClearIsUnswept(this);
         if (sweepMode == SweepToFreeList) {
             m_isFreeListed = true;
-            m_directory->setIsEden(index(), true);
+            m_directory->setIsEden(this, true);
+        } else if (sweepMode == SweepOnlyAndRelease) {
+            ASSERT(wasUnswept);
+            m_directory->didFinishUsingBlock(this);
         }
         return wasUnswept;
     };
+
+    ASSERT(!isFreeListed());
 
     if (emptyMode == IsEmpty || (marksMode != MarksNotStale && newlyAllocatedMode != HasNewlyAllocated)) {
         // This is an incredibly powerful assertion that checks the sanity of our block bits.
@@ -300,7 +352,7 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
                 [&] (PrintStream& out) {
                     out.print("Block ", RawPointer(&block), ": marks not empty!\n");
                     out.print("Block lock is held: ", header.m_lock.isHeld(), "\n");
-                    out.print("Marking version of block: ", header.m_markingVersion, "\n");
+                    out.print("Marking version of block: ", block.markingVersion(), "\n");
                     out.print("Marking version of heap: ", space()->markingVersion(), "\n");
                     UNREACHABLE_FOR_PLATFORM();
                 });
@@ -309,15 +361,21 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
         // We only want to discard the newlyAllocated bits if we're creating a FreeList,
         // otherwise we would lose information on what's currently alive.
         if (sweepMode == SweepToFreeList && newlyAllocatedMode == HasNewlyAllocated)
-            header.m_newlyAllocatedVersion = MarkedSpace::nullVersion;
+            header.m_newlyAllocatedVersion = nullHeapVersion;
 
-        bool wasUnswept = setBits(true);
+        bool wasUnswept = true;
+        if (sweepMode != SweepOnlyAndRelease)
+            wasUnswept = setBits(true);
         if (isMarking)
-            header.m_lock.unlock();
-        if (destructionMode == BlockHasDestructors) {
-            if (wasUnswept) {
-                for (char* cell = payloadBegin; cell < payloadEnd; cell += cellSize)
-                    destroy(cell);
+            header.m_lock.unlockWithoutAnalysis();
+        if (wasUnswept && destructionMode == BlockHasDestructors) {
+            // Skip zapping so empty-block sweeps stay read-only on the payload cache lines. Safe because
+            // setBits(true) clears destructible, endMarking()/lastChanceToFinalize() preserve !destructible
+            // on stealable blocks, and reallocation overwrites cells or zaps the free list in stopAllocating().
+            for (char* cell = payloadBegin; cell < payloadEnd; cell += cellSize) {
+                JSCell* jsCell = std::bit_cast<JSCell*>(cell);
+                if (!jsCell->isZapped())
+                    destroyFunc(vm, jsCell);
             }
         }
         if (sweepMode == SweepToFreeList) {
@@ -328,6 +386,8 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
             freeList->initialize(interval, secret, payloadEnd - payloadBegin);
         }
         dataLogLnIf(verbose, "Quickly swept block ", RawPointer(this), " with cell size ", cellSize, " and attributes ", m_attributes, ": ", pointerDump(freeList), " isMarking: ", isMarking, " sweepMode: ", sweepMode);
+        if (sweepMode == SweepOnlyAndRelease)
+            setBits(true);
         return;
     }
 
@@ -343,14 +403,16 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
     // We only want to discard the newlyAllocated bits if we're creating a FreeList,
     // otherwise we would lose information on what's currently alive.
     if (sweepMode == SweepToFreeList && newlyAllocatedMode == HasNewlyAllocated)
-        header.m_newlyAllocatedVersion = MarkedSpace::nullVersion;
+        header.m_newlyAllocatedVersion = nullHeapVersion;
 
-    bool wasUnswept = setBits(false);
+    bool wasUnswept = true;
+    if (sweepMode != SweepOnlyAndRelease)
+        wasUnswept = setBits(false);
 
     // We captured a snapshot of liveness information, so we no longer need to hold a lock!
     // Only thing we need at this point is just |live| BitSet.
     if (isMarking)
-        header.m_lock.unlock();
+        header.m_lock.unlockWithoutAnalysis();
 
     auto sweepBlock = [&]<bool needsDestruction>() ALWAYS_INLINE_LAMBDA {
         size_t freedBytes = 0;
@@ -379,14 +441,14 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
             }
         };
 
-        unsigned potentiallyFreeCell = m_startAtom;
+        unsigned potentiallyFreeCell = startAtom;
         auto handleLiveCell = [&](unsigned index) {
-            ASSERT(!((index - m_startAtom) % m_atomsPerCell));
+            ASSERT(!((index - startAtom) % atomsPerCell));
             if (potentiallyFreeCell != index) {
                 FreeCell* cell = std::bit_cast<FreeCell*>(&block.atoms()[potentiallyFreeCell]);
                 pushInterval(cell, (index - potentiallyFreeCell) * atomSize);
             }
-            potentiallyFreeCell = index + m_atomsPerCell;
+            potentiallyFreeCell = index + atomsPerCell;
         };
         live.forEachSetBit([&](unsigned index) {
             handleLiveCell(index);
@@ -406,82 +468,67 @@ void MarkedBlock::Handle::specializedSweep(FreeList* freeList, MarkedBlock::Hand
         sweepBlock.template operator()</* needsDestruction */ true>();
 
     dataLogLnIf(verbose, "Slowly swept block ", RawPointer(&block), " with cell size ", cellSize, " and attributes ", m_attributes, ": ", pointerDump(freeList), " isMarking: ", isMarking, " sweepMode: ", sweepMode);
+
+    if (sweepMode == SweepOnlyAndRelease)
+        setBits(false);
 }
 
-template<typename DestroyFunc>
-void MarkedBlock::Handle::finishSweepKnowingHeapCellType(FreeList* freeList, NOESCAPE const DestroyFunc& destroyFunc)
+template<unsigned atomsPerCell>
+void MarkedBlock::Handle::finishSweepKnowingHeapCellType(FreeList* freeList, NOESCAPE const auto& destroyFunc)
 {
-    SweepMode sweepMode = freeList ? SweepToFreeList : SweepOnly;
+    finishSweepKnowingHeapCellTypeImpl<atomsPerCell, false>(freeList, emptyMode(), destroyFunc);
+}
+
+template<unsigned atomsPerCell>
+void MarkedBlock::Handle::finishSweepConcurrentlyKnowingHeapCellType(EmptyMode emptyMode, NOESCAPE const auto& destroyFunc)
+{
+    finishSweepKnowingHeapCellTypeImpl<atomsPerCell, true>(nullptr, emptyMode, destroyFunc);
+}
+
+template<MarkedBlock::Handle::SweepMode sweep, MarkedBlock::Handle::SweepDestructionMode destruction, unsigned atomsPerCell>
+ALWAYS_INLINE void MarkedBlock::Handle::dispatchSpecializedSweep(FreeList* freeList, EmptyMode emptyMode, MarksMode marksMode, NOESCAPE const auto& destroyFunc)
+{
+    auto run = [&]<EmptyMode empty, MarksMode marks>() ALWAYS_INLINE_LAMBDA {
+        constexpr SpecializedSweepData data { empty, sweep, destruction, DontScribble, DoesNotHaveNewlyAllocated, marks, atomsPerCell };
+        specializedSweep<true, data>(sweep == SweepOnlyAndRelease ? nullptr : freeList, empty, sweep, destruction, DontScribble, DoesNotHaveNewlyAllocated, marks, destroyFunc);
+    };
+    if (emptyMode == IsEmpty)
+        marksMode == MarksNotStale ? run.template operator()<IsEmpty, MarksNotStale>() : run.template operator()<IsEmpty, MarksStale>();
+    else
+        marksMode == MarksNotStale ? run.template operator()<NotEmpty, MarksNotStale>() : run.template operator()<NotEmpty, MarksStale>();
+}
+
+template<unsigned atomsPerCell, bool releaseExclusiveAccess>
+void MarkedBlock::Handle::finishSweepKnowingHeapCellTypeImpl(FreeList* freeList, EmptyMode emptyMode, NOESCAPE const auto& destroyFunc)
+{
     SweepDestructionMode destructionMode = this->sweepDestructionMode();
-    EmptyMode emptyMode = this->emptyMode();
     ScribbleMode scribbleMode = this->scribbleMode();
     NewlyAllocatedMode newlyAllocatedMode = this->newlyAllocatedMode();
     MarksMode marksMode = this->marksMode();
+    SweepMode sweepMode = releaseExclusiveAccess ? SweepOnlyAndRelease : this->sweepMode(freeList);
 
-    auto trySpecialized = [&] () -> bool {
-        if (scribbleMode != DontScribble)
-            return false;
-        if (newlyAllocatedMode != DoesNotHaveNewlyAllocated)
-            return false;
-        if (destructionMode != BlockHasDestructors)
-            return false;
+    ASSERT(newlyAllocatedMode == HasNewlyAllocated || marksMode == MarksNotStale || emptyMode == IsEmpty);
 
-        switch (emptyMode) {
-        case IsEmpty:
-            switch (sweepMode) {
-            case SweepOnly:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, IsEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-                RELEASE_ASSERT_NOT_REACHED();
-            case SweepToFreeList:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, IsEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-            }
-            RELEASE_ASSERT_NOT_REACHED();
-        case NotEmpty:
-            switch (sweepMode) {
-            case SweepOnly:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, NotEmpty, SweepOnly, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-                RELEASE_ASSERT_NOT_REACHED();
-            case SweepToFreeList:
-                switch (marksMode) {
-                case MarksNotStale:
-                    specializedSweep<true, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale>(freeList, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksNotStale, destroyFunc);
-                    return true;
-                case MarksStale:
-                    specializedSweep<true, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale>(freeList, NotEmpty, SweepToFreeList, BlockHasDestructors, DontScribble, DoesNotHaveNewlyAllocated, MarksStale, destroyFunc);
-                    return true;
-                }
-            }
+    if (scribbleMode == DontScribble && newlyAllocatedMode == DoesNotHaveNewlyAllocated && destructionMode == BlockHasDestructors) {
+        if constexpr (releaseExclusiveAccess) {
+            ASSERT(!freeList);
+            dispatchSpecializedSweep<SweepOnlyAndRelease, BlockHasDestructors, atomsPerCell>(nullptr, emptyMode, marksMode, destroyFunc);
+        } else if (sweepMode == SweepOnly)
+            dispatchSpecializedSweep<SweepOnly, BlockHasDestructors, atomsPerCell>(freeList, emptyMode, marksMode, destroyFunc);
+        else {
+            ASSERT(sweepMode == SweepToFreeList);
+            dispatchSpecializedSweep<SweepToFreeList, BlockHasDestructors, atomsPerCell>(freeList, emptyMode, marksMode, destroyFunc);
         }
-
-        return false;
-    };
-
-    if (trySpecialized())
         return;
+    }
 
     // The template arguments don't matter because the first one is false.
-    specializedSweep<false, IsEmpty, SweepOnly, BlockHasNoDestructors, DontScribble, HasNewlyAllocated, MarksStale>(freeList, emptyMode, sweepMode, destructionMode, scribbleMode, newlyAllocatedMode, marksMode, destroyFunc);
+    specializedSweep<false, SpecializedSweepData { }>(freeList, emptyMode, sweepMode, destructionMode, scribbleMode, newlyAllocatedMode, marksMode, destroyFunc);
+}
+
+inline MarkedBlock::Handle::SweepMode MarkedBlock::Handle::sweepMode(FreeList* freeList)
+{
+    return freeList ? SweepToFreeList : SweepOnly;
 }
 
 inline MarkedBlock::Handle::SweepDestructionMode MarkedBlock::Handle::sweepDestructionMode()
@@ -494,14 +541,7 @@ inline MarkedBlock::Handle::SweepDestructionMode MarkedBlock::Handle::sweepDestr
 inline bool MarkedBlock::Handle::isEmpty()
 {
     m_directory->assertMayAccessBitsUnlocked();
-    return m_directory->isEmpty(index());
-}
-
-inline void MarkedBlock::Handle::noteNeedsDestruction()
-{
-    Locker locker { m_directory->bitvectorLock().mutate() };
-    m_directory->assertMayNotifyNeedsDestruction();
-    m_directory->setIsDestructible(index(), true);
+    return m_directory->isEmpty(this);
 }
 
 inline MarkedBlock::Handle::EmptyMode MarkedBlock::Handle::emptyMode()
@@ -528,8 +568,10 @@ inline MarkedBlock::Handle::MarksMode MarkedBlock::Handle::marksMode()
 {
     HeapVersion markingVersion = space()->markingVersion();
     bool marksAreUseful = !block().areMarksStale(markingVersion);
-    if (space()->isMarking())
-        marksAreUseful |= block().staleMarksStillRecordSurvivors(markingVersion);
+    if (space()->isMarking()) [[unlikely]] {
+        if (!marksAreUseful)
+            marksAreUseful = block().staleMarksStillRecordSurvivors(markingVersion);
+    }
     return marksAreUseful ? MarksNotStale : MarksStale;
 }
 
@@ -587,6 +629,7 @@ inline IterationStatus MarkedBlock::Handle::forEachMarkedCell(NOESCAPE const Fun
     WTF::loadLoadFence();
     if (areMarksStale)
         return IterationStatus::Continue;
+    block.header().assertConcurrentReadAccess();
     IterationStatus result = IterationStatus::Continue;
     block.header().m_marks.forEachSetBit([&](size_t i) ALWAYS_INLINE_LAMBDA {
         HeapCell* cell = reinterpret_cast_ptr<HeapCell*>(&m_block->atoms()[i]);
@@ -620,6 +663,22 @@ inline void MarkedBlock::noteMarked()
     header().m_biasedMarkCount = biasedMarkCount;
     if (!biasedMarkCount) [[unlikely]]
         noteMarkedSlow();
+}
+
+constexpr unsigned MarkedBlock::Handle::startAtomForAtomsPerCell(unsigned atomsPerCell)
+{
+    // Skip leading payload atoms so startAtom + N * atomsPerCell lands exactly on endAtom.
+    size_t numberOfUnallocatableAtoms = numberOfPayloadAtoms % atomsPerCell;
+    unsigned startAtom = firstPayloadRegionAtom + numberOfUnallocatableAtoms;
+    ASSERT_UNDER_CONSTEXPR_CONTEXT(startAtom < firstPayloadRegionAtom + atomsPerCell);
+    return startAtom;
+}
+
+inline bool MarkedBlock::testAndSetMarked(const void* p, Dependency dependency)
+{
+    assertMarksNotStale();
+    header().assertConcurrentWriteAccess();
+    return header().m_marks.concurrentTestAndSet(atomNumber(p), dependency);
 }
 
 } // namespace JSC

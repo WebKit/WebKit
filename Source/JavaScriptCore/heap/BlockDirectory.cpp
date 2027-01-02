@@ -29,9 +29,11 @@
 #include "AlignedMemoryAllocator.h"
 #include "BlockDirectoryInlines.h"
 #include "Collector.h"
+#include "ConcurrentSweeper.h"
 #include "Heap.h"
 #include "HeapInlines.h"
 #include "MarkedSpaceInlines.h"
+#include "ResourceExhaustion.h"
 #include "SubspaceInlines.h"
 #include "SuperSampler.h"
 
@@ -46,6 +48,27 @@ static constexpr bool verbose = false;
 
 DEFINE_ALLOCATOR_WITH_HEAP_IDENTIFIER(BlockDirectory);
 
+BlockDirectoryDetail::BitsAndBlocks::~BitsAndBlocks()
+{
+    assertMayReadLockFree();
+    unsigned numSegments = m_numSegments.loadRelaxed();
+    for (unsigned i = 0; i < numSegments; ++i)
+        BlockDirectoryMalloc::free(m_spine[i]);
+}
+
+unsigned BlockDirectoryDetail::BitsAndBlocks::ensureCapacityFor(unsigned index)
+{
+    if (index < capacityRelaxed())
+        return 0;
+    unsigned segmentIndex = m_numSegments.loadRelaxed();
+    RELEASE_ASSERT_RESOURCE_AVAILABLE(segmentIndex < maxSegments, MemoryExhaustion, "Crash intentionally because BlockDirectory capacity is exhausted.");
+    m_spine[segmentIndex] = static_cast<Chunk*>(BlockDirectoryMalloc::zeroedMalloc(segmentByteSize(segmentIndex)));
+    unsigned newNumSegments = segmentIndex + 1;
+    unsigned newCapacity = blockCapacityForSegmentCount(newNumSegments);
+    ASSERT(index < newCapacity);
+    m_numSegments.store<MemoryOrder::Release>(static_cast<uint8_t>(newNumSegments));
+    return newCapacity;
+}
 
 BlockDirectory::BlockDirectory(size_t cellSize)
     : m_cellSize(static_cast<unsigned>(cellSize))
@@ -65,78 +88,88 @@ void BlockDirectory::setSubspace(Subspace* subspace)
     m_subspace = subspace;
 }
 
-void BlockDirectory::releaseAndNoteIfStealable(unsigned index)
+void BlockDirectory::releaseAndNoteIfStealable(Slot slot)
 {
-    assertInUse(index);
+    assertHasExclusiveAccess(slot);
 
     // Read while the block is still ours; once it is released these bits could be modified by whoever claims it next.
-    bool stealable = isStealable(index);
-    // Must stay the last bit written for this block; see the comment above m_bits.
-    if (!stealable) {
-        releaseInUse(index);
+    bool stealable = isStealable(slot);
+    bool canAllocate = isCanAllocate(slot);
+    // Must stay the last bit written for this block; see the comment above m_bitsAndBlocks.
+    if (!stealable && !canAllocate) {
+        releaseExclusiveAccess(slot);
         return;
     }
-    // Pairs with the FullyFenced watch() in findEmptyBlockToSteal(): either the stealer's scan sees our
-    // release, or our minimize() sees their watch and fails their publish.
-    releaseInUse<MemoryOrder::FullyFenced>(index);
-    // The cursor normally only moves forward; rewind it so stealers can see this block.
-    // FIXME: If we move the allocation cursor into the directory we should reset it here too.
-    m_emptyCursor.minimize<MemoryOrder::Relaxed>(index);
+    // Pairs with the FullyFenced watch()es in findBlockForAllocation() and findEmptyBlockToSteal(): either
+    // the scan sees our release, or our minimize() sees its watch and fails its publish.
+    releaseExclusiveAccess<MemoryOrder::FullyFenced>(slot);
+    if (canAllocate)
+        m_allocationCursor.minimize<MemoryOrder::Relaxed>(slot.index());
+    if (!stealable)
+        return;
+    m_emptyCursor.minimize<MemoryOrder::Relaxed>(slot.index());
     subspace()->alignedMemoryAllocator()->addDirectoryWithEmptyBlocks(this);
 }
 
 MarkedBlock::Handle* BlockDirectory::findEmptyBlockToSteal()
 {
-    Locker locker { m_bitvectorLock.mutate() };
     // A block that becomes stealable behind us while we search rewinds the cursor, and publishing our
     // result over that would hide the block until prepareForAllocation(). Watching the cursor makes the
     // publish fail instead.
+    assertMayAccessBitsUnlocked();
     auto watched = m_emptyCursor.watch<MemoryOrder::FullyFenced>();
-    for (unsigned cursor = watched.value;; ++cursor) {
-        cursor = (stealableBits() & ~inUseBitsView()).findBit(cursor, true);
-        if (cursor >= m_blocks.size()) {
-            m_emptyCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, cursor);
-            return nullptr;
-        }
-        if (!claimInUse(cursor))
+    auto iter = (stealableBits() & availableBitsView()).findFrom(watched.value);
+    for (; iter; ++iter) {
+        if (!acquireExclusiveAccess(iter))
             continue;
-        assertInUse(cursor);
+        assertHasExclusiveAccess(iter);
 
-        // Recheck under the claim; see claimInUse().
-        if (isStealable(cursor)) [[likely]] {
-            dataLogLnIf(BlockDirectoryInternal::verbose, "Setting block ", cursor, " in use (findEmptyBlockToSteal) for ", *this);
-            m_emptyCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, cursor);
-            return m_blocks[cursor].first;
+        // Recheck under exclusive access; see acquireExclusiveAccess().
+        if (isStealable(iter)) [[likely]] {
+            dataLogLnIf(BlockDirectoryInternal::verbose, "Acquiring block ", iter.index(), " (findEmptyBlockToSteal) for ", *this);
+            // Stealing writes to the block's header to initialize it.
+            auto [handle, block] = iter.blockEntry();
+            __builtin_prefetch(block, 1);
+            m_emptyCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, iter.index() + 1);
+            return handle;
         }
-        releaseInUse(cursor);
+        releaseAndNoteIfStealable(iter);
     }
+    m_emptyCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, iter.endIndex());
+    return nullptr;
 }
 
-MarkedBlock::Handle* BlockDirectory::findBlockForAllocation(LocalAllocator& allocator)
+MarkedBlock::Handle* BlockDirectory::findBlockForAllocation()
 {
-    Locker locker { m_bitvectorLock.mutate() };
-    for (;;) {
-        // FIXME: Maybe this should be a shared cursor on the directory, if we do that we should update releaseAndNoteIfStealable.
-        allocator.m_allocationCursor = (canAllocateBitsView() & ~inUseBitsView()).findBit(allocator.m_allocationCursor, true);
-        if (allocator.m_allocationCursor >= m_blocks.size())
-            return nullptr;
-        
-        unsigned blockIndex = allocator.m_allocationCursor++;
-        if (!claimInUse(blockIndex))
+    if (canDestroyConcurrently()) {
+        if (ConcurrentSweeper* sweeper = markedSpace().heap().concurrentSweeper()) {
+            if (m_unsweptCursor.value<MemoryOrder::Relaxed>() != noUnsweptBlocks)
+                sweeper->pushDirectoryWithDemand(*this);
+        }
+    }
+
+    assertMayAccessBitsUnlocked();
+    auto watched = m_allocationCursor.watch<MemoryOrder::FullyFenced>();
+    auto iter = (canAllocateBitsView() & availableBitsView()).findFrom(watched.value);
+    for (; iter; ++iter) {
+        if (!acquireExclusiveAccess(iter))
             continue;
-        // Recheck under the claim; see claimInUse().
-        if (!isCanAllocate(blockIndex)) [[unlikely]] {
-            releaseInUse(blockIndex);
+        // Recheck under exclusive access; see acquireExclusiveAccess().
+        if (!isCanAllocate(iter)) [[unlikely]] {
+            releaseAndNoteIfStealable(iter);
             continue;
         }
-        assertInUse(blockIndex);
-        // This block is about to be swept to build a free list, which reads the header. Start the
-        // fetch here so it overlaps the bitvector updates and the lock release below.
-        __builtin_prefetch(m_blocks[blockIndex].second);
-        setIsCanAllocate(blockIndex, false);
-        dataLogLnIf(BlockDirectoryInternal::verbose, "Setting block ", blockIndex, " in use (findBlockForAllocation) for ", *this);
-        return m_blocks[blockIndex].first;
+        assertHasExclusiveAccess(iter);
+        auto [handle, block] = iter.blockEntry();
+        // Sweeping reads the block header; prefetch it before updating the bit and returning.
+        __builtin_prefetch(block);
+        setIsCanAllocate(iter, false);
+        m_allocationCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, iter.index() + 1);
+        dataLogLnIf(BlockDirectoryInternal::verbose, "Acquiring block ", iter.index(), " (findBlockForAllocation) for ", *this);
+        return handle;
     }
+    m_allocationCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, iter.endIndex());
+    return nullptr;
 }
 
 MarkedBlock::Handle* BlockDirectory::tryAllocateBlock(JSC::Heap& heap)
@@ -155,60 +188,64 @@ void BlockDirectory::addBlock(MarkedBlock::Handle* block)
     ASSERT(markedSpace().heap().vm().currentThreadIsHoldingAPILock());
     markedSpace().heap().assertIsAccessHolder();
 
-    Locker locker { m_bitvectorLock.grow() };
+    Locker locker { m_bitsAndBlocks.growLock() };
+    unsigned numBlocks = m_bitsAndBlocks.numBlocksRelaxed();
     unsigned index;
     if (m_freeBlockIndices.isEmpty()) {
-        index = m_blocks.size();
-
-        size_t oldCapacity = m_blocks.capacity();
-        m_blocks.append({ block, &block->block() });
-        if (m_blocks.capacity() != oldCapacity) {
-            ASSERT(m_bits.numBits() == oldCapacity);
-            ASSERT(m_blocks.capacity() > oldCapacity);
-            
-            subspace()->didResizeBits(m_blocks.capacity());
-            m_bits.resize(m_blocks.capacity());
+        index = numBlocks;
+        if (unsigned newCapacity = m_bitsAndBlocks.ensureCapacityFor(index)) {
+            if (subspace()->hasCellSets()) [[unlikely]]
+                subspace()->didResizeBits(newCapacity);
         }
-    } else {
+    } else
         index = m_freeBlockIndices.takeLast();
-        ASSERT(!m_blocks[index].first);
-        m_blocks[index] = { block, &block->block() };
-    }
-    
-    forEachBitVector(
-        [&](auto vectorRef) {
-            ASSERT_UNUSED(vectorRef, !vectorRef[index]);
-        });
+
+    auto [slot, entry] = m_bitsAndBlocks.slotAndEntryFor(index);
+    ASSERT(!entry.first);
+    entry = { block, &block->block() };
+
+#if ASSERT_ENABLED
+#define BLOCK_DIRECTORY_ASSERT_BIT_CLEAR(lowerBitName, capitalBitName, ownership) \
+    ASSERT(!is ## capitalBitName(slot));
+    FOR_EACH_BLOCK_DIRECTORY_BIT(BLOCK_DIRECTORY_ASSERT_BIT_CLEAR)
+#undef BLOCK_DIRECTORY_ASSERT_BIT_CLEAR
+#endif
 
     // This is the point at which the block learns of its cellSize() and attributes().
-    block->didAddToDirectory(this, index);
-    
-    dataLogLnIf(BlockDirectoryInternal::verbose, "Setting block ", index, " in use (addBlock) for ", *this);
-    // Plain rather than claimInUse(): growth is exclusive, so no other thread can be holding the bits
-    // for mutate, and a block being added has no previous holder whose writes we would need to see.
-    setIsInUse(index, true);
-    assertInUse(index);
+    block->didAddToDirectory(this, index, slot.chunk());
 
-    setIsLive(index, true);
-    setIsEmpty(index, true);
+    dataLogLnIf(BlockDirectoryInternal::verbose, "Adding block ", index, " with exclusive access (addBlock) for ", *this);
+    assertHasExclusiveAccess(slot);
+
+    setIsLive(slot, true);
+    setIsEmpty(slot, true);
+
+    // When appending, setNumBlocks()'s Release publishes the new spine entry, BlockEntry, and initial
+    // bits before any concurrent BitView::Iterator's m_endIndex can see index. Since reused Slots
+    // are removed with ~available we effectively already have exclusive access and will synchronize
+    // with other growers via the grow lock and everyone else whenever we releaseExclusiveAccess.
+    if (index == numBlocks)
+        m_bitsAndBlocks.setNumBlocks(index + 1);
 }
 
-void BlockDirectory::removeBlock(MarkedBlock::Handle* block, WillDeleteBlock willDelete)
+void BlockDirectory::removeBlock(MarkedBlock::Handle* block, RemoveBlockMode mode)
 {
     markedSpace().heap().assertIsAccessHolder();
-    Locker locker { m_bitvectorLock.grow() };
+    Locker locker { m_bitsAndBlocks.growLock() };
+    unsigned index = block->index();
+    auto [slot, entry] = m_bitsAndBlocks.slotAndEntryFor(index);
     ASSERT(block->directory() == this);
-    ASSERT(m_blocks[block->index()].first == block);
-    assertInUse(block->index());
+    ASSERT(entry.first == block);
+    assertHasExclusiveAccess(slot);
 
-    subspace()->didRemoveBlock(block->index());
+    if (subspace()->hasCellSets()) [[unlikely]]
+        subspace()->didRemoveBlock(index);
 
-    m_blocks[block->index()] = { nullptr, nullptr };
-    m_freeBlockIndices.append(block->index());
+    clearBitsForRemovedBlock(slot);
+    entry = { nullptr, nullptr };
+    m_freeBlockIndices.append(index);
 
-    clearBitsForRemovedBlock(block->index());
-
-    if (willDelete == WillDeleteBlock::No)
+    if (mode != RemoveBlockMode::Delete)
         block->didRemoveFromDirectory();
 }
 
@@ -226,20 +263,27 @@ bool BlockDirectory::isFreeListedCell(const void* cell)
 
 void BlockDirectory::stopAllocating()
 {
+    assertMayAccessBitsUnlocked();
+    assertSweeperIsSuspended();
     dataLogLnIf(BlockDirectoryInternal::verbose, RawPointer(this), ": BlockDirectory::stopAllocating!");
     m_localAllocators.forEach(
         [&] (LocalAllocator* allocator) {
             allocator->stopAllocating();
+            ASSERT(allocator->m_freeList.isClear());
+            ASSERT(!allocator->m_lastActiveBlock || !allocator->m_lastActiveBlock->isFreeListed());
         });
 
 #if ASSERT_ENABLED
-    assertMayAccessBitsUnlocked();
-    if (!inUseBitsView().isEmpty()) [[unlikely]] {
-        dataLogLn("Not all inUse bits are clear at stopAllocating");
+    if (!(liveBitsView() & ~availableBitsView()).isEmpty()) [[unlikely]] {
+        dataLogLn("Not all live blocks are available at stopAllocating");
         dataLogLn(*this);
         dumpBits();
         RELEASE_ASSERT_NOT_REACHED();
     }
+
+    liveBitsView().forEachSetBit([&](auto, auto& entry) {
+        ASSERT(!entry.first->isFreeListed());
+    });
 #endif
 }
 
@@ -250,15 +294,18 @@ void BlockDirectory::prepareForAllocation()
             allocator->prepareForAllocation();
         });
 
-    m_unsweptCursor.set<MemoryOrder::Relaxed>(0);
-    m_emptyCursor.set<MemoryOrder::Relaxed>(0);
-
     assertWorldIsStopped();
     ASSERT(markedSpace().heap().isInPhase(CollectorPhase::End));
+    auto firstUnswept = unsweptBitsView().findFrom(0);
+    m_unsweptCursor.set<MemoryOrder::Relaxed>(firstUnswept ? firstUnswept.index() : noUnsweptBlocks);
+    m_allocationCursor.set<MemoryOrder::Relaxed>(0);
+
     // endMarking recomputes the empty bits wholesale rather than block by block, so none of the blocks
     // that fell empty there announced themselves the way didFinishUsingBlock does. Re-derive
-    // membership from the bits here, once m_emptyCursor above has been rewound to match them.
-    if (!stealableBits().isEmpty())
+    // membership from the bits here, once m_emptyCursor has been set to match them.
+    auto firstStealable = stealableBits().findFrom(0);
+    m_emptyCursor.set<MemoryOrder::Relaxed>(firstStealable ? firstStealable.index() : firstStealable.endIndex());
+    if (firstStealable)
         subspace()->alignedMemoryAllocator()->addDirectoryWithEmptyBlocks(this);
     edenBits().clearAll();
 
@@ -277,6 +324,16 @@ void BlockDirectory::stopAllocatingForGood()
         [&] (LocalAllocator* allocator) {
             allocator->stopAllocatingForGood();
         });
+
+    assertSweeperIsSuspended();
+#if ASSERT_ENABLED
+    if (!(liveBitsView() & ~availableBitsView()).isEmpty()) [[unlikely]] {
+        dataLogLn("Not all live blocks are available at stopAllocatingForGood");
+        dataLogLn(*this);
+        dumpBits();
+        RELEASE_ASSERT_NOT_REACHED();
+    }
+#endif
 
     Locker locker { m_localAllocatorsLock };
     while (!m_localAllocators.isEmpty())
@@ -320,8 +377,8 @@ void BlockDirectory::endMarking()
     allocatedBits().clearAll();
     
 #if ASSERT_ENABLED
-    if (!inUseBitsView().isEmpty()) [[unlikely]] {
-        dataLogLn("Block is inUse at end marking.");
+    if (!(liveBitsView() & ~availableBitsView()).isEmpty()) [[unlikely]] {
+        dataLogLn("Live block is not available at end marking.");
         dataLogLn(*this);
         dumpBits();
         RELEASE_ASSERT_NOT_REACHED();
@@ -332,21 +389,18 @@ void BlockDirectory::endMarking()
     // know what kind of collection it is. That knowledge is already encoded in the m_markingXYZ
     // vectors.
     
-    emptyBits() = liveBits() & ~markingNotEmptyBits();
-    canAllocateBits() = liveBits() & ~markingRetiredBits();
-
     switch (m_attributes.destruction) {
-    case NeedsDestruction: {
-        // There are some blocks that we didn't allocate out of in the last cycle, but we swept them. This
-        // will forget that we did that and we will end up sweeping them again and attempting to call their
-        // destructors again. That's fine because of zapping. The only time when we cannot forget is when
-        // we just allocate a block or when we move a block from one size class to another. That doesn't
-        // happen here.
-        destructibleBits() = liveBits();
+    case NeedsDestruction:
+    case NeedsDestructionCanBeConcurrent: {
+        // Already-swept empty blocks must keep destructible clear because empty-block sweeps do not
+        // zap cells and would otherwise run destructors a second time. This saves reading all the
+        // dead cells when sweeping to a free list later.
+        RELEASE_ASSERT(((emptyBits() & ~destructibleBits()) & (markingNotEmptyBits() | edenBits())).isEmpty());
+        destructibleBits() |= liveBits() & ~emptyBits();
         break;
     }
 
-    case MayNeedDestruction: {
+    case MayNeedDestructionCanBeConcurrent: {
         // When this destruction mode is specified, each cell notifies whether this MarkedBlock needs destructor runs conservatively.
         // The bit will be set from the mutator and we use this bit to decide whether we run a destructor.
         // Until we clear the MarkedBlock completely, once this bit is set, this bit is stickily set to the MarkedBlock.
@@ -356,6 +410,9 @@ void BlockDirectory::endMarking()
     case DoesNotNeedDestruction:
         break;
     }
+
+    emptyBits() = liveBits() & ~markingNotEmptyBits();
+    canAllocateBits() = liveBits() & ~markingRetiredBits();
 
     if (BlockDirectoryInternal::verbose) {
         dataLogLn("Bits for ", m_cellSize, ", ", m_attributes, " after endMarking:");
@@ -377,62 +434,98 @@ void BlockDirectory::snapshotUnsweptForFullCollection()
     unsweptBits() = liveBits();
 }
 
-MarkedBlock::Handle* BlockDirectory::findBlockToSweep(unsigned& unsweptCursor)
+template<typename Result, typename Functor>
+Result BlockDirectory::findUnsweptBlock(VersionedField& unsweptCursor, NOESCAPE const Functor& onFound)
 {
-    Locker locker { m_bitvectorLock.mutate() };
-    for (;; ++unsweptCursor) {
-        unsweptCursor = (unsweptBitsView() & ~inUseBitsView()).findBit(unsweptCursor, true);
-        if (unsweptCursor >= m_blocks.size())
-            return nullptr;
-        if (!claimInUse(unsweptCursor))
+    if (unsweptCursor.value<MemoryOrder::Relaxed>() == noUnsweptBlocks)
+        return { };
+
+    auto watched = unsweptCursor.watch<MemoryOrder::FullyFenced>();
+    auto iter = (unsweptBitsView() & availableBitsView()).findFrom(watched.value);
+    for (; iter; ++iter) {
+        if (!acquireExclusiveAccess(iter))
             continue;
 
-        // Recheck under the claim; see claimInUse().
-        if (isUnswept(unsweptCursor)) [[likely]] {
-            dataLogLnIf(BlockDirectoryInternal::verbose, "Setting block ", unsweptCursor, " in use (findBlockToSweep) for ", *this);
-            // We could just do m_blocks[unsweptCursor++] here but that would mean it's now an invariant of the API to always
-            // sweep the block when it's returned here though. All it would save is one extra bit check so it's probably not
-            // worth it.
-            return m_blocks[unsweptCursor].first;
-        }
+        // Recheck under exclusive access; see acquireExclusiveAccess().
+        if (isUnswept(iter)) [[likely]]
+            return onFound(watched, iter);
 
         // Even though whoever swept this should have reset the cursor, someone could have moved the cursor over this block
-        // while we briefly held the inUse.
-        releaseAndNoteIfStealable(unsweptCursor);
+        // while we briefly held exclusive access.
+        releaseAndNoteIfStealable(iter);
     }
+    unsweptCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, noUnsweptBlocks);
+    return { };
+}
+
+MarkedBlock::Handle* BlockDirectory::findBlockToSweep(VersionedField& unsweptCursor)
+{
+    assertMayAccessBitsUnlocked();
+    return findUnsweptBlock<MarkedBlock::Handle*>(unsweptCursor, [&](VersionedField::Snapshot watched, auto& iter) {
+        dataLogLnIf(BlockDirectoryInternal::verbose, "Acquiring block ", iter.index(), " (findBlockToSweep) for ", *this);
+        // Leave unsweptCursor at iter.index() rather than advancing past it so callers aren't required to sweep the returned block.
+        unsweptCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, iter.index());
+        return iter.handle();
+    });
+}
+
+BlockDirectory::BlockToSweep BlockDirectory::findBlockToEagerlySweep(VersionedField& unsweptCursor)
+{
+    assertMaySweepConcurrently();
+    return findUnsweptBlock<BlockToSweep>(unsweptCursor, [&](VersionedField::Snapshot watched, auto& iter) -> BlockToSweep {
+        assertHasExclusiveAccess(iter);
+        auto [handle, block] = iter.blockEntry();
+        ASSERT(handle->index() == iter.index());
+#if ASSERT_ENABLED
+        ASSERT(canDestroyConcurrently());
+        if (isAllocated(iter)) [[unlikely]] {
+            WTF::dataFile().atomically([&] (PrintStream& out) {
+                out.println("FATAL: ", RawPointer(handle), "->sweepConcurrently: block is allocated.");
+                handle->dumpState(out);
+                out.println();
+            });
+            RELEASE_ASSERT_NOT_REACHED();
+        }
+#endif
+        // The mutator may set the destructible bit of a MayNeedDestructionCanBeConcurrent block while we sweep it, but only
+        // for a live cell, which this sweep doesn't free. A stale false therefore never skips a dead cell's
+        // destructor.
+        bool needsDestruction = isDestructible(iter);
+        auto emptyMode = isEmpty(iter) ? MarkedBlock::Handle::IsEmpty : MarkedBlock::Handle::NotEmpty;
+        if (needsDestruction)
+            __builtin_prefetch(block);
+        dataLogLnIf(BlockDirectoryInternal::verbose, "Acquiring block ", iter.index(), ", ", RawPointer(handle), " (findBlockToEagerlySweep) for ", *this);
+        unsweptCursor.tryUpdateWatched<MemoryOrder::Relaxed>(watched, iter.index() + 1);
+        return { handle, emptyMode, needsDestruction };
+    });
 }
 
 void BlockDirectory::sweepAll()
 {
-    unsigned cursor = 0;
+    VersionedField cursor;
     while (MarkedBlock::Handle* block = findBlockToSweep(cursor)) {
         block->sweep(nullptr);
         didFinishUsingBlock(block);
-        ++cursor;
     }
+    m_unsweptCursor.set<MemoryOrder::Relaxed>(noUnsweptBlocks);
 }
 
 void BlockDirectory::shrink()
 {
-    Locker locker { m_bitvectorLock.mutate() };
-    for (size_t index = 0; index < m_blocks.size(); ++index) {
-        index = (stealableBits() & ~inUseBitsView()).findBit(index, true);
-        if (index >= m_blocks.size())
-            break;
-
-        if (!claimInUse(index))
+    assertMayAccessBitsUnlocked();
+    for (auto iter = (stealableBits() & availableBitsView()).findFrom(0); iter; ++iter) {
+        if (!acquireExclusiveAccess(iter))
             continue;
-        assertInUse(index);
-        // Recheck under the claim; see claimInUse().
-        if (!isStealable(index)) [[unlikely]] {
-            releaseInUse(index);
+        assertHasExclusiveAccess(iter);
+        // Recheck under exclusive access; see acquireExclusiveAccess().
+        if (!isStealable(iter)) [[unlikely]] {
+            releaseAndNoteIfStealable(iter);
             continue;
         }
-        dataLogLnIf(BlockDirectoryInternal::verbose, "Setting block ", index, " in use (shrink) for ", *this);
-        MarkedBlock::Handle* block = m_blocks[index].first;
-
-        DropLockForScope drop(locker);
-        // removeBlock() clears every bit for the index on its way out, so there is no inUse to clear after.
+        dataLogLnIf(BlockDirectoryInternal::verbose, "Acquiring block ", iter.index(), " (shrink) for ", *this);
+        MarkedBlock::Handle* block = iter.handle();
+        block->sweepWeakSetIfNeeded();
+        // removeBlock() clears every bit on its way out.
         markedSpace().freeBlock(block);
     }
 }
@@ -440,10 +533,9 @@ void BlockDirectory::shrink()
 // FIXME: rdar://139998916
 MarkedBlock::Handle* BlockDirectory::findMarkedBlockHandleDebug(MarkedBlock* block)
 {
-    for (size_t index = 0; index < m_blocks.size(); ++index) {
-        MarkedBlock::Handle* handle = m_blocks[index].first;
-        if (handle && &handle->block() == block)
-            return handle;
+    for (auto iter = m_bitsAndBlocks.view<BitsAndBlocks::Kind::Live>().findFrom(0); iter; ++iter) {
+        if (iter.block() == block)
+            return iter.handle();
     }
     return nullptr;
 }
@@ -453,11 +545,10 @@ void BlockDirectory::assertNoUnswept()
     if (!ASSERT_ENABLED)
         return;
 
-    Locker locker { m_bitvectorLock.mutate() };
-
+    assertMayAccessBitsUnlocked();
     if (unsweptBitsView().isEmpty())
         return;
-    
+
     dataLog("Assertion failed: unswept not empty in ", *this, ".\n");
     dumpBits();
     ASSERT_NOT_REACHED();
@@ -465,20 +556,23 @@ void BlockDirectory::assertNoUnswept()
 
 void BlockDirectory::didFinishUsingBlock(MarkedBlock::Handle* handle)
 {
-    Locker locker { m_bitvectorLock.mutate() };
-    didFinishUsingBlock(locker, handle);
-}
-
-void BlockDirectory::didFinishUsingBlock(AbstractLocker&, MarkedBlock::Handle* handle)
-{
-    if (!isInUse(handle->index())) [[unlikely]] {
-        dataLogLn("Finish using on a block that's not in use: ", handle->index());
+    if (isAvailable(handle)) [[unlikely]] {
+        dataLogLn("Finish using on a block that's already available: ", handle->index());
         dumpBits();
         RELEASE_ASSERT_NOT_REACHED();
     }
 
-    dataLogLnIf(BlockDirectoryInternal::verbose, "Setting block ", handle->index(), " not in use (didFinishUsingBlock) for ", *this);
-    releaseAndNoteIfStealable(handle->index());
+    dataLogLnIf(BlockDirectoryInternal::verbose, "Releasing block ", handle->index(), " (didFinishUsingBlock) for ", *this);
+    releaseAndNoteIfStealable(slotFor(handle));
+}
+
+void BlockDirectory::didFinishUsingUnstealableBlock(MarkedBlock::Handle* handle)
+{
+    assertHasExclusiveAccess(handle);
+    ASSERT(!isStealable(handle));
+    ASSERT(!isCanAllocate(handle));
+    dataLogLnIf(BlockDirectoryInternal::verbose, "Releasing block ", handle->index(), " (didFinishUsingUnstealableBlock) for ", *this);
+    releaseExclusiveAccess(handle);
 }
 
 RefPtr<SharedTask<MarkedBlock::Handle*()>> BlockDirectory::parallelNotEmptyBlockSource()
@@ -496,21 +590,22 @@ RefPtr<SharedTask<MarkedBlock::Handle*()>> BlockDirectory::parallelNotEmptyBlock
                 return nullptr;
             Locker locker { m_lock };
             m_directory.assertMayAccessBitsUnlocked();
-            m_index = m_directory.m_bits.markingNotEmpty().findBit(m_index, true);
-            if (m_index >= m_directory.m_blocks.size()) {
+            auto iter = m_directory.markingNotEmptyBitsView().findFrom(m_index);
+            if (!iter) {
                 m_done = true;
                 return nullptr;
             }
-            return m_directory.m_blocks[m_index++].first;
+            m_index = iter.index() + 1;
+            return iter.handle();
         }
         
     private:
         BlockDirectory& m_directory WTF_GUARDED_BY_LOCK(m_lock);
-        size_t m_index WTF_GUARDED_BY_LOCK(m_lock) { 0 };
+        unsigned m_index WTF_GUARDED_BY_LOCK(m_lock) { 0 };
         Lock m_lock;
         bool m_done { false };
     };
-    
+
     return adoptRef(new Task(*this));
 }
 
@@ -557,12 +652,27 @@ void BlockDirectory::assertMayAccessBitsUnlocked() const
         heap.assertIsExclusiveAccessHolder();
 }
 
+void BlockDirectory::assertSweeperIsSuspended() const
+{
+    assertMayAccessBitsUnlocked();
+    ConcurrentSweeper* sweeper = markedSpace().heap().concurrentSweeper();
+    ASSERT(!sweeper || sweeper->isSuspended());
+}
+
+void BlockDirectory::assertMaySweepConcurrently() const
+{
+    JSC::Heap& heap = markedSpace().heap();
+    ASSERT(!heap.worldIsStopped());
+    ConcurrentSweeper* sweeper = heap.concurrentSweeper();
+    ASSERT(sweeper && !sweeper->isSuspended());
+}
+
 void BlockDirectory::assertWorldIsStopped() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 {
     // Bulk rewrites happen in Begin and End, where the conductor runs alone.
     ASSERT(markedSpace().heap().worldIsStopped());
     ASSERT(markedSpace().heap().currentThreadIsConductor());
-    ASSERT(inUseBitsView().isEmpty());
+    ASSERT((liveBitsView() & ~availableBitsView()).isEmpty());
 }
 #endif
 } // namespace JSC

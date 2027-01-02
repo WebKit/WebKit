@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2016-2020 Apple Inc. All rights reserved.
+ * Copyright (C) 2016-2025 Apple Inc. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
  * modification, are permitted provided that the following conditions
@@ -68,7 +68,9 @@ public:
     void notifyNeedsDestruction() const;
 
     // isPendingDestruction returns true iff the cell is no longer live but has not yet
-    // been swept and therefore its destructor (if it has one) has not yet run.
+    // been swept and therefore its destructor (if it has one) has not yet run. This must
+    // not be called on an already swept/destructed HeapCell since the backing MarkedBlock
+    // may have been freed too or its cell could have been reallocated.
     bool isPendingDestruction();
 
     ALWAYS_INLINE bool isPreciseAllocation() const;

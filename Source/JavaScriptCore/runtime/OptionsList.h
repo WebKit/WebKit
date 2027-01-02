@@ -209,6 +209,7 @@ bool hasCapacityToUseLargeGigacage();
     v(Bool, verboseSanitizeStack, false, Normal, nullptr) \
     v(Bool, useGenerationalGC, true, Normal, nullptr) \
     v(Bool, useConcurrentGC, true, Normal, nullptr) \
+    v(Bool, useConcurrentSweeper, true, Normal, "Enables the concurrent sweeper"_s) \
     v(Bool, collectContinuously, false, Normal, nullptr) \
     v(Double, collectContinuouslyPeriodMS, 1, Normal, nullptr) \
     v(Unsigned, initialHeapVersion, 0, Restricted, "If nonzero, the version each heap's marking, newly allocated and Eden versions start at. A value near the maximum makes them wrap within a few collections."_s) \

@@ -41,6 +41,7 @@ public:
     ~JSWeakValue();
 
     void clear();
+    [[nodiscard]] WeakImpl* leakImpl();
     bool isClear() const;
 
     bool isSet() const { return m_tag != WeakTypeTag::NotSet; }

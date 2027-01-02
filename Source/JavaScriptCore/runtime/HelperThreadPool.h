@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include <JavaScriptCore/JSExportMacros.h>
+#include <array>
 #include <wtf/AutomaticThread.h>
 #include <wtf/Box.h>
 #include <wtf/Condition.h>
@@ -35,8 +37,10 @@
 
 namespace JSC {
 
-enum class HelperThreadClass : uint8_t { GC, JIT, Wasm };
-static constexpr unsigned numberOfHelperThreadClasses = 3;
+class HelperThreadPool;
+
+enum class HelperThreadClass : uint8_t { GC, JIT, Wasm, Sweep };
+static constexpr unsigned numberOfHelperThreadClasses = 4;
 
 ASCIILiteral helperThreadClassName(HelperThreadClass);
 
@@ -65,10 +69,35 @@ private:
     bool m_isUnregistering WTF_GUARDED_BY_CAPABILITY(helperThreadPoolLock) { false };
 };
 
-// One process-wide pool of helper threads that is shared by GC marking, JS JIT compilation and Wasm
-// compilation. Each class gets at least its minimum number of threads while it has work, even when
-// the pool is at capacity, so no class can starve another one into a deadlock. The rest of the
-// capacity is split by weight.
+// Idle work run only on otherwise-idle helper threads. Never starts a thread or counts against regular capacity.
+class HelperThreadIdleClient {
+public:
+    enum class TaskResult : uint8_t { MoreWork, Done };
+
+    virtual ~HelperThreadIdleClient() = default;
+
+    // Must not block, and should return MoreWork promptly when shouldYield() is true. Returning Done
+    // stops scheduling until the client calls noteIdleWorkAvailable() again.
+    virtual TaskResult runIdleTask() WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock) = 0;
+
+    JS_EXPORT_PRIVATE bool shouldYield() const;
+
+private:
+    friend class HelperThreadPool;
+
+    const HelperThreadPool* m_pool { nullptr };
+    std::atomic<uint64_t> m_workVersion { 0 };
+    std::atomic<bool> m_isUnregistering { false };
+    uint64_t m_exhaustedVersion WTF_GUARDED_BY_CAPABILITY(helperThreadPoolLock) { 0 };
+    unsigned m_maxConcurrency WTF_GUARDED_BY_CAPABILITY(helperThreadPoolLock) { 0 };
+    unsigned m_running WTF_GUARDED_BY_CAPABILITY(helperThreadPoolLock) { 0 };
+};
+
+// One process-wide pool of helper threads that is shared by GC marking, JS JIT compilation, Wasm
+// compilation and concurrent sweeping. Each class gets at least its minimum number of threads while it
+// has work, even when the pool is at capacity, so no class can starve another one into a deadlock. The
+// rest of the capacity is split by weight, except that sweeping, which nothing ever waits on, has no
+// minimum and only gets capacity no other class wants.
 //
 // The pool lock is a leaf lock: clients may call into the pool while holding their own locks, and the
 // pool never calls into a client while holding its lock.
@@ -76,18 +105,24 @@ class HelperThreadPool {
     WTF_MAKE_NONCOPYABLE(HelperThreadPool);
     WTF_MAKE_TZONE_ALLOCATED(HelperThreadPool);
 public:
-    static HelperThreadPool& singleton();
+    JS_EXPORT_PRIVATE static HelperThreadPool& singleton();
 
     unsigned maxConcurrency(HelperThreadClass helperClass) const { return limits(helperClass).max; }
 
-    void registerClient(HelperThreadClient&, HelperThreadClass, unsigned maxConcurrency) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
-    void unregisterClient(HelperThreadClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+    JS_EXPORT_PRIVATE void registerClient(HelperThreadClient&, HelperThreadClass, unsigned maxConcurrency) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+    JS_EXPORT_PRIVATE void unregisterClient(HelperThreadClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
 
-    void setDemand(HelperThreadClient&, unsigned demand) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
-    void waitUntilIdle(HelperThreadClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+    JS_EXPORT_PRIVATE void setDemand(HelperThreadClient&, unsigned demand) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+    JS_EXPORT_PRIVATE void waitUntilIdle(HelperThreadClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+    JS_EXPORT_PRIVATE bool shouldYieldSweep() const;
 
-    static void didEnterVM() { s_numberOfEnteredVMs.fetch_add(1, std::memory_order_relaxed); }
-    static void didExitVM();
+    JS_EXPORT_PRIVATE void registerIdleClient(HelperThreadIdleClient&, unsigned maxConcurrency) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+    JS_EXPORT_PRIVATE void unregisterIdleClient(HelperThreadIdleClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+
+    JS_EXPORT_PRIVATE void noteIdleWorkAvailable(HelperThreadIdleClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+
+    JS_EXPORT_PRIVATE static void didEnterVM();
+    JS_EXPORT_PRIVATE static void didExitVM();
 
     class BlockingScope {
         WTF_MAKE_NONCOPYABLE(BlockingScope);
@@ -107,8 +142,16 @@ public:
         uint64_t migrations { 0 };
     };
 
+    struct IdleStatistics {
+        unsigned running { 0 };
+        unsigned peakRunning { 0 };
+        uint64_t tasks { 0 };
+        uint64_t wakes { 0 };
+    };
+
     struct Statistics {
         unsigned capacity { 0 };
+        unsigned idleCapacity { 0 };
         unsigned maxThreads { 0 };
         unsigned liveThreads { 0 };
         unsigned peakLiveThreads { 0 };
@@ -116,18 +159,21 @@ public:
         unsigned blocked { 0 };
         uint64_t blockingEvents { 0 };
         std::array<ClassStatistics, numberOfHelperThreadClasses> classes;
+        IdleStatistics idle;
     };
-    Statistics statistics() const WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
+    JS_EXPORT_PRIVATE Statistics statistics() const WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
 
 private:
     class Worker;
     friend class Worker;
+    friend class HelperThreadIdleClient;
 
     // Fixed when the pool is created.
     struct ClassLimits {
         unsigned min { 0 };
         unsigned max { 0 };
         unsigned weight { 1 };
+        bool isBackground { false };
     };
 
     struct ClassState {
@@ -151,10 +197,19 @@ private:
     unsigned runnableTasks(const AbstractLocker&, HelperThreadClass) const WTF_REQUIRES_LOCK(*m_lock) WTF_REQUIRES_CAPABILITY(helperThreadPoolLock);
     HelperThreadClient* eligibleClient(const AbstractLocker&, HelperThreadClass) WTF_REQUIRES_LOCK(*m_lock) WTF_REQUIRES_CAPABILITY(helperThreadPoolLock);
     HelperThreadClient* selectClient(const AbstractLocker&) WTF_REQUIRES_LOCK(*m_lock) WTF_REQUIRES_CAPABILITY(helperThreadPoolLock);
+    HelperThreadIdleClient* selectIdleClient(const AbstractLocker&) WTF_REQUIRES_LOCK(*m_lock) WTF_REQUIRES_CAPABILITY(helperThreadPoolLock);
+    unsigned activeRegular(const AbstractLocker&) const WTF_REQUIRES_LOCK(*m_lock);
+    unsigned activeTotal(const AbstractLocker&) const WTF_REQUIRES_LOCK(*m_lock);
+    bool hasIdleCapacity(const AbstractLocker&) const WTF_REQUIRES_LOCK(*m_lock);
+    unsigned notifyWaitingWorkers(const AbstractLocker&, unsigned maxCount) const WTF_REQUIRES_LOCK(*m_lock);
     void wakeWorkers(const AbstractLocker&) WTF_REQUIRES_LOCK(*m_lock) WTF_REQUIRES_CAPABILITY(helperThreadPoolLock);
+    void updateActiveCounts(const AbstractLocker&) WTF_REQUIRES_LOCK(*m_lock);
     unsigned liveThreads(const AbstractLocker&) const WTF_REQUIRES_LOCK(*m_lock);
+    static unsigned otherEnteredVMs(unsigned numberOfEnteredVMs) { return std::max(numberOfEnteredVMs, 1U) - 1; }
     unsigned capacity() const { return capacity(s_numberOfEnteredVMs.load(std::memory_order_relaxed)); }
     unsigned capacity(unsigned numberOfEnteredVMs) const;
+    unsigned idleCapacity() const { return idleCapacity(s_numberOfEnteredVMs.load(std::memory_order_relaxed)); }
+    unsigned idleCapacity(unsigned numberOfEnteredVMs) const;
     unsigned currentMax(HelperThreadClass) const;
 
     void willBlock(HelperThreadClient&) WTF_EXCLUDES_CAPABILITY(helperThreadPoolLock);
@@ -169,12 +224,25 @@ private:
     std::array<ClassLimits, numberOfHelperThreadClasses> m_limits;
     std::array<ClassState, numberOfHelperThreadClasses> m_classes WTF_GUARDED_BY_LOCK(*m_lock);
     unsigned m_capacity { 0 };
+    unsigned m_idleCapacity { 0 };
     unsigned m_running WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
     unsigned m_blocked WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
     unsigned m_peakLiveThreads WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
     uint64_t m_blockingEvents WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
 
-    static inline std::atomic<unsigned> s_numberOfEnteredVMs;
+    Vector<HelperThreadIdleClient*> m_idleClients WTF_GUARDED_BY_LOCK(*m_lock);
+    unsigned m_nextIdleClientIndex WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
+    unsigned m_idleRunning WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
+    unsigned m_peakIdleRunning WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
+    unsigned m_unregisteringSweepClients WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
+    uint64_t m_idleTasks WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
+    uint64_t m_idleWakes WTF_GUARDED_BY_LOCK(*m_lock) { 0 };
+    std::atomic<bool> m_idleWorkShouldYield { false };
+    std::atomic<bool> m_sweepWorkShouldYield { false };
+    std::atomic<unsigned> m_activeRegular { 0 };
+    std::atomic<unsigned> m_activeTotal { 0 };
+
+    static std::atomic<unsigned> s_numberOfEnteredVMs;
 };
 
 } // namespace JSC

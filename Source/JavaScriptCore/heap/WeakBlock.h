@@ -41,6 +41,9 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 namespace JSC {
 
 class AbstractSlotVisitor;
+#if ASSERT_ENABLED
+class FreeList;
+#endif
 class Heap;
 class SlotVisitor;
 
@@ -98,6 +101,10 @@ public:
 
     static constexpr size_t weakImplCount() { return weakAtomsPerBlock - firstPayloadRegionWeakAtom(); }
     static constexpr size_t weakAtomsPerBlock = blockSize / sizeof(WeakImpl);
+
+#if ASSERT_ENABLED
+    void validate(Locker<Lock>&, FreeList*);
+#endif
 
 private:
     friend class Heap;

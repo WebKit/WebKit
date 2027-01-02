@@ -67,6 +67,7 @@ public:
     // finalizeDeadHandles() may run off the mutator (one sweeper at a time); releaseBlocks() must run on the mutator.
     JS_EXPORT_PRIVATE void finalizeDeadHandles();
     JS_EXPORT_PRIVATE void releaseBlocks();
+    bool hasBlocksLockFree() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return !m_blocks.isEmpty(); }
 
     static constexpr ptrdiff_t offsetOfVM() { return OBJECT_OFFSETOF(WeakSet, m_vm); }
 
@@ -100,13 +101,63 @@ private:
     WeakBlock* currentBlockForAudit() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return m_currentBlock; }
     WeakBlock* nextAllocatorForAudit() const WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return m_nextAllocator; }
 
+    class BlockList {
+    public:
+        bool isEmpty() const { return !head(); }
+        WeakBlock* head() const { return m_head.load<MemoryOrder::Relaxed>(); }
+
+        void append(WeakBlock* node)
+        {
+            ASSERT(!node->prev() && !node->next());
+            if (!m_tail) {
+                ASSERT(!m_head.load<MemoryOrder::Relaxed>());
+                node->setPrev(nullptr);
+                node->setNext(nullptr);
+                m_tail = node;
+                m_head.store<MemoryOrder::Relaxed>(node);
+                return;
+            }
+            ASSERT(m_head.load<MemoryOrder::Relaxed>());
+            m_tail->setNext(node);
+            node->setPrev(m_tail);
+            node->setNext(nullptr);
+            m_tail = node;
+        }
+
+        void remove(WeakBlock* node)
+        {
+            if (node->prev()) {
+                ASSERT(node != m_head.load<MemoryOrder::Relaxed>());
+                node->prev()->setNext(node->next());
+            } else {
+                ASSERT(node == m_head.load<MemoryOrder::Relaxed>());
+                m_head.store<MemoryOrder::Relaxed>(node->next());
+            }
+
+            if (node->next()) {
+                ASSERT(node != m_tail);
+                node->next()->setPrev(node->prev());
+            } else {
+                ASSERT(node == m_tail);
+                m_tail = node->prev();
+            }
+
+            node->setPrev(nullptr);
+            node->setNext(nullptr);
+        }
+
+    private:
+        Atomic<WeakBlock*> m_head { nullptr };
+        WeakBlock* m_tail { nullptr };
+    };
+
     NO_UNIQUE_ADDRESS WeakBlockLock m_weakBlockLock;
     // Only the thread with heap access, or the conductor while the world is stopped, writes
     // m_currentBlock, so it may read it without the lock.
     NO_UNIQUE_ADDRESS MutatorReadOrWeakBlockLock m_mutatorReadOrWeakBlockLock;
     WeakBlock* m_currentBlock WTF_GUARDED_BY_CAPABILITY(m_mutatorReadOrWeakBlockLock) { nullptr };
     WeakBlock* m_nextAllocator WTF_GUARDED_BY_CAPABILITY(m_weakBlockLock) { nullptr };
-    DoublyLinkedList<WeakBlock> m_blocks WTF_GUARDED_BY_CAPABILITY(m_weakBlockLock);
+    BlockList m_blocks WTF_GUARDED_BY_CAPABILITY(m_weakBlockLock);
     // m_vm must be a pointer (instead of a reference) because the JSCLLIntOffsetsExtractor
     // cannot handle it being a reference. LowLevelInterpreter.asm reaches it by name, through
     // PreciseAllocationVMOffset.

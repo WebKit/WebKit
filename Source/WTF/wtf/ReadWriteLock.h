@@ -106,6 +106,19 @@ public:
             readLockSlow(previous & s_phaseFieldMask);
     }
 
+    bool tryReadLock() WTF_ACQUIRES_SHARED_LOCK_IF(true)
+    {
+        // Unlike readLock(), this can't join and then back out when a writer turns out to own the phase.
+        // That departure is indistinguishable from one the writer is draining for, so it would either
+        // satisfy the writer's drain target while a reader is still inside or push the out count past it.
+        return m_readersIn.transaction<MemoryOrder::Acquire>([](uint32_t& readersIn) {
+            if (readersIn & s_writerPresentBit)
+                return false;
+            readersIn += s_readerIncrement;
+            return true;
+        });
+    }
+
     void readUnlock() WTF_RELEASES_SHARED_LOCK()
     {
         uint64_t previous = m_readersOut.exchangeAdd<MemoryOrder::Release>(s_outIncrement);
@@ -249,6 +262,7 @@ private:
 
 class WTF_CAPABILITY_LOCK ReadLockView : public ReadWriteLock {
 public:
+    bool tryLock() WTF_ACQUIRES_SHARED_LOCK_IF(true) WTF_IGNORES_THREAD_SAFETY_ANALYSIS { return tryReadLock(); }
     void lock() WTF_ACQUIRES_SHARED_LOCK() WTF_IGNORES_THREAD_SAFETY_ANALYSIS { readLock(); }
     void unlock() WTF_RELEASES_SHARED_LOCK() WTF_IGNORES_THREAD_SAFETY_ANALYSIS { readUnlock(); }
 };

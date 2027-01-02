@@ -26,6 +26,7 @@
 #pragma once
 
 #include "AtomIndices.h"
+#include "DeferGC.h"
 #include "HeapCellInlines.h"
 #include "IsoCellSet.h"
 #include "MarkedBlockInlines.h"
@@ -75,16 +76,15 @@ inline bool IsoCellSet::contains(HeapCell* cell) const
     return false;
 }
 
-template<typename Func>
-void IsoCellSet::forEachMarkedCell(NOESCAPE const Func& func)
+void IsoCellSet::forEachMarkedCell(NOESCAPE const WTF::Invocable<void(HeapCell*, HeapCell::Kind)> auto& func)
 {
     BlockDirectory& directory = m_subspace.m_directory;
     directory.assertMayAccessBitsUnlocked();
     (directory.markingNotEmptyBitsView() & m_blocksWithBits).forEachSetBit(
-        [&] (unsigned blockIndex) {
-            MarkedBlock::Handle* block = directory.m_blocks[blockIndex].first;
+        [&](auto slot, auto& entry) {
+            MarkedBlock::Handle* block = entry.first;
 
-            auto* bits = m_bits[blockIndex].get();
+            auto* bits = m_bits[slot.index()].get();
             block->forEachMarkedCell(
                 [&] (unsigned atomNumber, HeapCell* cell, HeapCell::Kind kind) -> IterationStatus {
                     if (bits->get(atomNumber))
@@ -101,7 +101,7 @@ void IsoCellSet::forEachMarkedCell(NOESCAPE const Func& func)
         });
 }
 
-template<typename Visitor, typename Func>
+template<typename Visitor, WTF::Invocable<void(Visitor&, HeapCell*, HeapCell::Kind)> Func>
 Ref<SharedTask<void(Visitor&)>> IsoCellSet::forEachMarkedCellInParallel(const Func& func)
 {
     class Task final : public SharedTask<void(Visitor&)> {
@@ -150,15 +150,16 @@ Ref<SharedTask<void(Visitor&)>> IsoCellSet::forEachMarkedCellInParallel(const Fu
     return adoptRef(*new Task(*this, func));
 }
 
-template<typename Func>
-void IsoCellSet::forEachLiveCell(NOESCAPE const Func& func)
+void IsoCellSet::forEachLiveCell(NOESCAPE const WTF::Invocable<void(HeapCell*, HeapCell::Kind)> auto& func)
 {
+    AssertNoGC assertNoGC;
     BlockDirectory& directory = m_subspace.m_directory;
-    m_blocksWithBits.forEachSetBit(
-        [&] (unsigned blockIndex) {
-            MarkedBlock::Handle* block = directory.m_blocks[blockIndex].first;
+    directory.assertMayAccessBitsUnlocked();
+    (directory.liveBitsView() & m_blocksWithBits).forEachSetBit(
+        [&](auto slot, auto& entry) {
+            MarkedBlock::Handle* block = entry.first;
 
-            auto* bits = m_bits[blockIndex].get();
+            auto* bits = m_bits[slot.index()].get();
             block->forEachCell(
                 [&] (unsigned atomNumber, HeapCell* cell, HeapCell::Kind kind) -> IterationStatus {
                     if (bits->get(atomNumber) && block->isLive(cell))

@@ -21,10 +21,12 @@
 
 #include <array>
 #include <wtf/Atomics.h>
+#include <wtf/CommaPrinter.h>
 #include <wtf/HashFunctions.h>
 #include <wtf/IterationStatus.h>
 #include <wtf/MathExtras.h>
 #include <wtf/PrintStream.h>
+#include <wtf/RawHex.h>
 #include <wtf/StdIntExtras.h>
 #include <wtf/StdLibExtras.h>
 #include <string.h>
@@ -140,6 +142,7 @@ public:
     constexpr unsigned hash() const;
 
     void dump(PrintStream& out) const;
+    void dumpHex(PrintStream& out) const;
 
     constexpr std::span<WordType> storage() LIFETIME_BOUND { return bits; }
     constexpr std::span<const WordType> storage() const LIFETIME_BOUND { return bits; }
@@ -565,6 +568,14 @@ inline void BitSet<bitSetSize, WordType>::dump(PrintStream& out) const
 {
     for (size_t i = 0; i < size(); ++i)
         out.print(get(i) ? "1" : "-");
+}
+
+template<size_t bitSetSize, typename WordType>
+inline void BitSet<bitSetSize, WordType>::dumpHex(PrintStream& out) const
+{
+    CommaPrinter comma;
+    for (size_t i = 0; i < words; ++i)
+        out.print(comma, RawHex::withLeadingZeros(bits[i]));
 }
 
 } // namespace WTF

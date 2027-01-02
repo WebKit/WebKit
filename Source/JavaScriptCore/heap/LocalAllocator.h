@@ -45,7 +45,7 @@ public:
     
     void* allocate(Heap&, size_t cellSize, GCDeferralContext*, AllocationFailureMode);
     
-    unsigned cellSize() const { return m_freeList.cellSize(); }
+    unsigned cellSize() const { return m_cellSize; }
 
     void stopAllocating(MarkedBlock::Handle::StopAllocatingMode = MarkedBlock::Handle::StopAllocatingMode::Resumable);
     void prepareForAllocation();
@@ -72,14 +72,11 @@ private:
     ALWAYS_INLINE void doTestCollectionsIfNeeded(Heap&, GCDeferralContext*);
 
     BlockDirectory* m_directory;
-    FreeList m_freeList;
 
     MarkedBlock::Handle* m_currentBlock { nullptr };
     MarkedBlock::Handle* m_lastActiveBlock { nullptr };
-    
-    // After you do something to a block based on one of these cursors, you clear the bit in the
-    // corresponding bitvector and leave the cursor where it was.
-    unsigned m_allocationCursor { 0 }; // Points to the next block that is a candidate for allocation.
+    FreeList m_freeList;
+    unsigned m_cellSize { 0 };
 };
 
 inline constexpr ptrdiff_t LocalAllocator::offsetOfFreeList()
@@ -89,7 +86,7 @@ inline constexpr ptrdiff_t LocalAllocator::offsetOfFreeList()
 
 inline constexpr ptrdiff_t LocalAllocator::offsetOfCellSize()
 {
-    return OBJECT_OFFSETOF(LocalAllocator, m_freeList) + FreeList::offsetOfCellSize();
+    return OBJECT_OFFSETOF(LocalAllocator, m_cellSize);
 }
 
 } // namespace JSC

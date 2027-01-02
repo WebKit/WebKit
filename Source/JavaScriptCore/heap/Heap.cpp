@@ -30,6 +30,7 @@
 #include "CodeBlockSetInlines.h"
 #include "CollectingScope.h"
 #include "CollectorInlines.h"
+#include "ConcurrentSweeper.h"
 #include "ConservativeRoots.h"
 #include "EdenGCActivityCallback.h"
 #include "EvalExecutable.h"
@@ -281,6 +282,19 @@ private:
 #define INIT_SERVER_STRUCTURE_ISO_SUBSPACE(name, heapCellType, type) \
     , name(#name ""_s, *this, heapCellType, WTF::roundUpToMultipleOf<type::atomSize>(sizeof(type)), type::numberOfLowerTierPreciseCells, structureAllocator.get())
 
+static std::unique_ptr<ConcurrentSweeper> createConcurrentSweeperIfEnabled(VM& vm)
+{
+#if !defined(JSC_GLIB_API_ENABLED)
+    // Concurrent sweeping is disabled on GLib because JSCWeakValueHandleOwner::finalize() emits a
+    // GObject signal and clears handles without JSLock.
+    if (Options::useConcurrentGC() && Options::useConcurrentSweeper())
+        return ConcurrentSweeper::tryCreate(vm);
+#else
+    UNUSED_PARAM(vm);
+#endif
+    return nullptr;
+}
+
 Heap::Heap(VM& vm, HeapType heapType)
     : m_heapType(heapType)
     , m_ramSize(Options::forceRAMSize() ? Options::forceRAMSize() : ramSize())
@@ -303,6 +317,7 @@ Heap::Heap(VM& vm, HeapType heapType)
     , m_fullActivityCallback(FullGCActivityCallback::tryCreate(*this))
     , m_edenActivityCallback(EdenGCActivityCallback::tryCreate(*this))
     , m_sweeper(adoptRef(*new IncrementalSweeper(this)))
+    , m_concurrentSweeper(createConcurrentSweeperIfEnabled(vm))
     , m_stopIfNecessaryTimer(adoptRef(*new StopIfNecessaryTimer(vm)))
 
     // HeapCellTypes
@@ -479,9 +494,16 @@ void Heap::shutDown()
     dataLogIf(Options::logGC(), (MonotonicTime::now() - before).milliseconds(), "ms]\n");
 }
 
+void Heap::stopConcurrentSweeper()
+{
+    m_concurrentSweeper = nullptr;
+}
+
 // Run all pending finalizers now because we won't get another chance.
 void Heap::lastChanceToFinalize()
 {
+    stopConcurrentSweeper();
+
     m_arrayBuffers.lastChanceToFinalize();
     m_objectSpace.lastChanceToFinalize();
     releaseDelayedReleasedObjects();
@@ -549,7 +571,6 @@ void Heap::releaseDelayedReleasedObjects()
             {
                 // We need to drop locks before calling out to arbitrary code.
                 JSLock::DropAllLocks dropAllLocks(vm());
-
 #if USE(FOUNDATION)
                 void* context = objc_autoreleasePoolPush();
 #endif
@@ -846,12 +867,16 @@ void Heap::reconcileWeakReferencesAtGCEnd()
 
 void Heap::willStartIterating()
 {
+    // While iterating the heap it's just simpler to assume the concurrent sweeper isn't running.
+    ASSERT(!concurrentSweeper() || concurrentSweeper()->isSuspended());
     m_objectSpace.willStartIterating();
 }
 
 void Heap::didFinishIterating()
 {
     m_objectSpace.didFinishIterating();
+    // While iterating the heap it's just simpler to assume the concurrent sweeper isn't running.
+    ASSERT(!concurrentSweeper() || concurrentSweeper()->isSuspended());
 }
 
 void Heap::completeAllJITPlans()
@@ -1359,8 +1384,11 @@ void Heap::sweepSynchronously()
         dataLog("Full sweep: ", capacity() / 1024, "kb ");
         before = MonotonicTime::now();
     }
-    m_objectSpace.sweepBlocks();
-    m_objectSpace.shrink();
+    {
+        ConcurrentSweeper::SuspensionScope suspendSweeper(m_concurrentSweeper.get());
+        m_objectSpace.sweepBlocks();
+        m_objectSpace.shrink();
+    }
     // collectNow() can get here after the mutator, conducting, has already begun the next collection.
     // trimPooledWeakBlocksAfterMarking() trims the pool once those markers stop.
     if (!m_objectSpace.isMarking()) {
@@ -1475,6 +1503,8 @@ void Heap::stopThePeriphery()
     
     m_mutatorHadAccessSinceLastStop = false;
 
+    if (m_concurrentSweeper)
+        m_concurrentSweeper->suspendSweeping();
     m_worldIsStopped = true;
 
     if (auto* shadowChicken = vm().shadowChicken())
@@ -1496,6 +1526,9 @@ void Heap::resumeThePeriphery()
 
     RELEASE_ASSERT(m_worldIsStopped);
     m_worldIsStopped = false;
+
+    if (m_concurrentSweeper)
+        m_concurrentSweeper->resumeSweeping();
 }
 
 bool Heap::stopTheMutator()
@@ -1853,7 +1886,7 @@ void Heap::sweepEagerlyInEpilogue()
 #if ENABLE(WEBASSEMBLY)
     // We hold onto a lot of memory, so it makes a lot of sense to be swept eagerly.
     if (m_webAssemblyMemorySpace)
-        m_webAssemblyMemorySpace->sweep();
+        m_webAssemblyMemorySpace->sweepSynchronously();
 #endif
 }
 
@@ -1951,6 +1984,8 @@ void Heap::snapshotUnswept()
 {
     TimingScope timingScope(*this, "Heap::snapshotUnswept"_s);
     m_objectSpace.snapshotUnswept();
+    if (m_concurrentSweeper)
+        m_concurrentSweeper->didSnapshotUnswept();
 }
 
 void Heap::pruneUnusedSourceProviderCaches()

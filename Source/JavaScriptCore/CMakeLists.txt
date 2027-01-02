@@ -819,7 +819,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     heap/AllocatorInlines.h
     heap/AllocatorForMode.h
     heap/BlockDirectory.h
-    heap/BlockDirectoryBits.h
+    heap/BlockDirectoryBitsAndBlocks.h
     heap/BlockDirectoryInlines.h
     heap/CellAttributes.h
     heap/CellContainer.h
@@ -830,6 +830,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     heap/CollectorPhase.h
     heap/CompleteSubspace.h
     heap/CompleteSubspaceInlines.h
+    heap/ConcurrentSweeper.h
     heap/ConstraintConcurrency.h
     heap/ConstraintParallelism.h
     heap/ConstraintVolatility.h
@@ -1163,6 +1164,7 @@ set(JavaScriptCore_PRIVATE_FRAMEWORK_HEADERS
     runtime/GlobalObjectMethodTable.h
     runtime/HashMapHelper.h
     runtime/HasOwnPropertyCache.h
+    runtime/HelperThreadPool.h
     runtime/ISO8601.h
     runtime/Identifier.h
     runtime/IdentifierInlines.h

@@ -53,13 +53,16 @@ public:
     void* tryAllocateLowerTierPrecise(size_t cellSize);
     void destroyLowerTierPreciseFreeList();
 
-    void sweep();
+    void sweepSynchronously();
 
     template<typename Func> void forEachLowerTierPreciseFreeListedPreciseAllocation(NOESCAPE const Func&);
 
 private:
     friend class IsoCellSet;
     friend class GCClient::IsoSubspace;
+    friend class MarkedBlock::Handle;
+
+    void setHasCellSets(bool value) { m_hasCellSets = value; }
     
     void didResizeBits(unsigned newSize) final;
     void didRemoveBlock(unsigned blockIndex) final;

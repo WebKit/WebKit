@@ -203,6 +203,20 @@ static void testConcurrentSearchersNeverHideReleasedSlots()
     EXPECT_EQ(cursor.value(), 0u);
 }
 
+TEST(WTF_VersionedField, SetUnsynchronized)
+{
+    VersionedField field(7);
+    auto staleWatch = field.watch();
+    field.setUnsynchronized(42);
+    EXPECT_EQ(field.value(), 42u);
+    EXPECT_FALSE(field.tryUpdateWatched(staleWatch, 123));
+
+    auto watched = field.watch();
+    EXPECT_EQ(watched.value, 42u);
+    EXPECT_TRUE(field.tryUpdateWatched(watched, 99));
+    EXPECT_EQ(field.value(), 99u);
+}
+
 TEST(WTF_VersionedField, ConcurrentSearchersNeverHideReleasedSlots)
 {
     testConcurrentSearchersNeverHideReleasedSlots<false>();
