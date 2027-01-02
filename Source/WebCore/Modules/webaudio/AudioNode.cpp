@@ -111,9 +111,17 @@ auto AudioNode::toWeakOrStrongContext(BaseAudioContext& context, NodeType nodeTy
     return Ref { context };
 }
 
-AudioNode::AudioNode(BaseAudioContext& context, NodeType type)
+static Vector<std::unique_ptr<AudioNodeOutput>> createOutputs(AudioNode& node, const Vector<unsigned>& outputChannelCounts)
+{
+    return WTF::map(outputChannelCounts, [&](unsigned numberOfChannels) {
+        return makeUnique<AudioNodeOutput>(&node, numberOfChannels);
+    });
+}
+
+AudioNode::AudioNode(BaseAudioContext& context, NodeType type, const Vector<unsigned>& outputChannelCounts)
     : ActiveDOMObject(protect(context.scriptExecutionContext()))
     , m_context(toWeakOrStrongContext(context, type))
+    , m_outputs(createOutputs(*this, outputChannelCounts))
 #if !RELEASE_LOG_DISABLED
     , m_logger(context.logger())
     , m_logIdentifier(context.nextAudioNodeLogIdentifier())
@@ -161,13 +169,6 @@ void AudioNode::addInput()
     ASSERT(isMainThread());
     INFO_LOG(LOGIDENTIFIER);
     m_inputs.append(AudioNodeInput::create(this));
-}
-
-void AudioNode::addOutput(unsigned numberOfChannels)
-{
-    ASSERT(isMainThread());
-    INFO_LOG(LOGIDENTIFIER);
-    m_outputs.append(makeUnique<AudioNodeOutput>(this, numberOfChannels));
 }
 
 AudioNodeInput* AudioNode::input(unsigned i)

@@ -91,7 +91,7 @@ public:
         NodeTypeLast = NodeTypeWorklet
     };
 
-    AudioNode(BaseAudioContext&, NodeType);
+    AudioNode(BaseAudioContext&, NodeType, const Vector<unsigned>& outputChannelCounts = { });
     virtual ~AudioNode();
 
     BaseAudioContext& context();
@@ -214,9 +214,8 @@ public:
     virtual float noiseInjectionMultiplier() const { return 0; }
 
 protected:
-    // Inputs and outputs must be created before the AudioNode is initialized.
+    // Inputs must be created before the AudioNode is initialized.
     void addInput();
-    void addOutput(unsigned numberOfChannels);
 
     void markNodeForDeletionIfNecessary();
     void unmarkNodeForDeletionIfNecessary();
@@ -259,7 +258,8 @@ private:
     WeakOrStrongContext m_context;
 
     Vector<Ref<AudioNodeInput>> m_inputs;
-    Vector<std::unique_ptr<AudioNodeOutput>> m_outputs;
+    // Immutable so that both the main thread and the audio thread can safely iterate it.
+    const Vector<std::unique_ptr<AudioNodeOutput>> m_outputs;
 
     double m_lastProcessingTime { -1 };
     double m_lastNonSilentTime { -1 };

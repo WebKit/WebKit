@@ -114,9 +114,6 @@ AudioBufferSourceNode::AudioBufferSourceNode(BaseAudioContext& context)
     , m_playbackRate(AudioParam::create(context, "playbackRate"_s, 1.0, -FLT_MAX, FLT_MAX, AutomationRate::KRate, AutomationRateMode::Fixed))
     , m_grainDuration(DefaultGrainDuration)
 {
-    // Default to mono.  A call to setBuffer() will set the number of output channels to that of the buffer.
-    addOutput(1);
-
     initialize();
 }
 

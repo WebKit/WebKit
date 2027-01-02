@@ -74,14 +74,11 @@ ExceptionOr<Ref<MediaStreamAudioSourceNode>> MediaStreamAudioSourceNode::create(
 }
 
 MediaStreamAudioSourceNode::MediaStreamAudioSourceNode(BaseAudioContext& context, Ref<MediaStream>&& mediaStream, Ref<WebAudioSourceProvider>&& provider)
-    : AudioNode(context, NodeTypeMediaStreamAudioSource)
+    : AudioNode(context, NodeTypeMediaStreamAudioSource, { 2 }) // Default to stereo. This could change depending on the format of the MediaStream's audio track.
     , m_mediaStream(WTF::move(mediaStream))
     , m_provider(provider)
 {
     m_provider->setClient(this);
-    
-    // Default to stereo. This could change depending on the format of the MediaStream's audio track.
-    addOutput(2);
 
     initialize();
 }

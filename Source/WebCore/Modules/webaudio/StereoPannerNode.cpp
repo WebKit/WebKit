@@ -53,12 +53,11 @@ ExceptionOr<Ref<StereoPannerNode>> StereoPannerNode::create(BaseAudioContext& co
 }
 
 StereoPannerNode::StereoPannerNode(BaseAudioContext& context, float pan)
-    : AudioNode(context, NodeTypeStereoPanner)
+    : AudioNode(context, NodeTypeStereoPanner, { 2 })
     , m_pan(AudioParam::create(context, "pan"_s, pan, -1, 1, AutomationRate::ARate))
     , m_sampleAccurateValues(AudioUtilities::renderQuantumSize)
 {
     addInput();
-    addOutput(2);
     
     initialize();
 }

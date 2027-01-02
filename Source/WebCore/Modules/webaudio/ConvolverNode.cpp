@@ -77,10 +77,9 @@ ExceptionOr<Ref<ConvolverNode>> ConvolverNode::create(BaseAudioContext& context,
 }
 
 ConvolverNode::ConvolverNode(BaseAudioContext& context)
-    : AudioNode(context, NodeTypeConvolver)
+    : AudioNode(context, NodeTypeConvolver, { 1 })
 {
     addInput();
-    addOutput(1);
     
     initialize();
 }

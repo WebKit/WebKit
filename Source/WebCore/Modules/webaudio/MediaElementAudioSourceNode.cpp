@@ -68,12 +68,9 @@ ExceptionOr<Ref<MediaElementAudioSourceNode>> MediaElementAudioSourceNode::creat
 }
 
 MediaElementAudioSourceNode::MediaElementAudioSourceNode(BaseAudioContext& context, Ref<HTMLMediaElement>&& mediaElement)
-    : AudioNode(context, NodeTypeMediaElementAudioSource)
+    : AudioNode(context, NodeTypeMediaElementAudioSource, { 2 }) // Default to stereo. This could change depending on what the media element .src is set to.
     , m_mediaElement(WTF::move(mediaElement))
 {
-    // Default to stereo. This could change depending on what the media element .src is set to.
-    addOutput(2);
-
     initialize();
 }
 

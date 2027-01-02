@@ -81,7 +81,7 @@ ExceptionOr<Ref<PannerNode>> PannerNode::create(BaseAudioContext& context, const
 }
 
 PannerNode::PannerNode(BaseAudioContext& context, const PannerOptions& options)
-    : AudioNode(context, NodeTypePanner)
+    : AudioNode(context, NodeTypePanner, { 2 })
     // Load the HRTF database asynchronously so we don't block the Javascript thread while creating the HRTF database.
     , m_hrtfDatabaseLoader(HRTFDatabaseLoader::createAndLoadAsynchronouslyIfNecessary(context.sampleRate()))
     , m_panningModel(options.panningModel)
@@ -98,7 +98,6 @@ PannerNode::PannerNode(BaseAudioContext& context, const PannerOptions& options)
     setConeOuterAngleForBindings(options.coneOuterAngle);
 
     addInput();
-    addOutput(2);
 
     initialize();
 }
