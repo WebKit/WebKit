@@ -25,8 +25,8 @@ webkit_platform_headers: "CoreIPCAVOutputContext.h"
 
 header: "CoreIPCAVOutputContext.h"
 [CustomHeader, WebKitPlatform] struct WebKit::CoreIPCAVOutputContextData {
-    String contextID;
-    String contextType;
+    RefPtr<WTF::StringImpl> contextID;
+    RefPtr<WTF::StringImpl> contextType;
 };
 
 header: "CoreIPCAVOutputContext.h"

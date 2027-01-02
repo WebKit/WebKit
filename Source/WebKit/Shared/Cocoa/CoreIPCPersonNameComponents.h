@@ -44,21 +44,21 @@ public:
 private:
     friend struct IPC::ArgumentCoder<CoreIPCPersonNameComponents>;
 
-    CoreIPCPersonNameComponents(const String& namePrefix, const String& givenName, const String& middleName, const String& familyName, const String& nickname, std::unique_ptr<CoreIPCPersonNameComponents>&& phoneticRepresentation)
-        : m_namePrefix(namePrefix)
-        , m_givenName(givenName)
-        , m_middleName(middleName)
-        , m_familyName(familyName)
-        , m_nickname(nickname)
+    CoreIPCPersonNameComponents(RefPtr<StringImpl>&& namePrefix, RefPtr<StringImpl>&& givenName, RefPtr<StringImpl>&& middleName, RefPtr<StringImpl>&& familyName, RefPtr<StringImpl>&& nickname, std::unique_ptr<CoreIPCPersonNameComponents>&& phoneticRepresentation)
+        : m_namePrefix(WTF::move(namePrefix))
+        , m_givenName(WTF::move(givenName))
+        , m_middleName(WTF::move(middleName))
+        , m_familyName(WTF::move(familyName))
+        , m_nickname(WTF::move(nickname))
         , m_phoneticRepresentation(WTF::move(phoneticRepresentation))
     {
     }
 
-    String m_namePrefix;
-    String m_givenName;
-    String m_middleName;
-    String m_familyName;
-    String m_nickname;
+    RefPtr<StringImpl> m_namePrefix;
+    RefPtr<StringImpl> m_givenName;
+    RefPtr<StringImpl> m_middleName;
+    RefPtr<StringImpl> m_familyName;
+    RefPtr<StringImpl> m_nickname;
     std::unique_ptr<CoreIPCPersonNameComponents> m_phoneticRepresentation;
 };
 
