@@ -1,0 +1,17 @@
+This tests that ariaColIndexText, ariaRowIndexText and ariaDescription set on ElementInternals are exposed as accessibility defaults, and that the element's own attributes override them.
+
+PASS: cell1.stringAttributeValue('AXColumnIndexDescription') === 'Column A'
+PASS: cell1.stringAttributeValue('AXRowIndexDescription') === 'Row Seven'
+PASS: cell2.stringAttributeValue('AXColumnIndexDescription') === 'Column Two'
+PASS: cell2.stringAttributeValue('AXRowIndexDescription') === 'Row One'
+PASS: button1.customContent === 'description: Default description'
+PASS: button2.customContent === 'description: Attribute description'
+PASS: cell1.stringAttributeValue('AXColumnIndexDescription') === 'Column B'
+PASS: cell1.stringAttributeValue('AXRowIndexDescription') === 'Row Eight'
+PASS: button1.customContent === 'description: Updated description'
+PASS: button1.customContent === ''
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Fred Jackson Save Open
