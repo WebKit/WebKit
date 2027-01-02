@@ -524,7 +524,7 @@ bool InlineInvalidation::updateInlineDamage(const InvalidatedLine& invalidatedLi
     m_inlineDamage.setLayoutStartPosition(WTF::move(layoutStartPosition));
 
     if (shouldApplyRangeLayout == ShouldApplyRangeLayout::Yes)
-        m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.index, m_displayContent));
+        m_inlineDamage.setTrailingContentList(trailingContentAfterDamagedLine(invalidatedLine.damagedLineIndex, m_displayContent));
     return true;
 }
 
@@ -675,7 +675,7 @@ bool InlineInvalidation::restartForPagination(size_t lineIndex, LayoutUnit pageT
     if (!inlineItemPositionForLeadingDisplayBox || !*inlineItemPositionForLeadingDisplayBox)
         return false;
 
-    return updateInlineDamage({ lineIndex, *inlineItemPositionForLeadingDisplayBox }, InlineDamage::Reason::Pagination, ShouldApplyRangeLayout::Yes, pageTopAdjustment);
+    return updateInlineDamage({ lineIndex, *inlineItemPositionForLeadingDisplayBox, lineIndex }, InlineDamage::Reason::Pagination, ShouldApplyRangeLayout::Yes, pageTopAdjustment);
 }
 
 void InlineInvalidation::resetInlineDamage(InlineDamage& inlineDamage)

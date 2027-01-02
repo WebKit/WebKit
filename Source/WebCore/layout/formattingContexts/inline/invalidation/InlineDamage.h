@@ -103,11 +103,12 @@ inline std::optional<InlineDamage::TrailingContent> InlineDamage::trailingConten
         // Couldn't compute trailing positions for damaged lines.
         return { };
     }
-    if (!layoutStartPosition() || layoutStartPosition()->lineIndex > lineIndex) {
-        ASSERT_NOT_REACHED();
+    auto firstLineIndex = m_trailingContentList.first().displayBox.lineIndex();
+    if (lineIndex < firstLineIndex) {
+        // Lines up to the damaged line never match their previous layout.
         return { };
     }
-    auto relativeLineIndex = lineIndex - layoutStartPosition()->lineIndex;
+    auto relativeLineIndex = lineIndex - firstLineIndex;
     if (relativeLineIndex >= m_trailingContentList.size()) {
         // At the time of the damage, we didn't have this line yet -e.g content insert at a new line.
         return { };
