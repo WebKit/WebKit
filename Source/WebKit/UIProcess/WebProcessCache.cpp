@@ -252,10 +252,13 @@ void WebProcessCache::evictAtRandomIfNeeded()
             auto it = m_processesPerSite.random();
             auto site = std::get<0>(it->key);
             auto mainFrameSite = std::get<1>(it->key);
-            if (RefPtr sharedProcess = m_sharedProcessesPerSite.take(mainFrameSite); sharedProcess && mainFrameSite.isEmpty()) {
-                WEBPROCESSCACHE_RELEASE_LOG("addProcess: Evicting shared process from WebProcess cache because capacity was reached", sharedProcess->process().processID());
-                if (size() < capacity())
-                    break;
+            // Entries for main frames have an empty main frame site.
+            if (mainFrameSite.isEmpty()) {
+                if (RefPtr sharedProcess = m_sharedProcessesPerSite.take(site)) {
+                    WEBPROCESSCACHE_RELEASE_LOG("addProcess: Evicting shared process from WebProcess cache because capacity was reached", sharedProcess->process().processID());
+                    if (size() < capacity())
+                        break;
+                }
             }
             WEBPROCESSCACHE_RELEASE_LOG("addProcess: Evicting process from WebProcess cache because capacity was reached", it->value->process().processID());
             m_processesPerSite.remove(it);
