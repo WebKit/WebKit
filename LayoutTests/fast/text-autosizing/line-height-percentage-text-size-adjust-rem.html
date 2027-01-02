@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+<head>
+<script>
+if (window.internals) {
+    internals.settings.setTextAutosizingEnabled(true);
+    internals.settings.setTextAutosizingUsesIdempotentMode(false);
+}
+</script>
+<script src="../../resources/js-test.js"></script>
+<style>
+:root { font-size: 20px; -webkit-text-size-adjust: 130%; --line: 1.4rem; }
+.title { font-size: 1rem; line-height: var(--line); }
+#child { font-size: 32px; }
+#state:placeholder-shown + #custom { --line: 30px; }
+#matchingLength { --line: 36.4px; }
+#mixed { --line: calc(1.4rem + 2px); }
+#localOptOut { -webkit-text-size-adjust: 100%; }
+#localDifferent { -webkit-text-size-adjust: 115%; }
+#box { width: 10rem; }
+</style>
+</head>
+<body>
+<div style="visibility: hidden; position: absolute">
+<div class="title" id="stock">Heading <span id="child">child</span></div>
+<input id="state" placeholder="State"><div class="title" id="custom">Override</div>
+<div class="title" id="matchingLength">Matching absolute length</div>
+<div class="title" id="mixed">Mixed lengths</div>
+<div class="title" id="localOptOut">Local opt-out</div>
+<div class="title" id="localDifferent">Different local percentage</div>
+<div id="box"></div>
+</div>
+<script>
+const element = id => document.getElementById(id);
+function hasLineHeight(id, expected)
+{
+    return Math.abs(parseFloat(getComputedStyle(element(id)).lineHeight) - expected) < 0.02;
+}
+
+description("An explicit percentage text adjustment scales rem line heights once and preserves fixed-length inheritance, pixel overrides, and rem geometry.");
+shouldBeTrue("hasLineHeight('stock', 36.4)");
+shouldBeTrue("hasLineHeight('child', 36.4)");
+shouldBeTrue("hasLineHeight('custom', 39)");
+shouldBeTrue("hasLineHeight('matchingLength', 47.32)");
+shouldBeTrue("hasLineHeight('mixed', 39)");
+shouldBeTrue("hasLineHeight('localOptOut', 36.4)");
+shouldBeTrue("hasLineHeight('localDifferent', 41.86)");
+shouldBe("element('box').getBoundingClientRect().width", "260");
+
+element('state').value = 'changed';
+shouldBeTrue("hasLineHeight('custom', 36.4)");
+element('state').value = '';
+shouldBeTrue("hasLineHeight('custom', 39)");
+
+document.documentElement.style.webkitTextSizeAdjust = '100%';
+shouldBeTrue("hasLineHeight('stock', 28)");
+shouldBeTrue("hasLineHeight('child', 28)");
+shouldBeTrue("hasLineHeight('custom', 30)");
+shouldBe("element('box').getBoundingClientRect().width", "200");
+</script>
+</body>
+</html>

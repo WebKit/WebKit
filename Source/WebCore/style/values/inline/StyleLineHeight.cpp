@@ -38,7 +38,7 @@
 
 namespace WebCore::Style {
 
-auto CSSValueConversion<LineHeight>::operator()(BuilderState& state, const CSSValue& value, float multiplier) -> LineHeight
+auto CSSValueConversion<LineHeight>::operator()(BuilderState& state, const CSSValue& value, float multiplier, bool appliesTextSizeAdjustment) -> LineHeight
 {
     if (RefPtr keywordValue = dynamicDowncast<CSSKeywordValue>(value)) {
         if (auto valueID = keywordValue->valueID(); valueID == CSSValueID::Normal || CSSPropertyParserHelpers::isSystemFontShorthand(valueID))
@@ -59,6 +59,13 @@ auto CSSValueConversion<LineHeight>::operator()(BuilderState& state, const CSSVa
 
     using StyleNumber = Number<CSS::Nonnegative>;
     using CSSNumberRaw = typename StyleNumber::CSS::Raw;;
+
+    std::optional<CSSToLengthConversionData> adjustedConversionData;
+    if (appliesTextSizeAdjustment) {
+        adjustedConversionData.emplace(state.cssToLengthConversionData());
+        adjustedConversionData->setAppliesLineHeightTextSizeAdjustment();
+    }
+    const auto& conversionData = adjustedConversionData ? *adjustedConversionData : state.cssToLengthConversionData();
 
     auto handleLength = [&](const auto& length) {
         return CSS::clampingToRangeOf<LineHeight::Length>(
@@ -104,7 +111,7 @@ auto CSSValueConversion<LineHeight>::operator()(BuilderState& state, const CSSVa
             // <length-percentage> calc() can become a raw <length> or <percentage>, or can stay a calc() when converting,
             // so we have to handle all those cases here.
 
-            auto convertedCalc = toStyle(CSS::UnevaluatedCalc<CSSRaw> { calc }, state);
+            auto convertedCalc = toStyle(CSS::UnevaluatedCalc<CSSRaw> { calc }, conversionData);
             return WTF::switchOn(convertedCalc,
                 [&](const StyleLengthPercentage::Dimension& length) {
                     return handleLength(length);
@@ -125,7 +132,7 @@ auto CSSValueConversion<LineHeight>::operator()(BuilderState& state, const CSSVa
                 return handlePercentage(toStyle(CSSPercentageRaw(*unit, raw.value), state));
 
             if (auto unit = CSSDimensionRaw::UnitTraits::validate(raw.unit))
-                return handleLength(toStyle(CSSDimensionRaw(*unit, raw.value), state));
+                return handleLength(toStyle(CSSDimensionRaw(*unit, raw.value), conversionData));
 
             state.setCurrentPropertyInvalidAtComputedValueTime();
             return CSS::Keyword::Normal { };

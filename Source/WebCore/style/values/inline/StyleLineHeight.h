@@ -86,7 +86,7 @@ private:
 // MARK: - Conversion
 
 template<> struct CSSValueConversion<LineHeight> {
-    auto operator()(BuilderState&, const CSSValue&, float multiplier = 1.0f) -> LineHeight;
+    auto operator()(BuilderState&, const CSSValue&, float multiplier = 1.0f, bool appliesTextSizeAdjustment = false) -> LineHeight;
 };
 
 // MARK: - Blending
