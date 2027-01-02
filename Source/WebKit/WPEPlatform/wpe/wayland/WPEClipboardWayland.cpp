@@ -29,6 +29,7 @@
 #include "WPEClipboardWaylandPrivate.h"
 #include "WPEDisplayWaylandPrivate.h"
 #include <array>
+#include <errno.h>
 #include <gio/gunixinputstream.h>
 #include <gio/gunixoutputstream.h>
 #include <glib-unix.h>
@@ -186,6 +187,18 @@ static void wpeClipboardWaylandDispose(GObject* object)
     G_OBJECT_CLASS(wpe_clipboard_wayland_parent_class)->dispose(object);
 }
 
+static bool flushRequests(struct wl_display* display)
+{
+    while (wl_display_flush(display) == -1) {
+        if (errno != EAGAIN)
+            return false;
+
+        GPollFD pollFD = { wl_display_get_fd(display), G_IO_OUT, 0 };
+        g_poll(&pollFD, 1, -1);
+    }
+    return true;
+}
+
 static GBytes* wpeClipboardWaylandRead(WPEClipboard* clipboard, const char* format)
 {
     auto* priv = WPE_CLIPBOARD_WAYLAND(clipboard)->priv;
@@ -198,11 +211,12 @@ static GBytes* wpeClipboardWaylandRead(WPEClipboard* clipboard, const char* form
 
     wl_data_offer_receive(priv->offer, format, pipeFD[1]);
     close(pipeFD[1]);
+    GRefPtr<GInputStream> inStream = adoptGRef(g_unix_input_stream_new(pipeFD[0], TRUE));
 
     auto* display = WPE_DISPLAY_WAYLAND(wpe_clipboard_get_display(clipboard));
-    wl_display_roundtrip(wpe_display_wayland_get_wl_display(display));
+    if (!flushRequests(wpe_display_wayland_get_wl_display(display)))
+        return nullptr;
 
-    GRefPtr<GInputStream> inStream = adoptGRef(g_unix_input_stream_new(pipeFD[0], TRUE));
     GRefPtr<GOutputStream> outStream = adoptGRef(g_memory_output_stream_new_resizable());
     auto result = g_output_stream_splice(outStream.get(), inStream.get(), static_cast<GOutputStreamSpliceFlags>(G_OUTPUT_STREAM_SPLICE_CLOSE_SOURCE | G_OUTPUT_STREAM_SPLICE_CLOSE_TARGET), nullptr, nullptr);
     if (result == -1)

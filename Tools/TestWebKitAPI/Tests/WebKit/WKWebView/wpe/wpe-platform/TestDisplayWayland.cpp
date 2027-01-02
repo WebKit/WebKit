@@ -26,6 +26,9 @@
 #include "config.h"
 
 #include "WPEWaylandPlatformTest.h"
+#include <array>
+#include <glib-unix.h>
+#include <numeric>
 #include <sys/eventfd.h>
 #include <unistd.h>
 #include <wayland-server.h>
@@ -33,6 +36,7 @@
 #include <wpe/wayland/wpe-wayland.h>
 #include <wtf/Lock.h>
 #include <wtf/Threading.h>
+#include <wtf/glib/GSpanExtras.h>
 
 namespace TestWebKitAPI {
 
@@ -135,6 +139,12 @@ static void testDisplayWaylandAvailableInputDevices(WPEWaylandPlatformTest* test
     g_assert_false(devices & WPE_AVAILABLE_INPUT_DEVICE_TOUCHSCREEN);
 }
 
+static constexpr auto clipboardContents = [] {
+    std::array<uint32_t, 64 * KB> contents { };
+    std::iota(contents.begin(), contents.end(), 0);
+    return contents;
+}();
+
 class TestCompositor {
 public:
     TestCompositor()
@@ -144,7 +154,9 @@ public:
         m_socketName = wl_display_add_socket_auto(m_display);
         wl_display_init_shm(m_display);
         wl_global_create(m_display, &wl_compositor_interface, 4, const_cast<struct wl_interface*>(&wl_compositor_interface), bind);
-        wl_global_create(m_display, &wl_data_device_manager_interface, 3, const_cast<struct wl_interface*>(&wl_data_device_manager_interface), bind);
+        wl_global_create(m_display, &wl_data_device_manager_interface, 3, this, [](struct wl_client* client, void* data, uint32_t version, uint32_t id) {
+            wl_resource_set_user_data(createResource(client, &wl_data_device_manager_interface, version, id), data);
+        });
         wl_event_loop_add_fd(wl_display_get_event_loop(m_display), m_eventFD, WL_EVENT_READABLE, [](int fd, uint32_t, void* data) -> int {
             uint64_t value;
             if (read(fd, &value, sizeof(value)) != sizeof(value))
@@ -194,6 +206,14 @@ public:
         });
     }
 
+    // Call it before addSeat(): the offer is sent when the client gets the data device of a seat.
+    void addClipboardOffer()
+    {
+        runInCompositorThread([this] {
+            m_hasClipboardOffer = true;
+        });
+    }
+
     void removeFirstSeat()
     {
         runInCompositorThread([this] {
@@ -212,6 +232,30 @@ private:
         uint64_t value = 1;
         if (write(m_eventFD, &value, sizeof(value)) != sizeof(value))
             g_assert_not_reached();
+    }
+
+    static void sendClipboardOffer(struct wl_resource* dataDevice)
+    {
+        auto* offer = createResource(wl_resource_get_client(dataDevice), &wl_data_offer_interface, wl_resource_get_version(dataDevice), 0);
+        wl_data_device_send_data_offer(dataDevice, offer);
+        wl_data_offer_send_offer(offer, "image/png");
+        wl_data_device_send_selection(dataDevice, offer);
+    }
+
+    // Handles nothing else until the client has read the contents, like a compositor that blocks writing
+    // to a full pipe. Gives up after a while, so that the test fails instead of hanging.
+    static void writeClipboardContents(int fd)
+    {
+        g_assert_true(g_unix_set_fd_nonblocking(fd, TRUE, nullptr));
+        std::span<const uint8_t> contents = asByteSpan(clipboardContents);
+        GPollFD pollFD = { fd, G_IO_OUT, 0 };
+        while (!contents.empty() && g_poll(&pollFD, 1, 5000) > 0) {
+            auto bytesWritten = write(fd, contents.data(), contents.size());
+            if (bytesWritten == -1)
+                break;
+            contents = contents.subspan(bytesWritten);
+        }
+        close(fd);
     }
 
     static struct wl_resource* createResource(struct wl_client* client, const struct wl_interface* interface, uint32_t version, uint32_t id)
@@ -233,13 +277,20 @@ private:
             wl_resource_destroy(resource);
             return 0;
         }
+        if (!g_strcmp0(message->name, "receive")) {
+            writeClipboardContents(arguments[1].h);
+            return 0;
+        }
 
         unsigned argument = 0;
         for (const char* signature = message->signature; *signature; ++signature) {
             if (g_ascii_isdigit(*signature) || *signature == '?')
                 continue;
-            if (*signature == 'n')
-                createResource(wl_resource_get_client(resource), message->types[argument], wl_resource_get_version(resource), arguments[argument].n);
+            if (*signature == 'n') {
+                auto* newResource = createResource(wl_resource_get_client(resource), message->types[argument], wl_resource_get_version(resource), arguments[argument].n);
+                if (!g_strcmp0(message->name, "get_data_device") && static_cast<TestCompositor*>(wl_resource_get_user_data(resource))->m_hasClipboardOffer)
+                    sendClipboardOffer(newResource);
+            }
             ++argument;
         }
         return 0;
@@ -247,6 +298,7 @@ private:
 
     struct wl_display* m_display { nullptr };
     Vector<struct wl_global*> m_seats;
+    bool m_hasClipboardOffer { false };
     const char* m_socketName { nullptr };
     int m_eventFD { -1 };
     RefPtr<Thread> m_thread;
@@ -294,6 +346,31 @@ static void testDisplayWaylandSeatAddedAndRemoved(WPEWaylandPlatformTest* test, 
     compositor.addSeat(WL_SEAT_CAPABILITY_POINTER);
     compositor.removeFirstSeat();
     waitForAvailableInputDevices(test->display(), WPE_AVAILABLE_INPUT_DEVICE_MOUSE);
+}
+
+static void testDisplayWaylandClipboardReadLargeContents(WPEWaylandPlatformTest* test, gconstpointer)
+{
+    TestCompositor compositor;
+    if (!compositor.socketName()) {
+        g_test_skip("Could not create a Wayland socket");
+        return;
+    }
+    compositor.addClipboardOffer();
+    compositor.addSeat(WL_SEAT_CAPABILITY_POINTER);
+
+    GUniqueOutPtr<GError> error;
+    g_assert_true(wpe_display_wayland_connect(WPE_DISPLAY_WAYLAND(test->display()), compositor.socketName(), &error.outPtr()));
+    g_assert_no_error(error.get());
+
+    auto* clipboard = wpe_display_get_clipboard(test->display());
+    g_assert_true(WPE_IS_CLIPBOARD_WAYLAND(clipboard));
+    g_assert_nonnull(wpe_clipboard_get_formats(clipboard));
+
+    GRefPtr<GBytes> bytes = adoptGRef(wpe_clipboard_read_bytes(clipboard, "image/png"));
+    g_assert_nonnull(bytes.get());
+    auto data = span(bytes);
+    auto expectedData = asByteSpan(clipboardContents);
+    g_assert_cmpmem(data.data(), data.size(), expectedData.data(), expectedData.size());
 }
 
 static void testDisplayWaylandInputMethodContextV1Reset(WPEWaylandPlatformTest* test, gconstpointer)
@@ -354,6 +431,7 @@ void beforeAll()
     WPEWaylandPlatformTest::add("DisplayWayland", "available-input-devices", testDisplayWaylandAvailableInputDevices);
     WPEWaylandPlatformTest::add("DisplayWayland", "create-view", testDisplayWaylandCreateView);
     WPEWaylandPlatformTest::add("DisplayWayland", "seat-added-and-removed", testDisplayWaylandSeatAddedAndRemoved);
+    WPEWaylandPlatformTest::add("DisplayWayland", "clipboard-read-large-contents", testDisplayWaylandClipboardReadLargeContents);
     WPEWaylandPlatformTest::add("DisplayWayland", "input-method-context-v1-reset", testDisplayWaylandInputMethodContextV1Reset);
 }
 
