@@ -99,6 +99,10 @@ class FakeServerProcess(server_process.ServerProcess):
         self._pid = self._proc.pid
         self.broken_pipes = []
 
+    def _wait_for_data_and_update_buffers_using_win32_apis(self, deadline):
+        # MockFile's fileno() isn't a pipe that the win32 APIs can read.
+        pass
+
 
 class TestServerProcess(unittest.TestCase):
     stderr_print = 'print("stderr", file=sys.stderr)'

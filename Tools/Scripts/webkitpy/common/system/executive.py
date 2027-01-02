@@ -117,7 +117,7 @@ class Executive(AbstractExecutive):
         tee_stdout = sys.stdout
         try:
             if quiet:
-                dev_null = open(os.devnull, "w")  # FIXME: Does this need an encoding?
+                dev_null = open(os.devnull, 'w', encoding='utf-8')
                 tee_stdout = dev_null
             child_stdout = Tee(child_out_file, tee_stdout)
             exit_code = self._run_command_with_teed_output(args, child_stdout, **kwargs)

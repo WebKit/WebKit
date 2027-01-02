@@ -29,6 +29,7 @@ import importlib
 import math
 import os
 import signal
+import sys
 import threading
 import time
 from types import FrameType, ModuleType, TracebackType
@@ -46,8 +47,15 @@ Handler = Callable[[Union[int, None], Union[FrameType, None]], Any]
 
 
 class Timeout(object):
+    # Windows has no SIGALRM and no signal.alarm().
     SIGALRM: int | None = getattr(signal, 'SIGALRM', None)
     _process_to_timeout_map: collections.defaultdict[int, list[Timeout.Data]] = collections.defaultdict(list)
+
+    @staticmethod
+    def _alarm(seconds: int) -> None:
+        # Callers check SIGALRM, but mypy only understands a sys.platform check.
+        if sys.platform != 'win32':
+            signal.alarm(seconds)
 
     class Data(object):
         def __init__(self, alarm_time: float, handler: Handler) -> None:
@@ -78,7 +86,7 @@ class Timeout(object):
 
         def __enter__(self) -> None:
             if Timeout.SIGALRM:
-                signal.alarm(0)
+                Timeout._alarm(0)
             if self._patch:
                 self._patch.__enter__()
 
@@ -133,7 +141,7 @@ class Timeout(object):
         current = cls.current()
         if not current:
             if Timeout.SIGALRM:
-                signal.alarm(0)
+                Timeout._alarm(0)
             return
 
         def handler(signum: int, frame: FrameType | None) -> None:
@@ -149,7 +157,7 @@ class Timeout(object):
         cls.check(current_time=current_time)
         if Timeout.SIGALRM:
             signal.signal(Timeout.SIGALRM, handler)
-            signal.alarm(int(math.ceil(current.alarm_time - current_time)))
+            Timeout._alarm(int(math.ceil(current.alarm_time - current_time)))
 
     @classmethod
     def sleep(cls, seconds: float) -> None:

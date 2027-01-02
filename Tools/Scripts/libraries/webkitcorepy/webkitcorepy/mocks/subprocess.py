@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 from functools import cmp_to_key
 from typing import Any, Callable, ClassVar, Sequence, cast
 from unittest.mock import patch
@@ -38,6 +39,21 @@ class ProcessCompletion(object):
         self.stdout = string_utils.encode(stdout) if stdout else b''
         self.stderr = string_utils.encode(stderr) if stderr else b''
         self.elapsed = elapsed
+
+
+def _is_program_at_path(program: object, path: object) -> bool:
+    """Whether `program`, as a command names it, runs the executable at `path`.
+
+    A command can name an executable by its file name alone, and on Windows also without its .exe extension,
+    as `git` runs C:\\Program Files\\Git\\cmd\\git.exe.
+    """
+    if not isinstance(path, str) or not isinstance(program, str):
+        return False
+    name = os.path.basename(path)
+    if name == program:
+        return True
+    root, extension = os.path.splitext(name)
+    return sys.platform.startswith('win') and extension.lower() == '.exe' and root == program
 
 
 class Subprocess(ContextStack):
@@ -110,7 +126,7 @@ class Subprocess(ContextStack):
                     continue
                 elif hasattr(self.args[count], 'match') and self.args[count].match(args[count]):
                     continue
-                elif not count and isinstance(self.args[count], str) and os.path.basename(self.args[count]) == args[count]:
+                elif not count and _is_program_at_path(args[count], self.args[count]):
                     continue
                 elif isinstance(self.args[count], str):
                     try:
@@ -155,7 +171,7 @@ class Subprocess(ContextStack):
         candidates = []
         while current:
             for completion in current.completions:
-                if completion.args[0] == program or (isinstance(completion.args[0], str) and os.path.basename(completion.args[0]) == program):
+                if completion.args[0] == program or _is_program_at_path(program, completion.args[0]):
                     candidates.append(completion)
                 if current.ordered:
                     break

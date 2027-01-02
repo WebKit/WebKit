@@ -92,8 +92,13 @@ class FileLock(object):
         while True:
             try:
                 if sys.platform.startswith('win'):
-                    self._descriptor = os.open(self.path, os.O_TRUNC | os.O_CREAT)
-                    msvcrt.locking(self._descriptor, msvcrt.LK_NBLCK, 32)
+                    descriptor = os.open(self.path, os.O_CREAT | os.O_RDWR)
+                    try:
+                        msvcrt.locking(descriptor, msvcrt.LK_NBLCK, 32)
+                    except (IOError, OSError):
+                        os.close(descriptor)
+                        raise
+                    self._descriptor = descriptor
                 elif self.O_EXLOCK:
                     self._descriptor = os.open(self.path, os.O_CREAT | os.O_WRONLY | self.O_EXLOCK | os.O_NONBLOCK)
                 elif self.USE_FCNTL_FLOCK:
