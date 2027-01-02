@@ -2,9 +2,30 @@
  	 
  	 
  	 
+ 	 
+ 	 
+ 	 
+ 	 
+ 	 
+ 	 
+ 	 
+ 	 	 
+ 	 
+ 	 
+ 	 
 
 PASS Cell with max-width smaller than width is clamped
 PASS Cell with max-width larger than width is not affected
 PASS Cell with max-width equal to width is not affected
 PASS Cell without max-width is not affected
+PASS Cell with percentage max-width smaller than percentage width is clamped
+PASS Cell with percentage max-width larger than percentage width is not affected
+PASS Cell with percentage-only calc() max-width smaller than percentage-only calc() width is clamped
+PASS Cell with percentage max-width and content-box padding is clamped
+PASS Cell with percentage max-width and border-box padding is clamped
+PASS Clamped percentage width is compared with percentage widths in other rows
+PASS Spanning cell with percentage max-width smaller than percentage width is clamped
+PASS Cell with percentage max-height smaller than percentage height is clamped in a vertical-lr table
+PASS Spanning cell with percentage max-width of 0% does not widen an auto-width table
+PASS Cell max-width does not clamp a percentage width from <col>
 

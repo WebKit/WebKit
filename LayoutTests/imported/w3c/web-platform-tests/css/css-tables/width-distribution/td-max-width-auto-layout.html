@@ -6,6 +6,8 @@
 <style>
 table { border-collapse: collapse; }
 td { padding: 0; }
+.w10 { display: inline-block; width: 10px; }
+.w300 { display: inline-block; width: 300px; }
 </style>
 
 <table style="width:100px; height:20px" id="basic">
@@ -36,6 +38,93 @@ td { padding: 0; }
   </tr>
 </table>
 
+<table style="width:400px; height:20px" id="percent-max">
+  <tr>
+    <td>&nbsp;</td>
+    <td id="percent-max-cell" style="width:50%; max-width:12.5%; background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
+<table style="width:400px; height:20px" id="larger-percent-max">
+  <tr>
+    <td>&nbsp;</td>
+    <td id="larger-percent-max-cell" style="width:12.5%; max-width:50%; background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
+<table style="width:400px; height:20px" id="percent-max-calc">
+  <tr>
+    <td>&nbsp;</td>
+    <td id="percent-max-calc-cell" style="width:calc(50%); max-width:calc(12.5%); background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
+<table style="width:400px; height:20px" id="percent-max-padding-content-box">
+  <tr>
+    <td>&nbsp;</td>
+    <td id="percent-max-padding-content-box-cell" style="width:50%; max-width:12.5%; padding:0 10px; background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
+<table style="width:400px; height:20px" id="percent-max-padding">
+  <tr>
+    <td>&nbsp;</td>
+    <td id="percent-max-padding-cell" style="width:50%; max-width:12.5%; padding:0 10px; box-sizing:border-box; background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
+<table style="width:400px; height:20px" id="percent-max-multi-row">
+  <tr>
+    <td>&nbsp;</td>
+    <td id="percent-max-multi-row-cell" style="width:50%; max-width:12.5%; background:blue;">&nbsp;</td>
+  </tr>
+  <tr>
+    <td>&nbsp;</td>
+    <td style="width:25%;">&nbsp;</td>
+  </tr>
+</table>
+
+<table style="width:400px; height:20px" id="percent-max-colspan">
+  <tr>
+    <td>&nbsp;</td>
+    <td>&nbsp;</td>
+    <td>&nbsp;</td>
+  </tr>
+  <tr>
+    <td>&nbsp;</td>
+    <td id="percent-max-colspan-cell" colspan="2" style="width:50%; max-width:12.5%; background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
+<table style="height:400px; width:20px; writing-mode:vertical-lr" id="percent-max-vertical">
+  <tr>
+    <td>&nbsp;</td>
+    <td id="percent-max-vertical-cell" style="height:50%; max-height:12.5%; background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
+<div style="width:400px">
+  <table style="height:20px" id="zero-percent-max-colspan">
+    <tr>
+      <td><span class="w10"></span></td>
+      <td><span class="w10"></span></td>
+      <td><span class="w10"></span></td>
+    </tr>
+    <tr>
+      <td><span class="w10"></span></td>
+      <td colspan="2" style="width:50%; max-width:0%; background:blue;"><span class="w300"></span></td>
+    </tr>
+  </table>
+</div>
+
+<table style="width:400px; height:20px" id="col-percent-width">
+  <colgroup><col><col style="width:50%"></colgroup>
+  <tr>
+    <td>&nbsp;</td>
+    <td id="col-percent-width-cell" style="max-width:12.5%; background:blue;">&nbsp;</td>
+  </tr>
+</table>
+
 <script>
 test(() => {
   assert_equals(document.getElementById('basic-clamped').offsetWidth, 1,
@@ -56,5 +145,55 @@ test(() => {
   assert_equals(document.getElementById('no-max-cell').offsetWidth, 50,
     'Cell with width:50px and no max-width should remain 50px');
 }, 'Cell without max-width is not affected');
+
+test(() => {
+  assert_equals(document.getElementById('percent-max-cell').offsetWidth, 50,
+    'max-width:12.5% should clamp width:50% to 12.5% of the 400px table');
+}, 'Cell with percentage max-width smaller than percentage width is clamped');
+
+test(() => {
+  assert_equals(document.getElementById('larger-percent-max-cell').offsetWidth, 50,
+    'max-width:50% should not increase width:12.5%');
+}, 'Cell with percentage max-width larger than percentage width is not affected');
+
+test(() => {
+  assert_equals(document.getElementById('percent-max-calc-cell').offsetWidth, 50,
+    'max-width:calc(12.5%) should clamp width:calc(50%) to 12.5% of the 400px table');
+}, 'Cell with percentage-only calc() max-width smaller than percentage-only calc() width is clamped');
+
+test(() => {
+  assert_equals(document.getElementById('percent-max-padding-content-box-cell').offsetWidth, 50,
+    'max-width:12.5% should clamp width:50% to 12.5% of the 400px table with content-box padding');
+}, 'Cell with percentage max-width and content-box padding is clamped');
+
+test(() => {
+  assert_equals(document.getElementById('percent-max-padding-cell').offsetWidth, 50,
+    'max-width:12.5% should clamp width:50% to 12.5% of the 400px table with border-box padding');
+}, 'Cell with percentage max-width and border-box padding is clamped');
+
+test(() => {
+  assert_equals(document.getElementById('percent-max-multi-row-cell').offsetWidth, 100,
+    'Clamped width:50% is 12.5%, so width:25% in another row should size the column');
+}, 'Clamped percentage width is compared with percentage widths in other rows');
+
+test(() => {
+  assert_equals(document.getElementById('percent-max-colspan-cell').offsetWidth, 50,
+    'max-width:12.5% should clamp width:50% on a cell spanning two columns');
+}, 'Spanning cell with percentage max-width smaller than percentage width is clamped');
+
+test(() => {
+  assert_equals(document.getElementById('percent-max-vertical-cell').offsetHeight, 50,
+    'max-height:12.5% should clamp height:50% in a vertical-lr table');
+}, 'Cell with percentage max-height smaller than percentage height is clamped in a vertical-lr table');
+
+test(() => {
+  assert_equals(document.getElementById('zero-percent-max-colspan').offsetWidth, 310,
+    'max-width:0% caps width:50% to 0%, so the auto-width table should be as wide as its content');
+}, 'Spanning cell with percentage max-width of 0% does not widen an auto-width table');
+
+test(() => {
+  assert_equals(document.getElementById('col-percent-width-cell').offsetWidth, 200,
+    'The cell max-width should not clamp a width coming from <col>');
+}, 'Cell max-width does not clamp a percentage width from <col>');
 </script>
 </html>
