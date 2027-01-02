@@ -1,0 +1,90 @@
+Verifies that an edit that the page makes while handling a typed character has the same result with and without an inline prediction. Requires WebKitTestRunner.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+textInput listener, {"textBeforeCaret":"we should j","textAfterCaret":" now","alreadyTyping":false}
+PASS insertText gives "we should j!u| now"
+PASS insertLineBreak gives "we should j\nu| now"
+PASS delete gives "we should u| now"
+PASS forwardDelete gives "we should ju|now"
+PASS insertHTML gives "we should jxu| now"
+PASS selectAll gives "u|"
+PASS undo gives "we should ju| now"
+
+beforeinput listener, {"textBeforeCaret":"we should j","textAfterCaret":" now","alreadyTyping":false}
+PASS insertText gives "we should ju|! now"
+PASS insertLineBreak gives "we should j\n nowu|"
+PASS delete gives "we should  u|now"
+PASS forwardDelete gives "we should ju|now"
+PASS insertHTML gives "we should ju|x now"
+PASS selectAll gives "we should ju| now"
+PASS undo gives "we should ju| now"
+
+input listener, {"textBeforeCaret":"we should j","textAfterCaret":" now","alreadyTyping":false}
+PASS insertText gives "we should ju!| now"
+PASS insertLineBreak gives "we should ju\n| now"
+PASS delete gives "we should j| now"
+PASS forwardDelete gives "we should ju|now"
+PASS insertHTML gives "we should jux| now"
+PASS selectAll gives "[we should ju now]"
+PASS undo gives "we should j| now"
+
+textInput listener, {"textBeforeCaret":"we should j","textAfterCaret":"","alreadyTyping":false}
+PASS insertText gives "we should j!u|"
+PASS insertLineBreak gives "we should j\nu|"
+PASS delete gives "we should u|"
+PASS forwardDelete gives "we should ju|"
+PASS insertHTML gives "we should jxu|"
+PASS selectAll gives "u|"
+PASS undo gives "we should ju|"
+
+beforeinput listener, {"textBeforeCaret":"we should j","textAfterCaret":"","alreadyTyping":false}
+PASS insertText gives "we should ju|!"
+PASS insertLineBreak gives "we should ju|\n"
+PASS delete gives "we should u|"
+PASS forwardDelete gives "we should ju|"
+PASS insertHTML gives "we should ju|x"
+PASS selectAll gives "we should ju|"
+PASS undo gives "we should ju|"
+
+input listener, {"textBeforeCaret":"we should j","textAfterCaret":"","alreadyTyping":false}
+PASS insertText gives "we should ju!|"
+PASS insertLineBreak gives "we should ju\n|"
+PASS delete gives "we should j|"
+PASS forwardDelete gives "we should ju|"
+PASS insertHTML gives "we should jux|"
+PASS selectAll gives "[we should ju]"
+PASS undo gives "we should j|"
+
+textInput listener, {"textBeforeCaret":"we should j","textAfterCaret":"","alreadyTyping":true}
+PASS insertText gives "we should j!u|"
+PASS insertLineBreak gives "we should j\nu|"
+PASS delete gives "we should u|"
+PASS forwardDelete gives "we should ju|"
+PASS insertHTML gives "we should jxu|"
+PASS selectAll gives "u|"
+PASS undo gives "we should u|"
+
+beforeinput listener, {"textBeforeCaret":"we should j","textAfterCaret":"","alreadyTyping":true}
+PASS insertText gives "we should j!u|"
+PASS insertLineBreak gives "we should j\nu|"
+PASS delete gives "we should u|"
+PASS forwardDelete gives "we should ju|"
+PASS insertHTML gives "we should ju|x"
+PASS selectAll gives "we should ju|"
+PASS undo gives "we should ju|"
+
+input listener, {"textBeforeCaret":"we should j","textAfterCaret":"","alreadyTyping":true}
+PASS insertText gives "we should ju!|"
+PASS insertLineBreak gives "we should ju\n|"
+PASS delete gives "we should j|"
+PASS forwardDelete gives "we should ju|"
+PASS insertHTML gives "we should jux|"
+PASS selectAll gives "[we should ju]"
+PASS undo gives "we should [j]"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

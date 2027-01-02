@@ -322,8 +322,7 @@ void InsertTextCommand::doApply()
     // and so deleteInsignificantText could remove it.  Save the position before the node in case that happens.
     Position positionBeforeStartNode(positionInParentBeforeNode(*protect(startPosition.containerNode())));
 
-    if (!document().editor().isInsertingTextForWritingSuggestion())
-        deleteInsignificantText(startPosition, startPosition.downstream());
+    deleteInsignificantText(startPosition, startPosition.downstream());
 
     if (!startPosition.anchorNode()->isConnected())
         startPosition = positionBeforeStartNode;

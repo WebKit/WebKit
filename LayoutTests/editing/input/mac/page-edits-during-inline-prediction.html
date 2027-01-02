@@ -1,0 +1,67 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ allowsInlinePredictions=true ] -->
+<html>
+<head>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+<textarea id="editor"></textarea>
+<script src="resources/inline-prediction-helpers.js"></script>
+<script>
+jsTestIsAsync = true;
+
+async function typeWhilePageEdits({ textBeforeCaret, textAfterCaret, alreadyTyping }, eventName, command, argument, usePrediction)
+{
+    start(textBeforeCaret + textAfterCaret);
+    editor.setSelectionRange(textBeforeCaret.length, textBeforeCaret.length);
+    if (alreadyTyping) {
+        document.execCommand("delete");
+        type(textBeforeCaret.at(-1));
+    }
+
+    if (usePrediction) {
+        textInputController.setMarkedText("", 0, 0);
+        await UIHelper.setInlinePrediction("just", 1);
+    }
+
+    editor.addEventListener(eventName, () => document.execCommand(command, false, argument), { once: true });
+    if (!usePrediction) {
+        eventSender.keyDown("u");
+        return text();
+    }
+
+    await UIHelper.setInlinePrediction("just", 2);
+    const result = text();
+    await UIHelper.setInlinePrediction("ju", 2);
+    return result;
+}
+
+addEventListener("load", async () => {
+    description("Verifies that an edit that the page makes while handling a typed character has the same result with and without an inline prediction. Requires WebKitTestRunner.");
+
+    const edits = [["insertText", "!"], ["insertLineBreak"], ["delete"], ["forwardDelete"], ["insertHTML", "<b>x</b>"], ["selectAll"], ["undo"]];
+    const states = [
+        { textBeforeCaret: "we should j", textAfterCaret: " now", alreadyTyping: false },
+        { textBeforeCaret: "we should j", textAfterCaret: "", alreadyTyping: false },
+        { textBeforeCaret: "we should j", textAfterCaret: "", alreadyTyping: true },
+    ];
+    for (const state of states) {
+        for (const eventName of ["textInput", "beforeinput", "input"]) {
+            debug(`\n${eventName} listener, ${JSON.stringify(state)}`);
+            for (const [command, argument] of edits) {
+                const expected = JSON.stringify(await typeWhilePageEdits(state, eventName, command, argument, false));
+                const actual = JSON.stringify(await typeWhilePageEdits(state, eventName, command, argument, true));
+                if (actual === expected)
+                    testPassed(`${command} gives ${actual}`);
+                else
+                    testFailed(`${command} should give ${expected}. Was ${actual}.`);
+            }
+        }
+    }
+
+    editor.remove();
+    finishJSTest();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+Verifies that typing works when an inline prediction is interrupted by something other than the keyboard. Requires WebKitTestRunner.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+
+endedWhileRangeIsSelected
+PASS renderedText() is "we should just"
+PASS renderedText() is "we should j"
+PASS renderedText() is "we should j"
+PASS text() is "we should just fit|"
+PASS renderedText() is "we should just fit"
+
+focusLostDuringPrediction
+PASS renderedText() is "we should j"
+PASS text() is "we should just fit|"
+
+allTextReplacedAfterwards
+PASS text() is "they could just as well|"
+PASS renderedText() is "they could just as well"
+
+nextPredictionDoesNotInsertText
+PASS text() is "say hel|"
+PASS renderedText() is "say hello"
+PASS text() is "say hello |"
+
+textTypedOverRange
+PASS text() is "u| should j"
+PASS renderedText() is "u should j"
+PASS text() is "u| should j"
+
+inputCanceled
+PASS text() is "we should j|"
+PASS renderedText() is "we should j"
+PASS text() is "we should j |"
+
+pageEditsWhileHandlingInput
+PASS text() is "we should ju| now!"
+PASS renderedText() is "we should just now!"
+PASS text() is "we should just | now!"
+
+textInsertedDuringPrediction
+PASS text() is "we should ju|"
+PASS text() is "we should just|"
+PASS renderedText() is "we should just"
+PASS text() is "we should just |"
+
+predictionBeforeAnotherElement
+PASS richEditor.textContent is "we should ju now!"
+PASS renderedText(richEditor) is "we should just now!"
+
+predictionWrapsNextElement
+PASS richEditor.innerHTML is "we should ju<b> now</b>"
+PASS richEditor.textContent.replaceAll('\u00a0', ' ') is "we should just  now"
+
+predictionInsideLink
+PASS richEditor.innerHTML is "<a href=\"#\">we should ju now</a>"
+PASS renderedText(richEditor) is "we should just now"
+PASS innerText is complete during the input event
+
+hiddenPredictionIsNotAccepted
+PASS renderedText() is "we should jam"
+PASS text() is "we should jam |"
+
+textBeforeCaretChanged
+PASS text() is "we should j|"
+PASS renderedText() is "we should j"
+PASS text() is "we should ju|"
+PASS renderedText() is "we should just"
+PASS text() is "we should just |"
+
+allTextRemovedDuringPrediction
+PASS text() is "u|"
+PASS renderedText() is "u"
+PASS text() is "u |"
+
+textNodeRemovedDuringPrediction
+PASS renderedText() is ""
+
+caretStaysVisible
+PASS text() is "aaaa bbbb cccc dd ju|"
+PASS editor.scrollTop > 0 is true
+
+caretStaysVisibleInRichEditor
+PASS renderedText(richEditor) is "aaaa to whom it may"
+PASS richEditor.scrollTop > 0 is true
+
+scrollPositionIsKept
+PASS text() is "aaaa\nbbbb cccc dddd ju|"
+PASS editor.scrollTop is 15
+
+predictionWithTextTransform
+PASS renderedText(richEditor) is "\\x{C9}T\\x{C9}"
+PASS renderedText(richEditor) is "\\x{C9}T\\x{C9}"
+
+predictionWithSeveralWords
+PASS richEditor.textContent.replaceAll('\u00a0', ' ') is "to whom"
+PASS renderedText(richEditor) is "to whom it may"
+PASS richEditor.textContent.replaceAll('\u00a0', ' ') is "to whom "
+PASS renderedText(richEditor) is "to whom it may"
+PASS richEditor.textContent.replaceAll('\u00a0', ' ') is "to whom i"
+PASS renderedText(richEditor) is "to whom it may"
+PASS richEditor.textContent.replaceAll('\u00a0', ' ') is "to whom it may "
+
+textAddedAfterCaret
+PASS renderedText() is "we should just now"
+PASS text() is "we should just | now"
+
+textAfterCaretChanged
+PASS renderedText() is "we should just now"
+PASS renderedText() is "we should just now"
+PASS renderedText() is "we should just"
+PASS renderedText() is "we should just then"
+PASS text() is "we should just | then"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

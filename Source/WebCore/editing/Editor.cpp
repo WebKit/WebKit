@@ -113,6 +113,7 @@
 #include "RenderAncestorIterator.h"
 #include "RenderBlock.h"
 #include "RenderBlockFlow.h"
+#include "RenderElementInlines.h"
 #include "RenderImage.h"
 #include "RenderLayer.h"
 #include "RenderObjectStyle.h"
@@ -1257,6 +1258,8 @@ bool Editor::willApplyEditing(CompositeEditCommand& command, Vector<Ref<StaticRa
 
     m_hasHandledAnyEditing = true;
 
+    removeWritingSuggestionBeforeEditing();
+
     if (!command.shouldDispatchInputEvents())
         return true;
 
@@ -1266,6 +1269,9 @@ bool Editor::willApplyEditing(CompositeEditCommand& command, Vector<Ref<StaticRa
 
     if (command.isTopLevelCommand() && command.isTypingCommand() && document().view())
         m_prohibitScrollingDueToContentSizeChangesWhileTyping = protect(document().view())->prohibitScrollingWhenChangingContentSizeForScope();
+
+    // The page can make its own edits while it handles the event.
+    SetForScope typingThroughWritingSuggestionScope { m_isTypingThroughWritingSuggestion, false };
 
     auto isInputMethodComposing = command.isInputMethodComposing() ? IsInputMethodComposing::Yes : IsInputMethodComposing::No;
     return dispatchBeforeInputEvents(composition->startingRootEditableElement(), composition->endingRootEditableElement(), command.inputEventTypeName(), isInputMethodComposing,
@@ -1297,6 +1303,8 @@ void Editor::appliedEditing(CompositeEditCommand& command)
 
         changeSelectionAfterCommand(newSelection, options);
     }
+
+    m_isTypingThroughWritingSuggestion = false;
 
     auto isInputMethodComposing = command.isInputMethodComposing() ? IsInputMethodComposing::Yes : IsInputMethodComposing::No;
     if (command.shouldDispatchInputEvents()) {
@@ -2365,27 +2373,59 @@ Element* Editor::writingSuggestionsContainerElement() const
     return node->parentElement();
 }
 
-void Editor::removeWritingSuggestionIfNeeded()
+void Editor::endWritingSuggestionSession()
 {
-    Ref document = this->document();
-    document->updateStyleIfNeeded();
-
     m_customCompositionAnnotations = { };
     m_isHandlingAcceptedCandidate = false;
+    m_writingSuggestionSession = std::nullopt;
 
-    RefPtr selectedElement = writingSuggestionsContainerElement();
-    if (!selectedElement)
+    removeWritingSuggestion();
+}
+
+void Editor::removeWritingSuggestion()
+{
+    if (!std::exchange(m_writingSuggestionData, nullptr))
         return;
 
-    m_writingSuggestionData = nullptr;
-    selectedElement->invalidateStyleAndRenderersForSubtree();
+    // The selection may have moved since the suggestion was shown, so it can't be used to find the suggestion's container.
+    for (CheckedPtr<RenderElement> ancestor = m_writingSuggestionRenderer; ancestor; ancestor = ancestor->parent()) {
+        if (RefPtr element = ancestor->element()) {
+            element->invalidateStyleAndRenderersForSubtree();
+            return;
+        }
+    }
+}
+
+void Editor::removeWritingSuggestionBeforeEditing()
+{
+#if PLATFORM(MAC)
+    if (!m_writingSuggestionData || m_isTypingThroughWritingSuggestion)
+        return;
+
+    // A suggestion splits the renderer of the text around it, so positions after it aren't valid until it's removed.
+    removeWritingSuggestion();
+    protect(document())->updateLayoutIgnorePendingStylesheets();
+#endif
+}
+
+bool Editor::isCaretAtWritingSuggestion() const
+{
+    if (!m_writingSuggestionData)
+        return false;
+
+    auto& selection = document().selection().selection();
+    if (!selection.isCaret())
+        return false;
+
+    auto caret = makeBoundaryPoint(selection.start());
+    return caret && caret->container.ptr() == m_writingSuggestionData->text() && caret->offset == m_writingSuggestionData->offset();
 }
 
 void Editor::confirmComposition()
 {
 #if PLATFORM(MAC)
     if (m_isHandlingAcceptedCandidate) {
-        removeWritingSuggestionIfNeeded();
+        endWritingSuggestionSession();
         return;
     }
 #endif
@@ -2440,7 +2480,7 @@ void Editor::cancelComposition()
 {
 #if PLATFORM(MAC)
     if (m_isHandlingAcceptedCandidate) {
-        removeWritingSuggestionIfNeeded();
+        endWritingSuggestionSession();
         return;
     }
 #endif
@@ -2563,8 +2603,67 @@ void Editor::setWritingSuggestionRenderer(RenderBoxModelObject& renderer)
 #if PLATFORM(COCOA)
 void Editor::setWritingSuggestion(const String& fullTextWithPrediction, const CharacterRange& selection)
 {
+    auto typedText = fullTextWithPrediction.left(selection.location);
+    auto suggestedText = fullTextWithPrediction.substring(selection.location);
+
+    // AppKit handles key events itself while it offers a suggestion, so the text it added since last time
+    // has to be inserted here, even if the suggestion can't be shown.
+    String textToInsert;
+    if (auto previousSession = std::exchange(m_writingSuggestionSession, WritingSuggestionSession { typedText, suggestedText })) {
+        auto typedLength = previousSession->typedText.length();
+        auto fullLength = typedLength + previousSession->suggestedText.length();
+        // Don't accept a suggestion that the user can't see.
+        bool shouldSkipSuggestion = typedText.length() > fullLength && !m_writingSuggestionData;
+        textToInsert = typedText.substring(shouldSkipSuggestion ? fullLength : typedLength);
+    }
+
+    m_isHandlingAcceptedCandidate = true;
+
+    // Keep the suggestion in place, so that its renderers aren't rebuilt and the page doesn't scroll for each character.
+    // That isn't possible if there is text after it, since the suggestion affects the positions and the layout of that text.
+    bool isTypingThroughSuggestion = !textToInsert.isEmpty() && !suggestedText.isEmpty() && isCaretAtWritingSuggestion()
+        && m_writingSuggestionData->offset() == protect(m_writingSuggestionData->text())->length()
+        && isEndOfParagraph(document().selection().selection().visibleStart());
+
+    if (!textToInsert.isEmpty()) {
+        if (isTypingThroughSuggestion)
+            m_writingSuggestionData->didTypeThroughContent(textToInsert.length(), String { suggestedText });
+        else
+            removeWritingSuggestionBeforeEditing();
+
+        SetForScope typingThroughSuggestionScope { m_isTypingThroughWritingSuggestion, isTypingThroughSuggestion };
+        insertText(textToInsert, nullptr, TextEventInputKeyboard);
+    }
+
+    if (suggestedText.isEmpty()) {
+        endWritingSuggestionSession();
+        return;
+    }
+
     Ref document = this->document();
     document->updateStyleIfNeeded();
+
+    // The text may have changed since the platform came up with this suggestion.
+    auto textBeforeCaretMatches = [&] {
+        if (typedText.isEmpty())
+            return true;
+
+        auto caret = document->selection().selection().visibleStart();
+        auto range = makeSimpleRange(startOfParagraph(caret), caret);
+        return range && plainTextReplacingNoBreakSpace(*range).foldCase().endsWith(makeStringByReplacingAll(typedText, noBreakSpace, ' ').foldCase());
+    }();
+
+    if (isTypingThroughSuggestion && textBeforeCaretMatches && isCaretAtWritingSuggestion())
+        return;
+
+    std::optional<std::pair<String, String>> originalPrefixAndSuffix;
+    if (m_writingSuggestionData)
+        originalPrefixAndSuffix = { m_writingSuggestionData->originalPrefix(), m_writingSuggestionData->originalSuffix() };
+
+    removeWritingSuggestion();
+
+    if (!textBeforeCaretMatches)
+        return;
 
     RefPtr selectedElement = writingSuggestionsContainerElement();
     if (!selectedElement)
@@ -2580,44 +2679,25 @@ void Editor::setWritingSuggestion(const String& fullTextWithPrediction, const Ch
     if (!range->collapsed())
         return;
 
-    if (!is<Text>(range->startContainer()))
+    RefPtr text = dynamicDowncast<Text>(range->startContainer());
+    if (!text)
         return;
 
     range->start.offset = 0;
 
-    m_isHandlingAcceptedCandidate = true;
+    if (!originalPrefixAndSuffix)
+        originalPrefixAndSuffix = { WebCore::plainTextReplacingNoBreakSpace(*range), suggestedText };
 
-    auto newText = fullTextWithPrediction.substring(0, selection.location);
-    auto suggestionText = fullTextWithPrediction.substring(selection.location);
+    auto [originalPrefix, originalSuffix] = WTF::move(*originalPrefixAndSuffix);
+    m_writingSuggestionData = makeUnique<WritingSuggestionData>(*text, WTF::move(suggestedText), range->endOffset(), WTF::move(originalPrefix), WTF::move(originalSuffix), Editor::writingSuggestionsSupportsSuffix());
+    selectedElement->invalidateStyleAndRenderersForSubtree();
 
-    auto currentText = m_writingSuggestionData ? m_writingSuggestionData->currentText() : emptyString();
-
-    ASSERT(newText.isEmpty() || newText.startsWith(currentText));
-    auto textDelta = newText.isEmpty() ? emptyString() : newText.substring(currentText.length());
-
-    auto offset = range->endOffset();
-    auto offsetWithDelta = currentText.isEmpty() ? offset : offset + textDelta.length();
-
-    if (!suggestionText.isEmpty()) {
-        String originalPrefix;
-        String originalSuffix;
-        if (m_writingSuggestionData) {
-            originalPrefix = m_writingSuggestionData->originalPrefix();
-            originalSuffix = m_writingSuggestionData->originalSuffix();
-        } else {
-            originalPrefix = WebCore::plainTextReplacingNoBreakSpace(*range);
-            originalSuffix = suggestionText;
-        }
-
-        m_writingSuggestionData = makeUnique<WritingSuggestionData>(WTF::move(suggestionText), WTF::move(newText), WTF::move(offsetWithDelta), WTF::move(originalPrefix), WTF::move(originalSuffix), Editor::writingSuggestionsSupportsSuffix());
-    } else
-        m_writingSuggestionData = nullptr;
-
-    if (!currentText.isEmpty()) {
-        SetForScope isInsertingTextForWritingSuggestionScope { m_isInsertingTextForWritingSuggestion, true };
-        insertText(textDelta, nullptr, TextEventInputKeyboard);
-    } else
-        selectedElement->invalidateStyleAndRenderersForSubtree();
+    // The suggestion can move the caret, by wrapping the word it completes onto another line.
+    if (CheckedPtr client = this->client(); client && !textToInsert.isEmpty() && client->shouldRevealCurrentSelectionAfterInsertion()) {
+        document->selection().setCaretRectNeedsUpdate();
+        if (RefPtr page = document->page())
+            page->revealCurrentSelection();
+    }
 }
 #endif
 
@@ -2691,7 +2771,7 @@ void Editor::setComposition(const String& text, const Vector<CompositionUnderlin
     // will delete the old composition with an optimized replace operation.
     if (text.isEmpty()) {
         // The absence of text implies that there are currently no inline predicitions being offered.
-        m_isHandlingAcceptedCandidate = false;
+        endWritingSuggestionSession();
 
         TypingCommand::deleteSelection(document.copyRef(), TypingCommand::Option::PreventSpellChecking, TypingCommand::TextCompositionType::Pending);
         if (target)
@@ -4380,7 +4460,10 @@ void Editor::respondToChangedSelection(const VisibleSelection&, OptionSet<FrameS
     }();
 
     if (m_writingSuggestionData && !continueDisplayingSuggestion)
-        removeWritingSuggestionIfNeeded();
+        endWritingSuggestionSession();
+#else
+    if (!isCaretAtWritingSuggestion())
+        removeWritingSuggestion();
 #endif
 
     if (CheckedPtr client = this->client())

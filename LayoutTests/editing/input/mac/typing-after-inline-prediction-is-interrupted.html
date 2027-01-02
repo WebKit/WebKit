@@ -1,0 +1,340 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ allowsInlinePredictions=true ] -->
+<html>
+<head>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+textarea, #richEditor {
+    font: 14px/20px monospace;
+    width: 60ch;
+    height: 60px;
+    padding: 0;
+}
+
+#richEditor {
+    /* elementRenderTreeAsText() needs an element with a layer. */
+    position: relative;
+}
+</style>
+</head>
+<body>
+<textarea id="editor"></textarea>
+<div id="richEditor" contenteditable></div>
+<script src="resources/inline-prediction-helpers.js"></script>
+<script>
+jsTestIsAsync = true;
+
+const tests = [
+    async function endedWhileRangeIsSelected()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        shouldBeEqualToString("renderedText()", "we should just");
+        editor.setSelectionRange(0, 2);
+        shouldBeEqualToString("renderedText()", "we should j");
+        await endPrediction("j");
+        shouldBeEqualToString("renderedText()", "we should j");
+        moveCaretToEnd();
+        type("ust fit");
+        shouldBeEqualToString("text()", "we should just fit|");
+        shouldBeEqualToString("renderedText()", "we should just fit");
+    },
+
+    async function focusLostDuringPrediction()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        editor.blur();
+        shouldBeEqualToString("renderedText()", "we should j");
+        await UIHelper.ensurePresentationUpdate();
+        editor.focus();
+        type("ust fit");
+        shouldBeEqualToString("text()", "we should just fit|");
+    },
+
+    async function allTextReplacedAfterwards()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        editor.select();
+        await endPrediction("j");
+        document.execCommand("delete");
+        type("they could just as well");
+        shouldBeEqualToString("text()", "they could just as well|");
+        shouldBeEqualToString("renderedText()", "they could just as well");
+    },
+
+    async function nextPredictionDoesNotInsertText()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        editor.blur();
+        await UIHelper.ensurePresentationUpdate();
+        start("say hel");
+        await startPrediction("hello", 3);
+        shouldBeEqualToString("text()", "say hel|");
+        shouldBeEqualToString("renderedText()", "say hello");
+        await endPrediction("hello ");
+        shouldBeEqualToString("text()", "say hello |");
+    },
+
+    async function textTypedOverRange()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        editor.setSelectionRange(0, 2);
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("text()", "u| should j");
+        shouldBeEqualToString("renderedText()", "u should j");
+        await endPrediction("ju");
+        shouldBeEqualToString("text()", "u| should j");
+    },
+
+    async function inputCanceled()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        editor.addEventListener("beforeinput", event => event.preventDefault(), { once: true });
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("text()", "we should j|");
+        shouldBeEqualToString("renderedText()", "we should j");
+        await endPrediction("just ");
+        shouldBeEqualToString("text()", "we should j |");
+    },
+
+    async function pageEditsWhileHandlingInput()
+    {
+        start("we should j now");
+        editor.setSelectionRange(11, 11);
+        await startPrediction("just", 1);
+        editor.addEventListener("input", () => {
+            editor.setSelectionRange(16, 16);
+            type("!");
+            editor.setSelectionRange(12, 12);
+        }, { once: true });
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("text()", "we should ju| now!");
+        shouldBeEqualToString("renderedText()", "we should just now!");
+        await endPrediction("just ");
+        shouldBeEqualToString("text()", "we should just | now!");
+    },
+
+    async function textInsertedDuringPrediction()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        type("u");
+        shouldBeEqualToString("text()", "we should ju|");
+        type("st");
+        shouldBeEqualToString("text()", "we should just|");
+        shouldBeEqualToString("renderedText()", "we should just");
+        await endPrediction("j ");
+        shouldBeEqualToString("text()", "we should just |");
+    },
+
+    async function predictionBeforeAnotherElement()
+    {
+        richEditor.innerHTML = "we should j now<b>!</b>";
+        getSelection().setPosition(richEditor.firstChild, 11);
+        await startPrediction("just", 1);
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("richEditor.textContent", "we should ju now!");
+        shouldBeEqualToString("renderedText(richEditor)", "we should just now!");
+        await endPrediction("ju");
+        richEditor.textContent = "";
+    },
+
+    async function predictionWrapsNextElement()
+    {
+        // The space before "now" collapses, since the line only wraps there because of the prediction.
+        richEditor.style = "width: 16ch; line-break: auto";
+        richEditor.innerHTML = "we should j<b> now</b>";
+        getSelection().setPosition(richEditor.firstChild, 11);
+        await startPrediction("just", 1);
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("richEditor.innerHTML", "we should ju<b> now</b>");
+        await endPrediction("just ");
+        shouldBeEqualToString("richEditor.textContent.replaceAll('\\u00a0', ' ')", "we should just  now");
+        richEditor.style = "";
+        richEditor.textContent = "";
+    },
+
+    async function predictionInsideLink()
+    {
+        richEditor.innerHTML = "<a href='#'>we should j now</a>";
+        getSelection().setPosition(richEditor.querySelector("a").firstChild, 11);
+        await startPrediction("just", 1);
+        let innerTextDuringInput;
+        richEditor.addEventListener("input", () => innerTextDuringInput = richEditor.innerText, { once: true });
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("richEditor.innerHTML", '<a href="#">we should ju now</a>');
+        shouldBeEqualToString("renderedText(richEditor)", "we should just now");
+        if (innerTextDuringInput === "we should ju now")
+            testPassed("innerText is complete during the input event");
+        else
+            testFailed(`innerText during the input event was "${innerTextDuringInput}".`);
+        await endPrediction("ju");
+        richEditor.textContent = "";
+    },
+
+    async function hiddenPredictionIsNotAccepted()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        type("am");
+        shouldBeEqualToString("renderedText()", "we should jam");
+        await endPrediction("just ");
+        shouldBeEqualToString("text()", "we should jam |");
+    },
+
+    async function textBeforeCaretChanged()
+    {
+        start("we shuld j");
+        await startPrediction("just", 1);
+        editor.setRangeText("should", 3, 8, "preserve");
+        shouldBeEqualToString("text()", "we should j|");
+        shouldBeEqualToString("renderedText()", "we should j");
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("text()", "we should ju|");
+        shouldBeEqualToString("renderedText()", "we should just");
+        await endPrediction("just ");
+        shouldBeEqualToString("text()", "we should just |");
+    },
+
+    async function allTextRemovedDuringPrediction()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        editor.value = "";
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("text()", "u|");
+        shouldBeEqualToString("renderedText()", "u");
+        await endPrediction("just ");
+        shouldBeEqualToString("text()", "u |");
+    },
+
+    async function textNodeRemovedDuringPrediction()
+    {
+        start("we should j now");
+        editor.setSelectionRange(11, 11);
+        await startPrediction("just", 1);
+        internals.shadowRoot(editor).firstChild.firstChild.remove();
+        shouldBeEqualToString("renderedText()", "");
+        await endPrediction("j");
+    },
+
+    async function caretStaysVisible()
+    {
+        // "ju" fits on the first line, but "just" doesn't.
+        editor.style = "width: 21ch; height: 20px; scrollbar-width: none";
+        start("aaaa bbbb cccc dd j");
+        await startPrediction("just", 1);
+        await updatePrediction("just", 2);
+        shouldBeEqualToString("text()", "aaaa bbbb cccc dd ju|");
+        shouldBeTrue("editor.scrollTop > 0");
+        await endPrediction("just");
+        editor.style = "";
+    },
+
+    async function caretStaysVisibleInRichEditor()
+    {
+        // "i" fits on the first line, but "it" doesn't.
+        richEditor.style = "width: 14ch; height: 20px; overflow-y: scroll; scrollbar-width: none";
+        richEditor.focus();
+        type("aaaa to who");
+        await startPrediction("to whom it may", 6);
+        for (const typedText of ["to whom", "to whom ", "to whom i"])
+            await updatePrediction("to whom it may", typedText.length);
+        shouldBeEqualToString("renderedText(richEditor)", "aaaa to whom it may");
+        shouldBeTrue("richEditor.scrollTop > 0");
+        await endPrediction("to whom i");
+        richEditor.style = "";
+        richEditor.textContent = "";
+    },
+
+    async function scrollPositionIsKept()
+    {
+        // The end of the prediction wraps onto a third line, below the caret.
+        editor.style = "width: 21ch; height: 45px; scrollbar-width: none";
+        start("aaaa\nbbbb cccc dddd j");
+        await startPrediction("just fine now", 1);
+        editor.scrollTop = 15;
+        await updatePrediction("just fine now", 2);
+        shouldBeEqualToString("text()", "aaaa\nbbbb cccc dddd ju|");
+        shouldBe("editor.scrollTop", "15");
+        await endPrediction("ju");
+        editor.style = "";
+    },
+
+    async function predictionWithTextTransform()
+    {
+        richEditor.style.textTransform = "uppercase";
+        richEditor.focus();
+        type("\u00e9");
+        await startPrediction("\u00e9t\u00e9", 1);
+        shouldBeEqualToString("renderedText(richEditor)", "\\x{C9}T\\x{C9}");
+        await updatePrediction("\u00e9t\u00e9", 2);
+        shouldBeEqualToString("renderedText(richEditor)", "\\x{C9}T\\x{C9}");
+        await endPrediction("\u00e9t");
+        richEditor.textContent = "";
+        richEditor.style.textTransform = "";
+    },
+
+    async function predictionWithSeveralWords()
+    {
+        richEditor.focus();
+        type("to who");
+        await startPrediction("to whom it may", 6);
+        for (const typedText of ["to whom", "to whom ", "to whom i"]) {
+            await updatePrediction("to whom it may", typedText.length);
+            shouldBeEqualToString("richEditor.textContent.replaceAll('\\u00a0', ' ')", typedText);
+            shouldBeEqualToString("renderedText(richEditor)", "to whom it may");
+        }
+        await endPrediction("to whom it may ");
+        shouldBeEqualToString("richEditor.textContent.replaceAll('\\u00a0', ' ')", "to whom it may ");
+    },
+
+    async function textAddedAfterCaret()
+    {
+        start("we should j");
+        await startPrediction("just", 1);
+        internals.shadowRoot(editor).firstChild.firstChild.appendData(" now");
+        shouldBeEqualToString("renderedText()", "we should just now");
+        await endPrediction("just ");
+        shouldBeEqualToString("text()", "we should just | now");
+    },
+
+    async function textAfterCaretChanged()
+    {
+        start("we should j now");
+        editor.setSelectionRange(11, 11);
+        await startPrediction("just", 1);
+        shouldBeEqualToString("renderedText()", "we should just now");
+        editor.style.color = "green";
+        shouldBeEqualToString("renderedText()", "we should just now");
+
+        const textNode = internals.shadowRoot(editor).firstChild.firstChild;
+        textNode.deleteData(11, 4);
+        shouldBeEqualToString("renderedText()", "we should just");
+        textNode.appendData(" then");
+        shouldBeEqualToString("renderedText()", "we should just then");
+        await endPrediction("just ");
+        shouldBeEqualToString("text()", "we should just | then");
+    },
+];
+
+addEventListener("load", async () => {
+    description("Verifies that typing works when an inline prediction is interrupted by something other than the keyboard. Requires WebKitTestRunner.");
+
+    for (const test of tests) {
+        debug(`\n${test.name}`);
+        await test();
+    }
+
+    editor.remove();
+    richEditor.remove();
+    finishJSTest();
+});
+</script>
+</body>
+</html>
