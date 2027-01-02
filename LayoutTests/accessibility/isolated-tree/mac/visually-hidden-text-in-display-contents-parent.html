@@ -1,0 +1,30 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<h2 id="heading" style="display: contents"><span class="visually-hidden">Hidden heading</span></h2>
+<a id="link" href="#" style="display: contents"><span class="visually-hidden">Hidden link</span></a>
+
+<script>
+var output = "This test ensures we don't crash computing the frame of visually hidden text whose parent has display: contents.\n\n";
+
+if (window.accessibilityController) {
+    for (const id of ["heading", "link"]) {
+        var parent = accessibilityController.accessibleElementById(id);
+        var text = parent.childAtIndex(0);
+        output += expect("text.width > 0 && text.height > 0", "true");
+        output += expect("parent.width > 0 && parent.height > 0", "true");
+    }
+    output += "PASS: No crash.\n";
+    debug(output);
+}
+</script>
+</body>
+</html>

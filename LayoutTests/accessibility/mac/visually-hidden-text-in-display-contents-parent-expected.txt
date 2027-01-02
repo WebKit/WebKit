@@ -1,0 +1,12 @@
+This test ensures we don't crash computing the frame of visually hidden text whose parent has display: contents.
+
+PASS: text.width > 0 && text.height > 0 === true
+PASS: parent.width > 0 && parent.height > 0 === true
+PASS: text.width > 0 && text.height > 0 === true
+PASS: parent.width > 0 && parent.height > 0 === true
+PASS: No crash.
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Hidden headingHidden link

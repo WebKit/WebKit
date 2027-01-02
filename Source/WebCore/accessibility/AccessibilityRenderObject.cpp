@@ -657,8 +657,9 @@ static RefPtr<AccessibilityObject> parentOfVisuallyHiddenOnlyChildText(const Acc
     if (!isClippedToAtMostOnePixel(renderText))
         return nullptr;
 
+    // A parent without a renderer, like a display: contents element, gets its box from this text.
     RefPtr parent = object.parentObjectUnignored();
-    if (!parent)
+    if (!parent || !parent->renderer())
         return nullptr;
 
     const auto& siblings = parent->unignoredChildren();
