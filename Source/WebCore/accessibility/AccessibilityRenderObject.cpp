@@ -667,6 +667,20 @@ static RefPtr<AccessibilityObject> parentOfVisuallyHiddenOnlyChildText(const Acc
     return parent;
 }
 
+static void removeQuadsOutsideDocumentUnlessAllAre(const RenderObject& renderer, Vector<FloatQuad>& quads)
+{
+    if (quads.size() < 2)
+        return;
+
+    FloatRect documentRect = protect(renderer.view())->unscaledDocumentRect();
+    auto isOutsideDocument = [&](const FloatQuad& quad) {
+        return !quad.boundingBox().intersects(documentRect);
+    };
+    if (std::ranges::all_of(quads, isOutsideDocument))
+        return;
+    quads.removeAllMatching(isOutsideDocument);
+}
+
 LayoutRect AccessibilityRenderObject::boundingBoxRect() const
 {
     CheckedPtr renderer = this->renderer();
@@ -720,8 +734,10 @@ LayoutRect AccessibilityRenderObject::boundingBoxRect() const
     }
     else if (isWebArea() || isSVGRoot)
         renderer->absoluteQuads(quads);
-    else
+    else {
         renderer->absoluteFocusRingQuads(quads);
+        removeQuadsOutsideDocumentUnlessAllAre(*renderer, quads);
+    }
 
     LayoutRect result = boundingBoxForQuads(renderer.get(), quads);
 

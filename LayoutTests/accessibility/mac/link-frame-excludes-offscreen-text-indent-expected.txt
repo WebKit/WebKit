@@ -1,0 +1,9 @@
+This test ensures an element's frame does not include text moved outside the document with a negative text-indent.
+
+PASS: link.width === 100
+PASS: link.height === 20
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Classic
