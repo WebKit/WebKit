@@ -106,6 +106,7 @@
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "LocalFrameView.h"
+#include "LocalFrameViewLayoutContext.h"
 #include "Logging.h"
 #include "MutationObserverInterestGroup.h"
 #include "MutationRecord.h"
@@ -5184,8 +5185,23 @@ const Style::ComputedStyle& Element::resolvePseudoElementStyle(const Style::Pseu
     return *parentStyle->pseudoElementStyle(pseudoElementIdentifier);
 }
 
+#if ASSERT_ENABLED
+static bool isInLayoutPaintOrHitTesting(const Document& document)
+{
+    if (document.inHitTesting())
+        return true;
+    if (RefPtr page = document.page(); page && page->isPainting())
+        return true;
+    RefPtr view = document.view();
+    return view && (view->isPainting() || view->layoutContext().isInRenderTreeLayout());
+}
+#endif
+
 const Style::ComputedStyle* Element::computedStyle(const std::optional<Style::PseudoElementIdentifier>& pseudoElementIdentifier)
 {
+    // Rendering reads style from renderers. Resolving style here can update the render tree.
+    ASSERT(!isInLayoutPaintOrHitTesting(document()));
+
     if (!isConnected())
         return nullptr;
 
