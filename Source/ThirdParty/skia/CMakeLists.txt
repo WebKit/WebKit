@@ -867,6 +867,83 @@ else ()
     endif ()
 endif ()
 
+# Ganesh Vulkan backend. Skia calls Vulkan through the function pointers in
+# VulkanBackendContext, so only the headers are needed. Skia uses its bundled
+# headers because it needs Vulkan 1.4 definitions missing from the system ones.
+# The memory allocator wrapper uses the copy of vk_mem_alloc.h in
+# third_party/vma (see README.WebKit).
+if (USE_VULKAN)
+    target_sources(Skia PRIVATE
+        # Sources needed by the Vulkan backend but not by the GL one.
+        src/gpu/ganesh/GrManagedResource.cpp
+        src/gpu/ganesh/GrUniformDataManager.cpp
+        src/gpu/MutableTextureState.cpp
+
+        # Shared Vulkan support (src/gpu/vk).
+        src/gpu/vk/VulkanExtensions.cpp
+        src/gpu/vk/VulkanInterface.cpp
+        src/gpu/vk/VulkanMemory.cpp
+        src/gpu/vk/VulkanMutableTextureState.cpp
+        src/gpu/vk/VulkanPreferredFeatures.cpp
+        src/gpu/vk/VulkanUtilsPriv.cpp
+
+        # Ganesh Vulkan backend (src/gpu/ganesh/vk).
+        src/gpu/ganesh/vk/GrVkBackendSemaphore.cpp
+        src/gpu/ganesh/vk/GrVkBackendSurface.cpp
+        src/gpu/ganesh/vk/GrVkBuffer.cpp
+        src/gpu/ganesh/vk/GrVkCaps.cpp
+        src/gpu/ganesh/vk/GrVkCommandBuffer.cpp
+        src/gpu/ganesh/vk/GrVkCommandPool.cpp
+        src/gpu/ganesh/vk/GrVkContextThreadSafeProxy.cpp
+        src/gpu/ganesh/vk/GrVkDescriptorPool.cpp
+        src/gpu/ganesh/vk/GrVkDescriptorSet.cpp
+        src/gpu/ganesh/vk/GrVkDescriptorSetManager.cpp
+        src/gpu/ganesh/vk/GrVkDirectContext.cpp
+        src/gpu/ganesh/vk/GrVkFramebuffer.cpp
+        src/gpu/ganesh/vk/GrVkGpu.cpp
+        src/gpu/ganesh/vk/GrVkImage.cpp
+        src/gpu/ganesh/vk/GrVkImageView.cpp
+        src/gpu/ganesh/vk/GrVkMSAALoadManager.cpp
+        src/gpu/ganesh/vk/GrVkOpsRenderPass.cpp
+        src/gpu/ganesh/vk/GrVkPipeline.cpp
+        src/gpu/ganesh/vk/GrVkPipelineState.cpp
+        src/gpu/ganesh/vk/GrVkPipelineStateBuilder.cpp
+        src/gpu/ganesh/vk/GrVkPipelineStateCache.cpp
+        src/gpu/ganesh/vk/GrVkPipelineStateDataManager.cpp
+        src/gpu/ganesh/vk/GrVkRenderPass.cpp
+        src/gpu/ganesh/vk/GrVkRenderTarget.cpp
+        src/gpu/ganesh/vk/GrVkResourceProvider.cpp
+        src/gpu/ganesh/vk/GrVkSampler.cpp
+        src/gpu/ganesh/vk/GrVkSamplerYcbcrConversion.cpp
+        src/gpu/ganesh/vk/GrVkSemaphore.cpp
+        src/gpu/ganesh/vk/GrVkTexture.cpp
+        src/gpu/ganesh/vk/GrVkTextureRenderTarget.cpp
+        src/gpu/ganesh/vk/GrVkTypesPriv.cpp
+        src/gpu/ganesh/vk/GrVkUniformHandler.cpp
+        src/gpu/ganesh/vk/GrVkUtil.cpp
+        src/gpu/ganesh/vk/GrVkVaryingHandler.cpp
+
+        # Memory allocator (skia_vma_sources and the vulkanmemoryallocator source set).
+        src/gpu/vk/vulkanmemoryallocator/VulkanAMDMemoryAllocator.cpp
+        src/gpu/vk/vulkanmemoryallocator/VulkanMemoryAllocatorWrapper.cpp
+    )
+    target_compile_definitions(Skia PUBLIC SK_VULKAN)
+
+    # WebCore keeps using the system Vulkan headers.
+    target_compile_definitions(Skia PRIVATE SK_USE_INTERNAL_VULKAN_HEADERS)
+    target_include_directories(Skia PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/include/third_party/vulkan")
+
+    # The wrapper compiles the vk_mem_alloc.h implementation, which is third party code.
+    target_include_directories(Skia SYSTEM PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vma/include")
+    set_source_files_properties(src/gpu/vk/vulkanmemoryallocator/VulkanMemoryAllocatorWrapper.cpp PROPERTIES COMPILE_OPTIONS "-w")
+
+    # The Vulkan sources trigger these warnings with GCC.
+    WEBKIT_ADD_TARGET_CXX_FLAGS(Skia
+        -Wno-comment
+        -Wno-strict-aliasing
+    )
+endif ()
+
 if (USE_SKIA_ENCODERS)
     target_sources(Skia PRIVATE
         src/encode/SkEncoder.cpp

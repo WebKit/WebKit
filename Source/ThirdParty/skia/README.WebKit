@@ -12,8 +12,20 @@ from scratch, and restoring the needed files with Git. Example commands:
   git checkout -- \
       Source/ThirdParty/skia/README.WebKit \
       Source/ThirdParty/skia/CMakeLists.txt \
-      Source/ThirdParty/skia/WebKitSkiaConfig.h
+      Source/ThirdParty/skia/WebKitSkiaConfig.h \
+      Source/ThirdParty/skia/third_party/vma
   git add -A Source/ThirdParty/skia/
 
 Then check whether the updated sources require any changes to the CMake
 build system, and update the Skia commit identifier in this file.
+
+The Vulkan backend needs the Vulkan Memory Allocator, which Skia fetches
+into third_party/externals. Only its header and license are copied into
+third_party/vma, from the repository and revision listed for
+third_party/externals/vulkanmemoryallocator in the DEPS file:
+
+  - URL: https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator
+  - Commit: eb744ea7a2b17040121b4bbb4d6f9e8a77e3cae7
+
+When the revision in DEPS changes, copy include/vk_mem_alloc.h and
+LICENSE.txt from the new revision and update the commit identifier above.

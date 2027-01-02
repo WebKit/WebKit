@@ -39,6 +39,7 @@ template <typename Type>
     return resultString(result.error_or(VK_SUCCESS));
 }
 
+// Must be called in the main thread. Other threads use Device::sharedDeviceIfExists().
 void initializeIfNeeded();
 
 } // namespace Vulkan

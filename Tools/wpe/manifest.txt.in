@@ -77,6 +77,7 @@ directory Source/ThirdParty/skia/modules/skunicode/src
 directory Source/ThirdParty/skia/modules/svg/include
 directory Source/ThirdParty/skia/modules/svg/src
 directory Source/ThirdParty/skia/src
+directory Source/ThirdParty/skia/third_party/vma
 directory Source/ThirdParty/unifdef
 directory Source/ThirdParty/xdgmime
 directory Source/ThirdParty/libsysprof-capture
