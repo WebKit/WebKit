@@ -10387,8 +10387,9 @@ imported/w3c/web-platform-tests/css/css-borders/corner-shape/render-corner-shape
 # line-clamp on form controls.
 imported/w3c/web-platform-tests/css/css-overflow/line-clamp/line-clamp-form-select-001.tentative.html [ Pass ]
 
-# Legacy SVG engine: textPath resolves transform-box: fill-box before the referenced path, which follows the text, is laid out.
+# Legacy SVG engine: textPath resolves transform-box: fill-box and stroke-box before the referenced path, which follows the text, is laid out.
 webkit.org/b/332613 imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-fill-box-path-after-text.html [ ImageOnlyFailure ]
+webkit.org/b/332613 imported/w3c/web-platform-tests/svg/text/reftests/text-path-transformed-stroke-box-non-scaling-stroke.html [ ImageOnlyFailure ]
 
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/clear-clearance-calculation-001.xht [ ImageOnlyFailure ]
 webkit.org/b/332874 imported/w3c/web-platform-tests/css/CSS2/floats-clear/clear-clearance-calculation-002.xht [ ImageOnlyFailure ]

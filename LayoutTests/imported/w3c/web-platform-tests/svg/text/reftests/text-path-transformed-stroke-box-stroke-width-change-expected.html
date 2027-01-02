@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>textPath referencing a path with a CSS transform and transform-box: stroke-box, after the stroke width changes (reference)</title>
+<svg width="400" height="300">
+  <path id="p" d="M 50 150 H 350" transform="rotate(20 50 130)" fill="none" stroke="silver" stroke-width="40"/>
+  <text font-size="30"><textPath href="#p">XXXXXX</textPath></text>
+</svg>

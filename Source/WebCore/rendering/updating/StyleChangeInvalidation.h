@@ -119,6 +119,7 @@ private:
     void updateContentVisibilityDocumentState(const Style::ComputedStyle& oldStyle);
     void updateViewRegistrations(const Style::ComputedStyle* oldStyle);
     void invalidateSVGResourceDependentsAfterChange(const Style::ComputedStyle& oldStyle);
+    void invalidateReferencingTextPathsAfterChange();
     void invalidateAsScrollContainerAfterChange(const Style::ComputedStyle& oldStyle);
     void invalidateAsScrollbarPartAfterChange();
     void updateWidget(const Style::ComputedStyle& oldStyle);

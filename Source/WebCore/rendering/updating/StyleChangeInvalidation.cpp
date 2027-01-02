@@ -99,6 +99,7 @@
 #include "RenderSVGResourceFilterPrimitive.h"
 #include "RenderSVGShape.h"
 #include "RenderSVGText.h"
+#include "RenderSVGTextPath.h"
 #include "RenderScrollbar.h"
 #include "RenderScrollbarPart.h"
 #include "RenderTable.h"
@@ -400,6 +401,7 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle& 
     // The SVG resource clients read needsLayout() (CSSSVGResourceElementClient::resourceChanged()), so this comes after the
     // steps above, which can mark the enclosing scroll container, counters and anchor-positioned boxes for layout.
     invalidateSVGResourceDependentsAfterChange(oldStyle);
+    invalidateReferencingTextPathsAfterChange();
     updateReferencedResourcesAfterChange(oldStyle);
     notifyObserversAfterChange(oldStyle);
 }
@@ -1960,6 +1962,14 @@ void StyleChangeInvalidation::invalidateSVGResourceDependentsAfterChange(const S
 
     if (m_diff >= Style::DifferenceResult::Repaint && m_diff <= Style::DifferenceResult::RepaintLayer)
         m_renderer->repaintClientsOfEnclosingSVGResourceContainer();
+}
+
+void StyleChangeInvalidation::invalidateReferencingTextPathsAfterChange()
+{
+    // Text on a path follows the geometry, stroke and transform of the referenced shape.
+    if (m_diff < Style::DifferenceResult::Layout && !m_diff.contextSensitiveProperties.contains(Style::DifferenceContextSensitiveProperty::Transform))
+        return;
+    RenderSVGTextPath::markReferencingTextPathsForLayout(m_renderer);
 }
 
 void StyleChangeInvalidation::invalidateAsScrollContainerAfterChange(const Style::ComputedStyle& oldStyle)

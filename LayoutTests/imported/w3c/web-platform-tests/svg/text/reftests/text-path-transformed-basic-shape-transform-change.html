@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta charset="utf-8">
+<title>textPath referencing a rect, after its CSS transform changes</title>
+<link rel="author" title="Nikolas Zimmermann" href="mailto:nzimmermann@igalia.com">
+<link rel="help" href="https://w3c.github.io/svgwg/svg2-draft/text.html#TextPathElement">
+<link rel="help" href="https://www.w3.org/TR/css-transforms-1/#transform-property">
+<link rel="match" href="text-path-transformed-basic-shape-transform-change-ref.html">
+<meta name="assert" content="After the CSS transform of a referenced basic shape changes, the text follows the shape with the new transform.">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>#r { transform-box: fill-box; transform-origin: center; }</style>
+<svg width="400" height="300">
+  <rect id="r" x="50" y="150" width="300" height="50" fill="none"/>
+  <text font-size="30"><textPath href="#r">XXXXXX</textPath></text>
+</svg>
+<script>
+waitForAtLeastOneFrame().then(() => {
+  document.getElementById("r").style.transform = "rotate(20deg)";
+  takeScreenshot();
+});
+</script>
+</html>

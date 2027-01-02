@@ -69,6 +69,7 @@ void SVGPolyElement::svgAttributeChanged(const QualifiedName& attrName)
         if (auto* path = dynamicDowncast<LegacyRenderSVGPath>(renderer()))
             path->setNeedsShapeUpdate();
 
+        invalidatePathDependencies();
         updateSVGRendererForElementChange();
         invalidateResourceImageBuffersIfNeeded();
         return;
