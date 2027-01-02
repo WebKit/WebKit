@@ -114,7 +114,7 @@ private:
         CreateMain
     };
     explicit WorkQueue(MainTag);
-};
+} SWIFT_UNCHECKED_SENDABLE;
 
 /**
  * A ConcurrentWorkQueue unlike a WorkQueue doesn't guarantee the order in which the dispatched runnable will run

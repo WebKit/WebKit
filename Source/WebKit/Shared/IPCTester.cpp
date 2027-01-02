@@ -50,6 +50,12 @@
 #include <wtf/CryptographicallyRandomNumber.h>
 #include <wtf/threads/BinarySemaphore.h>
 
+#if ENABLE(SWIFT_IPC)
+#include "SharedPreferencesForWebProcess.h"
+#include "SwiftIPCBridge.h"
+#include "SwiftIPCTestTypes.h"
+#endif
+
 // The tester API.
 extern "C" {
 // Returns 0 if driver should continue.
@@ -252,6 +258,52 @@ void IPCTester::releaseConnectionTester(IPCConnectionTesterIdentifier identifier
     m_connectionTesters.remove(identifier);
     completionHandler();
 }
+
+#if ENABLE(SWIFT_IPC)
+void IPCTester::addSwiftIPCTester(IPC::Connection& connection, SwiftIPCTesterMap& testers, uint64_t identifier, bool allowTestOnlyIPC, bool onWorkQueue)
+{
+    // Zero would make the receiver match every destination.
+    MESSAGE_CHECK_BASE(SwiftIPCTesterMap::isValidKey(identifier) && !testers.contains(identifier), connection);
+    // A stand-in for the host's preferences, which IPCTester does not know; what reads them is the real EnabledBy check.
+    Ref handle = IPC::SwiftIPCConnectionHandle::create(Ref { connection }, [allowTestOnlyIPC] {
+        SharedPreferencesForWebProcess preferences;
+        preferences.allowTestOnlyIPC = allowTestOnlyIPC;
+        return std::optional { preferences };
+    });
+    testers.add(identifier, WTF::makeUniqueWithoutFastMallocCheck<SwiftIPCTesterRegistration>(SwiftIPCTesterRegistration::init(handle.ptr(), identifier, onWorkQueue)));
+}
+
+void IPCTester::createSwiftIPCTester(IPC::Connection& connection, uint64_t identifier, bool allowTestOnlyIPC)
+{
+    addSwiftIPCTester(connection, m_swiftIPCTesters, identifier, allowTestOnlyIPC, false);
+}
+
+void IPCTester::releaseSwiftIPCTester(IPC::Connection& connection, uint64_t identifier, CompletionHandler<void()>&& completionHandler)
+{
+    MESSAGE_CHECK_COMPLETION_BASE(SwiftIPCTesterMap::isValidKey(identifier), connection, completionHandler());
+    m_swiftIPCTesters.remove(identifier);
+    completionHandler();
+}
+
+void IPCTester::createSwiftIPCWorkQueueTester(IPC::Connection& connection, uint64_t identifier, bool allowTestOnlyIPC)
+{
+    addSwiftIPCTester(connection, m_swiftIPCWorkQueueTesters, identifier, allowTestOnlyIPC, true);
+}
+
+void IPCTester::releaseSwiftIPCWorkQueueTester(IPC::Connection& connection, uint64_t identifier, CompletionHandler<void()>&& completionHandler)
+{
+    MESSAGE_CHECK_COMPLETION_BASE(SwiftIPCTesterMap::isValidKey(identifier), connection, completionHandler());
+    m_swiftIPCWorkQueueTesters.remove(identifier);
+    completionHandler();
+}
+
+void IPCTester::shiftSwiftIPCTestPoint(SwiftIPCTestPoint&& point, CompletionHandler<void(SwiftIPCTestPoint&&)>&& completionHandler)
+{
+    // Wraps, as the Swift testers' ShiftPoint does, without signed overflow.
+    point.x = static_cast<int32_t>(static_cast<uint32_t>(point.x) + 1);
+    completionHandler(WTF::move(point));
+}
+#endif
 
 void IPCTester::asyncPing(uint32_t value, CompletionHandler<void(uint32_t)>&& completionHandler)
 {

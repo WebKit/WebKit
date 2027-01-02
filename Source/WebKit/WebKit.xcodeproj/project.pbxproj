@@ -142,6 +142,7 @@
 		118C962C6D09887ED187DA09 /* GPUProcessUnifiedSource4.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 14ECC638F4E41DE099524146 /* GPUProcessUnifiedSource4.cpp */; };
 		1521F3B75076447BA6B5E9F0 /* GPUProcessUnifiedSource14.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 118BCC232F42CDC30D0C552B /* GPUProcessUnifiedSource14.cpp */; };
 		1610A110753C71FDDF6231D8 /* SharedUnifiedSource3-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 02DC315826537919CA284FA8 /* SharedUnifiedSource3-nonARC.mm */; };
+		164674788CE6EF124D30D599 /* SwiftIPCTesterMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35E3AAD2726B5EF90F7116F9 /* SwiftIPCTesterMessages.swift */; };
 		1C0B4E0A2F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h in Headers */ = {isa = PBXBuildFile; fileRef = 1C0B4E092F9A1B2C00D0E5A1 /* CocoaObjectForKeyHelpers.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		1C3F6E45DC328A39C0F9DB20 /* GPUProcessUnifiedSource15.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C2A4E3DD51740016A9F7D5E1 /* GPUProcessUnifiedSource15.cpp */; };
 		1C78261863E1C4BB0D1E6D4B /* GPUProcessUnifiedSource2-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9256AAB72EFF690870F1EC5B /* GPUProcessUnifiedSource2-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -150,18 +151,23 @@
 		24FFAEB65FDBB384E30C046B /* SharedUnifiedSource16-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = B009E2E1E7C15877EAC43A35 /* SharedUnifiedSource16-nonARC.mm */; };
 		29654CBDAB2D66BC82E8C155 /* SharedUnifiedSource4-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 994B312B014F7E5182D5ED5D /* SharedUnifiedSource4-nonARC.mm */; };
 		2968C71E89621D5C2DD8727D /* SharedUnifiedSource13.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EC7677177E4A1D69BE9DB123 /* SharedUnifiedSource13.cpp */; };
+		29F7554C49F0F341CF534972 /* SwiftIPCWorkQueueTesterMessageDispatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 892F534463AAFCD5DFCD7897 /* SwiftIPCWorkQueueTesterMessageDispatch.swift */; };
 		313626E4D086DE3EA291B693 /* SharedUnifiedSource7.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 10BCA7F6A0A5A3826F5E8154 /* SharedUnifiedSource7.cpp */; };
 		318982544EBFD956FC35CD02 /* SharedUnifiedSource18.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 12C672714E2917CCF50FC90E /* SharedUnifiedSource18.cpp */; };
+		32C01EF9E96E29F64D77E0A5 /* IPCTypesNamespace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34265D5EC17374B790D26105 /* IPCTypesNamespace.swift */; };
 		35606221FF2E8FBF51F4BA5C /* SharedUnifiedSource14-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8EAC34EB618975FCE9B113CD /* SharedUnifiedSource14-nonARC.mm */; };
 		37BC0D8F2AA47F2AD69AD879 /* GPUProcessUnifiedSource11.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0CC2E549D23647C38F980200 /* GPUProcessUnifiedSource11.cpp */; };
 		37FD35B06D7AB9E58BC68BA9 /* SharedUnifiedSource1-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9F13B3AFDC01E30BE7CBFD89 /* SharedUnifiedSource1-nonARC.mm */; };
 		392AD90A712047EB7CA2755F /* SharedUnifiedSource5.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 987625D9D1BF912E61FDF022 /* SharedUnifiedSource5.cpp */; };
 		427447D16422BAC7530BD16D /* SharedUnifiedSource5-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D01EE7109EC7B543FEAC4818 /* SharedUnifiedSource5-nonARC.mm */; };
+		456445150265F04BBC2B1F1B /* IPCEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DB6DBD331117EBE462DCD0 /* IPCEncoder.swift */; };
 		458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AEB1EC523CFEE643C92B0F9A /* GPUProcessUnifiedSource21.cpp */; };
 		469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 134D25298E7F5D6A7566F198 /* GPUProcessUnifiedSource6.cpp */; };
 		4E73C74F333396C64CEE1569 /* MessageArgumentJSValues.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */; };
+		4F07FE437D40654FD0A02D4A /* SwiftIPCWorkQueueTesterMessageReceiver.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4A878F42317B1D7A2A2ECCD5 /* SwiftIPCWorkQueueTesterMessageReceiver.cpp */; };
 		530E45BB8CA04B6AA5561F8B /* SharedUnifiedSource15-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8B7B3DA0C8409F0F2E0C9B9E /* SharedUnifiedSource15-nonARC.mm */; };
 		53FD993F11854D7D5BEC7376 /* SharedUnifiedSource2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = DC39AB047F28ACB9B0DB142D /* SharedUnifiedSource2.cpp */; };
+		5BF196F3D7FAE11F792A02BC /* IPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B4075B7AE2B8F051DAEB3B7 /* IPCTransport.swift */; };
 		6367FD7A95960CF49DFBE7A5 /* SharedUnifiedSource2-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = FCDF4A6A4A5EE63B46AA71A6 /* SharedUnifiedSource2-nonARC.mm */; };
 		64B22F47B35F0C8E0077125B /* GPUProcessUnifiedSource8.cpp in Sources */ = {isa = PBXBuildFile; fileRef = A68E577F4164176F8C237E3B /* GPUProcessUnifiedSource8.cpp */; };
 		65B4461762F8B2C7DA3F99D8 /* SharedUnifiedSource6-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 36E992BFFD4F9710B9991E75 /* SharedUnifiedSource6-nonARC.mm */; };
@@ -184,23 +190,36 @@
 		84C7006CBFFC1FBE733FDC55 /* GPUProcessUnifiedSource2-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9F447C308BB9F2135C193C01 /* GPUProcessUnifiedSource2-nonARC.mm */; };
 		8F450A13093539E106E48D60 /* GPUProcessUnifiedSource9.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3D4F4392188CECE854C466F0 /* GPUProcessUnifiedSource9.cpp */; };
 		965E3B81D78A57BC7DA92B9E /* SharedUnifiedSource12.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 63918E1201D757E84FB20A01 /* SharedUnifiedSource12.cpp */; };
+		9702DCECBE5759F2CDB29CB0 /* IPCWorkQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21E0B5EAE6BC7FCFA7F7C83 /* IPCWorkQueue.swift */; };
+		9A9B6353822A9371A7A4510B /* SwiftIPCTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2ECE2BF1463265DADAE6CD81 /* SwiftIPCTransport.swift */; };
+		9B265D0A4C890DCB4B3A04E1 /* IPCIncomingMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04CF92867DB5ECA65A8A1CF /* IPCIncomingMessage.swift */; };
+		9DD6999017DBCB1EBAD17E5F /* IPCDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2175ADC24BB9807D1BE7B82A /* IPCDecoder.swift */; };
 		9E623C1C1F7EB8AF1A81EBB8 /* SharedUnifiedSource9.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B206D3A1C80FE6559382B9EE /* SharedUnifiedSource9.cpp */; };
 		A0E2242B084527F5F0686A9A /* SharedUnifiedSource1.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D6BC733D946DBBBBE5ED2552 /* SharedUnifiedSource1.cpp */; };
 		A227DA0F4ECE224241CA4B7D /* SharedUnifiedSource1-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D0E0B170AB52FA5D14C398CA /* SharedUnifiedSource1-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
+		A526AA3F54C8571DD001EBA5 /* SwiftIPCTester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95CA41969D135E64DD3E4CE3 /* SwiftIPCTester.swift */; };
 		A740E8E20C22FD8F9FFA6B2A /* GPUProcessUnifiedSource1-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = F3F0D4DA8C2394037A9B666F /* GPUProcessUnifiedSource1-nonARC.mm */; };
 		A846C045D4A9A8743B8D9BF3 /* SharedUnifiedSource13-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 28D341F4F9553318E3D5D646 /* SharedUnifiedSource13-nonARC.mm */; };
 		A8A4930ED8057C2440EBAD8D /* SharedUnifiedSource8-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = EE2517A0515AD8721584B25A /* SharedUnifiedSource8-nonARC.mm */; };
 		AD2A9ED4F330273F27C586A0 /* SharedUnifiedSource11.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 10F569A1DBD5EBD2DD61B9C4 /* SharedUnifiedSource11.cpp */; };
 		B11A8548264A5FB3494FF004 /* GPUProcessUnifiedSource2.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5A2B79A427F331245DC7FEBF /* GPUProcessUnifiedSource2.cpp */; };
+		B215CE62FD7F307128A54FDE /* IPCMessage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47981F58112229A4786F6EF5 /* IPCMessage.swift */; };
+		B8B0B9AF1DE27EEFADBAFC12 /* SwiftIPCTesterFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE4D944B9AF92391749F1566 /* SwiftIPCTesterFactory.swift */; };
 		BC4E602DB7E0844B6B93D1D3 /* SharedUnifiedSource10.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 8EADB6009AA9EBB21F980199 /* SharedUnifiedSource10.cpp */; };
 		BDE05182B6504BAD5C14A618 /* GPUProcessUnifiedSource7.cpp in Sources */ = {isa = PBXBuildFile; fileRef = CB930C8E612DC7B66B8B0DA9 /* GPUProcessUnifiedSource7.cpp */; };
+		C05E1778D44776584F9D25EE /* SwiftIPCTesterMessageDispatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C82546EDF210F81DF709CB1 /* SwiftIPCTesterMessageDispatch.swift */; };
+		C93BC7D34CEBAFDE8935F75B /* IPCConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 893AB63A26AE1A75900923E3 /* IPCConnection.swift */; };
 		CAFE0C0E2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0A2E8B1D0100A1B2C3 /* MediaPermissionPromptCustomization.h */; };
 		CAFE0C0F2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0B2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfiguration.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		CAFE0C102E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0D2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h */; };
 		232F077BE129155CBE7A8CEC /* WKPanoramaEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184C /* WKPanoramaEnvironment.swift */; };
 		232F077BE129155CBE7A8CED /* WKPanoramaEnvironmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184D /* WKPanoramaEnvironmentView.swift */; };
+		CB73E122CF5AE1B92052758B /* GeneratedIPCTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392C94F1B129B7968334C7F4 /* GeneratedIPCTypes.swift */; };
+		CB8B84F61E86AE5340393B74 /* IPCArgumentCoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3579B0790A183D8C30ECB32B /* IPCArgumentCoder.swift */; };
 		CC14EB93CDB8FA75420E9E45 /* SharedUnifiedSource10-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 454ADB8337F1ED1B72856ABB /* SharedUnifiedSource10-nonARC.mm */; };
+		CEE717223AA44C8509A2F62F /* SwiftIPCWorkQueueTesterMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93BAF8A082561E8CA0A044CE /* SwiftIPCWorkQueueTesterMessages.swift */; };
 		D0FCE7FC96527E742DE1B710 /* GPUProcessUnifiedSource4-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D9A5B6C1EFB8214A0D84DD4E /* GPUProcessUnifiedSource4-nonARC.mm */; };
+		D0FEDEAB792D34E38C72979D /* IPCNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00DC4595691ABFE8EB6F7A36 /* IPCNames.swift */; };
 		D5A647C3D3036CC35838B56D /* WKPanoramaEnvironmentView.h in Headers */ = {isa = PBXBuildFile; fileRef = A8BCB2BF8562DC5853B9D8E7 /* WKPanoramaEnvironmentView.h */; };
 		028D30882C63DEE1004F4FC6 /* _WKWebExtensionSidebar.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D30862C62FA8A004F4FC6 /* _WKWebExtensionSidebar.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		028D308E2C63E764004F4FC6 /* _WKWebExtensionSidebarInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = 028D308D2C63E3B3004F4FC6 /* _WKWebExtensionSidebarInternal.h */; };
@@ -249,11 +268,17 @@
 		073B199A2FEFB66B00BD5D69 /* WKAppKitGestureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 073B19992FEFB66B00BD5D69 /* WKAppKitGestureController.swift */; };
 		2AB0AD37D6D841CB80BC6A27 /* WKAppKitGestureController+Arbitration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AF5045C5214A10AD83C0AF /* WKAppKitGestureController+Arbitration.swift */; };
 		D7DF41E9653CB94E6ADDB5DF /* SharedUnifiedSource19.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 72FEE2244CB777F3F6A0BB37 /* SharedUnifiedSource19.cpp */; };
+		D905EC00E1195362E6820B98 /* IPCHandlerError.swift in Sources */ = {isa = PBXBuildFile; fileRef = 459CE95711C0375BE22EA8D9 /* IPCHandlerError.swift */; };
 		E056FA5E2B606402BC5102F2 /* SharedUnifiedSource14.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 753A3470EB15565B653B31E6 /* SharedUnifiedSource14.cpp */; };
 		E137A085EC8B3BCD5208AEFB /* SharedUnifiedSource6.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 65AD02C98E848C5A62AC455B /* SharedUnifiedSource6.cpp */; };
+		E21A7751E2E6197D2AD130C4 /* IPCHandlerScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B10393042B162160D9451F1 /* IPCHandlerScope.swift */; };
+		E53473E8F1D8A249E4CBF7A6 /* IPCReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = D13608424F447E9F9B6ECAA3 /* IPCReceiver.swift */; };
+		E5717E41EC997A48CAE172E7 /* IPCWire+WTFString.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E886B200560883242DF69CD /* IPCWire+WTFString.swift */; };
 		E6148BD51031B3CABA98748B /* SharedUnifiedSource15.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BBDD8A8BBDD28377C861FD60 /* SharedUnifiedSource15.cpp */; };
 		E80788FE022890A48F53D0B5 /* SharedUnifiedSource17.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4A80269ED4FECB28BA31AFE5 /* SharedUnifiedSource17.cpp */; };
 		E88691ECE7952D3965D90C39 /* GPUProcessUnifiedSource10.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 190CDD6545C8A536FAEBEC6A /* GPUProcessUnifiedSource10.cpp */; };
+		E944C5F9D93CC2D5A54D68F6 /* SwiftIPCWorkQueueTester.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B74EEFA4BB89C60B28671E /* SwiftIPCWorkQueueTester.swift */; };
+		F1810F9A840B85EC02DAC031 /* SwiftIPCFeatures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50AA2FBCB9C9CCC3E8CA1B6D /* SwiftIPCFeatures.swift */; };
 		F2265E4DCF4AC0B479C34817 /* GPUProcessUnifiedSource16.cpp in Sources */ = {isa = PBXBuildFile; fileRef = FCCBE67844AC4C0529B766FC /* GPUProcessUnifiedSource16.cpp */; };
 		F253673AC9D96049406CE308 /* GPUProcessUnifiedSource20.cpp in Sources */ = {isa = PBXBuildFile; fileRef = C6BD9D8C2CC98EC0FAF2A60F /* GPUProcessUnifiedSource20.cpp */; };
 		F2AC4BE1E43849E3B7220761 /* WKAppKitGestureController+Clicks.swift in Sources */ = {isa = PBXBuildFile; fileRef = A614530B059C483A8FF8B5FD /* WKAppKitGestureController+Clicks.swift */; };
@@ -1309,6 +1334,7 @@
 		4A3CC18B19B0640F00D14AEF /* UserMediaPermissionRequestManagerProxy.h in Headers */ = {isa = PBXBuildFile; fileRef = 4A410F3A19AF7B04002EBAB5 /* UserMediaPermissionRequestManagerProxy.h */; };
 		4A3CC18D19B0641900D14AEF /* UserMediaPermissionRequestProxy.h in Headers */ = {isa = PBXBuildFile; fileRef = 4A410F3C19AF7B04002EBAB5 /* UserMediaPermissionRequestProxy.h */; };
 		4A3CC18F19B07B8A00D14AEF /* WKUserMediaPermissionRequest.h in Headers */ = {isa = PBXBuildFile; fileRef = 4A410F3619AF7AC3002EBAB5 /* WKUserMediaPermissionRequest.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		4B808A1F53E7ADF57C0CDCE7 /* SwiftIPCBridge.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3B8A599884F06DA31BD341C6 /* SwiftIPCBridge.cpp */; };
 		4C8E2A213D5F60718293A4D7 /* WKPortalVolumetricGestureController.h in Headers */ = {isa = PBXBuildFile; fileRef = 4C8E2A1F3D5F60718293A4D5 /* WKPortalVolumetricGestureController.h */; };
 		4C8E2A223D5F60718293A4D8 /* WKPortalVolumetricGestureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C8E2A203D5F60718293A4D6 /* WKPortalVolumetricGestureController.swift */; };
 		4CAECB6627465AE400AB78D0 /* UnifiedSource114.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4CAECB5E27465AE300AB78D0 /* UnifiedSource114.cpp */; };
@@ -1599,6 +1625,7 @@
 		57B826452304F14000B72EB0 /* NearFieldSoftLink.mm in Sources */ = {isa = PBXBuildFile; fileRef = 57B826432304F14000B72EB0 /* NearFieldSoftLink.mm */; };
 		57B8264823050C5100B72EB0 /* FidoService.h in Headers */ = {isa = PBXBuildFile; fileRef = 57B8264623050C5100B72EB0 /* FidoService.h */; };
 		57B8264C230603C100B72EB0 /* MockNfcService.h in Headers */ = {isa = PBXBuildFile; fileRef = 57B8264A230603C100B72EB0 /* MockNfcService.h */; };
+		57B9572BF631812DF47BE236 /* SwiftIPCTesterMessageReceiver.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 812B3BDA47FB903CA100E4E0 /* SwiftIPCTesterMessageReceiver.cpp */; };
 		57BBEA6D22BC0BFE00273995 /* SOAuthorizationLoadPolicy.h in Headers */ = {isa = PBXBuildFile; fileRef = 57BBEA6C22BC0BFE00273995 /* SOAuthorizationLoadPolicy.h */; };
 		57C6244B234679A400383FE7 /* WebAuthenticationFlags.h in Headers */ = {isa = PBXBuildFile; fileRef = 57C6244A234679A400383FE7 /* WebAuthenticationFlags.h */; };
 		57DCED712142EE6C0016B847 /* WebAuthenticatorCoordinatorProxyMessages.h in Headers */ = {isa = PBXBuildFile; fileRef = 57DCED6D2142EAFA0016B847 /* WebAuthenticatorCoordinatorProxyMessages.h */; };
@@ -2131,6 +2158,7 @@
 		9BF622522C3E8559007F7021 /* SharedPreferencesForWebProcess.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9BF622512C3E8559007F7021 /* SharedPreferencesForWebProcess.cpp */; };
 		9BF622542C3E8559007F7021 /* SecurityFlags.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 9BF622532C3E8559007F7021 /* SecurityFlags.cpp */; };
 		9C9869C1ABBFCCDAD348DF4F /* WebExtensionAPIKeys.h in Headers */ = {isa = PBXBuildFile; fileRef = 760CF4A4920709706E98B98C /* WebExtensionAPIKeys.h */; };
+		9D3B8B1129B8877F7CF95283 /* SwiftMessageReceiver.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 6498632046BE1C8A135BF38C /* SwiftMessageReceiver.cpp */; };
 		9D43276112AD182C58A02717 /* PhoneNumberPossessionExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6471D5AFB44688BB39941A3 /* PhoneNumberPossessionExtras.swift */; };
 		9EC532A32447FBAD00215216 /* GeolocationIdentifier.h in Headers */ = {isa = PBXBuildFile; fileRef = 9EC532A22447FBAD00215216 /* GeolocationIdentifier.h */; };
 		9FB5F395169E6A80002C25BF /* WKContextPrivateMac.h in Headers */ = {isa = PBXBuildFile; fileRef = 9FB5F393169E6A80002C25BF /* WKContextPrivateMac.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -2572,6 +2600,7 @@
 		DDCED3AB29F82DB400512877 /* WebContentProcessExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C139DB929DB847E00D5117B /* WebContentProcessExtension.swift */; };
 		DDDFE827284699EC006F1EE5 /* SafariServicesSPI.h in Headers */ = {isa = PBXBuildFile; fileRef = DDDFE826284699E6006F1EE5 /* SafariServicesSPI.h */; };
 		DDE992F6278D071F00F60D26 /* libWebKitAdditions.a in Product Dependencies */ = {isa = PBXBuildFile; fileRef = DDE992F4278D06D900F60D26 /* libWebKitAdditions.a */; };
+		DE86B74E7D338599EB7F96BE /* SwiftIPCFeatures.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 5B444500BE987B1A046A1B79 /* SwiftIPCFeatures.cpp */; };
 		DF0C5F28252ECB8E00D921DB /* WKDownload.h in Headers */ = {isa = PBXBuildFile; fileRef = DF0C5F24252ECB8D00D921DB /* WKDownload.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		DF0C5F2A252ECB8E00D921DB /* WKDownloadDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = DF0C5F26252ECB8E00D921DB /* WKDownloadDelegate.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		DF0C5F2B252ED44000D921DB /* WKDownloadInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = DF0C5F25252ECB8E00D921DB /* WKDownloadInternal.h */; };
@@ -3477,6 +3506,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		00DC4595691ABFE8EB6F7A36 /* IPCNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCNames.swift; sourceTree = "<group>"; };
 		02DC315826537919CA284FA8 /* SharedUnifiedSource3-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource3-nonARC.mm"; sourceTree = "<group>"; };
 		04180EF0FA2CAC2C555E69F6 /* RemoteVideoFrameProxyProperties.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = RemoteVideoFrameProxyProperties.cpp; sourceTree = "<group>"; };
 		05937E3C2CB8068658BB75C8 /* SharedUnifiedSource7-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource7-nonARC.mm"; sourceTree = "<group>"; };
@@ -3485,34 +3515,61 @@
 		10F569A1DBD5EBD2DD61B9C4 /* SharedUnifiedSource11.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource11.cpp; sourceTree = "<group>"; };
 		118BCC232F42CDC30D0C552B /* GPUProcessUnifiedSource14.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource14.cpp; sourceTree = "<group>"; };
 		12C672714E2917CCF50FC90E /* SharedUnifiedSource18.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource18.cpp; sourceTree = "<group>"; };
+		1344A3983550FF1E9A04ED49 /* SwiftIPCBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SwiftIPCBridge.h; sourceTree = "<group>"; };
 		134D25298E7F5D6A7566F198 /* GPUProcessUnifiedSource6.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource6.cpp; sourceTree = "<group>"; };
 		14ECC638F4E41DE099524146 /* GPUProcessUnifiedSource4.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource4.cpp; sourceTree = "<group>"; };
 		190CDD6545C8A536FAEBEC6A /* GPUProcessUnifiedSource10.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource10.cpp; sourceTree = "<group>"; };
 		1DF9399E704E15A1BE3FA334 /* SharedUnifiedSource3.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource3.cpp; sourceTree = "<group>"; };
+		2175ADC24BB9807D1BE7B82A /* IPCDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCDecoder.swift; sourceTree = "<group>"; };
 		28D341F4F9553318E3D5D646 /* SharedUnifiedSource13-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource13-nonARC.mm"; sourceTree = "<group>"; };
+		2B10393042B162160D9451F1 /* IPCHandlerScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCHandlerScope.swift; sourceTree = "<group>"; };
+		2CD7F6FB5103061B8FD1027F /* SwiftIPCTestTypes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SwiftIPCTestTypes.h; sourceTree = "<group>"; };
+		2ECE2BF1463265DADAE6CD81 /* SwiftIPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCTransport.swift; sourceTree = "<group>"; };
+		32B74EEFA4BB89C60B28671E /* SwiftIPCWorkQueueTester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCWorkQueueTester.swift; sourceTree = "<group>"; };
 		34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessageArgumentJSValues.cpp; sourceTree = "<group>"; };
+		34265D5EC17374B790D26105 /* IPCTypesNamespace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCTypesNamespace.swift; sourceTree = "<group>"; };
+		3579B0790A183D8C30ECB32B /* IPCArgumentCoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCArgumentCoder.swift; sourceTree = "<group>"; };
+		35E3AAD2726B5EF90F7116F9 /* SwiftIPCTesterMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCTesterMessages.swift; sourceTree = "<group>"; };
 		36BCB8AD45B6B253DB6EA128 /* GPUProcessUnifiedSource23.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource23.cpp; sourceTree = "<group>"; };
 		36E992BFFD4F9710B9991E75 /* SharedUnifiedSource6-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource6-nonARC.mm"; sourceTree = "<group>"; };
+		392C94F1B129B7968334C7F4 /* GeneratedIPCTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneratedIPCTypes.swift; sourceTree = "<group>"; };
+		3B4075B7AE2B8F051DAEB3B7 /* IPCTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCTransport.swift; sourceTree = "<group>"; };
+		3B8A599884F06DA31BD341C6 /* SwiftIPCBridge.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SwiftIPCBridge.cpp; sourceTree = "<group>"; };
 		3C44A2A3467D6C5176526485 /* FindMatchRectsCollector.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FindMatchRectsCollector.cpp; sourceTree = "<group>"; };
 		3D4F4392188CECE854C466F0 /* GPUProcessUnifiedSource9.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource9.cpp; sourceTree = "<group>"; };
+		408683B5038852F60E9CE938 /* SwiftMessageReceiver.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = SwiftMessageReceiver.h; sourceTree = "<group>"; };
 		454ADB8337F1ED1B72856ABB /* SharedUnifiedSource10-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource10-nonARC.mm"; sourceTree = "<group>"; };
+		459CE95711C0375BE22EA8D9 /* IPCHandlerError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCHandlerError.swift; sourceTree = "<group>"; };
 		46AA53DEB212A1A205FE4972 /* WebsitePoliciesDataWebProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebsitePoliciesDataWebProcess.h; sourceTree = "<group>"; };
+		47981F58112229A4786F6EF5 /* IPCMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCMessage.swift; sourceTree = "<group>"; };
 		4A80269ED4FECB28BA31AFE5 /* SharedUnifiedSource17.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource17.cpp; sourceTree = "<group>"; };
+		4A878F42317B1D7A2A2ECCD5 /* SwiftIPCWorkQueueTesterMessageReceiver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SwiftIPCWorkQueueTesterMessageReceiver.cpp; sourceTree = "<group>"; };
+		4C82546EDF210F81DF709CB1 /* SwiftIPCTesterMessageDispatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCTesterMessageDispatch.swift; sourceTree = "<group>"; };
+		50AA2FBCB9C9CCC3E8CA1B6D /* SwiftIPCFeatures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCFeatures.swift; sourceTree = "<group>"; };
+		58D7911382452540AD6A1FE5 /* SwiftIPCTester.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = SwiftIPCTester.messages.in; sourceTree = "<group>"; };
 		5A2B79A427F331245DC7FEBF /* GPUProcessUnifiedSource2.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource2.cpp; sourceTree = "<group>"; };
 		5B807A60B678399963E3C02C /* GPUProcessUnifiedSource5.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource5.cpp; sourceTree = "<group>"; };
 		5B944410FAF1557A1FA58660 /* WebsitePoliciesDataWebProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WebsitePoliciesDataWebProcess.cpp; sourceTree = "<group>"; };
 		63918E1201D757E84FB20A01 /* SharedUnifiedSource12.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource12.cpp; sourceTree = "<group>"; };
+		6498632046BE1C8A135BF38C /* SwiftMessageReceiver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SwiftMessageReceiver.cpp; sourceTree = "<group>"; };
+		64A93D9BE58181EB90D373C8 /* SwiftIPCWorkQueueTester.messages.in */ = {isa = PBXFileReference; lastKnownFileType = text; path = SwiftIPCWorkQueueTester.messages.in; sourceTree = "<group>"; };
 		65AD02C98E848C5A62AC455B /* SharedUnifiedSource6.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource6.cpp; sourceTree = "<group>"; };
 		681E24FF7F01F15F88BDEF28 /* SharedUnifiedSource12-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource12-nonARC.mm"; sourceTree = "<group>"; };
+		6E886B200560883242DF69CD /* IPCWire+WTFString.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "IPCWire+WTFString.swift"; sourceTree = "<group>"; };
 		72FEE2244CB777F3F6A0BB37 /* SharedUnifiedSource19.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource19.cpp; sourceTree = "<group>"; };
 		753A3470EB15565B653B31E6 /* SharedUnifiedSource14.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource14.cpp; sourceTree = "<group>"; };
 		7E100F709FBFDE650C56509E /* GPUProcessUnifiedSource22.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource22.cpp; sourceTree = "<group>"; };
 		7E939466B6B1EE59F980C63F /* FindMatchRectsCollector.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FindMatchRectsCollector.h; sourceTree = "<group>"; };
+		80DB6DBD331117EBE462DCD0 /* IPCEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCEncoder.swift; sourceTree = "<group>"; };
+		892F534463AAFCD5DFCD7897 /* SwiftIPCWorkQueueTesterMessageDispatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCWorkQueueTesterMessageDispatch.swift; sourceTree = "<group>"; };
+		893AB63A26AE1A75900923E3 /* IPCConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCConnection.swift; sourceTree = "<group>"; };
 		8B7B3DA0C8409F0F2E0C9B9E /* SharedUnifiedSource15-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource15-nonARC.mm"; sourceTree = "<group>"; };
 		8EAC34EB618975FCE9B113CD /* SharedUnifiedSource14-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource14-nonARC.mm"; sourceTree = "<group>"; };
 		8EADB6009AA9EBB21F980199 /* SharedUnifiedSource10.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource10.cpp; sourceTree = "<group>"; };
 		910DECED082D4A4C19ACC8F2 /* WebHitTestResultDataWebProcess.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebHitTestResultDataWebProcess.h; sourceTree = "<group>"; };
 		9256AAB72EFF690870F1EC5B /* GPUProcessUnifiedSource2-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource2-ARC.mm"; sourceTree = "<group>"; };
+		93BAF8A082561E8CA0A044CE /* SwiftIPCWorkQueueTesterMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCWorkQueueTesterMessages.swift; sourceTree = "<group>"; };
+		95CA41969D135E64DD3E4CE3 /* SwiftIPCTester.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCTester.swift; sourceTree = "<group>"; };
 		987625D9D1BF912E61FDF022 /* SharedUnifiedSource5.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource5.cpp; sourceTree = "<group>"; };
 		994B312B014F7E5182D5ED5D /* SharedUnifiedSource4-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource4-nonARC.mm"; sourceTree = "<group>"; };
 		9F13B3AFDC01E30BE7CBFD89 /* SharedUnifiedSource1-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource1-nonARC.mm"; sourceTree = "<group>"; };
@@ -3528,7 +3585,9 @@
 		B673207105958B9AE4E97B7A /* GPUProcessUnifiedSource18.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource18.cpp; sourceTree = "<group>"; };
 		BBDD8A8BBDD28377C861FD60 /* SharedUnifiedSource15.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource15.cpp; sourceTree = "<group>"; };
 		BDFEB55811CA36A98B8C8ADF /* SharedUnifiedSource11-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource11-nonARC.mm"; sourceTree = "<group>"; };
+		C04CF92867DB5ECA65A8A1CF /* IPCIncomingMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCIncomingMessage.swift; sourceTree = "<group>"; };
 		C13E15A8129E54258A324D62 /* SharedUnifiedSource9-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource9-nonARC.mm"; sourceTree = "<group>"; };
+		C21E0B5EAE6BC7FCFA7F7C83 /* IPCWorkQueue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCWorkQueue.swift; sourceTree = "<group>"; };
 		C2A4E3DD51740016A9F7D5E1 /* GPUProcessUnifiedSource15.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource15.cpp; sourceTree = "<group>"; };
 		C6BD9D8C2CC98EC0FAF2A60F /* GPUProcessUnifiedSource20.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource20.cpp; sourceTree = "<group>"; };
 		C98EC39EE57FC4302032FC74 /* SharedUnifiedSource16.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource16.cpp; sourceTree = "<group>"; };
@@ -3536,6 +3595,7 @@
 		CE9EF1328ED754313FFBD34C /* GPUProcessUnifiedSource1.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource1.cpp; sourceTree = "<group>"; };
 		D01EE7109EC7B543FEAC4818 /* SharedUnifiedSource5-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource5-nonARC.mm"; sourceTree = "<group>"; };
 		D0E0B170AB52FA5D14C398CA /* SharedUnifiedSource1-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource1-ARC.mm"; sourceTree = "<group>"; };
+		D13608424F447E9F9B6ECAA3 /* IPCReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCReceiver.swift; sourceTree = "<group>"; };
 		D6BC733D946DBBBBE5ED2552 /* SharedUnifiedSource1.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource1.cpp; sourceTree = "<group>"; };
 		D7447CE14747B7BEDA321232 /* GPUProcessUnifiedSource12.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource12.cpp; sourceTree = "<group>"; };
 		D7FECB1B1877C086A5A1AA74 /* DigitalCredentialsPresentment.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = DigitalCredentialsPresentment.mm; sourceTree = "<group>"; };
@@ -3689,6 +3749,7 @@
 		39E25DD290FD4CA9BB61838F /* WKAppKitGestureController+ImageAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WKAppKitGestureController+ImageAnalysis.swift"; sourceTree = "<group>"; };
 		D9A5B6C1EFB8214A0D84DD4E /* GPUProcessUnifiedSource4-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource4-nonARC.mm"; sourceTree = "<group>"; };
 		DC39AB047F28ACB9B0DB142D /* SharedUnifiedSource2.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource2.cpp; sourceTree = "<group>"; };
+		DE4D944B9AF92391749F1566 /* SwiftIPCTesterFactory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftIPCTesterFactory.swift; sourceTree = "<group>"; };
 		DF6E28F0032226ACB9B51DB0 /* SharedUnifiedSource8.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource8.cpp; sourceTree = "<group>"; };
 		E00E3490594680E2885E1AC3 /* GPUProcessUnifiedSource1-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "GPUProcessUnifiedSource1-ARC.mm"; sourceTree = "<group>"; };
 		E53D044B57FD27F219FC3156 /* SharedUnifiedSource2-ARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource2-ARC.mm"; sourceTree = "<group>"; };
@@ -6811,6 +6872,7 @@
 		5ABF2BEC2862353F000DCE74 /* GPUProcessPreferencesUIProcess.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessPreferencesUIProcess.cpp; sourceTree = "<group>"; };
 		5ABF2BED2862353F000DCE74 /* GPUProcessPreferences.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GPUProcessPreferences.h; sourceTree = "<group>"; };
 		5B32F9B70B6A87C73A8BE7A3 /* GeneratedSerializersModelProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = GeneratedSerializersModelProcess.mm; sourceTree = "<group>"; };
+		5B444500BE987B1A046A1B79 /* SwiftIPCFeatures.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SwiftIPCFeatures.cpp; sourceTree = "<group>"; };
 		5B5616796BC943DD9C7CA7A6 /* WebKitAdditionsUIProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditionsUIProcess.mm; sourceTree = "<group>"; };
 		836A61DC4EB2F72A9FCAFA3B /* WebKitAdditionsModelProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditionsModelProcess.mm; sourceTree = "<group>"; };
 		A2FC9D6CC5E5B2327A0C9AD0 /* WebKitAdditionsNetworkProcess.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebKitAdditionsNetworkProcess.mm; sourceTree = "<group>"; };
@@ -7536,6 +7598,7 @@
 		7EB6760501701FB501FB7E06 /* GeneratedSerializersSharedWebGPU.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = GeneratedSerializersSharedWebGPU.mm; sourceTree = "<group>"; };
 		7EC4F0F918E4A945008056AF /* NetworkProcessCocoa.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = NetworkProcessCocoa.mm; sourceTree = "<group>"; };
 		80E88BE85126A89A7CED9442 /* WebPrivacyContentRuleListController.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebPrivacyContentRuleListController.h; sourceTree = "<group>"; };
+		812B3BDA47FB903CA100E4E0 /* SwiftIPCTesterMessageReceiver.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = SwiftIPCTesterMessageReceiver.cpp; sourceTree = "<group>"; };
 		816C18758ACB9F66D87FBE39 /* WKImmersiveEnvironmentInternal.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WKImmersiveEnvironmentInternal.h; sourceTree = "<group>"; };
 		831042891BD6B66F00A715E4 /* NetworkCacheSubresourcesEntry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = NetworkCacheSubresourcesEntry.h; sourceTree = "<group>"; };
 		8310428A1BD6B66F00A715E4 /* NetworkCacheSubresourcesEntry.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = NetworkCacheSubresourcesEntry.cpp; sourceTree = "<group>"; };
@@ -10877,6 +10940,17 @@
 				41DC04F827A816BB008CF968 /* SharedVideoFrame.h */,
 				86F4FE282A98C162007378EE /* SharedVideoFrame.serialization.in */,
 				932CA81B283C35EB00C20BEB /* StorageAreaIdentifier.h */,
+				3B8A599884F06DA31BD341C6 /* SwiftIPCBridge.cpp */,
+				1344A3983550FF1E9A04ED49 /* SwiftIPCBridge.h */,
+				58D7911382452540AD6A1FE5 /* SwiftIPCTester.messages.in */,
+				95CA41969D135E64DD3E4CE3 /* SwiftIPCTester.swift */,
+				DE4D944B9AF92391749F1566 /* SwiftIPCTesterFactory.swift */,
+				2CD7F6FB5103061B8FD1027F /* SwiftIPCTestTypes.h */,
+				2ECE2BF1463265DADAE6CD81 /* SwiftIPCTransport.swift */,
+				64A93D9BE58181EB90D373C8 /* SwiftIPCWorkQueueTester.messages.in */,
+				32B74EEFA4BB89C60B28671E /* SwiftIPCWorkQueueTester.swift */,
+				6498632046BE1C8A135BF38C /* SwiftMessageReceiver.cpp */,
+				408683B5038852F60E9CE938 /* SwiftMessageReceiver.h */,
 				5E7A1CF12EA1B0C000D1A001 /* TabCaptureWindowConsumerIdentifier.h */,
 				5E7A1CF02EA1B0C000D1A001 /* TabCaptureWindowIdentifier.h */,
 				7B50E9812771F6CF003DAAC5 /* TestParameter.h */,
@@ -11360,6 +11434,7 @@
 			children = (
 				BCC56F751159955E001CCAF9 /* cocoa */,
 				7B73122C25CA67AE003B2796 /* darwin */,
+				68ECA9FDB82BAFFB0E82FE90 /* Swift */,
 				1A3D610413A7F03A00F95D4E /* ArgumentCoders.cpp */,
 				1AEFD2F611D1807B008219D3 /* ArgumentCoders.h */,
 				4955A6E528076D4C00BB91C4 /* ArrayReferenceTuple.h */,
@@ -13962,6 +14037,7 @@
 				1A64230712DD09EB00CAAE2C /* DrawingAreaProxyMessages.h */,
 				1AA575FF1496B7C000A4EE06 /* EventDispatcherMessageReceiver.cpp */,
 				1AA576001496B7C000A4EE06 /* EventDispatcherMessages.h */,
+				392C94F1B129B7968334C7F4 /* GeneratedIPCTypes.swift */,
 				5CAB7DDF28B80FE1002282A6 /* GeneratedSerializers.h */,
 				19FF405F9398DDE853DEE44C /* GeneratedSerializers.swift */,
 				87233FB01A5FD3F415B003E6 /* GeneratedSerializersCommon.mm */,
@@ -14166,6 +14242,14 @@
 				93D6B780254CCABC0058DD3A /* SpeechRecognitionServerMessages.h */,
 				1A334DEB16DE8F88006A8E38 /* StorageAreaMapMessageReceiver.cpp */,
 				1A334DEC16DE8F88006A8E38 /* StorageAreaMapMessages.h */,
+				5B444500BE987B1A046A1B79 /* SwiftIPCFeatures.cpp */,
+				50AA2FBCB9C9CCC3E8CA1B6D /* SwiftIPCFeatures.swift */,
+				4C82546EDF210F81DF709CB1 /* SwiftIPCTesterMessageDispatch.swift */,
+				812B3BDA47FB903CA100E4E0 /* SwiftIPCTesterMessageReceiver.cpp */,
+				35E3AAD2726B5EF90F7116F9 /* SwiftIPCTesterMessages.swift */,
+				892F534463AAFCD5DFCD7897 /* SwiftIPCWorkQueueTesterMessageDispatch.swift */,
+				4A878F42317B1D7A2A2ECCD5 /* SwiftIPCWorkQueueTesterMessageReceiver.cpp */,
+				93BAF8A082561E8CA0A044CE /* SwiftIPCWorkQueueTesterMessages.swift */,
 				CD491B0B1E732E4D00009066 /* UserMediaCaptureManagerMessageReceiver.cpp */,
 				CD491B0C1E732E4D00009066 /* UserMediaCaptureManagerMessages.h */,
 				CD491B151E73525500009066 /* UserMediaCaptureManagerProxyMessageReceiver.cpp */,
@@ -14434,6 +14518,14 @@
 				41D129D91F3D101400D15E47 /* WebCacheStorageProvider.h */,
 			);
 			path = Cache;
+			sourceTree = "<group>";
+		};
+		4432B31409B864F189D626C6 /* Interop */ = {
+			isa = PBXGroup;
+			children = (
+				6E886B200560883242DF69CD /* IPCWire+WTFString.swift */,
+			);
+			path = Interop;
 			sourceTree = "<group>";
 		};
 		4450AEBE1DC3FAAC009943F2 /* cocoa */ = {
@@ -15448,6 +15540,27 @@
 			);
 			name = Daemon;
 			path = Cocoa/Daemon;
+			sourceTree = "<group>";
+		};
+		68ECA9FDB82BAFFB0E82FE90 /* Swift */ = {
+			isa = PBXGroup;
+			children = (
+				4432B31409B864F189D626C6 /* Interop */,
+				3579B0790A183D8C30ECB32B /* IPCArgumentCoder.swift */,
+				893AB63A26AE1A75900923E3 /* IPCConnection.swift */,
+				2175ADC24BB9807D1BE7B82A /* IPCDecoder.swift */,
+				80DB6DBD331117EBE462DCD0 /* IPCEncoder.swift */,
+				459CE95711C0375BE22EA8D9 /* IPCHandlerError.swift */,
+				2B10393042B162160D9451F1 /* IPCHandlerScope.swift */,
+				C04CF92867DB5ECA65A8A1CF /* IPCIncomingMessage.swift */,
+				47981F58112229A4786F6EF5 /* IPCMessage.swift */,
+				00DC4595691ABFE8EB6F7A36 /* IPCNames.swift */,
+				D13608424F447E9F9B6ECAA3 /* IPCReceiver.swift */,
+				3B4075B7AE2B8F051DAEB3B7 /* IPCTransport.swift */,
+				34265D5EC17374B790D26105 /* IPCTypesNamespace.swift */,
+				C21E0B5EAE6BC7FCFA7F7C83 /* IPCWorkQueue.swift */,
+			);
+			path = Swift;
 			sourceTree = "<group>";
 		};
 		6BE969BF1E54D452008B7483 /* ResourceLoadStatistics */ = {
@@ -22655,6 +22768,7 @@
 				0ADBE5DEF5F74906894AA722 /* FloatSizeCG.swift in Sources */,
 				079A4DA72D72CEDC00CA387F /* Foundation+Extras.swift in Sources */,
 				CDA93DB122F8BCF400490A69 /* FullscreenTouchSecheuristicParameters.cpp in Sources */,
+				CB73E122CF5AE1B92052758B /* GeneratedIPCTypes.swift in Sources */,
 				D89CD6068EF808220467B402 /* GeneratedSerializers.swift in Sources */,
 				BE65E75CCC420DBA7132DD24 /* GeneratedSerializersCommon.mm in Sources */,
 				A56341427AAAFB5315B5ACCC /* GeneratedSerializersGPUProcess.mm in Sources */,
@@ -22708,8 +22822,22 @@
 				48E4FD912C91486DA934D031 /* InspectorPassthroughChannel.cpp in Sources */,
 				4FE57E1A10284A05A301B7AB /* IntPointCG.swift in Sources */,
 				074D6A652F385435006089F6 /* IntRectCG.swift in Sources */,
+				CB8B84F61E86AE5340393B74 /* IPCArgumentCoder.swift in Sources */,
+				C93BC7D34CEBAFDE8935F75B /* IPCConnection.swift in Sources */,
+				9DD6999017DBCB1EBAD17E5F /* IPCDecoder.swift in Sources */,
+				456445150265F04BBC2B1F1B /* IPCEncoder.swift in Sources */,
+				D905EC00E1195362E6820B98 /* IPCHandlerError.swift in Sources */,
+				E21A7751E2E6197D2AD130C4 /* IPCHandlerScope.swift in Sources */,
+				9B265D0A4C890DCB4B3A04E1 /* IPCIncomingMessage.swift in Sources */,
+				B215CE62FD7F307128A54FDE /* IPCMessage.swift in Sources */,
+				D0FEDEAB792D34E38C72979D /* IPCNames.swift in Sources */,
+				E53473E8F1D8A249E4CBF7A6 /* IPCReceiver.swift in Sources */,
 				5CF250AF2EE06491006A7172 /* IPCTesterReceiver.swift in Sources */,
 				5C448C662EE06E11008931C7 /* IPCTesterReceiverMessageReceiver.swift in Sources */,
+				5BF196F3D7FAE11F792A02BC /* IPCTransport.swift in Sources */,
+				32C01EF9E96E29F64D77E0A5 /* IPCTypesNamespace.swift in Sources */,
+				E5717E41EC997A48CAE172E7 /* IPCWire+WTFString.swift in Sources */,
+				9702DCECBE5759F2CDB29CB0 /* IPCWorkQueue.swift in Sources */,
 				077F49BC3036E23900861A64 /* JavaScriptEvaluationArrayDecoder.swift in Sources */,
 				07EB34D93037F60700B217DD /* JavaScriptEvaluationCodableValue.swift in Sources */,
 				07EB34D73037F52600B217DD /* JavaScriptEvaluationDecodingGraph.swift in Sources */,
@@ -22806,6 +22934,20 @@
 				575B1BB923CE9C0B0020639A /* SimulatedInputDispatcher.cpp in Sources */,
 				0773A93B3023B0FB002C57FE /* SpatialShim.swift in Sources */,
 				2DD137ABE8853C5C798C1C20 /* SwiftCoding.swift in Sources */,
+				4B808A1F53E7ADF57C0CDCE7 /* SwiftIPCBridge.cpp in Sources */,
+				DE86B74E7D338599EB7F96BE /* SwiftIPCFeatures.cpp in Sources */,
+				F1810F9A840B85EC02DAC031 /* SwiftIPCFeatures.swift in Sources */,
+				A526AA3F54C8571DD001EBA5 /* SwiftIPCTester.swift in Sources */,
+				B8B0B9AF1DE27EEFADBAFC12 /* SwiftIPCTesterFactory.swift in Sources */,
+				C05E1778D44776584F9D25EE /* SwiftIPCTesterMessageDispatch.swift in Sources */,
+				57B9572BF631812DF47BE236 /* SwiftIPCTesterMessageReceiver.cpp in Sources */,
+				164674788CE6EF124D30D599 /* SwiftIPCTesterMessages.swift in Sources */,
+				9A9B6353822A9371A7A4510B /* SwiftIPCTransport.swift in Sources */,
+				E944C5F9D93CC2D5A54D68F6 /* SwiftIPCWorkQueueTester.swift in Sources */,
+				29F7554C49F0F341CF534972 /* SwiftIPCWorkQueueTesterMessageDispatch.swift in Sources */,
+				4F07FE437D40654FD0A02D4A /* SwiftIPCWorkQueueTesterMessageReceiver.cpp in Sources */,
+				CEE717223AA44C8509A2F62F /* SwiftIPCWorkQueueTesterMessages.swift in Sources */,
+				9D3B8B1129B8877F7CF95283 /* SwiftMessageReceiver.cpp in Sources */,
 				5CAAA85029BFBE99003340AE /* TCCSoftLink.mm in Sources */,
 				E36A00E329CF7AC000AC4E8A /* TextTrackRepresentationCocoa.mm in Sources */,
 				EEEEBCBD2EE35A8B000FF6AF /* UIWindowScene+Extras.swift in Sources */,

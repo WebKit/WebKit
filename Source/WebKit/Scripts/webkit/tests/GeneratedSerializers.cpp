@@ -52,6 +52,12 @@
 #endif
 #include "SwiftTypes.h"
 #include "TemplateTest.h"
+#include "TestBase.h"
+#if ENABLE(TEST_IPC_TYPE_CONDITION)
+#include "TestConditional.h"
+#endif
+#include "TestDerived.h"
+#include "TestPoint.h"
 #include <Namespace/ConstMemberClass.h>
 #include <Namespace/CreateUsingUniqueRefClass.h>
 #include <Namespace/EmptyConstructorStruct.h>
@@ -2073,6 +2079,213 @@ std::optional<Namespace::SwiftDerived> ArgumentCoder<Namespace::SwiftDerived>::d
 
 #endif
 
+void ArgumentCoder<WTF::ObjectIdentifier<WebCore::TestIdentifierType>>::encode(Encoder& encoder, const WTF::ObjectIdentifier<WebCore::TestIdentifierType>& instance)
+{
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.toUInt64())>, uint64_t>);
+
+    encoder << instance.toUInt64();
+}
+
+std::optional<WTF::ObjectIdentifier<WebCore::TestIdentifierType>> ArgumentCoder<WTF::ObjectIdentifier<WebCore::TestIdentifierType>>::decode(Decoder& decoder)
+{
+    auto toUInt64 = decoder.decode<uint64_t>();
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+
+    if (!(WTF::ObjectIdentifierGenericBase::isValidIdentifier(*toUInt64))) {
+#if ENABLE(IPC_TESTING_API)
+        decoder.setErrorString("Validation failed: WTF::ObjectIdentifierGenericBase::isValidIdentifier(*toUInt64)"_s);
+#endif
+        return std::nullopt;
+    }
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+    return {
+        WTF::ObjectIdentifier<WebCore::TestIdentifierType> {
+            WTF::move(*toUInt64)
+        }
+    };
+}
+
+void ArgumentCoder<WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>>::encode(Encoder& encoder, const WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>& instance)
+{
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.toUInt64())>, uint64_t>);
+
+    encoder << instance.toUInt64();
+}
+
+std::optional<WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>> ArgumentCoder<WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>>::decode(Decoder& decoder)
+{
+    auto toUInt64 = decoder.decode<uint64_t>();
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+
+    if (!(WTF::ObjectIdentifierGenericBase::isValidIdentifier(*toUInt64))) {
+#if ENABLE(IPC_TESTING_API)
+        decoder.setErrorString("Validation failed: WTF::ObjectIdentifierGenericBase::isValidIdentifier(*toUInt64)"_s);
+#endif
+        return std::nullopt;
+    }
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+    return {
+        WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType> {
+            WTF::move(*toUInt64)
+        }
+    };
+}
+
+void ArgumentCoder<WebKit::TestPoint>::encode(Encoder& encoder, const WebKit::TestPoint& instance)
+{
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.x)>, int32_t>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.y)>, int32_t>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.label)>, std::optional<String>>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.kind)>, WebKit::TestKind>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.owner)>, std::optional<WebCore::TestIdentifier>>);
+    struct ShouldBeSameSizeAsTestPoint : public VirtualTableAndRefCountOverhead<std::is_polymorphic_v<WebKit::TestPoint>, false> {
+        int32_t x;
+        int32_t y;
+        std::optional<String> label;
+        WebKit::TestKind kind;
+        std::optional<WebCore::TestIdentifier> owner;
+    };
+    static_assert(sizeof(ShouldBeSameSizeAsTestPoint) == sizeof(WebKit::TestPoint));
+    static_assert(IsIncreasing < 0
+        , offsetof(WebKit::TestPoint, x)
+        , offsetof(WebKit::TestPoint, y)
+        , offsetof(WebKit::TestPoint, label)
+        , offsetof(WebKit::TestPoint, kind)
+        , offsetof(WebKit::TestPoint, owner)
+    >);
+
+    encoder << instance.x;
+    encoder << instance.y;
+    encoder << instance.label;
+    encoder << instance.kind;
+    encoder << instance.owner;
+}
+
+std::optional<WebKit::TestPoint> ArgumentCoder<WebKit::TestPoint>::decode(Decoder& decoder)
+{
+    auto x = decoder.decode<int32_t>();
+    auto y = decoder.decode<int32_t>();
+    auto label = decoder.decode<std::optional<String>>();
+    auto kind = decoder.decode<WebKit::TestKind>();
+    auto owner = decoder.decode<std::optional<WebCore::TestIdentifier>>();
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+    return {
+        WebKit::TestPoint {
+            WTF::move(*x),
+            WTF::move(*y),
+            WTF::move(*label),
+            WTF::move(*kind),
+            WTF::move(*owner)
+        }
+    };
+}
+
+void ArgumentCoder<WebKit::TestBase>::encode(Encoder& encoder, const WebKit::TestBase& instance)
+{
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.baseValue)>, uint32_t>);
+    struct ShouldBeSameSizeAsTestBase : public VirtualTableAndRefCountOverhead<std::is_polymorphic_v<WebKit::TestBase>, false> {
+        uint32_t baseValue;
+    };
+    static_assert(sizeof(ShouldBeSameSizeAsTestBase) == sizeof(WebKit::TestBase));
+    static_assert(IsIncreasing < 0
+        , offsetof(WebKit::TestBase, baseValue)
+    >);
+
+    encoder << instance.baseValue;
+}
+
+std::optional<WebKit::TestBase> ArgumentCoder<WebKit::TestBase>::decode(Decoder& decoder)
+{
+    auto baseValue = decoder.decode<uint32_t>();
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+    return {
+        WebKit::TestBase {
+            WTF::move(*baseValue)
+        }
+    };
+}
+
+void ArgumentCoder<WebKit::TestDerived>::encode(Encoder& encoder, const WebKit::TestDerived& instance)
+{
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.baseValue)>, uint32_t>);
+    static_assert(IsIncreasing < 0
+        , offsetof(WebKit::TestBase, baseValue)
+    >);
+
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.value())>, uint64_t>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.m_cache)>, uint32_t>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.m_protocol)>, bool>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.m_inout)>, bool>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.m_kinds)>, Vector<std::optional<WebKit::TestKind>>>);
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.atomicID)>, WebKit::TestAtomicIdentifier>);
+
+    encoder << instance.baseValue;
+    encoder << instance.value();
+    encoder << instance.m_protocol;
+    encoder << instance.m_inout;
+    encoder << instance.m_kinds;
+    encoder << instance.atomicID;
+}
+
+std::optional<WebKit::TestDerived> ArgumentCoder<WebKit::TestDerived>::decode(Decoder& decoder)
+{
+    auto baseValue = decoder.decode<uint32_t>();
+    auto value = decoder.decode<uint64_t>();
+    auto m_protocol = decoder.decode<bool>();
+    auto m_inout = decoder.decode<bool>();
+    auto m_kinds = decoder.decode<Vector<std::optional<WebKit::TestKind>>>();
+    auto atomicID = decoder.decode<WebKit::TestAtomicIdentifier>();
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+    return {
+        WebKit::TestDerived {
+            WebKit::TestBase {
+                WTF::move(*baseValue)
+            },
+            WTF::move(*value),
+            WTF::move(*m_protocol),
+            WTF::move(*m_inout),
+            WTF::move(*m_kinds),
+            WTF::move(*atomicID)
+        }
+    };
+}
+
+#if ENABLE(TEST_IPC_TYPE_CONDITION)
+void ArgumentCoder<WebKit::TestConditional>::encode(Encoder& encoder, const WebKit::TestConditional& instance)
+{
+    static_assert(std::is_same_v<std::remove_cvref_t<decltype(instance.kind)>, WebKit::TestKind>);
+    struct ShouldBeSameSizeAsTestConditional : public VirtualTableAndRefCountOverhead<std::is_polymorphic_v<WebKit::TestConditional>, false> {
+        WebKit::TestKind kind;
+    };
+    static_assert(sizeof(ShouldBeSameSizeAsTestConditional) == sizeof(WebKit::TestConditional));
+    static_assert(IsIncreasing < 0
+        , offsetof(WebKit::TestConditional, kind)
+    >);
+
+    encoder << instance.kind;
+}
+
+std::optional<WebKit::TestConditional> ArgumentCoder<WebKit::TestConditional>::decode(Decoder& decoder)
+{
+    auto kind = decoder.decode<WebKit::TestKind>();
+    if (!decoder.isValid()) [[unlikely]]
+        return std::nullopt;
+    return {
+        WebKit::TestConditional {
+            WTF::move(*kind)
+        }
+    };
+}
+
+#endif
+
 } // namespace IPC
 
 namespace WTF {
@@ -2103,6 +2316,14 @@ IGNORE_WARNINGS_BEGIN("switch-unreachable")
 IGNORE_WARNINGS_END
     return false;
 }
+
+#if ENABLE(SWIFT_IPC)
+static_assert(std::is_same_v<WebCore::TestIdentifier, WTF::ObjectIdentifier<WebCore::TestIdentifierType>>, "IPCTypes.TestIdentifier in GeneratedIPCTypes.swift encodes WebCore::TestIdentifier as the WTF::ObjectIdentifier of its template: line in .serialization.in");
+#endif
+
+#if ENABLE(SWIFT_IPC)
+static_assert(std::is_same_v<WebKit::TestAtomicIdentifier, WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>>, "IPCTypes.TestAtomicIdentifier in GeneratedIPCTypes.swift encodes WebKit::TestAtomicIdentifier as the WTF::AtomicObjectIdentifier of its template: line in .serialization.in");
+#endif
 
 #if ENABLE(BOOL_ENUM)
 template<> WEBKIT_SHARED_EXPORT bool isValidEnum<EnumNamespace::BoolEnumType>(uint8_t value)
@@ -2319,6 +2540,19 @@ template<> WEBKIT_SHARED_EXPORT bool isValidOptionSet<Namespace::SwiftOptionSet>
         | static_cast<uint16_t>(Namespace::SwiftOptionSet::SecondOption)
         | 0;
     return (value.toRaw() | allValidBitsValue) == allValidBitsValue;
+}
+
+static_assert(sizeof(std::underlying_type_t<WebKit::TestKind>) == sizeof(uint8_t), "IPCTypes.TestKind in GeneratedIPCTypes.swift has the size of the underlying type in .serialization.in");
+static_assert(!static_cast<uint8_t>(WebKit::TestKind::First), "IPCTypes.TestKind in GeneratedIPCTypes.swift numbers values in .serialization.in order");
+static_assert(static_cast<uint8_t>(WebKit::TestKind::Second) == 1, "IPCTypes.TestKind in GeneratedIPCTypes.swift numbers values in .serialization.in order");
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<WebKit::TestKind>(uint8_t value)
+{
+    switch (static_cast<WebKit::TestKind>(value)) {
+    case WebKit::TestKind::First:
+    case WebKit::TestKind::Second:
+        return true;
+    }
+    return false;
 }
 
 } // namespace WTF
