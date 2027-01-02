@@ -29,6 +29,7 @@
 #if ENABLE(WK_WEB_EXTENSIONS)
 
 #include "MessageSenderInlines.h"
+#include "WebExtensionAPIRuntime.h"
 #include "WebExtensionContextMessages.h"
 #include "WebExtensionControllerProxy.h"
 #include "WebFrame.h"
@@ -102,6 +103,8 @@ void WebExtensionAPIEvent::addListener(WebCore::FrameIdentifier frameIdentifier,
 
     m_frameIdentifier = frameIdentifier;
     m_listeners.append(listener);
+
+    protect(runtime())->addEventWithListeners(*this);
 
     if (!hasExtensionContext()) {
         RefPtr webFrame = WebProcess::singleton().webFrame(m_frameIdentifier);
