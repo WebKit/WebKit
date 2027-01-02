@@ -1,0 +1,74 @@
+<script src="../../../resources/js-test.js"></script>
+<script src="../resources/media-controls-loader.js" type="text/javascript"></script>
+<style type="text/css" media="screen">
+    .container { position: absolute; left: 20px; top: 20px; transform-origin: 0 0; }
+    #transformed { transform: scale(0.5); }
+    #zoomed { top: 100px; zoom: 2; }
+    .slider { position: absolute; }
+</style>
+<body>
+<div class="container" id="transformed"></div>
+<div class="container" id="zoomed"></div>
+<script type="text/javascript">
+
+description("Testing <code>Slider</code> relative scrubbing when the controls are scaled with a transform or CSS zoom.");
+
+window.jsTestIsAsync = true;
+
+function makeSlider(scaleFactor)
+{
+    const slider = new Slider({ scaleFactor });
+    slider.width = 400;
+    slider.allowsRelativeScrubbing = true;
+    return slider;
+}
+
+const transformedSlider = makeSlider(2);
+const zoomedSlider = makeSlider(0.5);
+
+let slider;
+let input;
+let bounds;
+
+function dispatchPointerEvent(target, type, clientX)
+{
+    target.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, clientX, clientY: bounds.top + bounds.height / 2 }));
+}
+
+function runTest(testSlider, expectedWidth)
+{
+    slider = testSlider;
+    input = slider.children[1].element;
+    bounds = slider.element.getBoundingClientRect();
+
+    shouldBe("slider.element.clientWidth", "400");
+    shouldBe("bounds.width", `${expectedWidth}`);
+    shouldBe("slider._playbackProgress(bounds.left)", "0");
+    shouldBe("slider._playbackProgress(bounds.left + bounds.width / 4)", "0.25");
+    shouldBe("slider._playbackProgress(bounds.right)", "1");
+
+    input.value = "0.25";
+    dispatchPointerEvent(input, "pointerdown", bounds.left + bounds.width / 2);
+    dispatchPointerEvent(window, "pointermove", bounds.left + bounds.width * 3 / 4);
+    shouldBe("parseFloat(input.value)", "0.5");
+    dispatchPointerEvent(window, "pointerup", bounds.left + bounds.width * 3 / 4);
+}
+
+scheduler.frameDidFire = function()
+{
+    scheduler.frameDidFire = null;
+    document.getElementById("transformed").appendChild(transformedSlider.element);
+    document.getElementById("zoomed").appendChild(zoomedSlider.element);
+
+    debug("transform: scale(0.5) with a scale factor of 2:");
+    runTest(transformedSlider, 200);
+
+    debug("");
+    debug("zoom: 2 with a scale factor of 0.5:");
+    runTest(zoomedSlider, 800);
+
+    finishJSTest();
+};
+
+</script>
+</body>

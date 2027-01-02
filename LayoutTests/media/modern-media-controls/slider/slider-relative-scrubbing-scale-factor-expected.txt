@@ -1,0 +1,25 @@
+Testing Slider relative scrubbing when the controls are scaled with a transform or CSS zoom.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+transform: scale(0.5) with a scale factor of 2:
+PASS slider.element.clientWidth is 400
+PASS bounds.width is 200
+PASS slider._playbackProgress(bounds.left) is 0
+PASS slider._playbackProgress(bounds.left + bounds.width / 4) is 0.25
+PASS slider._playbackProgress(bounds.right) is 1
+PASS parseFloat(input.value) is 0.5
+
+zoom: 2 with a scale factor of 0.5:
+PASS slider.element.clientWidth is 400
+PASS bounds.width is 800
+PASS slider._playbackProgress(bounds.left) is 0
+PASS slider._playbackProgress(bounds.left + bounds.width / 4) is 0.25
+PASS slider._playbackProgress(bounds.right) is 1
+PASS parseFloat(input.value) is 0.5
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+
