@@ -1,0 +1,87 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<custom-grid id="grid">
+    <custom-row id="row1" aria-rowindex="1">
+        <custom-cell id="cell1" aria-colindex="1">Fred</custom-cell>
+        <custom-cell id="cell2" aria-colindex="2" aria-colindextext="Column Two" aria-rowindextext="Row One">Jackson</custom-cell>
+    </custom-row>
+</custom-grid>
+
+<custom-button id="button1">Save</custom-button>
+<custom-button id="button2" aria-description="Attribute description">Open</custom-button>
+
+<script>
+customElements.define("custom-grid", class extends HTMLElement {
+    constructor() {
+        super();
+        this.attachInternals().role = "grid";
+    }
+});
+
+customElements.define("custom-row", class extends HTMLElement {
+    constructor() {
+        super();
+        this.attachInternals().role = "row";
+    }
+});
+
+customElements.define("custom-cell", class extends HTMLElement {
+    constructor() {
+        super();
+        this.internals = this.attachInternals();
+        this.internals.role = "gridcell";
+        this.internals.ariaColIndexText = "Column A";
+        this.internals.ariaRowIndexText = "Row Seven";
+    }
+});
+
+customElements.define("custom-button", class extends HTMLElement {
+    constructor() {
+        super();
+        this.internals = this.attachInternals();
+        this.internals.role = "button";
+        this.internals.ariaDescription = "Default description";
+    }
+});
+
+var output = "This tests that ariaColIndexText, ariaRowIndexText and ariaDescription set on ElementInternals are exposed as accessibility defaults, and that the element's own attributes override them.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    var cell1 = accessibilityController.accessibleElementById("cell1");
+    var cell2 = accessibilityController.accessibleElementById("cell2");
+    var button1 = accessibilityController.accessibleElementById("button1");
+    var button2 = accessibilityController.accessibleElementById("button2");
+
+    output += expect("cell1.stringAttributeValue('AXColumnIndexDescription')", "'Column A'");
+    output += expect("cell1.stringAttributeValue('AXRowIndexDescription')", "'Row Seven'");
+    output += expect("cell2.stringAttributeValue('AXColumnIndexDescription')", "'Column Two'");
+    output += expect("cell2.stringAttributeValue('AXRowIndexDescription')", "'Row One'");
+    output += expect("button1.customContent", "'description: Default description'");
+    output += expect("button2.customContent", "'description: Attribute description'");
+
+    document.getElementById("cell1").internals.ariaColIndexText = "Column B";
+    document.getElementById("cell1").internals.ariaRowIndexText = "Row Eight";
+    document.getElementById("button1").internals.ariaDescription = "Updated description";
+    setTimeout(async function() {
+        output += await expectAsync("cell1.stringAttributeValue('AXColumnIndexDescription')", "'Column B'");
+        output += await expectAsync("cell1.stringAttributeValue('AXRowIndexDescription')", "'Row Eight'");
+        output += await expectAsync("button1.customContent", "'description: Updated description'");
+
+        document.getElementById("button1").internals.ariaDescription = null;
+        output += await expectAsync("button1.customContent", "''");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
