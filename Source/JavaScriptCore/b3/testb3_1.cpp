@@ -1558,6 +1558,7 @@ void run(const TestConfig* config)
     RUN(testReportUsedRegistersLateUseFollowedByEarlyDefDoesNotMarkUseAsDead());
     RUN(testAddBitAndDisjointLogicalImmediate64());
     RUN(testAddBitAndDisjointFoldsInB3());
+    RUN(testRemoveAddressesFromDisassembly());
 
     if (isARM64() || isX86()) {
         RUN(testVectorXorOrAllOnesToVectorAndXor());
