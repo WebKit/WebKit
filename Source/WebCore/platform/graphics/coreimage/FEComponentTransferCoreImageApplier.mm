@@ -46,21 +46,6 @@ FEComponentTransferCoreImageApplier::FEComponentTransferCoreImageApplier(const F
 {
 }
 
-template<ComponentTransferType... Types>
-NODELETE static bool isType(const ComponentTransferFunction& function)
-{
-    return ((function.type == Types) || ...);
-}
-
-template<typename Predicate>
-static bool allChannelsMatch(const FEComponentTransfer& effect, Predicate predicate)
-{
-    return predicate(effect.redFunction())
-        && predicate(effect.greenFunction())
-        && predicate(effect.blueFunction())
-        && predicate(effect.alphaFunction());
-}
-
 static CIKernel* compontentTransferKernel()
 {
     static NeverDestroyed<RetainPtr<CIKernel>> kernel;
@@ -166,26 +151,9 @@ float applyTransferFunction(float component, constant TransferFunction& function
     return kernel.get().get();
 }
 
-RetainPtr<CIImage> FEComponentTransferCoreImageApplier::applyLinear(RetainPtr<CIImage>&& inputImage) const
+RetainPtr<CIImage> FEComponentTransferCoreImageApplier::applyTransferFunctions(RetainPtr<CIImage>&& inputImage) const
 {
-    auto componentTransferFilter = [CIFilter filterWithName:@"CIColorPolynomial"];
-    [componentTransferFilter setValue:inputImage.get() forKey:kCIInputImageKey];
-
-    auto setCoefficients = [&] (NSString *key, const ComponentTransferFunction& function) {
-        if (function.type == ComponentTransferType::FECOMPONENTTRANSFER_TYPE_LINEAR)
-            [componentTransferFilter setValue:[CIVector vectorWithX:function.intercept Y:function.slope Z:0 W:0] forKey:key];
-    };
-
-    setCoefficients(@"inputRedCoefficients", m_effect->redFunction());
-    setCoefficients(@"inputGreenCoefficients", m_effect->greenFunction());
-    setCoefficients(@"inputBlueCoefficients", m_effect->blueFunction());
-    setCoefficients(@"inputAlphaCoefficients", m_effect->alphaFunction());
-
-    return componentTransferFilter.outputImage;
-}
-
-RetainPtr<CIImage> FEComponentTransferCoreImageApplier::applyOther(RetainPtr<CIImage>&& inputImage) const
-{
+    // Don't use CIColorPolynomial for linear functions. It doesn't clamp alpha before premultiplying, which washes colors out.
     RetainPtr kernel = compontentTransferKernel();
     if (!kernel)
         return nil;
@@ -294,12 +262,7 @@ bool FEComponentTransferCoreImageApplier::apply(const Filter& filter, std::span<
     if (!inputImage)
         return false;
 
-    RetainPtr<CIImage> resultImage;
-    if (allChannelsMatch(m_effect, isType<ComponentTransferType::FECOMPONENTTRANSFER_TYPE_LINEAR>))
-        resultImage = applyLinear(WTF::move(inputImage));
-    else
-        resultImage = applyOther(WTF::move(inputImage));
-
+    RetainPtr resultImage = applyTransferFunctions(WTF::move(inputImage));
     if (!resultImage)
         return false;
 

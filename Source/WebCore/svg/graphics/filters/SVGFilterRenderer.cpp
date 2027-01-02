@@ -30,7 +30,11 @@
 #include "GraphicsContext.h"
 #include "Logging.h"
 #include "SVGElementTypeHelpers.h"
+#include "SVGFEBlendElement.h"
+#include "SVGFEColorMatrixElement.h"
+#include "SVGFEComponentTransferElement.h"
 #include "SVGFEImageElement.h"
+#include "SVGFETurbulenceElement.h"
 #include "SVGFilterEffectGraph.h"
 #include "SVGFilterElement.h"
 #include "SVGFilterPrimitiveGraph.h"
@@ -224,6 +228,47 @@ bool SVGFilterRenderer::hasFEImageTaintingOrigin(SVGFilterElement& filterElement
 
     return hasFEImageTaintingOrigin;
 }
+
+#if ENABLE(ACCELERATED_REFERENCE_FILTERS)
+static bool canAcceleratePrimitive(const SVGFilterPrimitiveStandardAttributes& primitive)
+{
+    if (is<SVGFEComponentTransferElement>(primitive) || is<SVGFETurbulenceElement>(primitive))
+        return true;
+
+    // FEBlendCoreImageApplier doesn't crop its result to the primitive subregion.
+    if (RefPtr blend = dynamicDowncast<SVGFEBlendElement>(primitive))
+        return blend->mode() == BlendMode::Normal && blend->effectGeometryFlags().isEmpty();
+
+    if (RefPtr colorMatrix = dynamicDowncast<SVGFEColorMatrixElement>(primitive))
+        return colorMatrix->type() == ColorMatrixType::FECOLORMATRIX_TYPE_SATURATE;
+
+    return false;
+}
+
+std::optional<ColorSpace> SVGFilterRenderer::acceleratedColorSpace(SVGFilterElement& filterElement)
+{
+    auto graph = buildFilterPrimitiveGraph(filterElement);
+    if (!graph)
+        return std::nullopt;
+
+    std::optional<ColorSpace> commonColorSpace;
+    bool canAccelerate = true;
+
+    bool success = graph->visit([&](SVGFilterPrimitiveStandardAttributes& primitive, unsigned) {
+        auto colorSpace = primitive.colorInterpolation() == ColorInterpolation::LinearRGB ? ColorSpace::LinearSRGB() : ColorSpace::SRGB();
+
+        if (!canAcceleratePrimitive(primitive) || (commonColorSpace && *commonColorSpace != colorSpace))
+            canAccelerate = false;
+
+        commonColorSpace = colorSpace;
+    });
+
+    if (!success || !canAccelerate)
+        return std::nullopt;
+
+    return commonColorSpace;
+}
+#endif
 
 IntOutsets SVGFilterRenderer::calculateOutsets(SVGFilterElement& filterElement, const FloatRect& targetBoundingBox)
 {

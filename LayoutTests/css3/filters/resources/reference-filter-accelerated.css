@@ -1,0 +1,25 @@
+body {
+    margin: 10px;
+}
+
+svg {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+.box {
+    width: 100px;
+    height: 100px;
+    margin: 10px;
+    float: left;
+    background-color: rgb(128, 64, 191);
+}
+
+.black {
+    background-color: black;
+}
+
+.gradient {
+    background: linear-gradient(to right, rgb(255, 128, 0), rgb(0, 128, 255), rgba(0, 128, 255, 0.2));
+}

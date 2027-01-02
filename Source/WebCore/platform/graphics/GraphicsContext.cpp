@@ -378,7 +378,7 @@ void GraphicsContext::drawFilteredImageBuffer(ImageBuffer* sourceImage, const Fl
     if (!result)
         return;
 
-    RefPtr imageBuffer = filter.filterResultBuffer(*result);
+    RefPtr imageBuffer = filter.filterResultBuffer(*result, clipBounds());
     if (!imageBuffer)
         return;
 

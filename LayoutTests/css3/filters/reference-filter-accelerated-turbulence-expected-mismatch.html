@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="resources/reference-filter-accelerated.css">
+    <script>
+        if (window.internals) {
+            internals.settings.setShowDebugBorders(true);
+            internals.settings.setAcceleratedReferenceFiltersEnabled?.(false);
+        }
+    </script>
+</head>
+<body>
+    <svg>
+        <filter id="grain">
+            <feTurbulence type="fractalNoise" baseFrequency="7.13"/>
+            <feColorMatrix type="saturate" values="0"/>
+            <feComponentTransfer>
+                <feFuncA type="linear" slope=".02"/>
+            </feComponentTransfer>
+            <feBlend in2="SourceGraphic"/>
+        </filter>
+    </svg>
+    <div class="box" style="filter: url(#grain)"></div>
+</body>
+</html>

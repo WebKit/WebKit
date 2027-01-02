@@ -1,0 +1,18 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ deviceScaleFactor=2.0 ] -->
+<html>
+<head>
+    <title>Accelerated reference filters have no seams, shifts or blur across tiles, for an element with a fractional size and position.</title>
+    <meta name="fuzzy" content="maxDifference=0-16; totalPixels=0-350000"/>
+    <link rel="stylesheet" href="resources/reference-filter-accelerated.css">
+    <link rel="stylesheet" href="resources/reference-filter-accelerated-tile-boundaries.css">
+    <script src="resources/reference-filter-accelerated-filters.js"></script>
+    <script>
+        // This uses Core Image even where AcceleratedReferenceFiltersEnabled doesn't exist.
+        window.internals?.settings.setAcceleratedFiltersEnabled?.(true);
+        setAcceleratedReferenceFiltersEnabled(true);
+    </script>
+</head>
+<body>
+    <script src="resources/reference-filter-accelerated-tile-boundaries.js"></script>
+</body>
+</html>

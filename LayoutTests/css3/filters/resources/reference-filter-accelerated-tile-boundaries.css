@@ -1,0 +1,16 @@
+body {
+    overflow: hidden;
+}
+
+.tiled {
+    width: 4097px;
+    transform: translateZ(0);
+}
+
+.large {
+    width: 2100.3px;
+    height: 250.7px;
+    margin: 10.3px;
+    /* Without hard color stops, because these are antialiased differently in accelerated and unaccelerated contexts. */
+    background: linear-gradient(45deg, rgb(255, 128, 0), rgb(0, 64, 255));
+}

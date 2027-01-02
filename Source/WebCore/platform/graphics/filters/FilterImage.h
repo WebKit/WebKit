@@ -81,7 +81,7 @@ public:
     NODELETE void transformToColorSpace(const ColorSpace&);
 
 #if USE(CORE_IMAGE)
-    ImageBuffer* filterResultImageBuffer(const Filter&);
+    ImageBuffer* filterResultImageBuffer(const Filter&, const FloatRect& destinationClipRect);
 
     RetainPtr<CIImage> ciImage() const { return m_ciImage; }
     void setCIImage(RetainPtr<CIImage>&&);

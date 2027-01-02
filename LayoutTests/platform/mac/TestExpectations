@@ -2516,6 +2516,10 @@ webkit.org/b/328460 [ Sequoia Tahoe ] webaudio/decode-audio-data-webm-opus-5.1.h
 webkit.org/b/328460 [ Sequoia Tahoe ] http/wpt/webcodecs/audio-decoder-channel-order.https.any.html [ Failure ]
 webkit.org/b/328460 [ Sequoia Tahoe ] http/wpt/webcodecs/audio-decoder-channel-order.https.any.worker.html [ Failure ]
 
+# Before macOS 27, Core Image can draw feTurbulence without its noise.
+webkit.org/b/287982 [ Sequoia Tahoe ] css3/filters/reference-filter-accelerated-grain.html [ Skip ]
+webkit.org/b/287982 [ Sequoia Tahoe ] css3/filters/reference-filter-accelerated-tile-boundaries.html [ Skip ]
+
 webkit.org/b/329245 [ Sequoia ] webgl/video-formats/upload-path-av1-420-bt709-videorange.html [ Failure ]
 webkit.org/b/329239 webkit.org/b/329245 [ Sequoia ] webgl/video-formats/upload-path-h264-rgb.html [ Failure ]
 webkit.org/b/329237 webkit.org/b/329241 webkit.org/b/329244 [ Sequoia ] webgl/video-formats/upload-path-decoder.html [ Failure ]

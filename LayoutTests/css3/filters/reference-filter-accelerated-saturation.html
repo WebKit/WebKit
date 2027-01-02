@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Accelerated linear component transfers clamp their results, so colors don't wash out.</title>
+    <meta name="fuzzy" content="maxDifference=0-3; totalPixels=0-60000"/>
+    <link rel="stylesheet" href="resources/reference-filter-accelerated.css">
+    <script>
+        // This uses Core Image even where AcceleratedReferenceFiltersEnabled doesn't exist.
+        window.internals?.settings.setAcceleratedFiltersEnabled?.(true);
+        window.internals?.settings.setAcceleratedReferenceFiltersEnabled?.(true);
+    </script>
+</head>
+<body>
+    <svg>
+        <filter id="alpha-slope5">
+            <feComponentTransfer>
+                <feFuncR type="identity"/>
+                <feFuncG type="identity"/>
+                <feFuncB type="identity"/>
+                <feFuncA type="linear" slope="5"/>
+            </feComponentTransfer>
+        </filter>
+        <filter id="all-linear" color-interpolation-filters="sRGB">
+            <feComponentTransfer>
+                <feFuncR type="linear" slope="3"/>
+                <feFuncG type="linear" slope="3"/>
+                <feFuncB type="linear" slope="3"/>
+                <feFuncA type="linear" slope="5"/>
+            </feComponentTransfer>
+        </filter>
+    </svg>
+    <div class="box" style="background-color: rgb(128, 64, 191); filter: url(#alpha-slope5)"></div>
+    <div class="box" style="background-color: rgba(255, 128, 0, 0.4); filter: url(#alpha-slope5)"></div>
+    <div class="box" style="background-color: rgba(255, 0, 0, 0.1); filter: url(#alpha-slope5)"></div>
+    <div class="box" style="background-color: rgb(30, 60, 100); filter: url(#all-linear)"></div>
+    <div class="box" style="background-color: rgba(85, 0, 85, 0.6); filter: url(#all-linear)"></div>
+    <div class="box" style="background-color: rgba(0, 0, 255, 0.1); filter: url(#all-linear)"></div>
+</body>
+</html>

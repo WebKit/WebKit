@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Every primitive that is accelerated for CSS reference filters matches its software output.</title>
+    <meta name="fuzzy" content="maxDifference=0-16; totalPixels=0-110000"/>
+    <link rel="stylesheet" href="resources/reference-filter-accelerated.css">
+    <script src="resources/reference-filter-accelerated-filters.js"></script>
+    <script>
+        // This uses Core Image even where AcceleratedReferenceFiltersEnabled doesn't exist.
+        window.internals?.settings.setAcceleratedFiltersEnabled?.(true);
+        setAcceleratedReferenceFiltersEnabled(true);
+    </script>
+</head>
+<body>
+    <script src="resources/reference-filter-accelerated-grain.js"></script>
+</body>
+</html>

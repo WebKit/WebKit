@@ -207,10 +207,9 @@ float4 noise2D(constant TurbulenceConstants& constants,
     // Texture coordinates are y-flipped. 
     float2 coordinate = dest.coord();
     coordinate.y = constants->extentBottom - coordinate.y;
-    coordinate += constants->origin;
+    // Sample at the bottom right corner of the device pixel, like FETurbulenceSoftwareApplier.
+    coordinate += constants->origin + 0.5;
     coordinate /= constants->scale;
-    coordinate.x += 0.5;
-    coordinate.y += 0.5;
 
     auto stitchData = constants->stitchData;
 
@@ -320,7 +319,8 @@ bool FETurbulenceCoreImageApplier::apply(const Filter& filter, std::span<const R
         .stitchTiles = paintingData.stitchTiles,
         .numOctaves = paintingData.numOctaves,
         .extentBottom = extent.maxY(),
-        .origin = { origin.x(), origin.y() },
+        // The kernel's coordinates start at the enclosing filter region horizontally, but at the extent vertically.
+        .origin = { origin.x() - extent.x(), origin.y() },
         .scale = { scale.width(), scale.height() },
         .baseFrequency = { paintingData.baseFrequencyX, paintingData.baseFrequencyY },
         .stitchData = TurbulenceStitchData { { stitchData.width, stitchData.height }, { stitchData.wrapX, stitchData.wrapY } },

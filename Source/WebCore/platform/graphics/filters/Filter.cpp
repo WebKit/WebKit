@@ -149,13 +149,14 @@ FilterStyleVector Filter::createFilterStyles(GraphicsContext& context, const Flo
     return result;
 }
 
-ImageBuffer* Filter::filterResultBuffer(FilterImage& filterImage) const
+ImageBuffer* Filter::filterResultBuffer(FilterImage& filterImage, const FloatRect& destinationClipRect) const
 {
 #if USE(CORE_IMAGE)
-    return filterImage.filterResultImageBuffer(*this);
-#endif
-
+    return filterImage.filterResultImageBuffer(*this, destinationClipRect);
+#else
+    UNUSED_PARAM(destinationClipRect);
     return filterImage.imageBuffer();
+#endif
 }
 
 } // namespace WebCore
