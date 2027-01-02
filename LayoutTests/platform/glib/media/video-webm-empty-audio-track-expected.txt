@@ -1,0 +1,8 @@
+
+RUN(video.src = '../../../webgl/resources/webgl_test_files/resources/red-green.webmvp8.webm')
+EVENT(canplaythrough)
+RUN(video.play())
+EVENT(ended)
+EXPECTED (video.error == 'null') OK
+END OF TEST
+
