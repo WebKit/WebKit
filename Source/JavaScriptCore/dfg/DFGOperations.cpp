@@ -468,6 +468,19 @@ JSC_DEFINE_JIT_OPERATION(operationNewResolvedPromise, JSCell*, (JSGlobalObject* 
     OPERATION_RETURN(scope, promise);
 }
 
+// The JIT proved the value had no `then` where Promise.resolve ran, but the allocation can be moved
+// past code that adds one, so this fulfills without looking `then` up.
+JSC_DEFINE_JIT_OPERATION(operationNewFulfilledPromise, JSCell*, (JSGlobalObject* globalObject, EncodedJSValue encodedValue))
+{
+    VM& vm = globalObject->vm();
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+    auto* promise = JSPromise::create(vm, globalObject->promiseStructure());
+    promise->fulfill(vm, JSValue::decode(encodedValue));
+    OPERATION_RETURN(scope, promise);
+}
+
 JSC_DEFINE_JIT_OPERATION(operationNewRejectedPromise, JSCell*, (JSGlobalObject* globalObject, EncodedJSValue encodedValue))
 {
     VM& vm = globalObject->vm();
@@ -2277,6 +2290,19 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationPerformPromiseThenOneHandler, void, (
     JSValue onFulfilled = (kind == JSPromise::InlineReactionKind::FulfillHandler) ? handlerValue : jsUndefined();
     JSValue onRejected = (kind == JSPromise::InlineReactionKind::RejectHandler) ? handlerValue : jsUndefined();
     inputPromise->performPromiseThen(vm, globalObject, onFulfilled, onRejected, resultPromise);
+}
+
+JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationQueueFulfilledPromiseReaction, void, (JSGlobalObject* globalObject, JSPromise* resultPromise, EncodedJSValue encodedHandler, EncodedJSValue encodedSettledValue, int32_t kindAsInt))
+{
+    VM& vm = globalObject->vm();
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto kind = static_cast<JSPromise::InlineReactionKind>(kindAsInt);
+    JSValue settled = JSValue::decode(encodedSettledValue);
+    if (kind == JSPromise::InlineReactionKind::FulfillHandler)
+        globalObject->queueMicrotask(vm, InternalMicrotask::PromiseReactionJob, static_cast<uint8_t>(JSPromise::Status::Fulfilled), resultPromise, JSValue::decode(encodedHandler), settled);
+    else
+        globalObject->queueMicrotask(vm, InternalMicrotask::PromiseResolveWithoutHandlerJob, static_cast<uint8_t>(JSPromise::Status::Fulfilled), resultPromise, settled, jsUndefined());
 }
 
 JSC_DEFINE_JIT_OPERATION(operationRegExpTestString, size_t, (JSGlobalObject* globalObject, RegExpObject* regExpObject, JSString* input))

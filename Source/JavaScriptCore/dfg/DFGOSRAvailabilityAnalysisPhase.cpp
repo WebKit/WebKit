@@ -167,6 +167,7 @@ public:
                 case ActivationSymbolTablePLoc:
                 case FunctionActivationPLoc:
                 case FunctionExecutablePLoc:
+                case PromiseFulfilledValuePLoc:
                 case StructurePLoc:
                     if (heapPair.value.isDead()) {
                         WTF::dataFile().atomically([&](auto&) {

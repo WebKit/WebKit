@@ -134,6 +134,13 @@ public:
     // https://webidl.spec.whatwg.org/#mark-a-promise-as-handled
     void markAsHandled() { m_packed.setType(flags() | isHandledFlag); }
 
+    void initializeFulfilledForMaterialization(VM& vm, JSValue value)
+    {
+        ASSERT(status() == Status::Pending);
+        m_packed = CompactPointerTuple<JSCell*, uint16_t> { nullptr, static_cast<uint16_t>(Status::Fulfilled) | isFirstResolvingFunctionCalledFlag };
+        m_slot.set(vm, this, value);
+    }
+
     struct DeferredData {
         WTF_FORBID_HEAP_ALLOCATION;
     public:

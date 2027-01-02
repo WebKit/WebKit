@@ -131,6 +131,7 @@ ExitMode mayExitImpl(Graph& graph, Node* node, StateType& state)
     case LogShadowChickenTail:
     case PerformPromiseThen:
     case PerformPromiseThenOneHandler:
+    case QueueFulfilledPromiseReaction:
         break;
 
     case Switch: {

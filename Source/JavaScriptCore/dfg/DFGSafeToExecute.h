@@ -839,6 +839,7 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case PromiseThen:
     case PerformPromiseThen:
     case PerformPromiseThenOneHandler:
+    case QueueFulfilledPromiseReaction:
     case SetAdd:
     case MapSet:
     case MapOrSetDelete:

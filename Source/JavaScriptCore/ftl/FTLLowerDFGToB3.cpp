@@ -108,6 +108,7 @@
 #include "LLIntThunks.h"
 #include "MegamorphicCache.h"
 #include "MicrotaskCall.h"
+#include "MicrotaskQueue.h"
 #include "OperandsInlines.h"
 #include "PCToCodeOriginMap.h"
 #include "ParseInt.h"
@@ -2054,6 +2055,9 @@ private:
             break;
         case PerformPromiseThenOneHandler:
             compilePerformPromiseThenOneHandler();
+            break;
+        case QueueFulfilledPromiseReaction:
+            compileQueueFulfilledPromiseReaction();
             break;
 
         case LoopHint: {
@@ -23407,7 +23411,7 @@ IGNORE_CLANG_WARNINGS_END
             m_out.jump(continuation);
 
             LBasicBlock lastNext = m_out.appendTo(slowCase, continuation);
-            ValueFromBlock slowResult = m_out.anchor(vmCall(pointerType(), operationNewResolvedPromise, weakPointer(globalObject), argument));
+            ValueFromBlock slowResult = m_out.anchor(vmCall(pointerType(), operationNewFulfilledPromise, weakPointer(globalObject), argument));
             m_out.jump(continuation);
 
             m_out.appendTo(continuation, lastNext);
@@ -23471,10 +23475,18 @@ IGNORE_CLANG_WARNINGS_END
         LValue resultPromise = lowCell(m_node->child3());
 
         constexpr unsigned pointerBits = CompactPointerTuple<JSCell*, uint16_t>::maxNumberOfBitsInPointer;
+        uint64_t orBits = static_cast<uint64_t>(JSPromise::isHandledFlag | (static_cast<uint16_t>(kind) << JSPromise::inlineReactionKindShift)) << pointerBits;
+
+        if (m_node->performPromiseThenIsKnownPendingWithoutReaction()) {
+            LValue newPacked = m_out.bitOr(m_out.constInt64(orBits), resultPromise);
+            m_out.store64(handler, inputPromise, m_heaps.JSPromise_slot);
+            m_out.store64(newPacked, inputPromise, m_heaps.JSPromise_packed);
+            return;
+        }
+
         constexpr uint64_t pointerMask = (1ULL << pointerBits) - 1;
         constexpr uint64_t flagMask = static_cast<uint64_t>(JSPromise::stateMask | JSPromise::inlineReactionKindMask) << pointerBits;
         constexpr uint64_t mask = pointerMask | flagMask;
-        uint64_t orBits = static_cast<uint64_t>(JSPromise::isHandledFlag | (static_cast<uint16_t>(kind) << JSPromise::inlineReactionKindShift)) << pointerBits;
 
         LBasicBlock fastPath = m_out.newBlock();
         LBasicBlock slowPath = m_out.newBlock();
@@ -23491,6 +23503,72 @@ IGNORE_CLANG_WARNINGS_END
 
         m_out.appendTo(slowPath, continuation);
         vmCall(Void, operationPerformPromiseThenOneHandler, weakPointer(globalObject), inputPromise, handler, resultPromise, m_out.constInt32(static_cast<int32_t>(kind)));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+    }
+
+    void compileQueueFulfilledPromiseReaction()
+    {
+        auto* globalObject = m_graph.globalObjectFor(m_origin.semantic);
+        auto kind = m_node->performPromiseThenInlineReactionKind();
+        ASSERT(kind == JSPromise::InlineReactionKind::FulfillHandler || kind == JSPromise::InlineReactionKind::RejectHandler);
+
+        LValue resultPromise = lowCell(m_node->child1());
+        LValue settledValue = lowJSValue(m_node->child2());
+        LValue handler = (kind == JSPromise::InlineReactionKind::FulfillHandler) ? lowCell(m_node->child3()) : m_out.constInt64(JSValue::encode(jsUndefined()));
+
+        LBasicBlock checkCrossTaskToken = m_out.newBlock();
+        LBasicBlock checkScheduled = m_out.newBlock();
+        LBasicBlock checkCapacity = m_out.newBlock();
+        LBasicBlock fastPath = m_out.newBlock();
+        LBasicBlock slowPath = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+
+        LValue globalObjectPtr = weakPointer(globalObject);
+        LValue canFastQueue = m_out.load8ZeroExt32(globalObjectPtr, m_heaps.JSGlobalObject_canFastQueueMicrotask);
+        m_out.branch(m_out.isZero32(canFastQueue), rarely(slowPath), usually(checkCrossTaskToken));
+
+        LBasicBlock lastNext = m_out.appendTo(checkCrossTaskToken, checkScheduled);
+        LValue crossTaskToken = m_out.loadPtr(m_vmValue, m_heaps.VM_crossTaskToken);
+        m_out.branch(m_out.notNull(crossTaskToken), rarely(slowPath), usually(checkScheduled));
+
+        m_out.appendTo(checkScheduled, checkCapacity);
+        LValue microtaskQueue = m_out.loadPtr(globalObjectPtr, m_heaps.JSGlobalObject_microtaskQueue);
+        LValue isScheduled = m_out.load8ZeroExt32(microtaskQueue, m_heaps.MicrotaskQueue_isScheduledToRun);
+        m_out.branch(m_out.isZero32(isScheduled), rarely(slowPath), usually(checkCapacity));
+
+        m_out.appendTo(checkCapacity, fastPath);
+        LValue start = m_out.loadPtr(microtaskQueue, m_heaps.MicrotaskQueue_queue_start);
+        LValue end = m_out.loadPtr(microtaskQueue, m_heaps.MicrotaskQueue_queue_end);
+        LValue capacityMask = m_out.loadPtr(microtaskQueue, m_heaps.MicrotaskQueue_queue_capacityMask);
+        LValue nextEnd = m_out.bitAnd(m_out.add(end, m_out.intPtrOne), capacityMask);
+        m_out.branch(m_out.equal(nextEnd, start), rarely(slowPath), usually(fastPath));
+
+        m_out.appendTo(fastPath, slowPath);
+        LValue buffer = m_out.loadPtr(microtaskQueue, m_heaps.MicrotaskQueue_queue_buffer);
+        static_assert(sizeof(QueuedTask) == 32);
+        LValue slot = m_out.add(buffer, m_out.shl(end, m_out.constInt32(5)));
+        InternalMicrotask job = (kind == JSPromise::InlineReactionKind::FulfillHandler)
+            ? InternalMicrotask::PromiseReactionJob
+            : InternalMicrotask::PromiseResolveWithoutHandlerJob;
+        uint16_t type = static_cast<uint16_t>(job) | (static_cast<uint16_t>(JSPromise::Status::Fulfilled) << 8);
+        static_assert(CompactPointerTuple<JSCell*, uint16_t>::maxNumberOfBitsInPointer == 48);
+        LValue dispatcher = m_out.bitOr(globalObjectPtr, m_out.constInt64(static_cast<uint64_t>(type) << CompactPointerTuple<JSCell*, uint16_t>::maxNumberOfBitsInPointer));
+        m_out.store64(dispatcher, slot, m_heaps.QueuedTask_dispatcher);
+        m_out.store64(resultPromise, slot, m_heaps.QueuedTask_argument0);
+        if (kind == JSPromise::InlineReactionKind::FulfillHandler) {
+            m_out.store64(handler, slot, m_heaps.QueuedTask_argument1);
+            m_out.store64(settledValue, slot, m_heaps.QueuedTask_argument2);
+        } else {
+            m_out.store64(settledValue, slot, m_heaps.QueuedTask_argument1);
+            m_out.store64(m_out.constInt64(JSValue::encode(jsUndefined())), slot, m_heaps.QueuedTask_argument2);
+        }
+        m_out.storePtr(nextEnd, microtaskQueue, m_heaps.MicrotaskQueue_queue_end);
+        m_out.jump(continuation);
+
+        m_out.appendTo(slowPath, continuation);
+        vmCall(Void, operationQueueFulfilledPromiseReaction, globalObjectPtr, resultPromise, handler, settledValue, m_out.constInt32(static_cast<int32_t>(kind)));
         m_out.jump(continuation);
 
         m_out.appendTo(continuation, lastNext);

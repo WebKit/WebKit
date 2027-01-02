@@ -938,7 +938,7 @@ public:
 
     void convertToPhantomNewPromise()
     {
-        ASSERT(m_op == NewPromise);
+        ASSERT(m_op == NewPromise || m_op == NewResolvedPromise);
         setOpAndDefaultFlags(PhantomNewPromise);
         m_opInfo = OpInfoWrapper();
         m_opInfo2 = OpInfoWrapper();
@@ -1692,8 +1692,20 @@ public:
 
     JSPromise::InlineReactionKind performPromiseThenInlineReactionKind()
     {
-        ASSERT(op() == PerformPromiseThenOneHandler);
+        ASSERT(op() == PerformPromiseThenOneHandler || op() == QueueFulfilledPromiseReaction);
         return static_cast<JSPromise::InlineReactionKind>(m_opInfo.as<uint32_t>());
+    }
+
+    bool performPromiseThenIsKnownPendingWithoutReaction()
+    {
+        ASSERT(op() == PerformPromiseThenOneHandler);
+        return m_opInfo2.as<bool>();
+    }
+
+    void setPerformPromiseThenKnownPendingWithoutReaction()
+    {
+        ASSERT(op() == PerformPromiseThenOneHandler);
+        m_opInfo2 = static_cast<uint32_t>(true);
     }
     
     bool hasDirectArgumentsOffset()

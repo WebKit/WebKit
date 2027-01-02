@@ -544,6 +544,7 @@ inline CapabilityLevel canCompile(DFG::Node* node)
     case PromiseThen:
     case PerformPromiseThen:
     case PerformPromiseThenOneHandler:
+    case QueueFulfilledPromiseReaction:
         // These are OK.
         break;
 

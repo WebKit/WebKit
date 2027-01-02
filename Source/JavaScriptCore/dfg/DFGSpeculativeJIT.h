@@ -1725,6 +1725,7 @@ public:
     void compilePromiseThen(Node*);
     void compilePerformPromiseThen(Node*);
     void compilePerformPromiseThenOneHandler(Node*);
+    void compileQueueFulfilledPromiseReaction(Node*);
 
     template<typename JSClass>
     void emitInitializeFrameSlots(GPRReg objectGPR, unsigned numberOfFrameSlots)

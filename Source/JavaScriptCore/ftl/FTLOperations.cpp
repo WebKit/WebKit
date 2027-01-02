@@ -181,9 +181,20 @@ JSC_DEFINE_NOEXCEPT_JIT_OPERATION(operationPopulateObjectInOSR, void, (JSGlobalO
     case PhantomSpread:
     case PhantomNewArrayWithSpread:
     case PhantomNewArrayBuffer:
-    case PhantomNewPromise:
         // Those are completely handled by operationMaterializeObjectInOSR
         break;
+
+    case PhantomNewPromise: {
+        JSPromise* promise = uncheckedDowncast<JSPromise>(JSValue::decode(*encodedValue));
+        for (unsigned i = materialization->properties().size(); i--;) {
+            const ExitPropertyValue& property = materialization->properties()[i];
+            if (property.location().kind() != PromiseFulfilledValuePLoc)
+                continue;
+            promise->initializeFulfilledForMaterialization(vm, JSValue::decode(values[i]));
+            break;
+        }
+        break;
+    }
 
     case PhantomCreateActivation: {
         JSLexicalEnvironment* activation = uncheckedDowncast<JSLexicalEnvironment>(JSValue::decode(*encodedValue));

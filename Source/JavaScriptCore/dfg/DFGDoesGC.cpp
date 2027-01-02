@@ -525,7 +525,7 @@ bool doesGC(Graph& graph, Node* node)
     case PromiseReject:
     case PromiseThen:
     case PerformPromiseThen:
-    case PerformPromiseThenOneHandler:
+    case QueueFulfilledPromiseReaction:
     case ArrayIsArray:
 #else // not ASSERT_ENABLED
     // See comment at the top for why the default for all nodes should be to
@@ -542,6 +542,9 @@ bool doesGC(Graph& graph, Node* node)
     case GlobalIsFinite:
     case GlobalIsNaN:
         return node->child1().useKind() == UntypedUse;
+
+    case PerformPromiseThenOneHandler:
+        return !node->performPromiseThenIsKnownPendingWithoutReaction();
 
     case DataViewGetInt:
         return node->dataViewData().byteSize == 8;

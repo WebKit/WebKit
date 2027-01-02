@@ -1305,6 +1305,12 @@ public:
     }
 
     MicrotaskQueue& microtaskQueue() const;
+    static constexpr ptrdiff_t offsetOfCanFastQueueMicrotask() { return OBJECT_OFFSETOF(JSGlobalObject, m_canFastQueueMicrotask); }
+    static constexpr ptrdiff_t offsetOfMicrotaskQueue()
+    {
+        static_assert(sizeof(Ref<MicrotaskQueue>) == sizeof(MicrotaskQueue*));
+        return OBJECT_OFFSETOF(JSGlobalObject, m_microtaskQueue);
+    }
     JS_EXPORT_PRIVATE void setMicrotaskQueue(Ref<MicrotaskQueue>&&);
 
 protected:
