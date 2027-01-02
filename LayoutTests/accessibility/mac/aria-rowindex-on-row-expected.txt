@@ -1,0 +1,21 @@
+This tests that aria-rowindex and aria-rowindextext are exposed on rows, not only on their cells.
+
+PASS: row1.isAttributeSupported('AXARIARowIndex') === true
+PASS: row1.isAttributeSupported('AXRowIndexDescription') === true
+PASS: row1.numberAttributeValue('AXARIARowIndex') === 7
+PASS: row1.stringAttributeValue('AXRowIndexDescription') === 'Seven'
+PASS: row2.numberAttributeValue('AXARIARowIndex') === -1
+PASS: row2.stringAttributeValue('AXRowIndexDescription') === null
+PASS: row3.numberAttributeValue('AXARIARowIndex') === 12
+PASS: row3.stringAttributeValue('AXRowIndexDescription') === 'Twelve'
+PASS: cell1.numberAttributeValue('AXARIARowIndex') === 7
+PASS: cell1.stringAttributeValue('AXRowIndexDescription') === 'Seven'
+PASS: row1.numberAttributeValue('AXARIARowIndex') === 11
+PASS: row1.stringAttributeValue('AXRowIndexDescription') === 'Eleven'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Fred Jackson
+Sara James
+Inbox 3 messages

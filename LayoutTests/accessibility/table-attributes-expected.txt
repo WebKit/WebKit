@@ -499,6 +499,8 @@ AXEditableAncestor: (null)
 AXHighestEditableAncestor: (null)
 AXElementBusy: 0
 AXIndex: 0
+AXARIARowIndex: -1
+AXRowIndexDescription: (null)
 
 ------------
 AXRole: AXRow
@@ -531,6 +533,8 @@ AXEditableAncestor: (null)
 AXHighestEditableAncestor: (null)
 AXElementBusy: 0
 AXIndex: 1
+AXARIARowIndex: -1
+AXRowIndexDescription: (null)
 
 ------------
 AXRole: AXRow
@@ -563,6 +567,8 @@ AXEditableAncestor: (null)
 AXHighestEditableAncestor: (null)
 AXElementBusy: 0
 AXIndex: 2
+AXARIARowIndex: -1
+AXRowIndexDescription: (null)
 
 ------------
 AXRole: AXRow
@@ -595,6 +601,8 @@ AXEditableAncestor: (null)
 AXHighestEditableAncestor: (null)
 AXElementBusy: 0
 AXIndex: 3
+AXARIARowIndex: -1
+AXRowIndexDescription: (null)
 
 ------------
 
