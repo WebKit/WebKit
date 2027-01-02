@@ -1777,10 +1777,10 @@ bool RenderLayer::computeEstablishesBlendingIsolationGroup() const
         return true;
 
     CheckedRef renderer = this->renderer();
-    if (renderer->createsGroup() || renderer->isRenderSVGForeignObject() || renderer->isDocumentElementRenderer())
+    CheckedRef style = renderer->style();
+    if (RenderElement::createsGroupForStyleExcludingClipPathAndMask(style) || style->hasMask() || renderer->isRenderSVGForeignObject() || renderer->isDocumentElementRenderer())
         return true;
 
-    CheckedRef style = renderer->style();
     if (style->isolation() != Isolation::Auto)
         return true;
 
