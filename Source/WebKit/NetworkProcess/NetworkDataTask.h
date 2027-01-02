@@ -162,6 +162,10 @@ public:
 
     virtual void setTimingAllowFailedFlag() { }
 
+    // Whether the current request was sent with the hash of a stored compression dictionary, which is
+    // the only case where a dcb or dcz response gets decoded.
+    virtual bool hasCompressionDictionaryMatch() const { return false; }
+
     size_t bytesTransferredOverNetwork() const { return m_bytesTransferredOverNetwork; }
 
     bool hasPendingStreamBody() const;
