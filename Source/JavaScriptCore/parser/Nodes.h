@@ -2458,6 +2458,9 @@ IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
         virtual bool isAssignmentElementNode() const { return false; }
         virtual bool isRestParameter() const { return false; }
 
+        // True if binding a value evaluates a default value or a computed property name that is not a constant.
+        virtual bool containsNonConstantExpression() const { return false; }
+
         virtual bool bindValueCanThrow(BytecodeGenerator&) const { return true; }
         virtual RegisterID* writableDirectBindingIfPossible(BytecodeGenerator&) const { return nullptr; }
         virtual void finishDirectBindingAssignment(BytecodeGenerator&) const { }
@@ -2490,6 +2493,7 @@ IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
         void collectBoundIdentifiers(Vector<UniquedStringImpl*, 8>&) const final;
         void bindValue(BytecodeGenerator&, RegisterID*) const final;
         void toString(StringBuilder&) const final;
+        bool containsNonConstantExpression() const final;
 
         Vector<Entry> m_targetPatterns;
     };
@@ -2525,6 +2529,7 @@ IGNORE_CLANG_WARNINGS_BEGIN("non-virtual-dtor")
         void collectBoundIdentifiers(Vector<UniquedStringImpl*, 8>&) const final;
         void bindValue(BytecodeGenerator&, RegisterID*) const final;
         void toString(StringBuilder&) const final;
+        bool containsNonConstantExpression() const final;
         struct Entry {
             SUPPRESS_UNCOUNTED_MEMBER UniquedStringImpl* const propertyName;
             ExpressionNode* propertyExpression;

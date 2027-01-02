@@ -2538,6 +2538,48 @@ void BytecodeGenerator::popLexicalScopeInternal(VariableEnvironment& environment
     m_TDZStack.removeLast();
 }
 
+void BytecodeGenerator::emitReplaceLoopLexicalEnvironment(RegisterID* loopScope, RegisterID* loopSymbolTable)
+{
+    // We need this dynamic behavior of the executing code to ensure
+    // each loop iteration has a new activation object. (It's pretty ugly).
+    // Also, this new activation needs to be assigned to the same register
+    // as the previous scope because the loop body is compiled under
+    // the assumption that the scope's register index is constant even
+    // though the value in that register will change on each loop iteration.
+    emitGetParentScope(scopeRegister(), loopScope);
+
+    OpCreateLexicalEnvironment::emit(this, loopScope, scopeRegister(), loopSymbolTable, addConstantValue(jsTDZValue()));
+    recordExpectedScopeDepth(localScopeDepth() - 1);
+
+    move(scopeRegister(), loopScope);
+}
+
+void BytecodeGenerator::prepareLexicalScopeForNextForInOrForOfIteration(EnumerationNode* node, RegisterID* loopSymbolTable)
+{
+    VariableEnvironment& environment = node->lexicalVariables();
+    if (!environment.size())
+        return;
+    if (shouldEmitDebugHooks())
+        environment.markAllVariablesAsCaptured();
+
+    // Unlike a for statement, which copies its variables from one iteration to the next, for-in and for-of
+    // start every iteration with a new environment whose variables are all uninitialized.
+    // https://tc39.es/ecma262/#sec-runtime-semantics-forin-div-ofbodyevaluation-lhs-stmt-iterator-lhskind-labelset
+    auto stackEntry = m_lexicalScopeStack.last();
+    if (environment.hasCapturedVariables()) {
+        RELEASE_ASSERT(loopSymbolTable);
+        ASSERT(stackEntry.m_symbolTable->scopeSize());
+        ASSERT(stackEntry.m_scope);
+        emitReplaceLoopLexicalEnvironment(stackEntry.m_scope, loopSymbolTable);
+    }
+
+    // Variables that live in registers still hold the previous iteration's values. Only an expression inside
+    // the destructuring pattern can read them before they are assigned again.
+    ExpressionNode* lexpr = node->lexpr();
+    if (lexpr->isDestructuringNode() && static_cast<DestructuringAssignmentNode*>(lexpr)->bindings()->containsNonConstantExpression())
+        emitPrefillStackTDZVariables(environment, stackEntry.m_symbolTable);
+}
+
 void BytecodeGenerator::prepareLexicalScopeForNextForLoopIteration(VariableEnvironmentNode* node, RegisterID* loopSymbolTable)
 {
     VariableEnvironment& environment = node->lexicalVariables();
@@ -2581,18 +2623,7 @@ void BytecodeGenerator::prepareLexicalScopeForNextForLoopIteration(VariableEnvir
         return std::make_pair(transitionValue, WTF::move(uid));
     });
 
-    // We need this dynamic behavior of the executing code to ensure
-    // each loop iteration has a new activation object. (It's pretty ugly).
-    // Also, this new activation needs to be assigned to the same register
-    // as the previous scope because the loop body is compiled under
-    // the assumption that the scope's register index is constant even
-    // though the value in that register will change on each loop iteration.
-    emitGetParentScope(scopeRegister(), loopScope);
-
-    OpCreateLexicalEnvironment::emit(this, loopScope, scopeRegister(), loopSymbolTable, addConstantValue(jsTDZValue()));
-    recordExpectedScopeDepth(localScopeDepth() - 1);
-
-    move(scopeRegister(), loopScope);
+    emitReplaceLoopLexicalEnvironment(loopScope, loopSymbolTable);
 
     {
         for (const auto& pair : activationValuesToCopyOver) {
@@ -5568,7 +5599,7 @@ void BytecodeGenerator::emitEnumeration(ThrowableExpressionData* node, Expressio
 
             emitLabel(*scope->continueTarget());
             RELEASE_ASSERT(forLoopNode->isForOfNode());
-            prepareLexicalScopeForNextForLoopIteration(forLoopNode, forLoopSymbolTable);
+            prepareLexicalScopeForNextForInOrForOfIteration(forLoopNode, forLoopSymbolTable);
             emitDebugHook(forLoopNode->lexpr());
 
             {
@@ -5630,7 +5661,7 @@ void BytecodeGenerator::emitEnumeration(ThrowableExpressionData* node, Expressio
 
         if (forLoopNode) {
             RELEASE_ASSERT(forLoopNode->isForOfNode());
-            prepareLexicalScopeForNextForLoopIteration(forLoopNode, forLoopSymbolTable);
+            prepareLexicalScopeForNextForInOrForOfIteration(forLoopNode, forLoopSymbolTable);
             emitDebugHook(forLoopNode->lexpr());
         }
 

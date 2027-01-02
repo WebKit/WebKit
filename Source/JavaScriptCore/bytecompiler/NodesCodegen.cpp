@@ -4711,7 +4711,7 @@ void ForInNode::emitBytecode(BytecodeGenerator& generator, RegisterID* dst)
 
         generator.emitLabel(*scope->continueTarget());
         generator.emitLoopHint();
-        generator.prepareLexicalScopeForNextForLoopIteration(this, forLoopSymbolTable);
+        generator.prepareLexicalScopeForNextForInOrForOfIteration(this, forLoopSymbolTable);
         generator.emitDebugHook(m_lexpr); // Pause at the assignment expression for each for..in iteration.
 
         // FIXME: We should have a way to see if anyone is actually using the propertyName for something other than a get_by_val. If not, we could eliminate the toString in this opcode.
@@ -6132,6 +6132,13 @@ void ArrayPatternNode::collectBoundIdentifiers(Vector<UniquedStringImpl*, 8>& id
     }
 }
 
+bool ArrayPatternNode::containsNonConstantExpression() const
+{
+    return m_targetPatterns.containsIf([](const auto& target) {
+        return (target.defaultValue && !target.defaultValue->isConstant()) || (target.pattern && target.pattern->containsNonConstantExpression());
+    });
+}
+
 void ObjectPatternNode::toString(StringBuilder& builder) const
 {
     builder.append('{');
@@ -6303,6 +6310,14 @@ void ObjectPatternNode::collectBoundIdentifiers(Vector<UniquedStringImpl*, 8>& i
         m_targetPatterns[i].pattern->collectBoundIdentifiers(identifiers);
 }
 
+bool ObjectPatternNode::containsNonConstantExpression() const
+{
+    return m_targetPatterns.containsIf([](const auto& target) {
+        return (target.propertyExpression && !target.propertyExpression->isConstant())
+            || (target.defaultValue && !target.defaultValue->isConstant())
+            || target.pattern->containsNonConstantExpression();
+    });
+}
 
 bool BindingNode::bindValueCanThrow(BytecodeGenerator& generator) const
 {
