@@ -207,6 +207,11 @@ public:
         set(storage, bucketIndex, newChainStartKeyIndex);
         set(storage, newChainStartKeyIndex + ChainOffset, prevChainStartKeyIndex);
     }
+    ALWAYS_INLINE static void removeFromChain(Storage& storage, TableIndex linkIndex, TableIndex entryKeyIndex)
+    {
+        ASSERT(asNumber(storage, linkIndex) == entryKeyIndex);
+        set(storage, linkIndex, get(storage, entryKeyIndex + ChainOffset));
+    }
 
     /* -------------------------------- JSOrderedHashTable -------------------------------- */
     // One trailing zero-initialized JSValue is allocated past the DataTable so the iterator
@@ -372,6 +377,7 @@ public:
         JSValue normalizedKey;
         uint32_t hash;
         TableIndex bucketIndex;
+        TableIndex linkIndex; // The bucket or NextKeyIndexInChain slot that holds entryKeyIndex.
         TableIndex entryKeyIndex;
         // The keyIndex and keySlot may be redundant here. Let's leave it for now
         // since the following OpenTable patch can get rid of most of index related info for us.
@@ -384,7 +390,7 @@ public:
         ASSERT(!isObsolete(storage));
 
         if (!aliveEntryCount(storage))
-            return { JSValue(), 0, InvalidTableIndex, InvalidTableIndex, nullptr };
+            return { JSValue(), 0, InvalidTableIndex, InvalidTableIndex, InvalidTableIndex, nullptr };
 
         key = normalizeMapKey(key);
         TableSize hash = jsMapHash(globalObject, vm, key);
@@ -393,20 +399,21 @@ public:
     }
     ALWAYS_INLINE static FindResult find(JSGlobalObject* globalObject, Storage& storage, JSValue normalizedKey, TableSize hash)
     {
-        VM& vm = getVM(globalObject);
         TableIndex bucketIndex = Helper::bucketIndex(capacity(storage), hash);
         ASSERT(!isObsolete(storage) && normalizeMapKey(normalizedKey) == normalizedKey);
 
-        JSValue keyIndexValue = get(storage, bucketIndex);
+        TableIndex linkIndex = bucketIndex;
+        JSValue keyIndexValue = get(storage, linkIndex);
         while (!keyIndexValue.isEmpty()) {
             TableIndex entryKeyIndex = toNumber(keyIndexValue);
             JSValue* entryKeySlot = slot(storage, entryKeyIndex);
-            // Fixme: Maybe we can compress the searching path by updating the chain with non-deleted entry.
-            if (!isDeleted(vm, *entryKeySlot) && areKeysEqual(globalObject, normalizedKey, *entryKeySlot))
-                return { normalizedKey, hash, bucketIndex, entryKeyIndex, entryKeySlot };
-            keyIndexValue = get(storage, entryKeyIndex + ChainOffset);
+            ASSERT(!isDeleted(getVM(globalObject), *entryKeySlot));
+            if (areKeysEqual(globalObject, normalizedKey, *entryKeySlot))
+                return { normalizedKey, hash, bucketIndex, linkIndex, entryKeyIndex, entryKeySlot };
+            linkIndex = entryKeyIndex + ChainOffset;
+            keyIndexValue = get(storage, linkIndex);
         }
-        return { normalizedKey, hash, bucketIndex, InvalidTableIndex, nullptr };
+        return { normalizedKey, hash, bucketIndex, InvalidTableIndex, InvalidTableIndex, nullptr };
     }
 
     ALWAYS_INLINE static Storage* expandIfNeeded(JSGlobalObject* globalObject, Storage& base)
@@ -540,6 +547,7 @@ public:
         if (!isValidTableIndex(result.entryKeyIndex))
             return false;
 
+        removeFromChain(storage, result.linkIndex, result.entryKeyIndex);
         deleteData(vm, storage, result.entryKeyIndex);
         if constexpr (Traits::hasValueData)
             deleteData(vm, storage, result.entryKeyIndex + 1);
