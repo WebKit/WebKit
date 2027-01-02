@@ -1983,10 +1983,10 @@
     "imported/w3c/webdriver/tests/bidi/browser/create_user_context/create_user_context.py": {
         "subtests": {
             "test_create_context": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"},  "all": { "status": ["PASS"]}}
+                "expected": { "all": { "status": ["PASS"]}}
             },
             "test_unique_id": {
-                "expected": {"mac": {"status": ["FAIL"], "note": "User contexts aren't implemented on Mac"},  "all": { "status": ["PASS"]}}
+                "expected": { "all": { "status": ["PASS"]}}
             }
         },
         "expected": { "all": { "status": ["FAIL"], "bug": "webkit.org/b/288104"}}
