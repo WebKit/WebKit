@@ -181,6 +181,7 @@ std::unique_ptr<InlineLayoutResult> InlineFormattingContext::layout(const Constr
             inlineLayoutState.setContentFitsWithinMaximumLinesWithoutLineWidthOverride(constrainer.contentFitsWithinMaximumLines());
         }
     }
+    inlineLayoutState.setSuccessiveHyphenatedLineCount(previousLine ? lineDamage->precedingHyphenatedLineCount() : 0lu);
 
     if (TextOnlySimpleLineBuilder::isEligibleForSimplifiedTextOnlyInlineLayoutByContent(inlineItems, inlineLayoutState) && TextOnlySimpleLineBuilder::isEligibleForSimplifiedInlineLayoutByStyle(root())) {
         auto simplifiedLineBuilder = makeUniqueRef<TextOnlySimpleLineBuilder>(*this, root(), constraints.horizontal(), inlineItemList);

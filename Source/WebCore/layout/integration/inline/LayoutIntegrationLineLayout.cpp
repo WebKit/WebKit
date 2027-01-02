@@ -204,6 +204,25 @@ NODELETE static const InlineDisplay::Line& lastLineWithInflowContent(const Inlin
     return lines.first();
 }
 
+// Partial layout does not lay out the lines before the damaged line again, but hyphenate-limit-lines counts them.
+static size_t successiveHyphenatedLineCountBefore(size_t lineIndex, const InlineDisplay::Content& displayContent, size_t hyphenateLimitLines)
+{
+    auto lineEndsWithHyphen = [&](auto& line) {
+        for (auto boxIndex = line.firstBoxIndex(); boxIndex < line.firstBoxIndex() + line.boxCount(); ++boxIndex) {
+            if (auto& displayBox = displayContent.boxes[boxIndex]; displayBox.isText() && displayBox.text().hasHyphen())
+                return true;
+        }
+        return false;
+    };
+    size_t hyphenatedLineCount = 0;
+    for (auto index = std::min(lineIndex, displayContent.lines.size()); index--;) {
+        if (hyphenatedLineCount == hyphenateLimitLines || !lineEndsWithHyphen(displayContent.lines[index]))
+            break;
+        ++hyphenatedLineCount;
+    }
+    return hyphenatedLineCount;
+}
+
 // Either the first anonymous block box child or a simple anonymous block container (e.g. a flex item).
 static bool isAnonymousTextIndentCandidate(const RenderBlockFlow& root)
 {
@@ -686,6 +705,8 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
         auto& displayContent = m_inlineContent->displayContent();
         auto damagedLineIndex = m_lineDamage->layoutStartPosition()->lineIndex;
         m_lineDamage->setPrecedingDisplayBoxCount(damagedLineIndex < displayContent.lines.size() ? displayContent.lines[damagedLineIndex].firstBoxIndex() : displayContent.boxes.size());
+        auto hyphenateLimitLines = flow().style().hyphenateLimitLines().tryValue();
+        m_lineDamage->setPrecedingHyphenatedLineCount(hyphenateLimitLines ? successiveHyphenatedLineCountBefore(damagedLineIndex, displayContent, hyphenateLimitLines->value) : 0);
     }
     auto layoutResult = inlineFormattingContext.layout(inlineContentConstraints(), m_lineDamage.get());
 

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<title>CSS Text: 'hyphenate-limit-lines' counts the hyphenated lines before inserted text</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-4/#propdef-hyphenate-limit-lines">
+<link rel="match" href="reference/hyphenate-limit-lines-dynamic-text-insertion-001-ref.html">
+<meta name="assert" content="After text is inserted, a line that follows the maximum number of hyphenated lines in a row is not hyphenated, as if the text had been there from the start.">
+<style>
+#target {
+  border: black solid 1px;
+  font-family: monospace;
+  font-size: 32px;
+  line-height: 1;
+  width: 6ch;
+  hyphens: auto;
+  hyphenate-character: '-';
+  hyphenate-limit-lines: 1;
+}
+</style>
+<body lang="en">
+<div id="target">implementation implementation implementation</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("target").firstChild.insertData(30, "abcdef ");
+</script>
+</body>
