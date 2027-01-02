@@ -61,7 +61,6 @@ struct pas_large_heap_physical_page_sharing_cache {
          .provider_commit_mode = pas_committed \
      })
 
-PAS_API extern pas_enumerable_range_list pas_large_heap_physical_page_sharing_cache_page_list;
 
 PAS_API void
 pas_large_heap_physical_page_sharing_cache_construct(

@@ -53,8 +53,6 @@ struct pas_expendable_memory {
 
 #define PAS_EXPENDABLE_MEMORY_PAGE_SIZE 16384llu
 
-PAS_API extern pas_expendable_memory_state_version pas_expendable_memory_version_counter;
-
 enum pas_expendable_memory_touch_kind {
     pas_expendable_memory_touch_to_note_use,
     pas_expendable_memory_touch_to_commit_if_necessary

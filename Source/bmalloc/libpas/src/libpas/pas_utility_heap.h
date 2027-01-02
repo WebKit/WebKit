@@ -57,7 +57,6 @@ struct pas_utility_heap {
     pas_allocator_counts allocator_counts;
 };
 
-PAS_API extern pas_utility_heap pas_utility_heap_instance;
 
 PAS_API void* pas_utility_heap_try_allocate(size_t size, const char* name);
 PAS_API void* pas_utility_heap_allocate(size_t size, const char* name);

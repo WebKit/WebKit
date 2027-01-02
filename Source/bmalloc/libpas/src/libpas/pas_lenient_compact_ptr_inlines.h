@@ -27,6 +27,7 @@
 #define PAS_LENIENT_COMPACT_PTR_INLINES_H
 
 #include "pas_lenient_compact_ptr.h"
+#include "pas_static_data_prefix.h"
 #include "pas_utility_heap.h"
 
 PAS_BEGIN_EXTERN_C;
@@ -47,7 +48,7 @@ PAS_BEGIN_EXTERN_C;
         PAS_TESTING_ASSERT(!((uintptr_t)value & PAS_LENIENT_COMPACT_PTR_FULL_PTR_BIT)); \
         name ## _destruct(ptr); \
         if ((uintptr_t)value >= PAS_INTERNAL_MIN_ALIGN \
-            && (uintptr_t)value - pas_compact_heap_reservation_instance.base >= pas_compact_heap_reservation_instance.size) { \
+            && (uintptr_t)value - PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base >= PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.size) { \
             type** box; \
             box = pas_utility_heap_allocate(sizeof(type*), #name "/box"); \
             *box = value; \

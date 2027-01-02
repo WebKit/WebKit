@@ -38,6 +38,7 @@
 #include "pas_get_page_base.h"
 #include "pas_heap_lock.h"
 #include "pas_scavenger.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache_layout.h"
 #include <thread>
 
@@ -80,7 +81,7 @@ void testTLCDecommit(unsigned numHeaps,
                      ExpectedPages numCommittedPagesAfterRecommit)
 {
     pas_scavenger_suspend();
-    pas_local_allocator_should_stop_count_for_suspend = 100; /* request_stop should not actually stop. */
+    pas_congregation_static_data_instance.local_allocator_should_stop_count_for_suspend = 100; /* request_stop should not actually stop. */
 
     pas_heap_ref* heaps = new pas_heap_ref[numHeaps];
     for (size_t index = numHeaps; index--;)
@@ -387,8 +388,8 @@ void testAllocateFromStoppedBaselineImpl()
 
     bool foundInBaselineTable = false;
     unsigned foundIndex = UINT_MAX;
-    for (unsigned i = pas_baseline_allocator_table_instance.bound; i--;) {
-        if (pas_segregated_view_get_size_directory(pas_baseline_allocator_table_instance.table[i].u.allocator.view)
+    for (unsigned i = pas_congregation_static_data_instance.baseline_allocator_table.bound; i--;) {
+        if (pas_segregated_view_get_size_directory(pas_congregation_static_data_instance.baseline_allocator_table.table[i].u.allocator.view)
             == directory) {
             foundInBaselineTable = true;
             foundIndex = i;
@@ -399,7 +400,7 @@ void testAllocateFromStoppedBaselineImpl()
 
     pas_baseline_allocator_table_for_all(pas_allocator_scavenge_force_stop_action);
 
-    CHECK_EQUAL(pas_baseline_allocator_table_instance.table[foundIndex].u.allocator.scavenger_data.kind,
+    CHECK_EQUAL(pas_congregation_static_data_instance.baseline_allocator_table.table[foundIndex].u.allocator.scavenger_data.kind,
                 pas_local_allocator_stopped_allocator_kind);
 
     if (verbose)

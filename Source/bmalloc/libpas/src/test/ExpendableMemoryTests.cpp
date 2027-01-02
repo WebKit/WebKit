@@ -35,6 +35,8 @@
 #include "pas_large_expendable_memory.h"
 #include "pas_segregated_heap.h"
 #include "pas_segregated_size_directory_inlines.h"
+#include "pas_segregated_size_directory_select_allocator.h"
+#include "pas_static_data.h"
 #include <thread>
 
 using namespace std;
@@ -52,10 +54,10 @@ void testPayloadImpl(pas_heap_ref& heap, bool firstRun)
 
     if (firstRun) {
         // Check that so far, we don't need any expendable memories.
-        CHECK(!pas_compact_expendable_memory_instance.header.header.size);
-        CHECK(!pas_compact_expendable_memory_instance.header.header.bump);
-        CHECK(!pas_compact_expendable_memory_instance.payload);
-        CHECK(!pas_large_expendable_memory_head);
+        CHECK(!pas_congregation_static_data_instance.compact_expendable_memory.header.header.size);
+        CHECK(!pas_congregation_static_data_instance.compact_expendable_memory.header.header.bump);
+        CHECK(!pas_congregation_static_data_instance.compact_expendable_memory.payload);
+        CHECK(!pas_congregation_static_data_instance.large_expendable_memory_head);
     }
 
     void* smallArray = bmalloc_iso_allocate_array_by_size(&heap, 100);
@@ -79,12 +81,12 @@ void testPayloadImpl(pas_heap_ref& heap, bool firstRun)
     CHECK_EQUAL(bmalloc_get_allocation_size(largestArray), 100000);
 
     // Check that the test indeed created expendable memories.
-    CHECK(pas_compact_expendable_memory_instance.header.header.size);
-    CHECK(pas_compact_expendable_memory_instance.header.header.bump);
-    CHECK(pas_compact_expendable_memory_instance.payload);
-    CHECK(pas_large_expendable_memory_head);
-    CHECK(pas_large_expendable_memory_head->header.size);
-    CHECK(pas_large_expendable_memory_head->header.bump);
+    CHECK(pas_congregation_static_data_instance.compact_expendable_memory.header.header.size);
+    CHECK(pas_congregation_static_data_instance.compact_expendable_memory.header.header.bump);
+    CHECK(pas_congregation_static_data_instance.compact_expendable_memory.payload);
+    CHECK(pas_congregation_static_data_instance.large_expendable_memory_head);
+    CHECK(pas_congregation_static_data_instance.large_expendable_memory_head->header.size);
+    CHECK(pas_congregation_static_data_instance.large_expendable_memory_head->header.bump);
 }
 
 void testPayloadImpl(bool firstRun = true)
@@ -96,8 +98,8 @@ template<typename Func>
 void forEachExpendableMemory(const Func& func)
 {
     pas_heap_lock_lock();
-    func(pas_compact_expendable_memory_instance.header.header, pas_compact_expendable_memory_instance.payload);
-    for (pas_large_expendable_memory* largeMemory = pas_large_expendable_memory_head;
+    func(pas_congregation_static_data_instance.compact_expendable_memory.header.header, pas_congregation_static_data_instance.compact_expendable_memory.payload);
+    for (pas_large_expendable_memory* largeMemory = pas_congregation_static_data_instance.large_expendable_memory_head;
          largeMemory;
          largeMemory = largeMemory->next)
         func(largeMemory->header, pas_large_expendable_memory_payload(largeMemory));
@@ -148,12 +150,12 @@ void testSynchronousScavengingExpendsExpendableMemory()
     pas_scavenger_suspend();
     testPayloadImpl();
     checkAllInUseCommitted();
-    CHECK(!pas_segregated_heap_num_size_lookup_rematerializations);
+    CHECK(!pas_chapter_static_data_instance.segregated_heap_num_size_lookup_rematerializations);
     pas_scavenger_run_synchronously_now();
     checkAllDecommitted();
     testPayloadImpl(false);
     checkAllInUseCommitted();
-    CHECK(pas_segregated_heap_num_size_lookup_rematerializations);
+    CHECK(pas_chapter_static_data_instance.segregated_heap_num_size_lookup_rematerializations);
 }
 
 bool scavengerIsDone;
@@ -170,11 +172,11 @@ void scavengerWillShutDown()
 void testScavengerExpendsExpendableMemory()
 {
     // Make the scavenger very fast so that this test does not run for too long.
-    pas_scavenger_instance.deep_sleep_timeout_in_milliseconds = 1;
-    pas_scavenger_instance.period_in_milliseconds = 1;
+    PAS_CONGREGATION_CORE_PTR->scavenger.deep_sleep_timeout_in_milliseconds = 1;
+    PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds = 1;
 
     scavengerIsDone = false;
-    pas_scavenger_instance.will_shut_down_callback = scavengerWillShutDown;
+    PAS_CONGREGATION_CORE_PTR->scavenger.will_shut_down_callback = scavengerWillShutDown;
 
     testPayloadImpl();
 
@@ -185,7 +187,7 @@ void testScavengerExpendsExpendableMemory()
 
     checkAllDecommitted();
     testPayloadImpl(false);
-    CHECK(pas_segregated_heap_num_size_lookup_rematerializations);
+    CHECK(pas_chapter_static_data_instance.segregated_heap_num_size_lookup_rematerializations);
 }
 
 void testSoManyHeaps()
@@ -203,7 +205,7 @@ void testSoManyHeaps()
         testPayloadImpl(heaps[i], !i);
 
     checkAllInUseCommitted();
-    CHECK(!pas_segregated_heap_num_size_lookup_rematerializations);
+    CHECK(!pas_chapter_static_data_instance.segregated_heap_num_size_lookup_rematerializations);
 
     pas_scavenger_run_synchronously_now();
     checkAllDecommitted();
@@ -212,7 +214,7 @@ void testSoManyHeaps()
         testPayloadImpl(heaps[i], false);
 
     checkAllInUseCommitted();
-    CHECK(pas_segregated_heap_num_size_lookup_rematerializations);
+    CHECK(pas_chapter_static_data_instance.segregated_heap_num_size_lookup_rematerializations);
 }
 
 void testRage(unsigned numHeaps, function<unsigned(unsigned)> allocationSize, unsigned numThreads,

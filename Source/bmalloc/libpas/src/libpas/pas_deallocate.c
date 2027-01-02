@@ -36,6 +36,7 @@
 #include "pas_mte.h"
 #include "pas_page_base.h"
 #include "pas_prefault_supply.h"
+#include "pas_prefault_supply_inlines.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
 #include "pas_scavenger.h"
 #include "pas_segregated_page_inlines.h"

@@ -41,7 +41,6 @@ struct pas_baseline_allocator_table {
     pthread_once_t once_control;
 };
 
-PAS_API extern pas_baseline_allocator_table pas_baseline_allocator_table_instance;
 
 PAS_API void pas_baseline_allocator_table_initialize_if_necessary(void);
 

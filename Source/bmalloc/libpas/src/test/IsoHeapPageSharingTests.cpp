@@ -47,6 +47,7 @@
 #include "pas_page_sharing_participant.h"
 #include "pas_scavenger.h"
 #include "pas_segregated_size_directory.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache.h"
 #include <set>
 #include <vector>
@@ -73,7 +74,7 @@ void testTakePages(unsigned firstObjectSize,
     static constexpr bool verbose = false;
     
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 
     set<void*> objects;
     vector<void*> objectList;
@@ -91,10 +92,10 @@ void testTakePages(unsigned firstObjectSize,
         secondHeap->segregated_heap.runtime_config->sharing_mode,
         pas_share_pages);
 
-    pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+    pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
     
     for (size_t index = firstCount; index--;) {
-        pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+        pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
         void* object = iso_try_allocate(&firstHeapRef);
         CHECK(object);
         CHECK(!objects.count(object));
@@ -108,7 +109,7 @@ void testTakePages(unsigned firstObjectSize,
     
     pas_thread_local_cache_shrink(pas_thread_local_cache_get(&iso_heap_config), pas_lock_is_not_held);
     pas_baseline_allocator_table_for_all(pas_allocator_scavenge_force_stop_action);
-    pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+    pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
     
     for (void* object : objectList) {
         iso_deallocate(object);
@@ -133,13 +134,13 @@ void testTakePages(unsigned firstObjectSize,
 
     pas_thread_local_cache_shrink(pas_thread_local_cache_get(&iso_heap_config), pas_lock_is_not_held);
     pas_baseline_allocator_table_for_all(pas_allocator_scavenge_force_stop_action);
-    pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+    pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
 
     // This test assumes that we will allocate and free enough objects of the first size that even
     // if we don't verifyBeforeReusing (which shrinks the heap), we will end up having free pages
     // in the first size class. That will have to trigger a delta if the use_epoch didn't do that
     // already.
-    CHECK(pas_page_sharing_pool_has_delta(&pas_physical_page_sharing_pool_instance.base));
+    CHECK(pas_page_sharing_pool_has_delta(&pas_congregation_static_data_instance.physical_page_sharing_pool.base));
 
     if (verbose)
         cout << "Starting loop that takes pages.\n";
@@ -148,13 +149,13 @@ void testTakePages(unsigned firstObjectSize,
         if (verbose)
             cout << "index = " << index << "\n";
         
-        pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+        pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
         if (index == 1) {
             // This test assumes that we will allocate and free enough objects of the first size
             // that even if we don't verifyBeforeReusing (which shrinks the heap), we will end up
             // reusing pages from the first size class.
             CHECK(pas_page_sharing_pool_has_current_participant(
-                      &pas_physical_page_sharing_pool_instance.base));
+                      &pas_congregation_static_data_instance.physical_page_sharing_pool.base));
         }
 
         if (verbose)
@@ -177,7 +178,7 @@ void testTakePages(unsigned firstObjectSize,
     
     pas_thread_local_cache_shrink(pas_thread_local_cache_get(&iso_heap_config), pas_lock_is_not_held);
     pas_baseline_allocator_table_for_all(pas_allocator_scavenge_force_stop_action);
-    pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+    pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
     
     CHECK_EQUAL(numCommittedPages(),
                 expectedNumberOfCommittedPagesAfterReusing);
@@ -196,7 +197,7 @@ void testTakePages(unsigned firstObjectSize,
     }
     
     for (size_t index = 0; index < thirdCount; ++index) {
-        pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+        pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
         void* object = iso_try_allocate(&firstHeapRef);
         CHECK(object);
         CHECK(!objects.count(object));
@@ -209,14 +210,14 @@ void testTakePages(unsigned firstObjectSize,
     
     pas_thread_local_cache_shrink(pas_thread_local_cache_get(&iso_heap_config), pas_lock_is_not_held);
     pas_baseline_allocator_table_for_all(pas_allocator_scavenge_force_stop_action);
-    pas_page_sharing_pool_verify(&pas_physical_page_sharing_pool_instance.base, pas_lock_is_not_held);
+    pas_page_sharing_pool_verify(&pas_congregation_static_data_instance.physical_page_sharing_pool.base, pas_lock_is_not_held);
     
     CHECK_EQUAL(numCommittedPages(),
                 expectedNumberOfCommittedPagesAtEnd);
     CHECK_EQUAL(numPageIndices(),
                 expectedNumberOfPageIndicesAtEnd);
     
-    CHECK_EQUAL(pas_scavenger_instance.current_state, pas_scavenger_state_no_thread);
+    CHECK_EQUAL(PAS_CONGREGATION_CORE_PTR->scavenger.current_state, pas_scavenger_state_no_thread);
 }
 
 void testTakePagesFromCorrectHeap(unsigned numHeaps,
@@ -228,7 +229,7 @@ void testTakePagesFromCorrectHeap(unsigned numHeaps,
     pas_scavenger_suspend();
 
     pas_heap_for_config_force_bootstrap = true; // Otherwise we take things from utility and that throws this test off.
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
     
     pas_heap_ref* heapRefs = new pas_heap_ref[numHeaps];
@@ -714,7 +715,7 @@ void testLargeHeapTakesPagesFromCorrectLargeHeap()
     static constexpr bool verbose = false;
     
     pas_scavenger_suspend();
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
     
     pas_heap_ref heapRefOne = ISO_HEAP_REF_INITIALIZER(64);
@@ -992,7 +993,7 @@ void testLargeHeapTakesPagesFromCorrectLargeHeapAllocateAfterFreeOnAnotherLargeH
     static constexpr bool verbose = false;
     
     pas_scavenger_suspend();
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
     
     pas_heap_ref heapRefOne = ISO_HEAP_REF_INITIALIZER(2000000);
@@ -1138,7 +1139,7 @@ void testLargeHeapTakesPagesFromCorrectLargeHeapWithFancyOrder()
     static constexpr bool verbose = false;
     
     pas_scavenger_suspend();
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
     
     pas_heap_ref heapRefOne = ISO_HEAP_REF_INITIALIZER(64);
@@ -1763,7 +1764,7 @@ void testSmallHeapTakesPagesFromCorrectLargeHeapAllocateAfterFreeOnAnotherLargeH
     static constexpr bool verbose = false;
     
     pas_scavenger_suspend();
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
     
     pas_heap_ref heapRefOne = ISO_HEAP_REF_INITIALIZER(64);
@@ -1999,7 +2000,7 @@ pas_segregated_size_directory* primitiveSmallThreeDirectory;
 void setupThingy()
 {
     pas_scavenger_suspend();
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
     
     smallHeapOne = iso_heap_ref_get_heap(&smallHeapRefOne);
@@ -2961,7 +2962,7 @@ void testFullVdirToLargeNewLateLargeAllocation()
     static constexpr bool verbose = false;
     
     // Maybe we will need to do this for other tests in this file.
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
     
     setupThingy();
@@ -4259,11 +4260,11 @@ constexpr uint64_t participantEpochOffset = 1ull << 40;
 // only the newer participant is decommitted.
 void testSegregatedVariantEpochOffsetsDelayDecommit()
 {
-    pas_epoch_data_instance.is_counter = true;
+    pas_common_sealable_static_data_instance.epoch.is_counter = true;
     setupThingy();
 
-    pas_segregated_participant_epoch_offsets[pas_small_segregated_page_config_variant] = 0;
-    pas_segregated_participant_epoch_offsets[pas_medium_segregated_page_config_variant] = participantEpochOffset;
+    pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.segregated[pas_small_segregated_page_config_variant] = 0;
+    pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.segregated[pas_medium_segregated_page_config_variant] = participantEpochOffset;
 
     pas_heap_ref smallHeapRef = ISO_HEAP_REF_INITIALIZER(32);
     pas_heap_ref mediumHeapRef = ISO_HEAP_REF_INITIALIZER(4096);
@@ -4318,11 +4319,11 @@ void testSegregatedVariantEpochOffsetsDelayDecommit()
 
 void testLargeSharingPoolEpochOffsetDelaysDecommit()
 {
-    pas_epoch_data_instance.is_counter = true;
+    pas_common_sealable_static_data_instance.epoch.is_counter = true;
     setupThingy();
 
-    pas_segregated_participant_epoch_offsets[pas_small_segregated_page_config_variant] = 0;
-    pas_page_sharing_participant_large_sharing_pool_epoch_offset = participantEpochOffset;
+    pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.segregated[pas_small_segregated_page_config_variant] = 0;
+    pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.large_sharing_pool = participantEpochOffset;
 
     pas_heap_ref smallHeapRef = ISO_HEAP_REF_INITIALIZER(32);
     pas_heap_ref largeHeapRef = ISO_HEAP_REF_INITIALIZER(1000000);
@@ -4409,7 +4410,7 @@ void testScavengerEventuallyReturnsMemory(unsigned objectSize,
     }
     
     scavengerCompletionHeap = iso_heap_ref_get_heap(&heapRef);
-    pas_scavenger_instance.completion_callback = scavengerCompletionCallback;
+    PAS_CONGREGATION_CORE_PTR->scavenger.completion_callback = scavengerCompletionCallback;
 
     scavengerSetupCallback();
     
@@ -4455,7 +4456,7 @@ void testScavengerEventuallyReturnsMemoryEvenWithoutManualShrink(unsigned object
     }
     
     scavengerCompletionHeap = iso_heap_ref_get_heap(&heapRef);
-    pas_scavenger_instance.completion_callback = scavengerCompletionCallback;
+    PAS_CONGREGATION_CORE_PTR->scavenger.completion_callback = scavengerCompletionCallback;
     
     for (void* object : objectList)
         iso_deallocate(object);
@@ -4491,13 +4492,13 @@ void testScavengerShutsDownEventually(unsigned objectSize,
                                       double deepSleepTimeoutInMilliseconds,
                                       double periodInMilliseconds)
 {
-    pas_scavenger_instance.deep_sleep_timeout_in_milliseconds = deepSleepTimeoutInMilliseconds;
-    pas_scavenger_instance.period_in_milliseconds = periodInMilliseconds;
+    PAS_CONGREGATION_CORE_PTR->scavenger.deep_sleep_timeout_in_milliseconds = deepSleepTimeoutInMilliseconds;
+    PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds = periodInMilliseconds;
     
     testScavengerEventuallyReturnsMemory(
         objectSize, count,
         [] () {
-            pas_scavenger_instance.will_shut_down_callback = scavengerShutDownCallback;
+            PAS_CONGREGATION_CORE_PTR->scavenger.will_shut_down_callback = scavengerShutDownCallback;
         });
     
     unique_lock<mutex> locker(scavengerShutDownMutex);
@@ -4674,8 +4675,8 @@ void addIsoHeapPageSharingTests()
     TestScope enableBalancing(
         "enable-balancing",
         [] () {
-            pas_physical_page_sharing_pool_instance.balancing_enabled = true;
-            pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = true;
+            pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled = true;
+            pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = true;
         });
     
     InstallVerifier installVerifier;
@@ -4686,7 +4687,7 @@ void addIsoHeapPageSharingTests()
         TestScope testScope(
             "forward_min_epoch",
             [] () {
-                pas_large_sharing_pool_instance.epoch_update_mode_setting =
+                pas_congregation_static_data_instance.large_sharing_pool.epoch_update_mode_setting =
                     pas_large_sharing_pool_forward_min_epoch;
             });
         addAllTests();
@@ -4696,7 +4697,7 @@ void addIsoHeapPageSharingTests()
         TestScope testScope(
             "combined_use_epoch",
             [] () {
-                pas_large_sharing_pool_instance.epoch_update_mode_setting =
+                pas_congregation_static_data_instance.large_sharing_pool.epoch_update_mode_setting =
                     pas_large_sharing_pool_combined_use_epoch;
             });
         addAllTests();

@@ -29,6 +29,6 @@
 
 #include "pas_heap_lock.h"
 
-PAS_DEFINE_LOCK(pas_heap);
+/* The lock itself is in pas_congregation_core (see pas_static_data.c). */
 
 #endif /* LIBPAS_ENABLED */

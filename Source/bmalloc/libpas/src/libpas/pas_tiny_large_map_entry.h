@@ -86,60 +86,11 @@ static inline uintptr_t pas_tiny_large_map_entry_end(pas_tiny_large_map_entry en
         + pas_tiny_large_map_entry_begin(entry, base);
 }
 
-static inline pas_large_heap* pas_tiny_large_map_entry_heap(pas_tiny_large_map_entry entry)
-{
-    return pas_heap_table_instance.table[(uintptr_t)entry.bytes[3] | ((uintptr_t)entry.bytes[4] << 8)];
-}
-
 static inline bool pas_tiny_large_map_entry_delegated_to_system_malloc(
     pas_tiny_large_map_entry entry)
 {
     PAS_UNUSED_PARAM(entry);
     return false;
-}
-
-static inline pas_large_map_entry pas_tiny_large_map_entry_get_entry(pas_tiny_large_map_entry entry,
-                                                                     uintptr_t base)
-{
-    pas_large_map_entry result;
-    result.begin = pas_tiny_large_map_entry_begin(entry, base);
-    result.end = pas_tiny_large_map_entry_end(entry, base);
-    result.heap = pas_tiny_large_map_entry_heap(entry);
-    result.delegated_to_system_malloc = pas_tiny_large_map_entry_delegated_to_system_malloc(entry);
-    return result;
-}
-
-static inline bool pas_tiny_large_map_entry_can_create(pas_large_map_entry entry)
-{
-    static const bool verbose = false;
-    pas_tiny_large_map_entry result;
-    uintptr_t base;
-    if (!pas_heap_table_has_index(entry.heap))
-        return false;
-    if (verbose) {
-        pas_log("going to create tiny for %p...%p, heap = %p.\n",
-                (void*)entry.begin, (void*)entry.end, entry.heap);
-    }
-    base = pas_tiny_large_map_entry_base(entry.begin);
-    if (verbose)
-        pas_log("base = %p.\n", (void*)base);
-    result = pas_tiny_large_map_entry_create(entry);
-    if (verbose) {
-        pas_log("encoded: %u, %u, %u, %u, %u\n",
-                (unsigned)result.bytes[0],
-                (unsigned)result.bytes[1],
-                (unsigned)result.bytes[2],
-                (unsigned)result.bytes[3],
-                (unsigned)result.bytes[4]);
-        pas_log("round tripped: %p...%p, heap = %p.\n",
-                (void*)pas_tiny_large_map_entry_begin(result, base),
-                (void*)pas_tiny_large_map_entry_end(result, base),
-                (void*)pas_tiny_large_map_entry_heap(result));
-    }
-    return entry.begin == pas_tiny_large_map_entry_begin(result, base)
-        && entry.end == pas_tiny_large_map_entry_end(result, base)
-        && entry.heap == pas_tiny_large_map_entry_heap(result)
-        && entry.delegated_to_system_malloc == pas_tiny_large_map_entry_delegated_to_system_malloc(result);
 }
 
 static inline pas_tiny_large_map_entry pas_tiny_large_map_entry_create_empty(void)

@@ -32,6 +32,7 @@
 #include "pas_designated_intrinsic_heap_inlines.h"
 #include "pas_heap_lock.h"
 #include "pas_segregated_heap.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache_layout.h"
 #include "pas_thread_local_cache_node.h"
 
@@ -91,8 +92,8 @@ static void set_up_range(initialize_data* data,
             target_allocator_index, PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES, &target_allocator_index);
         PAS_ASSERT(!result);
         
-        PAS_ASSERT(target_allocator_index >= pas_thread_local_cache_layout_data_instance.next_allocator_index);
-        pas_thread_local_cache_layout_data_instance.next_allocator_index = target_allocator_index;
+        PAS_ASSERT(target_allocator_index >= pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index);
+        pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index = target_allocator_index;
 
         if (designated_index == designated_begin) {
             PAS_ASSERT(!directory);
@@ -149,9 +150,9 @@ void pas_designated_intrinsic_heap_initialize(pas_segregated_heap* heap,
 
     /* This only works if it's called before anything else happens. */
     pas_heap_lock_assert_held();
-    PAS_ASSERT(!pas_thread_local_cache_node_first);
+    PAS_ASSERT(!pas_congregation_static_data_instance.thread_local_cache_node_first);
     PAS_ASSERT(
-        pas_thread_local_cache_layout_data_instance.next_allocator_index == PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES);
+        pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index == PAS_LOCAL_ALLOCATOR_UNSELECTED_NUM_INDICES);
     PAS_ASSERT(pas_compact_atomic_segregated_size_directory_ptr_is_null(
                    &heap->basic_size_directory_and_head));
 
@@ -249,7 +250,7 @@ void pas_designated_intrinsic_heap_initialize(pas_segregated_heap* heap,
 
             PAS_ASSERT(
                 result.index * data.num_allocator_indices
-                < pas_thread_local_cache_layout_data_instance.next_allocator_index);
+                < pas_congregation_static_data_instance.thread_local_cache_layout.next_allocator_index);
         }
     }
 }

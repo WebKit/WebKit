@@ -69,11 +69,6 @@ struct pas_thread_local_cache_layout_data {
     pas_lock hashtable_lock;
 };
 
-PAS_API extern pas_thread_local_cache_layout_data pas_thread_local_cache_layout_data_instance;
-
-PAS_DECLARE_LOCK_FUNCTIONS(pas_thread_local_cache_layout_hashtable_lock,
-                           pas_thread_local_cache_layout_data_instance.hashtable_lock);
-
 PAS_API pas_allocator_index pas_thread_local_cache_layout_add_node(
     pas_thread_local_cache_layout_node node);
 
@@ -115,7 +110,7 @@ static PAS_ALWAYS_INLINE pas_thread_local_cache_layout_node pas_thread_local_cac
 }
 
 #define PAS_THREAD_LOCAL_CACHE_LAYOUT_EACH_ALLOCATOR(node) \
-    uintptr_t internal_node_index = 0, internal_segment = (uintptr_t)pas_thread_local_cache_layout_data_instance.first_segment, internal_node = (uintptr_t)pas_thread_local_cache_layout_segment_get_node((pas_thread_local_cache_layout_segment*)internal_segment, internal_node_index); \
+    uintptr_t internal_node_index = 0, internal_segment = (uintptr_t)pas_congregation_static_data_instance.thread_local_cache_layout.first_segment, internal_node = (uintptr_t)pas_thread_local_cache_layout_segment_get_node((pas_thread_local_cache_layout_segment*)internal_segment, internal_node_index); \
     (node = ((pas_thread_local_cache_layout_node)internal_node)); \
     internal_node = (uintptr_t)pas_thread_local_cache_layout_segment_next_node((pas_thread_local_cache_layout_segment**)&internal_segment, &internal_node_index)
 

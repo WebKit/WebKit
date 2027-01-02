@@ -334,7 +334,8 @@ typedef struct {
         PAS_HEAP_CONFIG_SPECIALIZATIONS(name ## _heap_config), \
         .pgm_enabled = true, \
         .delegate_large_user_allocations = ((pas_basic_heap_config_arguments){__VA_ARGS__}).delegate_large_user_allocations, \
-        .large_map_variant = ((pas_basic_heap_config_arguments){__VA_ARGS__}).large_map_variant \
+        .large_map_variant = ((pas_basic_heap_config_arguments){__VA_ARGS__}).large_map_variant, \
+        .chapter = &pas_chapter_static_data_instance \
     })
 
 #define PAS_BASIC_HEAP_CONFIG_SEGREGATED_HEAP_DECLARATIONS(name, upcase_name) \

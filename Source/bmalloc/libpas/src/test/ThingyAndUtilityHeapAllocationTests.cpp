@@ -49,6 +49,7 @@
 #include "pas_scavenger.h"
 #include "pas_segregated_size_directory.h"
 #include "pas_segregated_size_directory_inlines.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache.h"
 #include "pas_utility_heap.h"
 #include "thingy_heap.h"
@@ -537,7 +538,7 @@ void testSimpleAllocation(const Allocator& allocator,
     
 #if TLC
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
     
     for (size_t index = count; index--;) {
@@ -566,7 +567,7 @@ void testSimpleAllocation(const Allocator& allocator,
     
     verifyHeapEmpty(allocator.heap());
     
-    CHECK_EQUAL(pas_scavenger_instance.current_state, pas_scavenger_state_no_thread);
+    CHECK_EQUAL(PAS_CONGREGATION_CORE_PTR->scavenger.current_state, pas_scavenger_state_no_thread);
 }
 
 #if SEGHEAP
@@ -662,7 +663,7 @@ void testAllocationWithInterleavedFragmentation(const Allocator& allocator,
     
 #if TLC
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
     
     for (size_t index = count; index--;) {
@@ -721,7 +722,7 @@ void testAllocationWithInterleavedFragmentation(const Allocator& allocator,
     CHECK_EQUAL(allocator.allocateSlowPathCount(), expectedAllocateSlowPathCount);
 #endif // PAS_ENABLE_TESTING
 
-    CHECK_EQUAL(pas_scavenger_instance.current_state, pas_scavenger_state_no_thread);
+    CHECK_EQUAL(PAS_CONGREGATION_CORE_PTR->scavenger.current_state, pas_scavenger_state_no_thread);
 }
 
 void testFreeListRefillSpans(unsigned prewarmObjectSize,
@@ -734,7 +735,7 @@ void testFreeListRefillSpans(unsigned prewarmObjectSize,
     
 #if TLC
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
 
     if (prewarmObjectSize) {
@@ -807,7 +808,7 @@ void testFreeListRefillSpans(unsigned prewarmObjectSize,
 #endif // PAS_ENABLE_TESTING
     CHECK_EQUAL(numCommittedViews(&thingy_primitive_heap), 1 + numExtraCommittedPages);
 
-    CHECK_EQUAL(pas_scavenger_instance.current_state, pas_scavenger_state_no_thread);
+    CHECK_EQUAL(PAS_CONGREGATION_CORE_PTR->scavenger.current_state, pas_scavenger_state_no_thread);
 }
 #endif // SEGHEAP
 
@@ -832,21 +833,21 @@ void testInternalScavenge(unsigned firstObjectSize,
                           bool checkHeapLock)
 {
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
-    pas_physical_page_sharing_pool_instance.balancing_enabled = true;
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled = true;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
 
     set<void*> objects;
     vector<void*> objectList;
     
     pas_page_sharing_pool_verify(
-        &pas_physical_page_sharing_pool_instance.base,
+        &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
         pas_lock_is_not_held);
     
     for (size_t index = firstCount; index--;) {
         pas_page_sharing_pool_verify(
-            &pas_physical_page_sharing_pool_instance.base,
+            &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
             pas_lock_is_not_held);
         void* object = thingy_try_allocate_primitive(firstObjectSize);
         CHECK(object);
@@ -859,7 +860,7 @@ void testInternalScavenge(unsigned firstObjectSize,
     if (verifyBeforeFreeing)
         verifyObjectSet(objects, &thingy_primitive_heap, resultingFirstObjectSize);
     pas_page_sharing_pool_verify(
-        &pas_physical_page_sharing_pool_instance.base,
+        &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
         pas_lock_is_not_held);
     
     for (void* object : objectList) {
@@ -876,24 +877,24 @@ void testInternalScavenge(unsigned firstObjectSize,
     if (verifyBeforeReusing)
         verifyHeapEmpty(&thingy_primitive_heap);
     pas_page_sharing_pool_verify(
-        &pas_physical_page_sharing_pool_instance.base,
+        &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
         pas_lock_is_not_held);
 
     // This test assumes that we will allocate and free enough objects of the first size that even
     // if we don't verifyBeforeReusing (which shrinks the heap), we will end up having free pages
     // in the first size class. That will have to trigger a delta if the use_epoch didn't do that
     // already.
-    CHECK(pas_page_sharing_pool_has_delta(&pas_physical_page_sharing_pool_instance.base));
+    CHECK(pas_page_sharing_pool_has_delta(&pas_congregation_static_data_instance.physical_page_sharing_pool.base));
 
     for (size_t index = 0; index < secondCount; ++index) {
         pas_page_sharing_pool_verify(
-            &pas_physical_page_sharing_pool_instance.base,
+            &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
             pas_lock_is_not_held);
         if (index == 1) {
             // This test assumes that we will allocate and free enough objects of the first size
             // that even if we don't verifyBeforeReusing (which shrinks the heap), we will end up
             // reusing pages from the first size class.
-            CHECK(pas_page_sharing_pool_has_current_participant(&pas_physical_page_sharing_pool_instance.base));
+            CHECK(pas_page_sharing_pool_has_current_participant(&pas_congregation_static_data_instance.physical_page_sharing_pool.base));
         }
         void* object = thingy_try_allocate_primitive(secondObjectSize);
     
@@ -907,7 +908,7 @@ void testInternalScavenge(unsigned firstObjectSize,
     if (verifyAfterReusing)
         verifyObjectSet(objects, &thingy_primitive_heap, resultingSecondObjectSize);
     pas_page_sharing_pool_verify(
-        &pas_physical_page_sharing_pool_instance.base,
+        &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
         pas_lock_is_not_held);
     
     CHECK_EQUAL(numCommittedViews(&thingy_primitive_heap),
@@ -927,7 +928,7 @@ void testInternalScavenge(unsigned firstObjectSize,
     
     for (size_t index = 0; index < thirdCount; ++index) {
         pas_page_sharing_pool_verify(
-            &pas_physical_page_sharing_pool_instance.base,
+            &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
             pas_lock_is_not_held);
         void* object = thingy_try_allocate_primitive(firstObjectSize);
         CHECK(object);
@@ -944,7 +945,7 @@ void testInternalScavenge(unsigned firstObjectSize,
             });
     }
     pas_page_sharing_pool_verify(
-        &pas_physical_page_sharing_pool_instance.base,
+        &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
         pas_lock_is_not_held);
     
     CHECK_EQUAL(numCommittedViews(&thingy_primitive_heap),
@@ -952,15 +953,15 @@ void testInternalScavenge(unsigned firstObjectSize,
     CHECK_EQUAL(numViews(&thingy_primitive_heap),
                 expectedNumberOfPageIndicesAtEnd);
     
-    CHECK_EQUAL(pas_scavenger_instance.current_state, pas_scavenger_state_no_thread);
+    CHECK_EQUAL(PAS_CONGREGATION_CORE_PTR->scavenger.current_state, pas_scavenger_state_no_thread);
 }
 
 void testInternalScavengeFromCorrectDirectory(size_t firstSize, size_t secondSize, size_t thirdSize)
 {
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
-    pas_physical_page_sharing_pool_instance.balancing_enabled = true;
-    pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility = false;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled = true;
+    pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility = false;
     pas_large_utility_free_heap_talks_to_large_sharing_pool = false;
 
     void* object1 = thingy_try_allocate_primitive(firstSize);
@@ -1088,7 +1089,7 @@ void testInternalScavengeFromCorrectDirectory(size_t firstSize, size_t secondSiz
         pas_segregated_directory_get(&directory3->base, 0),
         view3);
 
-    CHECK_EQUAL(pas_scavenger_instance.current_state, pas_scavenger_state_no_thread);
+    CHECK_EQUAL(PAS_CONGREGATION_CORE_PTR->scavenger.current_state, pas_scavenger_state_no_thread);
 }
 #endif // TLC
 
@@ -1125,7 +1126,7 @@ void testSizeClassCreationImpl(const vector<SizeClassProgram>& programs)
 {
     pas_scavenger_suspend(); // Because otherwise the CounterScope might see slow paths due to the scavenger collecting TLAs.
 #if TLC
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
     map<size_t, pas_segregated_size_directory*> sizeMap;
     for (const SizeClassProgram& program : programs) {
@@ -1173,7 +1174,7 @@ void testSpuriousEligibility()
     
 #if TLC
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
     
     unsigned objectSize = 16;
@@ -1266,7 +1267,7 @@ void testSpuriousEligibility()
         CHECK_EQUAL(reallocatedObject, object);
     }
 
-    CHECK_EQUAL(pas_scavenger_instance.current_state, pas_scavenger_state_no_thread);
+    CHECK_EQUAL(PAS_CONGREGATION_CORE_PTR->scavenger.current_state, pas_scavenger_state_no_thread);
 }
 
 void testBasicSizeClassNotSet()
@@ -1537,7 +1538,7 @@ void testComplexLargeAllocationImpl(const ComplexAllocator& allocator,
     static constexpr bool verbose = false;
     
 #if TLC
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
     map<void*, size_t> objectByPtr;
     map<string, void*> objectByKey;
@@ -1605,7 +1606,7 @@ void testAllocationCountProgression(const ComplexAllocator& allocator,
 {
 #if TLC
     pas_scavenger_suspend();
-    pas_large_sharing_pool_instance.validate_each_splat = true;
+    pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
     map<void*, size_t> objectByPtr;
     set<uintptr_t> objectBeginnings;
@@ -1641,7 +1642,7 @@ void testAllocationChaos(unsigned numThreads, unsigned numIsolatedHeaps,
 {
 #if TLC
     if (validateEachSplat)
-        pas_large_sharing_pool_instance.validate_each_splat = true;
+        pas_congregation_static_data_instance.large_sharing_pool.validate_each_splat = true;
 #endif
 
     static constexpr bool verbose = false;

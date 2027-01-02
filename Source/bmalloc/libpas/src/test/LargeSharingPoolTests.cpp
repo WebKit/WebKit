@@ -34,6 +34,7 @@
 #include "pas_page_malloc.h"
 #include "pas_physical_memory_transaction.h"
 #include "pas_scavenger.h"
+#include "pas_static_data_prefix.h"
 #include <vector>
 
 #define PG (pas_page_malloc_alignment())
@@ -143,7 +144,7 @@ void testGoodCoalesceEpochUpdate()
     pas_scavenger_suspend();
     pas_physical_memory_transaction_construct(&transaction);
 
-    CHECK_EQUAL(pas_epoch_data_instance.current_epoch, 0);
+    CHECK_EQUAL(pas_common_sealable_static_data_instance.epoch.current_epoch, 0);
     
     pas_heap_lock_lock();
     pas_large_sharing_pool_boot_free(

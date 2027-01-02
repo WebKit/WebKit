@@ -53,7 +53,6 @@ struct pas_all_heaps {
     size_t count;
 };
 
-PAS_API extern pas_all_heaps pas_all_heaps_instance;
 
 /* Have to hold the heap lock to call this. */
 PAS_API void pas_all_heaps_add_heap(pas_heap* heap);

@@ -31,8 +31,7 @@
 
 #include "pas_bootstrap_free_heap.h"
 #include "pas_heap_lock.h"
-
-pas_large_expendable_memory* pas_large_expendable_memory_head;
+#include "pas_static_data.h"
 
 static void allocate_new_large_expendable_memory(void)
 {
@@ -50,12 +49,12 @@ static void allocate_new_large_expendable_memory(void)
     PAS_ASSERT(new_memory_result.begin);
     new_memory = (pas_large_expendable_memory*)new_memory_result.begin;
 
-    new_memory->next = pas_large_expendable_memory_head;
+    new_memory->next = pas_congregation_static_data_instance.large_expendable_memory_head;
     pas_expendable_memory_construct(&new_memory->header, PAS_LARGE_EXPENDABLE_MEMORY_PAYLOAD_SIZE);
 
     pas_store_store_fence();
 
-    pas_large_expendable_memory_head = new_memory;
+    pas_congregation_static_data_instance.large_expendable_memory_head = new_memory;
 }
 
 void* pas_large_expendable_memory_allocate(size_t size, size_t alignment, const char* name)
@@ -64,12 +63,12 @@ void* pas_large_expendable_memory_allocate(size_t size, size_t alignment, const 
     
     pas_heap_lock_assert_held();
 
-    if (!pas_large_expendable_memory_head)
+    if (!pas_congregation_static_data_instance.large_expendable_memory_head)
         allocate_new_large_expendable_memory();
 
     result = pas_expendable_memory_try_allocate(
-        &pas_large_expendable_memory_head->header,
-        pas_large_expendable_memory_payload(pas_large_expendable_memory_head),
+        &pas_congregation_static_data_instance.large_expendable_memory_head->header,
+        pas_large_expendable_memory_payload(pas_congregation_static_data_instance.large_expendable_memory_head),
         size, alignment, pas_large_expendable_heap_kind, name);
     if (result)
         return result;
@@ -77,8 +76,8 @@ void* pas_large_expendable_memory_allocate(size_t size, size_t alignment, const 
     allocate_new_large_expendable_memory();
 
     return pas_expendable_memory_allocate(
-        &pas_large_expendable_memory_head->header,
-        pas_large_expendable_memory_payload(pas_large_expendable_memory_head),
+        &pas_congregation_static_data_instance.large_expendable_memory_head->header,
+        pas_large_expendable_memory_payload(pas_congregation_static_data_instance.large_expendable_memory_head),
         size, alignment, pas_large_expendable_heap_kind, name);
 }
 
@@ -104,7 +103,7 @@ bool pas_large_expendable_memory_scavenge(pas_expendable_memory_scavenge_kind ki
 
     result = false;
 
-    for (memory = pas_large_expendable_memory_head; memory; memory = memory->next) {
+    for (memory = pas_congregation_static_data_instance.large_expendable_memory_head; memory; memory = memory->next) {
         result |= pas_expendable_memory_scavenge(
             &memory->header, pas_large_expendable_memory_payload(memory), kind);
     }

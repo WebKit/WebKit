@@ -33,6 +33,7 @@
 #include "pas_debug_spectrum.h"
 #include "pas_page_malloc.h"
 #include "pas_physical_memory_transaction.h"
+#include "pas_static_data.h"
 #include "pas_stream.h"
 #include "pas_virtual_range.h"
 
@@ -63,10 +64,10 @@ bool pas_large_free_heap_deferred_commit_log_add(
     pas_allocation_config allocation_config;
     
     if (!log->total
-        && &pas_virtual_range_common_lock != transaction->lock_held
-        && !pas_lock_try_lock(&pas_virtual_range_common_lock)) {
+        && &pas_congregation_static_data_instance.virtual_range_common_lock != transaction->lock_held
+        && !pas_lock_try_lock(&pas_congregation_static_data_instance.virtual_range_common_lock)) {
         pas_physical_memory_transaction_did_fail_to_acquire_lock(
-            transaction, &pas_virtual_range_common_lock);
+            transaction, &pas_congregation_static_data_instance.virtual_range_common_lock);
         return false;
     }
     
@@ -135,8 +136,8 @@ static void commit_all(
     if (for_real)
         commit(current_range);
     
-    if (&pas_virtual_range_common_lock != transaction->lock_held)
-        pas_lock_unlock(&pas_virtual_range_common_lock);
+    if (&pas_congregation_static_data_instance.virtual_range_common_lock != transaction->lock_held)
+        pas_lock_unlock(&pas_congregation_static_data_instance.virtual_range_common_lock);
     
     log->total = 0;
 }

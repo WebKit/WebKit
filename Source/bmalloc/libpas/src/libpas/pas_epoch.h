@@ -43,7 +43,6 @@ struct pas_epoch_data {
     bool is_first_get;
 };
 
-PAS_API extern pas_epoch_data pas_epoch_data_instance;
 
 #define PAS_EPOCH_INVALID 0
 #define PAS_EPOCH_MIN 1

@@ -43,6 +43,7 @@
 #include "pas_segregated_page.h"
 #include "pas_segregated_page_config.h"
 #include "pas_segregated_size_directory.h"
+#include "pas_static_data.h"
 #include "pas_status_reporter.h"
 #include "pas_utility_heap.h"
 #include "pas_utils.h"
@@ -113,7 +114,7 @@ RuntimeConfigTestScope::RuntimeConfigTestScope(
             FOR_EACH_RUNTIME_CONFIG(bmalloc, setUp);
             FOR_EACH_RUNTIME_CONFIG(tagged_bmalloc, setUp);
             FOR_EACH_RUNTIME_CONFIG(hotbit, setUp);
-            setUp(pas_utility_heap_instance.runtime_config);
+            setUp(pas_chapter_static_data_instance.utility_heap.runtime_config);
             setUp(jit_heap_runtime_config);
         })
 {
@@ -132,7 +133,7 @@ ForceBitfit::ForceBitfit()
     : RuntimeConfigTestScope(
         "force-bitfit",
         [] (pas_heap_runtime_config& runtimeConfig) {
-            if (&runtimeConfig != &pas_utility_heap_instance.runtime_config) {
+            if (&runtimeConfig != &pas_chapter_static_data_instance.utility_heap.runtime_config) {
                 runtimeConfig.max_segregated_object_size = 0;
                 runtimeConfig.max_bitfit_object_size = UINT_MAX;
             }
@@ -153,7 +154,7 @@ ForceSegregated::ForceSegregated()
     : RuntimeConfigTestScope(
         "force-segregated",
         [] (pas_heap_runtime_config& runtimeConfig) {
-            if (&runtimeConfig != &pas_utility_heap_instance.runtime_config) {
+            if (&runtimeConfig != &pas_chapter_static_data_instance.utility_heap.runtime_config) {
                 runtimeConfig.max_segregated_object_size = UINT_MAX;
                 runtimeConfig.max_bitfit_object_size = 0;
             }
@@ -221,13 +222,13 @@ EpochIsCounter::EpochIsCounter()
     : TestScope(
         "epoch-is-counter",
         [] () {
-            pas_epoch_data_instance.is_counter = true;
-            pas_scavenger_instance.max_epoch_delta = 0;
+            pas_common_sealable_static_data_instance.epoch.is_counter = true;
+            PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta = 0;
             /* The epoch is just a counter here, so the time-based retention offsets are meaningless
                (and would keep pages from ever expiring). */
-            memset(pas_segregated_participant_epoch_offsets, 0, sizeof(pas_segregated_participant_epoch_offsets));
-            memset(pas_bitfit_participant_epoch_offsets, 0, sizeof(pas_bitfit_participant_epoch_offsets));
-            pas_page_sharing_participant_large_sharing_pool_epoch_offset = 0;
+            memset(pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.segregated, 0, sizeof(pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.segregated));
+            memset(pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.bitfit, 0, sizeof(pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.bitfit));
+            pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.large_sharing_pool = 0;
         })
 {
 }
@@ -256,7 +257,7 @@ EnablePageBalancing::EnablePageBalancing()
     : TestScope(
         "enable-page-balancing",
         [] () {
-            pas_physical_page_sharing_pool_instance.balancing_enabled = true;
+            pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled = true;
         })
 {
 }
@@ -265,7 +266,7 @@ DisablePageBalancing::DisablePageBalancing()
     : TestScope(
         "disable-page-balancing",
         [] () {
-            pas_physical_page_sharing_pool_instance.balancing_enabled = false;
+            pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled = false;
         })
 {
 }
@@ -275,7 +276,7 @@ DecommitZeroFill::DecommitZeroFill()
         "decommit-zero-fill",
         [] () {
 #if PAS_OS(DARWIN)
-            pas_page_malloc_data_instance.decommit_zero_fill = true;
+            PAS_CONGREGATION_CORE_PTR->page_malloc.decommit_zero_fill = true;
 #endif // PAS_OS(DARWIN)
         })
 {
@@ -950,10 +951,10 @@ void printStatusReport()
     pas_fd_stream stdout_stream;
     pas_fd_stream_construct(&stdout_stream, 1);
     pas_heap_lock_lock();
-    unsigned old_enabled = pas_status_reporter_instance.enabled;
-    pas_status_reporter_instance.enabled = 100;
+    unsigned old_enabled = pas_congregation_static_data_instance.status_reporter.enabled;
+    pas_congregation_static_data_instance.status_reporter.enabled = 100;
     pas_status_reporter_dump_everything(&stdout_stream.base);
-    pas_status_reporter_instance.enabled = old_enabled;
+    pas_congregation_static_data_instance.status_reporter.enabled = old_enabled;
     pas_heap_lock_unlock();
 }
 

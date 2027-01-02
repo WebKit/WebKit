@@ -124,12 +124,11 @@ struct pas_scavenger {
 #endif
 };
 
-PAS_API extern pas_scavenger pas_scavenger_instance;
 
 /* If successful, arranges for the scavenger to call the callback
  * with userdata as an argument. The scavenger will try to call it
  * approximately once per the specified period, but no faster than once every
- * pas_scavenger_instance.period_in_milliseconds ms.
+ * the scavenger's period_in_milliseconds ms.
  * This callback will only be called from the scavenger thread with no locks
  * held.
  * At most PAS_SCAVENGER_MAX_FOREIGN_WORK_DESCRIPTORS can be installed.

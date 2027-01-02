@@ -38,6 +38,7 @@
 #include "pas_segregated_size_directory_inlines.h"
 #include "pas_segregated_page_inlines.h"
 #include "pas_segregated_size_directory_inlines.h"
+#include "pas_static_data.h"
 #include "pas_stream.h"
 #include "pas_thread_local_cache_layout.h"
 #include "pas_utility_heap.h"
@@ -323,7 +324,7 @@ void pas_segregated_size_directory_enable_exclusive_views(
     object_size = directory->object_size;
 
     template_directory = pas_exclusive_view_template_memo_table_get(
-        &pas_exclusive_view_template_memo_table_instance,
+        &pas_chapter_static_data_instance.exclusive_view_template_memo_table,
         pas_exclusive_view_template_memo_key_create(object_size, page_config_kind));
     if (template_directory) {
         pas_segregated_size_directory_data* template_data;
@@ -415,7 +416,7 @@ void pas_segregated_size_directory_enable_exclusive_views(
     pas_bootstrap_free_heap_allocation_config_construct(&bootstrap_allocation_config, pas_lock_is_held);
 
     pas_exclusive_view_template_memo_table_add_new(
-        &pas_exclusive_view_template_memo_table_instance,
+        &pas_chapter_static_data_instance.exclusive_view_template_memo_table,
         directory,
         NULL,
         &bootstrap_allocation_config);
@@ -438,7 +439,7 @@ pas_segregated_size_directory_select_allocator_slow(
 
         selected_index = pas_segregated_size_directory_baseline_allocator_index(directory);
         if (selected_index < PAS_NUM_BASELINE_ALLOCATORS) {
-            selected_allocator = pas_baseline_allocator_table_instance.table + selected_index;
+            selected_allocator = pas_congregation_static_data_instance.baseline_allocator_table.table + selected_index;
 
             pas_lock_lock(&selected_allocator->lock);
 
@@ -458,8 +459,8 @@ pas_segregated_size_directory_select_allocator_slow(
             a_index = pas_baseline_allocator_table_get_random_index();
             b_index = pas_baseline_allocator_table_get_random_index();
 
-            a_allocator = pas_baseline_allocator_table_instance.table + a_index;
-            b_allocator = pas_baseline_allocator_table_instance.table + b_index;
+            a_allocator = pas_congregation_static_data_instance.baseline_allocator_table.table + a_index;
+            b_allocator = pas_congregation_static_data_instance.baseline_allocator_table.table + b_index;
 
             /* If it's cheap to stop one of these then just pick either one. */
             if (!pas_local_allocator_is_active(&a_allocator->u.allocator))
@@ -488,7 +489,7 @@ pas_segregated_size_directory_select_allocator_slow(
                 continue;
         }
 
-        selected_allocator = pas_baseline_allocator_table_instance.table + selected_index;
+        selected_allocator = pas_congregation_static_data_instance.baseline_allocator_table.table + selected_index;
 
         pas_lock_lock(&selected_allocator->lock);
 
@@ -502,7 +503,7 @@ pas_segregated_size_directory_select_allocator_slow(
         }
 
         if (!pas_local_allocator_is_null(&selected_allocator->u.allocator)) {
-            pas_baseline_allocator_table_instance.num_evictions++;
+            pas_congregation_static_data_instance.baseline_allocator_table.num_evictions++;
             selected_directory = pas_segregated_view_get_size_directory(selected_allocator->u.allocator.view);
             pas_baseline_allocator_detach_directory(selected_allocator);
             /* We rely on the set function having a fence because it uses a CAS. */
@@ -656,7 +657,7 @@ take_last_empty_consider_view(pas_segregated_directory_iterate_config* config)
         pas_log("%p: considering empty index %zu, view = %p.\n", directory, index, view);
 
     if (pas_segregated_page_config_is_utility(my_page_config))
-        ownership_lock = pas_lock_for_switch_conditionally(&pas_heap_lock, heap_lock_hold_mode);
+        ownership_lock = pas_lock_for_switch_conditionally(&PAS_CONGREGATION_CORE_PTR->heap_lock, heap_lock_hold_mode);
     else
         ownership_lock = &view->ownership_lock;
 
@@ -713,7 +714,7 @@ take_last_empty_consider_view(pas_segregated_directory_iterate_config* config)
         /* The utility heap requires us to hold the heap lock anytime we'd hold the ownership, commit,
            or page locks. It just so happens that we were already holding the heap lock, and
            page_switch_lock does nothing for utility. So we should still be holding the heap lock. */
-        PAS_ASSERT(held_lock == pas_lock_for_switch_conditionally(&pas_heap_lock, heap_lock_hold_mode));
+        PAS_ASSERT(held_lock == pas_lock_for_switch_conditionally(&PAS_CONGREGATION_CORE_PTR->heap_lock, heap_lock_hold_mode));
         pas_heap_lock_assert_held();
     }
 
@@ -868,7 +869,7 @@ pas_segregated_size_directory_take_last_empty(
 
     PAS_ASSERT(pas_segregated_directory_is_doing_sharing(directory));
     pas_page_sharing_pool_did_create_delta(
-        &pas_physical_page_sharing_pool_instance.base,
+        &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
         pas_page_sharing_participant_create(
             directory,
             pas_page_sharing_participant_kind_select_for_segregated_directory(
@@ -918,7 +919,7 @@ pas_segregated_size_directory_get_allocator_from_tlc(
     if (baseline_allocator_index < PAS_NUM_BASELINE_ALLOCATORS) {
         pas_baseline_allocator* baseline_allocator;
 
-        baseline_allocator = pas_baseline_allocator_table_instance.table + baseline_allocator_index;
+        baseline_allocator = pas_congregation_static_data_instance.baseline_allocator_table.table + baseline_allocator_index;
 
         pas_lock_lock(&baseline_allocator->lock);
 

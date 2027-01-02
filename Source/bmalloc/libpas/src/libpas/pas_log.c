@@ -29,6 +29,7 @@
 
 #include <errno.h>
 #include "pas_snprintf.h"
+#include "pas_static_data.h"
 #if PAS_OS(WINDOWS)
 #include <io.h>
 typedef __int64 ssize_t;
@@ -36,11 +37,17 @@ typedef __int64 ssize_t;
 #include <unistd.h>
 #endif
 
-pthread_t pas_thread_that_is_crash_logging;
-
 // Debug option to log to a file instead of stdout by default.
 // This does not affect pas_fd_stream.
 #define PAS_DEBUG_LOG_TO_SYSLOG 0
+
+/* This file is built even when libpas is not, and then there is no static data to put this in. */
+#if LIBPAS_ENABLED
+#define PAS_THREAD_THAT_IS_CRASH_LOGGING (pas_congregation_static_data_instance.thread_that_is_crash_logging)
+#else
+static pthread_t pas_thread_that_is_crash_logging;
+#define PAS_THREAD_THAT_IS_CRASH_LOGGING pas_thread_that_is_crash_logging
+#endif
 
 #if PAS_DEBUG_LOG_TO_SYSLOG
 #include <sys/syslog.h>
@@ -63,10 +70,10 @@ void pas_vlog_fd(int fd, const char* format, va_list list)
     size_t bytes_left_to_write;
     pthread_t thread_that_is_crash_logging;
 
-    thread_that_is_crash_logging = pas_thread_that_is_crash_logging;
+    thread_that_is_crash_logging = PAS_THREAD_THAT_IS_CRASH_LOGGING;
     while (thread_that_is_crash_logging && thread_that_is_crash_logging != pthread_self()) {
         pas_compiler_fence();
-        thread_that_is_crash_logging = pas_thread_that_is_crash_logging;
+        thread_that_is_crash_logging = PAS_THREAD_THAT_IS_CRASH_LOGGING;
     }
 
     result = pas_vsnprintf(buf, PAS_LOG_MAX_BYTES, format, list);
@@ -123,6 +130,6 @@ void pas_log(const char* format, ...)
 
 void pas_start_crash_logging(void)
 {
-    pas_thread_that_is_crash_logging = pthread_self();
+    PAS_THREAD_THAT_IS_CRASH_LOGGING = pthread_self();
     pas_fence();
 }

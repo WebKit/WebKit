@@ -52,7 +52,6 @@ struct pas_status_reporter {
     pthread_once_t once_control;
 };
 
-PAS_API extern pas_status_reporter pas_status_reporter_instance;
 
 PAS_API void pas_status_reporter_dump_bitfit_directory(
     pas_stream* stream, pas_bitfit_directory* directory);

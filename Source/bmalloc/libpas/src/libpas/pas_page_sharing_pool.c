@@ -37,25 +37,13 @@
 #include "pas_page_base_config_inlines.h"
 #include "pas_physical_memory_transaction.h"
 #include "pas_scavenger.h"
+#include "pas_static_data.h"
 #include "pas_utility_heap_config.h"
 
 /* Limit the amount of VA space that is madvised before the scavanger thread gives up the commit locks
    to give other threads a chance to acquire the locks, while still providing for opportunities to
    amortize madvise syscalls. */
 static const size_t scavenge_log_bytes_limit = 1024 * 1024ull;
-
-pas_physical_page_sharing_pool pas_physical_page_sharing_pool_instance = {
-    .base = {
-        .first_delta = PAS_VERSIONED_FIELD_INITIALIZER,
-        .delta = PAS_SEGMENTED_VECTOR_INITIALIZER,
-        .participants = PAS_SEGMENTED_VECTOR_INITIALIZER,
-        .current_participant = NULL,
-        .participant_by_epoch = PAS_MIN_HEAP_INITIALIZER(pas_page_sharing_pool_min_heap)
-    },
-    .balance = 0,
-    .balancing_enabled = PAS_PAGE_BALANCING_ENABLED,
-    .balancing_enabled_for_utility = false,
-};
 
 static void verify_first_delta(pas_page_sharing_pool* pool)
 {
@@ -652,11 +640,11 @@ static void atomic_add_balance(size_t addend)
         size_t balance;
         size_t new_balance;
         
-        balance = (size_t)pas_physical_page_sharing_pool_instance.balance;
+        balance = (size_t)pas_congregation_static_data_instance.physical_page_sharing_pool.balance;
         new_balance = balance + addend;
         
         if (pas_compare_and_swap_uintptr_weak(
-                (uintptr_t*)&pas_physical_page_sharing_pool_instance.balance, balance, new_balance))
+                (uintptr_t*)&pas_congregation_static_data_instance.physical_page_sharing_pool.balance, balance, new_balance))
             return;
     }
 }
@@ -674,7 +662,7 @@ void pas_physical_page_sharing_pool_take(
     intptr_t balance_addend;
     pas_page_sharing_pool_take_result last_take_result;
     
-    if (!pas_physical_page_sharing_pool_instance.balancing_enabled)
+    if (!pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled)
         return;
 
     if (verbose)
@@ -684,7 +672,7 @@ void pas_physical_page_sharing_pool_take(
         intptr_t balance;
         intptr_t new_balance;
         
-        balance = pas_physical_page_sharing_pool_instance.balance;
+        balance = pas_congregation_static_data_instance.physical_page_sharing_pool.balance;
 
         if (verbose)
             pas_log("Balance = %zd\n", balance);
@@ -701,7 +689,7 @@ void pas_physical_page_sharing_pool_take(
         }
         
         if (pas_compare_and_swap_uintptr_weak(
-                (uintptr_t*)&pas_physical_page_sharing_pool_instance.balance,
+                (uintptr_t*)&pas_congregation_static_data_instance.physical_page_sharing_pool.balance,
                 (uintptr_t)balance, (uintptr_t)new_balance))
             break;
     }
@@ -719,7 +707,7 @@ void pas_physical_page_sharing_pool_take(
     
     while (decommit_log.total < size_remaining) {
         last_take_result = pas_page_sharing_pool_take_least_recently_used(
-            &pas_physical_page_sharing_pool_instance.base, &decommit_log, heap_lock_hold_mode, 0);
+            &pas_congregation_static_data_instance.physical_page_sharing_pool.base, &decommit_log, heap_lock_hold_mode, 0);
         
         PAS_ASSERT(last_take_result != pas_page_sharing_pool_take_none_within_max_epoch);
         
@@ -774,7 +762,7 @@ pas_physical_page_sharing_pool_scavenge(uint64_t max_epoch)
         
         do {
             take_result = pas_page_sharing_pool_take_least_recently_used(
-                &pas_physical_page_sharing_pool_instance.base,
+                &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
                 &decommit_log,
                 pas_lock_is_not_held,
                 max_epoch);
@@ -794,7 +782,7 @@ pas_physical_page_sharing_pool_scavenge(uint64_t max_epoch)
             intptr_t balance;
             intptr_t new_balance;
             
-            balance = pas_physical_page_sharing_pool_instance.balance;
+            balance = pas_congregation_static_data_instance.physical_page_sharing_pool.balance;
             
             /* If we were previously in the red, forgive that. But this won't ever make us
                positively balanced because that would basically mean that the mutator could
@@ -807,7 +795,7 @@ pas_physical_page_sharing_pool_scavenge(uint64_t max_epoch)
             new_balance = PAS_MIN(0, (intptr_t)balance + (intptr_t)decommit_log.total);
             
             if (pas_compare_and_swap_uintptr_weak(
-                    (uintptr_t*)&pas_physical_page_sharing_pool_instance.balance,
+                    (uintptr_t*)&pas_congregation_static_data_instance.physical_page_sharing_pool.balance,
                     (uintptr_t)balance, (uintptr_t)new_balance))
                 break;
         }
@@ -826,7 +814,7 @@ void pas_physical_page_sharing_pool_take_later(size_t bytes)
 {
     static const bool verbose = false;
     
-    if (!pas_physical_page_sharing_pool_instance.balancing_enabled)
+    if (!pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled)
         return;
 
     if (verbose)
@@ -839,7 +827,7 @@ void pas_physical_page_sharing_pool_give_back(size_t bytes)
 {
     static const bool verbose = false;
     
-    if (!pas_physical_page_sharing_pool_instance.balancing_enabled)
+    if (!pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled)
         return;
 
     if (verbose)
@@ -860,11 +848,11 @@ void pas_physical_page_sharing_pool_take_for_page_config(
     if (verbose)
         pas_log("Taking %zu bytes for page_config = %p\n", bytes, page_config);
     
-    if (!pas_physical_page_sharing_pool_instance.balancing_enabled)
+    if (!pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled)
         return;
     
     if (pas_page_base_config_is_utility(page_config)) {
-        if (!pas_physical_page_sharing_pool_instance.balancing_enabled_for_utility)
+        if (!pas_congregation_static_data_instance.physical_page_sharing_pool.balancing_enabled_for_utility)
             return;
         pas_physical_page_sharing_pool_take_later(bytes);
         return;

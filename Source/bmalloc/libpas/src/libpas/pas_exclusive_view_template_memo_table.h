@@ -119,7 +119,6 @@ PAS_CREATE_HASHTABLE(pas_exclusive_view_template_memo_table,
                      pas_exclusive_view_template_memo_entry,
                      pas_exclusive_view_template_memo_key);
 
-PAS_API extern pas_exclusive_view_template_memo_table pas_exclusive_view_template_memo_table_instance;
 
 PAS_END_EXTERN_C;
 

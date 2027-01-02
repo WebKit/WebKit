@@ -35,6 +35,7 @@
 #include "pas_page_sharing_pool.h"
 #include "pas_segregated_directory_inlines.h"
 #include "pas_segregated_page.h"
+#include "pas_static_data.h"
 
 PAS_API void pas_segregated_directory_construct(
     pas_segregated_directory* directory,
@@ -186,7 +187,7 @@ pas_segregated_directory_get_sharing_payload(pas_segregated_directory* directory
                 pas_log("Adding directory participant to pool\n");
 
             pas_page_sharing_pool_add(
-                &pas_physical_page_sharing_pool_instance.base,
+                &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
                 pas_page_sharing_participant_create(
                     directory,
                     pas_page_sharing_participant_kind_select_for_segregated_directory(
@@ -300,7 +301,7 @@ bool pas_segregated_directory_view_did_become_empty_at_index(
             printf("Telling our physical pool that we created an empty page.\n");
         PAS_ASSERT(pas_segregated_directory_is_doing_sharing(directory));
         pas_page_sharing_pool_did_create_delta(
-            &pas_physical_page_sharing_pool_instance.base,
+            &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
             pas_page_sharing_participant_create(
                 directory,
                 pas_page_sharing_participant_kind_select_for_segregated_directory(

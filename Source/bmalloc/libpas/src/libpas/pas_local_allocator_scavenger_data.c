@@ -34,12 +34,11 @@
 #include "pas_local_allocator.h"
 #include "pas_local_view_cache.h"
 #include "pas_heap_lock.h"
+#include "pas_static_data.h"
 #include "pas_thread_local_cache.h"
 #include "pas_thread_local_cache_layout.h"
 #include "pas_thread_local_cache_layout_node.h"
 #include "pas_thread_local_cache_node.h"
-
-uint8_t pas_local_allocator_should_stop_count_for_suspend = 5;
 
 bool pas_local_allocator_scavenger_data_is_baseline_allocator(pas_local_allocator_scavenger_data* data)
 {
@@ -48,8 +47,8 @@ bool pas_local_allocator_scavenger_data_is_baseline_allocator(pas_local_allocato
     uintptr_t baseline_end;
 
     data_ptr = (uintptr_t)data;
-    baseline_begin = (uintptr_t)pas_baseline_allocator_table_instance.table;
-    baseline_end = (uintptr_t)(pas_baseline_allocator_table_instance.table + pas_baseline_allocator_table_instance.bound);
+    baseline_begin = (uintptr_t)pas_congregation_static_data_instance.baseline_allocator_table.table;
+    baseline_end = (uintptr_t)(pas_congregation_static_data_instance.baseline_allocator_table.table + pas_congregation_static_data_instance.baseline_allocator_table.bound);
 
     return data_ptr >= baseline_begin && data_ptr < baseline_end;
 }

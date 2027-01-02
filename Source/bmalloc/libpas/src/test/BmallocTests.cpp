@@ -34,8 +34,10 @@
 #include "pas_large_heap.h"
 #include "pas_page_malloc.h"
 #include "pas_prefault_supply.h"
+#include "pas_prefault_supply_inlines.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
 #include "pas_scavenger.h"
+#include "pas_static_data.h"
 #include "tagged_bmalloc_heap.h"
 #include "tagged_bmalloc_heap_config.h"
 #include "tagged_bmalloc_heap_utils.h"
@@ -477,7 +479,7 @@ void testBmallocMallocSizeAcrossHeaps(BmallocHeapVariant variant)
 
 unsigned activeFaultInCount()
 {
-    return __atomic_load_n(&pas_prefault_supply_instance.num_active_fault_ins.value, __ATOMIC_ACQUIRE);
+    return __atomic_load_n(&pas_chapter_static_data_instance.prefault_supply.num_active_fault_ins.value, __ATOMIC_ACQUIRE);
 }
 
 void waitForFaultInRequestsToBeServed()

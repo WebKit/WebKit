@@ -38,6 +38,7 @@
 #include "pas_large_map.h"
 #include "pas_mte.h"
 #include "pas_probabilistic_guard_malloc_allocator.h"
+#include "pas_static_data.h"
 #include "pas_system_heap.h"
 #include "pas_zero_mode.h"
 #include <stdio.h>
@@ -237,7 +238,7 @@ pas_large_heap_try_allocate_user_allocation(pas_large_heap* heap,
     entry.begin = result.begin;
     entry.end = result.begin + size;
     entry.heap = heap;
-    pas_large_map_add(&pas_large_maps[heap->variant], entry);
+    pas_large_map_add(&pas_chapter_static_data_instance.large_maps[heap->variant], entry);
 
     return result;
 }
@@ -381,7 +382,7 @@ bool pas_large_heap_try_shrink(uintptr_t begin,
                                         &config);
 
     map_entry.end = map_entry.begin + new_size;
-    pas_large_map_add(&pas_large_maps[map_entry.heap->variant], map_entry);
+    pas_large_map_add(&pas_chapter_static_data_instance.large_maps[map_entry.heap->variant], map_entry);
 
     return true;
 }

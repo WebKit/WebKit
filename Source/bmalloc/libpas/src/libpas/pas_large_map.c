@@ -31,19 +31,8 @@
 
 #include "pas_large_utility_free_heap.h"
 #include "pas_mte.h"
-
-pas_large_map pas_large_maps[PAS_NUM_LARGE_MAP_VARIANTS] = {
-    [pas_default_large_map_variant] = {
-        .large_map_hashtable = PAS_HASHTABLE_INITIALIZER,
-        .small_large_map_hashtable = PAS_HASHTABLE_INITIALIZER,
-        .tiny_large_map_hashtable = PAS_HASHTABLE_INITIALIZER,
-    },
-    [pas_sequestered_large_map_variant] = {
-        .large_map_hashtable = PAS_HASHTABLE_INITIALIZER,
-        .small_large_map_hashtable = PAS_HASHTABLE_INITIALIZER,
-        .tiny_large_map_hashtable = PAS_HASHTABLE_INITIALIZER,
-    },
-};
+#include "pas_static_data.h"
+#include "pas_tiny_large_map_entry_inlines.h"
 
 static pas_large_map_entry pas_large_map_find_in(pas_large_map* map, uintptr_t begin)
 {
@@ -84,7 +73,7 @@ pas_large_map_entry pas_large_map_find(uintptr_t begin)
 
     for (variant_index = 0; variant_index < PAS_NUM_LARGE_MAP_VARIANTS; variant_index++) {
         pas_large_map_entry result;
-        result = pas_large_map_find_in(&pas_large_maps[variant_index], begin);
+        result = pas_large_map_find_in(&pas_chapter_static_data_instance.large_maps[variant_index], begin);
         if (!pas_large_map_entry_is_empty(result))
             return result;
     }
@@ -236,7 +225,7 @@ pas_large_map_entry pas_large_map_take(uintptr_t begin)
 
     for (variant_index = 0; variant_index < PAS_NUM_LARGE_MAP_VARIANTS; variant_index++) {
         pas_large_map_entry result;
-        result = pas_large_map_take_from(&pas_large_maps[variant_index], begin);
+        result = pas_large_map_take_from(&pas_chapter_static_data_instance.large_maps[variant_index], begin);
         if (!pas_large_map_entry_is_empty(result))
             return result;
     }
@@ -305,7 +294,7 @@ bool pas_large_map_for_each_entry(pas_large_map_for_each_entry_callback callback
     unsigned variant_index;
 
     for (variant_index = 0; variant_index < PAS_NUM_LARGE_MAP_VARIANTS; variant_index++) {
-        if (!pas_large_map_for_each_entry_in(&pas_large_maps[variant_index], callback, arg))
+        if (!pas_large_map_for_each_entry_in(&pas_chapter_static_data_instance.large_maps[variant_index], callback, arg))
             return false;
     }
 

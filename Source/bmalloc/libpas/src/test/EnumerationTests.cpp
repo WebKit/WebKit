@@ -39,6 +39,7 @@
 #include "pas_segregated_heap.h"
 #include "pas_segregated_size_directory.h"
 #include "pas_segregated_view.h"
+#include "pas_static_data_prefix.h"
 
 #include <map>
 #include <stdlib.h>
@@ -317,15 +318,15 @@ void testEnumerationInvalidCompactHeapBump()
     };
 
     // The bottom bump is past the end of the reservation.
-    checkCreationFailsWith(pas_compact_heap_reservation_instance.bump, pas_compact_heap_reservation_instance.size + 1);
+    checkCreationFailsWith(PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.bump, PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.size + 1);
     // The bottom bump is below the guard.
-    checkCreationFailsWith(pas_compact_heap_reservation_instance.bump, pas_compact_heap_reservation_instance.guard_size - 1);
+    checkCreationFailsWith(PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.bump, PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.guard_size - 1);
     // The fronts have crossed.
-    checkCreationFailsWith(pas_compact_heap_reservation_instance.top_bump, pas_compact_heap_reservation_instance.bump - 1);
+    checkCreationFailsWith(PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.top_bump, PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.bump - 1);
     // The top bump is past the end of the reservation.
-    checkCreationFailsWith(pas_compact_heap_reservation_instance.top_bump, pas_compact_heap_reservation_instance.available_size + 1);
+    checkCreationFailsWith(PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.top_bump, PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.available_size + 1);
     // The available size is bigger than the reservation.
-    checkCreationFailsWith(pas_compact_heap_reservation_instance.available_size, pas_compact_heap_reservation_instance.size + 1);
+    checkCreationFailsWith(PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.available_size, PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.size + 1);
 
     // Verify normal creation still works.
     pas_enumerator* enumerator = createEnumerator();
@@ -370,8 +371,8 @@ void testEnumerationCopiesBothCompactHeapFronts()
 
     pas_heap* heap = bothFrontsHeap.heap;
     CHECK(heap);
-    CHECK_GREATER_EQUAL(reinterpret_cast<uintptr_t>(heap) - pas_compact_heap_reservation_instance.base,
-                        pas_compact_heap_reservation_instance.top_bump);
+    CHECK_GREATER_EQUAL(reinterpret_cast<uintptr_t>(heap) - PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base,
+                        PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.top_bump);
 
     pas_segregated_exclusive_view* view = nullptr;
     pas_heap_lock_lock();
@@ -390,8 +391,8 @@ void testEnumerationCopiesBothCompactHeapFronts()
         &view);
     pas_heap_lock_unlock();
     CHECK(view);
-    CHECK_LESS(reinterpret_cast<uintptr_t>(view) - pas_compact_heap_reservation_instance.base,
-               pas_compact_heap_reservation_instance.bump);
+    CHECK_LESS(reinterpret_cast<uintptr_t>(view) - PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.base,
+               PAS_CONGREGATION_CORE_PTR->compact_heap_reservation.bump);
 
     recordedRanges.clear();
     pas_enumerator* enumerator = pas_enumerator_create(

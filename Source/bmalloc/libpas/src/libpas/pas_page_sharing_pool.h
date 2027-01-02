@@ -119,7 +119,6 @@ struct pas_physical_page_sharing_pool {
     bool balancing_enabled_for_utility;
 };
 
-PAS_API extern pas_physical_page_sharing_pool pas_physical_page_sharing_pool_instance;
 
 PAS_API void pas_page_sharing_pool_construct(pas_page_sharing_pool* pool);
 

@@ -37,17 +37,7 @@
 #include "pas_page_sharing_pool.h"
 #include "pas_segregated_page_config_kind.h"
 #include "pas_segregated_size_directory.h"
-
-uint64_t pas_segregated_participant_epoch_offsets[PAS_NUM_SEGREGATED_PAGE_CONFIG_VARIANTS] = {
-    /* Small segregated pages are especially sensitive to decommit */
-#if PAS_PLATFORM(MAC)
-    [pas_small_segregated_page_config_variant] = 900ull * 1000ull * 1000ull,
-#else
-    [pas_small_segregated_page_config_variant] = 450ull * 1000ull * 1000ull,
-#endif
-};
-uint64_t pas_bitfit_participant_epoch_offsets[PAS_NUM_BITFIT_PAGE_CONFIG_VARIANTS];
-uint64_t pas_page_sharing_participant_large_sharing_pool_epoch_offset;
+#include "pas_static_data.h"
 
 pas_page_sharing_participant
 pas_page_sharing_participant_create(void* ptr,
@@ -86,7 +76,7 @@ pas_page_sharing_participant_get_payload(pas_page_sharing_participant participan
     case pas_page_sharing_participant_bitfit_directory:
         return &((pas_bitfit_directory*)ptr)->physical_sharing_payload;
     case pas_page_sharing_participant_large_sharing_pool:
-        return &pas_large_sharing_pool_instance.participant_payload.base;
+        return &pas_congregation_static_data_instance.large_sharing_pool.participant_payload.base;
     }
     PAS_ASSERT(!"Bad participant kind");
     return NULL;
@@ -129,7 +119,7 @@ uint64_t pas_page_sharing_participant_get_use_epoch(pas_page_sharing_participant
             pas_segregated_page_config_kind_get_config(directory->page_config_kind);
         return apply_epoch_offset(
             pas_segregated_directory_get_use_epoch(directory),
-            pas_segregated_participant_epoch_offsets[config->variant]);
+            pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.segregated[config->variant]);
     }
     case pas_page_sharing_participant_bitfit_directory: {
         pas_bitfit_directory* directory = ptr;
@@ -137,12 +127,12 @@ uint64_t pas_page_sharing_participant_get_use_epoch(pas_page_sharing_participant
             pas_bitfit_page_config_kind_get_config(directory->config_kind);
         return apply_epoch_offset(
             pas_bitfit_directory_get_use_epoch(directory),
-            pas_bitfit_participant_epoch_offsets[config->variant]);
+            pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.bitfit[config->variant]);
     }
     case pas_page_sharing_participant_large_sharing_pool:
         return apply_epoch_offset(
-            pas_large_sharing_pool_instance.participant_payload.use_epoch,
-            pas_page_sharing_participant_large_sharing_pool_epoch_offset);
+            pas_congregation_static_data_instance.large_sharing_pool.participant_payload.use_epoch,
+            pas_congregation_static_data_instance.page_sharing_participant_epoch_offsets.large_sharing_pool);
     }
     PAS_ASSERT(!"Bad participant kind");
     return 0;
@@ -169,9 +159,9 @@ pas_page_sharing_participant_get_parent_pool(pas_page_sharing_participant partic
         return NULL;
     case pas_page_sharing_participant_segregated_size_directory:
     case pas_page_sharing_participant_bitfit_directory:
-        return &pas_physical_page_sharing_pool_instance.base;
+        return &pas_congregation_static_data_instance.physical_page_sharing_pool.base;
     case pas_page_sharing_participant_large_sharing_pool:
-        return &pas_physical_page_sharing_pool_instance.base;
+        return &pas_congregation_static_data_instance.physical_page_sharing_pool.base;
     }
     PAS_ASSERT(!"Bad participant kind");
     return NULL;
@@ -192,7 +182,7 @@ bool pas_page_sharing_participant_is_eligible(pas_page_sharing_participant parti
     case pas_page_sharing_participant_bitfit_directory:
         return !!((pas_bitfit_directory*)ptr)->last_empty_plus_one.value;
     case pas_page_sharing_participant_large_sharing_pool:
-        return !!pas_large_sharing_pool_instance.min_heap.size;
+        return !!pas_congregation_static_data_instance.large_sharing_pool.min_heap.size;
     }
     PAS_ASSERT(!"Bad participant kind");
     return false;

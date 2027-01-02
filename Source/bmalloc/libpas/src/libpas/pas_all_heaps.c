@@ -53,23 +53,19 @@
 #include "pas_large_utility_free_heap.h"
 #include "pas_ptr_hash_set.h"
 #include "pas_segregated_heap.h"
+#include "pas_static_data.h"
 #include "pas_utility_heap.h"
 #include "pas_utility_heap_config.h"
 #if PAS_ENABLE_THINGY
 #include "thingy_heap.h"
 #endif
 
-pas_all_heaps pas_all_heaps_instance = {
-    .first_heap = NULL,
-    .count = 0,
-};
-
 void pas_all_heaps_add_heap(pas_heap* heap)
 {
     pas_heap_lock_assert_held();
-    pas_compact_heap_ptr_store(&heap->next_heap, pas_all_heaps_instance.first_heap);
-    pas_all_heaps_instance.first_heap = heap;
-    pas_all_heaps_instance.count++;
+    pas_compact_heap_ptr_store(&heap->next_heap, PAS_CONGREGATION_CORE_PTR->all_heaps.first_heap);
+    PAS_CONGREGATION_CORE_PTR->all_heaps.first_heap = heap;
+    PAS_CONGREGATION_CORE_PTR->all_heaps.count++;
 }
 
 bool pas_all_heaps_for_each_static_heap(pas_all_heaps_for_each_heap_callback callback,
@@ -129,7 +125,7 @@ bool pas_all_heaps_for_each_dynamic_heap(pas_all_heaps_for_each_heap_callback ca
     
     pas_heap_lock_assert_held();
 
-    for (heap = pas_all_heaps_instance.first_heap; heap; heap = pas_compact_heap_ptr_load(&heap->next_heap)) {
+    for (heap = PAS_CONGREGATION_CORE_PTR->all_heaps.first_heap; heap; heap = pas_compact_heap_ptr_load(&heap->next_heap)) {
         if (!callback(heap, arg))
             return false;
     }
@@ -153,7 +149,7 @@ bool pas_all_heaps_for_each_static_segregated_heap_not_part_of_a_heap(
     pas_all_heaps_for_each_segregated_heap_callback callback,
     void* arg)
 {
-    if (!callback(&pas_utility_heap_instance.segregated_heap, &pas_utility_heap_config, arg))
+    if (!callback(&pas_chapter_static_data_instance.utility_heap.segregated_heap, &pas_utility_heap_config, arg))
         return false;
     return true;
 }

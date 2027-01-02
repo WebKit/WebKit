@@ -36,6 +36,7 @@
 #include "pas_large_sharing_pool.h"
 #include "pas_page_sharing_pool.h"
 #include "pas_scavenger.h"
+#include "pas_static_data.h"
 #include "pas_status_reporter.h"
 #include "pas_string_stream.h"
 #include "pas_utility_heap.h"
@@ -130,12 +131,12 @@ void mbscavenge(void)
                    &iso_common_primitive_heap.segregated_heap));
         printf("Have current participant in physical sharing pool: %d\n",
                pas_page_sharing_pool_has_current_participant(
-                   &pas_physical_page_sharing_pool_instance.base));
+                   &pas_congregation_static_data_instance.physical_page_sharing_pool.base));
     }
     
     if (validate) {
         pas_page_sharing_pool_verify(
-            &pas_physical_page_sharing_pool_instance.base,
+            &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
             pas_lock_is_not_held);
     }
     
@@ -161,10 +162,10 @@ void mbscavenge(void)
                    &iso_common_primitive_heap.segregated_heap));
         printf("Num committed pages in utility: %zu\n",
                pas_segregated_heap_num_committed_views(
-                   &pas_utility_heap_instance.segregated_heap));
+                   &pas_chapter_static_data_instance.utility_heap.segregated_heap));
         printf("Num empty pages in utility: %zu\n",
                pas_segregated_heap_num_empty_views(
-                   &pas_utility_heap_instance.segregated_heap));
+                   &pas_chapter_static_data_instance.utility_heap.segregated_heap));
         dump_summary(
             pas_large_sharing_pool_compute_summary(
                 pas_range_create(0, (uintptr_t)1 << PAS_ADDRESS_BITS),
@@ -178,19 +179,19 @@ void mbscavenge(void)
         pas_heap_lock_unlock();
         printf("Have current participant in physical sharing pool: %d\n",
                pas_page_sharing_pool_has_current_participant(
-                   &pas_physical_page_sharing_pool_instance.base));
+                   &pas_congregation_static_data_instance.physical_page_sharing_pool.base));
 
         pas_fd_stream fd_stream;
         pas_fd_stream_construct(&fd_stream, PAS_LOG_DEFAULT_FD);
         pas_heap_lock_lock();
-        pas_status_reporter_instance.enabled = 3;
+        pas_congregation_static_data_instance.status_reporter.enabled = 3;
         pas_status_reporter_dump_everything((pas_stream*)&fd_stream);
         pas_heap_lock_unlock();
     }
 
     if (validate) {
         pas_page_sharing_pool_verify(
-            &pas_physical_page_sharing_pool_instance.base,
+            &pas_congregation_static_data_instance.physical_page_sharing_pool.base,
             pas_lock_is_not_held);
     }
 

@@ -39,6 +39,7 @@
 #include "pas_page_malloc.h"
 #include "pas_root.h"
 #include "pas_segregated_page_config_inlines.h"
+#include "pas_static_data.h"
 #include "pas_stream.h"
 #include "pas_zero_memory.h"
 
@@ -322,7 +323,7 @@ void jit_heap_config_add_fresh_memory(pas_range range)
     PAS_ASSERT(pas_is_aligned(range.end, pas_page_malloc_alignment()));
 
     pas_heap_lock_assert_held();
-    pas_enumerable_range_list_append(&pas_enumerable_page_malloc_page_list, range);
+    pas_enumerable_range_list_append(&pas_congregation_static_data_instance.enumerable_page_malloc_page_list, range);
     initialize_fresh_memory_config(&config);
     pas_simple_large_free_heap_deallocate(
         &jit_fresh_memory_heap, range.begin, range.end, pas_zero_mode_is_all_zero, &config);

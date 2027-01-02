@@ -27,12 +27,15 @@
 #define PAS_THREAD_SUSPEND_LOCK_H
 
 #include "pas_lock.h"
+#include "pas_static_data_prefix.h"
 
 PAS_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 
 PAS_BEGIN_EXTERN_C;
 
-PAS_DECLARE_LOCK(pas_thread_suspend);
+#if LIBPAS_ENABLED
+PAS_DECLARE_LOCK_FUNCTIONS(pas_thread_suspend_lock, PAS_CONGREGATION_CORE_PTR->thread_suspend_lock);
+#endif
 
 PAS_END_EXTERN_C;
 

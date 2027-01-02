@@ -43,7 +43,6 @@ struct pas_heap_table {
     unsigned bump_index;
 };
 
-PAS_API extern pas_heap_table pas_heap_table_instance;
 
 /* Call with heap lock held. */
 PAS_API void pas_heap_table_try_allocate_index(pas_large_heap* heap);

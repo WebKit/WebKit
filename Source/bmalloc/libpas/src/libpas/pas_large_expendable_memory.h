@@ -58,7 +58,6 @@ _Static_assert(PAS_LARGE_EXPENDABLE_MEMORY_ALIGNMENT > PAS_LARGE_EXPENDABLE_MEMO
                "Large expendable memory should be aligned more so than the total size.");
 #endif
 
-PAS_API extern pas_large_expendable_memory* pas_large_expendable_memory_head;
 
 static inline void* pas_large_expendable_memory_payload(pas_large_expendable_memory* header)
 {

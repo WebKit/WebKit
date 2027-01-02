@@ -54,6 +54,7 @@ int malloc_engaged_nano(void);
 #endif
 
 #if BUSE(LIBPAS)
+#include "pas_static_data.h"
 #include "pas_status_reporter.h"
 #endif
 
@@ -186,7 +187,7 @@ Environment::Environment(const LockHolder&)
     if (statusReporter) {
         unsigned enabled;
         if (sscanf(statusReporter, "%u", &enabled) == 1)
-            pas_status_reporter_instance.enabled = enabled;
+            pas_congregation_static_data_instance.status_reporter.enabled = enabled;
     }
 #endif
     BASSERT(!m_shouldBmallocAllocateThroughSystemHeap || m_isSystemHeapEnabled);

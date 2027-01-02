@@ -24,6 +24,7 @@
  */
 
 #include "LargeSharingPoolDump.h"
+#include "pas_static_data.h"
 
 #if TLC
 
@@ -72,7 +73,7 @@ void dumpLargeSharingPool()
             cout.flush();
             return true;
         });
-    cout << "Physical balance: " << pas_physical_page_sharing_pool_instance.balance << "\n";
+    cout << "Physical balance: " << pas_congregation_static_data_instance.physical_page_sharing_pool.balance << "\n";
     cout.flush();
 }
 

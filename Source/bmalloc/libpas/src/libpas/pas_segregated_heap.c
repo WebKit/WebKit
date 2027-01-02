@@ -42,10 +42,9 @@
 #include "pas_segregated_heap_inlines.h"
 #include "pas_segregated_size_directory.h"
 #include "pas_segregated_page.h"
+#include "pas_static_data.h"
 #include "pas_utility_heap_config.h"
 #include "pas_zero_memory.h"
-
-unsigned pas_segregated_heap_num_size_lookup_rematerializations;
 
 static void check_size_lookup_recomputation_if_appropriate(pas_segregated_heap* heap,
                                                            const pas_heap_config* config,
@@ -828,7 +827,7 @@ static void rematerialize_size_lookup_if_necessary(pas_segregated_heap* heap,
     if (!pas_segregated_heap_touch_lookup_tables(heap, pas_expendable_memory_touch_to_commit_if_necessary))
         return;
 
-    pas_segregated_heap_num_size_lookup_rematerializations++;
+    pas_chapter_static_data_instance.segregated_heap_num_size_lookup_rematerializations++;
 
     data = pas_segregated_heap_rare_data_ptr_load(&heap->rare_data);
     if (data)

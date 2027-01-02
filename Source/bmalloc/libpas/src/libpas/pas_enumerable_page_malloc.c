@@ -30,8 +30,7 @@
 #include "pas_enumerable_page_malloc.h"
 
 #include "pas_page_malloc.h"
-
-pas_enumerable_range_list pas_enumerable_page_malloc_page_list;
+#include "pas_static_data.h"
 
 pas_aligned_allocation_result
 pas_enumerable_page_malloc_try_allocate_without_deallocating_padding(
@@ -43,7 +42,7 @@ pas_enumerable_page_malloc_try_allocate_without_deallocating_padding(
 
     if (result.result) {
         pas_enumerable_range_list_append(
-            &pas_enumerable_page_malloc_page_list,
+            &pas_congregation_static_data_instance.enumerable_page_malloc_page_list,
             pas_range_create(
                 (uintptr_t)result.left_padding,
                 (uintptr_t)result.right_padding + result.right_padding_size));

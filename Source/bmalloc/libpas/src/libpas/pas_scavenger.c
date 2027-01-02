@@ -41,6 +41,7 @@
 #include "pas_lock.h"
 #include "pas_mte.h"
 #include "pas_page_sharing_pool.h"
+#include "pas_static_data_prefix.h"
 #include "pas_status_reporter.h"
 #include "pas_thread_local_cache.h"
 #include "pas_utility_heap.h"
@@ -54,45 +55,10 @@ static const bool verbose = false;
 /* Run thread-local-cache decommit once a N. It should be power of two. */
 #define PAS_THREAD_LOCAL_CACHE_DECOMMIT_PERIOD_COUNT 128 /* Roughly speaking, it runs once per 13 seconds. */
 
-pas_scavenger pas_scavenger_instance = {
-    .is_enabled = true,
-    .eligibility_notification_has_been_deferred = false,
-    .current_state = pas_scavenger_state_no_thread,
-    .should_suspend_count = 0,
-    .thread_data = NULL,
-
-    .deep_sleep_timeout_in_milliseconds = 10. * 1000.,
-#ifdef PAS_LIBMALLOC
-    .period_in_milliseconds = 10.,
-    .max_epoch_delta = 10ll * 1000ll * 1000ll,
-#else
-#if PAS_OS(DARWIN) && PAS_X86_64
-    .period_in_milliseconds = 125.,
-#else
-    .period_in_milliseconds = 100.,
-#endif
-#if PAS_PLATFORM(MAC)
-    .max_epoch_delta = 600ll * 1000ll * 1000ll,
-#else
-    .max_epoch_delta = 300ll * 1000ll * 1000ll,
-#endif
-#endif
-
-    .did_start_callback = NULL,
-    .completion_callback = NULL,
-    .will_shut_down_callback = NULL,
-
-    .is_shut_down_enabled = true,
-    .tick_count = 0,
-#if PAS_OS(DARWIN)
-    .requested_qos_class = QOS_CLASS_USER_INITIATED,
-#endif
-};
-
 #if PAS_OS(DARWIN)
 void pas_scavenger_set_requested_qos_class(qos_class_t qos_class)
 {
-    __atomic_store_n(&pas_scavenger_instance.requested_qos_class, qos_class, __ATOMIC_SEQ_CST);
+    __atomic_store_n(&PAS_CONGREGATION_CORE_PTR->scavenger.requested_qos_class, qos_class, __ATOMIC_SEQ_CST);
 }
 #endif
 
@@ -100,7 +66,7 @@ static pas_scavenger_thread_data* ensure_data_instance(pas_lock_hold_mode heap_l
 {
     pas_scavenger_thread_data* instance;
 
-    instance = pas_scavenger_instance.thread_data;
+    instance = PAS_CONGREGATION_CORE_PTR->scavenger.thread_data;
 
     pas_compiler_fence();
 
@@ -108,7 +74,7 @@ static pas_scavenger_thread_data* ensure_data_instance(pas_lock_hold_mode heap_l
         return instance;
 
     pas_heap_lock_lock_conditionally(heap_lock_hold_mode);
-    instance = pas_scavenger_instance.thread_data;
+    instance = PAS_CONGREGATION_CORE_PTR->scavenger.thread_data;
     if (!instance) {
         instance = pas_immortal_heap_allocate(
             sizeof(pas_scavenger_thread_data),
@@ -121,7 +87,7 @@ static pas_scavenger_thread_data* ensure_data_instance(pas_lock_hold_mode heap_l
 
         pas_fence();
 
-        pas_scavenger_instance.thread_data = instance;
+        PAS_CONGREGATION_CORE_PTR->scavenger.thread_data = instance;
     }
     pas_heap_lock_unlock_conditionally(heap_lock_hold_mode);
 
@@ -183,7 +149,7 @@ static void* scavenger_thread_main(void* arg)
 
     PAS_UNUSED_PARAM(arg);
 
-    PAS_ASSERT(pas_scavenger_instance.current_state == pas_scavenger_state_polling);
+    PAS_ASSERT(PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_polling);
 
     if (verbose)
         pas_log("Scavenger is running in thread %p\n", (void*)pthread_self());
@@ -196,14 +162,14 @@ static void* scavenger_thread_main(void* arg)
 #endif
 #endif
 
-    did_start_callback = pas_scavenger_instance.did_start_callback;
+    did_start_callback = PAS_CONGREGATION_CORE_PTR->scavenger.did_start_callback;
     if (did_start_callback)
         did_start_callback();
 
     data = ensure_data_instance(pas_lock_is_not_held);
 
 #if PAS_OS(DARWIN)
-    configured_qos_class = __atomic_load_n(&pas_scavenger_instance.requested_qos_class, __ATOMIC_SEQ_CST);
+    configured_qos_class = __atomic_load_n(&PAS_CONGREGATION_CORE_PTR->scavenger.requested_qos_class, __ATOMIC_SEQ_CST);
     pthread_set_qos_class_self_np(configured_qos_class, 0);
 #endif
 
@@ -228,13 +194,13 @@ static void* scavenger_thread_main(void* arg)
 #endif
 
 #if PAS_OS(DARWIN)
-        current_qos_class = __atomic_load_n(&pas_scavenger_instance.requested_qos_class, __ATOMIC_SEQ_CST);
+        current_qos_class = __atomic_load_n(&PAS_CONGREGATION_CORE_PTR->scavenger.requested_qos_class, __ATOMIC_SEQ_CST);
         if (configured_qos_class != current_qos_class) {
             configured_qos_class = current_qos_class;
             pthread_set_qos_class_self_np(configured_qos_class, 0);
         }
 #endif
-        ++pas_scavenger_instance.tick_count;
+        ++PAS_CONGREGATION_CORE_PTR->scavenger.tick_count;
 
         should_go_again = false;
 
@@ -257,7 +223,7 @@ static void* scavenger_thread_main(void* arg)
                                                 pas_lock_is_not_held);
 
         thread_local_cache_decommit_action = pas_thread_local_cache_decommit_no_action;
-        if ((pas_scavenger_instance.tick_count % PAS_THREAD_LOCAL_CACHE_DECOMMIT_PERIOD_COUNT) == 0) {
+        if ((PAS_CONGREGATION_CORE_PTR->scavenger.tick_count % PAS_THREAD_LOCAL_CACHE_DECOMMIT_PERIOD_COUNT) == 0) {
             if (verbose)
                 pas_log("Attempt to decommit unused TLC\n");
             thread_local_cache_decommit_action = pas_thread_local_cache_decommit_if_possible_action;
@@ -277,7 +243,7 @@ static void* scavenger_thread_main(void* arg)
            This code is engineered to kind of limp along when the epoch is a counter, but it doesn't
            actually achieve its full purpose unless the epoch really is time. */
         epoch = pas_get_epoch();
-        delta = pas_scavenger_instance.max_epoch_delta;
+        delta = PAS_CONGREGATION_CORE_PTR->scavenger.max_epoch_delta;
 
         did_overflow = __builtin_sub_overflow(epoch, (uint64_t)delta, &max_epoch);
         if (did_overflow)
@@ -313,7 +279,7 @@ static void* scavenger_thread_main(void* arg)
         for (int i = 0; i < installed_foreign_work_descriptors; i++) {
             void* userdata = data->foreign_work.descriptors[i].userdata;
             uint32_t requested_period_ticks = 1 << data->foreign_work.descriptors[i].period_log2_ticks;
-            if (!requested_period_ticks || pas_scavenger_instance.tick_count % requested_period_ticks == 0)
+            if (!requested_period_ticks || PAS_CONGREGATION_CORE_PTR->scavenger.tick_count % requested_period_ticks == 0)
                 should_go_again |= data->foreign_work.descriptors[i].func(userdata);
         }
 
@@ -324,7 +290,7 @@ static void* scavenger_thread_main(void* arg)
                     should_go_again ? "yes" : "no");
         }
 
-        completion_callback = pas_scavenger_instance.completion_callback;
+        completion_callback = PAS_CONGREGATION_CORE_PTR->scavenger.completion_callback;
         if (completion_callback)
             completion_callback();
 
@@ -332,8 +298,8 @@ static void* scavenger_thread_main(void* arg)
 
         pas_lock_lock(&data->lock);
 
-        PAS_ASSERT(pas_scavenger_instance.current_state == pas_scavenger_state_polling ||
-                   pas_scavenger_instance.current_state == pas_scavenger_state_deep_sleep);
+        PAS_ASSERT(PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_polling ||
+                   PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_deep_sleep);
 
         time_in_milliseconds = get_time_in_milliseconds();
 
@@ -342,7 +308,7 @@ static void* scavenger_thread_main(void* arg)
 
         /* By default we need to sleep for a short while and then try again. */
         absolute_timeout_in_milliseconds_for_period_sleep =
-            time_in_milliseconds + pas_scavenger_instance.period_in_milliseconds;
+            time_in_milliseconds + PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds;
 
         if (should_go_again) {
             if (verbose)
@@ -350,53 +316,53 @@ static void* scavenger_thread_main(void* arg)
 
             /* This field is accessed a lot by other threads, so don't write to it if we don't
                have to. */
-            if (pas_scavenger_instance.current_state != pas_scavenger_state_polling)
-                pas_scavenger_instance.current_state = pas_scavenger_state_polling;
-        } else if (PAS_LIKELY(pas_scavenger_instance.is_shut_down_enabled)) {
+            if (PAS_CONGREGATION_CORE_PTR->scavenger.current_state != pas_scavenger_state_polling)
+                PAS_CONGREGATION_CORE_PTR->scavenger.current_state = pas_scavenger_state_polling;
+        } else if (PAS_LIKELY(PAS_CONGREGATION_CORE_PTR->scavenger.is_shut_down_enabled)) {
             double absolute_timeout_in_milliseconds_for_deep_pre_sleep;
 
-            if (pas_scavenger_instance.current_state == pas_scavenger_state_polling) {
+            if (PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_polling) {
                 if (verbose)
                     pas_log("Will consider deep sleep.\n");
 
                 /* do one more round of polling but this time indicating that it's the last
                    chance. */
-                pas_scavenger_instance.current_state = pas_scavenger_state_deep_sleep;
+                PAS_CONGREGATION_CORE_PTR->scavenger.current_state = pas_scavenger_state_deep_sleep;
             } else {
                 if (verbose)
                     pas_log("Considering deep sleep.\n");
 
-                PAS_ASSERT(pas_scavenger_instance.current_state == pas_scavenger_state_deep_sleep);
+                PAS_ASSERT(PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_deep_sleep);
 
                 absolute_timeout_in_milliseconds_for_deep_pre_sleep =
-                    time_in_milliseconds + pas_scavenger_instance.deep_sleep_timeout_in_milliseconds;
+                    time_in_milliseconds + PAS_CONGREGATION_CORE_PTR->scavenger.deep_sleep_timeout_in_milliseconds;
 
                 /* need to deep sleep and then shut down. */
                 while (get_time_in_milliseconds() < absolute_timeout_in_milliseconds_for_deep_pre_sleep
-                       && !pas_scavenger_instance.should_suspend_count
-                       && pas_scavenger_instance.current_state == pas_scavenger_state_deep_sleep) {
+                       && !PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count
+                       && PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_deep_sleep) {
                     if (!timed_wait(&data->cond, &data->lock,
                                     absolute_timeout_in_milliseconds_for_deep_pre_sleep))
                         break;
                 }
 
-                if (pas_scavenger_instance.current_state == pas_scavenger_state_deep_sleep)
+                if (PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_deep_sleep)
                     should_shut_down = true;
             }
         }
 
-        if (PAS_LIKELY(pas_scavenger_instance.is_shut_down_enabled)) {
+        if (PAS_LIKELY(PAS_CONGREGATION_CORE_PTR->scavenger.is_shut_down_enabled)) {
             while (get_time_in_milliseconds() < absolute_timeout_in_milliseconds_for_period_sleep
-                   && !pas_scavenger_instance.should_suspend_count) {
+                   && !PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count) {
                 if (!timed_wait(&data->cond, &data->lock,
                                 absolute_timeout_in_milliseconds_for_period_sleep))
                     break;
             }
 
-            should_shut_down |= !!pas_scavenger_instance.should_suspend_count;
+            should_shut_down |= !!PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count;
 
             if (should_shut_down) {
-                pas_scavenger_instance.current_state = pas_scavenger_state_no_thread;
+                PAS_CONGREGATION_CORE_PTR->scavenger.current_state = pas_scavenger_state_no_thread;
                 pas_condition_broadcast(&data->cond);
             }
         }
@@ -406,7 +372,7 @@ static void* scavenger_thread_main(void* arg)
         if (should_shut_down) {
             pas_scavenger_activity_callback shut_down_callback;
 
-            shut_down_callback = pas_scavenger_instance.will_shut_down_callback;
+            shut_down_callback = PAS_CONGREGATION_CORE_PTR->scavenger.will_shut_down_callback;
             if (shut_down_callback)
                 shut_down_callback();
 
@@ -439,7 +405,7 @@ bool pas_scavenger_try_install_foreign_work_callback(
     }
 
     double requested_period_ms = pow(2.0, period_log2_ms);
-    uint32_t requested_ticks = (uint32_t)(requested_period_ms / pas_scavenger_instance.period_in_milliseconds);
+    uint32_t requested_ticks = (uint32_t)(requested_period_ms / PAS_CONGREGATION_CORE_PTR->scavenger.period_in_milliseconds);
 
     data->foreign_work.descriptors[slot].period_log2_ticks = pas_log2(requested_ticks);
     data->foreign_work.descriptors[slot].func = callback;
@@ -454,18 +420,18 @@ bool pas_scavenger_try_install_foreign_work_callback(
 
 bool pas_scavenger_did_create_eligible(void)
 {
-    if (pas_scavenger_instance.current_state == pas_scavenger_state_polling)
+    if (PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_polling)
         return false;
 
-    if (!pas_scavenger_instance.is_enabled)
+    if (!PAS_CONGREGATION_CORE_PTR->scavenger.is_enabled)
         return false;
 
-    if (pas_scavenger_instance.eligibility_notification_has_been_deferred)
+    if (PAS_CONGREGATION_CORE_PTR->scavenger.eligibility_notification_has_been_deferred)
         return true;
 
     pas_fence();
 
-    pas_scavenger_instance.eligibility_notification_has_been_deferred = true;
+    PAS_CONGREGATION_CORE_PTR->scavenger.eligibility_notification_has_been_deferred = true;
     return true;
 }
 
@@ -473,13 +439,13 @@ void pas_scavenger_notify_eligibility_if_needed(void)
 {
     pas_scavenger_thread_data* data;
 
-    if (!pas_scavenger_instance.is_enabled)
+    if (!PAS_CONGREGATION_CORE_PTR->scavenger.is_enabled)
         return;
 
-    if (!pas_scavenger_instance.eligibility_notification_has_been_deferred)
+    if (!PAS_CONGREGATION_CORE_PTR->scavenger.eligibility_notification_has_been_deferred)
         return;
 
-    if (pas_scavenger_instance.should_suspend_count)
+    if (PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count)
         return;
 
     if (!pas_dyld_is_libsystem_initialized())
@@ -487,11 +453,11 @@ void pas_scavenger_notify_eligibility_if_needed(void)
 
     pas_fence();
 
-    pas_scavenger_instance.eligibility_notification_has_been_deferred = false;
+    PAS_CONGREGATION_CORE_PTR->scavenger.eligibility_notification_has_been_deferred = false;
 
     pas_fence();
 
-    if (pas_scavenger_instance.current_state == pas_scavenger_state_polling)
+    if (PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_polling)
         return;
 
     if (verbose)
@@ -500,20 +466,20 @@ void pas_scavenger_notify_eligibility_if_needed(void)
     data = ensure_data_instance(pas_lock_is_not_held);
     pas_lock_lock(&data->lock);
 
-    if (pas_scavenger_instance.should_suspend_count)
+    if (PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count)
         goto done;
 
-    if (pas_scavenger_instance.current_state == pas_scavenger_state_no_thread) {
+    if (PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_no_thread) {
         pthread_t thread;
         int result;
-        pas_scavenger_instance.current_state = pas_scavenger_state_polling;
+        PAS_CONGREGATION_CORE_PTR->scavenger.current_state = pas_scavenger_state_polling;
         result = pthread_create(&thread, NULL, scavenger_thread_main, NULL);
         PAS_ASSERT(!result);
         pthread_detach(thread);
     }
 
-    if (pas_scavenger_instance.current_state == pas_scavenger_state_deep_sleep) {
-        pas_scavenger_instance.current_state = pas_scavenger_state_polling;
+    if (PAS_CONGREGATION_CORE_PTR->scavenger.current_state == pas_scavenger_state_deep_sleep) {
+        PAS_CONGREGATION_CORE_PTR->scavenger.current_state = pas_scavenger_state_polling;
         pas_condition_broadcast(&data->cond);
     }
 
@@ -529,14 +495,14 @@ void pas_scavenger_suspend(void)
     data = ensure_data_instance(pas_lock_is_not_held);
     pas_lock_lock(&data->lock);
 
-    pas_scavenger_instance.should_suspend_count++;
-    PAS_ASSERT(pas_scavenger_instance.should_suspend_count);
+    PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count++;
+    PAS_ASSERT(PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count);
 
     /* The scavenger only rechecks the suspend count when its timed wait returns, which in deep sleep
        is seconds away. */
     pas_condition_broadcast(&data->cond);
 
-    while (pas_scavenger_instance.current_state != pas_scavenger_state_no_thread)
+    while (PAS_CONGREGATION_CORE_PTR->scavenger.current_state != pas_scavenger_state_no_thread)
         pas_condition_wait(&data->cond, &data->lock);
 
     pas_lock_unlock(&data->lock);
@@ -548,9 +514,9 @@ void pas_scavenger_resume(void)
     data = ensure_data_instance(pas_lock_is_not_held);
     pas_lock_lock(&data->lock);
 
-    PAS_ASSERT(pas_scavenger_instance.should_suspend_count);
+    PAS_ASSERT(PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count);
 
-    pas_scavenger_instance.should_suspend_count--;
+    PAS_CONGREGATION_CORE_PTR->scavenger.should_suspend_count--;
 
     pas_lock_unlock(&data->lock);
 
@@ -651,7 +617,7 @@ void pas_scavenger_perform_synchronous_operation(
 void pas_scavenger_disable_shut_down(void)
 {
     pas_scavenger_suspend();
-    pas_scavenger_instance.is_shut_down_enabled = false;
+    PAS_CONGREGATION_CORE_PTR->scavenger.is_shut_down_enabled = false;
     pas_scavenger_resume();
 }
 

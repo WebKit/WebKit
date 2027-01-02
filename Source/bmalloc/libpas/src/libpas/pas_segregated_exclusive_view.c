@@ -34,8 +34,7 @@
 #include "pas_page_sharing_pool.h"
 #include "pas_segregated_heap.h"
 #include "pas_segregated_size_directory.h"
-
-size_t pas_segregated_exclusive_view_count;
+#include "pas_static_data.h"
 
 pas_segregated_exclusive_view* pas_segregated_exclusive_view_create(
     pas_segregated_size_directory* directory,
@@ -53,7 +52,7 @@ pas_segregated_exclusive_view* pas_segregated_exclusive_view_create(
         "pas_segregated_exclusive_view",
         pas_object_allocation);
 
-    pas_segregated_exclusive_view_count++;
+    pas_chapter_static_data_instance.segregated_exclusive_view_count++;
 
     /* We allocate this lazily. */
     result->page_boundary = NULL;

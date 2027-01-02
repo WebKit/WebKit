@@ -37,6 +37,7 @@
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
 #include <bmalloc/marked_block_heap.h>
 #include <bmalloc/pas_prefault_supply.h>
+#include <bmalloc/pas_static_data.h>
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
 #endif
 
@@ -61,9 +62,9 @@ void configurePrefaultSupply()
 #if USE(LIBPAS)
     static std::once_flag onceFlag;
     std::call_once(onceFlag, [] {
-        pas_prefault_supply_instance.idle_timeout_in_milliseconds = Options::warmUpMarkedBlockIdleTimeout() * 1000;
-        pas_prefault_supply_instance.target = warmUpMarkedBlocksIsEnabled() ? Options::warmUpMarkedBlockCount() : 0;
-        pas_prefault_supply_instance.fault_in_is_enabled = Options::useBackgroundPrefaultForLargeBuffers() && !VM::isInMiniMode();
+        pas_chapter_static_data_instance.prefault_supply.idle_timeout_in_milliseconds = Options::warmUpMarkedBlockIdleTimeout() * 1000;
+        pas_chapter_static_data_instance.prefault_supply.target = warmUpMarkedBlocksIsEnabled() ? Options::warmUpMarkedBlockCount() : 0;
+        pas_chapter_static_data_instance.prefault_supply.fault_in_is_enabled = Options::useBackgroundPrefaultForLargeBuffers() && !VM::isInMiniMode();
     });
 #endif
 }
@@ -72,7 +73,7 @@ bool warmUpMarkedBlocksAreEnabledForTesting()
 {
 #if USE(LIBPAS)
     configurePrefaultSupply();
-    return !!pas_prefault_supply_instance.target;
+    return !!pas_chapter_static_data_instance.prefault_supply.target;
 #else
     return false;
 #endif
@@ -92,7 +93,7 @@ void setWarmUpMarkedBlockAllocationShouldFailForTesting(bool shouldFail)
 {
 #if USE(LIBPAS)
     // Read by the libpas filling thread, written here by whichever thread runs the test.
-    __atomic_store_n(&pas_prefault_supply_instance.allocation_should_fail_for_testing, shouldFail, __ATOMIC_RELAXED);
+    __atomic_store_n(&pas_chapter_static_data_instance.prefault_supply.allocation_should_fail_for_testing, shouldFail, __ATOMIC_RELAXED);
 #else
     UNUSED_PARAM(shouldFail);
 #endif

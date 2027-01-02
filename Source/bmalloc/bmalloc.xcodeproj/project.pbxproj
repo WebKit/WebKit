@@ -35,7 +35,9 @@
 		0F74B93E1F89713E00B935D3 /* CryptoRandom.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F74B93C1F89713E00B935D3 /* CryptoRandom.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F74B93F1F89713E00B935D3 /* CryptoRandom.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0F74B93D1F89713E00B935D3 /* CryptoRandom.cpp */; };
 		0F7EB84D1F9541C700F1ABCB /* BMalloced.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F7EB84B1F9541C600F1ABCB /* BMalloced.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		9939564437E80991D43BB794 /* pas_static_data.c in Sources */ = {isa = PBXBuildFile; fileRef = 6DFE8C30988F724167CF7329 /* pas_static_data.c */; };
 		0F99999C37AAAA0000999999 /* pas_stats.c in Sources */ = {isa = PBXBuildFile; fileRef = 0F99999A37AAAA0000999999 /* pas_stats.c */; };
+		3FDECB9742BB14C5031191B3 /* pas_static_data.h in Headers */ = {isa = PBXBuildFile; fileRef = C4566DE2D9553F05AD1B25C6 /* pas_static_data.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0F99999D37AAAA0000999999 /* pas_stats.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F99999B37AAAA0000999999 /* pas_stats.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		0FD557331F7EDB7B00B1F0A3 /* HeapKind.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0FD557321F7EDB7B00B1F0A3 /* HeapKind.cpp */; };
 		142B44361E2839E7001DA6E9 /* SystemHeap.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 142B44341E2839E7001DA6E9 /* SystemHeap.cpp */; };
@@ -71,6 +73,7 @@
 		4426E2801C838EE0008EB042 /* Logging.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4426E27E1C838EE0008EB042 /* Logging.cpp */; };
 		4426E2811C838EE0008EB042 /* Logging.h in Headers */ = {isa = PBXBuildFile; fileRef = 4426E27F1C838EE0008EB042 /* Logging.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		467853C5B3B0403E9A923FEB /* pas_prefault_supply.h in Headers */ = {isa = PBXBuildFile; fileRef = 87ED133FE5104AEF94FCA029 /* pas_prefault_supply.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		1135B169532BEB39225870B7 /* pas_prefault_supply_inlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 48FE0866BB11450A6BE5EB04 /* pas_prefault_supply_inlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		5C3986CA2E0D89A600C450A4 /* module.modulemap in Headers */ = {isa = PBXBuildFile; fileRef = 5CDA07D92E0D894900E6D3DD /* module.modulemap */; settings = {ATTRIBUTES = (Private, ); }; };
 		65072AE72B6195B90065065C /* TZoneHeapManager.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 65072AE52B6195B90065065C /* TZoneHeapManager.cpp */; };
 		652E16972C4869D000C377D7 /* TZoneLog.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 652E16962C4869D000C377D7 /* TZoneLog.cpp */; };
@@ -203,6 +206,7 @@
 		DD4BEC8F29CBA49700398E35 /* pas_compact_biasing_directory_ptr.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F5FE7DC25B6210D001859FC /* pas_compact_biasing_directory_ptr.h */; };
 		DD4BEC9029CBA49700398E35 /* pas_slow_path_mode_prefix.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40A612451498900876DA0 /* pas_slow_path_mode_prefix.h */; };
 		DD4BEC9129CBA49700398E35 /* pas_compact_expendable_memory.h in Headers */ = {isa = PBXBuildFile; fileRef = 2C48133D27406A3E006CAB55 /* pas_compact_expendable_memory.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		72FBF759CBDDD8EBB82F6129 /* pas_compact_expendable_memory_inlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 8F315814610AAD7972363362 /* pas_compact_expendable_memory_inlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BEC9229CBA49700398E35 /* pas_segregated_size_directory.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40AF62451499400876DA0 /* pas_segregated_size_directory.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BEC9329CBA49700398E35 /* pas_compact_tagged_atomic_ptr.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC409C12451496300876DA0 /* pas_compact_tagged_atomic_ptr.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BEC9429CBA49700398E35 /* pas_segregated_view.c in Sources */ = {isa = PBXBuildFile; fileRef = 0FC40A6E2451498A00876DA0 /* pas_segregated_view.c */; };
@@ -309,6 +313,7 @@
 		DD4BED0129CBA49700398E35 /* pas_fast_megapage_cache.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F87001A25AF89C8000E1ABF /* pas_fast_megapage_cache.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0229CBA49700398E35 /* pas_heap_config_kind.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40A582451498900876DA0 /* pas_heap_config_kind.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0329CBA49700398E35 /* pas_lenient_compact_ptr_inlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 2C971D00278E798700C9E129 /* pas_lenient_compact_ptr_inlines.h */; };
+		8658DE7543E598C605A787D3 /* pas_static_data_prefix.h in Headers */ = {isa = PBXBuildFile; fileRef = 708A9D4A5D425233CC774603 /* pas_static_data_prefix.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0429CBA49700398E35 /* jit_heap_config_root_data.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F5193EA266C42AC00483A2C /* jit_heap_config_root_data.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0529CBA49700398E35 /* pas_simple_free_heap_definitions.def in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40A632451498900876DA0 /* pas_simple_free_heap_definitions.def */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0629CBA49700398E35 /* pas_utility_heap.c in Sources */ = {isa = PBXBuildFile; fileRef = 0FC40A312451498600876DA0 /* pas_utility_heap.c */; };
@@ -318,6 +323,7 @@
 		DD4BED0A29CBA49700398E35 /* pas_heap_summary.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40AD62451499100876DA0 /* pas_heap_summary.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0B29CBA49700398E35 /* pas_deallocation_mode.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F5FE7DA25B6210D001859FC /* pas_deallocation_mode.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0C29CBA49700398E35 /* pas_segregated_size_directory_inlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40A222451498500876DA0 /* pas_segregated_size_directory_inlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		E6C7F3B520E275FFBE8F1E1C /* pas_segregated_size_directory_select_allocator.h in Headers */ = {isa = PBXBuildFile; fileRef = 610E94BC8C0CC2126AF6187A /* pas_segregated_size_directory_select_allocator.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0D29CBA49700398E35 /* pas_bitfield_vector.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC409B52451496300876DA0 /* pas_bitfield_vector.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0E29CBA49700398E35 /* pas_compact_tagged_ptr.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC409712451495E00876DA0 /* pas_compact_tagged_ptr.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED0F29CBA49700398E35 /* pas_heap_lock.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40A7B2451498B00876DA0 /* pas_heap_lock.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -337,6 +343,7 @@
 		DD4BED1D29CBA49700398E35 /* pagesize64k_heap.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F18F84325C3467700721C2A /* pagesize64k_heap.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED1E29CBA49700398E35 /* pas_allocation_callbacks.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC409892451496000876DA0 /* pas_allocation_callbacks.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED1F29CBA49700398E35 /* pas_page_malloc.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40AF52451499400876DA0 /* pas_page_malloc.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		2770660EC85C028BDCBA9BC9 /* pas_page_malloc_prefix.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F217A5CC098241D6577A248 /* pas_page_malloc_prefix.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED2029CBA49700398E35 /* iso_heap_inlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F5FE7B625B61EC1001859FC /* iso_heap_inlines.h */; };
 		DD4BED2129CBA49700398E35 /* pas_page_sharing_participant.c in Sources */ = {isa = PBXBuildFile; fileRef = 0FC40A332451498600876DA0 /* pas_page_sharing_participant.c */; };
 		DD4BED2329CBA49700398E35 /* pas_stream.c in Sources */ = {isa = PBXBuildFile; fileRef = 0FC40A682451498A00876DA0 /* pas_stream.c */; };
@@ -449,6 +456,7 @@
 		DD4BED9429CBA49700398E35 /* pas_segregated_page_config.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40AD12451499100876DA0 /* pas_segregated_page_config.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED9529CBA49700398E35 /* pas_internal_config.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F516EE42456184F004E2B8D /* pas_internal_config.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED9629CBA49700398E35 /* pas_tiny_large_map_entry.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40A782451498B00876DA0 /* pas_tiny_large_map_entry.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		5F13906A596C75346CC0B94B /* pas_tiny_large_map_entry_inlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 66686373A0FDF947E7AB8E52 /* pas_tiny_large_map_entry_inlines.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED9729CBA49700398E35 /* hotbit_heap_inlines.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F8A811C25F83E2400790B4A /* hotbit_heap_inlines.h */; };
 		DD4BED9829CBA49700398E35 /* pas_heap_kind.h in Headers */ = {isa = PBXBuildFile; fileRef = 0FC40AA52451498E00876DA0 /* pas_heap_kind.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DD4BED9929CBA49700398E35 /* pas_biasing_directory_kind.h in Headers */ = {isa = PBXBuildFile; fileRef = 0F87FFCC25AF897C000E1ABF /* pas_biasing_directory_kind.h */; };
@@ -873,7 +881,9 @@
 		0F8E83292492EAF30046D7F8 /* pas_redundant_local_allocator_node.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_redundant_local_allocator_node.c; path = libpas/src/libpas/pas_redundant_local_allocator_node.c; sourceTree = "<group>"; };
 		0F8E832A2492EAF30046D7F8 /* pas_redundant_local_allocator_node.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_redundant_local_allocator_node.h; path = libpas/src/libpas/pas_redundant_local_allocator_node.h; sourceTree = "<group>"; };
 		0F8E832B2492EAF30046D7F8 /* pas_designated_intrinsic_heap_inlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_designated_intrinsic_heap_inlines.h; path = libpas/src/libpas/pas_designated_intrinsic_heap_inlines.h; sourceTree = "<group>"; };
+		6DFE8C30988F724167CF7329 /* pas_static_data.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_static_data.c; path = libpas/src/libpas/pas_static_data.c; sourceTree = "<group>"; };
 		0F99999A37AAAA0000999999 /* pas_stats.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_stats.c; path = libpas/src/libpas/pas_stats.c; sourceTree = "<group>"; };
+		C4566DE2D9553F05AD1B25C6 /* pas_static_data.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_static_data.h; path = libpas/src/libpas/pas_static_data.h; sourceTree = "<group>"; };
 		0F99999B37AAAA0000999999 /* pas_stats.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_stats.h; path = libpas/src/libpas/pas_stats.h; sourceTree = "<group>"; };
 		0FABDDCA248AB08300A840B3 /* pas_large_free_heap_definitions.def */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = pas_large_free_heap_definitions.def; path = libpas/src/libpas/pas_large_free_heap_definitions.def; sourceTree = "<group>"; };
 		0FABDDCB248AB08300A840B3 /* pas_compact_large_utility_free_heap.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_compact_large_utility_free_heap.h; path = libpas/src/libpas/pas_compact_large_utility_free_heap.h; sourceTree = "<group>"; };
@@ -972,6 +982,7 @@
 		0FC40A1F2451498500876DA0 /* pas_random.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_random.c; path = libpas/src/libpas/pas_random.c; sourceTree = "<group>"; };
 		0FC40A202451498500876DA0 /* pas_segregated_heap_inlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_segregated_heap_inlines.h; path = libpas/src/libpas/pas_segregated_heap_inlines.h; sourceTree = "<group>"; };
 		0FC40A222451498500876DA0 /* pas_segregated_size_directory_inlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_segregated_size_directory_inlines.h; path = libpas/src/libpas/pas_segregated_size_directory_inlines.h; sourceTree = "<group>"; };
+		610E94BC8C0CC2126AF6187A /* pas_segregated_size_directory_select_allocator.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_segregated_size_directory_select_allocator.h; path = libpas/src/libpas/pas_segregated_size_directory_select_allocator.h; sourceTree = "<group>"; };
 		0FC40A232451498500876DA0 /* pas_large_free_visitor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_large_free_visitor.h; path = libpas/src/libpas/pas_large_free_visitor.h; sourceTree = "<group>"; };
 		0FC40A242451498500876DA0 /* pas_segregated_directory.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_segregated_directory.c; path = libpas/src/libpas/pas_segregated_directory.c; sourceTree = "<group>"; };
 		0FC40A252451498500876DA0 /* pas_megapage_cache.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_megapage_cache.h; path = libpas/src/libpas/pas_megapage_cache.h; sourceTree = "<group>"; };
@@ -1045,6 +1056,7 @@
 		0FC40A762451498B00876DA0 /* pas_segregated_page_config_kind.def */ = {isa = PBXFileReference; explicitFileType = sourcecode.c.h; fileEncoding = 4; name = pas_segregated_page_config_kind.def; path = libpas/src/libpas/pas_segregated_page_config_kind.def; sourceTree = "<group>"; };
 		0FC40A772451498B00876DA0 /* pas_heap_for_config.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_heap_for_config.c; path = libpas/src/libpas/pas_heap_for_config.c; sourceTree = "<group>"; };
 		0FC40A782451498B00876DA0 /* pas_tiny_large_map_entry.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_tiny_large_map_entry.h; path = libpas/src/libpas/pas_tiny_large_map_entry.h; sourceTree = "<group>"; };
+		66686373A0FDF947E7AB8E52 /* pas_tiny_large_map_entry_inlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_tiny_large_map_entry_inlines.h; path = libpas/src/libpas/pas_tiny_large_map_entry_inlines.h; sourceTree = "<group>"; };
 		0FC40A7A2451498B00876DA0 /* pas_large_heap.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_large_heap.h; path = libpas/src/libpas/pas_large_heap.h; sourceTree = "<group>"; };
 		0FC40A7B2451498B00876DA0 /* pas_heap_lock.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_heap_lock.h; path = libpas/src/libpas/pas_heap_lock.h; sourceTree = "<group>"; };
 		0FC40A7C2451498B00876DA0 /* pas_thread_local_cache.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_thread_local_cache.c; path = libpas/src/libpas/pas_thread_local_cache.c; sourceTree = "<group>"; };
@@ -1152,6 +1164,7 @@
 		0FC40AF22451499300876DA0 /* pas_heap_summary.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_heap_summary.c; path = libpas/src/libpas/pas_heap_summary.c; sourceTree = "<group>"; };
 		0FC40AF42451499400876DA0 /* pas_large_map.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_large_map.c; path = libpas/src/libpas/pas_large_map.c; sourceTree = "<group>"; };
 		0FC40AF52451499400876DA0 /* pas_page_malloc.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_page_malloc.h; path = libpas/src/libpas/pas_page_malloc.h; sourceTree = "<group>"; };
+		0F217A5CC098241D6577A248 /* pas_page_malloc_prefix.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_page_malloc_prefix.h; path = libpas/src/libpas/pas_page_malloc_prefix.h; sourceTree = "<group>"; };
 		0FC40AF62451499400876DA0 /* pas_segregated_size_directory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_segregated_size_directory.h; path = libpas/src/libpas/pas_segregated_size_directory.h; sourceTree = "<group>"; };
 		0FC40AF82451499400876DA0 /* pas_primitive_heap_ref.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_primitive_heap_ref.h; path = libpas/src/libpas/pas_primitive_heap_ref.h; sourceTree = "<group>"; };
 		0FC40BD9245243A400876DA0 /* pas_lock.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_lock.c; path = libpas/src/libpas/pas_lock.c; sourceTree = "<group>"; };
@@ -1200,6 +1213,7 @@
 		2C48133B27406A3E006CAB55 /* pas_large_expendable_memory.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_large_expendable_memory.c; path = libpas/src/libpas/pas_large_expendable_memory.c; sourceTree = "<group>"; };
 		2C48133C27406A3E006CAB55 /* pas_compact_expendable_memory.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_compact_expendable_memory.c; path = libpas/src/libpas/pas_compact_expendable_memory.c; sourceTree = "<group>"; };
 		2C48133D27406A3E006CAB55 /* pas_compact_expendable_memory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_compact_expendable_memory.h; path = libpas/src/libpas/pas_compact_expendable_memory.h; sourceTree = "<group>"; };
+		8F315814610AAD7972363362 /* pas_compact_expendable_memory_inlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_compact_expendable_memory_inlines.h; path = libpas/src/libpas/pas_compact_expendable_memory_inlines.h; sourceTree = "<group>"; };
 		2C48133E27406A3E006CAB55 /* pas_expendable_memory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_expendable_memory.h; path = libpas/src/libpas/pas_expendable_memory.h; sourceTree = "<group>"; };
 		2C48133F27406A3E006CAB55 /* pas_large_expendable_memory.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_large_expendable_memory.h; path = libpas/src/libpas/pas_large_expendable_memory.h; sourceTree = "<group>"; };
 		2C91E551271CE47A00D67FF9 /* pas_size_lookup_mode.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_size_lookup_mode.h; path = libpas/src/libpas/pas_size_lookup_mode.h; sourceTree = "<group>"; };
@@ -1207,6 +1221,7 @@
 		2C971D01278E798700C9E129 /* pas_lenient_compact_ptr.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_lenient_compact_ptr.h; path = libpas/src/libpas/pas_lenient_compact_ptr.h; sourceTree = "<group>"; };
 		2C971D02278E798700C9E129 /* pas_lenient_compact_unsigned_ptr.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_lenient_compact_unsigned_ptr.h; path = libpas/src/libpas/pas_lenient_compact_unsigned_ptr.h; sourceTree = "<group>"; };
 		2C971D03278E798700C9E129 /* pas_lenient_compact_unsigned_ptr.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_lenient_compact_unsigned_ptr.c; path = libpas/src/libpas/pas_lenient_compact_unsigned_ptr.c; sourceTree = "<group>"; };
+		708A9D4A5D425233CC774603 /* pas_static_data_prefix.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_static_data_prefix.h; path = libpas/src/libpas/pas_static_data_prefix.h; sourceTree = "<group>"; };
 		2CE2AE2727596DEA00D02BBC /* pas_page_base_and_kind.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_page_base_and_kind.h; path = libpas/src/libpas/pas_page_base_and_kind.h; sourceTree = "<group>"; };
 		2CE2AE2827596DEA00D02BBC /* pas_page_base_config.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_page_base_config.c; path = libpas/src/libpas/pas_page_base_config.c; sourceTree = "<group>"; };
 		2CE2AE2B27596DEB00D02BBC /* pas_get_page_base_and_kind_for_small_other_in_fast_megapage.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_get_page_base_and_kind_for_small_other_in_fast_megapage.h; path = libpas/src/libpas/pas_get_page_base_and_kind_for_small_other_in_fast_megapage.h; sourceTree = "<group>"; };
@@ -1228,6 +1243,7 @@
 		6BEA9595554C41DC91A6C33B /* pas_prefault_supply.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = pas_prefault_supply.c; path = libpas/src/libpas/pas_prefault_supply.c; sourceTree = "<group>"; };
 		7234F6C22D011152000B645D /* pas_page_config_size_category.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = pas_page_config_size_category.h; path = libpas/src/libpas/pas_page_config_size_category.h; sourceTree = "<group>"; };
 		87ED133FE5104AEF94FCA029 /* pas_prefault_supply.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_prefault_supply.h; path = libpas/src/libpas/pas_prefault_supply.h; sourceTree = "<group>"; };
+		48FE0866BB11450A6BE5EB04 /* pas_prefault_supply_inlines.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_prefault_supply_inlines.h; path = libpas/src/libpas/pas_prefault_supply_inlines.h; sourceTree = "<group>"; };
 		A41D477F2B77FBC3C1F0C9F0 /* pas_memory_flavor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = pas_memory_flavor.h; path = libpas/src/libpas/pas_memory_flavor.h; sourceTree = "<group>"; };
 		AA00000012000000000000AA /* bmalloc_heap_flex.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; name = bmalloc_heap_flex.c; path = libpas/src/libpas/bmalloc_heap_flex.c; sourceTree = "<group>"; };
 		AA00000014000000000000AA /* bmalloc_heap_flex_internal.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = bmalloc_heap_flex_internal.h; path = libpas/src/libpas/bmalloc_heap_flex_internal.h; sourceTree = "<group>"; };
@@ -1461,6 +1477,7 @@
 				0FC409912451496000876DA0 /* pas_compact_cartesian_tree_node_ptr.h */,
 				2C48133C27406A3E006CAB55 /* pas_compact_expendable_memory.c */,
 				2C48133D27406A3E006CAB55 /* pas_compact_expendable_memory.h */,
+				8F315814610AAD7972363362 /* pas_compact_expendable_memory_inlines.h */,
 				0FC409AC2451496200876DA0 /* pas_compact_heap_ptr.h */,
 				0FC4097F2451495F00876DA0 /* pas_compact_heap_reservation.c */,
 				0FC4097C2451495F00876DA0 /* pas_compact_heap_reservation.h */,
@@ -1690,6 +1707,7 @@
 				0F87005A25AF8A1A000E1ABF /* pas_page_kind.h */,
 				0FC40A892451498C00876DA0 /* pas_page_malloc.c */,
 				0FC40AF52451499400876DA0 /* pas_page_malloc.h */,
+				0F217A5CC098241D6577A248 /* pas_page_malloc_prefix.h */,
 				0F87005B25AF8A1A000E1ABF /* pas_page_sharing_mode.h */,
 				0FC40A332451498600876DA0 /* pas_page_sharing_participant.c */,
 				0FC40A4D2451498800876DA0 /* pas_page_sharing_participant.h */,
@@ -1706,6 +1724,7 @@
 				E38A9E3B27426514000BBD49 /* pas_platform.h */,
 				6BEA9595554C41DC91A6C33B /* pas_prefault_supply.c */,
 				87ED133FE5104AEF94FCA029 /* pas_prefault_supply.h */,
+				48FE0866BB11450A6BE5EB04 /* pas_prefault_supply_inlines.h */,
 				0FC40A432451498700876DA0 /* pas_primitive_heap_ref.c */,
 				0FC40AF82451499400876DA0 /* pas_primitive_heap_ref.h */,
 				2CE2AE572769928300D02BBC /* pas_probabilistic_guard_malloc_allocator.c */,
@@ -1778,6 +1797,7 @@
 				0FC40AF62451499400876DA0 /* pas_segregated_size_directory.h */,
 				0F7C92DD26E57F75006AF012 /* pas_segregated_size_directory_creation_mode.h */,
 				0FC40A222451498500876DA0 /* pas_segregated_size_directory_inlines.h */,
+				610E94BC8C0CC2126AF6187A /* pas_segregated_size_directory_select_allocator.h */,
 				0FC40A6E2451498A00876DA0 /* pas_segregated_view.c */,
 				0FC40AEF2451499300876DA0 /* pas_segregated_view.h */,
 				0F18F85725C347F300721C2A /* pas_segregated_view_allocator_inlines.h */,
@@ -1795,6 +1815,9 @@
 				0FC40A612451498900876DA0 /* pas_slow_path_mode_prefix.h */,
 				0FC40AD52451499100876DA0 /* pas_small_large_map_entry.h */,
 				0FC40AEB2451499300876DA0 /* pas_snprintf.h */,
+				6DFE8C30988F724167CF7329 /* pas_static_data.c */,
+				C4566DE2D9553F05AD1B25C6 /* pas_static_data.h */,
+				708A9D4A5D425233CC774603 /* pas_static_data_prefix.h */,
 				0F99999A37AAAA0000999999 /* pas_stats.c */,
 				0F99999B37AAAA0000999999 /* pas_stats.h */,
 				0FC40A1E2451498400876DA0 /* pas_status_reporter.c */,
@@ -1818,6 +1841,7 @@
 				E35B7BC927ADB44E00C3498F /* pas_thread_suspend_lock.c */,
 				E35B7BC827ADB44E00C3498F /* pas_thread_suspend_lock.h */,
 				0FC40A782451498B00876DA0 /* pas_tiny_large_map_entry.h */,
+				66686373A0FDF947E7AB8E52 /* pas_tiny_large_map_entry_inlines.h */,
 				0FC40AC52451499000876DA0 /* pas_tree_direction.h */,
 				0F8A801C25CF938A00790B4A /* pas_tri_state.h */,
 				0FC40A652451498900876DA0 /* pas_try_allocate.h */,
@@ -2113,6 +2137,7 @@
 				DD4BED5429CBA49700398E35 /* pas_compact_bootstrap_free_heap.h in Headers */,
 				DD4BEC7629CBA49700398E35 /* pas_compact_cartesian_tree_node_ptr.h in Headers */,
 				DD4BEC9129CBA49700398E35 /* pas_compact_expendable_memory.h in Headers */,
+				72FBF759CBDDD8EBB82F6129 /* pas_compact_expendable_memory_inlines.h in Headers */,
 				DD4BECC629CBA49700398E35 /* pas_compact_heap_ptr.h in Headers */,
 				DD4BED8529CBA49700398E35 /* pas_compact_heap_reservation.h in Headers */,
 				DD4BEDC729CBA49700398E35 /* pas_compact_large_utility_free_heap.h in Headers */,
@@ -2272,6 +2297,7 @@
 				DD4BECE729CBA49700398E35 /* pas_page_header_table.h in Headers */,
 				DD4BED5A29CBA49700398E35 /* pas_page_kind.h in Headers */,
 				DD4BED1F29CBA49700398E35 /* pas_page_malloc.h in Headers */,
+				2770660EC85C028BDCBA9BC9 /* pas_page_malloc_prefix.h in Headers */,
 				DD4BEDBD29CBA49700398E35 /* pas_page_sharing_mode.h in Headers */,
 				DD4BEC6A29CBA49700398E35 /* pas_page_sharing_participant.h in Headers */,
 				DD4BED1929CBA49700398E35 /* pas_page_sharing_participant_kind.h in Headers */,
@@ -2283,6 +2309,7 @@
 				DD4BED8329CBA49700398E35 /* pas_physical_memory_transaction.h in Headers */,
 				DD4BEC6029CBA49700398E35 /* pas_platform.h in Headers */,
 				467853C5B3B0403E9A923FEB /* pas_prefault_supply.h in Headers */,
+				1135B169532BEB39225870B7 /* pas_prefault_supply_inlines.h in Headers */,
 				DD4BED1029CBA49700398E35 /* pas_primitive_heap_ref.h in Headers */,
 				DD4BED8B29CBA49700398E35 /* pas_probabilistic_guard_malloc_allocator.h in Headers */,
 				3C8B4B436E304BE39DAB4864 /* pas_process.h in Headers */,
@@ -2335,6 +2362,7 @@
 				DD4BEC9229CBA49700398E35 /* pas_segregated_size_directory.h in Headers */,
 				DD4BEDA629CBA49700398E35 /* pas_segregated_size_directory_creation_mode.h in Headers */,
 				DD4BED0C29CBA49700398E35 /* pas_segregated_size_directory_inlines.h in Headers */,
+				E6C7F3B520E275FFBE8F1E1C /* pas_segregated_size_directory_select_allocator.h in Headers */,
 				DD4BED7529CBA49700398E35 /* pas_segregated_view.h in Headers */,
 				DD4BEDF629CBA49700398E35 /* pas_segregated_view_allocator_inlines.h in Headers */,
 				DD4BEC7429CBA49700398E35 /* pas_segregated_view_kind.h in Headers */,
@@ -2348,6 +2376,8 @@
 				DD4BEC9029CBA49700398E35 /* pas_slow_path_mode_prefix.h in Headers */,
 				DD4BEDEF29CBA49700398E35 /* pas_small_large_map_entry.h in Headers */,
 				DD4BECCB29CBA49700398E35 /* pas_snprintf.h in Headers */,
+				3FDECB9742BB14C5031191B3 /* pas_static_data.h in Headers */,
+				8658DE7543E598C605A787D3 /* pas_static_data_prefix.h in Headers */,
 				0F99999D37AAAA0000999999 /* pas_stats.h in Headers */,
 				DD4BEDE429CBA49700398E35 /* pas_status_reporter.h in Headers */,
 				DD4BED7029CBA49700398E35 /* pas_stream.h in Headers */,
@@ -2362,6 +2392,7 @@
 				DD4BEC9629CBA49700398E35 /* pas_thread_local_cache_node.h in Headers */,
 				DD4BEE2629CBA49700398E35 /* pas_thread_suspend_lock.h in Headers */,
 				DD4BED9629CBA49700398E35 /* pas_tiny_large_map_entry.h in Headers */,
+				5F13906A596C75346CC0B94B /* pas_tiny_large_map_entry_inlines.h in Headers */,
 				DD4BED5C29CBA49700398E35 /* pas_tree_direction.h in Headers */,
 				DD4BEDDF29CBA49700398E35 /* pas_tri_state.h in Headers */,
 				DD4BEC4E29CBA49700398E35 /* pas_try_allocate.h in Headers */,
@@ -2739,6 +2770,7 @@
 				DD4BED3229CBA49700398E35 /* pas_simple_free_heap_helpers.c in Sources */,
 				DD4BEC9929CBA49700398E35 /* pas_simple_large_free_heap.c in Sources */,
 				DD4BEDC529CBA49700398E35 /* pas_simple_type.c in Sources */,
+				9939564437E80991D43BB794 /* pas_static_data.c in Sources */,
 				0F99999C37AAAA0000999999 /* pas_stats.c in Sources */,
 				DD4BEC7A29CBA49700398E35 /* pas_status_reporter.c in Sources */,
 				DD4BED2329CBA49700398E35 /* pas_stream.c in Sources */,

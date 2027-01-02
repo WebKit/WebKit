@@ -44,6 +44,7 @@
 #include "pas_segregated_heap_lookup_kind.h"
 #include "pas_segregated_page_config.h"
 #include "pas_size_lookup_mode.h"
+#include "pas_static_data_prefix.h"
 #include "pas_utils.h"
 
 PAS_BEGIN_EXTERN_C;
@@ -188,6 +189,9 @@ struct pas_heap_config {
     bool delegate_large_user_allocations;
 
     pas_large_map_variant large_map_variant;
+
+    /* The libpas chapter this heap config operates within. */
+    pas_chapter_static_data* chapter;
 };
 
 /* Allocations from a heap may be MTE-tagged only if its memory has MTE tag storage. This is also used to
