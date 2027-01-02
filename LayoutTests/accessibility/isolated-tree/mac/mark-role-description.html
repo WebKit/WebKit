@@ -1,0 +1,21 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p>Some <mark id="mark">marked</mark> text.</p>
+<p>Some <span id="role-mark" role="mark">marked</span> text.</p>
+
+<script>
+if (window.accessibilityController) {
+    let output = "This test ensures the mark role uses the role description 'highlight' from the Core Accessibility API Mappings.\n\n";
+    output += expect("accessibilityController.accessibleElementById('mark').roleDescription", "'AXRoleDescription: highlight'");
+    output += expect("accessibilityController.accessibleElementById('role-mark').roleDescription", "'AXRoleDescription: highlight'");
+    debug(output);
+}
+</script>
+</body>
+</html>

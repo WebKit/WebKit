@@ -334,7 +334,7 @@ main
 mark
       AXRole: AXGroup
       AXSubrole:
-      AXRoleDescription: highlighted
+      AXRoleDescription: highlight
 
 math
       AXRole: AXGroup

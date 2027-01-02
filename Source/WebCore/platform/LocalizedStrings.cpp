@@ -782,7 +782,7 @@ String AXHorizontalRuleDescriptionText()
 
 String AXMarkText()
 {
-    return WEB_UI_STRING("highlighted", "accessibility role description for a mark element");
+    return WEB_UI_STRING("highlight", "accessibility role description for a mark element");
 }
 
 String AXButtonActionVerb()
