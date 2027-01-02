@@ -15357,9 +15357,10 @@ void WebPageProxy::setHasActiveAnimatedScrolls(bool isRunning)
 #if USE(COORDINATED_GRAPHICS) && HAVE(DISPLAY_LINK)
 void WebPageProxy::setHasActiveAnimatedScrollsForAsyncScrolling(DisplayLinkObserverID observerID, bool isRunning)
 {
-    if (isRunning)
-        protect(legacyMainFrameProcess())->startDisplayLink(observerID, m_displayID.value_or(0), FullSpeedFramesPerSecond);
-    else
+    if (isRunning) {
+        constexpr FramesPerSecond framesPerSecondToKeepDisplayLinkRunning { 1 };
+        protect(legacyMainFrameProcess())->startDisplayLink(observerID, m_displayID.value_or(0), framesPerSecondToKeepDisplayLinkRunning);
+    } else
         protect(legacyMainFrameProcess())->stopDisplayLink(observerID, m_displayID.value_or(0));
     setHasActiveAnimatedScrolls(isRunning);
 }
