@@ -72,6 +72,21 @@ PASS: The late Heap snapshot of the cleared capture should not be parsed.
 PASS: The late Heap snapshot of the cleared capture should not reach the reused recording.
 PASS: Recorded a Heap snapshot from the Worker in the new capture.
 
+-- Running test case: Timeline.StopWaiting.ImportWhileCapturing
+PASS: The imported recording should be active.
+PASS: The imported recording should have the records of the file.
+PASS: The import should stop waiting for the capture.
+PASS: Breakpoints should no longer be disabled temporarily.
+PASS: The late records and Heap snapshot of the stopped capture should not reach the imported recording.
+
+-- Running test case: Timeline.StopWaiting.ImportWhileStopping
+PASS: Capturing should still be stopping while the blocked Worker has not reported that it stopped.
+PASS: The imported recording should be active.
+PASS: The imported recording should have the records of the file.
+PASS: The import should stop waiting for the capture.
+PASS: Breakpoints should no longer be disabled temporarily.
+PASS: The late records and Heap snapshot of the stopped capture should not reach the imported recording.
+
 -- Running test case: Timeline.StopWaiting.ClearThenImportDropsLateHeapSnapshot
 PASS: Capturing should still be stopping while the blocked Worker has not reported that it stopped.
 PASS: The cleared recording should keep the Heap snapshot of the Worker while the stop waits.
