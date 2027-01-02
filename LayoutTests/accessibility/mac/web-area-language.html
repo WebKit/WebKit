@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="de-DE">
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<p id="paragraph">Willkommen</p>
+
+<script>
+var output = "This test ensures the web area exposes the language of the document element.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    output += expect("webArea.language", "'AXLanguage: de-DE'");
+    output += expect("accessibilityController.accessibleElementById('paragraph').language", "'AXLanguage: de-DE'");
+
+    document.documentElement.lang = "fr";
+    setTimeout(async function() {
+        output += await expectAsync("webArea.language", "'AXLanguage: fr'");
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

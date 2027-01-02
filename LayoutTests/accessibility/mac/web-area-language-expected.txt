@@ -1,0 +1,10 @@
+This test ensures the web area exposes the language of the document element.
+
+PASS: webArea.language === 'AXLanguage: de-DE'
+PASS: accessibilityController.accessibleElementById('paragraph').language === 'AXLanguage: de-DE'
+PASS: webArea.language === 'AXLanguage: fr'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Willkommen
