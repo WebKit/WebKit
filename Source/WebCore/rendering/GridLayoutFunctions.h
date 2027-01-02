@@ -32,7 +32,7 @@ namespace WebCore {
 
 namespace Style {
 enum class GridTrackSizingDirection : bool;
-class GridTrackBreadth;
+struct GridTrackBreadth;
 struct GridTrackFitContentLength;
 struct GridTrackSize;
 }

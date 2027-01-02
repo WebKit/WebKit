@@ -35,89 +35,76 @@
 
 namespace WebCore::Style {
 
-PrimitiveData::PrimitiveData(uint8_t opaqueType, UnevaluatedCalculationBase&& value)
-    : m_opaqueType { opaqueType }
-    , m_kind { PrimitiveDataKind::Calculation }
+unsigned PrimitiveDataBase::createHandle(UnevaluatedCalculationBase&& value)
 {
-    m_calculationValueHandle = ValueHandleMap<Calculation::Value>::singleton().insert(adoptRef(value.leakRef()));
+    return ValueHandleMap<Calculation::Value>::singleton().insert(adoptRef(value.leakRef()));
 }
 
-PrimitiveData::PrimitiveData(uint8_t opaqueType, const UnevaluatedCalculationBase& value)
-    : m_opaqueType { opaqueType }
-    , m_kind { PrimitiveDataKind::Calculation }
+unsigned PrimitiveDataBase::createHandle(const UnevaluatedCalculationBase& value)
 {
-    m_calculationValueHandle = ValueHandleMap<Calculation::Value>::singleton().insert(value.calculation());
+    return ValueHandleMap<Calculation::Value>::singleton().insert(value.calculation());
 }
 
-PrimitiveData::PrimitiveData(uint8_t opaqueType, UnevaluatedCalcSize&& value)
-    : m_opaqueType { opaqueType }
-    , m_kind { PrimitiveDataKind::CalcSize }
+unsigned PrimitiveDataBase::createHandle(UnevaluatedCalcSize&& value)
 {
-    m_calculationValueHandle = ValueHandleMap<CalcSizeValue>::singleton().insert(adoptRef(value.leakRef()));
+    return ValueHandleMap<CalcSizeValue>::singleton().insert(adoptRef(value.leakRef()));
 }
 
-PrimitiveData::PrimitiveData(uint8_t opaqueType, const UnevaluatedCalcSize& value)
-    : m_opaqueType { opaqueType }
-    , m_kind { PrimitiveDataKind::CalcSize }
+unsigned PrimitiveDataBase::createHandle(const UnevaluatedCalcSize& value)
 {
-    m_calculationValueHandle = ValueHandleMap<CalcSizeValue>::singleton().insert(protect(value.calcSize()));
+    return ValueHandleMap<CalcSizeValue>::singleton().insert(protect(value.calcSize()));
 }
 
-Calculation::Value& PrimitiveData::calculationValue() const
+Calculation::Value& PrimitiveDataBase::calculationValueForHandle(unsigned handle) const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(m_kind == PrimitiveDataKind::Calculation);
-    return ValueHandleMap<Calculation::Value>::singleton().get(m_calculationValueHandle);
+    return ValueHandleMap<Calculation::Value>::singleton().get(handle);
 }
 
-CalcSizeValue& PrimitiveData::calcSizeValue() const
+CalcSizeValue& PrimitiveDataBase::calcSizeValueForHandle(unsigned handle) const
 {
     ASSERT_WITH_SECURITY_IMPLICATION(m_kind == PrimitiveDataKind::CalcSize);
-    return ValueHandleMap<CalcSizeValue>::singleton().get(m_calculationValueHandle);
+    return ValueHandleMap<CalcSizeValue>::singleton().get(handle);
 }
 
-void PrimitiveData::ref() const
+void PrimitiveDataBase::refHandle(unsigned handle) const
 {
     ASSERT(usesHandle());
     if (m_kind == PrimitiveDataKind::CalcSize) {
-        ValueHandleMap<CalcSizeValue>::singleton().ref(m_calculationValueHandle);
+        ValueHandleMap<CalcSizeValue>::singleton().ref(handle);
         return;
     }
-    ValueHandleMap<Calculation::Value>::singleton().ref(m_calculationValueHandle);
+    ValueHandleMap<Calculation::Value>::singleton().ref(handle);
 }
 
-void PrimitiveData::deref() const
+void PrimitiveDataBase::derefHandle(unsigned handle) const
 {
     ASSERT(usesHandle());
     if (m_kind == PrimitiveDataKind::CalcSize) {
-        ValueHandleMap<CalcSizeValue>::singleton().deref(m_calculationValueHandle);
+        ValueHandleMap<CalcSizeValue>::singleton().deref(handle);
         return;
     }
-    ValueHandleMap<Calculation::Value>::singleton().deref(m_calculationValueHandle);
+    ValueHandleMap<Calculation::Value>::singleton().deref(handle);
 }
 
-float PrimitiveData::nonNanCalculatedValue(CSS::Range range, float maxValue, const ZoomFactor& usedZoom) const
+double PrimitiveDataBase::nonNanCalculatedValue(unsigned handle, CSS::Range range, double maxValue, const ZoomFactor& usedZoom) const
 {
-    ASSERT(m_kind == PrimitiveDataKind::Calculation);
-    float result = protect(calculationValue())->evaluate(range, maxValue, usedZoom);
+    double result = protect(calculationValueForHandle(handle))->evaluate(range, maxValue, usedZoom);
     if (std::isnan(result))
         return 0;
     return result;
 }
 
-double PrimitiveData::nonNanCalcSizeValue(CSS::Range range, double maxValue, const ZoomFactor& usedZoom) const
+double PrimitiveDataBase::nonNanCalcSizeValue(unsigned handle, CSS::Range range, double maxValue, const ZoomFactor& usedZoom) const
 {
-    ASSERT(m_kind == PrimitiveDataKind::CalcSize);
-    return evaluateCalcSize(protect(calcSizeValue()), range, maxValue, usedZoom);
+    return evaluateCalcSize(protect(calcSizeValueForHandle(handle)), range, maxValue, usedZoom);
 }
 
-bool PrimitiveData::isCalculatedEqual(const PrimitiveData& other) const
+bool PrimitiveDataBase::areHandlesEqual(unsigned a, unsigned b) const
 {
-    return calculationValue() == other.calculationValue();
-}
-
-bool PrimitiveData::isCalcSizeEqual(const PrimitiveData& other) const
-{
-    return calcSizeValue() == other.calcSizeValue();
+    if (m_kind == PrimitiveDataKind::CalcSize)
+        return calcSizeValueForHandle(a) == calcSizeValueForHandle(b);
+    return calculationValueForHandle(a) == calculationValueForHandle(b);
 }
 
 } // namespace WebCore::Style

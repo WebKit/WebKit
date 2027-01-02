@@ -114,6 +114,16 @@ auto convertPrimitiveNumericOrKeywordFromCSSValue(BuilderState& state, const CSS
 
 // MARK: Numeric conversion
 
+template<Numeric NumericType> bool isMixedCalcUnit(CSSUnitType type)
+{
+    if constexpr (NumericType::category == CSS::Category::LengthPercentage)
+        return type == CSSUnitType::CalcPercentageWithLength;
+    else if constexpr (NumericType::category == CSS::Category::AnglePercentage)
+        return type == CSSUnitType::CalcPercentageWithAngle;
+    else
+        return false;
+}
+
 template<Numeric NumericType, PrimitiveNumericOrKeywordDerived StyleType, typename ConversionState, typename... Rest>
 auto convertFromCSSValueIfUnitMatches(ConversionState& conversionState, const CSSPrimitiveValue& value, Rest&&... rest) -> std::optional<StyleType>
 {
@@ -123,20 +133,25 @@ auto convertFromCSSValueIfUnitMatches(ConversionState& conversionState, const CS
         [&](const CSSPrimitiveValue::Calc& calc) -> std::optional<StyleType> {
             if constexpr (StyleType::numericTypeCount > 1) {
                 auto type = calc.primitiveType();
-                if (!CSSRaw::UnitTraits::validate(type) && !(IsLengthPercentage<NumericType> && type == CSSUnitType::CalcPercentageWithLength))
+                if (!CSSRaw::UnitTraits::validate(type) && !isMixedCalcUnit<NumericType>(type))
                     return std::nullopt;
             }
             return StyleType { toStyle(CSS::UnevaluatedCalc<CSSRaw> { calc }, conversionState, std::forward<Rest>(rest)...) };
         },
         [&](const CSSPrimitiveValue::Raw& raw) -> std::optional<StyleType> {
-            if constexpr (IsLengthPercentage<NumericType>) {
-                using CSSDimensionRaw = typename CSSRaw::Dimension;
-                using CSSPercentageRaw = typename CSSRaw::Percentage;
+            if constexpr (DimensionPercentageNumeric<NumericType>) {
+                using CSSDimensionRaw = typename NumericType::Dimension::CSS::Raw;
+                using CSSPercentageRaw = typename NumericType::Percentage::CSS::Raw;
 
                 if (auto unit = CSSPercentageRaw::UnitTraits::validate(raw.unit))
                     return StyleType { toStyle(CSSPercentageRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...) };
-                if (auto unit = CSSDimensionRaw::UnitTraits::validate(raw.unit))
-                    return StyleType { toStyle(CSSDimensionRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...), *unit == CSS::LengthUnit::QuirkyEm };
+                if (auto unit = CSSDimensionRaw::UnitTraits::validate(raw.unit)) {
+                    auto dimension = toStyle(CSSDimensionRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...);
+                    if constexpr (IsLengthPercentage<NumericType>)
+                        return StyleType { dimension, *unit == CSS::LengthUnit::QuirkyEm };
+                    else
+                        return StyleType { dimension };
+                }
             } else {
                 if (auto unit = CSSRaw::UnitTraits::validate(raw.unit))
                     return StyleType { toStyle(CSSRaw(*unit, raw.value), conversionState, std::forward<Rest>(rest)...) };

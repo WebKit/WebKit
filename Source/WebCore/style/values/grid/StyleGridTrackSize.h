@@ -189,13 +189,13 @@ struct GridTrackSize {
 
     void cacheMinMaxTrackBreadthTypes()
     {
-        m_minTrackBreadthIsAuto = minTrackBreadth().isLength() && minTrackBreadth().length().isAuto();
-        m_minTrackBreadthIsMinContent = minTrackBreadth().isLength() && minTrackBreadth().length().isMinContent();
-        m_minTrackBreadthIsMaxContent = minTrackBreadth().isLength() && minTrackBreadth().length().isMaxContent();
-        m_maxTrackBreadthIsMaxContent = maxTrackBreadth().isLength() && maxTrackBreadth().length().isMaxContent();
-        m_maxTrackBreadthIsMinContent = maxTrackBreadth().isLength() && maxTrackBreadth().length().isMinContent();
-        m_maxTrackBreadthIsAuto = maxTrackBreadth().isLength() && maxTrackBreadth().length().isAuto();
-        m_maxTrackBreadthIsFixed = maxTrackBreadth().isLength() && maxTrackBreadth().length().isSpecified();
+        m_minTrackBreadthIsAuto = minTrackBreadth().isAuto();
+        m_minTrackBreadthIsMinContent = minTrackBreadth().isMinContent();
+        m_minTrackBreadthIsMaxContent = minTrackBreadth().isMaxContent();
+        m_maxTrackBreadthIsMaxContent = maxTrackBreadth().isMaxContent();
+        m_maxTrackBreadthIsMinContent = maxTrackBreadth().isMinContent();
+        m_maxTrackBreadthIsAuto = maxTrackBreadth().isAuto();
+        m_maxTrackBreadthIsFixed = maxTrackBreadth().isLengthPercentage();
 
         // These values depend on the above ones so keep them here.
         m_minTrackBreadthIsIntrinsic = m_minTrackBreadthIsMaxContent || m_minTrackBreadthIsMinContent
@@ -264,7 +264,7 @@ template<typename... F> decltype(auto) GridTrackSize::switchOn(NOESCAPE F&&... f
 
     case Type::MinMax:
         if (m_minTrackBreadth.isAuto() && m_maxTrackBreadth.isFlex())
-            return visitor(m_maxTrackBreadth.flex());
+            return visitor(m_maxTrackBreadth.get<GridTrackBreadth::Flex>());
 
         return visitor(
             GridTrackSize::MinMax {

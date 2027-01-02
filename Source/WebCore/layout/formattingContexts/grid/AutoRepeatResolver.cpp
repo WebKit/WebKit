@@ -46,9 +46,14 @@ enum class RepeatStrategy : bool {
 static std::optional<LayoutUnit> trackSizeForRepetitions(const Style::GridTrackSize& trackSize, LayoutUnit containerSizeForAutoRepeat, Style::ZoomFactor zoom)
 {
     auto definiteBreadth = [&](const Style::GridTrackBreadth& breadth) -> std::optional<LayoutUnit> {
-        if (!breadth.isLength() || breadth.isContentSized())
-            return { };
-        return Style::evaluate<LayoutUnit>(breadth.length(), containerSizeForAutoRepeat, zoom);
+        return breadth.switchOnUsingNumeric(
+            [&](const Style::GridTrackBreadth::LengthPercentage& lengthPercentage) -> std::optional<LayoutUnit> {
+                return Style::evaluate<LayoutUnit>(lengthPercentage, containerSizeForAutoRepeat, zoom);
+            },
+            [](WTF::IsAnyOf<Style::GridTrackBreadth::Flex, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto> auto const&) -> std::optional<LayoutUnit> {
+                return { };
+            }
+        );
     };
     auto minBreadth = definiteBreadth(trackSize.minTrackBreadth());
     auto maxBreadth = definiteBreadth(trackSize.maxTrackBreadth());

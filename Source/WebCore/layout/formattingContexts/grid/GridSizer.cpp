@@ -54,10 +54,10 @@ static Vector<std::optional<LayoutUnit>> definiteRowSizesForFirstIterationColumn
         return WTF::switchOn(trackSizingFunctions.max,
             [&](const Style::GridTrackBreadth& maxTrackSizingFunction) {
                 return WTF::switchOn(maxTrackSizingFunction,
-                    [&](const Style::GridTrackBreadthLength::Fixed& fixedValue) -> std::optional<LayoutUnit> {
+                    [&](const Style::GridTrackBreadth::Fixed& fixedValue) -> std::optional<LayoutUnit> {
                         return Style::evaluate<LayoutUnit>(fixedValue, trackSizingFunctions.zoom);
                     },
-                    [&](const Style::GridTrackBreadthLength::Percentage& percentageValue) -> std::optional<LayoutUnit> {
+                    [&](const Style::GridTrackBreadth::Percentage& percentageValue) -> std::optional<LayoutUnit> {
                         ASSERT_WITH_MESSAGE(gridContainerInnerBlockSize, "The formatting context should have transformed this track size to auto");
                         return Style::evaluate<LayoutUnit>(percentageValue, *gridContainerInnerBlockSize);
                     },
@@ -75,10 +75,6 @@ static Vector<std::optional<LayoutUnit>> definiteRowSizesForFirstIterationColumn
                         return { };
                     },
                     [](const Style::GridTrackBreadth::Flex&) -> std::optional<LayoutUnit> {
-                        return { };
-                    },
-                    [](const auto&) -> std::optional<LayoutUnit> {
-                        ASSERT_NOT_IMPLEMENTED_YET();
                         return { };
                     });
             },

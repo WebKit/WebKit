@@ -25,6 +25,9 @@
 #pragma once
 
 #include <WebCore/StyleZoomPrimitives.h>
+#include <concepts>
+#include <type_traits>
+#include <wtf/StdLibExtras.h>
 
 namespace WebCore {
 
@@ -42,13 +45,20 @@ class CalcSizeValue;
 class UnevaluatedCalcSize;
 class UnevaluatedCalculationBase;
 
+template<typename V> concept PrimitiveDataValue = WTF::IsAnyOf<V, float, double, int, unsigned, short, unsigned short>;
+
 enum class PrimitiveDataKind : uint8_t {
-    Default,
+    None,
+    Float,
+    Double,
+    Int,
+    Unsigned,
+    Short,
+    UnsignedShort,
     Calculation,
     CalcSize,
-    Empty,
     HashTableEmpty,
-    HashTableDeleted
+    HashTableDeleted,
 };
 
 enum class PrimitiveDataEvaluationKind : uint8_t {
@@ -59,286 +69,325 @@ enum class PrimitiveDataEvaluationKind : uint8_t {
     Flag
 };
 
-struct PrimitiveData {
-    PrimitiveData(uint8_t opaqueType);
-    PrimitiveData(uint8_t opaqueType, float value, bool hasQuirk = false);
-    WEBCORE_EXPORT explicit PrimitiveData(uint8_t opaqueType, UnevaluatedCalculationBase&&);
-    WEBCORE_EXPORT explicit PrimitiveData(uint8_t opaqueType, const UnevaluatedCalculationBase&);
-    WEBCORE_EXPORT explicit PrimitiveData(uint8_t opaqueType, UnevaluatedCalcSize&&);
-    WEBCORE_EXPORT explicit PrimitiveData(uint8_t opaqueType, const UnevaluatedCalcSize&);
-
-    explicit PrimitiveData(WTF::HashTableEmptyValueType);
-    explicit PrimitiveData(WTF::HashTableDeletedValueType);
-
-    PrimitiveData(const PrimitiveData&);
-    PrimitiveData(PrimitiveData&&);
-    PrimitiveData& operator=(const PrimitiveData&);
-    PrimitiveData& operator=(PrimitiveData&&);
-
-    ~PrimitiveData();
-
-    bool operator==(const PrimitiveData&) const;
-
+struct PrimitiveDataBase {
     uint8_t type() const { return m_opaqueType; }
     bool hasQuirk() const { return m_hasQuirk; }
 
-    PrimitiveData withType(uint8_t opaqueType) const
+protected:
+    PrimitiveDataBase(uint8_t opaqueType, PrimitiveDataKind kind, bool hasQuirk = false)
+        : m_opaqueType { opaqueType }
+        , m_kind { kind }
+        , m_hasQuirk { hasQuirk }
     {
-        auto copy = *this;
-        copy.m_opaqueType = opaqueType;
-        return copy;
     }
 
-    float value() const { ASSERT(!usesHandle()); return m_floatValue; }
-    NODELETE WEBCORE_EXPORT Calculation::Value& calculationValue() const;
-    NODELETE WEBCORE_EXPORT CalcSizeValue& calcSizeValue() const;
+    PrimitiveDataBase(const PrimitiveDataBase&) = default;
+    PrimitiveDataBase& operator=(const PrimitiveDataBase&) = default;
+    ~PrimitiveDataBase() = default;
 
-    bool isKnownZero(PrimitiveDataEvaluationKind) const;
-    bool isKnownPositive(PrimitiveDataEvaluationKind) const;
-    bool isKnownNegative(PrimitiveDataEvaluationKind) const;
+    template<PrimitiveDataValue V> static consteval PrimitiveDataKind kindForValue()
+    {
+        if constexpr (std::same_as<V, float>)
+            return PrimitiveDataKind::Float;
+        else if constexpr (std::same_as<V, double>)
+            return PrimitiveDataKind::Double;
+        else if constexpr (std::same_as<V, int>)
+            return PrimitiveDataKind::Int;
+        else if constexpr (std::same_as<V, unsigned>)
+            return PrimitiveDataKind::Unsigned;
+        else if constexpr (std::same_as<V, short>)
+            return PrimitiveDataKind::Short;
+        else
+            return PrimitiveDataKind::UnsignedShort;
+    }
 
-    bool isPossiblyZero(PrimitiveDataEvaluationKind) const;
-    bool isPossiblyPositive(PrimitiveDataEvaluationKind) const;
-    bool isPossiblyNegative(PrimitiveDataEvaluationKind) const;
-
-    template<auto range, typename ReturnType, typename MaximumType>
-    ReturnType minimumValueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor) const;
-
-    template<auto range, typename ReturnType, typename MaximumType>
-    ReturnType valueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor) const;
-
-private:
-    WEBCORE_EXPORT float nonNanCalculatedValue(CSS::Range, float maxValue, const ZoomFactor& usedZoom) const;
-    WEBCORE_EXPORT double nonNanCalcSizeValue(CSS::Range, double maxValue, const ZoomFactor& usedZoom) const;
-    WEBCORE_EXPORT bool isCalculatedEqual(const PrimitiveData&) const;
-    WEBCORE_EXPORT bool isCalcSizeEqual(const PrimitiveData&) const;
-
-    // Both of these kinds store a handle in the union rather than a float, but into different maps.
+    // Both of these kinds store a handle rather than a value, but into different maps.
     bool usesHandle() const { return m_kind == PrimitiveDataKind::Calculation || m_kind == PrimitiveDataKind::CalcSize; }
 
-    void initialize(const PrimitiveData&);
-    void initialize(PrimitiveData&&);
+    WEBCORE_EXPORT static unsigned createHandle(UnevaluatedCalculationBase&&);
+    WEBCORE_EXPORT static unsigned createHandle(const UnevaluatedCalculationBase&);
+    WEBCORE_EXPORT static unsigned createHandle(UnevaluatedCalcSize&&);
+    WEBCORE_EXPORT static unsigned createHandle(const UnevaluatedCalcSize&);
 
-    NODELETE WEBCORE_EXPORT void ref() const;
-    WEBCORE_EXPORT void deref() const;
+    NODELETE WEBCORE_EXPORT void refHandle(unsigned) const;
+    WEBCORE_EXPORT void derefHandle(unsigned) const;
 
-    union {
-        float m_floatValue { 0.0f };
-        unsigned m_calculationValueHandle;
-    };
+    NODELETE WEBCORE_EXPORT Calculation::Value& calculationValueForHandle(unsigned) const;
+    NODELETE WEBCORE_EXPORT CalcSizeValue& calcSizeValueForHandle(unsigned) const;
+
+    WEBCORE_EXPORT double nonNanCalculatedValue(unsigned handle, CSS::Range, double maxValue, const ZoomFactor& usedZoom) const;
+    WEBCORE_EXPORT double nonNanCalcSizeValue(unsigned handle, CSS::Range, double maxValue, const ZoomFactor& usedZoom) const;
+    WEBCORE_EXPORT bool areHandlesEqual(unsigned, unsigned) const;
+
     uint8_t m_opaqueType { 0 };
-    PrimitiveDataKind m_kind;
+    PrimitiveDataKind m_kind { PrimitiveDataKind::None };
     bool m_hasQuirk { false };
 };
 
-inline PrimitiveData::PrimitiveData(uint8_t opaqueType)
-    : m_floatValue { 0.0f }
-    , m_opaqueType { opaqueType }
-    , m_kind { PrimitiveDataKind::Default }
-    , m_hasQuirk { false }
-{
-}
+template<PrimitiveDataValue... Vs> struct PrimitiveData : PrimitiveDataBase {
+    static_assert(sizeof...(Vs) > 0);
 
-inline PrimitiveData::PrimitiveData(uint8_t opaqueType, float value, bool hasQuirk)
-    : m_floatValue { value }
-    , m_opaqueType { opaqueType }
-    , m_kind { PrimitiveDataKind::Default }
-    , m_hasQuirk { hasQuirk }
-{
-}
-
-inline PrimitiveData::PrimitiveData(WTF::HashTableEmptyValueType)
-    : m_kind { PrimitiveDataKind::HashTableEmpty }
-{
-}
-
-inline PrimitiveData::PrimitiveData(WTF::HashTableDeletedValueType)
-    : m_kind { PrimitiveDataKind::HashTableDeleted }
-{
-}
-
-inline PrimitiveData::PrimitiveData(const PrimitiveData& other)
-{
-    initialize(other);
-}
-
-inline PrimitiveData::PrimitiveData(PrimitiveData&& other)
-{
-    initialize(WTF::move(other));
-}
-
-inline PrimitiveData& PrimitiveData::operator=(const PrimitiveData& other)
-{
-    if (this == &other)
-        return *this;
-
-    if (usesHandle())
-        deref();
-
-    initialize(other);
-    return *this;
-}
-
-inline PrimitiveData& PrimitiveData::operator=(PrimitiveData&& other)
-{
-    if (this == &other)
-        return *this;
-
-    if (usesHandle())
-        deref();
-
-    initialize(WTF::move(other));
-    return *this;
-}
-
-inline void PrimitiveData::initialize(const PrimitiveData& other)
-{
-    m_opaqueType = other.m_opaqueType;
-    m_hasQuirk = other.m_hasQuirk;
-    m_kind = other.m_kind;
-
-    switch (m_kind) {
-    case PrimitiveDataKind::Calculation:
-    case PrimitiveDataKind::CalcSize:
-        m_calculationValueHandle = other.m_calculationValueHandle;
-        ref();
-        break;
-    case PrimitiveDataKind::Default:
-    case PrimitiveDataKind::Empty:
-    case PrimitiveDataKind::HashTableEmpty:
-    case PrimitiveDataKind::HashTableDeleted:
-        m_floatValue = other.m_floatValue;
-        break;
-    }
-}
-
-inline void PrimitiveData::initialize(PrimitiveData&& other)
-{
-    m_opaqueType = other.m_opaqueType;
-    m_hasQuirk = other.m_hasQuirk;
-    m_kind = other.m_kind;
-
-    switch (m_kind) {
-    case PrimitiveDataKind::Calculation:
-    case PrimitiveDataKind::CalcSize:
-        m_calculationValueHandle = std::exchange(other.m_calculationValueHandle, 0);
-        break;
-    case PrimitiveDataKind::Default:
-    case PrimitiveDataKind::Empty:
-    case PrimitiveDataKind::HashTableEmpty:
-    case PrimitiveDataKind::HashTableDeleted:
-        m_floatValue = other.m_floatValue;
-        break;
+    PrimitiveData(uint8_t opaqueType)
+        : PrimitiveDataBase { opaqueType, PrimitiveDataKind::None }
+    {
     }
 
-    other.m_kind = PrimitiveDataKind::Default;
-}
+    template<WTF::IsAnyOf<Vs...> V> PrimitiveData(uint8_t opaqueType, V value, bool hasQuirk = false)
+        : PrimitiveDataBase { opaqueType, kindForValue<V>(), hasQuirk }
+    {
+        member<V>(m_storage) = value;
+    }
 
-inline PrimitiveData::~PrimitiveData()
-{
-    if (usesHandle())
-        deref();
-}
+    explicit PrimitiveData(uint8_t opaqueType, UnevaluatedCalculationBase&& value)
+        : PrimitiveDataBase { opaqueType, PrimitiveDataKind::Calculation }
+    {
+        m_storage.handle = createHandle(WTF::move(value));
+    }
 
-inline bool PrimitiveData::operator==(const PrimitiveData& other) const
-{
-    if (type() != other.type() || hasQuirk() != other.hasQuirk())
+    explicit PrimitiveData(uint8_t opaqueType, const UnevaluatedCalculationBase& value)
+        : PrimitiveDataBase { opaqueType, PrimitiveDataKind::Calculation }
+    {
+        m_storage.handle = createHandle(value);
+    }
+
+    explicit PrimitiveData(uint8_t opaqueType, UnevaluatedCalcSize&& value)
+        : PrimitiveDataBase { opaqueType, PrimitiveDataKind::CalcSize }
+    {
+        m_storage.handle = createHandle(WTF::move(value));
+    }
+
+    explicit PrimitiveData(uint8_t opaqueType, const UnevaluatedCalcSize& value)
+        : PrimitiveDataBase { opaqueType, PrimitiveDataKind::CalcSize }
+    {
+        m_storage.handle = createHandle(value);
+    }
+
+    template<typename... Us> PrimitiveData(uint8_t opaqueType, const PrimitiveData<Us...>& other)
+        : PrimitiveDataBase { other }
+    {
+        m_opaqueType = opaqueType;
+
+        if constexpr (std::same_as<PrimitiveData, PrimitiveData<Us...>>)
+            m_storage = other.m_storage;
+        else if (usesHandle())
+            m_storage.handle = other.m_storage.handle;
+        else {
+            bool copied = (copyValueIfHeld<Vs>(other) || ...);
+            ASSERT_UNUSED(copied, copied || m_kind == PrimitiveDataKind::None);
+        }
+
+        if (usesHandle())
+            refHandle(m_storage.handle);
+    }
+
+    explicit PrimitiveData(WTF::HashTableEmptyValueType)
+        : PrimitiveDataBase { 0, PrimitiveDataKind::HashTableEmpty }
+    {
+    }
+
+    explicit PrimitiveData(WTF::HashTableDeletedValueType)
+        : PrimitiveDataBase { 0, PrimitiveDataKind::HashTableDeleted }
+    {
+    }
+
+    PrimitiveData(const PrimitiveData& other)
+        : PrimitiveDataBase { other }
+        , m_storage { other.m_storage }
+    {
+        if (usesHandle())
+            refHandle(m_storage.handle);
+    }
+
+    PrimitiveData(PrimitiveData&& other)
+        : PrimitiveDataBase { other }
+        , m_storage { other.m_storage }
+    {
+        other.releaseHandle();
+    }
+
+    PrimitiveData& operator=(const PrimitiveData& other)
+    {
+        if (this == &other)
+            return *this;
+
+        if (usesHandle())
+            derefHandle(m_storage.handle);
+
+        PrimitiveDataBase::operator=(other);
+        m_storage = other.m_storage;
+
+        if (usesHandle())
+            refHandle(m_storage.handle);
+        return *this;
+    }
+
+    PrimitiveData& operator=(PrimitiveData&& other)
+    {
+        if (this == &other)
+            return *this;
+
+        if (usesHandle())
+            derefHandle(m_storage.handle);
+
+        PrimitiveDataBase::operator=(other);
+        m_storage = other.m_storage;
+
+        other.releaseHandle();
+        return *this;
+    }
+
+    ~PrimitiveData()
+    {
+        if (usesHandle())
+            derefHandle(m_storage.handle);
+    }
+
+    bool operator==(const PrimitiveData& other) const
+    {
+        if (m_opaqueType != other.m_opaqueType || m_kind != other.m_kind || m_hasQuirk != other.m_hasQuirk)
+            return false;
+        if (usesHandle())
+            return areHandlesEqual(m_storage.handle, other.m_storage.handle);
+        if (!holdsValue())
+            return true;
+        return ((holds<Vs>() && value<Vs>() == other.template value<Vs>()) || ...);
+    }
+
+    template<WTF::IsAnyOf<Vs...> V> V value() const { ASSERT(m_kind == kindForValue<V>()); return member<V>(m_storage); }
+    NODELETE Calculation::Value& calculationValue() const { return calculationValueForHandle(m_storage.handle); }
+    NODELETE CalcSizeValue& calcSizeValue() const { return calcSizeValueForHandle(m_storage.handle); }
+
+    bool isKnownZero(PrimitiveDataEvaluationKind kind) const { return evaluatesToValue(kind) && isZero(); }
+    bool isKnownPositive(PrimitiveDataEvaluationKind kind) const { return evaluatesToValue(kind) && isPositive(); }
+    bool isKnownNegative(PrimitiveDataEvaluationKind kind) const { return evaluatesToValue(kind) && isNegative(); }
+
+    bool isPossiblyZero(PrimitiveDataEvaluationKind kind) const { return !evaluatesToValue(kind) || isZero(); }
+    bool isPossiblyPositive(PrimitiveDataEvaluationKind kind) const { return !evaluatesToValue(kind) || isPositive(); }
+    bool isPossiblyNegative(PrimitiveDataEvaluationKind kind) const { return !evaluatesToValue(kind) || isNegative(); }
+
+    template<auto range, typename ReturnType, typename MaximumType>
+    ReturnType minimumValueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor) const
+        requires (sizeof...(Vs) == 1 && (std::floating_point<Vs> && ...));
+
+    template<auto range, typename ReturnType, typename MaximumType>
+    ReturnType valueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor) const
+        requires (sizeof...(Vs) == 1 && (std::floating_point<Vs> && ...));
+
+private:
+    template<PrimitiveDataValue...> friend struct PrimitiveData;
+
+    static constexpr bool hasSingleValueType = sizeof...(Vs) == 1;
+
+    struct Unused { };
+
+    union Storage {
+        unsigned handle { 0 };
+        float floatValue;
+        int intValue;
+        unsigned unsignedValue;
+        short shortValue;
+        unsigned short unsignedShortValue;
+        std::conditional_t<WTF::IsAnyOf<double, Vs...>, double, Unused> doubleValue;
+    };
+
+    template<typename V> static auto& member(auto& storage LIFETIME_BOUND)
+    {
+        if constexpr (std::same_as<V, float>)
+            return storage.floatValue;
+        else if constexpr (std::same_as<V, double>)
+            return storage.doubleValue;
+        else if constexpr (std::same_as<V, int>)
+            return storage.intValue;
+        else if constexpr (std::same_as<V, unsigned>)
+            return storage.unsignedValue;
+        else if constexpr (std::same_as<V, short>)
+            return storage.shortValue;
+        else
+            return storage.unsignedShortValue;
+    }
+
+    template<typename V, typename... Us> bool copyValueIfHeld(const PrimitiveData<Us...>& other)
+    {
+        if constexpr (WTF::IsAnyOf<V, Us...>) {
+            if (m_kind == kindForValue<V>()) {
+                member<V>(m_storage) = other.template value<V>();
+                return true;
+            }
+        }
         return false;
-    if (m_kind == PrimitiveDataKind::Calculation)
-        return isCalculatedEqual(other);
-    if (m_kind == PrimitiveDataKind::CalcSize)
-        return isCalcSizeEqual(other);
-    return value() == other.value();
-}
+    }
 
-inline bool PrimitiveData::isKnownZero(PrimitiveDataEvaluationKind evaluationKind) const
-{
-    if (evaluationKind == PrimitiveDataEvaluationKind::Fixed || evaluationKind == PrimitiveDataEvaluationKind::Percentage)
-        return !m_floatValue;
-    return false;
-}
+    void releaseHandle()
+    {
+        if (usesHandle()) {
+            m_storage.handle = 0;
+            m_kind = PrimitiveDataKind::None;
+        }
+    }
 
-inline bool PrimitiveData::isKnownPositive(PrimitiveDataEvaluationKind evaluationKind) const
-{
-    if (evaluationKind == PrimitiveDataEvaluationKind::Fixed || evaluationKind == PrimitiveDataEvaluationKind::Percentage)
-        return m_floatValue > 0;
-    return false;
-}
+    bool holdsValue() const { return ((m_kind == kindForValue<Vs>()) || ...); }
 
-inline bool PrimitiveData::isKnownNegative(PrimitiveDataEvaluationKind evaluationKind) const
-{
-    if (evaluationKind == PrimitiveDataEvaluationKind::Fixed || evaluationKind == PrimitiveDataEvaluationKind::Percentage)
-        return m_floatValue < 0;
-    return false;
-}
+    template<typename V> bool holds() const { return hasSingleValueType || m_kind == kindForValue<V>(); }
 
-inline bool PrimitiveData::isPossiblyZero(PrimitiveDataEvaluationKind evaluationKind) const
-{
-    if (evaluationKind == PrimitiveDataEvaluationKind::Fixed || evaluationKind == PrimitiveDataEvaluationKind::Percentage)
-        return !m_floatValue;
-    return true;
-}
+    template<typename V> static bool isNegative(V value)
+    {
+        if constexpr (std::unsigned_integral<V>)
+            return false;
+        else
+            return value < 0;
+    }
 
-inline bool PrimitiveData::isPossiblyPositive(PrimitiveDataEvaluationKind evaluationKind) const
-{
-    if (evaluationKind == PrimitiveDataEvaluationKind::Fixed || evaluationKind == PrimitiveDataEvaluationKind::Percentage)
-        return m_floatValue > 0;
-    return true;
-}
+    bool isZero() const { return ((holds<Vs>() && !value<Vs>()) || ...); }
+    bool isPositive() const { return ((holds<Vs>() && value<Vs>() > 0) || ...); }
+    bool isNegative() const { return ((holds<Vs>() && isNegative(value<Vs>())) || ...); }
 
-inline bool PrimitiveData::isPossiblyNegative(PrimitiveDataEvaluationKind evaluationKind) const
-{
-    if (evaluationKind == PrimitiveDataEvaluationKind::Fixed || evaluationKind == PrimitiveDataEvaluationKind::Percentage)
-        return m_floatValue < 0;
-    return true;
-}
+    static bool evaluatesToValue(PrimitiveDataEvaluationKind kind) { return kind == PrimitiveDataEvaluationKind::Fixed || kind == PrimitiveDataEvaluationKind::Percentage; }
 
+    template<auto range, typename ReturnType, typename MaximumType>
+    ReturnType evaluate(PrimitiveDataEvaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, NOESCAPE const Invocable<ReturnType()> auto& flagFunctor, ZoomFactor) const;
+
+    Storage m_storage;
+};
+
+template<PrimitiveDataValue... Vs>
 template<auto range, typename ReturnType, typename MaximumType>
-ReturnType PrimitiveData::minimumValueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind evaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor zoom) const
+ReturnType PrimitiveData<Vs...>::evaluate(PrimitiveDataEvaluationKind evaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, NOESCAPE const Invocable<ReturnType()> auto& flagFunctor, ZoomFactor zoom) const
 {
+    using V = std::common_type_t<Vs...>;
+
     switch (evaluationKind) {
     case PrimitiveDataEvaluationKind::Fixed:
-        ASSERT(m_kind == PrimitiveDataKind::Default);
-        return ReturnType(m_floatValue * zoom.value);
+        return ReturnType(value<V>() * zoom.value);
     case PrimitiveDataEvaluationKind::Percentage:
-        ASSERT(m_kind == PrimitiveDataKind::Default);
-        return ReturnType(static_cast<float>(lazyMaximumValueFunctor() * m_floatValue / 100.0f));
+        return ReturnType(static_cast<V>(lazyMaximumValueFunctor() * value<V>() / static_cast<V>(100)));
     case PrimitiveDataEvaluationKind::Calculation:
         ASSERT(m_kind == PrimitiveDataKind::Calculation);
-        return ReturnType(nonNanCalculatedValue(range, lazyMaximumValueFunctor(), zoom));
+        return ReturnType(static_cast<V>(nonNanCalculatedValue(m_storage.handle, range, static_cast<V>(lazyMaximumValueFunctor()), zoom)));
     case PrimitiveDataEvaluationKind::CalcSize:
         ASSERT(m_kind == PrimitiveDataKind::CalcSize);
-        return ReturnType(nonNanCalcSizeValue(range, lazyMaximumValueFunctor(), zoom));
+        return ReturnType(nonNanCalcSizeValue(m_storage.handle, range, lazyMaximumValueFunctor(), zoom));
     case PrimitiveDataEvaluationKind::Flag:
-        ASSERT(m_kind == PrimitiveDataKind::Default);
-        return ReturnType(0);
+        ASSERT(!usesHandle());
+        return flagFunctor();
     }
     ASSERT_NOT_REACHED();
     return ReturnType(0);
 }
 
+template<PrimitiveDataValue... Vs>
 template<auto range, typename ReturnType, typename MaximumType>
-ReturnType PrimitiveData::valueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind evaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor zoom) const
+ReturnType PrimitiveData<Vs...>::minimumValueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind evaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor zoom) const
+    requires (sizeof...(Vs) == 1 && (std::floating_point<Vs> && ...))
 {
-    switch (evaluationKind) {
-    case PrimitiveDataEvaluationKind::Fixed:
-        ASSERT(m_kind == PrimitiveDataKind::Default);
-        return ReturnType(m_floatValue * zoom.value);
-    case PrimitiveDataEvaluationKind::Percentage:
-        ASSERT(m_kind == PrimitiveDataKind::Default);
-        return ReturnType(static_cast<float>(lazyMaximumValueFunctor() * m_floatValue / 100.0f));
-    case PrimitiveDataEvaluationKind::Calculation:
-        ASSERT(m_kind == PrimitiveDataKind::Calculation);
-        return ReturnType(nonNanCalculatedValue(range, lazyMaximumValueFunctor(), zoom));
-    case PrimitiveDataEvaluationKind::CalcSize:
-        ASSERT(m_kind == PrimitiveDataKind::CalcSize);
-        return ReturnType(nonNanCalcSizeValue(range, lazyMaximumValueFunctor(), zoom));
-    case PrimitiveDataEvaluationKind::Flag:
-        ASSERT(m_kind == PrimitiveDataKind::Default);
-        return ReturnType(lazyMaximumValueFunctor());
-    }
-    ASSERT_NOT_REACHED();
-    return ReturnType(0);
+    return evaluate<range, ReturnType, MaximumType>(evaluationKind, lazyMaximumValueFunctor, [] ALWAYS_INLINE_LAMBDA { return ReturnType(0); }, zoom);
+}
+
+template<PrimitiveDataValue... Vs>
+template<auto range, typename ReturnType, typename MaximumType>
+ReturnType PrimitiveData<Vs...>::valueForPrimitiveDataWithLazyMaximum(PrimitiveDataEvaluationKind evaluationKind, NOESCAPE const Invocable<MaximumType()> auto& lazyMaximumValueFunctor, ZoomFactor zoom) const
+    requires (sizeof...(Vs) == 1 && (std::floating_point<Vs> && ...))
+{
+    return evaluate<range, ReturnType, MaximumType>(evaluationKind, lazyMaximumValueFunctor, [&] ALWAYS_INLINE_LAMBDA { return ReturnType(lazyMaximumValueFunctor()); }, zoom);
 }
 
 } // namespace Style

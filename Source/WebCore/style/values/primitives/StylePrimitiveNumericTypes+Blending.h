@@ -86,11 +86,10 @@ template<auto R, typename V> struct Blending<Length<R, V>> {
 //    dimension type and a percentage (each possibly zero) and interpolating each component
 //    individually (as a <length>/<frequency>/<angle>/<time> and as a <percentage>, respectively)
 
-inline constexpr size_t maximumBlendTreeDepthForLengthPercentage = 128;
+inline constexpr size_t maximumBlendTreeDepthForDimensionPercentage = 128;
 
-template<auto R, typename V> struct Blending<LengthPercentage<R, V>> {
-    using StyleType = LengthPercentage<R, V>;
-    using Length = typename StyleType::Dimension;
+template<DimensionPercentageNumeric StyleType> struct Blending<StyleType> {
+    using Dimension = typename StyleType::Dimension;
     using Percentage = typename StyleType::Percentage;
     using Calc = typename StyleType::Calc;
 
@@ -105,8 +104,8 @@ template<auto R, typename V> struct Blending<LengthPercentage<R, V>> {
         if (context.progress == 1 && context.isReplace())
             return to;
 
-        if (WTF::holdsAlternative<Length>(to))
-            return WebCore::Style::blend(get<Length>(from), get<Length>(to), context);
+        if (WTF::holdsAlternative<Dimension>(to))
+            return WebCore::Style::blend(get<Dimension>(from), get<Dimension>(to), context);
         return WebCore::Style::blend(get<Percentage>(from), get<Percentage>(to), context);
     }
 
@@ -115,23 +114,21 @@ template<auto R, typename V> struct Blending<LengthPercentage<R, V>> {
         if (!WTF::holdsAlternative<Calc>(value))
             return false;
         auto treeDepth = computeDepth(value.m_value.calculationValue().tree());
-        return treeDepth > maximumBlendTreeDepthForLengthPercentage;
+        return treeDepth > maximumBlendTreeDepthForDimensionPercentage;
     }
 
-    bool isLengthZero(const StyleType& value)
+    bool isDimensionZero(const StyleType& value)
     {
-        ASSERT(WTF::holdsAlternative<Length>(value) || WTF::holdsAlternative<Calc>(value));
-        if (auto length = value.template tryGet<Length>())
-            return length->isZero();
+        ASSERT(WTF::holdsAlternative<Dimension>(value) || WTF::holdsAlternative<Calc>(value));
+        if (auto dimension = value.template tryGet<Dimension>())
+            return dimension->isZero();
         return false;
     };
 
     StyleType blendMixedTypes(const StyleType& from, const StyleType& to, const BlendingContext& context)
     {
-        using namespace CSS::Literals;
-
-        ASSERT(WTF::holdsAlternative<Length>(from) || WTF::holdsAlternative<Percentage>(from) || WTF::holdsAlternative<Calc>(from));
-        ASSERT(WTF::holdsAlternative<Length>(to) || WTF::holdsAlternative<Percentage>(to) || WTF::holdsAlternative<Calc>(to));
+        ASSERT(WTF::holdsAlternative<Dimension>(from) || WTF::holdsAlternative<Percentage>(from) || WTF::holdsAlternative<Calc>(from));
+        ASSERT(WTF::holdsAlternative<Dimension>(to) || WTF::holdsAlternative<Percentage>(to) || WTF::holdsAlternative<Calc>(to));
 
         if (context.compositeOperation != CompositeOperation::Replace)
             return Calc { Calculation::add(copyCalculation(from), copyCalculation(to)) };
@@ -149,15 +146,15 @@ template<auto R, typename V> struct Blending<LengthPercentage<R, V>> {
         }
 
         if (!WTF::holdsAlternative<Calc>(from) && !WTF::holdsAlternative<Calc>(to)) {
-            if (!WTF::holdsAlternative<Percentage>(from) && (context.progress == 1 || isLengthZero(from))) {
-                if (WTF::holdsAlternative<Length>(to))
-                    return Style::blend(Length { 0_css_px }, get<Length>(to), context);
-                return Style::blend(Percentage { 0_css_percentage }, get<Percentage>(to), context);
+            if (!WTF::holdsAlternative<Percentage>(from) && (context.progress == 1 || isDimensionZero(from))) {
+                if (WTF::holdsAlternative<Dimension>(to))
+                    return Style::blend(Dimension { 0 }, get<Dimension>(to), context);
+                return Style::blend(Percentage { 0 }, get<Percentage>(to), context);
             }
-            if (!WTF::holdsAlternative<Percentage>(to) && (!context.progress || isLengthZero(to))) {
-                if (WTF::holdsAlternative<Length>(from))
-                    return WebCore::Style::blend(get<Length>(from), Length { 0_css_px }, context);
-                return WebCore::Style::blend(get<Percentage>(from), Percentage { 0_css_percentage }, context);
+            if (!WTF::holdsAlternative<Percentage>(to) && (!context.progress || isDimensionZero(to))) {
+                if (WTF::holdsAlternative<Dimension>(from))
+                    return WebCore::Style::blend(get<Dimension>(from), Dimension { 0 }, context);
+                return WebCore::Style::blend(get<Percentage>(from), Percentage { 0 }, context);
             }
         }
 

@@ -28,6 +28,7 @@
 
 #include "CSSGridTrackSizesValue.h"
 #include "StyleBuilderChecking.h"
+#include "StylePrimitiveNumericOrKeyword+CSSValueConversion.h"
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore::Style {

@@ -67,7 +67,7 @@ public:
     Style::GridTrackBreadth::Flex flex() const
     {
         ASSERT(isFlex());
-        return tryBreadth()->flex();
+        return tryBreadth()->get<Style::GridTrackBreadth::Flex>();
     }
 
     bool isFitContent() const

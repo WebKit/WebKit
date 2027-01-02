@@ -29,6 +29,7 @@
 #include "CSSKeywordValue.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleKeyword+Logging.h"
+#include "StylePrimitiveNumericOrKeyword+CSSValueConversion.h"
 #include "StylePrimitiveNumericTypes+Blending.h"
 #include "StylePrimitiveNumericTypes+CSSValueConversion.h"
 #include "StylePrimitiveNumericTypes+CSSValueCreation.h"

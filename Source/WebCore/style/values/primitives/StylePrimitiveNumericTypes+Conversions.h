@@ -150,7 +150,7 @@ template<auto R, typename V> struct ToCSS<AnglePercentage<R, V>> {
             [&](Numeric auto const& angleOrPercentage) -> CSS::AnglePercentage<R, V> {
                 return typename CSS::AnglePercentage<R, V>::Raw { angleOrPercentage.unit, angleOrPercentage.unresolvedValue() };
             },
-            [&](const typename AnglePercentage<R, V>::Calc& calculation) -> CSS::AnglePercentage<R> {
+            [&](const typename AnglePercentage<R, V>::Calc& calculation) -> CSS::AnglePercentage<R, V> {
                 return typename CSS::AnglePercentage<R, V>::Calc { calculation };
             }
         );
@@ -164,7 +164,7 @@ template<auto R, typename V> struct ToCSS<LengthPercentage<R, V>> {
             [&](Numeric auto const& lengthOrPercentage) -> CSS::LengthPercentage<R, V> {
                 return typename CSS::LengthPercentage<R, V>::Raw { lengthOrPercentage.unit, lengthOrPercentage.unresolvedValue() };
             },
-            [&](const typename LengthPercentage<R, V>::Calc& calculation) -> CSS::LengthPercentage<R> {
+            [&](const typename LengthPercentage<R, V>::Calc& calculation) -> CSS::LengthPercentage<R, V> {
                 return typename CSS::LengthPercentage<R, V>::Calc { calculation };
             }
         );

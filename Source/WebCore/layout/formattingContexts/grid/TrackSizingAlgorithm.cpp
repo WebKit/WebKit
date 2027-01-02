@@ -292,13 +292,11 @@ static std::optional<LayoutUnit> fixedMaxTrackSizingFunctionSum(const WTF::Range
     for (size_t trackIndex = itemSpan.begin(); trackIndex < itemSpan.end(); ++trackIndex) {
         auto& trackSizingFunction = unsizedTracks[trackIndex].trackSizingFunction;
         auto fixedMaximum = WTF::switchOn(trackSizingFunction.max,
-            [](const Style::GridTrackBreadth& breadth) -> std::optional<Style::GridTrackBreadthLength::Fixed> {
-                if (!breadth.isLength())
-                    return { };
-                return breadth.length().tryFixed();
+            [](const Style::GridTrackBreadth& breadth) -> std::optional<Style::GridTrackBreadth::Fixed> {
+                return breadth.tryFixed();
             },
             // The limit "could be the argument to a fit-content() track sizing function".
-            [](const Style::GridTrackSize::FitContent& fitContent) -> std::optional<Style::GridTrackBreadthLength::Fixed> {
+            [](const Style::GridTrackSize::FitContent& fitContent) -> std::optional<Style::GridTrackBreadth::Fixed> {
                 return fitContent->value.tryFixed();
             });
         if (!fixedMaximum)
@@ -391,7 +389,7 @@ static void sizeTracksToFitNonSpanningItems(const ResolveIntrinsicTrackSizesCont
             [&](const Style::GridTrackBreadth::Calc&) -> LayoutUnit {
                 return track.baseSize;
             },
-            [&](const auto&) -> LayoutUnit {
+            [&](const Style::GridTrackBreadth::Flex&) -> LayoutUnit {
                 ASSERT_NOT_REACHED();
                 return { };
             }
@@ -431,7 +429,7 @@ static void sizeTracksToFitNonSpanningItems(const ResolveIntrinsicTrackSizesCont
                     [&](const Style::GridTrackBreadth::Calc&) -> LayoutUnit {
                         return track.growthLimit;
                     },
-                    [&](const auto&) -> LayoutUnit {
+                    [&](const Style::GridTrackBreadth::Flex&) -> LayoutUnit {
                         ASSERT_NOT_REACHED();
                         return { };
                     }
@@ -461,11 +459,11 @@ NODELETE static bool hasAffectedTrackSizingFunction(const UnsizedTrack& track, A
     case AffectedTrackSizingFunction::IntrinsicMinimum:
         return minTrackSizingFunction.isContentSized();
     case AffectedTrackSizingFunction::ContentBasedMinimum:
-        return minTrackSizingFunction.isLength() && (minTrackSizingFunction.length().isMinContent() || minTrackSizingFunction.length().isMaxContent());
+        return minTrackSizingFunction.isMinContent() || minTrackSizingFunction.isMaxContent();
     case AffectedTrackSizingFunction::AutoOrMaxContentMinimum:
-        return minTrackSizingFunction.isAuto() || (minTrackSizingFunction.isLength() && minTrackSizingFunction.length().isMaxContent());
+        return minTrackSizingFunction.isAuto() || minTrackSizingFunction.isMaxContent();
     case AffectedTrackSizingFunction::MaxContentMinimum:
-        return minTrackSizingFunction.isLength() && minTrackSizingFunction.length().isMaxContent();
+        return minTrackSizingFunction.isMaxContent();
     case AffectedTrackSizingFunction::IntrinsicMaximum:
         return maxTrackSizingFunction.isContentSized();
     case AffectedTrackSizingFunction::MaxContentMaximum:
@@ -473,7 +471,7 @@ NODELETE static bool hasAffectedTrackSizingFunction(const UnsizedTrack& track, A
         // As a maximum, auto "represents the largest max-content contribution of the grid items
         // occupying the grid track", so it is accommodated together with max-content here.
         if (auto breadth = maxTrackSizingFunction.tryBreadth())
-            return breadth->isAuto() || (breadth->isLength() && breadth->length().isMaxContent());
+            return breadth->isAuto() || breadth->isMaxContent();
         return true;
     }
     ASSERT_NOT_REACHED();
@@ -737,25 +735,22 @@ static UnsizedTracks initializeTrackSizes(const TrackSizingFunctionsList& trackS
     return trackSizingFunctionsList.map([&availableGridSpace](const TrackSizingFunctions& trackSizingFunctions) -> UnsizedTrack {
         // For each track, if the track’s min track sizing function is:
         auto baseSize = [&] -> LayoutUnit {
-            auto& minTrackSizingFunction = trackSizingFunctions.min;
-
-            // A fixed sizing function
-            // Resolve to an absolute length and use that size as the track’s initial base size.
-            if (minTrackSizingFunction.isLength()) {
-                auto& trackBreadthLength = minTrackSizingFunction.length();
-                if (auto fixedValue = trackBreadthLength.tryFixed())
-                    return Style::evaluate<LayoutUnit>(*fixedValue, trackSizingFunctions.zoom);
-                if (trackBreadthLength.isPercentOrCalculated())
-                    return Style::evaluate<LayoutUnit>(trackBreadthLength, availableGridSpace, trackSizingFunctions.zoom);
-            }
-
-            // An intrinsic sizing function
-            // Use an initial base size of zero.
-            if (minTrackSizingFunction.isContentSized())
-                return { };
-
-            ASSERT_NOT_REACHED();
-            return { };
+            return trackSizingFunctions.min.switchOnUsingNumeric(
+                // A fixed sizing function
+                // Resolve to an absolute length and use that size as the track’s initial base size.
+                [&](const Style::GridTrackBreadth::LengthPercentage& lengthPercentage) -> LayoutUnit {
+                    return Style::evaluate<LayoutUnit>(lengthPercentage, availableGridSpace, trackSizingFunctions.zoom);
+                },
+                [](const Style::GridTrackBreadth::Flex&) -> LayoutUnit {
+                    ASSERT_NOT_REACHED();
+                    return { };
+                },
+                // An intrinsic sizing function
+                // Use an initial base size of zero.
+                [](WTF::IsAnyOf<CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto> auto const&) -> LayoutUnit {
+                    return { };
+                }
+            );
         };
 
         // For each track, if the track’s max track sizing function is:
@@ -764,13 +759,8 @@ static UnsizedTracks initializeTrackSizes(const TrackSizingFunctionsList& trackS
 
             // A fixed sizing function
             // Resolve to an absolute length and use that size as the track’s initial growth limit.
-            if (auto breadth = maxTrackSizingFunction.tryBreadth(); breadth && breadth->isLength()) {
-                auto& trackBreadthLength = breadth->length();
-                if (auto fixedValue = trackBreadthLength.tryFixed())
-                    return Style::evaluate<LayoutUnit>(*fixedValue, trackSizingFunctions.zoom);
-                if (trackBreadthLength.isPercentOrCalculated())
-                    return Style::evaluate<LayoutUnit>(trackBreadthLength, availableGridSpace, trackSizingFunctions.zoom);
-            }
+            if (auto breadth = maxTrackSizingFunction.tryBreadth(); breadth && breadth->isLengthPercentage())
+                return Style::evaluate<LayoutUnit>(breadth->get<Style::GridTrackBreadth::LengthPercentage>(), availableGridSpace, trackSizingFunctions.zoom);
 
             // An intrinsic sizing function
             // A flexible sizing function

@@ -261,30 +261,29 @@ LayoutUnit GridTrackSizingAlgorithm::computeTrackBasedSize() const
 
 LayoutUnit GridTrackSizingAlgorithm::initialBaseSize(const Style::ZoomResolvable<Style::GridTrackSize>& trackSize) const
 {
-    auto& gridLength = trackSize.value.minTrackBreadth();
-    if (gridLength.isFlex())
-        return 0;
-
-    auto& trackLength = gridLength.length();
-    if (trackLength.isSpecified())
-        return Style::evaluate<LayoutUnit>(trackLength, std::max<LayoutUnit>(availableSpace().value_or(0), 0), trackSize.zoom);
-
-    ASSERT(trackLength.isMinContent() || trackLength.isAuto() || trackLength.isMaxContent());
-    return 0;
+    return trackSize.value.minTrackBreadth().switchOnUsingNumeric(
+        [&](const Style::GridTrackBreadth::LengthPercentage& lengthPercentage) -> LayoutUnit {
+            return Style::evaluate<LayoutUnit>(lengthPercentage, std::max<LayoutUnit>(availableSpace().value_or(0), 0), trackSize.zoom);
+        },
+        [](WTF::IsAnyOf<Style::GridTrackBreadth::Flex, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto> auto const&) -> LayoutUnit {
+            return 0;
+        }
+    );
 }
 
 LayoutUnit GridTrackSizingAlgorithm::initialGrowthLimit(const Style::ZoomResolvable<Style::GridTrackSize>& trackSize, LayoutUnit baseSize) const
 {
-    auto& gridLength = trackSize.value.maxTrackBreadth();
-    if (gridLength.isFlex())
-        return trackSize.value.minTrackBreadth().isContentSized() ? LayoutUnit(infinity) : baseSize;
-
-    auto& trackLength = gridLength.length();
-    if (trackLength.isSpecified())
-        return Style::evaluate<LayoutUnit>(trackLength, std::max<LayoutUnit>(availableSpace().value_or(0), 0), trackSize.zoom);
-
-    ASSERT(trackLength.isMinContent() || trackLength.isAuto() || trackLength.isMaxContent());
-    return infinity;
+    return trackSize.value.maxTrackBreadth().switchOnUsingNumeric(
+        [&](const Style::GridTrackBreadth::LengthPercentage& lengthPercentage) -> LayoutUnit {
+            return Style::evaluate<LayoutUnit>(lengthPercentage, std::max<LayoutUnit>(availableSpace().value_or(0), 0), trackSize.zoom);
+        },
+        [&](const Style::GridTrackBreadth::Flex&) -> LayoutUnit {
+            return trackSize.value.minTrackBreadth().isContentSized() ? LayoutUnit(infinity) : baseSize;
+        },
+        [&](WTF::IsAnyOf<CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto> auto const&) -> LayoutUnit {
+            return infinity;
+        }
+    );
 }
 
 void GridTrackSizingAlgorithm::sizeTrackToFitSingleSpanGridLanesGroup(const GridSpan& span, GridLanesMinMaxTrackSize& gridLanesIndefiniteItems, GridTrack& track)
@@ -722,7 +721,7 @@ NODELETE static double getSizeDistributionWeight(const GridTrack& track)
     if (variant != TrackSizeComputationVariant::CrossingFlexibleTracks)
         return 0;
     ASSERT(track.cachedTrackSize().value.maxTrackBreadth().isFlex());
-    return track.cachedTrackSize().value.maxTrackBreadth().flex().value;
+    return track.cachedTrackSize().value.maxTrackBreadth().get<Style::GridTrackBreadth::Flex>().value;
 }
 
 NODELETE static bool sortByGridTrackGrowthPotential(const CheckedRef<GridTrack>& track1, const CheckedRef<GridTrack>& track2)
@@ -827,12 +826,12 @@ std::optional<LayoutUnit> GridTrackSizingAlgorithm::estimatedGridAreaBreadthForG
         // We may need to estimate the grid area size before running the track sizing algorithm in order to perform the pre-layout of orthogonal items.
         // We cannot use tracks(direction)[trackPosition].cachedTrackSize() because tracks(direction) is empty, since we are either performing pre-layout
         // or are running the track sizing algorithm in the opposite direction and haven't run it in the desired direction yet.
-        auto process = [&](const auto& trackSize, const auto& zoom) {
+        auto process = [&](const Style::GridTrackSize& trackSize, Style::ZoomFactor zoom) {
             auto& maxTrackSize = trackSize.maxTrackBreadth();
             if (maxTrackSize.isContentSized() || maxTrackSize.isFlex() || GridLayoutFunctions::isRelativeGridTrackBreadthAsAuto(maxTrackSize, availableSpace(direction)))
                 gridAreaIsIndefinite = true;
             else
-                gridAreaSize += Style::evaluate<LayoutUnit>(maxTrackSize.length(), availableSize.value_or(0_lu), zoom);
+                gridAreaSize += Style::evaluate<LayoutUnit>(maxTrackSize.get<Style::GridTrackBreadth::LengthPercentage>(), availableSize.value_or(0_lu), zoom);
         };
 
         if (wasSetup()) {
@@ -961,7 +960,7 @@ double GridTrackSizingAlgorithm::computeFlexFactorUnitSize(const Vector<UniqueRe
         if (tracksToTreatAsInflexible && tracksToTreatAsInflexible->contains(index))
             continue;
         auto baseSize = tracks[index]->baseSize();
-        auto flexFactor = tracks[index]->cachedTrackSize().value.maxTrackBreadth().flex().value;
+        auto flexFactor = tracks[index]->cachedTrackSize().value.maxTrackBreadth().get<Style::GridTrackBreadth::Flex>().value;
         // treating all such tracks as inflexible.
         if (baseSize > hypotheticalFactorUnitSize * flexFactor) {
             leftOverSpace -= baseSize;
@@ -991,7 +990,7 @@ void GridTrackSizingAlgorithm::computeFlexSizedTracksGrowth(double flexFraction,
         const auto& trackSize = allTracks[trackIndex]->cachedTrackSize();
         ASSERT(trackSize.value.maxTrackBreadth().isFlex());
         LayoutUnit oldBaseSize = allTracks[trackIndex]->baseSize();
-        auto frShare = flexFraction * trackSize.value.maxTrackBreadth().flex().value + leftOverSize;
+        auto frShare = flexFraction * trackSize.value.maxTrackBreadth().get<Style::GridTrackBreadth::Flex>().value + leftOverSize;
         auto stretchedSize = LayoutUnit(frShare);
         LayoutUnit newBaseSize = std::max(oldBaseSize, stretchedSize);
         increments[i] = newBaseSize - oldBaseSize;
@@ -1014,7 +1013,7 @@ double GridTrackSizingAlgorithm::findFrUnitSize(const GridSpan& tracksSpan, Layo
         if (!trackSize.value.maxTrackBreadth().isFlex())
             leftOverSpace -= allTracks[trackIndex]->baseSize();
         else {
-            auto flexFactor = trackSize.value.maxTrackBreadth().flex().value;
+            auto flexFactor = trackSize.value.maxTrackBreadth().get<Style::GridTrackBreadth::Flex>().value;
             flexibleTracksIndexes.append(trackIndex);
             flexFactorSum += flexFactor;
         }
@@ -1269,7 +1268,7 @@ LayoutUnit GridTrackSizingAlgorithmStrategy::minContributionForGridItem(RenderBo
             if (!trackSize.value.hasFixedMaxTrackBreadth())
                 allFixed = false;
             else if (allFixed)
-                maxBreadth += Style::evaluate<LayoutUnit>(trackSize.value.maxTrackBreadth().length(), availableSpace().value_or(0_lu), trackSize.zoom);
+                maxBreadth += Style::evaluate<LayoutUnit>(trackSize.value.maxTrackBreadth().get<Style::GridTrackBreadth::LengthPercentage>(), availableSpace().value_or(0_lu), trackSize.zoom);
         }
         if (!allFixed)
             return minSize;
@@ -1502,7 +1501,7 @@ void IndefiniteSizeStrategy::maximizeTracks(Vector<UniqueRef<GridTrack>>& tracks
 
 NODELETE static inline double normalizedFlexFraction(const GridTrack& track)
 {
-    auto flexFactor = track.cachedTrackSize().value.maxTrackBreadth().flex().value;
+    auto flexFactor = track.cachedTrackSize().value.maxTrackBreadth().get<Style::GridTrackBreadth::Flex>().value;
     return track.baseSize() / std::max<double>(1, flexFactor);
 }
 
@@ -2424,7 +2423,7 @@ bool GridTrackSizingAlgorithm::hasAllLengthRowSizes() const
 {
     for (size_t rowIndex = 0; rowIndex < m_renderGrid->numTracks(Style::GridTrackSizingDirection::Rows); ++rowIndex) {
         auto trackSize = GridLayoutFunctions::rawGridTrackSize(m_renderGrid->style(), Style::GridTrackSizingDirection::Rows, rowIndex, m_grid.autoRepeatTracks(Style::GridTrackSizingDirection::Rows), m_grid.explicitGridStart(Style::GridTrackSizingDirection::Rows));
-        if (!trackSize.isBreadth() && !trackSize.minTrackBreadth().isLength())
+        if (!trackSize.isBreadth() && trackSize.minTrackBreadth().isFlex())
             return false;
     }
     return true;

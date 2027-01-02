@@ -193,7 +193,7 @@ static bool hasValidEndForSpanStart(const Style::GridPosition& end)
     );
 }
 
-// GFC does not support stretch() yet. The visitors hand it to the catch-all, even with a fixed argument.
+// GFC does not support stretch() yet, even with a fixed argument.
 static bool gridItemHasValidWidth(const Style::PreferredSize& width)
 {
     return width.switchOnWithCalcSizeAsKeyword(
@@ -203,7 +203,13 @@ static bool gridItemHasValidWidth(const Style::PreferredSize& width)
         [](const Style::PreferredSize::Fixed&) {
             return true;
         },
-        [](const auto&) {
+        [](WTF::IsAnyOf<
+            Style::PreferredSize::Percentage, Style::PreferredSize::Calc, Style::PreferredSize::CalcSize,
+            Style::PreferredSize::StretchDimension, Style::PreferredSize::StretchPercentage, Style::PreferredSize::StretchCalc,
+            Style::PreferredSize::FitContentDimension, Style::PreferredSize::FitContentPercentage, Style::PreferredSize::FitContentCalc,
+            CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::FitContent, CSS::Keyword::Stretch,
+            CSS::Keyword::WebkitFillAvailable, CSS::Keyword::Intrinsic, CSS::Keyword::MinIntrinsic
+        > auto const&) {
             return false;
         }
     );
@@ -218,7 +224,13 @@ static bool gridItemHasValidHeight(const Style::PreferredSize& height)
         [](const Style::PreferredSize::Fixed&) {
             return true;
         },
-        [](const auto&) {
+        [](WTF::IsAnyOf<
+            Style::PreferredSize::Percentage, Style::PreferredSize::Calc, Style::PreferredSize::CalcSize,
+            Style::PreferredSize::StretchDimension, Style::PreferredSize::StretchPercentage, Style::PreferredSize::StretchCalc,
+            Style::PreferredSize::FitContentDimension, Style::PreferredSize::FitContentPercentage, Style::PreferredSize::FitContentCalc,
+            CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::FitContent, CSS::Keyword::Stretch,
+            CSS::Keyword::WebkitFillAvailable, CSS::Keyword::Intrinsic, CSS::Keyword::MinIntrinsic
+        > auto const&) {
             return false;
         }
     );

@@ -984,7 +984,11 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
                 auto maxSizeValue = Style::evaluate<LayoutUnit>(calcSizeMaxSize, containingBlockAvailableSize(), style().usedZoomForLength());
                 return contentBoxSize(maxSize, maxSizeValue);
             },
-            [&](const auto&) -> std::optional<LayoutUnit> {
+            [&](WTF::IsAnyOf<
+                Style::MaximumSize::FitContentDimension, Style::MaximumSize::FitContentPercentage, Style::MaximumSize::FitContentCalc,
+                CSS::Keyword::None, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::FitContent,
+                CSS::Keyword::Stretch, CSS::Keyword::WebkitFillAvailable, CSS::Keyword::Intrinsic, CSS::Keyword::MinIntrinsic
+            > auto const&) -> std::optional<LayoutUnit> {
                 return { };
             }
         );
@@ -1014,7 +1018,11 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
                 auto minSizeValue = Style::evaluate<LayoutUnit>(calcSizeMinSize, containingBlockAvailableSize(), style().usedZoomForLength());
                 return contentBoxSize(minSize, minSizeValue);
             },
-            [&](const auto&) -> std::optional<LayoutUnit> {
+            [&](WTF::IsAnyOf<
+                Style::MinimumSize::FitContentDimension, Style::MinimumSize::FitContentPercentage, Style::MinimumSize::FitContentCalc,
+                CSS::Keyword::Auto, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::FitContent,
+                CSS::Keyword::Stretch, CSS::Keyword::WebkitFillAvailable, CSS::Keyword::Intrinsic, CSS::Keyword::MinIntrinsic
+            > auto const&) -> std::optional<LayoutUnit> {
                 if (!shouldComputeMinSizeFromAspectRatio)
                     return { };
                 auto [logicalMinWidth, logicalMaxWidth] = computeMinMaxLogicalWidthFromAspectRatio();
@@ -1031,22 +1039,26 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
     }
 
     auto usedZoomForLength = style().usedZoomForLength();
+    auto definiteSize = [&](const Style::GridTrackBreadth& breadth) -> std::optional<LayoutUnit> {
+        return breadth.switchOnUsingNumeric(
+            [&](const Style::GridTrackBreadth::LengthPercentage& lengthPercentage) -> std::optional<LayoutUnit> {
+                return Style::evaluate<LayoutUnit>(lengthPercentage, *availableSize, usedZoomForLength);
+            },
+            [](WTF::IsAnyOf<Style::GridTrackBreadth::Flex, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto> auto const&) -> std::optional<LayoutUnit> {
+                return { };
+            }
+        );
+    };
+
+    // <auto-track-list> only allows <fixed-size> tracks, so at least one of the two sizes of each track is definite.
     LayoutUnit autoRepeatTracksSize;
     for (auto& autoTrackSize : autoRepeatTracks) {
-        ASSERT(autoTrackSize.minTrackBreadth().isLength());
-        ASSERT(!autoTrackSize.minTrackBreadth().isFlex());
-
-        auto& minTrackSizingFunction = autoTrackSize.minTrackBreadth();
-        auto& maxTrackSizingFunction = autoTrackSize.maxTrackBreadth();
-        bool hasDefiniteMaxTrackSizingFunction = maxTrackSizingFunction.isLength() && !maxTrackSizingFunction.isContentSized();
-        bool hasDefiniteMinTrackSizingFunction = minTrackSizingFunction.isLength() && !minTrackSizingFunction.isContentSized();
-
-        auto contributingTrackSize = [&] {
-            if (hasDefiniteMaxTrackSizingFunction && hasDefiniteMinTrackSizingFunction)
-                return std::max(Style::evaluate<LayoutUnit>(minTrackSizingFunction.length(), *availableSize, usedZoomForLength), Style::evaluate<LayoutUnit>(maxTrackSizingFunction.length(), *availableSize, usedZoomForLength));
-            return hasDefiniteMaxTrackSizingFunction ? Style::evaluate<LayoutUnit>(maxTrackSizingFunction.length(), *availableSize, usedZoomForLength) : Style::evaluate<LayoutUnit>(minTrackSizingFunction.length(), *availableSize, usedZoomForLength);
-        };
-        autoRepeatTracksSize += contributingTrackSize();
+        auto minSize = definiteSize(autoTrackSize.minTrackBreadth());
+        auto maxSize = definiteSize(autoTrackSize.maxTrackBreadth());
+        if (minSize && maxSize)
+            autoRepeatTracksSize += std::max(*minSize, *maxSize);
+        else
+            autoRepeatTracksSize += maxSize ? *maxSize : *minSize;
     }
     // For the purpose of finding the number of auto-repeated tracks, the UA must floor the track size to a UA-specified
     // value to avoid division by zero. It is suggested that this floor be 1px.
@@ -1057,9 +1069,8 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
     auto& trackSizes = tracks.sizes;
 
     for (const auto& track : trackSizes) {
-        bool hasDefiniteMaxTrackBreadth = track.maxTrackBreadth().isLength() && !track.maxTrackBreadth().isContentSized();
-        ASSERT(hasDefiniteMaxTrackBreadth || (track.minTrackBreadth().isLength() && !track.minTrackBreadth().isContentSized()));
-        tracksSize += Style::evaluate<LayoutUnit>(hasDefiniteMaxTrackBreadth ? track.maxTrackBreadth().length() : track.minTrackBreadth().length(), availableSize.value(), usedZoomForLength);
+        auto maxSize = definiteSize(track.maxTrackBreadth());
+        tracksSize += maxSize ? *maxSize : *definiteSize(track.minTrackBreadth());
     }
 
     // Add gutters as if auto repeat tracks were only repeated once. Gaps between different repetitions will be added later when

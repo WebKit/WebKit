@@ -62,17 +62,16 @@ std::optional<LayoutUnit> gridAreaMaximumSize(size_t startLine, size_t endLine, 
     LayoutUnit maximumSize;
     for (auto trackIndex : std::views::iota(startLine, endLine)) {
         auto& trackSizingFunction = trackSizingFunctions[trackIndex];
-        auto maximumBreadthFunction = trackSizingFunction.max.tryBreadth();
-        if (!maximumBreadthFunction || !maximumBreadthFunction->isLength())
+        auto maximumBreadth = trackSizingFunction.max.tryBreadth();
+        if (!maximumBreadth)
             return { };
 
-        auto& maximumBreadth = maximumBreadthFunction->length();
-        if (auto fixedMaximumBreadth = maximumBreadth.tryFixed()) {
+        if (auto fixedMaximumBreadth = maximumBreadth->tryFixed()) {
             maximumSize += Style::evaluate<LayoutUnit>(*fixedMaximumBreadth, trackSizingFunction.zoom);
             continue;
         }
 
-        if (!maximumBreadth.isPercentOrCalculated())
+        if (!maximumBreadth->isPercentOrCalculated())
             return { };
         // When the constraint is indefinite, GridFormattingContext will transform any percent and
         // calc functions into auto.
@@ -80,7 +79,7 @@ std::optional<LayoutUnit> gridAreaMaximumSize(size_t startLine, size_t endLine, 
             ASSERT_NOT_REACHED();
             return { };
         }
-        maximumSize += Style::evaluate<LayoutUnit>(maximumBreadth, axisConstraint.availableSpace(), trackSizingFunction.zoom);
+        maximumSize += Style::evaluate<LayoutUnit>(maximumBreadth->get<Style::GridTrackBreadth::LengthPercentage>(), axisConstraint.availableSpace(), trackSizingFunction.zoom);
     }
     return maximumSize + totalGuttersSize(endLine - startLine, { }, gapSize);
 }
@@ -567,7 +566,13 @@ std::optional<BorderBoxSize> minimumSize(const PlacedGridItem& gridItem, Logical
             // Track sizing and grid item sizing each resolve an automatic minimum size as that phase defines it.
             return { };
         },
-        [](const auto&) -> std::optional<BorderBoxSize> {
+        [](WTF::IsAnyOf<
+            Style::MinimumSize::CalcSize,
+            Style::MinimumSize::StretchDimension, Style::MinimumSize::StretchPercentage, Style::MinimumSize::StretchCalc,
+            Style::MinimumSize::FitContentDimension, Style::MinimumSize::FitContentPercentage, Style::MinimumSize::FitContentCalc,
+            CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::FitContent, CSS::Keyword::Stretch,
+            CSS::Keyword::WebkitFillAvailable, CSS::Keyword::Intrinsic, CSS::Keyword::MinIntrinsic
+        > auto const&) -> std::optional<BorderBoxSize> {
             // FIXME: Sizing keyword and stretch() minimum sizes are not supported yet (GridAvoidanceReason::GridItemHasUnsupportedMinWidth,
             // GridAvoidanceReason::GridItemHasUnsupportedMinHeight).
             ASSERT_NOT_IMPLEMENTED_YET();

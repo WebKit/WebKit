@@ -33,7 +33,7 @@
 #include <WebCore/StyleValueTypes.h>
 #include <WebCore/StyleZoomPrimitives.h>
 #include <algorithm>
-#include <wtf/CompactVariant.h>
+#include <wtf/Brigand.h>
 #include <wtf/Forward.h>
 
 namespace WebCore::Style {
@@ -204,84 +204,6 @@ template<CSS::DimensionPercentageNumeric CSSType> struct PrimitiveNumeric<CSSTyp
     static constexpr auto range = CSS::range;
     static constexpr auto category = CSS::category;
 
-    // Composite types only currently support float as the `ResolvedValueType`, allowing unconditional use of `CompactVariant`.
-    static_assert(std::same_as<ResolvedValueType, float>);
-
-    using Dimension = typename DimensionPercentageMapping<CSS>::Dimension;
-    using Percentage = typename DimensionPercentageMapping<CSS>::Percentage;
-    using Calc = UnevaluatedCalculation<CSS>;
-    using Representation = CompactVariant<Dimension, Percentage, Calc>;
-
-    PrimitiveNumeric(Dimension dimension)
-        : m_value { WTF::move(dimension) }
-    {
-    }
-
-    PrimitiveNumeric(Percentage percentage)
-        : m_value { WTF::move(percentage) }
-    {
-    }
-
-    PrimitiveNumeric(Calc calc)
-        : m_value { WTF::move(calc) }
-    {
-    }
-
-    PrimitiveNumeric(WebCore::CSS::ValueLiteral<Dimension::UnitTraits::canonical> literal)
-        : m_value { Dimension { literal } }
-    {
-    }
-
-    PrimitiveNumeric(WebCore::CSS::ValueLiteral<Percentage::UnitTraits::canonical> literal)
-        : m_value { Percentage { literal } }
-    {
-    }
-
-    constexpr size_t index() const { return m_value.index(); }
-
-    template<typename T> constexpr bool holdsAlternative() const { return WTF::holdsAlternative<T>(m_value); }
-    template<size_t I> constexpr bool holdsAlternative() const { return WTF::holdsAlternative<I>(m_value); }
-
-    template<typename T> T get() const
-    {
-        return WTF::switchOn(m_value,
-            []<std::same_as<T> U>(const U& alternative) -> T { return alternative; },
-            [](const auto&) -> T { RELEASE_ASSERT_NOT_REACHED(); }
-        );
-    }
-
-    template<typename... F> decltype(auto) switchOn(NOESCAPE F&&... functors) const
-    {
-        return WTF::switchOn(m_value, std::forward<F>(functors)...);
-    }
-
-    constexpr bool isKnownZero() const requires (range.min <= 0 && range.max >= 0)
-    {
-        return WTF::switchOn(m_value,
-            []<HasIsZero T>(const T& alternative) { return alternative.isZero(); },
-            [](const auto&) { return false; }
-        );
-    }
-
-    bool operator==(const PrimitiveNumeric&) const = default;
-
-private:
-    Representation m_value;
-};
-
-// Specialization of `PrimitiveNumeric` for `CSS::LengthPercentage` types.
-template<CSS::Range R, typename V> struct PrimitiveNumeric<CSS::LengthPercentage<R, V>> {
-    using CSS = CSS::LengthPercentage<R, V>;
-    using Raw = typename CSS::Raw;
-    using UnitType = typename CSS::UnitType;
-    using UnitTraits = typename CSS::UnitTraits;
-    using ResolvedValueType = typename CSS::ResolvedValueType;
-    static constexpr auto range = CSS::range;
-    static constexpr auto category = CSS::category;
-
-    // Composite types only currently support float as the `ResolvedValueType`, allowing unconditional use of `CompactVariant`.
-    static_assert(std::same_as<ResolvedValueType, float>);
-
     using Dimension = typename DimensionPercentageMapping<CSS>::Dimension;
     using Percentage = typename DimensionPercentageMapping<CSS>::Percentage;
     using Calc = UnevaluatedCalculation<CSS>;
@@ -291,7 +213,7 @@ template<CSS::Range R, typename V> struct PrimitiveNumeric<CSS::LengthPercentage
     {
     }
 
-    PrimitiveNumeric(Dimension dimension, bool hasQuirk)
+    PrimitiveNumeric(Dimension dimension, bool hasQuirk) requires (category == WebCore::CSS::Category::LengthPercentage)
         : m_value(indexForType<Dimension>(), dimension.unresolvedValue(), hasQuirk)
     {
     }
@@ -368,9 +290,9 @@ template<CSS::Range R, typename V> struct PrimitiveNumeric<CSS::LengthPercentage
         auto opaqueType = m_value.type();
 
         if (opaqueType == indexForType<Dimension>())
-            return visitor(Dimension { m_value.value() });
+            return visitor(Dimension { m_value.template value<ResolvedValueType>() });
         else if (opaqueType == indexForType<Percentage>())
-            return visitor(Percentage { m_value.value() });
+            return visitor(Percentage { m_value.template value<ResolvedValueType>() });
         else if (opaqueType == indexForType<Calc>())
             SUPPRESS_FORWARD_DECL_ARG return visitor(Calc { m_value.calculationValue() });
 
@@ -382,9 +304,9 @@ template<CSS::Range R, typename V> struct PrimitiveNumeric<CSS::LengthPercentage
         RELEASE_ASSERT(holdsAlternative<T>());
 
         if constexpr (std::same_as<T, Dimension>)
-            return Dimension { m_value.value() };
+            return Dimension { m_value.template value<ResolvedValueType>() };
         else if constexpr (std::same_as<T, Percentage>)
-            return Percentage { m_value.value() };
+            return Percentage { m_value.template value<ResolvedValueType>() };
         else if constexpr (std::same_as<T, Calc>)
             SUPPRESS_FORWARD_DECL_ARG return Calc { m_value.calculationValue() };
     }
@@ -395,9 +317,9 @@ template<CSS::Range R, typename V> struct PrimitiveNumeric<CSS::LengthPercentage
             return std::nullopt;
 
         if constexpr (std::same_as<T, Dimension>)
-            return std::optional<T>(std::in_place, m_value.value());
+            return std::optional<T>(std::in_place, m_value.template value<ResolvedValueType>());
         else if constexpr (std::same_as<T, Percentage>)
-            return std::optional<T>(std::in_place, m_value.value());
+            return std::optional<T>(std::in_place, m_value.template value<ResolvedValueType>());
         else if constexpr (std::same_as<T, Calc>)
             SUPPRESS_FORWARD_DECL_ARG return std::optional<T>(std::in_place, m_value.calculationValue());
     }
@@ -423,7 +345,7 @@ private:
     template<typename, typename> friend struct Evaluation;
     template<typename, typename> friend struct EvaluationMinimum;
 
-    using Representation = PrimitiveData;
+    using Representation = PrimitiveData<ResolvedValueType>;
 
     static constexpr uint8_t indexForDimension          = 0;
     static constexpr uint8_t indexForPercentage         = 1;
@@ -671,7 +593,7 @@ template<typename T, auto category> concept SpecificPrimitiveNumericWrapperBaseD
 
 template<WebCore::Style::DimensionPercentageNumeric T>
 struct WTF::FlatteningVariantTraits<T> {
-    using TypeList = typename FlatteningVariantTraits<typename T::Representation>::TypeList;
+    using TypeList = brigand::list<typename T::Dimension, typename T::Percentage, typename T::Calc>;
 };
 
 namespace WTF {

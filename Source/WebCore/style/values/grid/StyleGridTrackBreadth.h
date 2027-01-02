@@ -44,131 +44,17 @@ class CSSKeywordValue;
 
 namespace Style {
 
-// FIXME: Make PrimitiveNumericOrKeyword support additional numeric types in addition to the <length-percentage> one and then replace GridTrackBreadth with that.
-
-struct GridTrackBreadthLength : PrimitiveNumericOrKeyword<LengthPercentage<CSS::Nonnegative>, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto> {
+// <track-breadth> = <length-percentage [0,inf]> | <flex [0,inf]> | min-content | max-content | auto
+// https://www.w3.org/TR/css-grid-1/#typedef-track-breadth
+struct GridTrackBreadth : PrimitiveNumericOrKeyword<LengthPercentage<CSS::Nonnegative>, Flex<CSS::Nonnegative>, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto> {
     using Base::Base;
 
+    ALWAYS_INLINE bool isLengthPercentage() const { return holdsAlternative<LengthPercentage>(); }
+    ALWAYS_INLINE bool isFlex() const { return holdsAlternative<Flex>(); }
     ALWAYS_INLINE bool isMinContent() const { return holdsAlternative<CSS::Keyword::MinContent>(); }
     ALWAYS_INLINE bool isMaxContent() const { return holdsAlternative<CSS::Keyword::MaxContent>(); }
     ALWAYS_INLINE bool isAuto() const { return holdsAlternative<CSS::Keyword::Auto>(); }
-};
-
-// <track-breadth> = <length-percentage [0,inf]> | <flex [0,inf]> | min-content | max-content | auto
-// https://www.w3.org/TR/css-grid-1/#typedef-track-breadth
-class GridTrackBreadth {
-public:
-    using Fixed = GridTrackBreadthLength::Fixed;
-    using Percentage = GridTrackBreadthLength::Percentage;
-    using Calc = GridTrackBreadthLength::Calc;
-    using Flex = Style::Flex<CSS::Nonnegative>;
-
-    GridTrackBreadth(Fixed fixed)
-        : m_length(fixed)
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(Percentage percent)
-        : m_length(percent)
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(GridTrackBreadthLength&& length)
-        : m_length(WTF::move(length))
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(Flex flex)
-        : m_length(CSS::Literals::px(0))
-        , m_flex(flex)
-        , m_type(GridTrackBreadthType::Flex)
-    {
-    }
-
-    GridTrackBreadth(CSS::Keyword::MinContent keyword)
-        : m_length(keyword)
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(CSS::Keyword::MaxContent keyword)
-        : m_length(keyword)
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(CSS::Keyword::Auto keyword)
-        : m_length(keyword)
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(CSS::ValueLiteral<CSS::LengthUnit::Px> literal)
-        : m_length(literal)
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(CSS::ValueLiteral<CSS::PercentageUnit::Percentage> literal)
-        : m_length(literal)
-        , m_flex(CSS::Literals::fr(0))
-        , m_type(GridTrackBreadthType::Length)
-    {
-    }
-
-    GridTrackBreadth(CSS::ValueLiteral<CSS::FlexUnit::Fr> literal)
-        : m_length(CSS::Literals::px(0))
-        , m_flex(literal)
-        , m_type(GridTrackBreadthType::Flex)
-    {
-    }
-
-    bool isLength() const { return m_type == GridTrackBreadthType::Length; }
-    bool isFlex() const { return m_type == GridTrackBreadthType::Flex; }
-
-    const GridTrackBreadthLength& length() const LIFETIME_BOUND { ASSERT(isLength()); return m_length; }
-    Flex flex() const { ASSERT(isFlex()); return m_flex; }
-
-    bool isPercentOrCalculated() const { return m_type == GridTrackBreadthType::Length && m_length.isPercentOrCalculated(); }
-    bool isContentSized() const { return m_type == GridTrackBreadthType::Length && (m_length.isAuto() || m_length.isMinContent() || m_length.isMaxContent()); }
-    bool isAuto() const { return m_type == GridTrackBreadthType::Length && m_length.isAuto(); }
-
-    template<typename... F> decltype(auto) switchOn(NOESCAPE F&&... f) const
-    {
-        auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
-
-        if (isFlex())
-            return visitor(m_flex);
-        return WTF::switchOn(m_length, [&](const auto& value) { return visitor(value); });
-    }
-
-    template<typename... F> decltype(auto) switchOnUsingNumeric(NOESCAPE F&&... f) const
-    {
-        auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
-
-        if (isFlex())
-            return visitor(m_flex);
-        return m_length.switchOnUsingNumeric([&](const auto& value) { return visitor(value); });
-    }
-
-    bool operator==(const GridTrackBreadth&) const = default;
-
-private:
-    GridTrackBreadthLength m_length;
-    Flex m_flex;
-
-    enum class GridTrackBreadthType : bool { Length, Flex };
-    GridTrackBreadthType m_type;
+    ALWAYS_INLINE bool isContentSized() const { return isMinContent() || isMaxContent() || isAuto(); }
 };
 
 // MARK: - Conversion
@@ -180,19 +66,7 @@ template<> struct ToStyle<CSS::GridTrackBreadth> {
     auto operator()(const CSS::GridTrackBreadth&, const BuilderState&) -> GridTrackBreadth;
 };
 
-template<> struct CSSValueConversion<GridTrackBreadth> {
-    auto operator()(BuilderState&, const CSSPrimitiveValue&) -> GridTrackBreadth;
-    auto operator()(BuilderState&, const CSSKeywordValue&) -> GridTrackBreadth;
-};
-
-// MARK: - Blending
-
-template<> struct Blending<GridTrackBreadth> {
-    auto blend(const GridTrackBreadth&, const GridTrackBreadth&, const BlendingContext&) -> GridTrackBreadth;
-};
-
 } // namespace Style
 } // namespace WebCore
 
-DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::GridTrackBreadthLength)
 DEFINE_VARIANT_LIKE_CONFORMANCE(WebCore::Style::GridTrackBreadth)

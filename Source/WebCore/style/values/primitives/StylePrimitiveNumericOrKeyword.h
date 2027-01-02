@@ -34,15 +34,13 @@
 namespace WebCore::Style {
 
 // `PrimitiveNumericOrKeyword` provides an efficient representation of `Variant<Ts...>`, where each of `Ts` is one of:
-//   - a numeric type, whose values are floats. <length-percentage> is the only composite one supported.
+//   - a numeric type.
 //   - a `FunctionNotation` of one of those numeric types, such as stretch(<length-percentage>).
 //   - `UnevaluatedCalcSize`, for calc-size(). Use `SizeOrKeyword` for this, which also converts and blends it.
 //   - a keyword.
 // Types only pay for the alternatives they list.
-// Prefer it over `ValueOrKeyword<>` for a <length-percentage>, or for more than one alternative besides the keywords.
+// Prefer it over `ValueOrKeyword<>` for a composite type like <length-percentage>, or for more than one alternative besides the keywords.
 // `ValueOrKeyword<>` can be smaller for any other single numeric type.
-
-// FIXME: Add support for non-float ResolvedValueType numeric types.
 
 namespace Detail {
 
@@ -50,7 +48,7 @@ namespace Detail {
 template<typename T> struct StoredTypes {
     using type = brigand::list<T>;
 };
-template<IsLengthPercentage T> struct StoredTypes<T> {
+template<DimensionPercentageNumeric T> struct StoredTypes<T> {
     using type = brigand::list<typename T::Dimension, typename T::Percentage, typename T::Calc>;
 };
 template<CSSValueID Name, typename List> struct StoredFunctionTypes;
@@ -79,6 +77,7 @@ template<auto unit, typename... Ts> struct TypesForLiteral<unit, brigand::list<T
 
 // Names a numeric alternative after its type, so a Flex<R, V> is available as `Flex`.
 template<typename> struct AlternativeNames;
+template<auto R, typename V> struct AlternativeNames<Integer<R, V>> { using Integer = Style::Integer<R, V>; };
 template<auto R, typename V> struct AlternativeNames<Number<R, V>> { using Number = Style::Number<R, V>; };
 template<auto R, typename V> struct AlternativeNames<Percentage<R, V>> { using Percentage = Style::Percentage<R, V>; };
 template<auto R, typename V> struct AlternativeNames<Angle<R, V>> { using Angle = Style::Angle<R, V>; };
@@ -87,15 +86,16 @@ template<auto R, typename V> struct AlternativeNames<Time<R, V>> { using Time = 
 template<auto R, typename V> struct AlternativeNames<Frequency<R, V>> { using Frequency = Style::Frequency<R, V>; };
 template<auto R, typename V> struct AlternativeNames<Resolution<R, V>> { using Resolution = Style::Resolution<R, V>; };
 template<auto R, typename V> struct AlternativeNames<Flex<R, V>> { using Flex = Style::Flex<R, V>; };
-template<auto R, typename V> struct AlternativeNames<LengthPercentage<R, V>> {
-    using LengthPercentage = Style::LengthPercentage<R, V>;
-    using Dimension = typename LengthPercentage::Dimension;
-    using Percentage = typename LengthPercentage::Percentage;
-    using Calc = typename LengthPercentage::Calc;
+template<DimensionPercentageNumeric T> struct DimensionPercentageNames {
+    using Dimension = typename T::Dimension;
+    using Percentage = typename T::Percentage;
+    using Calc = typename T::Calc;
 
     // Legacy name.
     using Fixed = Dimension;
 };
+template<auto R, typename V> struct AlternativeNames<AnglePercentage<R, V>> : DimensionPercentageNames<AnglePercentage<R, V>> { using AnglePercentage = Style::AnglePercentage<R, V>; };
+template<auto R, typename V> struct AlternativeNames<LengthPercentage<R, V>> : DimensionPercentageNames<LengthPercentage<R, V>> { using LengthPercentage = Style::LengthPercentage<R, V>; };
 
 template<typename> struct NumericNames;
 template<typename... Ts> struct WTF_EMPTY_BASE_CLASS NumericNames<brigand::list<Ts...>> : AlternativeNames<Ts>... { };
@@ -119,6 +119,16 @@ template<typename... Ts> struct HasDistinctCategories<brigand::list<Ts...>> {
 
 template<typename... Ts> using NumericTypes = brigand::filter<brigand::list<Ts...>, IsNumeric<brigand::_1>>;
 
+template<typename Distinct, typename... Vs> struct PrimitiveDataForValues;
+template<typename... Distinct> struct PrimitiveDataForValues<brigand::list<Distinct...>> {
+    using type = PrimitiveData<Distinct...>;
+};
+template<typename... Distinct, typename V, typename... Rest> struct PrimitiveDataForValues<brigand::list<Distinct...>, V, Rest...>
+    : PrimitiveDataForValues<std::conditional_t<WTF::IsAnyOf<V, Distinct...>, brigand::list<Distinct...>, brigand::list<Distinct..., V>>, Rest...> { };
+
+template<typename> struct PrimitiveDataForNumericTypes;
+template<typename... Ts> struct PrimitiveDataForNumericTypes<brigand::list<Ts...>> : PrimitiveDataForValues<brigand::list<>, typename Ts::ResolvedValueType...> { };
+
 } // namespace Detail
 
 template<typename... Ts>
@@ -140,7 +150,7 @@ public:
     static constexpr bool hasCalcSize = Detail::ListContains<UnevaluatedCalcSize, AlternativesWithoutKeywords>;
     static_assert(!hasCalcSize || Detail::ListContains<LengthPercentage<UnevaluatedCalcSize::range, float>, AlternativesWithoutKeywords>, "calc-size() clamps to the range of the <length-percentage>");
 
-    static constexpr bool hasLengthPercentage = (IsLengthPercentage<Ts> + ...) == 1;
+    static constexpr bool hasDimensionPercentage = (DimensionPercentageNumeric<Ts> || ...);
 
     template<WebCore::CSS::ValidKeywordForList<Keywords> Keyword>
     PrimitiveNumericOrKeyword(Keyword)
@@ -155,10 +165,10 @@ public:
     {
     }
 
-    template<auto R>
-        requires (Detail::ListContains<Length<R, float>, StoredTypesWithoutKeywords>)
-    PrimitiveNumericOrKeyword(Length<R, float> length, bool hasQuirk)
-        : m_value(indexForType<Length<R, float>>(), length.unresolvedValue(), hasQuirk)
+    template<auto R, typename V>
+        requires (Detail::ListContains<Length<R, V>, StoredTypesWithoutKeywords>)
+    PrimitiveNumericOrKeyword(Length<R, V> length, bool hasQuirk)
+        : m_value(indexForType<Length<R, V>>(), length.unresolvedValue(), hasQuirk)
     {
     }
 
@@ -176,7 +186,7 @@ public:
     {
     }
 
-    template<IsLengthPercentage T>
+    template<DimensionPercentageNumeric T>
         requires (Detail::ListContains<T, AlternativesWithoutKeywords>)
     PrimitiveNumericOrKeyword(const T& numeric)
         : m_value(toRepresentation(numeric, indexForType<typename T::Dimension>()))
@@ -214,9 +224,10 @@ public:
 
     bool hasQuirk() const { return m_value.hasQuirk(); }
 
-    ALWAYS_INLINE bool isDimension() const requires (hasLengthPercentage) { return holdsAlternative<typename Base::Dimension>(); }
-    ALWAYS_INLINE bool isPercentage() const requires (hasLengthPercentage) { return holdsAlternative<typename Base::Percentage>(); }
-    ALWAYS_INLINE bool isCalc() const requires (hasLengthPercentage) { return holdsAlternative<typename Base::Calc>(); }
+    ALWAYS_INLINE bool isDimension() const requires (hasDimensionPercentage) { return holdsAlternative<typename Base::Dimension>(); }
+    ALWAYS_INLINE bool isPercentage() const requires (hasDimensionPercentage) { return holdsAlternative<typename Base::Percentage>(); }
+    ALWAYS_INLINE bool isCalc() const requires (hasDimensionPercentage) { return holdsAlternative<typename Base::Calc>(); }
+    ALWAYS_INLINE bool isDimensionPercentage() const requires (hasDimensionPercentage) { return isDimension() || isPercentage() || isCalc(); }
     ALWAYS_INLINE bool isNumeric() const requires (numericTypeCount == 1) { return holdsAlternative<typename Base::Numeric>(); }
 
     // For a function, the following answer for its argument.
@@ -279,8 +290,8 @@ public:
         return switchOn(std::forward<F>(f)...);
     }
 
-    // Unlike switchOn(), hands a <length-percentage> over as one LengthPercentage, and a function wrapping one as a
-    // FunctionNotation of LengthPercentage. It is copied whole, so its quirk bit comes along.
+    // Unlike switchOn(), hands a composite type like <length-percentage> over as one LengthPercentage, and a function
+    // wrapping one as a FunctionNotation of LengthPercentage. It is copied whole, so its quirk bit comes along.
     template<typename... F> decltype(auto) switchOnUsingNumeric(NOESCAPE F&&... f) const
     {
         auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
@@ -316,13 +327,13 @@ public:
     bool operator==(const PrimitiveNumericOrKeyword& other) const { return m_value == other.m_value; }
 
     // Legacy names.
-    ALWAYS_INLINE bool isFixed() const requires (hasLengthPercentage) { return isDimension(); }
-    ALWAYS_INLINE bool isPercent() const requires (hasLengthPercentage) { return isPercentage(); }
-    ALWAYS_INLINE bool isCalculated() const requires (hasLengthPercentage) { return isCalc(); }
-    ALWAYS_INLINE bool isPercentOrCalculated() const requires (hasLengthPercentage) { return isPercentage() || isCalc(); }
+    ALWAYS_INLINE bool isFixed() const requires (hasDimensionPercentage) { return isDimension(); }
+    ALWAYS_INLINE bool isPercent() const requires (hasDimensionPercentage) { return isPercentage(); }
+    ALWAYS_INLINE bool isCalculated() const requires (hasDimensionPercentage) { return isCalc(); }
+    ALWAYS_INLINE bool isPercentOrCalculated() const requires (hasDimensionPercentage) { return isPercentage() || isCalc(); }
     ALWAYS_INLINE bool isSpecified() const requires (numericTypeCount == 1) { return isNumeric(); }
-    auto tryFixed() const requires (hasLengthPercentage) { return tryGet<typename Base::Dimension>(); }
-    auto tryPercentage() const requires (hasLengthPercentage) { return tryGet<typename Base::Percentage>(); }
+    auto tryFixed() const requires (hasDimensionPercentage) { return tryGet<typename Base::Dimension>(); }
+    auto tryPercentage() const requires (hasDimensionPercentage) { return tryGet<typename Base::Percentage>(); }
 
 protected:
     // For predicates that must not construct an UnevaluatedCalcSize, since its Ref would run a destructor in
@@ -344,7 +355,7 @@ private:
     template<typename, typename> friend struct Evaluation;
     template<typename, typename> friend struct EvaluationMinimum;
 
-    using Representation = PrimitiveData;
+    using Representation = typename Detail::PrimitiveDataForNumericTypes<NumericTypes>::type;
 
     static constexpr bool hasKeywords = Keywords::count > 0;
 
@@ -357,10 +368,8 @@ private:
             return true;
         else if constexpr (IsFunctionNotation<T>)
             return Detail::ListContains<decltype(T::parameters), AlternativesWithoutKeywords>;
-        else if constexpr (NonCompositeNumeric<T> || IsLengthPercentage<T>)
-            return std::same_as<typename T::ResolvedValueType, float>;
         else
-            return false;
+            return Numeric<T>;
     }
 
     static constexpr bool isKeyword(uint8_t opaqueType) requires (hasKeywords)
@@ -378,7 +387,7 @@ private:
 
     template<typename T> static consteval uint8_t indexForType()
     {
-        static_assert((isValidAlternative<Ts>() && ...), "a numeric type must have float values and not be composite, other than <length-percentage>, and a function's argument must be an alternative as well");
+        static_assert((isValidAlternative<Ts>() && ...), "each alternative must be a numeric type, a function, calc-size() or a keyword, and a function's argument must be an alternative as well");
 
         if constexpr (WebCore::CSS::ValidKeywordForList<T, Keywords>)
             return toKeywordIndex(Keywords::offsetForKeyword(T { }));
@@ -402,12 +411,12 @@ private:
     {
         if constexpr (WebCore::CSS::ValidKeywordForList<T, Keywords>)
             return T { };
-        else if constexpr (IsLengthPercentage<T>)
-            return getUncheckedLengthPercentage<T>(indexForType<typename T::Dimension>());
+        else if constexpr (DimensionPercentageNumeric<T>)
+            return getUncheckedDimensionPercentage<T>(indexForType<typename T::Dimension>());
         else if constexpr (IsFunctionNotation<T>) {
             using Argument = decltype(T::parameters);
-            if constexpr (IsLengthPercentage<Argument>)
-                return T { getUncheckedLengthPercentage<Argument>(indexForType<FunctionNotation<T::name, typename Argument::Dimension>>()) };
+            if constexpr (DimensionPercentageNumeric<Argument>)
+                return T { getUncheckedDimensionPercentage<Argument>(indexForType<FunctionNotation<T::name, typename Argument::Dimension>>()) };
             else
                 return T { getUnchecked<Argument>() };
         } else if constexpr (Style::Calc<T>)
@@ -415,33 +424,33 @@ private:
         else if constexpr (std::same_as<T, UnevaluatedCalcSize>)
             SUPPRESS_FORWARD_DECL_ARG return T { m_value.calcSizeValue() };
         else
-            return T { m_value.value() };
+            return T { m_value.template value<typename T::ResolvedValueType>() };
     }
 
-    // The types a <length-percentage> is stored as follow each other, in the order it uses itself. So its Representation can be
-    // copied whole, quirk bit included, by offsetting the type index by that of the dimension.
+    // The types a composite type is stored as follow each other, in the order it uses itself. So its Representation can be
+    // copied, quirk bit included, by offsetting the type index by that of the dimension.
 
-    template<IsLengthPercentage T> T getUncheckedLengthPercentage(uint8_t indexForDimension) const
+    template<DimensionPercentageNumeric T> T getUncheckedDimensionPercentage(uint8_t indexForDimension) const
     {
         static_assert(hasSameOrderAsStoredTypes<T>());
-        return T { m_value.withType(m_value.type() - indexForDimension) };
+        return T { typename T::Representation(m_value.type() - indexForDimension, m_value) };
     }
 
-    template<IsLengthPercentage T> static Representation toRepresentation(const T& lengthPercentage, uint8_t indexForDimension)
+    template<DimensionPercentageNumeric T> static Representation toRepresentation(const T& dimensionPercentage, uint8_t indexForDimension)
     {
         static_assert(hasSameOrderAsStoredTypes<T>());
-        return lengthPercentage.m_value.withType(indexForDimension + lengthPercentage.m_value.type());
+        return Representation(indexForDimension + dimensionPercentage.m_value.type(), dimensionPercentage.m_value);
     }
 
     template<CSSValueID Name, typename Argument> static Representation toRepresentation(const FunctionNotation<Name, Argument>& function)
     {
-        if constexpr (IsLengthPercentage<Argument>)
+        if constexpr (DimensionPercentageNumeric<Argument>)
             return toRepresentation(function.parameters, indexForType<FunctionNotation<Name, typename Argument::Dimension>>());
         else
             return Representation { indexForType<FunctionNotation<Name, Argument>>(), function.parameters.unresolvedValue() };
     }
 
-    template<IsLengthPercentage T> static consteval bool hasSameOrderAsStoredTypes()
+    template<DimensionPercentageNumeric T> static consteval bool hasSameOrderAsStoredTypes()
     {
         using List = typename Detail::StoredTypes<T>::type;
         return T::indexForDimension == Detail::indexInList<typename T::Dimension>(List { })

@@ -26,13 +26,8 @@
 #include "config.h"
 #include "StyleGridTrackBreadth.h"
 
-#include "AnimationUtilities.h"
 #include "CSSGridTrackBreadth.h"
-#include "CSSPrimitiveValue.h"
-#include "StylePrimitiveNumericOrKeyword+Blending.h"
-#include "StylePrimitiveNumericOrKeyword+CSSValueConversion.h"
-#include "StylePrimitiveNumericTypes+Blending.h"
-#include "StylePrimitiveNumericTypes+CSSValueConversion.h"
+#include "StylePrimitiveNumericTypes+Conversions.h"
 
 namespace WebCore::Style {
 
@@ -41,10 +36,10 @@ namespace WebCore::Style {
 auto ToCSS<GridTrackBreadth>::operator()(const GridTrackBreadth& value, const Style::ComputedStyle& style) -> CSS::GridTrackBreadth
 {
     return value.switchOnUsingNumeric(
-        [&](const LengthPercentage<CSS::Nonnegative>& lengthPercentage) -> CSS::GridTrackBreadth {
+        [&](const GridTrackBreadth::LengthPercentage& lengthPercentage) -> CSS::GridTrackBreadth {
             return toCSS(lengthPercentage, style);
         },
-        [&](const Flex<CSS::Nonnegative>& flex) -> CSS::GridTrackBreadth {
+        [&](const GridTrackBreadth::Flex& flex) -> CSS::GridTrackBreadth {
             return toCSS(flex, style);
         },
         [&](const CSS::Keyword::MinContent& keyword) -> CSS::GridTrackBreadth {
@@ -63,7 +58,7 @@ auto ToStyle<CSS::GridTrackBreadth>::operator()(const CSS::GridTrackBreadth& val
 {
     return WTF::switchOn(value,
         [&](const CSS::LengthPercentage<CSS::Nonnegative>& lengthPercentage) -> GridTrackBreadth {
-            return GridTrackBreadthLength { toStyle(lengthPercentage, state) };
+            return toStyle(lengthPercentage, state);
         },
         [&](const CSS::Flex<CSS::Nonnegative>& flex) -> GridTrackBreadth {
             return toStyle(flex, state);
@@ -78,30 +73,6 @@ auto ToStyle<CSS::GridTrackBreadth>::operator()(const CSS::GridTrackBreadth& val
             return keyword;
         }
     );
-}
-
-auto CSSValueConversion<GridTrackBreadth>::operator()(BuilderState& state, const CSSPrimitiveValue& primitiveValue) -> GridTrackBreadth
-{
-    if (primitiveValue.isFlex())
-        return toStyleFromCSSValue<Flex<CSS::Nonnegative>>(state, primitiveValue);
-    return toStyleFromCSSValue<GridTrackBreadthLength>(state, primitiveValue);
-}
-
-auto CSSValueConversion<GridTrackBreadth>::operator()(BuilderState& state, const CSSKeywordValue& keywordValue) -> GridTrackBreadth
-{
-    return toStyleFromCSSValue<GridTrackBreadthLength>(state, keywordValue);
-}
-
-// MARK: - Blending
-
-auto Blending<GridTrackBreadth>::blend(const GridTrackBreadth& from, const GridTrackBreadth& to, const BlendingContext& context) -> GridTrackBreadth
-{
-    if (from.isFlex() != to.isFlex())
-        return context.progress < 0.5 ? from : to;
-
-    if (from.isFlex())
-        return Style::blend(from.flex(), to.flex(), context);
-    return Style::blend(from.length(), to.length(), context);
 }
 
 } // namespace WebCore::Style

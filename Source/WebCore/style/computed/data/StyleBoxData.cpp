@@ -31,7 +31,7 @@
 namespace WebCore::Style {
 
 struct SameSizeAsStyleBoxData : public RefCounted<SameSizeAsStyleBoxData> {
-    PrimitiveData length[6];
+    PrimitiveData<float> length[6];
     BaselineShift baselineShift;
     uint16_t bitfield;
     int m_zIndex[2];

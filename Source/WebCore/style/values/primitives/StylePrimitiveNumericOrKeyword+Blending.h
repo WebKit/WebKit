@@ -35,16 +35,15 @@ namespace WebCore::Style {
 template<PrimitiveNumericOrKeywordDerived StyleType> struct NumericOrKeywordBlending {
     auto canBlend(const StyleType& a, const StyleType& b) -> bool
     {
-        if constexpr (StyleType::hasLengthPercentage) {
-            using LengthPercentage = typename StyleType::LengthPercentage;
-            if (WTF::holdsAlternative<LengthPercentage>(a) && WTF::holdsAlternative<LengthPercentage>(b))
+        if constexpr (StyleType::hasDimensionPercentage) {
+            if (a.isDimensionPercentage() && b.isDimensionPercentage())
                 return true;
         }
         return a.hasSameType(b);
     }
     auto requiresInterpolationForAccumulativeIteration(const StyleType& a, const StyleType& b) -> bool
     {
-        if constexpr (StyleType::hasLengthPercentage) {
+        if constexpr (StyleType::hasDimensionPercentage) {
             using Calc = typename StyleType::Calc;
             if (WTF::holdsAlternative<Calc>(a) || WTF::holdsAlternative<Calc>(b))
                 return true;

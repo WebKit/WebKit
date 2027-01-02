@@ -35,12 +35,15 @@ namespace CSS = WebCore::CSS;
 namespace Style = WebCore::Style;
 
 using LengthPercentage = Style::LengthPercentage<CSS::Nonnegative>;
-using Flex = Style::Flex<CSS::Nonnegative, float>;
+using Flex = Style::Flex<CSS::Nonnegative>;
 
 // <length-percentage [0,inf]> | <flex [0,inf]> | min-content | max-content | auto
 using TrackBreadth = Style::PrimitiveNumericOrKeyword<LengthPercentage, Flex, CSS::Keyword::MinContent, CSS::Keyword::MaxContent, CSS::Keyword::Auto>;
 
-static_assert(sizeof(TrackBreadth) == sizeof(LengthPercentage));
+static_assert(std::same_as<LengthPercentage::ResolvedValueType, float>);
+static_assert(std::same_as<Flex::ResolvedValueType, double>);
+static_assert(sizeof(LengthPercentage) == 8);
+static_assert(sizeof(TrackBreadth) == 16);
 static_assert(Style::PrimitiveNumericOrKeywordDerived<TrackBreadth>);
 static_assert(!Style::LengthPercentageOrKeywordDerived<TrackBreadth>);
 static_assert(Style::LengthPercentageOrKeywordDerived<Style::PrimitiveNumericOrKeyword<LengthPercentage, CSS::Keyword::Auto>>);
@@ -87,16 +90,16 @@ TEST(WebCore, StylePrimitiveNumericOrKeywordMultipleNumericTypes)
     EXPECT_EQ(alternativeName(percentage), "percentage"_s);
     EXPECT_EQ(numericAlternativeName(percentage), "length-percentage"_s);
 
-    TrackBreadth flex { Flex { 2.5f } };
+    TrackBreadth flex { Flex { 2.1 } };
     EXPECT_EQ(alternativeName(flex), "flex"_s);
     EXPECT_EQ(numericAlternativeName(flex), "flex"_s);
     EXPECT_FALSE(flex.holdsAlternative<LengthPercentage>());
     EXPECT_FALSE(flex.isFixed());
     EXPECT_FALSE(flex.isKnownZero());
-    EXPECT_EQ(flex.get<Flex>().value, 2.5f);
-    EXPECT_TRUE(flex == TrackBreadth { Flex { 2.5f } });
-    EXPECT_FALSE(flex == TrackBreadth { Flex { 1.0f } });
-    EXPECT_FALSE(TrackBreadth { Flex { 10.0f } } == length);
+    EXPECT_EQ(flex.get<Flex>().value, 2.1);
+    EXPECT_TRUE(flex == TrackBreadth { Flex { 2.1 } });
+    EXPECT_FALSE(flex == TrackBreadth { Flex { 1.0 } });
+    EXPECT_FALSE(TrackBreadth { Flex { 10.0 } } == length);
 
     EXPECT_EQ(alternativeName(CSS::Keyword::MinContent { }), "min-content"_s);
     EXPECT_EQ(alternativeName(CSS::Keyword::Auto { }), "auto"_s);
@@ -107,7 +110,7 @@ TEST(WebCore, StylePrimitiveNumericOrKeywordLiterals)
 {
     EXPECT_TRUE(TrackBreadth { 10_css_px }.isDimension());
     EXPECT_TRUE(TrackBreadth { 50_css_percentage }.isPercentage());
-    EXPECT_EQ(TrackBreadth { 2_css_fr }.get<Flex>().value, 2.0f);
+    EXPECT_EQ(TrackBreadth { 2_css_fr }.get<Flex>().value, 2.0);
 }
 
 TEST(WebCore, StylePrimitiveNumericOrKeywordLengthPercentageNotFirst)
@@ -140,8 +143,141 @@ TEST(WebCore, StylePrimitiveNumericOrKeywordWithoutLengthPercentage)
     FlexOrAuto flex { 2_css_fr };
     EXPECT_TRUE(flex.isNumeric());
     EXPECT_TRUE(flex.isKnownPositive());
-    EXPECT_EQ(flex.get<Flex>().value, 2.0f);
+    EXPECT_EQ(flex.get<Flex>().value, 2.0);
     EXPECT_FALSE(FlexOrAuto { CSS::Keyword::Auto { } }.isNumeric());
+}
+
+TEST(WebCore, StylePrimitiveNumericOrKeywordFloatBesideDouble)
+{
+    TrackBreadth length { TrackBreadth::Dimension { 1.1f } };
+    EXPECT_EQ(length.get<TrackBreadth::Dimension>().unresolvedValue(), 1.1f);
+    EXPECT_TRUE(length.get<LengthPercentage>() == LengthPercentage { TrackBreadth::Dimension { 1.1f } });
+    EXPECT_TRUE(length == TrackBreadth { LengthPercentage { TrackBreadth::Dimension { 1.1f } } });
+    EXPECT_TRUE(length.isKnownPositive());
+    EXPECT_FALSE(length.isKnownZero());
+
+    TrackBreadth quirky { TrackBreadth::Dimension { 1.1f }, true };
+    EXPECT_TRUE(quirky.hasQuirk());
+    EXPECT_TRUE(quirky.get<LengthPercentage>().hasQuirk());
+    EXPECT_TRUE(TrackBreadth { quirky.get<LengthPercentage>() }.hasQuirk());
+
+    EXPECT_TRUE(TrackBreadth { 0_css_px }.isKnownZero());
+    EXPECT_TRUE(TrackBreadth { 0_css_fr }.isKnownZero());
+    EXPECT_FALSE(TrackBreadth { CSS::Keyword::Auto { } }.isKnownZero());
+    EXPECT_TRUE(TrackBreadth { CSS::Keyword::Auto { } }.isPossiblyZero());
+}
+
+TEST(WebCore, StylePrimitiveNumericOrKeywordCopyAndMove)
+{
+    TrackBreadth value { 10_css_px };
+    TrackBreadth flex { Flex { 2.1 } };
+
+    auto copy = flex;
+    EXPECT_TRUE(copy == flex);
+
+    value = flex;
+    EXPECT_EQ(value.get<Flex>().value, 2.1);
+
+    value = TrackBreadth { CSS::Keyword::Auto { } };
+    EXPECT_TRUE(value.holdsAlternative<CSS::Keyword::Auto>());
+    EXPECT_TRUE(value == TrackBreadth { CSS::Keyword::Auto { } });
+
+    value = WTF::move(copy);
+    EXPECT_TRUE(value == flex);
+}
+
+template<typename V> static void testInteger(V low, V high)
+{
+    using Integer = Style::Integer<std::is_signed_v<V> ? CSS::All : CSS::Nonnegative, V>;
+    using IntegerOrAuto = Style::PrimitiveNumericOrKeyword<Integer, CSS::Keyword::Auto>;
+    static_assert(sizeof(IntegerOrAuto) == 8);
+    static_assert(std::same_as<typename IntegerOrAuto::Integer, Integer>);
+
+    for (V expected : { low, high }) {
+        IntegerOrAuto value { Integer { expected } };
+        EXPECT_TRUE(value.isNumeric());
+        EXPECT_EQ(value.template get<Integer>().value, expected);
+        EXPECT_TRUE(value == IntegerOrAuto { Integer { expected } });
+        EXPECT_EQ(value.isKnownZero(), !expected);
+        EXPECT_EQ(value.isKnownPositive(), expected > 0);
+    }
+    EXPECT_FALSE(IntegerOrAuto { Integer { low } } == IntegerOrAuto { Integer { high } });
+    EXPECT_FALSE(IntegerOrAuto { CSS::Keyword::Auto { } } == IntegerOrAuto { Integer { V { 0 } } });
+}
+
+TEST(WebCore, StylePrimitiveNumericOrKeywordIntegers)
+{
+    testInteger<int>(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+    testInteger<unsigned>(0, std::numeric_limits<unsigned>::max());
+    testInteger<short>(std::numeric_limits<short>::min(), std::numeric_limits<short>::max());
+    testInteger<unsigned short>(0, std::numeric_limits<unsigned short>::max());
+}
+
+TEST(WebCore, StylePrimitiveNumericOrKeywordIntegerBesideFloat)
+{
+    using Integer = Style::Integer<>;
+    using Value = Style::PrimitiveNumericOrKeyword<LengthPercentage, Integer, CSS::Keyword::Auto>;
+    static_assert(sizeof(Value) == 8);
+
+    // The smallest positive integer that a float cannot hold.
+    Value integer { Integer { 16777217 } };
+    EXPECT_EQ(integer.get<Integer>().value, 16777217);
+    EXPECT_FALSE(integer.holdsAlternative<LengthPercentage>());
+    EXPECT_TRUE(Value { Integer { -1 } }.isKnownNegative());
+
+    Value percentage { 50_css_percentage };
+    EXPECT_TRUE(percentage.get<LengthPercentage>() == LengthPercentage { 50_css_percentage });
+    EXPECT_FALSE(percentage == Value { Integer { 50 } });
+}
+
+template<template<CSS::Range, typename> typename T, typename V> static void testDimensionPercentage(V value)
+{
+    using Type = T<CSS::All, V>;
+    using Dimension = typename Type::Dimension;
+    using Percentage = typename Type::Percentage;
+    static_assert(sizeof(Type) == (std::same_as<V, double> ? 16 : 8));
+
+    Type dimension { Dimension { value } };
+    EXPECT_TRUE(dimension.template holdsAlternative<Dimension>());
+    EXPECT_EQ(dimension.template get<Dimension>().unresolvedValue(), value);
+    EXPECT_FALSE(dimension.isKnownZero());
+
+    Type percentage { Percentage { value } };
+    EXPECT_TRUE(percentage.template holdsAlternative<Percentage>());
+    EXPECT_EQ(percentage.template get<Percentage>().value, value);
+
+    EXPECT_TRUE(dimension == Type { Dimension { value } });
+    EXPECT_FALSE(dimension == percentage);
+    EXPECT_TRUE(Type { Dimension { 0 } }.isKnownZero());
+}
+
+TEST(WebCore, StyleDimensionPercentageValueTypes)
+{
+    testDimensionPercentage<Style::AnglePercentage>(1.1f);
+    testDimensionPercentage<Style::AnglePercentage>(1.1);
+    testDimensionPercentage<Style::LengthPercentage>(1.1f);
+    testDimensionPercentage<Style::LengthPercentage>(1.1);
+}
+
+TEST(WebCore, StylePrimitiveNumericOrKeywordAnglePercentage)
+{
+    using AnglePercentage = Style::AnglePercentage<>;
+    using Value = Style::PrimitiveNumericOrKeyword<AnglePercentage, Flex, CSS::Keyword::Auto>;
+    static_assert(std::same_as<Value::AnglePercentage, AnglePercentage>);
+    static_assert(!Style::LengthPercentageOrKeywordDerived<Style::PrimitiveNumericOrKeyword<AnglePercentage, CSS::Keyword::Auto>>);
+
+    Value angle { 90_css_deg };
+    EXPECT_TRUE(angle.isDimension());
+    EXPECT_TRUE(angle.holdsAlternative<AnglePercentage>());
+    EXPECT_EQ(angle.get<Value::Dimension>().value, 90.0f);
+    EXPECT_TRUE(angle.get<AnglePercentage>() == AnglePercentage { 90_css_deg });
+
+    Value percentage { AnglePercentage { 50_css_percentage } };
+    EXPECT_TRUE(percentage.isPercentage());
+    EXPECT_TRUE(percentage == Value { 50_css_percentage });
+
+    EXPECT_FALSE(Value { 2_css_fr }.isDimensionPercentage());
+    EXPECT_FALSE(Value { CSS::Keyword::Auto { } }.isDimensionPercentage());
 }
 
 TEST(WebCore, StylePrimitiveNumericOrKeywordFunctions)

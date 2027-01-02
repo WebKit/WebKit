@@ -161,7 +161,7 @@ NODELETE static bool isPrioritizedTrack(const UnsizedTrack& track, AffectedTrack
     case AffectedTrackSizingFunction::AutoOrMaxContentMinimum:
     case AffectedTrackSizingFunction::MaxContentMinimum:
         if (auto breadth = maxTrackSizingFunction.tryBreadth())
-            return breadth->isAuto() || (breadth->isLength() && breadth->length().isMaxContent());
+            return breadth->isAuto() || breadth->isMaxContent();
         return true;
     // "...when accommodating any contribution into growth limits: any affected track that has an
     // intrinsic max track sizing function."
