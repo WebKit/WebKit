@@ -84,8 +84,8 @@ public:
     const Ref<MainThreadNotifier<MainThreadNotification>> m_notifier;
     // FIXME: this should be optional...
     unsigned m_index { 0 };
-    String m_label;
-    String m_language;
+    RefPtr<StringImpl> m_label;
+    RefPtr<StringImpl> m_language;
     String m_gstStreamId;
     // Track ID parsed from stream-id.
     TrackID m_id;

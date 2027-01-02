@@ -930,11 +930,11 @@ void MediaPlayerPrivateAVFoundationObjC::createAVAssetForURL(const URL& url, Ret
     if (!outOfBandTrackSources.isEmpty()) {
         auto outOfBandTracks = createNSArray(outOfBandTrackSources, [](auto& trackSource) {
             return @{
-                AVOutOfBandAlternateTrackDisplayNameKey: trackSource->label().createNSString().get(),
-                AVOutOfBandAlternateTrackExtendedLanguageTagKey: trackSource->language().createNSString().get(),
+                AVOutOfBandAlternateTrackDisplayNameKey: createNSString(trackSource->label()).get(),
+                AVOutOfBandAlternateTrackExtendedLanguageTagKey: createNSString(trackSource->language()).get(),
                 AVOutOfBandAlternateTrackIsDefaultKey: trackSource->isDefault() ? @YES : @NO,
                 AVOutOfBandAlternateTrackIdentifierKey: String::number(trackSource->uniqueId()).createNSString().get(),
-                AVOutOfBandAlternateTrackSourceKey: trackSource->url().createNSString().get(),
+                AVOutOfBandAlternateTrackSourceKey: createNSString(trackSource->url()).get(),
                 AVOutOfBandAlternateTrackMediaCharactersticsKey: mediaDescriptionForKind(trackSource->kind()),
             };
         });
@@ -3231,7 +3231,7 @@ void MediaPlayerPrivateAVFoundationObjC::processMetadataTrack()
 
     Ref metadataTrack = InbandMetadataTextTrackPrivateAVF::create(InbandTextTrackPrivate::Kind::Metadata, m_currentTextTrackID++, InbandTextTrackPrivate::CueFormat::Data);
     lazyInitialize(m_metadataTrack, metadataTrack.copyRef());
-    metadataTrack->setInBandMetadataTrackDispatchType("com.apple.streaming"_s);
+    metadataTrack->setInBandMetadataTrackDispatchType("com.apple.streaming"_si);
     if (auto player = this->player())
         player->addTextTrack(metadataTrack);
 }
@@ -3262,7 +3262,7 @@ void MediaPlayerPrivateAVFoundationObjC::setCurrentTextTrack(InbandTextTrackPriv
     if (m_currentTextTrack.get() == track)
         return;
 
-    ALWAYS_LOG(LOGIDENTIFIER, "selecting track with language ", track ? track->language() : emptyAtom());
+    ALWAYS_LOG(LOGIDENTIFIER, "selecting track with language ", track ? track->language() : RefPtr { StringImpl::emptySingleton() });
 
     if (track) {
 

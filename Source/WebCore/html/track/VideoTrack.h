@@ -87,8 +87,8 @@ private:
 
     // TrackPrivateBaseClient
     void idChanged(TrackID) final;
-    void labelChanged(const String&) final;
-    void languageChanged(const String&) final;
+    void labelChanged(StringImpl*) final;
+    void languageChanged(StringImpl*) final;
     void willRemove() final;
 
     bool enabled() const final { return selected(); }

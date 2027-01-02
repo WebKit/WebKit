@@ -186,12 +186,12 @@ std::optional<String> AudioTrackPrivateGStreamer::trackUID() const
     return m_data->m_gstStreamId;
 }
 
-String AudioTrackPrivateGStreamer::label() const
+RefPtr<StringImpl> AudioTrackPrivateGStreamer::label() const
 {
     return m_data->m_label;
 }
 
-String AudioTrackPrivateGStreamer::language() const
+RefPtr<StringImpl> AudioTrackPrivateGStreamer::language() const
 {
     return m_data->m_language;
 }

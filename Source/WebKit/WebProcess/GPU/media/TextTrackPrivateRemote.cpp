@@ -73,9 +73,9 @@ void TextTrackPrivateRemote::updateConfiguration(TextTrackPrivateRemoteConfigura
         });
     }
 
-    if (configuration.label != m_label) {
-        auto changed = !m_label.isEmpty();
-        m_label = configuration.label;
+    if (!equal(configuration.label, m_label)) {
+        auto changed = !isEmpty(m_label);
+        m_label = WTF::move(configuration.label);
         if (changed) {
             notifyClients([label = m_label](auto& client) {
                 client.labelChanged(label);
@@ -83,9 +83,9 @@ void TextTrackPrivateRemote::updateConfiguration(TextTrackPrivateRemoteConfigura
         }
     }
 
-    if (configuration.language != m_language) {
-        auto changed = !m_language.isEmpty();
-        m_language = configuration.language;
+    if (!equal(configuration.language, m_language)) {
+        auto changed = !isEmpty(m_language);
+        m_language = WTF::move(configuration.language);
         if (changed) {
             notifyClients([language = m_language](auto& client) {
                 client.languageChanged(language);
@@ -94,7 +94,7 @@ void TextTrackPrivateRemote::updateConfiguration(TextTrackPrivateRemoteConfigura
     }
 
     m_trackIndex = configuration.trackIndex;
-    m_inBandMetadataTrackDispatchType = configuration.inBandMetadataTrackDispatchType;
+    m_inBandMetadataTrackDispatchType = WTF::move(configuration.inBandMetadataTrackDispatchType);
     m_startTimeVariance = configuration.startTimeVariance;
 
     m_kind = configuration.kind;

@@ -36,6 +36,16 @@ namespace WebCore {
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(TrackPrivateBase);
 
+RefPtr<StringImpl> TrackPrivateBase::label() const
+{
+    return StringImpl::emptySingleton();
+}
+
+RefPtr<StringImpl> TrackPrivateBase::language() const
+{
+    return StringImpl::emptySingleton();
+}
+
 std::optional<String> TrackPrivateBase::trackUID() const
 {
     return std::nullopt;
@@ -49,8 +59,8 @@ std::optional<bool> TrackPrivateBase::defaultEnabled() const
 bool TrackPrivateBase::operator==(const TrackPrivateBase& track) const
 {
     return id() == track.id()
-        && label() == track.label()
-        && language() == track.language()
+        && equal(label(), track.label())
+        && equal(language(), track.language())
         && trackIndex() == track.trackIndex()
         && trackUID() == track.trackUID()
         && defaultEnabled() == track.defaultEnabled()

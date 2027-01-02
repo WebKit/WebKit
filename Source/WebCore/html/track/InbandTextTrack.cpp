@@ -60,7 +60,7 @@ Ref<InbandTextTrack> InbandTextTrack::create(ScriptExecutionContext& context, In
 }
 
 InbandTextTrack::InbandTextTrack(ScriptExecutionContext& context, InbandTextTrackPrivate& trackPrivate)
-    : TextTrack(&context, emptyAtom(), trackPrivate.id(), AtomString { trackPrivate.label() }, AtomString { trackPrivate.language() }, InBand)
+    : TextTrack(&context, emptyAtom(), trackPrivate.id(), AtomString { trackPrivate.label().get() }, AtomString { trackPrivate.language().get() }, InBand)
     , m_private(trackPrivate)
 {
     addClientToTrackPrivateBase(*this, trackPrivate);
@@ -161,12 +161,12 @@ void InbandTextTrack::idChanged(TrackID id)
     setId(id);
 }
 
-void InbandTextTrack::labelChanged(const String& label)
+void InbandTextTrack::labelChanged(StringImpl* label)
 {
     setLabel(AtomString { label });
 }
 
-void InbandTextTrack::languageChanged(const String& language)
+void InbandTextTrack::languageChanged(StringImpl* language)
 {
     setLanguage(AtomString { language });
 }

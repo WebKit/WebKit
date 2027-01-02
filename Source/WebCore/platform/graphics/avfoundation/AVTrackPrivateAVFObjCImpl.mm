@@ -290,7 +290,7 @@ TrackID AVTrackPrivateAVFObjCImpl::id() const
     return 0;
 }
 
-String AVTrackPrivateAVFObjCImpl::label() const
+RefPtr<StringImpl> AVTrackPrivateAVFObjCImpl::label() const
 {
     ASSERT(m_assetTrack || m_mediaSelectionOption);
 
@@ -302,33 +302,33 @@ String AVTrackPrivateAVFObjCImpl::label() const
 
     RetainPtr titles = [PAL::getAVMetadataItemClassSingleton() metadataItemsFromArray:commonMetadata.get() withKey:AVMetadataCommonKeyTitle keySpace:AVMetadataKeySpaceCommon];
     if (![titles count])
-        return emptyString();
+        return StringImpl::emptySingleton();
 
     // If possible, return a title in one of the user's preferred languages.
     RetainPtr titlesForPreferredLanguages = [PAL::getAVMetadataItemClassSingleton() metadataItemsFromArray:titles.get() filteredAndSortedAccordingToPreferredLanguages:[NSLocale preferredLanguages]];
     if ([titlesForPreferredLanguages count])
-        return [[titlesForPreferredLanguages objectAtIndex:0] stringValue];
-    return [[titles objectAtIndex:0] stringValue];
+        return StringImpl::create(protect([[titlesForPreferredLanguages objectAtIndex:0] stringValue]).get());
+    return StringImpl::create(protect([[titles objectAtIndex:0] stringValue]).get());
 }
 
-String AVTrackPrivateAVFObjCImpl::language() const
+RefPtr<StringImpl> AVTrackPrivateAVFObjCImpl::language() const
 {
     if (m_assetTrack) {
-        auto language = languageForAVAssetTrack(m_assetTrack.get());
-        if (!language.isEmpty())
+        RefPtr language = languageForAVAssetTrack(m_assetTrack.get());
+        if (!isEmpty(language))
             return language;
     }
 
     if (m_mediaSelectionOption) {
-        auto language = languageForAVMediaSelectionOption(m_mediaSelectionOption->avMediaSelectionOption().get());
-        if (!language.isEmpty())
+        RefPtr language = languageForAVMediaSelectionOption(m_mediaSelectionOption->avMediaSelectionOption().get());
+        if (!isEmpty(language))
             return language;
     }
 
-    return emptyString();
+    return StringImpl::emptySingleton();
 }
 
-String AVTrackPrivateAVFObjCImpl::languageForAVAssetTrack(const AVAssetTrack *track)
+RefPtr<StringImpl> AVTrackPrivateAVFObjCImpl::languageForAVAssetTrack(const AVAssetTrack *track)
 {
     RetainPtr language = [track extendedLanguageTag];
 
@@ -340,12 +340,12 @@ String AVTrackPrivateAVFObjCImpl::languageForAVAssetTrack(const AVAssetTrack *tr
 
     // Some legacy tracks have "und" as a language, treat that the same as no language at all.
     if (!language || [language isEqualToString:@"und"])
-        return emptyString();
+        return StringImpl::emptySingleton();
 
-    return language.get();
+    return StringImpl::create(language);
 }
 
-String AVTrackPrivateAVFObjCImpl::languageForAVMediaSelectionOption(const AVMediaSelectionOption *option)
+RefPtr<StringImpl> AVTrackPrivateAVFObjCImpl::languageForAVMediaSelectionOption(const AVMediaSelectionOption *option)
 {
     RetainPtr language = [option extendedLanguageTag];
 
@@ -357,9 +357,9 @@ String AVTrackPrivateAVFObjCImpl::languageForAVMediaSelectionOption(const AVMedi
 
     // Some legacy tracks have "und" as a language, treat that the same as no language at all.
     if (!language || [language isEqualToString:@"und"])
-        return emptyString();
+        return StringImpl::emptySingleton();
 
-    return language.get();
+    return StringImpl::create(language);
 }
 
 PlatformVideoTrackConfiguration AVTrackPrivateAVFObjCImpl::videoTrackConfiguration() const

@@ -156,7 +156,7 @@ void VideoTrack::idChanged(TrackID id)
     });
 }
 
-void VideoTrack::labelChanged(const String& label)
+void VideoTrack::labelChanged(StringImpl* label)
 {
     setLabel(AtomString { label });
     m_clients.forEach([this] (auto& client) {
@@ -164,7 +164,7 @@ void VideoTrack::labelChanged(const String& label)
     });
 }
 
-void VideoTrack::languageChanged(const String& language)
+void VideoTrack::languageChanged(StringImpl* language)
 {
     setLanguage(AtomString { language });
 }

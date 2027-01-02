@@ -9356,7 +9356,7 @@ Vector<Ref<PlatformTextTrack>> HTMLMediaElement::outOfBandTrackSources()
             continue;
         }
 
-        outOfBandTrackSources.append(PlatformTextTrack::createOutOfBand(trackElement->attributeWithoutSynchronization(labelAttr), trackElement->attributeWithoutSynchronization(srclangAttr), url.string(), toPlatform(track->mode()), toPlatform(kind), track->uniqueId(), trackElement->isDefault()));
+        outOfBandTrackSources.append(PlatformTextTrack::createOutOfBand(trackElement->attributeWithoutSynchronization(labelAttr).impl(), trackElement->attributeWithoutSynchronization(srclangAttr).impl(), protect(url.string()), toPlatform(track->mode()), toPlatform(kind), track->uniqueId(), trackElement->isDefault()));
     }
 
     return outOfBandTrackSources;
