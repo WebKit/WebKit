@@ -101,12 +101,12 @@ void RemoteTextTrackProxy::idChanged(TrackID)
     configurationChanged();
 }
 
-void RemoteTextTrackProxy::labelChanged(const String&)
+void RemoteTextTrackProxy::labelChanged(StringImpl*)
 {
     configurationChanged();
 }
 
-void RemoteTextTrackProxy::languageChanged(const String&)
+void RemoteTextTrackProxy::languageChanged(StringImpl*)
 {
     configurationChanged();
 }

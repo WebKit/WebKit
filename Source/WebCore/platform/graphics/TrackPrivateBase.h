@@ -59,8 +59,8 @@ public:
     void removeClient(uint32_t); // Can be called multiple times with the same id.
 
     virtual TrackID id() const { return 0; }
-    virtual String label() const { return emptyString(); }
-    virtual String language() const { return emptyString(); }
+    virtual RefPtr<StringImpl> label() const;
+    virtual RefPtr<StringImpl> language() const;
 
     virtual int trackIndex() const { return 0; }
     virtual std::optional<String> trackUID() const;

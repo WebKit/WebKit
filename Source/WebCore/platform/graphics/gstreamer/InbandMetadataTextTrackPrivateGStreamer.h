@@ -42,8 +42,8 @@ public:
 
     Kind kind() const override { return m_kind; }
     std::optional<String> trackUID() const override { return m_stringId; }
-    String inBandMetadataTrackDispatchType() const override { return m_inBandMetadataTrackDispatchType; }
-    void setInBandMetadataTrackDispatchType(const String& value) { m_inBandMetadataTrackDispatchType = value; }
+    RefPtr<StringImpl> inBandMetadataTrackDispatchType() const override { return m_inBandMetadataTrackDispatchType; }
+    void setInBandMetadataTrackDispatchType(RefPtr<StringImpl>&& value) { m_inBandMetadataTrackDispatchType = WTF::move(value); }
 
     void addDataCue(const MediaTime& start, const MediaTime& end, std::span<const uint8_t> data)
     {
@@ -75,7 +75,7 @@ private:
 
     Kind m_kind;
     String m_stringId;
-    String m_inBandMetadataTrackDispatchType;
+    RefPtr<StringImpl> m_inBandMetadataTrackDispatchType;
 };
 
 } // namespace WebCore

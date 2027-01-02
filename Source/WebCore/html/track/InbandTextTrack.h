@@ -73,8 +73,8 @@ protected:
 private:
     bool isInband() const final { return true; }
     void idChanged(TrackID) override;
-    void labelChanged(const String&) override;
-    void languageChanged(const String&) override;
+    void labelChanged(StringImpl*) override;
+    void languageChanged(StringImpl*) override;
     void willRemove() override;
 
     void addDataCue(const MediaTime&, const MediaTime&, std::span<const uint8_t>) override { ASSERT_NOT_REACHED(); }

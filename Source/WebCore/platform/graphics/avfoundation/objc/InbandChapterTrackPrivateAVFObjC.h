@@ -49,7 +49,7 @@ public:
 
     TrackID id() const final { return m_id; }
     InbandTextTrackPrivate::Kind kind() const final { return InbandTextTrackPrivate::Kind::Chapters; }
-    String language() const final;
+    RefPtr<StringImpl> language() const final;
 
     int trackIndex() const final { return m_index; }
     void setTextTrackIndex(int index) { m_index = index; }
@@ -59,7 +59,7 @@ public:
 private:
     InbandChapterTrackPrivateAVFObjC(RetainPtr<NSLocale>, TrackID);
 
-    String inBandMetadataTrackDispatchType() const final { return "com.apple.chapters"_s; }
+    RefPtr<StringImpl> inBandMetadataTrackDispatchType() const final { return "com.apple.chapters"_si; }
     ASCIILiteral logClassName() const final { return "InbandChapterTrackPrivateAVFObjC"_s; }
 
     struct ChapterData {
@@ -72,7 +72,7 @@ private:
 
     Vector<ChapterData> m_processedChapters;
     const RetainPtr<NSLocale> m_locale;
-    mutable String m_language;
+    mutable RefPtr<StringImpl> m_language;
     const TrackID m_id;
     int m_index { 0 };
 };

@@ -177,7 +177,7 @@ void AudioTrack::idChanged(TrackID id)
     });
 }
 
-void AudioTrack::labelChanged(const String& label)
+void AudioTrack::labelChanged(StringImpl* label)
 {
     setLabel(AtomString { label });
     m_clients.forEach([this] (auto& client) {
@@ -185,7 +185,7 @@ void AudioTrack::labelChanged(const String& label)
     });
 }
 
-void AudioTrack::languageChanged(const String& language)
+void AudioTrack::languageChanged(StringImpl* language)
 {
     setLanguage(AtomString { language });
 }

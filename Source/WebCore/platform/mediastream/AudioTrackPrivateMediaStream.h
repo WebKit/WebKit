@@ -91,7 +91,7 @@ private:
     // AudioTrackPrivate
     Kind kind() const final { return Kind::Main; }
     std::optional<String> trackUID() const { return m_streamTrack->id(); }
-    String label() const final { return m_streamTrack->label(); }
+    RefPtr<StringImpl> label() const final { return m_streamTrack->label().impl(); }
     int trackIndex() const final { return m_index; }
     bool isBackedByMediaStreamTrack() const final { return true; }
 

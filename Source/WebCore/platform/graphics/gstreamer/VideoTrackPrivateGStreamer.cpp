@@ -207,12 +207,12 @@ std::optional<String> VideoTrackPrivateGStreamer::trackUID() const
     return std::nullopt;
 }
 
-String VideoTrackPrivateGStreamer::label() const
+RefPtr<StringImpl> VideoTrackPrivateGStreamer::label() const
 {
     return m_data->m_label;
 }
 
-String VideoTrackPrivateGStreamer::language() const
+RefPtr<StringImpl> VideoTrackPrivateGStreamer::language() const
 {
     return m_data->m_language;
 }

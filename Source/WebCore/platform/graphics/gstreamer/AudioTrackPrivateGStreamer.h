@@ -63,8 +63,8 @@ public:
     TrackID id() const final;
     std::optional<String> trackUID() const final;
 
-    String label() const final;
-    String language() const final;
+    RefPtr<StringImpl> label() const final;
+    RefPtr<StringImpl> language() const final;
 
     void updateConfigurationFromCaps(GRefPtr<GstCaps>&&) final;
     void updateConfigurationFromTags(GRefPtr<GstTagList>&&) final;

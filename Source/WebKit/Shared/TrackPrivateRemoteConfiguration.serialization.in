@@ -24,8 +24,8 @@
 
 struct WebKit::TrackPrivateRemoteConfiguration {
     WebCore::TrackID trackId;
-    String label;
-    String language;
+    RefPtr<WTF::StringImpl> label;
+    RefPtr<WTF::StringImpl> language;
     MediaTime startTimeVariance;
     int trackIndex;
 }

@@ -99,12 +99,12 @@ void InbandChapterTrackPrivateAVFObjC::processChapters(RetainPtr<NSArray<AVTimed
     }
 }
 
-String InbandChapterTrackPrivateAVFObjC::language() const
+RefPtr<StringImpl> InbandChapterTrackPrivateAVFObjC::language() const
 {
-    if (!m_language.isEmpty())
+    if (!isEmpty(m_language))
         return m_language;
 
-    m_language = [m_locale localeIdentifier];
+    m_language = StringImpl::create(protect([m_locale localeIdentifier]).get());
     return m_language;
 }
 

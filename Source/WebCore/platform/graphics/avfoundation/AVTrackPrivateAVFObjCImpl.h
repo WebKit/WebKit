@@ -79,11 +79,11 @@ public:
 
     int index() const;
     TrackID id() const;
-    String label() const;
-    String language() const;
+    RefPtr<StringImpl> label() const;
+    RefPtr<StringImpl> language() const;
 
-    static String languageForAVAssetTrack(const AVAssetTrack *);
-    static String languageForAVMediaSelectionOption(const AVMediaSelectionOption *);
+    static RefPtr<StringImpl> languageForAVAssetTrack(const AVAssetTrack *);
+    static RefPtr<StringImpl> languageForAVMediaSelectionOption(const AVMediaSelectionOption *);
 
     PlatformVideoTrackConfiguration videoTrackConfiguration() const;
     using VideoTrackConfigurationObserver = Observer<void()>;

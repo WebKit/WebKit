@@ -55,8 +55,8 @@ private:
 
     Kind kind() const final { return Kind::Main; }
     std::optional<String> trackUID() const { return m_streamTrack->id(); }
-    String label() const final { return m_streamTrack->label(); }
-    String language() const final { return emptyString(); }
+    RefPtr<StringImpl> label() const final { return m_streamTrack->label().impl(); }
+    RefPtr<StringImpl> language() const final { return StringImpl::emptySingleton(); }
     int trackIndex() const final { return m_index; }
 
     const Ref<MediaStreamTrackPrivate> m_streamTrack;

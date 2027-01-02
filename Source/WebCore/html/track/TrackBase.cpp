@@ -246,7 +246,7 @@ static std::optional<AtomString> trackUID(const std::optional<String>& id)
     return AtomString { *id };
 }
 
-MediaTrackBase::MediaTrackBase(ScriptExecutionContext* context, Type type, const std::optional<String>& id, TrackID trackId, const String& label, const String& language)
+MediaTrackBase::MediaTrackBase(ScriptExecutionContext* context, Type type, const std::optional<String>& id, TrackID trackId, StringImpl* label, StringImpl* language)
     : TrackBase(context, type, trackUID(id), trackId, AtomString { label }, AtomString { language })
 {
 }

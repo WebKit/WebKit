@@ -380,7 +380,7 @@ void TrackDataHolder::notifyTrackOfTagsChanged()
 
     auto label = getTag(tags.get(), GST_TAG_TITLE);
     if (label) {
-        m_label = *label;
+        m_label = WTF::move(*label).releaseImpl();
         owner->notifyMainThreadClient([&](auto& client) {
             client.labelChanged(m_label);
         });
@@ -390,10 +390,10 @@ void TrackDataHolder::notifyTrackOfTagsChanged()
     if (!language)
         return;
 
-    if (*language == m_language)
+    if (equal(language->impl(), m_language))
         return;
 
-    m_language = *language;
+    m_language = WTF::move(*language).releaseImpl();
     owner->notifyMainThreadClient([&](auto& client) {
         client.languageChanged(m_language);
     });

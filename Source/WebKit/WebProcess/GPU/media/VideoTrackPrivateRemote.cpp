@@ -69,9 +69,9 @@ void VideoTrackPrivateRemote::updateConfiguration(VideoTrackPrivateRemoteConfigu
         });
     }
 
-    if (configuration.label != m_label) {
-        auto changed = !m_label.isEmpty();
-        m_label = configuration.label;
+    if (!equal(configuration.label, m_label)) {
+        auto changed = !isEmpty(m_label);
+        m_label = WTF::move(configuration.label);
         if (changed && hasClients()) {
             notifyClients([label = m_label](auto& client) {
                 client.labelChanged(label);
@@ -79,9 +79,9 @@ void VideoTrackPrivateRemote::updateConfiguration(VideoTrackPrivateRemoteConfigu
         }
     }
 
-    if (configuration.language != m_language) {
-        auto changed = !m_language.isEmpty();
-        m_language = configuration.language;
+    if (!equal(configuration.language, m_language)) {
+        auto changed = !isEmpty(m_language);
+        m_language = WTF::move(configuration.language);
         if (changed && hasClients()) {
             notifyClients([language = m_language](auto& client) {
                 client.languageChanged(language);

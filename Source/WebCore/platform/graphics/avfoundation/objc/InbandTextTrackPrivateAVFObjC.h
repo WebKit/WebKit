@@ -59,8 +59,8 @@ public:
     bool isMainProgramContent() const final;
     bool isEasyToRead() const final;
     bool isMachineGenerated() const final;
-    String label() const final;
-    String language() const final;
+    RefPtr<StringImpl> label() const final;
+    RefPtr<StringImpl> language() const final;
     bool isDefault() const final;
 
     void disconnect() final;

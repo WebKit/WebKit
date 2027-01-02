@@ -65,17 +65,17 @@ std::optional<bool> AudioTrackPrivateWebM::defaultEnabled() const
     return std::nullopt;
 }
 
-String AudioTrackPrivateWebM::label() const
+RefPtr<StringImpl> AudioTrackPrivateWebM::label() const
 {
-    if (m_label.isNull())
-        m_label = m_track.name.is_present() ? String::fromUTF8(m_track.name.value()) : emptyString();
+    if (!m_label)
+        m_label = m_track.name.is_present() ? StringImpl::fromUTF8(m_track.name.value()) : RefPtr { StringImpl::emptySingleton() };
     return m_label;
 }
 
-String AudioTrackPrivateWebM::language() const
+RefPtr<StringImpl> AudioTrackPrivateWebM::language() const
 {
-    if (m_language.isNull())
-        m_language = m_track.language.is_present() ? String::fromUTF8(m_track.language.value()) : emptyString();
+    if (!m_language)
+        m_language = m_track.language.is_present() ? StringImpl::fromUTF8(m_track.language.value()) : RefPtr { StringImpl::emptySingleton() };
     return m_language;
 }
 

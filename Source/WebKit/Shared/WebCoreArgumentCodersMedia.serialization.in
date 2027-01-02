@@ -913,9 +913,9 @@ header: <WebCore/PlatformTextTrack.h>
 
 header: <WebCore/PlatformTextTrack.h>
 [CustomHeader] struct WebCore::PlatformTextTrackData {
-    String m_label;
-    String m_language;
-    String m_url;
+    RefPtr<WTF::StringImpl> m_label;
+    RefPtr<WTF::StringImpl> m_language;
+    RefPtr<WTF::StringImpl> m_url;
     WebCore::PlatformTextTrackData::TrackMode m_mode;
     WebCore::PlatformTextTrackData::TrackKind m_kind;
     WebCore::PlatformTextTrackData::TrackType m_type;

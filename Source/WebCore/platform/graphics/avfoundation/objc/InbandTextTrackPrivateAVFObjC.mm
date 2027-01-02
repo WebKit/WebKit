@@ -144,7 +144,7 @@ bool InbandTextTrackPrivateAVFObjC::isMachineGenerated() const
         && hasMediaCharacteristic(AVMediaCharacteristicMachineGenerated);
 }
 
-String InbandTextTrackPrivateAVFObjC::label() const
+RefPtr<StringImpl> InbandTextTrackPrivateAVFObjC::label() const
 {
     NSArray<AVMetadataItem*>* commonMetadata = nil;
     if (m_mediaSelectionOption)
@@ -152,7 +152,7 @@ String InbandTextTrackPrivateAVFObjC::label() const
     else if (m_assetTrack)
         commonMetadata = [m_assetTrack commonMetadata];
     if (!commonMetadata)
-        return emptyString();
+        return StringImpl::emptySingleton();
 
     RetainPtr<NSString> title;
     RetainPtr<NSArray> titles = [PAL::getAVMetadataItemClassSingleton() metadataItemsFromArray:commonMetadata withKey:AVMetadataCommonKeyTitle keySpace:AVMetadataKeySpaceCommon];
@@ -166,10 +166,10 @@ String InbandTextTrackPrivateAVFObjC::label() const
             title = [[titles objectAtIndex:0] stringValue];
     }
 
-    return title.get();
+    return StringImpl::create(title);
 }
 
-String InbandTextTrackPrivateAVFObjC::language() const
+RefPtr<StringImpl> InbandTextTrackPrivateAVFObjC::language() const
 {
     if (m_mediaSelectionOption)
         return AVTrackPrivateAVFObjCImpl::languageForAVMediaSelectionOption(m_mediaSelectionOption.get());
@@ -177,7 +177,7 @@ String InbandTextTrackPrivateAVFObjC::language() const
     if (m_assetTrack)
         return AVTrackPrivateAVFObjCImpl::languageForAVAssetTrack(m_assetTrack.get());
 
-    return emptyString();
+    return StringImpl::emptySingleton();
 }
 
 bool InbandTextTrackPrivateAVFObjC::isDefault() const
