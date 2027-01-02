@@ -48,7 +48,7 @@ class InlineInvalidation {
 public:
     NODELETE InlineInvalidation(InlineDamage&, const InlineItemList&, const InlineDisplay::Content&);
 
-    bool rootStyleWillChange(const ElementBox& formattingContextRoot, const Style::ComputedStyle& newStyle);
+    bool rootStyleWillChange(const ElementBox& formattingContextRoot, const Style::ComputedStyle& newStyle, Style::Difference);
     bool styleWillChange(const Box&, const Style::ComputedStyle& newStyle, Style::Difference);
 
     bool textInserted(const InlineTextBox& newOrDamagedInlineTextBox, std::optional<size_t> offset = { });
