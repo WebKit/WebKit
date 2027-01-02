@@ -141,7 +141,7 @@ public:
 
     // These functions are used when clamping the ImageBuffer which is created for filter, masker or clipper.
     WEBCORE_EXPORT static bool sizeNeedsClamping(const FloatSize&);
-    static bool sizeNeedsClamping(const FloatSize&, FloatSize& scale);
+    WEBCORE_EXPORT static bool sizeNeedsClamping(const FloatSize&, FloatSize& scale);
     NODELETE static FloatSize clampedSize(const FloatSize&);
     NODELETE static FloatSize clampedSize(const FloatSize&, FloatSize& scale);
     NODELETE static FloatRect clampedRect(const FloatRect&);

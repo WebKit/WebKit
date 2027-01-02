@@ -27,6 +27,7 @@
 
 #include "InspectorTargetProxy.h"
 #include "ProvisionalPageProxy.h"
+#include "RemoteSnapshotIdentifier.h"
 #include "UIProcess/WebFrameProxy.h"
 #include <JavaScriptCore/InspectorAgentRegistry.h>
 #include <JavaScriptCore/InspectorTargetAgent.h>
@@ -39,11 +40,16 @@
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
+#include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/text/WTFString.h>
 
 #if PLATFORM(MAC)
 #include <WebCore/InspectorOverlay.h>
+#endif
+
+#if PLATFORM(COCOA)
+typedef struct CGImage* CGImageRef;
 #endif
 
 namespace Inspector {
@@ -136,6 +142,9 @@ public:
     void takeTimelineScreenshot(const WebCore::IntRect&, double timestamp, CompletionHandler<void()>&&);
 #if PLATFORM(COCOA)
     void takeConsoleScreenshot(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, String&& identifier, std::optional<WebCore::IntRect>&&);
+#if ENABLE(GPU_PROCESS)
+    void takeConsoleScreenshotOfNode(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, String&& identifier, WebCore::FrameIdentifier rootFrameID, RemoteSnapshotIdentifier);
+#endif
     void discardConsoleScreenshot(WebCore::ProcessIdentifier, const String& identifier);
 #endif
 
@@ -184,6 +193,8 @@ private:
         String identifier;
         std::optional<String> imageData; // Without a value while being taken. A null string if it could not be taken.
     };
+    void addConsoleScreenshot(WebCore::FrameIdentifier, WebCore::ProcessIdentifier, const String& identifier);
+    void encodeConsoleScreenshot(WebCore::ProcessIdentifier, const String& identifier, RetainPtr<CGImageRef>&&);
     void didTakeConsoleScreenshot(WebCore::ProcessIdentifier, const String& identifier, const String& imageData);
     void sendConsoleScreenshot(const ConsoleScreenshot&);
     void discardConsoleScreenshotsForTarget(const String& targetId);
