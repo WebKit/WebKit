@@ -1221,7 +1221,7 @@ void StyleChangeInvalidation::markLegacySVGGeometryForLayout(const Style::Comput
     auto transformChanged = [&] {
         if (is<LegacyRenderSVGModelObject>(m_renderer))
             return newStyle->affectsTransform() || oldStyle.affectsTransform();
-        if (!is<RenderSVGText>(m_renderer))
+        if (!is<RenderSVGBlock>(m_renderer))
             return false;
         return oldStyle.affectsTransform() != newStyle->affectsTransform()
             || oldStyle.transform() != newStyle->transform()

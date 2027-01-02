@@ -24,9 +24,14 @@
 #include "config.h"
 #include "SVGGraphicsElement.h"
 
+#include "CSSFunctionValue.h"
+#include "CSSPrimitiveValue.h"
+#include "CSSTransformListValue.h"
 #include "ContainerNodeInlines.h"
+#include "ElementData.h"
 #include "LegacyRenderSVGPath.h"
 #include "LegacyRenderSVGResource.h"
+#include "MutableStyleProperties.h"
 #include "RenderAncestorIterator.h"
 #include "RenderElement.h"
 #include "RenderElementStyleInlines.h"
@@ -50,6 +55,7 @@
 #include "SVGStringList.h"
 #include "SVGTransformComputation.h"
 #include "Settings.h"
+#include "StylePropertiesInlines.h"
 #include "StyleTransformResolver.h"
 #include "StyleUpdate.h"
 #include "TransformOperationData.h"
@@ -208,8 +214,8 @@ AffineTransform SVGGraphicsElement::animatedLocalTransform() const
         matrix = transform.toAffineTransform();
     }
 
-    // If we didn't have the CSS "transform" property set, we must account for the "transform" attribute.
-    if (!hasSpecifiedTransform && style && !transform().isEmpty()) {
+    // Elements that don't map the "transform" attribute to the CSS "transform" property, like a nested <svg>, apply it here.
+    if (!hasSpecifiedTransform && !mapsTransformAttributeToStyle() && style && !transform().isEmpty()) {
         auto t = Style::TransformResolver::computeTransformOrigin(*style, renderer->transformReferenceBoxRect()).xy();
         matrix.translate(t);
         matrix *= *transform().concatenate();
@@ -245,6 +251,11 @@ void SVGGraphicsElement::svgAttributeChanged(const QualifiedName& attrName)
 
         invalidateConcatenatedTransformCache();
 
+        if (mapsTransformAttributeToStyle()) {
+            invalidatePresentationalHintStyle();
+            return;
+        }
+
         if (document().settings().layerBasedSVGEngineEnabled()) {
             updateSVGRendererForElementChange(Style::SVGRendererUpdateType::TransformAttributeOnly);
             return;
@@ -259,6 +270,73 @@ void SVGGraphicsElement::svgAttributeChanged(const QualifiedName& attrName)
 
     SVGElement::svgAttributeChanged(attrName);
     SVGTests::svgAttributeChanged(attrName);
+}
+
+Node::NeedsPostConnectionSteps SVGGraphicsElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
+{
+    if (insertionType.connectedToDocument) {
+        RefPtr hintStyle = elementData() ? elementData()->presentationalHintStyle() : nullptr;
+        if (!transform().isEmpty() || (hintStyle && hintStyle->hasProperty(CSSPropertyID::Transform)))
+            invalidatePresentationalHintStyle();
+    }
+    return SVGElement::insertionSteps(insertionType, parentOfInsertedTree);
+}
+
+void SVGGraphicsElement::collectExtraStyleForPresentationalHints(MutableStyleProperties& style)
+{
+    if (!mapsTransformAttributeToStyle() || transform().isEmpty())
+        return;
+
+    auto px = [](double value) {
+        return CSSPrimitiveValue::create(value, CSSUnitType::Px);
+    };
+    auto deg = [](double value) {
+        return CSSPrimitiveValue::create(value, CSSUnitType::Deg);
+    };
+
+    CSSValueListBuilder functions;
+    for (const auto& item : transform().items()) {
+        const auto& value = item->value();
+        auto matrix = value.matrix().value();
+        switch (value.type()) {
+        case SVGTransformValue::SVG_TRANSFORM_UNKNOWN:
+            break;
+        case SVGTransformValue::SVG_TRANSFORM_MATRIX: {
+            CSSValueListBuilder arguments;
+            for (double number : { matrix.a(), matrix.b(), matrix.c(), matrix.d(), matrix.e(), matrix.f() })
+                arguments.append(CSSPrimitiveValue::create(number));
+            functions.append(CSSFunctionValue::create(CSSValueID::Matrix, WTF::move(arguments)));
+            break;
+        }
+        case SVGTransformValue::SVG_TRANSFORM_TRANSLATE:
+            functions.append(CSSFunctionValue::create(CSSValueID::Translate, px(matrix.e()), px(matrix.f())));
+            break;
+        case SVGTransformValue::SVG_TRANSFORM_SCALE:
+            functions.append(CSSFunctionValue::create(CSSValueID::Scale, CSSPrimitiveValue::create(matrix.a()), CSSPrimitiveValue::create(matrix.d())));
+            break;
+        case SVGTransformValue::SVG_TRANSFORM_ROTATE: {
+            // CSS rotate() has no center argument, so rotate(a, cx, cy) becomes translate(cx, cy) rotate(a) translate(-cx, -cy).
+            auto center = value.rotationCenter();
+            bool hasCenter = !center.isZero();
+            if (hasCenter)
+                functions.append(CSSFunctionValue::create(CSSValueID::Translate, px(center.x()), px(center.y())));
+            functions.append(CSSFunctionValue::create(CSSValueID::Rotate, deg(value.angle())));
+            if (hasCenter)
+                functions.append(CSSFunctionValue::create(CSSValueID::Translate, px(-center.x()), px(-center.y())));
+            break;
+        }
+        case SVGTransformValue::SVG_TRANSFORM_SKEWX:
+            functions.append(CSSFunctionValue::create(CSSValueID::SkewX, deg(value.angle())));
+            break;
+        case SVGTransformValue::SVG_TRANSFORM_SKEWY:
+            functions.append(CSSFunctionValue::create(CSSValueID::SkewY, deg(value.angle())));
+            break;
+        }
+    }
+
+    if (functions.isEmpty())
+        return;
+    addPropertyToPresentationalHintStyle(style, CSSPropertyID::Transform, CSSTransformListValue::create(WTF::move(functions)));
 }
 
 Ref<SVGRect> SVGGraphicsElement::getBBoxForBindings()

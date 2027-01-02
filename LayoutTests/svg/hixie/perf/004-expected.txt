@@ -40,7 +40,7 @@ layer at (0,0) size 400x400
     RenderSVGImage {image} at (111,122) size 114x124 [transform={m=((0.80,-0.60)(0.60,0.80)) t=(-20.02,40.16)}]
     RenderSVGImage {image} at (21,0) size 379x194 [transform={m=((-0.60,-0.80)(0.80,-0.60)) t=(40.16,120.02)}]
     RenderSVGImage {image} at (0,78) size 95x131 [transform={m=((-0.36,0.93)(-0.93,-0.36)) t=(114.60,21.24)}]
-    RenderSVGImage {image} at (266,230) size 134x132 [transform={m=((-0.00,-1.00)(1.00,-0.00)) t=(0.00,100.00)}]
+    RenderSVGImage {image} at (266,230) size 134x132 [transform={m=((0.00,-1.00)(1.00,0.00)) t=(0.00,100.00)}]
     RenderSVGImage {image} at (279,89) size 118x172 [transform={m=((-0.97,0.26)(-0.26,-0.97)) t=(111.24,85.36)}]
     RenderSVGImage {image} at (95,0) size 146x183 [transform={m=((-1.00,0.05)(-0.05,-1.00)) t=(102.55,97.31)}]
     RenderSVGImage {image} at (126,0) size 175x116 [transform={m=((0.53,0.85)(-0.85,0.53)) t=(65.91,-18.90)}]

@@ -73,7 +73,7 @@ layer at (0,0) size 800x600
         RenderSVGRect {rect} at (471,338) size 58x57 [stroke={[type=SOLID] [color=#808080] [stroke width=4.00]}] [fill={[type=SOLID] [color=#E6E6E6]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
         RenderSVGRect {rect} at (471,338) size 58x57 [stroke={[type=SOLID] [color=#FFB400] [stroke width=4.00]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
         RenderSVGRect {rect} at (482,349) size 53x52 [transform={m=((0.00,1.00)(-1.00,0.00)) t=(5.00,5.00)}] [stroke={[type=SOLID] [color=#FFB400]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
-        RenderSVGRect {rect} at (574,507) size 52x53 [transform={m=((-1.00,0.00)(-0.00,-1.00)) t=(60.00,100.00)}] [stroke={[type=SOLID] [color=#FFB400]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
+        RenderSVGRect {rect} at (574,507) size 52x53 [transform={m=((-1.00,0.00)(0.00,-1.00)) t=(60.00,100.00)}] [stroke={[type=SOLID] [color=#FFB400]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
         RenderSVGText {text} at (-45,60) size 90x19 contains 1 chunk(s)
           RenderSVGInlineText {#text} at (0,0) size 90x18
             chunk 1 (middle anchor) text run 1 at (-45.00,75.00) startOffset 0 endOffset 14 width 90.00: "paced rotation"
@@ -81,7 +81,7 @@ layer at (0,0) size 800x600
         RenderSVGRect {rect} at (671,338) size 58x57 [stroke={[type=SOLID] [color=#808080] [stroke width=4.00]}] [fill={[type=SOLID] [color=#E6E6E6]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
         RenderSVGRect {rect} at (671,338) size 58x57 [stroke={[type=SOLID] [color=#FFB400] [stroke width=4.00]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
         RenderSVGRect {rect} at (632,338) size 74x74 [transform={m=((0.71,0.71)(-0.71,0.71)) t=(-18.54,4.75)}] [stroke={[type=SOLID] [color=#FFB400]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
-        RenderSVGRect {rect} at (774,507) size 26x53 [transform={m=((-1.00,0.00)(-0.00,-1.00)) t=(60.00,100.00)}] [stroke={[type=SOLID] [color=#FFB400]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
+        RenderSVGRect {rect} at (774,507) size 26x53 [transform={m=((-1.00,0.00)(0.00,-1.00)) t=(60.00,100.00)}] [stroke={[type=SOLID] [color=#FFB400]}] [x=-15.00] [y=-15.00] [width=30.00] [height=30.00]
         RenderSVGText {text} at (-45,60) size 90x19 contains 1 chunk(s)
           RenderSVGInlineText {#text} at (0,0) size 89x18
             chunk 1 (middle anchor) text run 1 at (-44.40,75.00) startOffset 0 endOffset 15 width 88.80: "linear rotation"

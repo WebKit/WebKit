@@ -386,7 +386,8 @@ void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, 
 {
     // SMIL <animateMotion> sets the supplemental transform.
     // FIXME: Switch from "const AffineTransform*" to "std::optional<AffineTransform>" for supplementalTransform().
-    applySVGTransform(transform, graphicsElement.concatenatedTransform(), graphicsElement.supplementalTransform(), style, boundingBox, preApplyTransform, postApplyTransform, options);
+    auto& svgTransform = graphicsElement.mapsTransformAttributeToStyle() ? identity : graphicsElement.concatenatedTransform();
+    applySVGTransform(transform, svgTransform, graphicsElement.supplementalTransform(), style, boundingBox, preApplyTransform, postApplyTransform, options);
 }
 
 void RenderLayerModelObject::applySVGTransform(TransformationMatrix& transform, const AffineTransform& svgTransform, const AffineTransform* motionTransform, const Style::ComputedStyle& style, const FloatRect& boundingBox, const std::optional<AffineTransform>& preApplyTransform, const std::optional<AffineTransform>& postApplyTransform, OptionSet<Style::TransformResolverOption> options) const

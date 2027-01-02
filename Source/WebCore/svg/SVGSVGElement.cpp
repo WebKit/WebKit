@@ -24,9 +24,6 @@
 #include "config.h"
 #include "SVGSVGElement.h"
 
-#include "CSSFunctionValue.h"
-#include "CSSPrimitiveValue.h"
-#include "CSSTransformListValue.h"
 #include "ContainerNodeInlines.h"
 #include "DOMMatrix2DInit.h"
 #include "DOMWrapperWorld.h"
@@ -38,7 +35,6 @@
 #include "LegacyRenderSVGRoot.h"
 #include "LegacyRenderSVGViewportContainer.h"
 #include "LocalFrame.h"
-#include "MutableStyleProperties.h"
 #include "NaturalDimensions.h"
 #include "NodeName.h"
 #include "RenderBoxInlines.h"
@@ -316,63 +312,9 @@ void SVGSVGElement::svgAttributeChanged(const QualifiedName& attrName)
     SVGGraphicsElement::svgAttributeChanged(attrName);
 }
 
-void SVGSVGElement::collectExtraStyleForPresentationalHints(MutableStyleProperties& style)
+bool SVGSVGElement::mapsTransformAttributeToStyle() const
 {
-    SVGGraphicsElement::collectExtraStyleForPresentationalHints(style);
-
-    if (!isOutermostSVGSVGElement() || transform().isEmpty())
-        return;
-
-    auto px = [](double value) {
-        return CSSPrimitiveValue::create(value, CSSUnitType::Px);
-    };
-    auto deg = [](double value) {
-        return CSSPrimitiveValue::create(value, CSSUnitType::Deg);
-    };
-
-    CSSValueListBuilder functions;
-    for (const auto& item : transform().items()) {
-        const auto& value = item->value();
-        auto matrix = value.matrix().value();
-        switch (value.type()) {
-        case SVGTransformValue::SVG_TRANSFORM_UNKNOWN:
-            break;
-        case SVGTransformValue::SVG_TRANSFORM_MATRIX: {
-            CSSValueListBuilder arguments;
-            for (double number : { matrix.a(), matrix.b(), matrix.c(), matrix.d(), matrix.e(), matrix.f() })
-                arguments.append(CSSPrimitiveValue::create(number));
-            functions.append(CSSFunctionValue::create(CSSValueID::Matrix, WTF::move(arguments)));
-            break;
-        }
-        case SVGTransformValue::SVG_TRANSFORM_TRANSLATE:
-            functions.append(CSSFunctionValue::create(CSSValueID::Translate, px(matrix.e()), px(matrix.f())));
-            break;
-        case SVGTransformValue::SVG_TRANSFORM_SCALE:
-            functions.append(CSSFunctionValue::create(CSSValueID::Scale, CSSPrimitiveValue::create(matrix.a()), CSSPrimitiveValue::create(matrix.d())));
-            break;
-        case SVGTransformValue::SVG_TRANSFORM_ROTATE: {
-            // CSS rotate() has no center argument, so rotate(a, cx, cy) becomes translate(cx, cy) rotate(a) translate(-cx, -cy).
-            auto center = value.rotationCenter();
-            bool hasCenter = !center.isZero();
-            if (hasCenter)
-                functions.append(CSSFunctionValue::create(CSSValueID::Translate, px(center.x()), px(center.y())));
-            functions.append(CSSFunctionValue::create(CSSValueID::Rotate, deg(value.angle())));
-            if (hasCenter)
-                functions.append(CSSFunctionValue::create(CSSValueID::Translate, px(-center.x()), px(-center.y())));
-            break;
-        }
-        case SVGTransformValue::SVG_TRANSFORM_SKEWX:
-            functions.append(CSSFunctionValue::create(CSSValueID::SkewX, deg(value.angle())));
-            break;
-        case SVGTransformValue::SVG_TRANSFORM_SKEWY:
-            functions.append(CSSFunctionValue::create(CSSValueID::SkewY, deg(value.angle())));
-            break;
-        }
-    }
-
-    if (functions.isEmpty())
-        return;
-    addPropertyToPresentationalHintStyle(style, CSSPropertyID::Transform, CSSTransformListValue::create(WTF::move(functions)));
+    return isOutermostSVGSVGElement();
 }
 
 Ref<NodeList> SVGSVGElement::collectIntersectionOrEnclosureList(SVGRect& rect, SVGElement* referenceElement, bool (*checkFunction)(SVGElement&, SVGRect&))
