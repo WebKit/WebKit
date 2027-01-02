@@ -104,7 +104,7 @@ AVAssetTrack* MediaSelectionOptionAVFObjC::assetTrack() const
     return nil;
 }
 
-AVPlayerItem *MediaSelectionOptionAVFObjC::playerItem() const
+RetainPtr<AVPlayerItem> MediaSelectionOptionAVFObjC::playerItem() const
 {
     assertIsMainThread();
 

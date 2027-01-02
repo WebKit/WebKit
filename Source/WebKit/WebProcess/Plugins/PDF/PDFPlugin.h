@@ -134,7 +134,7 @@ private:
 
     // PDFPluginBase
     WebCore::PluginLayerHostingStrategy layerHostingStrategy() const override { return WebCore::PluginLayerHostingStrategy::PlatformLayer; }
-    PlatformLayer* platformLayer() const override;
+    PlatformLayer* platformLayer() const LIFETIME_BOUND override;
 
     void setView(PluginView&) override;
     void teardown() override;

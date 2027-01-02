@@ -56,7 +56,7 @@ public:
     unsigned length() const;
     CSSRule* item(unsigned index) const;
 
-    NODELETE StylePropertyMap& styleMap();
+    NODELETE StylePropertyMap& styleMap() LIFETIME_BOUND;
 
 private:
     CSSStyleRule(StyleRule&, CSSStyleSheet*);

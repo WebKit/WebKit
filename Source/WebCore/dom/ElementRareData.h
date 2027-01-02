@@ -64,8 +64,8 @@ public:
     void setBeforePseudoElement(RefPtr<PseudoElement>&&);
     void setAfterPseudoElement(RefPtr<PseudoElement>&&);
 
-    PseudoElement* beforePseudoElement() const { return m_beforePseudoElement.get(); }
-    PseudoElement* afterPseudoElement() const { return m_afterPseudoElement.get(); }
+    PseudoElement* beforePseudoElement() const LIFETIME_BOUND { return m_beforePseudoElement.get(); }
+    PseudoElement* afterPseudoElement() const LIFETIME_BOUND { return m_afterPseudoElement.get(); }
 
     void resetComputedStyle();
 

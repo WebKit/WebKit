@@ -75,7 +75,7 @@ public:
     ResourceResponse previewResponse() const;
     WEBCORE_EXPORT String previewFileName() const;
     WEBCORE_EXPORT String previewUTI() const;
-    const ResourceError& previewError() const;
+    const ResourceError& previewError() const LIFETIME_BOUND;
     const FragmentedSharedBuffer& previewData() const;
 
     void failedUpdating();

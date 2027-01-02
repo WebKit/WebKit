@@ -115,7 +115,7 @@ public:
     const WTF::UUID& identifier() const LIFETIME_BOUND { return m_identifier; }
     String deviceName() const;
     String routeName() const;
-    WebMediaDevicePlatformRoute *platformRoute() const;
+    WebMediaDevicePlatformRoute *platformRoute() const LIFETIME_BOUND;
 
     void loadURL(const URL&, CompletionHandler<void(const MediaDeviceRouteLoadURLResult&)>&&);
     void disconnectFromSession();

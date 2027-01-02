@@ -81,7 +81,7 @@ public:
 
     NODELETE void setOverrideLocation(QuerySet& otherQuerySet, uint32_t beginningOfPassIndex, uint32_t endOfPassIndex);
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
     NODELETE uint32_t count() const final { return m_count; }
     // std::nullopt only for invalid query sets.
     std::optional<WebGPU::QueryType> type() const final { return m_type; }

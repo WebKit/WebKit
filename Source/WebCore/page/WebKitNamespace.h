@@ -59,7 +59,7 @@ public:
     virtual ~WebKitNamespace();
 
     UserMessageHandlersNamespace* messageHandlers();
-    NODELETE WebKitBufferNamespace& buffers();
+    NODELETE WebKitBufferNamespace& buffers() LIFETIME_BOUND;
     JSC::JSValue evaluateScript(JSC::JSGlobalObject&, const String& source, const String& url);
     Ref<WebKitJSHandle> createJSHandle(JSC::Strong<JSC::JSObject>);
 

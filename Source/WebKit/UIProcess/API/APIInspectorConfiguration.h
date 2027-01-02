@@ -48,7 +48,7 @@ public:
     void addURLSchemeHandler(Ref<WebKit::WebURLSchemeHandler>&&, const WTF::String& urlScheme);
     const Vector<URLSchemeHandlerPair>& urlSchemeHandlers() LIFETIME_BOUND { return m_customURLSchemes; }
     
-    NODELETE WebKit::WebProcessPool* processPool();
+    NODELETE WebKit::WebProcessPool* processPool() LIFETIME_BOUND;
     void setProcessPool(RefPtr<WebKit::WebProcessPool>&&);
 
 private:

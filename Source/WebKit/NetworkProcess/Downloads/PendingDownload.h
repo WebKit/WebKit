@@ -104,7 +104,7 @@ private:
     NODELETE bool isDownloadTriggeredWithDownloadAttribute() const;
 
     // MessageSender.
-    IPC::Connection* messageSenderConnection() const override;
+    IPC::Connection* messageSenderConnection() const LIFETIME_BOUND override;
     uint64_t messageSenderDestinationID() const override;
 
 #if HAVE(WEBCONTENTRESTRICTIONS)

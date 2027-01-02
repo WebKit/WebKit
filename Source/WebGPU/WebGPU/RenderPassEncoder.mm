@@ -317,7 +317,7 @@ RenderPassEncoder::RenderPassEncoder(id<MTLRenderCommandEncoder> renderCommandEn
     auto resolvedDepthStencil = resolvedDepthStencilAttachment(descriptor);
     auto* depthStencilAttachment = resolvedDepthStencil ? &*resolvedDepthStencil : nullptr;
     if (const auto* attachment = depthStencilAttachment)
-        m_depthStencilView = attachment->view;
+        m_depthStencilView.emplace(attachment->view);
 
     m_parentEncoder->lock(true);
 

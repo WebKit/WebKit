@@ -54,7 +54,7 @@ public:
 
     TextTrackRepresentationClient& client() const { return m_client; }
 
-    PlatformLayer* platformLayer() final { return m_layer.get(); }
+    PlatformLayer* platformLayer() LIFETIME_BOUND final { return m_layer.get(); }
 
     WEBCORE_EXPORT void setBounds(const IntRect&) override;
     WEBCORE_EXPORT IntRect bounds() const override;

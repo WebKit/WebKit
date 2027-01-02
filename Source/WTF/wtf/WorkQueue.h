@@ -104,7 +104,7 @@ public:
     void deref() const override { GuaranteedSerialFunctionDispatcher::deref(); }
 
 #if !USE(COCOA_EVENT_LOOP)
-    RunLoop& runLoop() const { return *m_runLoop; }
+    RunLoop& runLoop() const LIFETIME_BOUND { return *m_runLoop; }
 #endif
 
 protected:

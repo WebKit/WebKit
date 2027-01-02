@@ -67,9 +67,9 @@ public:
 
     ServiceWorkerRegistrationIdentifier identifier() const { return m_registrationData.identifier; }
 
-    NODELETE ServiceWorker* installing();
-    NODELETE ServiceWorker* waiting();
-    NODELETE ServiceWorker* active();
+    NODELETE ServiceWorker* installing() LIFETIME_BOUND;
+    NODELETE ServiceWorker* waiting() LIFETIME_BOUND;
+    NODELETE ServiceWorker* active() LIFETIME_BOUND;
 
     bool isActive() const final { return !!m_activeWorker; }
 

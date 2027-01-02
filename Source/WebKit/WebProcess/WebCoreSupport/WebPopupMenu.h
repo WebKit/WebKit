@@ -51,7 +51,7 @@ public:
     void setTextForIndex(int newIndex);
 #endif
 #if PLATFORM(GTK) || PLATFORM(WPE)
-    WebCore::PopupMenuClient* client() const { return m_popupClient.get(); }
+    WebCore::PopupMenuClient* client() const LIFETIME_BOUND { return m_popupClient.get(); }
 #endif
 
     void show(const WebCore::IntRect&, WebCore::LocalFrameView&, int selectedIndex) override;

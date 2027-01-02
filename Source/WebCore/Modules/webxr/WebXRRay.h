@@ -49,8 +49,8 @@ public:
     static ExceptionOr<Ref<WebXRRay>> create(const DOMPointInit&, const XRRayDirectionInit&);
     static Ref<WebXRRay> create(WebXRRigidTransform&);
     ~WebXRRay();
-    const DOMPointReadOnly& origin();
-    const DOMPointReadOnly& direction();
+    const DOMPointReadOnly& origin() LIFETIME_BOUND;
+    const DOMPointReadOnly& direction() LIFETIME_BOUND;
     NODELETE const Float32Array& matrix();
     WebCoreOpaqueRoot opaqueRoot() const { return WebCoreOpaqueRoot { static_cast<JSC::ArrayBufferView*>(m_matrix.get()) }; }
 

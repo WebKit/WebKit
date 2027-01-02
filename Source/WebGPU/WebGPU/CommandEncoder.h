@@ -118,7 +118,7 @@ public:
     void resolveQuerySet(const WebGPU::QuerySet&, uint32_t firstQuery, uint32_t queryCount, WebGPU::Buffer& destination, uint64_t destinationOffset) final;
     void setLabel(RefPtr<StringImpl>&&) final;
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
 
     bool isValid() const final { return m_commandBuffer; }
     void lock(bool);

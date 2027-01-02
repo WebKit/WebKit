@@ -42,7 +42,7 @@ protected:
     bool commitStateBeforeChildren(const ScrollingStateNode&) override;
     void applyLayerPositions() override;
 
-    CALayer* layer() const override { return m_layer.get(); }
+    CALayer* layer() const LIFETIME_BOUND override { return m_layer.get(); }
 
     RetainPtr<CALayer> m_layer;
 };

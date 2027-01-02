@@ -528,9 +528,9 @@ private:
     void invalidateScrollbarRect(WebCore::Scrollbar&, const WebCore::IntRect&) override;
     void invalidateScrollCornerRect(const WebCore::IntRect&) override;
 
-    WebCore::GraphicsLayer* layerForHorizontalScrollbar() const override;
-    WebCore::GraphicsLayer* layerForVerticalScrollbar() const override;
-    WebCore::GraphicsLayer* layerForScrollCorner() const override;
+    WebCore::GraphicsLayer* layerForHorizontalScrollbar() const LIFETIME_BOUND override;
+    WebCore::GraphicsLayer* layerForVerticalScrollbar() const LIFETIME_BOUND override;
+    WebCore::GraphicsLayer* layerForScrollCorner() const LIFETIME_BOUND override;
 
     void updateScrollingExtents();
 

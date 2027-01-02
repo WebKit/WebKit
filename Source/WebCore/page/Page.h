@@ -1088,14 +1088,14 @@ public:
 
     StorageNamespaceProvider& storageNamespaceProvider() LIFETIME_BOUND { return m_storageNamespaceProvider.get(); }
 
-    NODELETE PluginInfoProvider& pluginInfoProvider();
+    NODELETE PluginInfoProvider& pluginInfoProvider() LIFETIME_BOUND;
 
     UserContentProvider& userContentProviderForFrame() LIFETIME_BOUND { return m_userContentProvider; }
     WEBCORE_EXPORT void setUserContentProviderForWebKitLegacy(Ref<UserContentProvider>&&);
 
     NODELETE ScreenOrientationManager* screenOrientationManager() const;
 
-    NODELETE VisitedLinkStore& visitedLinkStore();
+    NODELETE VisitedLinkStore& visitedLinkStore() LIFETIME_BOUND;
     WEBCORE_EXPORT void setVisitedLinkStore(Ref<VisitedLinkStore>&&);
 
     std::optional<uint64_t> noiseInjectionHashSaltForDomain(const RegistrableDomain&);
@@ -1181,7 +1181,7 @@ public:
     void setAllowsPlaybackControlsForAutoplayingAudio(bool allowsPlaybackControlsForAutoplayingAudio) { m_allowsPlaybackControlsForAutoplayingAudio = allowsPlaybackControlsForAutoplayingAudio; }
 
     IDBClient::IDBConnectionToServer& idbConnection();
-    NODELETE WEBCORE_EXPORT IDBClient::IDBConnectionToServer* optionalIDBConnection();
+    NODELETE WEBCORE_EXPORT IDBClient::IDBConnectionToServer* optionalIDBConnection() LIFETIME_BOUND;
 
     void setShowAllPlugins(bool showAll) { m_showAllPlugins = showAll; }
     bool showAllPlugins() const;
@@ -1317,7 +1317,7 @@ public:
 
     WEBCORE_EXPORT StorageConnection& storageConnection();
 
-    NODELETE ModelPlayerProvider& modelPlayerProvider();
+    NODELETE ModelPlayerProvider& modelPlayerProvider() LIFETIME_BOUND;
 
     void updateScreenSupportedContentsFormats();
 
@@ -1484,7 +1484,7 @@ public:
     WEBCORE_EXPORT RefPtr<HTMLMediaElement> bestMediaElementForRemoteControls(PlatformMediaSessionPlaybackControlsPurpose, Document*);
 
     WEBCORE_EXPORT RefPtr<MediaSessionManagerInterface> mediaSessionManager();
-    NODELETE WEBCORE_EXPORT MediaSessionManagerInterface* mediaSessionManagerIfExists() const;
+    NODELETE WEBCORE_EXPORT MediaSessionManagerInterface* mediaSessionManagerIfExists() const LIFETIME_BOUND;
     WEBCORE_EXPORT static RefPtr<MediaSessionManagerInterface> mediaSessionManagerForPageIdentifier(PageIdentifier);
 
 #if ENABLE(MODEL_ELEMENT)

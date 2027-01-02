@@ -34,8 +34,8 @@ class ElaboratedTypeExpression : public Expression {
 
 public:
     NodeKind kind() const override;
-    Identifier& base() { return m_base; }
-    const Identifier& base() const { return m_base; }
+    Identifier& base() LIFETIME_BOUND { return m_base; }
+    const Identifier& base() const LIFETIME_BOUND { return m_base; }
     Expression::List& arguments() LIFETIME_BOUND { return m_arguments; }
 
 private:

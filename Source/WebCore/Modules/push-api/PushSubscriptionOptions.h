@@ -43,7 +43,7 @@ public:
     ~PushSubscriptionOptions();
 
     NODELETE bool userVisibleOnly() const;
-    NODELETE const Vector<uint8_t>& serverVAPIDPublicKey() const;
+    NODELETE const Vector<uint8_t>& serverVAPIDPublicKey() const LIFETIME_BOUND;
     ExceptionOr<RefPtr<JSC::ArrayBuffer>> applicationServerKey() const;
 
 private:

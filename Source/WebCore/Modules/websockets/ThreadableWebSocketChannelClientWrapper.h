@@ -49,7 +49,7 @@ class ThreadableWebSocketChannelClientWrapper : public ThreadSafeRefCountedAndCa
 public:
     NODELETE static Ref<ThreadableWebSocketChannelClientWrapper> create(ScriptExecutionContext&, WebSocketChannelClient&);
 
-    NODELETE WorkerThreadableWebSocketChannel::Peer* peer() const;
+    NODELETE WorkerThreadableWebSocketChannel::Peer* peer() const LIFETIME_BOUND;
     void didCreateWebSocketChannel(Ref<WorkerThreadableWebSocketChannel::Peer>&&);
     void clearPeer();
 

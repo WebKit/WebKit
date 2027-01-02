@@ -88,7 +88,7 @@ public:
     bool isAuthorStyleDefined() const { return m_isAuthorStyleDefined; }
     RuleSet* userAgentMediaQueryStyle() const;
     NODELETE RuleSet* dynamicViewTransitionsStyle() const;
-    RuleSet& authorStyle() const { return *m_authorStyle; }
+    RuleSet& authorStyle() const LIFETIME_BOUND { return *m_authorStyle; }
     RuleSet* userStyle() const;
     RuleSet* quirkStyle() const;
     RuleSet* styleForDeclarationOrigin(DeclarationOrigin);

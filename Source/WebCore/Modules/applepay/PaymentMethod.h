@@ -44,7 +44,7 @@ public:
 
     virtual ApplePayPaymentMethod toApplePayPaymentMethod() const;
 
-    NODELETE PKPaymentMethod *pkPaymentMethod() const;
+    NODELETE PKPaymentMethod *pkPaymentMethod() const LIFETIME_BOUND;
 
 private:
     friend struct IPC::ArgumentCoder<PaymentMethod>;

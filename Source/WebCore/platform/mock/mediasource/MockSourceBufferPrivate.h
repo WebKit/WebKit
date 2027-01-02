@@ -66,12 +66,12 @@ private:
     void didReceiveSample(const MockSampleBox&);
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final { return m_logger.get(); }
+    const Logger& logger() const LIFETIME_BOUND final { return m_logger.get(); }
     ASCIILiteral logClassName() const override { return "MockSourceBufferPrivate"_s; }
     uint64_t logIdentifier() const final { return m_logIdentifier; }
     WTFLogChannel& logChannel() const final;
 
-    const Logger& sourceBufferLogger() const final { return m_logger.get(); }
+    const Logger& sourceBufferLogger() const LIFETIME_BOUND final { return m_logger.get(); }
     uint64_t sourceBufferLogIdentifier() final { return logIdentifier(); }
 #endif
 

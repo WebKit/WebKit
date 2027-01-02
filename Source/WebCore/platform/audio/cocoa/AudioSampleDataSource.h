@@ -79,7 +79,7 @@ public:
     void recomputeSampleOffset() { m_shouldComputeOutputSampleOffset = true; }
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final { return m_logger; }
+    const Logger& logger() const LIFETIME_BOUND final { return m_logger; }
     uint64_t logIdentifier() const final { return m_logIdentifier; }
     void setLogger(Ref<const Logger>&&, uint64_t);
 #endif

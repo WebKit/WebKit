@@ -1651,7 +1651,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
         page->flushDeferredIntersectionObservations();
     }
 
-    RefPtr videoPresentationInterface = self._videoPresentationManager ? protect(self._videoPresentationManager)->controlsManagerInterface() : nullptr;
+    RefPtr videoPresentationManager = [self _videoPresentationManager];
+    RefPtr videoPresentationInterface = videoPresentationManager ? videoPresentationManager->controlsManagerInterface() : nullptr;
     _shouldReturnToFullscreenFromPictureInPicture = videoPresentationInterface && videoPresentationInterface->inPictureInPicture();
 
     [_window setHidden:YES];
@@ -1754,7 +1755,8 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 - (void)didExitPictureInPicture
 {
     if (!_enterFullscreenNeedsExitPictureInPicture && _shouldReturnToFullscreenFromPictureInPicture) {
-        RefPtr videoPresentationInterface = self._videoPresentationManager ? protect(self._videoPresentationManager)->returningToStandbyInterface() : nullptr;
+        RefPtr videoPresentationManager = [self _videoPresentationManager];
+        RefPtr videoPresentationInterface = videoPresentationManager ? videoPresentationManager->returningToStandbyInterface() : nullptr;
         if (videoPresentationInterface && videoPresentationInterface->returningToStandby()) {
             OBJC_ALWAYS_LOG(OBJC_LOGIDENTIFIER, "returning to standby");
             if (!_exitingFullScreen) {
@@ -1993,14 +1995,14 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     [_fullscreenViewController setLocation:text];
 }
 
-- (WebKit::WebFullScreenManagerProxy*)_manager
+- (RefPtr<WebKit::WebFullScreenManagerProxy>)_manager
 {
     if (RefPtr page = [self._webView _page])
         return page->fullScreenManager();
     return nullptr;
 }
 
-- (WebKit::VideoPresentationManagerProxy*)_videoPresentationManager
+- (RefPtr<WebKit::VideoPresentationManagerProxy>)_videoPresentationManager
 {
     if (RefPtr page = [self._webView _page])
         return page->videoPresentationManager();

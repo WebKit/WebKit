@@ -64,7 +64,7 @@ public:
     RefPtr<WebGPU::XRProjectionLayer> createProjectionLayer(const WebGPU::XRProjectionLayerDescriptor&) final;
     RefPtr<XRSubImage> getViewSubImage(XRProjectionLayer&);
     RefPtr<WebGPU::XRSubImage> getViewSubImage(WebGPU::XRProjectionLayer&) final;
-    Device& device() { return m_device; }
+    Device& device() LIFETIME_BOUND { return m_device; }
 
 private:
     XRBinding(bool, Device&);

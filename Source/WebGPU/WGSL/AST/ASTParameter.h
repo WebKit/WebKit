@@ -57,11 +57,11 @@ public:
     NodeKind kind() const override;
     ParameterRole role() const { return m_role; }
 
-    Identifier& name() { return m_name; }
+    Identifier& name() LIFETIME_BOUND { return m_name; }
     Expression& typeName() { return m_typeName.get(); }
     Attribute::List& attributes() LIFETIME_BOUND { return m_attributes; }
 
-    const Identifier& name() const { return m_name; }
+    const Identifier& name() const LIFETIME_BOUND { return m_name; }
     const Expression& typeName() const { return m_typeName.get(); }
     const Attribute::List& attributes() const LIFETIME_BOUND { return m_attributes; }
 

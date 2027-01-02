@@ -45,7 +45,7 @@ public:
     const String& identifier() const LIFETIME_BOUND { return m_identifier; }
     const URL& extensionBaseURL() const LIFETIME_BOUND { return m_extensionBaseURL; }
     const CompiledContentExtension& compiledExtension() const LIFETIME_BOUND { return m_compiledExtension.get(); }
-    NODELETE StyleSheetContents* globalDisplayNoneStyleSheet();
+    NODELETE StyleSheetContents* globalDisplayNoneStyleSheet() LIFETIME_BOUND;
 
     // Returns the sorted, unique locations of the actions that match the load, before IgnorePreviousRules and IgnoreFollowingRules are applied.
     Vector<uint32_t> matchingActionLocations(const String& url, const URL& topURL, const URL& frameURL, ResourceFlags) const;

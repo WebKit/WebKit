@@ -127,7 +127,7 @@ public:
     const WGSL::Reflection::EntryPointInformation* entryPointInformation(StringImpl*) const;
     id<MTLLibrary> library() const { return m_library; }
 
-    NODELETE Device& device() const final { return m_device; }
+    NODELETE Device& device() const LIFETIME_BOUND final { return m_device; }
     NODELETE StringImpl* defaultVertexEntryPoint() const;
     NODELETE StringImpl* defaultFragmentEntryPoint() const;
     NODELETE StringImpl* defaultComputeEntryPoint() const;

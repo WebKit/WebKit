@@ -45,7 +45,7 @@ public:
     DataDetectionResultsStorage() = default;
 
     void setDocumentLevelResults(NSArray *results) { m_documentLevelResults = results; }
-    NSArray *documentLevelResults() const { return m_documentLevelResults.get(); }
+    NSArray *documentLevelResults() const LIFETIME_BOUND { return m_documentLevelResults.get(); }
 
     DDScannerResult *imageOverlayDataDetectionResult(ImageOverlayDataDetectionResultIdentifier identifier) { return m_imageOverlayResults.get(identifier); }
     ImageOverlayDataDetectionResultIdentifier addImageOverlayDataDetectionResult(DDScannerResult *result)

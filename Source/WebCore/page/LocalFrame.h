@@ -181,7 +181,7 @@ public:
     ScriptController& script() LIFETIME_BOUND { return m_script; }
     const ScriptController& script() const LIFETIME_BOUND { return m_script; }
     void resetScript();
-    NODELETE FrameView* virtualView() const final;
+    NODELETE FrameView* virtualView() const LIFETIME_BOUND final;
 
     NODELETE bool isRootFrame() const final { return m_rootFrame.get() == this; }
     const LocalFrame& rootFrame() const { return *m_rootFrame; }

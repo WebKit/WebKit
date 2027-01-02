@@ -49,7 +49,7 @@ public:
 
     std::optional<PlatformXR::HitTestSource> handle() const { return m_source; }
 
-    WebXRSpace& space() const;
+    WebXRSpace& space() const LIFETIME_BOUND;
 
 private:
     WebXRHitTestSource(WebXRSession&, PlatformXR::HitTestSource&&, WebXRSpace&);

@@ -42,7 +42,7 @@ public:
 
 #ifdef __OBJC__
     id sender() const { return m_sender.get(); }
-    NSURLAuthenticationChallenge *nsURLAuthenticationChallenge() const { return m_nsChallenge.get(); }
+    NSURLAuthenticationChallenge *nsURLAuthenticationChallenge() const LIFETIME_BOUND { return m_nsChallenge.get(); }
 #endif
 
     WEBCORE_EXPORT void setAuthenticationClient(AuthenticationClient*); // Changes sender to one that invokes client methods.

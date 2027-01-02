@@ -42,7 +42,7 @@ public:
     static Ref<XRSessionEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRSessionEvent();
 
-    const WebXRSession& session() const;
+    const WebXRSession& session() const LIFETIME_BOUND;
 
 private:
     XRSessionEvent(const AtomString&, Init&&, IsTrusted);

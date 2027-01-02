@@ -993,7 +993,7 @@ public:
     // https://wicg.github.io/nav-speculation/speculation-rules.html#consider-speculation
     void considerSpeculationRules();
     void processSpeculationRules();
-    NODELETE SpeculationRules& speculationRules() const;
+    NODELETE SpeculationRules& speculationRules() const LIFETIME_BOUND;
 
     NODELETE URL baseURLForComplete(const URL& baseURLOverride) const;
     WEBCORE_EXPORT URL parseURL(const String&) const final;
@@ -1016,7 +1016,7 @@ public:
 
     IDBClient::IDBConnectionProxy* idbConnectionProxy() final;
     StorageConnection* storageConnection();
-    NODELETE SocketProvider* socketProvider() final;
+    NODELETE SocketProvider* socketProvider() LIFETIME_BOUND final;
     RefPtr<RTCDataChannelRemoteHandlerConnection> createRTCDataChannelRemoteHandlerConnection() final;
 
 #if ENABLE(WEB_RTC)
@@ -1632,10 +1632,10 @@ public:
 #endif
 
 #if ENABLE(DEVICE_ORIENTATION) && PLATFORM(IOS_FAMILY)
-    NODELETE DeviceMotionController& deviceMotionController() const;
+    NODELETE DeviceMotionController& deviceMotionController() const LIFETIME_BOUND;
     WEBCORE_EXPORT void simulateDeviceMotionChange(double xAcceleration, double yAcceleration, double zAcceleration, double xAccelerationIncludingGravity, double yAccelerationIncludingGravity, double zAccelerationIncludingGravity, double xRotationRate, double yRotationRate, double zRotationRate);
 
-    NODELETE DeviceOrientationController& deviceOrientationController() const;
+    NODELETE DeviceOrientationController& deviceOrientationController() const LIFETIME_BOUND;
     WEBCORE_EXPORT void simulateDeviceOrientationChange(double alpha, double beta, double gamma);
 #endif
 
@@ -1655,7 +1655,7 @@ public:
     NODELETE bool hasPendingIdleCallback() const;
     IdleCallbackController* idleCallbackController() const LIFETIME_BOUND { return m_idleCallbackController.get(); }
 
-    NODELETE EventTarget* errorEventTarget() final;
+    NODELETE EventTarget* errorEventTarget() LIFETIME_BOUND final;
     void logExceptionToConsole(const String& errorMessage, const String& sourceURL, int lineNumber, int columnNumber, RefPtr<Inspector::ScriptCallStack>&&) final;
 
     WEBCORE_EXPORT void didAddWheelEventHandler(Node&);
@@ -1955,7 +1955,7 @@ public:
     using StartViewTransitionCallbackOptions = Variant<RefPtr<JSViewTransitionUpdateCallback>, StartViewTransitionOptions>;
     RefPtr<ViewTransition> startViewTransition(StartViewTransitionCallbackOptions&&);
 #endif
-    NODELETE WEBCORE_EXPORT ViewTransition* activeViewTransition() const;
+    NODELETE WEBCORE_EXPORT ViewTransition* activeViewTransition() const LIFETIME_BOUND;
     bool activeViewTransitionCapturedDocumentElement() const;
     void setActiveViewTransition(RefPtr<ViewTransition>&&);
 
@@ -2194,7 +2194,7 @@ public:
     void setFragmentDirective(const String& fragmentDirective) { m_fragmentDirective = fragmentDirective; }
     const String& fragmentDirective() const LIFETIME_BOUND { return m_fragmentDirective; }
 
-    NODELETE FragmentDirective& fragmentDirectiveForBindings();
+    NODELETE FragmentDirective& fragmentDirectiveForBindings() LIFETIME_BOUND;
 
     void prepareCanvasesForDisplayOrFlushIfNeeded();
     void addCanvasNeedingPreparationForDisplayOrFlush(CanvasRenderingContext&);
@@ -2269,7 +2269,7 @@ public:
     WEBCORE_EXPORT FrameMemoryMonitor& frameMemoryMonitor();
 
 #if ENABLE(CONTENT_EXTENSIONS)
-    NODELETE WEBCORE_EXPORT ResourceMonitor* resourceMonitorIfExists();
+    NODELETE WEBCORE_EXPORT ResourceMonitor* resourceMonitorIfExists() LIFETIME_BOUND;
     ResourceMonitor& resourceMonitor();
     NODELETE ResourceMonitor* parentResourceMonitorIfExists();
 

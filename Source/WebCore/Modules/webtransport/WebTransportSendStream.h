@@ -50,7 +50,7 @@ public:
 
     void getStats(ScriptExecutionContext&, Ref<DeferredPromise>&&);
     ExceptionOr<Ref<WebTransportWriter>> getWriter(JSDOMGlobalObject&);
-    NODELETE WebTransportSendGroup* sendGroup();
+    NODELETE WebTransportSendGroup* sendGroup() LIFETIME_BOUND;
     ExceptionOr<void> setSendGroup(WebTransportSendGroup*);
     int64_t sendOrder() { return m_sendOrder; }
     void setSendOrder(int64_t order) { m_sendOrder = order; }

@@ -80,7 +80,7 @@ public:
     public:
         static Ref<InspectedObjectSlot> create();
 
-        InspectableObject& object() const { return *m_object; }
+        InspectableObject& object() const LIFETIME_BOUND { return *m_object; }
         void setObject(std::unique_ptr<InspectableObject>&&, CommandLineAPIHost& setter);
         // Does nothing if another connected host set the object, so that a clear can't undo a selection made
         // through another target that shares this slot, whichever command arrives first.

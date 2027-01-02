@@ -192,7 +192,7 @@ public:
     String loggingString();
 
     WebBackForwardList& getImpl() LIFETIME_BOUND { return *m_impl; }
-    WebBackForwardListMessageForwarder& messageReceiver() const;
+    WebBackForwardListMessageForwarder& messageReceiver() const LIFETIME_BOUND;
 
 private:
     explicit WebBackForwardListWrapper(WebPageProxy&);

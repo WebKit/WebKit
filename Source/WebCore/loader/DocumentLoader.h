@@ -247,7 +247,7 @@ public:
     WEBCORE_EXPORT void addAllArchiveResources(Archive&);
     WEBCORE_EXPORT void addArchiveResource(Ref<ArchiveResource>&&);
     RefPtr<Archive> popArchiveForSubframe(const String& frameName, const URL&);
-    NODELETE WEBCORE_EXPORT SharedBuffer* parsedArchiveData() const;
+    NODELETE WEBCORE_EXPORT SharedBuffer* parsedArchiveData() const LIFETIME_BOUND;
 
     bool hasArchiveResourceCollection() const { return !!m_archiveResourceCollection; }
     WEBCORE_EXPORT bool scheduleArchiveLoad(ResourceLoader&, const ResourceRequest&);
@@ -437,7 +437,7 @@ public:
 
 #if USE(QUICK_LOOK)
     void setPreviewConverter(RefPtr<PreviewConverter>&&);
-    NODELETE PreviewConverter* previewConverter() const;
+    NODELETE PreviewConverter* previewConverter() const LIFETIME_BOUND;
 #endif
 
 #if ENABLE(CONTENT_EXTENSIONS)
@@ -544,7 +544,7 @@ public:
     std::optional<NavigationIdentifier> navigationID() const { return m_navigationID.asOptional(); }
     NODELETE WEBCORE_EXPORT void setNavigationID(NavigationIdentifier);
     std::optional<NavigationIdentifier> takeNavigationID() { return std::exchange(m_navigationID, { }).asOptional(); }
-    const ResourceResponse& redirectResponseFromPreviousProcessForInspector() const { return m_redirectResponseFromPreviousProcessForInspector; }
+    const ResourceResponse& redirectResponseFromPreviousProcessForInspector() const LIFETIME_BOUND { return m_redirectResponseFromPreviousProcessForInspector; }
     void setRedirectResponseFromPreviousProcessForInspector(ResourceResponse&& response) { m_redirectResponseFromPreviousProcessForInspector = WTF::move(response); }
 
     IsInitialAboutBlank isInitialAboutBlank() const { return m_isInitialAboutBlank; }

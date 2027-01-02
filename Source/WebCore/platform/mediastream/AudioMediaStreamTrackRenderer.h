@@ -79,7 +79,7 @@ protected:
     explicit AudioMediaStreamTrackRenderer(Init&&);
 
 #if !RELEASE_LOG_DISABLED
-    const Logger& logger() const final;
+    const Logger& logger() const LIFETIME_BOUND final;
     uint64_t logIdentifier() const final;
 
     ASCIILiteral logClassName() const final;
@@ -87,7 +87,7 @@ protected:
 #endif
 
 #if USE(LIBWEBRTC)
-    LibWebRTCAudioModule* audioModule();
+    LibWebRTCAudioModule* audioModule() LIFETIME_BOUND;
 #endif
 
     void crashed();

@@ -65,7 +65,7 @@ public:
 
     NODELETE id<MTLTexture> colorTexture() const;
     NODELETE id<MTLTexture> depthTexture() const;
-    NODELETE const std::pair<id<MTLSharedEvent>, uint64_t>& completionEvent() const;
+    NODELETE const std::pair<id<MTLSharedEvent>, uint64_t>& completionEvent() const LIFETIME_BOUND;
     bool needsDisplayP3ToLinearConversion() const;
     NODELETE size_t reusableTextureIndex() const;
     WebGPU::TextureFormat colorFormat() const { return m_colorFormat; }

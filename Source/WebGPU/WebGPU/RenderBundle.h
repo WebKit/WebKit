@@ -85,7 +85,7 @@ public:
 
     NODELETE bool isValid() const final;
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
     NSArray<RenderBundleICBWithResources*> *renderBundlesResources() const { return m_renderBundlesResources; }
 
     void replayCommands(RenderPassEncoder&, float minDepth, float maxDepth) const;

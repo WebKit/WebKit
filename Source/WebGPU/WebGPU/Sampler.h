@@ -74,7 +74,7 @@ public:
     bool isComparison() const { return !!m_compare; }
     bool isFiltering() const { return m_minFilter == WebGPU::FilterMode::Linear || m_magFilter == WebGPU::FilterMode::Linear || m_mipmapFilter == WebGPU::MipmapFilterMode::Linear; }
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
 
 private:
     Sampler(UniqueSamplerIdentifier&&, const WebGPU::SamplerDescriptor&, Device&);

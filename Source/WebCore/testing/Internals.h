@@ -979,7 +979,7 @@ public:
     void hideCaptionDisplaySettingsPreviewForMediaElement(HTMLMediaElement&);
 
     void setMockCaptionDisplaySettingsClientCallback(RefPtr<MockCaptionDisplaySettingsClientCallback>&&);
-    NODELETE MockCaptionDisplaySettingsClientCallback* mockCaptionDisplaySettingsClientCallback() const;
+    NODELETE MockCaptionDisplaySettingsClientCallback* mockCaptionDisplaySettingsClientCallback() const LIFETIME_BOUND;
     NODELETE RefPtr<MediaControlsHost> controlsHostForMediaElement(HTMLMediaElement&);
     void setProjectionViewportSizeForVideoElement(HTMLVideoElement&, double width, double height);
 #endif

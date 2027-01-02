@@ -62,7 +62,7 @@ public:
     const String& lang() const LIFETIME_BOUND { return m_platformUtterance->lang(); }
     void setLang(const String& lang) { m_platformUtterance->setLang(lang); }
 
-    NODELETE SpeechSynthesisVoice* voice() const;
+    NODELETE SpeechSynthesisVoice* voice() const LIFETIME_BOUND;
     void setVoice(SpeechSynthesisVoice*);
 
     float volume() const { return m_platformUtterance->volume(); }

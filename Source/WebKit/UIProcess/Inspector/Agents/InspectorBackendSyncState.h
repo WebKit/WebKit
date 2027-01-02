@@ -56,7 +56,7 @@ public:
 
     void clear() { m_overrides = { }; }
 
-    const Inspector::EmulationOverrides& overrides() const { return m_overrides; }
+    const Inspector::EmulationOverrides& overrides() const LIFETIME_BOUND { return m_overrides; }
 
     // Send the current typed overrides to a process that has just begun instrumentation.
     void sendTo(WebKit::WebProcessProxy&, WebCore::PageIdentifier) const;

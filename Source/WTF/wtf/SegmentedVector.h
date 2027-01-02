@@ -290,7 +290,7 @@ namespace WTF {
             {
                 return unsafeMakeSpan<T, SegmentSize>(m_entries, SegmentSize);
             }
-            T* data() { return m_entries; }
+            T* data() LIFETIME_BOUND { return m_entries; }
 
         private:
             friend SegmentedVector;

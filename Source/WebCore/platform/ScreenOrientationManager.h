@@ -58,7 +58,7 @@ public:
     void setLockPromise(ScreenOrientation&, Ref<DeferredPromise>&&);
     NODELETE ScreenOrientation* lockRequester() const;
     RefPtr<DeferredPromise> takeLockPromise();
-    DeferredPromise* lockPromise() const { return m_lockPromise; }
+    DeferredPromise* lockPromise() const LIFETIME_BOUND { return m_lockPromise; }
 
 protected:
     WEBCORE_EXPORT ScreenOrientationManager();

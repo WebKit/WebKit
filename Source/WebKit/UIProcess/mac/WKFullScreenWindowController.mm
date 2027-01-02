@@ -189,7 +189,7 @@ enum FullScreenState : NSInteger {
 
 @interface WKFullScreenWindowController (Private) <NSAnimationDelegate>
 - (void)_replaceView:(NSView *)view with:(NSView *)otherView;
-- (WebKit::WebFullScreenManagerProxy *)_manager;
+- (RefPtr<WebKit::WebFullScreenManagerProxy>)_manager;
 - (void)_startEnterFullScreenAnimationWithDuration:(NSTimeInterval)duration;
 - (void)_startExitFullScreenAnimationWithDuration:(NSTimeInterval)duration;
 @end
@@ -939,13 +939,13 @@ static RetainPtr<CGImageRef> takeWindowSnapshot(CGSWindowID windowID, bool captu
 #pragma mark -
 #pragma mark Internal Interface
 
-- (WebKit::WebFullScreenManagerProxy*)_manager
+- (RefPtr<WebKit::WebFullScreenManagerProxy>)_manager
 {
     RefPtr page = _page.get();
     return page ? page->fullScreenManager() : nullptr;
 }
 
-- (WebKit::VideoPresentationManagerProxy*)_videoPresentationManager
+- (RefPtr<WebKit::VideoPresentationManagerProxy>)_videoPresentationManager
 {
     RefPtr page = _page.get();
     return page ? page->videoPresentationManager() : nullptr;

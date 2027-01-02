@@ -42,7 +42,7 @@ public:
     ~PlaybackSessionInterfaceAVKitLegacy();
     void invalidate() final;
 
-    WebAVPlayerController *playerController() const;
+    WebAVPlayerController *playerController() const LIFETIME_BOUND;
     Type type() const final { return Type::AVKitLegacy; }
     void durationChanged(double) final;
     void currentTimeChanged(double currentTime, double anchorTime) final;

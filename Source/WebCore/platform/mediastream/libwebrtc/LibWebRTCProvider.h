@@ -88,7 +88,7 @@ public:
     virtual webrtc::scoped_refptr<webrtc::PeerConnectionInterface> createPeerConnection(ScriptExecutionContextIdentifier, webrtc::PeerConnectionObserver&, webrtc::PacketSocketFactory*, webrtc::PeerConnectionInterface::RTCConfiguration&&);
 
     webrtc::PeerConnectionFactoryInterface* factory();
-    LibWebRTCAudioModule* audioModule();
+    LibWebRTCAudioModule* audioModule() LIFETIME_BOUND;
 
     void setUseL4S(bool);
     void setUseWebCoreVideoDecoder(bool);

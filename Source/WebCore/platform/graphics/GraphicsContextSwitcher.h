@@ -44,7 +44,7 @@ public:
 
     virtual ~GraphicsContextSwitcher() = default;
 
-    const Filter* filter() const;
+    const Filter* filter() const LIFETIME_BOUND;
 
     virtual GraphicsContext* drawingContext(GraphicsContext& destinationContext) const { return &destinationContext; }
 

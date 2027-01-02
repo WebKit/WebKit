@@ -48,9 +48,9 @@ public:
     static Ref<XRInputSourcesChangeEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRInputSourcesChangeEvent();
 
-    const WebXRSession& session() const;
-    const Vector<Ref<WebXRInputSource>>& added() const;
-    const Vector<Ref<WebXRInputSource>>& removed() const;
+    const WebXRSession& session() const LIFETIME_BOUND;
+    const Vector<Ref<WebXRInputSource>>& added() const LIFETIME_BOUND;
+    const Vector<Ref<WebXRInputSource>>& removed() const LIFETIME_BOUND;
 
 private:
     XRInputSourcesChangeEvent(const AtomString&, Init&&, IsTrusted);

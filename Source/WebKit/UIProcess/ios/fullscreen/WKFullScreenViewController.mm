@@ -148,7 +148,7 @@ private:
 
 @interface WKFullScreenViewController () <UIGestureRecognizerDelegate, UIToolbarDelegate, WKExtrinsicButtonDelegate>
 @property (weak, nonatomic) WKWebView *_webView; // Cannot be retained, see <rdar://problem/14884666>.
-@property (readonly, nonatomic) WebKit::WebFullScreenManagerProxy* _manager;
+@property (readonly, nonatomic) RefPtr<WebKit::WebFullScreenManagerProxy> _manager;
 @property (readonly, nonatomic) WebCore::FloatBoxExtent _effectiveFullscreenInsets;
 @end
 
@@ -1089,11 +1089,11 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 #pragma mark - Internal Interface
 
 @dynamic _manager;
-- (WebKit::WebFullScreenManagerProxy*)_manager
+- (RefPtr<WebKit::WebFullScreenManagerProxy>)_manager
 {
     ASSERT(_valid);
     if (RefPtr page = [self._webView _page])
-        return protect(*page)->fullScreenManager();
+        return page->fullScreenManager();
     return nullptr;
 }
 

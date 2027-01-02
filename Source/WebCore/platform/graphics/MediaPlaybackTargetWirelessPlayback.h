@@ -46,7 +46,7 @@ public:
 
     WEBCORE_EXPORT std::optional<WTF::UUID> identifier() const;
 
-    NODELETE MediaDeviceRoute* route() const;
+    NODELETE MediaDeviceRoute* route() const LIFETIME_BOUND;
 
 private:
     MediaPlaybackTargetWirelessPlayback(RefPtr<MediaDeviceRoute>&&, bool hasActiveRoute);

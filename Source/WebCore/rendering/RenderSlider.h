@@ -49,7 +49,7 @@ public:
 
         bool operator==(const Values&) const = default;
     };
-    const Values& values() const { return m_values; }
+    const Values& values() const LIFETIME_BOUND { return m_values; }
     void setValues(Values&&);
 
     double valueRatio() const;

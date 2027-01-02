@@ -140,7 +140,7 @@ public:
     std::optional<WebGPU::TextureFormat> optionalFormat() const final { return m_format; }
     NODELETE OptionSet<WebGPU::TextureUsage> usage() const final { return m_usage; }
 
-    Device& device() const final { return m_device; }
+    Device& device() const LIFETIME_BOUND final { return m_device; }
 
     NODELETE bool previouslyCleared() const;
     void setPreviouslyCleared();

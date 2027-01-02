@@ -40,8 +40,8 @@ public:
 
     virtual ~FormInfo();
 
-    NODELETE API::FrameInfo* targetFrame() const;
-    NODELETE API::FrameInfo* sourceFrame() const;
+    NODELETE API::FrameInfo* targetFrame() const LIFETIME_BOUND;
+    NODELETE API::FrameInfo* sourceFrame() const LIFETIME_BOUND;
     NODELETE const WTF::URL& submissionURL() const LIFETIME_BOUND;
     NODELETE const WTF::String& httpMethod() const LIFETIME_BOUND;
     NODELETE const Vector<std::pair<WTF::String, WTF::String>>& formValues() const LIFETIME_BOUND;

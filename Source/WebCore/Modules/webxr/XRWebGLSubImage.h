@@ -46,8 +46,8 @@ public:
     static ExceptionOr<Ref<XRWebGLSubImage>> create(Ref<WebXRViewport>&&, XRCompositionLayer&, uint32_t colorTextureIndex = 0);
     virtual ~XRWebGLSubImage();
 
-    const WebXRViewport& viewport() const final { return m_viewport.get(); }
-    const WebGLTexture& colorTexture() const;
+    const WebXRViewport& viewport() const LIFETIME_BOUND final { return m_viewport.get(); }
+    const WebGLTexture& colorTexture() const LIFETIME_BOUND;
     RefPtr<WebGLTexture> depthStencilTexture() const;
     RefPtr<WebGLTexture> motionVectorTexture() const;
 

@@ -217,7 +217,8 @@ void FrameDOMDebuggerAgent::willModifyDOMAttr(Element& element)
 // frame runs in the realm of the node's frame, with the other frame's script below it.
 bool FrameDOMDebuggerAgent::canPauseRunningScript()
 {
-    auto* debugger = protect(m_inspectedFrame)->inspectorController().debugger();
+    Ref inspectedFrame = m_inspectedFrame;
+    auto* debugger = inspectedFrame->inspectorController().debugger();
     auto& vm = commonVM();
     auto* topCallFrame = vm.topCallFrame;
     if (!debugger || !topCallFrame || !debugger->isAttached(topCallFrame->lexicalGlobalObject(vm)))

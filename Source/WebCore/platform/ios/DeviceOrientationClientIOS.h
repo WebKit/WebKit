@@ -51,7 +51,7 @@ public:
     void setController(DeviceOrientationController*) override;
     void startUpdating() override;
     void stopUpdating() override;
-    DeviceOrientationData* lastOrientation() const override;
+    DeviceOrientationData* lastOrientation() const LIFETIME_BOUND override;
     void deviceOrientationControllerDestroyed() override;
 
     void orientationChanged(double, double, double, double, double) override;

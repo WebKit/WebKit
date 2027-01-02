@@ -87,7 +87,7 @@ public:
     ErrorCode errorCode() const { ASSERT(isError()); return m_errorCode.value_or(ErrorCode::UnknownError); }
     String errorString() const;
     std::optional<String> errorMessage() const { ASSERT(isError()); return m_errorMessage; }
-    const RefPtr<JSON::Object>& additionalErrorData() const { return m_errorAdditionalData; }
+    const RefPtr<JSON::Object>& additionalErrorData() const LIFETIME_BOUND { return m_errorAdditionalData; }
 
 private:
     explicit CommandResult(RefPtr<JSON::Value>&&, std::optional<ErrorCode> = std::nullopt);

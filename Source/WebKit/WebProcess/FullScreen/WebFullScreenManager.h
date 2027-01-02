@@ -90,7 +90,7 @@ public:
     void saveScrollPositionInMainFrame();
     void exitFullScreenInMainFrame(CompletionHandler<void()>&&);
 
-    NODELETE WebCore::Element* element();
+    NODELETE WebCore::Element* element() LIFETIME_BOUND;
 
     void videoControlsManagerDidChange();
 

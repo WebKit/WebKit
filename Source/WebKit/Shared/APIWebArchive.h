@@ -59,7 +59,7 @@ public:
 
     Ref<API::Data> data();
 
-    NODELETE WebCore::LegacyWebArchive* coreLegacyWebArchive();
+    NODELETE WebCore::LegacyWebArchive* coreLegacyWebArchive() LIFETIME_BOUND;
 
 private:
     WebArchive(WebArchiveResource* mainResource, RefPtr<API::Array>&& subresources, RefPtr<API::Array>&& subframeArchives);

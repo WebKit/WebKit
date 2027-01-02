@@ -86,7 +86,7 @@ private:
     bool receiveDroppedFiles(const DragData&) final;
 #endif
 
-    NODELETE Icon* icon() const final;
+    NODELETE Icon* icon() const LIFETIME_BOUND final;
     void createShadowSubtree() final;
     void disabledStateChanged() final;
     void attributeChanged(const QualifiedName&) final;

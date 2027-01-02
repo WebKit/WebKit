@@ -93,7 +93,7 @@ public:
 
     String sessionIdentifier() const { return m_sessionIdentifier; }
     // The name of the global object's property that holds the session's WebAutomationScriptState.
-    const JSC::PrivateName& scriptStateName() const { return m_scriptStateName; }
+    const JSC::PrivateName& scriptStateName() const LIFETIME_BOUND { return m_scriptStateName; }
 
     void didClearWindowObjectForFrame(WebFrame&);
     void willDestroyGlobalObjectForFrame(WebCore::FrameIdentifier);

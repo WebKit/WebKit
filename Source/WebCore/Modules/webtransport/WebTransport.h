@@ -93,15 +93,15 @@ public:
     NODELETE std::optional<uint16_t> anticipatedConcurrentIncomingBidirectionalStreams();
     NODELETE void setAnticipatedConcurrentIncomingBidirectionalStreams(std::optional<uint16_t>);
     NODELETE String& protocol() LIFETIME_BOUND;
-    NODELETE FetchHeaders* responseHeaders();
+    NODELETE FetchHeaders* responseHeaders() LIFETIME_BOUND;
     NODELETE DOMPromise& closed();
     NODELETE DOMPromise& draining();
     void close(WebTransportCloseInfo&&);
-    NODELETE WebTransportDatagramDuplexStream& datagrams();
+    NODELETE WebTransportDatagramDuplexStream& datagrams() LIFETIME_BOUND;
     void createBidirectionalStream(ScriptExecutionContext&, WebTransportSendStreamOptions&&, Ref<DeferredPromise>&&);
-    NODELETE ReadableStream& incomingBidirectionalStreams();
+    NODELETE ReadableStream& incomingBidirectionalStreams() LIFETIME_BOUND;
     void createUnidirectionalStream(ScriptExecutionContext&, WebTransportSendStreamOptions&&, Ref<DeferredPromise>&&);
-    NODELETE ReadableStream& incomingUnidirectionalStreams();
+    NODELETE ReadableStream& incomingUnidirectionalStreams() LIFETIME_BOUND;
     NODELETE Ref<WebTransportSendGroup> createSendGroup();
     NODELETE static bool supportsReliableOnly();
 

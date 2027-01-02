@@ -106,8 +106,8 @@ private:
     DecodingMode decodingModeForImageDraw(const RenderBoxModelObject&, const PaintInfo&) const final;
     InterpolationQuality interpolationQualityForImageDraw(GraphicsContext&, const RenderElement&, ConcreteObjectSize, const void* layer, const LayoutSize&) const final;
     FloatRect mapChangedRectToSource(const RenderElement&, ConcreteObjectSize, const FloatRect& changedRect) const final;
-    const Image* selectedImage() const final { return m_selectedImage.get(); }
-    Image* selectedImage() final { return m_selectedImage.get(); }
+    const Image* selectedImage() const LIFETIME_BOUND final { return m_selectedImage.get(); }
+    Image* selectedImage() LIFETIME_BOUND final { return m_selectedImage.get(); }
 
     friend class WrappingImageClient<MultiImage>;
     static constexpr bool wrapsImageUnchanged = true;

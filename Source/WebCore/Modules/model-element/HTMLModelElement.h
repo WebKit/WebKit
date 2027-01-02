@@ -140,20 +140,20 @@ public:
     NODELETE WEBCORE_EXPORT RefPtr<Model> model() const;
 
 #if ENABLE(MODEL_ELEMENT_ENTITY_TRANSFORM)
-    const DOMMatrixReadOnly& entityTransform() const;
+    const DOMMatrixReadOnly& entityTransform() const LIFETIME_BOUND;
     ExceptionOr<void> setEntityTransform(const DOMMatrixReadOnly&);
 #endif
 
 #if ENABLE(MODEL_ELEMENT_BOUNDING_BOX)
-    const DOMPointReadOnly& boundingBoxCenter() const;
-    const DOMPointReadOnly& boundingBoxExtents() const;
+    const DOMPointReadOnly& boundingBoxCenter() const LIFETIME_BOUND;
+    const DOMPointReadOnly& boundingBoxExtents() const LIFETIME_BOUND;
 #endif
 
 #if ENABLE(MODEL_ELEMENT_ENVIRONMENT_MAP)
     using EnvironmentMapPromise = DOMPromiseProxy<IDLUndefined>;
     EnvironmentMapPromise& environmentMapReady() LIFETIME_BOUND { return m_environmentMapReadyPromise.get(); }
 
-    const URL& environmentMap() const;
+    const URL& environmentMap() const LIFETIME_BOUND;
 #if ENABLE(SPATIAL_PORTAL)
     void environmentMapStyleDidChange();
 #endif

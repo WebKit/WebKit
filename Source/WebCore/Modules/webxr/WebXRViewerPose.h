@@ -42,7 +42,7 @@ public:
     static Ref<WebXRViewerPose> create(Ref<WebXRRigidTransform>&&, bool emulatedPosition);
     virtual ~WebXRViewerPose();
 
-    const Vector<Ref<WebXRView>>& views() const;
+    const Vector<Ref<WebXRView>>& views() const LIFETIME_BOUND;
     void setViews(Vector<Ref<WebXRView>>&&);
 
     JSValueInWrappedObject& cachedViews() LIFETIME_BOUND { return m_cachedViews; }

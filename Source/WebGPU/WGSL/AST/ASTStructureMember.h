@@ -46,8 +46,8 @@ public:
     using List = ReferenceWrapperVector<StructureMember>;
 
     NodeKind kind() const final;
-    Identifier& name() { return m_name; }
-    Identifier& originalName() { return m_originalName; }
+    Identifier& name() LIFETIME_BOUND { return m_name; }
+    Identifier& originalName() LIFETIME_BOUND { return m_originalName; }
     Expression& type() { return m_type; }
     Attribute::List& attributes() LIFETIME_BOUND { return m_attributes; }
 

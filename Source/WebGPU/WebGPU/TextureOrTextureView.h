@@ -58,7 +58,7 @@ public:
 #define TEXTURE_OR_VIEW_INVOKE(x) return m_view ? protect(m_view)->x() : protect(m_texture)->x()
 #define TEXTURE_OR_VIEW_HELPER(x) auto x() const { TEXTURE_OR_VIEW_INVOKE(x); }
 #define TEXTURE_OR_VIEW_HELPER_NONCONST(x) auto x() { TEXTURE_OR_VIEW_INVOKE(x); }
-#define TEXTURE_OR_VIEW_HELPER_REF(x) const auto& x() const { TEXTURE_OR_VIEW_INVOKE(x); }
+#define TEXTURE_OR_VIEW_HELPER_REF(x) const auto& x() const LIFETIME_BOUND { return m_view ? m_view->x() : m_texture->x(); }
 
     TEXTURE_OR_VIEW_HELPER(width)
     TEXTURE_OR_VIEW_HELPER(height)
@@ -85,9 +85,9 @@ public:
     TEXTURE_OR_VIEW_HELPER_REF(apiParentTexture)
     TEXTURE_OR_VIEW_HELPER_REF(device)
 
-    Texture* parentTextureObject() const
+    Texture* parentTextureObject() const LIFETIME_BOUND
     {
-        return m_view ? &protect(m_view)->apiParentTexture() : m_texture.get();
+        return m_view ? &m_view->apiParentTexture() : m_texture.get();
     }
 
     void setCommandEncoder(CommandEncoder& encoder)
@@ -113,8 +113,8 @@ public:
     explicit operator bool() const { return m_texture || m_view; }
 
 private:
-    RefPtr<Texture> m_texture;
-    RefPtr<TextureView> m_view;
+    const RefPtr<Texture> m_texture;
+    const RefPtr<TextureView> m_view;
 };
 
 bool isAllowableTextureView(const auto& texture, std::optional<WebGPU::LoadOp> loadOp, std::optional<WebGPU::StoreOp> storeOp)

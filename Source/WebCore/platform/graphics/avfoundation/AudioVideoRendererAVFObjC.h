@@ -116,7 +116,7 @@ public:
     void notifyEffectiveRateChanged(Function<void(double)>&&) final;
     bool seeking() const final;
     void setScreenReserved(bool) final;
-    SharedTimebase* sharedTimebase() final { return m_sharedTimebase.get(); }
+    SharedTimebase* sharedTimebase() LIFETIME_BOUND final { return m_sharedTimebase.get(); }
 
     // AudioInterface
     void setVolume(float) final;

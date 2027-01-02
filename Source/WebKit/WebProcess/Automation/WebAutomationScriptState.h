@@ -60,7 +60,7 @@ public:
     // Fails only if JavaScript is out of memory.
     static std::optional<WebAutomationScriptState> ensure(WebAutomationSessionProxy&, WebCore::FrameIdentifier, JSC::JSGlobalObject&);
 
-    WebAutomationSessionProxy& proxy() const { return m_proxy.get(); }
+    WebAutomationSessionProxy& proxy() const LIFETIME_BOUND { return m_proxy.get(); }
     WebCore::FrameIdentifier frameID() const { return m_frameID; }
     JSC::JSGlobalObject& globalObject() const { return m_globalObject; }
     WebCore::Document* document() const;

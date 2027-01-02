@@ -39,7 +39,7 @@ public:
 
 private:
     // RTCSctpTransportBackend
-    const void* backend() const final { return m_backend.ptr(); }
+    const void* backend() const LIFETIME_BOUND final { return m_backend.ptr(); }
     UniqueRef<RTCDtlsTransportBackend> dtlsTransportBackend() final;
     void registerClient(RTCSctpTransportBackendClient&) final;
     void unregisterClient() final;

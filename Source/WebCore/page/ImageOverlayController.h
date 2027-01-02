@@ -104,7 +104,7 @@ private:
 
     // DataDetectorHighlightClient
 #if ENABLE(DATA_DETECTION)
-    DataDetectorHighlight* activeHighlight() const final { return m_activeDataDetectorHighlight.get(); }
+    DataDetectorHighlight* activeHighlight() const LIFETIME_BOUND final { return m_activeDataDetectorHighlight.get(); }
     void scheduleRenderingUpdate(OptionSet<RenderingUpdateStep>) final;
     float deviceScaleFactor() const final;
     RefPtr<GraphicsLayer> createGraphicsLayer(GraphicsLayerClient&) final;

@@ -59,7 +59,7 @@ public:
     ScriptElement& element() LIFETIME_BOUND { return m_element.get(); }
     const ScriptElement& element() const LIFETIME_BOUND { return m_element.get(); }
 
-    LoadableScript* loadableScript() const;
+    LoadableScript* loadableScript() const LIFETIME_BOUND;
     bool needsLoading() const { return loadableScript(); }
 
     bool isLoaded() const;

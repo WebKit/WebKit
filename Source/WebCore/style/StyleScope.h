@@ -128,8 +128,8 @@ public:
 #endif
 
     WEBCORE_EXPORT Resolver& resolver();
-    Resolver* resolverIfExists() { return m_resolver.get(); }
-    const Resolver* resolverIfExists() const { return m_resolver.get(); }
+    Resolver* resolverIfExists() LIFETIME_BOUND { return m_resolver.get(); }
+    const Resolver* resolverIfExists() const LIFETIME_BOUND { return m_resolver.get(); }
     void clearResolver();
     void releaseMemory();
 

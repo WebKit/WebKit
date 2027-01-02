@@ -113,7 +113,7 @@ private:
     void updateCompressionDictionaryForRedirect(WebCore::ResourceRequest&);
     void failForUnavailableCompressionDictionary();
 
-    NSURLSessionTask* task() const final;
+    NSURLSessionTask* task() const LIFETIME_BOUND final;
     WebCore::StoredCredentialsPolicy storedCredentialsPolicy() const final { return m_storedCredentialsPolicy; }
 
     void setTimingAllowFailedFlag() final;

@@ -326,7 +326,7 @@ public:
     void setRulerBarsSuppressed(bool);
     NODELETE bool drawsRulerBars() const;
 
-    NODELETE Node* highlightedNode() const;
+    NODELETE Node* highlightedNode() const LIFETIME_BOUND;
     unsigned gridOverlayCount() const { return m_activeGridOverlays.size(); }
     unsigned flexOverlayCount() const { return m_activeFlexOverlays.size(); }
 

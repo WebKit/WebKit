@@ -117,8 +117,8 @@ public:
 
     // If the scroll view does not use a native widget, then it will have cross-platform Scrollbars. These functions
     // can be used to obtain those scrollbars.
-    NODELETE Scrollbar* horizontalScrollbar() const final { return m_horizontalScrollbar.get(); }
-    NODELETE Scrollbar* verticalScrollbar() const final { return m_verticalScrollbar.get(); }
+    NODELETE Scrollbar* horizontalScrollbar() const LIFETIME_BOUND final { return m_horizontalScrollbar.get(); }
+    NODELETE Scrollbar* verticalScrollbar() const LIFETIME_BOUND final { return m_verticalScrollbar.get(); }
     bool isScrollViewScrollbar(const Widget* child) const { return horizontalScrollbar() == child || verticalScrollbar() == child; }
 
     void positionScrollbarLayers();

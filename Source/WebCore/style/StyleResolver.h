@@ -143,7 +143,7 @@ public:
     RefPtr<StyleRuleKeyframes> keyframesRuleForName(const AtomString&) const;
     Vector<Ref<StyleRuleKeyframe>> keyframeRulesForName(const AtomString&, const TimingFunction*) const;
 
-    NODELETE const CustomFunctionRegistry* customFunctionRegistry() const;
+    NODELETE const CustomFunctionRegistry* customFunctionRegistry() const LIFETIME_BOUND;
     CustomFunctionRegistry& ensureCustomFunctionRegistry();
 
     RefPtr<StyleRuleViewTransition> viewTransitionRule() const;

@@ -762,8 +762,8 @@ public:
     void remoteEngineFailedToLoad();
     SecurityOriginData documentSecurityOrigin() const;
 
-    NODELETE const MediaPlayerPrivateInterface* playerPrivate() const;
-    NODELETE MediaPlayerPrivateInterface* playerPrivate();
+    NODELETE const MediaPlayerPrivateInterface* playerPrivate() const LIFETIME_BOUND;
+    NODELETE MediaPlayerPrivateInterface* playerPrivate() LIFETIME_BOUND;
 
     DynamicRangeMode preferredDynamicRangeMode() const { return m_preferredDynamicRangeMode; }
     void setPreferredDynamicRangeMode(DynamicRangeMode);

@@ -147,7 +147,7 @@ public:
     void destroy() final;
     Vector<WebGPU::FeatureName> features() const final;
     Ref<WebGPU::Queue> queue() final;
-    Queue& getQueueReference() const { return m_defaultQueue; }
+    Queue& getQueueReference() const LIFETIME_BOUND { return m_defaultQueue; }
     Ref<Queue> getQueue() const { return m_defaultQueue; }
     bool hasFeature(WebGPU::FeatureName) const;
     void popErrorScope(CompletionHandler<void(bool, std::optional<WebGPU::Error>&&)>&&) final;
@@ -192,7 +192,7 @@ public:
     RefPtr<WebGPU::Instance> instance() const final;
     // The Metal instance, for the callers that need what only it has.
     ThreadSafeWeakPtr<Instance> weakInstance() const { return m_instance; }
-    Adapter& adapter() const final { return m_adapter; }
+    Adapter& adapter() const LIFETIME_BOUND final { return m_adapter; }
 #if PLATFORM(IOS_FAMILY_SIMULATOR) && CPU(ARM64)
     // MTLSimDevice reports hasUnifiedMemory = NO, even though MTLStorageModeShared is the only
     // CPU-accessible buffer storage mode on iOS-family simulators.

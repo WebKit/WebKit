@@ -92,7 +92,7 @@ protected:
     std::array<float, ParamLast> m_parameters;
     NODELETE void initializeParameters();
 
-    std::span<const std::span<const float>> sourceChannels() const { return m_sourceChannels.span(); }
+    std::span<const std::span<const float>> sourceChannels() const LIFETIME_BOUND { return m_sourceChannels.span(); }
     std::span<std::span<float>> destinationChannels() { return m_destinationChannels.mutableSpan(); }
 
     float m_sampleRate;

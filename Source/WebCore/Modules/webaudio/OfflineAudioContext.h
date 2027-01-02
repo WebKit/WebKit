@@ -50,8 +50,8 @@ public:
     unsigned length() const { return m_length; }
     bool shouldSuspend();
 
-    OfflineAudioDestinationNode& destination() final { return m_destinationNode.get(); }
-    const OfflineAudioDestinationNode& destination() const final { return m_destinationNode.get(); }
+    OfflineAudioDestinationNode& destination() LIFETIME_BOUND final { return m_destinationNode.get(); }
+    const OfflineAudioDestinationNode& destination() const LIFETIME_BOUND final { return m_destinationNode.get(); }
 
 private:
     OfflineAudioContext(Document&, const OfflineAudioContextOptions&);

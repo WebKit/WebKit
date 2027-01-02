@@ -77,7 +77,7 @@ public:
     Inspector::InspectorFunctionCallHandler functionCallHandler() const override;
     Inspector::InspectorEvaluateHandler evaluateHandler() const override;
     void frontendInitialized() final;
-    WTF::Stopwatch& executionStopwatch() const override;
+    WTF::Stopwatch& executionStopwatch() const LIFETIME_BOUND override;
     bool executionStopwatchIsSharedAcrossProcesses() const override { return m_executionStopwatchIsShared; }
     JSC::Debugger* debugger() override;
     JSC::VM& vm() override;

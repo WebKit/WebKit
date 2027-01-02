@@ -125,7 +125,7 @@ namespace WebCore {
 #if !PLATFORM(IOS_FAMILY)
         NSEvent* macEvent() const LIFETIME_BOUND { return m_macEvent.get(); }
 #else
-        ::WebEvent *event() const { return m_Event.get(); }
+        ::WebEvent *event() const LIFETIME_BOUND { return m_Event.get(); }
 #endif
 #endif
 

@@ -202,7 +202,7 @@ public:
 #endif
 
     virtual void setMaskLayer(RefPtr<PlatformCALayer>&&);
-    NODELETE PlatformCALayer* maskLayer() const;
+    NODELETE PlatformCALayer* maskLayer() const LIFETIME_BOUND;
 
     virtual bool isOpaque() const = 0;
     virtual void setOpaque(bool) = 0;

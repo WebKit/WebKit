@@ -88,7 +88,7 @@ public:
     bool hasSwizzle() const { return m_hasSwizzle; }
     const std::optional<WebGPU::Extent3D>& renderExtent() const LIFETIME_BOUND { return m_renderExtent; }
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
     bool previouslyCleared() const;
     void setPreviouslyCleared(uint32_t mipLevel = 0, uint32_t slice = 0);
     void setProvisionallyCleared(const CommandEncoder&, uint32_t mipLevel = 0, uint32_t slice = 0);
@@ -101,7 +101,7 @@ public:
     // Invalid views may have no format or dimension. format() and dimension() then report arbitrary
     // ones, which only the validation that rejects the view sees.
     NODELETE WebGPU::TextureFormat format() const;
-    const std::optional<WebGPU::TextureFormat>& optionalFormat() const { return m_format; }
+    const std::optional<WebGPU::TextureFormat>& optionalFormat() const LIFETIME_BOUND { return m_format; }
     NODELETE uint32_t parentMipLevelCount() const;
     NODELETE uint32_t mipLevelCount() const;
     NODELETE uint32_t baseMipLevel() const;
@@ -110,12 +110,12 @@ public:
     NODELETE uint32_t baseArrayLayer() const;
     NODELETE WebGPU::TextureViewDimension dimension() const;
     NODELETE WebGPU::TextureViewDimension viewDimension() const { return dimension(); }
-    const std::optional<WebGPU::TextureViewDimension>& optionalDimension() const { return m_dimension; }
+    const std::optional<WebGPU::TextureViewDimension>& optionalDimension() const LIFETIME_BOUND { return m_dimension; }
     NODELETE bool isDestroyed() const;
     void destroy();
     void setCommandEncoder(CommandEncoder&) const;
-    const Texture& apiParentTexture() const { return m_parentTexture; }
-    Texture& apiParentTexture() { return m_parentTexture; }
+    const Texture& apiParentTexture() const LIFETIME_BOUND { return m_parentTexture; }
+    Texture& apiParentTexture() LIFETIME_BOUND { return m_parentTexture; }
     uint32_t parentRelativeSlice() const;
     uint32_t parentRelativeMipLevel() const;
     bool is2DTexture() const { return m_dimension == WebGPU::TextureViewDimension::_2d; }

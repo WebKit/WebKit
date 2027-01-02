@@ -149,7 +149,7 @@ public:
     bool hasUnpartitionedStorageAccess() const final { return m_hasUnpartitionedStorageAccess; }
 
     Crypto& crypto();
-    NODELETE Performance& performance() const;
+    NODELETE Performance& performance() const LIFETIME_BOUND;
     Scheduler& scheduler();
     ReportingScope& reportingScope() const LIFETIME_BOUND { return m_reportingScope.get(); }
 
@@ -214,7 +214,7 @@ private:
 
     EventTarget* errorEventTarget() final;
     String resourceRequestIdentifier() const final { return m_inspectorIdentifier; }
-    NODELETE SocketProvider* socketProvider() final;
+    NODELETE SocketProvider* socketProvider() LIFETIME_BOUND final;
     RefPtr<RTCDataChannelRemoteHandlerConnection> createRTCDataChannelRemoteHandlerConnection() final;
 
     bool shouldBypassMainWorldContentSecurityPolicy() const final { return m_shouldBypassMainWorldContentSecurityPolicy; }

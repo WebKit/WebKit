@@ -321,7 +321,7 @@ private:
     Vector<String> mediaPlayerPreferredAudioCharacteristics() const final;
 
     bool mediaPlayerShouldDisableSleep() const final;
-    const Vector<WebCore::MIMEType>& mediaContentTypesRequiringHardwareSupport() const final;
+    const Vector<WebCore::MIMEType>& mediaContentTypesRequiringHardwareSupport() const LIFETIME_BOUND final;
     bool mediaPlayerShouldCheckHardwareSupport() const final;
 
     const std::optional<Vector<String>>& allowedMediaContainerTypes() const LIFETIME_BOUND final { return m_configuration.allowedMediaContainerTypes; };

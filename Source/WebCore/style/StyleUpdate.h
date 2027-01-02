@@ -82,7 +82,7 @@ public:
     NODELETE const Style::ComputedStyle* elementStyle(const Element&) const;
     NODELETE Style::ComputedStyle* elementStyle(const Element&);
 
-    const Document& document() const { return m_document; }
+    const Document& document() const LIFETIME_BOUND { return m_document; }
 
     bool isEmpty() const { return !size(); }
     unsigned size() const { return m_elements.size() + m_texts.size(); }

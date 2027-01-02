@@ -38,7 +38,7 @@ public:
     using Init = BackgroundFetchEventInit;
     static Ref<BackgroundFetchEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
 
-    NODELETE BackgroundFetchRegistration& registration() const;
+    NODELETE BackgroundFetchRegistration& registration() const LIFETIME_BOUND;
 
 protected:
     BackgroundFetchEvent(enum EventInterfaceType, const AtomString&, ExtendableEventInit&&, Ref<BackgroundFetchRegistration>&&, IsTrusted);

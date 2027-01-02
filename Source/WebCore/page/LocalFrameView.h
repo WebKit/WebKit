@@ -765,7 +765,7 @@ public:
 
     void updateScrollAnchoringBeforeLayoutForScrollableAreas();
     void adjustScrollAnchoringPositionForScrollableAreas();
-    ScrollAnchoringController* scrollAnchoringController() const final { return m_scrollAnchoringController.get(); }
+    ScrollAnchoringController* scrollAnchoringController() const LIFETIME_BOUND final { return m_scrollAnchoringController.get(); }
 
     void updateAnchorPositionedAfterScroll() final;
 

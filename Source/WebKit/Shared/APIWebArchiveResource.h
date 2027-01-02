@@ -55,7 +55,7 @@ public:
     NODELETE WTF::String mimeType();
     NODELETE WTF::String textEncoding();
 
-    NODELETE WebCore::ArchiveResource* coreArchiveResource();
+    NODELETE WebCore::ArchiveResource* coreArchiveResource() LIFETIME_BOUND;
 
 private:
     WebArchiveResource(API::Data*, const WTF::String& URL, const WTF::String& MIMEType, const WTF::String& textEncoding);

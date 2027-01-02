@@ -47,8 +47,8 @@ public:
     static Ref<XRReferenceSpaceEvent> create(const AtomString&, Init&&, IsTrusted = IsTrusted::No);
     virtual ~XRReferenceSpaceEvent();
 
-    const WebXRReferenceSpace& referenceSpace() const;
-    NODELETE WebXRRigidTransform* transform() const;
+    const WebXRReferenceSpace& referenceSpace() const LIFETIME_BOUND;
+    NODELETE WebXRRigidTransform* transform() const LIFETIME_BOUND;
 
 private:
     XRReferenceSpaceEvent(const AtomString&, Init&&, IsTrusted);

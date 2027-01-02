@@ -34,7 +34,7 @@ class TypeAlias final : public Declaration {
 
 public:
     NodeKind kind() const override;
-    Identifier& name() override { return m_name; }
+    Identifier& name() LIFETIME_BOUND override { return m_name; }
     Expression& type() { return m_type; }
 
 private:

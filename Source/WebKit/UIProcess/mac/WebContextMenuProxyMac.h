@@ -105,7 +105,7 @@ private:
     void appendRemoveBackgroundItemToControlledImageMenuIfNeeded();
 #endif
 
-    NSMenu *platformMenu() const override;
+    NSMenu *platformMenu() const LIFETIME_BOUND override;
     RetainPtr<NSArray> platformData() const override;
 
 #if ENABLE(VIDEO)

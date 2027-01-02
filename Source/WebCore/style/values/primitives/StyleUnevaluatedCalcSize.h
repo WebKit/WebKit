@@ -52,7 +52,7 @@ public:
 
     WEBCORE_EXPORT ~UnevaluatedCalcSize();
 
-    CalcSizeValue& calcSize() const { return m_calcSize; }
+    CalcSizeValue& calcSize() const LIFETIME_BOUND { return m_calcSize; }
     NODELETE [[nodiscard]] CalcSizeValue& leakRef();
 
     // CSSValueID::Invalid for a <calc-sum> or `any` basis, which behave as an ordinary length.

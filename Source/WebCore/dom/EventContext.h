@@ -61,7 +61,7 @@ public:
     bool isTouchEventContext() const { return m_type == Type::Touch; }
     bool isWindowContext() const { return m_type == Type::Window; }
 
-    Node* relatedTarget() const { return m_relatedTarget.get(); }
+    Node* relatedTarget() const LIFETIME_BOUND { return m_relatedTarget.get(); }
     void setRelatedTarget(RefPtr<Node>&&);
 
 #if ENABLE(TOUCH_EVENTS)

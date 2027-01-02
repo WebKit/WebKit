@@ -132,7 +132,7 @@ public:
     void setActiveUserGesture(bool activeUserGesture) { m_activeUserGesture = activeUserGesture; }
 
     RefPtr<WebExtensionMatchPattern> temporaryPermissionMatchPattern() const { return m_temporaryPermissionMatchPattern; }
-    const std::optional<WebCore::SecurityOriginData>& temporaryPermissionOrigin() const { return m_temporaryPermissionOrigin; }
+    const std::optional<WebCore::SecurityOriginData>& temporaryPermissionOrigin() const LIFETIME_BOUND { return m_temporaryPermissionOrigin; }
     void setTemporaryPermissionMatchPattern(RefPtr<WebExtensionMatchPattern>&&, std::optional<WebCore::SecurityOriginData>&& = std::nullopt);
 
     OptionSet<ChangedProperties> changedProperties() const { return m_changedProperties; }

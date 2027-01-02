@@ -116,7 +116,7 @@ public:
     void end() final { endPass(); }
     void setLabel(RefPtr<StringImpl>&&) final;
 
-    Device& device() const { return m_device; }
+    Device& device() const LIFETIME_BOUND { return m_device; }
 
     bool isValid() const final { return m_renderCommandEncoder || m_deferredDescriptor; }
     // A pass begun while its command encoder was not open never took the encoder over, so it can
@@ -134,7 +134,7 @@ public:
     id<MTLRenderCommandEncoder> materializeRenderCommandEncoder() const;
     void makeInvalid(NSString* = nil);
     void makeInvalid(RefPtr<StringImpl>&& error) final;
-    CommandEncoder& parentEncoder() const { return m_parentEncoder; }
+    CommandEncoder& parentEncoder() const LIFETIME_BOUND { return m_parentEncoder; }
 
     bool setCommandEncoder(const BindGroupEntryUsageData::Resource&);
     void addResourceToActiveResources(const BindGroupEntryUsageData::Resource&, OptionSet<BindGroupEntryUsage>);

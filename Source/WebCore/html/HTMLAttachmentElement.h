@@ -54,7 +54,7 @@ public:
     static URL archiveResourceURL(const String&);
 
     WEBCORE_EXPORT URL blobURL() const;
-    NODELETE WEBCORE_EXPORT File* file() const;
+    NODELETE WEBCORE_EXPORT File* file() const LIFETIME_BOUND;
 
     enum class UpdateDisplayAttributes : bool { No, Yes };
     void setFile(RefPtr<File>&&, UpdateDisplayAttributes = UpdateDisplayAttributes::No);
@@ -98,7 +98,7 @@ public:
     bool isWideLayout() const { return m_implementation == Implementation::WideLayout || usesInlineProgress(); }
     bool usesInlineProgress() const { return m_implementation == Implementation::WideInlineProgressLayout; }
     HTMLElement* wideLayoutShadowContainer() const LIFETIME_BOUND { return m_containerElement.get(); }
-    NODELETE HTMLElement* wideLayoutImageElement() const;
+    NODELETE HTMLElement* wideLayoutImageElement() const LIFETIME_BOUND;
     WEBCORE_EXPORT static String shadowUserAgentStyleSheetText();
     static String inlineProgressShadowUserAgentStyleSheetText();
 

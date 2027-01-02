@@ -51,7 +51,7 @@ public:
 
 #if PLATFORM(COCOA)
     static Ref<SchedulePair> create(NSRunLoop* runLoop, CFStringRef mode) { return adoptRef(*new SchedulePair(runLoop, mode)); }
-    NSRunLoop* nsRunLoop() const { return m_nsRunLoop.get(); }
+    NSRunLoop* nsRunLoop() const LIFETIME_BOUND { return m_nsRunLoop.get(); }
 #endif
 
     CFRunLoopRef runLoop() const LIFETIME_BOUND { return m_runLoop.get(); }

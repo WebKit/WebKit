@@ -49,7 +49,7 @@ public:
     PaymentSetupFeatures(Vector<RetainPtr<PKPaymentSetupFeature>>&&);
     WEBKIT_SHARED_EXPORT PaymentSetupFeatures(RetainPtr<NSArray>&& = nullptr);
 
-    NSArray *platformFeatures() const { return m_platformFeatures.get(); }
+    NSArray *platformFeatures() const LIFETIME_BOUND { return m_platformFeatures.get(); }
     Vector<RetainPtr<PKPaymentSetupFeature>> serializableFeatures() const;
     WEBKIT_SHARED_EXPORT operator Vector<Ref<WebCore::ApplePaySetupFeature>>() const;
 

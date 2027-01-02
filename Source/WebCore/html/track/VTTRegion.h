@@ -105,7 +105,7 @@ public:
 
 #if !RELEASE_LOG_DISABLED
     ASCIILiteral logClassName() const final;
-    const Logger& logger() const final;
+    const Logger& logger() const LIFETIME_BOUND final;
     uint64_t logIdentifier() const final;
     WTFLogChannel& logChannel() const final;
 #endif

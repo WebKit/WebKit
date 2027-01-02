@@ -309,7 +309,7 @@ private:
     void setSourceElement(HTMLSourceElement*);
 
     IntersectionObserverData& ensureIntersectionObserverData() final;
-    NODELETE IntersectionObserverData* intersectionObserverDataIfExists() const final;
+    NODELETE IntersectionObserverData* intersectionObserverDataIfExists() const LIFETIME_BOUND final;
 
     const std::unique_ptr<HTMLImageLoader> m_imageLoader;
     const std::unique_ptr<IntersectionObserverData> m_intersectionObserverData;

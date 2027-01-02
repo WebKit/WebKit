@@ -53,7 +53,7 @@ public:
     template<typename... Args> static Ref<PushSubscription> create(Args&&... args) { return adoptRef(*new PushSubscription(std::forward<Args>(args)...)); }
     WEBCORE_EXPORT ~PushSubscription();
 
-    NODELETE WEBCORE_EXPORT const PushSubscriptionData& data() const;
+    NODELETE WEBCORE_EXPORT const PushSubscriptionData& data() const LIFETIME_BOUND;
 
     NODELETE const String& endpoint() const LIFETIME_BOUND;
     NODELETE std::optional<EpochTimeStamp> expirationTime() const;

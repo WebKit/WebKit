@@ -167,7 +167,7 @@ public:
     Inspector::InspectorFunctionCallHandler functionCallHandler() const override;
     Inspector::InspectorEvaluateHandler evaluateHandler() const override;
     void frontendInitialized() override;
-    NODELETE WEBCORE_EXPORT WTF::Stopwatch& executionStopwatch() const final;
+    NODELETE WEBCORE_EXPORT WTF::Stopwatch& executionStopwatch() const LIFETIME_BOUND final;
     bool executionStopwatchIsSharedAcrossProcesses() const final { return m_executionStopwatchIsShared; }
     JSC::Debugger* debugger() override;
     bool coversGlobalObject(JSC::JSGlobalObject&) const override;

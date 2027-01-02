@@ -71,7 +71,7 @@ public:
     void documentDetached(Document&);
     NODELETE bool isLocked() const;
     NODELETE WEBCORE_EXPORT bool lockPending() const;
-    NODELETE WEBCORE_EXPORT Element* element() const;
+    NODELETE WEBCORE_EXPORT Element* element() const LIFETIME_BOUND;
 
     WEBCORE_EXPORT void didAcquirePointerLock();
     WEBCORE_EXPORT void didNotAcquirePointerLock();

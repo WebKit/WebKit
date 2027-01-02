@@ -34,7 +34,7 @@ class WhileStatement final : public Statement {
     WGSL_AST_BUILDER_NODE(WhileStatement);
 public:
     NodeKind kind() const final;
-    Attribute::List& attributes() { return m_attributes; }
+    Attribute::List& attributes() LIFETIME_BOUND { return m_attributes; }
     Expression& test() { return m_test.get(); }
     CompoundStatement& body() { return m_body.get(); }
 
