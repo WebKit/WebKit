@@ -9,6 +9,8 @@ CONSOLE MESSAGE: Permission policy 'Fullscreen' check failed for document with o
 CONSOLE MESSAGE: Permission policy 'Fullscreen' check failed for document with origin 'http://localhost:8000'.
 CONSOLE MESSAGE: Permission policy 'Fullscreen' check failed for document with origin 'http://127.0.0.1:8000'.
 CONSOLE MESSAGE: Permission policy 'Fullscreen' check failed for document with origin 'http://localhost:8000'.
+CONSOLE MESSAGE: Permission policy 'Fullscreen' check failed for document with origin 'http://localhost:8000'.
+CONSOLE MESSAGE: Permission policy 'Fullscreen' check failed for document with origin 'http://localhost:8000'.
 PASS iframe with src="http://loc..." should have document.webkitFullscreenEnabled === false.
 PASS iframe with src="../resourc..." should have document.webkitFullscreenEnabled === true.
 PASS iframe with allow="fullscreen", src="http://loc..." should have document.webkitFullscreenEnabled === true.
@@ -33,4 +35,6 @@ PASS iframe with allow="fullscreen 'none'", webkitallowfullscreen, src="http://l
 PASS iframe with allow="fullscreen 'none'", webkitallowfullscreen, src="../resourc..." should have document.webkitFullscreenEnabled === false.
 PASS iframe with allow="fullscreen 'self'", webkitallowfullscreen, src="http://loc..." should have document.webkitFullscreenEnabled === false.
 PASS iframe with allow="fullscreen 'self'", webkitallowfullscreen, src="../resourc..." should have document.webkitFullscreenEnabled === true.
+PASS iframe with allow="fullscreen*", src="http://loc..." should have document.webkitFullscreenEnabled === false.
+PASS iframe with allow="fullscreen-x *", src="http://loc..." should have document.webkitFullscreenEnabled === false.
 

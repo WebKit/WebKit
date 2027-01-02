@@ -109,14 +109,54 @@ static ASCIILiteral toFeatureNameForLogging(PermissionsPolicy::Feature feature)
     return ""_s;
 }
 
+static const HashMap<String, PermissionsPolicy::Feature>& featureTokenMap()
+{
+    static NeverDestroyed<HashMap<String, PermissionsPolicy::Feature>> featureTokenMap = HashMap<String, PermissionsPolicy::Feature> {
+        { "camera"_s, PermissionsPolicy::Feature::Camera },
+        { "microphone"_s, PermissionsPolicy::Feature::Microphone },
+        { "speaker-selection"_s, PermissionsPolicy::Feature::SpeakerSelection },
+        { "display-capture"_s, PermissionsPolicy::Feature::DisplayCapture },
+        { "gamepad"_s, PermissionsPolicy::Feature::Gamepad },
+        { "geolocation"_s, PermissionsPolicy::Feature::Geolocation },
+        { "payment"_s, PermissionsPolicy::Feature::Payment },
+        { "screen-wake-lock"_s, PermissionsPolicy::Feature::ScreenWakeLock },
+        { "sync-xhr"_s, PermissionsPolicy::Feature::SyncXHR },
+        { "fullscreen"_s, PermissionsPolicy::Feature::Fullscreen },
+        { "web-share"_s, PermissionsPolicy::Feature::WebShare },
+#if ENABLE(DEVICE_ORIENTATION)
+        { "gyroscope"_s, PermissionsPolicy::Feature::Gyroscope },
+        { "accelerometer"_s, PermissionsPolicy::Feature::Accelerometer },
+        { "magnetometer"_s, PermissionsPolicy::Feature::Magnetometer },
+#endif
+#if ENABLE(WEB_AUTHN)
+        { "publickey-credentials-get"_s, PermissionsPolicy::Feature::PublickeyCredentialsGetRule },
+        { "digital-credentials-get"_s, PermissionsPolicy::Feature::DigitalCredentialsGetRule },
+#endif
+#if ENABLE(WEBXR)
+        { "xr-spatial-tracking"_s, PermissionsPolicy::Feature::XRSpatialTracking },
+#endif
+        { "private-token"_s, PermissionsPolicy::Feature::PrivateToken },
+        { "storage-access"_s, PermissionsPolicy::Feature::StorageAccess },
+    };
+    return featureTokenMap;
+}
+
+template<WTF::Character CharacterType> constexpr bool isFeatureIdentifierCharacter(CharacterType c)
+{
+    return isASCIIAlphanumeric(c) || c == '-';
+}
+
 // https://w3c.github.io/webappsec-permissions-policy/#serialized-policy-directive
 static std::pair<PermissionsPolicy::Feature, StringView> readFeatureIdentifier(StringView value)
 {
     value = value.trim(isASCIIWhitespace<char16_t>);
 
-    PermissionsPolicy::Feature feature = PermissionsPolicy::Feature::Invalid;
-    StringView remainingValue;
+    // Consume the feature-identifier: 1*(ALPHA / DIGIT / "-")
+    size_t featureEnd = 0;
+    while (featureEnd < value.length() && isFeatureIdentifierCharacter(value[featureEnd]))
+        ++featureEnd;
 
+<<<<<<< HEAD
     constexpr auto cameraToken { "camera"_s };
     constexpr auto microphoneToken { "microphone"_s };
     constexpr auto speakerSelectionToken { "speaker-selection"_s };
@@ -227,14 +267,49 @@ static std::pair<PermissionsPolicy::Feature, StringView> readFeatureIdentifier(S
         feature = PermissionsPolicy::Feature::CrossOriginIsolated;
         remainingValue = value.substring(crossOriginIsolatedToken.length());
     }
+=======
+    if (!featureEnd)
+        return { PermissionsPolicy::Feature::Invalid, { } };
 
+    auto featureToken = value.left(featureEnd);
+    auto feature = featureTokenMap().getOptional(featureToken.toStringWithoutCopying());
+    if (!feature)
+        return { PermissionsPolicy::Feature::Invalid, { } };
+>>>>>>> db9d76914d13 (Permissions Policy parser issue leads to permission bypass)
+
+    // NOTE: The spec ABNF requires a whitespace (`RWS`) between `feature-identifier` and
+    // a required `allow-list`. Issue #146 of the  webappsec-permissions-policy spec points
+    // out that the ABNF does not match the definition of the "allow" attribute; the latter
+    // specifies that the allowlist may be empty, while the former does not.
+    if (featureEnd == value.length())
+        return { *feature,  { } };
+
+    // NOTE, ctd: However, if there is any non-whitespace character after `feature-identifier`,
+    // it must be separated from `feature-identifier` by a whitespace. E.g., "feature-name*"
+    // is not a valid `serialized-policy-directive`.
     // FIXME: webkit.org/b/274159.
     // Using colon as delimiter is no longer standard behavior. We should drop this,
     // update tests and use splitOnAsciiWhiteSpace to read feature identifier.
-    if (remainingValue.startsWith(":"_s))
-        remainingValue = remainingValue.substring(1);
+    size_t whitespaceEnd;
+    bool sawColon = false;
+    for (whitespaceEnd = featureEnd; whitespaceEnd < value.length(); ++whitespaceEnd) {
+        if (isASCIIWhitespace(value[whitespaceEnd]))
+            continue;
 
-    return { feature, remainingValue };
+        if (value[whitespaceEnd] == ':' && !sawColon) {
+            sawColon = true;
+            continue;
+        }
+
+        break;
+    }
+
+    if (whitespaceEnd == featureEnd)
+        return { PermissionsPolicy::Feature::Invalid, { } };
+
+    auto allowListToken = value.substring(whitespaceEnd);
+
+    return { *feature, allowListToken };
 }
 
 static ASCIILiteral defaultAllowlistValue(PermissionsPolicy::Feature feature)
