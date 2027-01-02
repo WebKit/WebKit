@@ -31,22 +31,20 @@
 
 namespace JSC {
 
-inline void BlockDirectory::forEachBlock(NOESCAPE const std::invocable<MarkedBlock::Handle*> auto& functor)
+inline void BlockDirectory::forEachBlock(NOESCAPE const WTF::Invocable<void(MarkedBlock::Handle*)> auto& functor)
 {
     assertMayAccessBitsUnlocked();
-    liveBitsView().forEachSetBit(
-        [&] (size_t index) {
-            functor(m_blocks[index].first);
-        });
+    liveBitsView().forEachSetBit([&](auto, auto& entry) ALWAYS_INLINE_LAMBDA {
+        functor(entry.first);
+    });
 }
 
-inline void BlockDirectory::forEachNotEmptyBlock(NOESCAPE const std::invocable<MarkedBlock::Handle*> auto& functor)
+inline void BlockDirectory::forEachNotEmptyBlock(NOESCAPE const WTF::Invocable<void(MarkedBlock::Handle*)> auto& functor)
 {
     assertMayAccessBitsUnlocked();
-    markingNotEmptyBitsView().forEachSetBit(
-        [&] (size_t index) {
-            functor(m_blocks[index].first);
-        });
+    markingNotEmptyBitsView().forEachSetBit([&](auto, auto& entry) ALWAYS_INLINE_LAMBDA {
+        functor(entry.first);
+    });
 }
 
 inline MarkedBlock::Handle* BlockDirectory::findBlockToSweep()

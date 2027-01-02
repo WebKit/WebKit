@@ -54,10 +54,11 @@ public:
     
     size_t numBits() const { return m_numBits; }
     
-    uint32_t word(size_t index) const { return words()[index]; }
+    ALWAYS_INLINE uint32_t word(size_t index) const { return words()[index]; }
+    ALWAYS_INLINE uint32_t loadRelaxed(size_t index) const { return WTF::atomicLoad<MemoryOrder::Relaxed>(const_cast<uint32_t*>(&words()[index])); }
     
 private:
-    std::span<const uint32_t> words() const { return unsafeMakeSpan(m_words, fastBitVectorArrayLength(m_numBits)); }
+    ALWAYS_INLINE std::span<const uint32_t> words() const { return unsafeMakeSpan(m_words, fastBitVectorArrayLength(m_numBits)); }
 
     const uint32_t* m_words { nullptr };
     size_t m_numBits { 0 };
@@ -151,6 +152,11 @@ private:
     size_t m_numBits { 0 };
 };
 
+// Variadic word()/loadRelaxed() forwarding lets non-FastBitVector views (such as JSC::BlockDirectoryDetail::BitsAndBlocks)
+// reuse these combinators with their own word-addressing arguments.
+template<typename T>
+concept HasNumBits = requires(const T& value) { value.numBits(); };
+
 template<typename Left, typename Right>
 class WTF_VIEW_TYPE FastBitVectorAndWords {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(FastBitVectorAndWords);
@@ -161,24 +167,30 @@ public:
         : m_left(left)
         , m_right(right)
     {
-        ASSERT_WITH_SECURITY_IMPLICATION(m_left.numBits() == m_right.numBits());
+        if constexpr (HasNumBits<Left> && HasNumBits<Right>)
+            ASSERT_WITH_SECURITY_IMPLICATION(m_left.numBits() == m_right.numBits());
     }
     
     FastBitVectorAndWords view() const { return *this; }
     
-    size_t numBits() const
+    size_t numBits() const requires HasNumBits<Left>
     {
         return m_left.numBits();
     }
     
-    uint32_t word(size_t index) const
+    ALWAYS_INLINE uint32_t word(const auto&... args) const
     {
-        return m_left.word(index) & m_right.word(index);
+        return m_left.word(args...) & m_right.word(args...);
     }
-    
+
+    ALWAYS_INLINE uint32_t loadRelaxed(const auto&... args) const
+    {
+        return m_left.loadRelaxed(args...) & m_right.loadRelaxed(args...);
+    }
+
 private:
-    Left m_left;
-    Right m_right;
+    NO_UNIQUE_ADDRESS Left m_left;
+    NO_UNIQUE_ADDRESS Right m_right;
 };
     
 template<typename Left, typename Right>
@@ -191,24 +203,30 @@ public:
         : m_left(left)
         , m_right(right)
     {
-        ASSERT_WITH_SECURITY_IMPLICATION(m_left.numBits() == m_right.numBits());
+        if constexpr (HasNumBits<Left> && HasNumBits<Right>)
+            ASSERT_WITH_SECURITY_IMPLICATION(m_left.numBits() == m_right.numBits());
     }
     
     FastBitVectorOrWords view() const { return *this; }
     
-    size_t numBits() const
+    size_t numBits() const requires HasNumBits<Left>
     {
         return m_left.numBits();
     }
-    
-    uint32_t word(size_t index) const
+
+    ALWAYS_INLINE uint32_t word(const auto&... args) const
     {
-        return m_left.word(index) | m_right.word(index);
+        return m_left.word(args...) | m_right.word(args...);
     }
-    
+
+    ALWAYS_INLINE uint32_t loadRelaxed(const auto&... args) const
+    {
+        return m_left.loadRelaxed(args...) | m_right.loadRelaxed(args...);
+    }
+
 private:
-    Left m_left;
-    Right m_right;
+    NO_UNIQUE_ADDRESS Left m_left;
+    NO_UNIQUE_ADDRESS Right m_right;
 };
     
 template<typename View>
@@ -224,18 +242,23 @@ public:
     
     FastBitVectorNotWords view() const { return *this; }
     
-    size_t numBits() const
+    size_t numBits() const requires HasNumBits<View>
     {
         return m_view.numBits();
     }
-    
-    uint32_t word(size_t index) const
+
+    ALWAYS_INLINE uint32_t word(const auto&... args) const
     {
-        return ~m_view.word(index);
+        return ~m_view.word(args...);
     }
-    
+
+    ALWAYS_INLINE uint32_t loadRelaxed(const auto&... args) const
+    {
+        return ~m_view.loadRelaxed(args...);
+    }
+
 private:
-    View m_view;
+    NO_UNIQUE_ADDRESS View m_view;
 };
 
 class FastBitVector;

@@ -593,8 +593,6 @@ void MarkedSpace::dumpBits(PrintStream& out)
 {
     forEachDirectory(
         [&] (BlockDirectory& directory) -> IterationStatus {
-            // A diagnostic, so it may be reached from any thread.
-            Locker locker { directory.bitvectorLock().mutate() };
             out.print("Bits for ", directory, ":\n");
             directory.dumpBits(out);
             return IterationStatus::Continue;

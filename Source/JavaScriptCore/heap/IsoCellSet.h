@@ -60,14 +60,12 @@ public:
     
     // This will have to do a combined search over whatever Subspace::forEachMarkedCell uses and
     // our m_blocksWithBits.
-    template<typename Func>
-    void forEachMarkedCell(NOESCAPE const Func&);
+    void forEachMarkedCell(NOESCAPE const WTF::Invocable<void(HeapCell*, HeapCell::Kind)> auto&);
 
-    template<typename Visitor, typename Func>
+    template<typename Visitor, WTF::Invocable<void(Visitor&, HeapCell*, HeapCell::Kind)> Func>
     Ref<SharedTask<void(Visitor&)>> forEachMarkedCellInParallel(const Func&);
     
-    template<typename Func>
-    void forEachLiveCell(NOESCAPE const Func&);
+    void forEachLiveCell(NOESCAPE const WTF::Invocable<void(HeapCell*, HeapCell::Kind)> auto&);
     
 private:
     friend class IsoSubspace;
@@ -89,7 +87,7 @@ private:
     
     FastBitVector m_blocksWithBits;
     ConcurrentVector<std::unique_ptr<WTF::BitSet<MarkedBlock::atomsPerBlock>>> m_bits;
-    // Lock order: BlockDirectory's m_bitvectorLock before this. Never take m_bitvectorLock while holding this.
+    // Lock order: BlockDirectory's m_growLock before this. Never take m_growLock while holding this.
     // FIXME: This doesn't work if multiple mutators run at the same time on the same block.
     Lock m_lock;
 };

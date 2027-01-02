@@ -2161,7 +2161,7 @@
 		E38416422E6FC06000591840 /* WasmBaselineData.h in Headers */ = {isa = PBXBuildFile; fileRef = E38416412E6FC06000591840 /* WasmBaselineData.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E3850B15226ED641009ABF9C /* DFGMinifiedIDInlines.h in Headers */ = {isa = PBXBuildFile; fileRef = E3850B14226ED63E009ABF9C /* DFGMinifiedIDInlines.h */; };
 		E385CF202EAAE1300022B769 /* WasmInliningDecision.h in Headers */ = {isa = PBXBuildFile; fileRef = E385CF1E2EAAE1300022B769 /* WasmInliningDecision.h */; };
-		E38652E3237CA0C900E1D5EE /* BlockDirectoryBits.h in Headers */ = {isa = PBXBuildFile; fileRef = E38652E2237CA0C800E1D5EE /* BlockDirectoryBits.h */; settings = {ATTRIBUTES = (Private, ); }; };
+		E38652E3237CA0C900E1D5EE /* BlockDirectoryBitsAndBlocks.h in Headers */ = {isa = PBXBuildFile; fileRef = E38652E2237CA0C800E1D5EE /* BlockDirectoryBitsAndBlocks.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		E386FD7B26E867B800E4C28B /* TemporalPlainTimeConstructor.h in Headers */ = {isa = PBXBuildFile; fileRef = E386FD7526E867B700E4C28B /* TemporalPlainTimeConstructor.h */; };
 		E386FD7E26E867B800E4C28B /* TemporalPlainTime.h in Headers */ = {isa = PBXBuildFile; fileRef = E386FD7826E867B800E4C28B /* TemporalPlainTime.h */; };
 		E386FD7F26E867B800E4C28B /* TemporalPlainTimePrototype.h in Headers */ = {isa = PBXBuildFile; fileRef = E386FD7926E867B800E4C28B /* TemporalPlainTimePrototype.h */; };
@@ -6317,7 +6317,7 @@
 		E3850B14226ED63E009ABF9C /* DFGMinifiedIDInlines.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = DFGMinifiedIDInlines.h; path = dfg/DFGMinifiedIDInlines.h; sourceTree = "<group>"; };
 		E385CF1E2EAAE1300022B769 /* WasmInliningDecision.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WasmInliningDecision.h; sourceTree = "<group>"; };
 		E385CF1F2EAAE1300022B769 /* WasmInliningDecision.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = WasmInliningDecision.cpp; sourceTree = "<group>"; };
-		E38652E2237CA0C800E1D5EE /* BlockDirectoryBits.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BlockDirectoryBits.h; sourceTree = "<group>"; };
+		E38652E2237CA0C800E1D5EE /* BlockDirectoryBitsAndBlocks.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = BlockDirectoryBitsAndBlocks.h; sourceTree = "<group>"; };
 		E386FD7426E867B700E4C28B /* TemporalPlainTimeConstructor.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TemporalPlainTimeConstructor.cpp; sourceTree = "<group>"; };
 		E386FD7526E867B700E4C28B /* TemporalPlainTimeConstructor.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = TemporalPlainTimeConstructor.h; sourceTree = "<group>"; };
 		E386FD7626E867B700E4C28B /* TemporalPlainTimePrototype.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = TemporalPlainTimePrototype.cpp; sourceTree = "<group>"; };
@@ -7964,7 +7964,7 @@
 				0FB4677E1FDDA6E5003FCB09 /* AtomIndices.h */,
 				C2B916C414DA040C00CBAC86 /* BlockDirectory.cpp */,
 				C2B916C114DA014E00CBAC86 /* BlockDirectory.h */,
-				E38652E2237CA0C800E1D5EE /* BlockDirectoryBits.h */,
+				E38652E2237CA0C800E1D5EE /* BlockDirectoryBitsAndBlocks.h */,
 				0F7DF1451E2BEF680095951B /* BlockDirectoryInlines.h */,
 				0F9630351D4192C3005609D9 /* CellAttributes.cpp */,
 				0F9630361D4192C3005609D9 /* CellAttributes.h */,
@@ -11679,7 +11679,7 @@
 				0F64B2721A784BAF006E4E66 /* BinarySwitch.h in Headers */,
 				E3380F5A2F271A400097D76C /* Binja.h in Headers */,
 				C2B916C214DA014E00CBAC86 /* BlockDirectory.h in Headers */,
-				E38652E3237CA0C900E1D5EE /* BlockDirectoryBits.h in Headers */,
+				E38652E3237CA0C900E1D5EE /* BlockDirectoryBitsAndBlocks.h in Headers */,
 				0F7DF1461E2BEF6A0095951B /* BlockDirectoryInlines.h in Headers */,
 				276B38472A71D07800252F4E /* BooleanConstructorInlines.h in Headers */,
 				BC18C3EC0E16F5CD00B34460 /* BooleanObject.h in Headers */,
