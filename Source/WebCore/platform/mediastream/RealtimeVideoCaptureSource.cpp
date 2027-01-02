@@ -250,6 +250,17 @@ NODELETE static inline double zoomFromPreset(const VideoPreset& preset, double c
     return currentZoom;
 }
 
+// The GStreamer camera pipeline scales and drops frames itself, display capture does not.
+NODELETE static bool canAdaptPresetFrames(CaptureDevice::DeviceType deviceType)
+{
+#if USE(GSTREAMER)
+    return deviceType == CaptureDevice::DeviceType::Camera;
+#else
+    UNUSED_PARAM(deviceType);
+    return false;
+#endif
+}
+
 std::optional<RealtimeVideoCaptureSource::CaptureSizeFrameRateAndZoom> RealtimeVideoCaptureSource::bestSupportedSizeFrameRateAndZoom(const VideoPresetConstraints& constraints, TryPreservingSize tryPreservingSize)
 {
     auto requestedWidth = constraints.width;
@@ -354,8 +365,12 @@ std::optional<RealtimeVideoCaptureSource::CaptureSizeFrameRateAndZoom> RealtimeV
     if (!exactSizePreset && !aspectRatioPreset && !resizePreset) {
         if (tryPreservingSize == TryPreservingSize::Yes)
             return bestSupportedSizeFrameRateAndZoom({ initialRequestedWidth, initialRequestedHeight, requestedFrameRate, requestedZoom }, TryPreservingSize::No);
-        if (requestedFrameRate || requestedZoom)
-            return bestSupportedSizeFrameRateAndZoom({ initialRequestedWidth, initialRequestedHeight, { }, { } }, TryPreservingSize::No);
+        if (requestedFrameRate || requestedZoom) {
+            auto match = bestSupportedSizeFrameRateAndZoom({ initialRequestedWidth, initialRequestedHeight, { }, { } }, TryPreservingSize::No);
+            if (match && requestedFrameRate && canAdaptPresetFrames(deviceType()))
+                match->requestedFrameRate = std::min(match->requestedFrameRate, *requestedFrameRate);
+            return match;
+        }
 
         WTFLogAlways("RealtimeVideoCaptureSource::bestSupportedSizeFrameRateAndZoom failed supporting constraints %d %d %f %f", requestedWidth ? *requestedWidth : -1, requestedHeight ? *requestedHeight : -1, requestedFrameRate ? *requestedFrameRate : -1, requestedZoom ? *requestedZoom : -1);
         for (const auto& preset : presets())
@@ -379,7 +394,7 @@ std::optional<RealtimeVideoCaptureSource::CaptureSizeFrameRateAndZoom> RealtimeV
     case PresetToUse::Resize: {
         auto captureFrameRate = requestedFrameRate ? *requestedFrameRate : frameRateFromPreset(*resizePreset, frameRate());
         auto captureZoom = requestedZoom ? *requestedZoom : zoomFromPreset(*resizePreset, zoom());
-        return CaptureSizeFrameRateAndZoom { WTF::move(resizePreset), resizeSize, captureFrameRate, captureZoom };
+        return CaptureSizeFrameRateAndZoom { WTF::move(resizePreset), resizeSize.expandedTo({ 1, 1 }), captureFrameRate, captureZoom };
     }
     }
     ASSERT_NOT_REACHED();
@@ -433,7 +448,7 @@ void RealtimeVideoCaptureSource::setSizeFrameRateAndZoom(const VideoPresetConstr
         return;
 
     m_currentPreset = match->encodingPreset;
-    auto newSize = match->encodingPreset->size();
+    auto newSize = canAdaptPresetFrames(deviceType()) ? match->requestedSize : match->encodingPreset->size();
 
     applyFrameRateAndZoomWithPreset(match->requestedFrameRate, match->requestedZoom, WTF::move(match->encodingPreset));
     setSize(newSize);
@@ -446,7 +461,7 @@ void RealtimeVideoCaptureSource::setSizeFrameRateAndZoomForPhoto(CaptureSizeFram
     ASSERT(preset.encodingPreset);
 
     m_currentPreset = preset.encodingPreset;
-    auto newSize = preset.encodingPreset->size();
+    auto newSize = canAdaptPresetFrames(deviceType()) ? preset.requestedSize : preset.encodingPreset->size();
     startApplyingConstraints();
     applyFrameRateAndZoomWithPreset(preset.requestedFrameRate, preset.requestedZoom, WTF::move(preset.encodingPreset));
     setSize(newSize);
