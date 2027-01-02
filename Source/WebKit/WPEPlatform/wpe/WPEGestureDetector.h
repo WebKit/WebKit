@@ -44,15 +44,33 @@ public:
 
     std::optional<Position> position() const { return m_position; }
     std::optional<Delta> delta() const { return m_delta; }
+    std::optional<double> scale() const { return m_scale; }
     bool dragBegin() const { return m_dragBegin && *m_dragBegin; }
 
 private:
+    void beginZoom(uint32_t sequenceId, const Position&);
+    bool handleZoomEvent(WPEEvent*, const std::optional<Position>&);
+    void updatePendingZoom(WPEEvent*);
+
     WPEGesture m_gesture { WPE_GESTURE_NONE };
     std::optional<uint32_t> m_sequenceId;
     std::optional<Position> m_position;
     std::optional<Position> m_nextDeltaReferencePosition;
     std::optional<Delta> m_delta;
     std::optional<bool> m_dragBegin;
+
+    // Zoom. It follows the first two fingers. m_sequenceId is the first one.
+    std::optional<uint32_t> m_secondSequenceId;
+    std::optional<Position> m_firstFingerPosition;
+    std::optional<Position> m_secondFingerPosition;
+    std::optional<double> m_scale;
+    std::optional<Position> m_firstFingerZoomOrigin;
+    std::optional<uint32_t> m_lastMovedSequenceId;
+    double m_initialZoomDistance { 0 };
+    bool m_zoomStarted { false };
+    // The finger that is still down after the other one was lifted, which ended the zoom. It makes no gesture on
+    // its own, but another finger that touches down begins a new zoom with it.
+    std::optional<uint32_t> m_remainingSequenceId;
 };
 
 } // namespace WPE

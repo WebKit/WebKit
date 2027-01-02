@@ -74,7 +74,7 @@ public:
     virtual bool hasPendingRenderingUpdatesForTesting() const { return false; }
 #endif
 
-#if PLATFORM(GTK)
+#if PLATFORM(GTK) || PLATFORM(WPE)
     virtual void adjustTransientZoom(double, WebCore::FloatPoint, WebCore::FloatPoint) = 0;
     virtual void commitTransientZoom(double, WebCore::FloatPoint, WebCore::FloatPoint) = 0;
 #endif

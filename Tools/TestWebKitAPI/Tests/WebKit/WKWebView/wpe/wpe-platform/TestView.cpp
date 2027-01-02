@@ -30,6 +30,7 @@
 #include "WPEScreenMock.h"
 #include "WPEToplevelMock.h"
 #include "WPEViewMock.h"
+#include <wpe/GRefPtrWPE.h>
 
 namespace TestWebKitAPI {
 
@@ -213,6 +214,110 @@ static void testViewInputMethodUnderlineColor(WPEMockViewTest*, gconstpointer)
     wpe_input_method_underline_free(underline);
 }
 
+static void testViewGestureZoom(WPEMockViewTest* test, gconstpointer)
+{
+    auto* controller = wpe_view_get_gesture_controller(test->view());
+    g_assert_true(WPE_IS_GESTURE_CONTROLLER(controller));
+
+    auto handleTouch = [&](WPEEventType type, uint32_t sequenceID, double x, double y) -> bool {
+        GRefPtr<WPEEvent> event = adoptGRef(wpe_event_touch_new(type, test->view(), WPE_INPUT_SOURCE_TOUCHSCREEN, 0, static_cast<WPEModifiers>(0), sequenceID, x, y));
+        return wpe_gesture_controller_handle_event(controller, event.get());
+    };
+    auto assertZoom = [&](double expectedScale, double expectedX, double expectedY) {
+        g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_ZOOM);
+        double x, y, scale;
+        g_assert_true(wpe_gesture_controller_get_gesture_scale(controller, &scale));
+        g_assert_cmpfloat_with_epsilon(scale, expectedScale, 0.0001);
+        g_assert_true(wpe_gesture_controller_get_gesture_position(controller, &x, &y));
+        g_assert_cmpfloat(x, ==, expectedX);
+        g_assert_cmpfloat(y, ==, expectedY);
+        g_assert_false(wpe_gesture_controller_is_drag_begin(controller));
+    };
+    double scale;
+
+    // A single finger has no scale.
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 1, 100, 100));
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_TAP);
+    g_assert_false(wpe_gesture_controller_get_gesture_scale(controller, &scale));
+
+    // The zoom doesn't change the scale until the distance changes by more than the drag threshold.
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 2, 200, 100));
+    assertZoom(1, 150, 100);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 2, 204, 100));
+    assertZoom(1, 152, 100);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 2, 220, 100));
+    assertZoom(1, 160, 100);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 2, 340, 100));
+    assertZoom(2, 220, 100);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 1, 280, 100));
+    assertZoom(0.5, 310, 100);
+
+    // A third finger is ignored.
+    g_assert_false(handleTouch(WPE_EVENT_TOUCH_DOWN, 3, 10, 10));
+    g_assert_false(handleTouch(WPE_EVENT_TOUCH_UP, 3, 10, 10));
+    assertZoom(0.5, 310, 100);
+
+    // Lifting a finger ends the zoom. The other one makes no gesture on its own.
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_UP, 1, 280, 100));
+    assertZoom(0.5, 310, 100);
+    g_assert_false(handleTouch(WPE_EVENT_TOUCH_MOVE, 2, 400, 100));
+
+    // But it zooms again with another finger.
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 1, 300, 100));
+    assertZoom(1, 350, 100);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_UP, 1, 300, 100));
+    g_assert_false(handleTouch(WPE_EVENT_TOUCH_UP, 2, 400, 100));
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_NONE);
+
+    // A finger that touches down again without having been lifted starts over.
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 1, 100, 100));
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 2, 200, 100));
+    assertZoom(1, 150, 100);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 1, 100, 100));
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_TAP);
+    g_assert_false(wpe_gesture_controller_get_gesture_scale(controller, &scale));
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_UP, 1, 100, 100));
+
+    // A second finger doesn't stop a drag.
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 1, 100, 100));
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 1, 100, 150));
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_DRAG);
+    g_assert_false(handleTouch(WPE_EVENT_TOUCH_DOWN, 2, 200, 100));
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_DRAG);
+    g_assert_false(wpe_gesture_controller_get_gesture_scale(controller, &scale));
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_UP, 1, 100, 150));
+
+    // Two fingers that move together drag with the first one, even if their moves are reported one after the other
+    // and change the distance in between.
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 1, 100, 200));
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_DOWN, 2, 100, 300));
+    assertZoom(1, 100, 250);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 1, 100, 180));
+    assertZoom(1, 100, 240);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 2, 100, 280));
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_DRAG);
+    g_assert_true(wpe_gesture_controller_is_drag_begin(controller));
+    g_assert_false(wpe_gesture_controller_get_gesture_scale(controller, &scale));
+    double x, y;
+    g_assert_true(wpe_gesture_controller_get_gesture_position(controller, &x, &y));
+    g_assert_cmpfloat(x, ==, 100);
+    g_assert_cmpfloat(y, ==, 200);
+    g_assert_true(wpe_gesture_controller_get_gesture_delta(controller, &x, &y));
+    g_assert_cmpfloat(x, ==, 0);
+    g_assert_cmpfloat(y, ==, -20);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_MOVE, 1, 100, 150));
+    g_assert_false(wpe_gesture_controller_is_drag_begin(controller));
+    g_assert_true(wpe_gesture_controller_get_gesture_delta(controller, &x, &y));
+    g_assert_cmpfloat(y, ==, -30);
+    g_assert_false(handleTouch(WPE_EVENT_TOUCH_MOVE, 2, 100, 250));
+    g_assert_false(handleTouch(WPE_EVENT_TOUCH_UP, 2, 100, 250));
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_DRAG);
+    g_assert_true(handleTouch(WPE_EVENT_TOUCH_UP, 1, 100, 150));
+
+    wpe_gesture_controller_cancel(controller);
+    g_assert_cmpint(wpe_gesture_controller_get_gesture(controller), ==, WPE_GESTURE_NONE);
+}
+
 void beforeAll()
 {
     WPEMockViewTest::add("View", "toplevel", testViewToplevel);
@@ -220,6 +325,7 @@ void beforeAll()
     WPEMockViewTest::add("View", "scale", testViewScale);
     WPEMockViewTest::add("View", "toplevel-state", testViewToplevelState);
     WPEMockViewTest::add("View", "input-method-underline-color", testViewInputMethodUnderlineColor);
+    WPEMockViewTest::add("View", "gesture-zoom", testViewGestureZoom);
 }
 
 void afterAll()

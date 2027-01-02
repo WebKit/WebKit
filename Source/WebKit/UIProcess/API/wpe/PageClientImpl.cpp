@@ -153,6 +153,10 @@ void PageClientImpl::processDidExit()
 {
     // Also called on a process swap. The state is of the process that the page leaves, and the next one may send none.
     m_view.setInputMethodState(std::nullopt);
+#if ENABLE(WPE_PLATFORM)
+    if (m_view.wpeView())
+        static_cast<WKWPE::ViewPlatform&>(m_view).webProcessWillSwapOrDidExit();
+#endif
 }
 
 void PageClientImpl::didRelaunchProcess()
@@ -295,6 +299,10 @@ void PageClientImpl::doneWithTouchEvent(const WebTouchEvent& touchEvent, bool wa
 
 #if ENABLE(WPE_PLATFORM)
     if (m_view.wpeView()) {
+        // When a single finger is down at a touch start, the ones of the previous gesture are gone, even if the
+        // gesture controller missed that. It would take the new finger as the second one of a zoom.
+        if (touchEvent.type() == WebEventType::TouchStart && touchEvent.touchPoints().size() == 1)
+            static_cast<WKWPE::ViewPlatform&>(m_view).cancelGesture();
         if (touchEvent.isNativeWebTouchEvent())
             static_cast<WKWPE::ViewPlatform&>(m_view).handleGesture(static_cast<const NativeWebTouchEvent&>(touchEvent).nativeEvent());
         return;

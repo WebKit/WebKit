@@ -328,7 +328,9 @@ void DrawingAreaCoordinatedGraphics::didDiscardBackingStore()
     m_renderer->setNeedsDisplay();
     m_renderer->scheduleRenderingUpdate();
 }
+#endif
 
+#if PLATFORM(GTK) || PLATFORM(WPE)
 void DrawingAreaCoordinatedGraphics::adjustTransientZoom(double scale, FloatPoint origin)
 {
     if (!m_transientZoom) {

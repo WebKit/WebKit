@@ -349,7 +349,7 @@ void NonCompositedFrameRenderer::foreachRegionInDamageHistoryForTesting(NOESCAPE
 }
 #endif
 
-#if PLATFORM(GTK)
+#if PLATFORM(GTK) || PLATFORM(WPE)
 void NonCompositedFrameRenderer::adjustTransientZoom(double scale, FloatPoint, FloatPoint unscrolledOrigin)
 {
     Ref webPage = m_webPage;
