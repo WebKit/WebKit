@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<title>View transitions: backdrop-filter on an uncaptured descendant renders inside ::view-transition-new(root)</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/#capture-rendering-characteristics">
+<link rel="match" href="backdrop-filter-in-root-new-snapshot-ref.html">
+<script src="/common/reftest-wait.js"></script>
+<script src="/common/rendering-utils.js"></script>
+<style>
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  background: green;
+}
+#glass {
+  position: fixed;
+  left: 20px;
+  top: 20px;
+  width: 100px;
+  height: 100px;
+  backdrop-filter: invert(1);
+}
+::view-transition { background: white; }
+::view-transition-group(root) { animation-duration: 300s; }
+::view-transition-image-pair(root) { translate: 20px 20px; }
+::view-transition-old(root) { animation: unset; opacity: 0; }
+::view-transition-new(root) { animation: unset; opacity: 1; }
+</style>
+<div id="glass"></div>
+<script>
+failIfNot(document.startViewTransition, "Missing document.startViewTransition");
+
+onload = async () => {
+  await waitForAtLeastOneFrame();
+  await document.startViewTransition().ready;
+  await waitForAtLeastOneFrame();
+  takeScreenshot();
+};
+</script>
+</html>

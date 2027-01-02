@@ -93,6 +93,8 @@ private:
     // Scale factor between the intrinsic size and the replaced content rect size.
     FloatSize m_scale;
     bool m_isRootElementCapture;
+    bool m_hasAuthorNonVisibleOverflow { false };
+    bool m_hasReferenceFilter { false };
 };
 
 } // namespace WebCore

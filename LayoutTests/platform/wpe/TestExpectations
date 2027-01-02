@@ -733,6 +733,9 @@ webkit.org/b/251554 imported/w3c/web-platform-tests/html/user-activation/consump
 
 fast/canvas/webgl/drawingbuffer-test.html [ Failure ]
 
+# ::view-transition-new(root) now shows live layers, and the WebGL canvas drawn before the transition does not match.
+webkit.org/b/337942 fast/css/view-transitions-webgl.html [ ImageOnlyFailure ]
+
 imported/w3c/web-platform-tests/css/css-text-decor/text-combine-emphasis.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/css/css-writing-modes/text-shadow-orientation-upright-001.html [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/html/canvas/element/manual/drawing-images-to-the-canvas/image-orientation/drawImage-with-src-rect.tentative.html [ ImageOnlyFailure ]

@@ -32,6 +32,7 @@
 #include "PaintInfo.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
+#include "RenderElementStyleInlines.h"
 #include "RenderLayer.h"
 #include "RenderObjectInlines.h"
 #include "StyleContain.h"
@@ -53,7 +54,13 @@ RenderViewTransitionCapture::~RenderViewTransitionCapture() = default;
 
 bool RenderViewTransitionCapture::canUseExistingLayers() const
 {
-    return !hasNonVisibleOverflow() && style().objectViewBox().isNone();
+    if (m_hasAuthorNonVisibleOverflow || !style().objectViewBox().isNone())
+        return false;
+    if (m_isRootElementCapture) {
+        if (m_hasReferenceFilter || !style().hasZeroEffectiveBorderWidths() || !style().hasZeroPadding() || style().objectFit() != ObjectFit::Fill)
+            return false;
+    }
+    return true;
 }
 
 RefPtr<ImageBuffer> RenderViewTransitionCapture::image()
@@ -168,12 +175,14 @@ void RenderViewTransitionCapture::updateFromStyle()
 
     // The ::view-transition-new(root) capture should hold exactly the snapshot containing
     // block without overflow, but can host layers that extend outside this area. Force overflow
-    // clipping.
+    // clipping without preventing layer hosting.
     // effectiveOverflowX/Y checks paintContainmentApplies(), which requires element() != null and
     // therefore always returns false for pseudo-elements. Check usedContain() directly so that
     // contain: paint on ::view-transition-old/new correctly triggers overflow clipping.
-    if (effectiveOverflowX() != Overflow::Visible || effectiveOverflowY() != Overflow::Visible
-        || style().usedContain().contains(Style::ContainValue::Paint)
+    m_hasAuthorNonVisibleOverflow = effectiveOverflowX() != Overflow::Visible || effectiveOverflowY() != Overflow::Visible
+        || style().usedContain().contains(Style::ContainValue::Paint);
+    m_hasReferenceFilter = style().filter().hasReferenceFilter();
+    if (m_hasAuthorNonVisibleOverflow
         || (m_isRootElementCapture && style().pseudoElementType() == PseudoElementType::ViewTransitionNew))
         setHasNonVisibleOverflow();
 }
@@ -181,7 +190,15 @@ void RenderViewTransitionCapture::updateFromStyle()
 LayoutPoint RenderViewTransitionCapture::captureContentInset() const
 {
     LayoutPoint location = m_localOverflowRect.location();
-    location.moveBy(-visualOverflowRect().location());
+    // The root capture parents hosted layers in its clipping layer, which starts at the clip rect. Other captures
+    // parent them in the layer which covers the visual overflow.
+    if (m_isRootElementCapture) {
+        auto clippingBox = overflowClipRect({ });
+        if (hasClip())
+            clippingBox.intersect(clipRect({ }));
+        location.moveBy(-clippingBox.location());
+    } else
+        location.moveBy(-visualOverflowRect().location());
     return location;
 }
 
