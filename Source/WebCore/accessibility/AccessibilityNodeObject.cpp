@@ -4331,7 +4331,7 @@ String AccessibilityNodeObject::text() const
         return { };
 
     if (RefPtr textControl = nativeTextControl())
-        return textControl->value();
+        return textControl->innerTextValue();
     RefPtr element = dynamicDowncast<Element>(node());
     return element ? element->innerText() : String();
 }
