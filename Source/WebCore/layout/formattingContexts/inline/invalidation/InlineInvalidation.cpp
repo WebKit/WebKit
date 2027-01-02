@@ -245,6 +245,9 @@ static std::optional<size_t> damagedLineIndex(const DamagedContent& damagedConte
             return candidateLineIndex(leadingIndexForDisplayBox);
 
         if (damagedContent.offset > displayBoxes[leadingIndexForDisplayBox].text().end()) {
+            // Text inserted after the last rendered character (e.g. after white space trimmed or collapsed at the end of the line) starts on that character's line.
+            if (damagedContent.type == DamagedContent::Type::Insertion)
+                return candidateLineIndex(leadingIndexForDisplayBox);
             // Protect against text updater providing bogus damage offset (offset is _after_ the last display box here).
             // Let's just fallback to full invalidation.
             return { };

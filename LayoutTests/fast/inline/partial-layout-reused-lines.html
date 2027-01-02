@@ -106,6 +106,22 @@ const testCases = [
         change: container => textNode(container, "aaaa").appendData(" ff"),
     },
     {
+        description: "Append text to the last text node",
+        content: lines(8),
+        change: container => textNode(container, "line 7").appendData("!"),
+    },
+    {
+        description: "Append text to a text node that ends in white space trimmed at the end of the line",
+        content: Array.from({ length: 8 }, (_, index) => `line ${index} `).join("<br>"),
+        change: container => textNode(container, "line 3").appendData("!"),
+    },
+    {
+        description: "Append text to a text node that collapses away",
+        // Comments keep the white space in its own text node.
+        content: lines(8).replace("line 3", "line 3 <!----> <!---->"),
+        change: container => textNode(container, " ").appendData("x"),
+    },
+    {
         description: "Insert text on the first line",
         content: longText,
         change: container => textNode(container, "aaaa").insertData(2, "x"),

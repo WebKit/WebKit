@@ -1851,8 +1851,8 @@ bool LineLayout::updateTextContent(RenderText& textRenderer, std::optional<size_
         return invalidation.textInserted(inlineTextBox, { 0 });
     }
 
-    if (*offset == oldLength) {
-        // This is essentially just an append.
+    if (*offset == oldLength && (!inlineTextBox->nextInFlowSibling() || !protect(m_inlineContent)->firstBoxForLayoutBox(inlineTextBox))) {
+        // This is essentially just an append. Text without a display box (e.g. all collapsed) has no end to damage, so it is damaged like a newly inserted text box.
         return invalidation.textInserted(inlineTextBox);
     }
 
