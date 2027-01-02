@@ -77,7 +77,6 @@ imported/mozilla/svg/dynamic-pattern-contents-01.svg                            
 imported/mozilla/svg/dynamic-rect-03.svg                                                                                                                       [ ImageOnlyFailure ]
 imported/mozilla/svg/dynamic-text-03.svg                                                                                                                       [ ImageOnlyFailure ]
 imported/mozilla/svg/marker-effects-01.svg                                                                                                                     [ ImageOnlyFailure ]
-imported/mozilla/svg/objectBoundingBox-and-clipPath.svg                                                                                                        [ ImageOnlyFailure ]
 imported/mozilla/svg/paint-order-02.svg                                                                                                                        [ ImageOnlyFailure ]
 imported/mozilla/svg/rect-04.svg                                                                                                                               [ ImageOnlyFailure ]
 imported/w3c/web-platform-tests/content-security-policy/svg/object-in-svg-foreignobject.sub.html                                                               [ Failure ]

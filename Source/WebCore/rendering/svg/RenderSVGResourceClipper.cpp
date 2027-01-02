@@ -133,24 +133,11 @@ void RenderSVGResourceClipper::applyPathClipping(GraphicsContext& context, const
     CheckedRef clipRenderer = downcast<RenderSVGModelObject>(*graphicsElement.renderer());
 
     AffineTransform clipPathTransform;
-    auto clipContentBox = objectBoundingBox;
-    if (clipPathUnits() == SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX) {
-        // objectBoundingBox.location() is already in the target's absolute user space, so it positions
-        // the clip on its own. The caller does not translate the context for objectBoundingBox units
-        // (only for userSpaceOnUse), so there is nothing to undo here.
-        // <foreignObject> paints its content at layout location() while its objectBoundingBox top-left
-        // sits at its x/y, so re-anchor the clip to the content origin by current minus nominal. Shapes,
-        // images and text paint at the nominal origin, where objectBoundingBox.location() already
-        // matches, so they must not get this term.
-        // FIXME: Make <foreignObject> and text agree on content vs bounding-box origin so this
-        // <foreignObject>-only adjustment can be removed.
-        if (targetRenderer.isRenderSVGForeignObject())
-            clipContentBox.move(targetRenderer.currentSVGLayoutLocation() - targetRenderer.nominalSVGLayoutLocation());
-    } else if (!targetRenderer.isSVGLayerAwareRenderer()) {
+    if (clipPathUnits() != SVGUnitTypes::SVG_UNIT_TYPE_OBJECTBOUNDINGBOX && !targetRenderer.isSVGLayerAwareRenderer()) {
         clipPathTransform.translate(objectBoundingBox.x(), objectBoundingBox.y());
         clipPathTransform.scale(targetRenderer.style().usedZoom());
     }
-    clipPathTransform.multiply(computeClipContentTransform(clipContentBox));
+    clipPathTransform.multiply(computeClipContentTransform(objectBoundingBox));
 
     clipPathTransform.multiply(clipRenderer->computeClipChildUserSpaceTransform());
     const auto& clipPath = cachedPathClip(clipRenderer);
