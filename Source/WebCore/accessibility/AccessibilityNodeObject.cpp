@@ -4468,7 +4468,9 @@ Vector<AXStitchGroup> AccessibilityNodeObject::stitchGroups() const
                 }
 
                 // An aria-hidden representative would take the group's visible text out of the tree with it.
-                if (!representativeID && !object->isAXHidden())
+                // Generated content can't be the representative either: the group's value and range are built
+                // from the representative's node.
+                if (!representativeID && !object->isAXHidden() && object->node())
                     representativeID = axID;
                 appendToCurrentGroup(axID);
             }
@@ -4571,6 +4573,10 @@ String AccessibilityNodeObject::stringValue() const
                 // List markers have no DOM node. Flush any pending text run, then append marker text.
                 flushRun();
                 builder.append(RenderListItem::markerText(*renderer));
+            } else if (object->isStaticText()) {
+                // Neither does ::before or ::after text.
+                flushRun();
+                builder.append(object->stringValue());
             }
         }
         flushRun();

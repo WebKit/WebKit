@@ -1,0 +1,46 @@
+This tests text-marker navigation into and out of ::before and ::after text. Off the main-thread, generated text is walkable like DOM text; converting a marker inside it back to a DOM position (e.g. to set the selection) resolves to the nearest DOM position.
+
+Heading children: AXRole: AXStaticText "Select me ", AXRole: AXStaticText "if you", AXRole: AXStaticText "can!"
+Heading text-marker string: "Select me if youcan!"
+::before text-marker string: "Select me "
+::after text-marker string: "can!"
+Next character: S e l e c t [space] m e [space] i f [space] y o u c a n !
+N
+Elements for those markers: AXRole: AXStaticText "Select me ", AXRole: AXStaticText "if you", AXRole: AXStaticText "can!", AXRole: AXStaticText "Next paragraph."
+Previous character: ! n a c u o y [space] f i [space] e m [space] t c e l e S
+Words: "Select", "me", "if", "you", "youcan", "youcan!"
+Line: "Select me if youcan!"
+Paragraph: "Select me if youcan!"
+Element for a marker inside ::before: AXRole: AXStaticText "Select me "
+Element for a marker inside ::after: AXRole: AXStaticText "can!"
+::before has bounds: true
+::after has bounds: true
+Collapsed in ::before: setSelectedTextMarkerRange returned true
+Collapsed in ::before: DOM selection "if you":0 - "if you":0 ""
+Collapsed in ::before: AX selection "", starting in AXRole: AXStaticText "Select me "
+Collapsed in ::after: setSelectedTextMarkerRange returned true
+Collapsed in ::after: DOM selection "if you":6 - "if you":6 ""
+Collapsed in ::after: AX selection "", starting in AXRole: AXStaticText "can!"
+From ::before to ::after: setSelectedTextMarkerRange returned true
+From ::before to ::after: DOM selection "if you":0 - "if you":6 "if you"
+From ::before to ::after: AX selection "lect me if youc", starting in AXRole: AXStaticText "Select me "
+After selecting the next paragraph in the DOM, AX selection: "Next paragraph."
+Icon paragraph string: "Text Icon after icon."
+Collapsed in icon ::before: setSelectedTextMarkerRange returned true
+Collapsed in icon ::before: DOM selection "Text ":5 - "Text ":5 ""
+Collapsed in icon ::before: AX selection "", starting in AXRole: AXStaticText "Icon"
+Starred item string: "Item"
+Empty editable string: ""
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+if you
+
+Next paragraph.
+
+Text  after icon.
+
+Item
+
+

@@ -603,8 +603,13 @@ public:
     NODELETE void setPageActivityState(OptionSet<ActivityState>);
     NODELETE WEBCORE_EXPORT OptionSet<ActivityState> pageActivityState() const;
 
-    AXTextMarkerRange selectedTextMarkerRange() { return m_selectedTextMarkerRange; }
+    AXTextMarkerRange selectedTextMarkerRange();
     void setSelectedTextMarkerRange(AXTextMarkerRange&&);
+    // A selection an AT sets inside ::before / ::after content becomes the nearest DOM position (see
+    // AXObjectCache::visiblePositionForGeneratedContent). While the DOM selection is still |domSelection|,
+    // selectedTextMarkerRange() returns |requestedRange|, so the AT reads back the selection it set.
+    // Pass empty ranges to clear.
+    void setSelectedTextMarkerRangeInGeneratedContent(AXTextMarkerRange&& requestedRange, AXTextMarkerRange&& domSelection);
 
     void sortedLiveRegionsDidChange(Vector<AXID>);
     void sortedNonRootWebAreasDidChange(Vector<AXID>);
@@ -693,6 +698,7 @@ private:
         std::optional<HashMap<AXID, LineRange>> mostRecentlyPaintedText;
         std::optional<HashMap<AXID, AXRelations>> relations;
         std::optional<AXTextMarkerRange> selectedTextMarkerRange;
+        std::optional<std::pair<AXTextMarkerRange, AXTextMarkerRange>> selectionInGeneratedContent;
 #if ENABLE(ACCESSIBILITY_LOCAL_FRAME)
         std::optional<AXFrameGeometry> frameGeometry;
         std::optional<IntPoint> frameViewOriginScrollPosition;
@@ -888,6 +894,8 @@ private:
     bool m_isCollectingNodeChanges WTF_GUARDED_BY_CAPABILITY(mainThread);
 
     AXTextMarkerRange m_selectedTextMarkerRange;
+    // The range an AT selected in generated content, and the DOM selection it resulted in.
+    std::optional<std::pair<AXTextMarkerRange, AXTextMarkerRange>> m_selectionInGeneratedContent;
     const ProcessID m_processID { legacyPresentingApplicationPID() };
 
     // Queued node updates used for building a new tree snapshot.

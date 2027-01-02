@@ -1,0 +1,10 @@
+In the isolated tree, ::before / ::after generated content has text runs, so it is part of the text-marker string of a containing range and can be navigated by text markers. The live tree (accessibility/mac/text-marker-string-excludes-generated-content.html) excludes it, matching TextIterator.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS target.stringForTextMarkerRange(range) is 'before-middle-after'
+PASS successfullyParsed is true
+
+TEST COMPLETE
+middle

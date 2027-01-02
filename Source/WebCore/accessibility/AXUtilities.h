@@ -41,6 +41,7 @@ class Document;
 class Element;
 class Node;
 class RenderImage;
+class RenderElement;
 class RenderObject;
 class StyleProperties;
 
@@ -108,5 +109,11 @@ String roleToString(AccessibilityRole);
 std::optional<CursorType> cursorTypeFrom(const StyleProperties&);
 
 RefPtr<Node> lastNonAriaHiddenNode(const FixedVector<AXID>&, AXObjectCache&);
+
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+// Whether the text of a ::before or ::after renderer gets text runs, making it walkable by text markers
+// off the main-thread like DOM text.
+bool generatedContentHasTextRuns(const RenderElement&);
+#endif
 
 } // WebCore

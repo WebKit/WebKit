@@ -1521,13 +1521,33 @@ CharacterRange AccessibilityRenderObject::selectedTextRange() const
 }
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
-// Returns true when the AX text runs for a RenderText parented by this pseudo-element type must be
-// excluded. Some pseudo-elements represent generated content as text with no backing DOM node. Such
-// content cannot be a valid text position nor be selected (with a mouse or otherwise), so emitting
-// text runs for it would make the isolated tree's text-marker strings diverge from what can actually
-// be represented on the main-thread.
-NODELETE static bool shouldExcludeTextRunsForPseudoElement(std::optional<PseudoElementType> pseudoElementType)
+bool generatedContentHasTextRuns(const RenderElement& renderer)
 {
+    if (!renderer.isBeforeOrAfterContent())
+        return false;
+
+    // Content with CSS alternative text (content: "x" / "alt") is represented by that text instead.
+    if (!renderer.style().content().altText().isNull())
+        return false;
+
+    // Generated content in an editable region (e.g. a placeholder drawn with :empty::before) isn't part
+    // of the editable's value.
+    RefPtr host = renderer.generatingElement();
+    return host && !host->hasEditableStyle();
+}
+
+// Returns true when the AX text runs for a RenderText parented by |parent|, a pseudo-element renderer,
+// must be excluded. Pseudo-elements represent generated content as text with no backing DOM node, so it
+// can't be a DOM position or be selected.
+//
+// ::before and ::after text is authored content that assistive technologies read like any other text, so
+// it gets text runs (see generatedContentHasTextRuns). A marker inside it resolves to the nearest DOM
+// position when converted back to the DOM (see AXObjectCache::visiblePositionForGeneratedContent). The
+// other pseudo-elements that host text are decorations (list markers, checkmarks, picker icons...), so
+// their text stays out of the text-marker stream, matching the main-thread.
+static bool shouldExcludeTextRunsForPseudoElement(const RenderElement& parent)
+{
+    auto pseudoElementType = parent.style().pseudoElementType();
     if (!pseudoElementType) {
         // No pseudo type, so this function is not applicable.
         return false;
@@ -1536,6 +1556,7 @@ NODELETE static bool shouldExcludeTextRunsForPseudoElement(std::optional<PseudoE
     switch (*pseudoElementType) {
     case PseudoElementType::Before:
     case PseudoElementType::After:
+        return !generatedContentHasTextRuns(parent);
     case PseudoElementType::Marker:
     case PseudoElementType::Checkmark:
     case PseudoElementType::PickerIcon:
@@ -1640,7 +1661,7 @@ AXTextRuns AccessibilityRenderObject::textRuns()
         return { };
 
     if (CheckedPtr parent = renderText->parent()) {
-        if (shouldExcludeTextRunsForPseudoElement(parent->style().pseudoElementType()))
+        if (shouldExcludeTextRunsForPseudoElement(*parent))
             return { };
     }
 

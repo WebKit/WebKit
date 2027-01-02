@@ -76,3 +76,12 @@ accessibility/scroll-to-make-visible-iframe-offscreen.html [ Timeout ]
 
 # https://bugs.webkit.org/show_bug.cgi?id=328134
 accessibility/isolated-tree/datetime/time-input-meridiem.html [ Failure ]
+
+# In the isolated tree, ::before / ::after text has text runs and is stitched with the text around it when
+# text stitching is on. The isolated-tree/ copies of these tests cover that behavior.
+accessibility/css-content-attribute.html [ Pass Failure ]
+accessibility/generated-content-with-display-table-crash.html [ Pass Failure ]
+accessibility/render-counter-text.html [ Pass Failure ]
+accessibility/text-marker-string-excludes-generated-content.html [ Failure ]
+accessibility/mac/generated-content-text-markers.html [ Failure ]
+accessibility/mac/generated-content-text-stitching.html [ Failure ]

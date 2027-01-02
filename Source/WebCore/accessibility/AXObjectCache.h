@@ -94,6 +94,7 @@ class RenderBlockFlow;
 class RenderImage;
 
 class AXTextMarker;
+class AXTextMarkerRange;
 
 namespace Style {
 class ComputedStyle;
@@ -638,6 +639,18 @@ public:
     AXTextMarker previousTextMarker(const AXTextMarker&);
     VisiblePosition visiblePositionForTextMarkerData(const TextMarkerData&);
     CharacterOffset characterOffsetForTextMarkerData(const TextMarkerData&);
+#if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
+    // Off the main-thread, ::before / ::after text is walkable by text markers, but it has no DOM position.
+    // These resolve a marker anchored in such content to the nearest DOM position: the start of the
+    // generating element's content for ::before, the end of it for ::after. Null for any other marker.
+    VisiblePosition visiblePositionForGeneratedContent(const TextMarkerData&);
+    CharacterOffset characterOffsetForGeneratedContent(const TextMarkerData&);
+    // Bracket an assistive technology setting the selection to |requestedRange|. When the range is in
+    // generated content, the isolated tree and the selection change notification report |requestedRange|
+    // rather than the nearest DOM position the selection becomes, so the AT reads back what it set.
+    void willSetSelectedTextMarkerRangeForAccessibility(const AXTextMarkerRange& requestedRange);
+    void didSetSelectedTextMarkerRangeForAccessibility();
+#endif
     // Use ignoreNextNodeStart/ignorePreviousNodeEnd to determine the behavior when we are at node boundary.
     CharacterOffset nextCharacterOffset(const CharacterOffset&, bool ignoreNextNodeStart = true);
     CharacterOffset previousCharacterOffset(const CharacterOffset&, bool ignorePreviousNodeEnd = true);
@@ -1237,6 +1250,8 @@ private:
     bool m_deferredRegenerateIsolatedTree { false };
     DeferrableOneShotTimer m_selectedTextRangeTimer;
     Markable<AXID> m_lastDebouncedTextRangeObject;
+    std::unique_ptr<AXTextMarkerRange> m_selectionInGeneratedContentBeingSet;
+    bool m_didRecordSelectionInGeneratedContent { false };
 
     Timer m_updateTreeSnapshotTimer;
 #endif
