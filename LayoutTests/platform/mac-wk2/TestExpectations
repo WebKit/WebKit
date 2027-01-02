@@ -2852,3 +2852,4 @@ webkit.org/b/338103 [ Release ] fast/forms/datetimelocal/datetimelocal-editable-
 webkit.org/b/338116 [ Debug ] imported/w3c/web-platform-tests/html/browsers/browsing-the-web/history-traversal/history-traversal-navigate-parent-while-child-loading.html [ Pass Failure ]
 webkit.org/b/338117 imported/w3c/web-platform-tests/speech-api/SpeechSynthesis-pause-resume.tentative.html [ Pass Failure ]
 webkit.org/b/338163 [ Debug arm64 ] http/tests/site-isolation/inspector/page/frame-navigated-single-report-same-origin-iframe.html [ Pass Failure ]
+webkit.org/b/338177 [ Debug ] media/media-rvfc-playing-webm.html [ Pass Failure ]
