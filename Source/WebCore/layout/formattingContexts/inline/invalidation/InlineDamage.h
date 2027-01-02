@@ -76,6 +76,9 @@ public:
     // The number of lines in a row that end with a hyphen right before the layout start position, for hyphenate-limit-lines.
     void setPrecedingHyphenatedLineCount(size_t precedingHyphenatedLineCount) { m_precedingHyphenatedLineCount = precedingHyphenatedLineCount; }
     size_t precedingHyphenatedLineCount() const { return m_precedingHyphenatedLineCount; }
+    // Whether the line right before the layout start position ends a paragraph, for text-indent each-line.
+    void setPreviousLineEndsParagraph(bool previousLineEndsParagraph) { m_previousLineEndsParagraph = previousLineEndsParagraph; }
+    bool previousLineEndsParagraph() const { return m_previousLineEndsParagraph; }
 
 private:
     friend class InlineInvalidation;
@@ -93,6 +96,7 @@ private:
     TrailingDisplayBoxList m_trailingDisplayBoxes;
     size_t m_precedingDisplayBoxCount { 0 };
     size_t m_precedingHyphenatedLineCount { 0 };
+    bool m_previousLineEndsParagraph { false };
     FloatRect m_truncatedContentInkOverflow;
 };
 
@@ -128,6 +132,7 @@ inline void InlineDamage::resetLayoutPosition()
     m_trailingDisplayBoxes.clear();
     m_precedingDisplayBoxCount = 0;
     m_precedingHyphenatedLineCount = 0;
+    m_previousLineEndsParagraph = false;
     // Never reset m_hasTruncatedDisplayContent. The display content stays truncated until the next layout.
 }
 

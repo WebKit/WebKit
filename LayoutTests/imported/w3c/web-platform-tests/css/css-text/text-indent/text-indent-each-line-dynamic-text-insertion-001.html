@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<title>CSS Text: 'text-indent: each-line' after a forced line break when text is inserted</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#text-indent-property">
+<link rel="match" href="reference/text-indent-each-line-dynamic-text-insertion-001-ref.html">
+<meta name="assert" content="After text is inserted on the line after a forced line break, 'each-line' still indents that line and 'each-line hanging' still does not, as if the text had been there from the start.">
+<style>
+div {
+  border: black solid 1px;
+  font-family: monospace;
+  font-size: 32px;
+  line-height: 1;
+  width: 8ch;
+  text-indent: 4ch each-line;
+}
+#preserved-newline {
+  white-space: pre-line;
+}
+#hanging {
+  text-indent: 4ch each-line hanging;
+}
+</style>
+<div id="line-break">aaa<br>bbb</div>
+<div id="preserved-newline">aaa
+bbb</div>
+<div id="hanging">aaa<br>bbb</div>
+<script>
+document.body.offsetHeight;
+for (const target of document.querySelectorAll("div"))
+  target.lastChild.appendData("c");
+</script>

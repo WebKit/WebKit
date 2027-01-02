@@ -223,6 +223,12 @@ static size_t successiveHyphenatedLineCountBefore(size_t lineIndex, const Inline
     return hyphenatedLineCount;
 }
 
+// A forced line break and a block-level box both end a paragraph, see PreviousLine::endsParagraph.
+NODELETE static bool lineEndsParagraph(const InlineDisplay::Line& line, const InlineDisplay::Boxes& boxes)
+{
+    return line.hasBlockLevelBox() || boxes[line.lastBoxIndex()].isLineBreak();
+}
+
 // Either the first anonymous block box child or a simple anonymous block container (e.g. a flex item).
 static bool isAnonymousTextIndentCandidate(const RenderBlockFlow& root)
 {
@@ -707,6 +713,7 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
         m_lineDamage->setPrecedingDisplayBoxCount(damagedLineIndex < displayContent.lines.size() ? displayContent.lines[damagedLineIndex].firstBoxIndex() : displayContent.boxes.size());
         auto hyphenateLimitLines = flow().style().hyphenateLimitLines().tryValue();
         m_lineDamage->setPrecedingHyphenatedLineCount(hyphenateLimitLines ? successiveHyphenatedLineCountBefore(damagedLineIndex, displayContent, hyphenateLimitLines->value) : 0);
+        m_lineDamage->setPreviousLineEndsParagraph(damagedLineIndex && damagedLineIndex <= displayContent.lines.size() && lineEndsParagraph(displayContent.lines[damagedLineIndex - 1], displayContent.boxes));
     }
     auto layoutResult = inlineFormattingContext.layout(inlineContentConstraints(), m_lineDamage.get());
 
