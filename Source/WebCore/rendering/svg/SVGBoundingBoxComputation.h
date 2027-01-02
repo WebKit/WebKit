@@ -63,9 +63,12 @@ public:
         return boundingBoxComputation.computeDecoratedBoundingBox(options);
     }
 
-    static FloatRect computeRepaintBoundingBox(const RenderLayerModelObject& renderer)
+    static FloatRect computeRepaintBoundingBox(const RenderLayerModelObject& renderer, RepaintRectCalculation repaintRectCalculation)
     {
-        return computeDecoratedBoundingBox(renderer, repaintBoundingBoxDecoration);
+        auto options = repaintBoundingBoxDecoration;
+        if (repaintRectCalculation == RepaintRectCalculation::Accurate)
+            options.remove(DecorationOption::CalculateFastRepaintRect);
+        return computeDecoratedBoundingBox(renderer, options);
     }
 
     static FloatRect computeDecoratedBoundingBox(const RenderLayerModelObject& renderer)

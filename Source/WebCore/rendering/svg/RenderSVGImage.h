@@ -63,7 +63,7 @@ private:
     FloatRect calculateObjectBoundingBox() const;
     FloatRect objectBoundingBox() const final { return m_objectBoundingBox; }
     FloatRect strokeBoundingBox() const final { return m_objectBoundingBox; }
-    FloatRect repaintRectInLocalCoordinates(RepaintRectCalculation = RepaintRectCalculation::Fast) const final { return SVGBoundingBoxComputation::computeRepaintBoundingBox(*this); }
+    FloatRect repaintRectInLocalCoordinates(RepaintRectCalculation repaintRectCalculation = RepaintRectCalculation::Fast) const final { return SVGBoundingBoxComputation::computeRepaintBoundingBox(*this, repaintRectCalculation); }
     FloatRect decoratedBoundingBox() const final { return m_objectBoundingBox; }
 
     void imageChanged(const Style::Image&, const IntRect* = nullptr) override final;
