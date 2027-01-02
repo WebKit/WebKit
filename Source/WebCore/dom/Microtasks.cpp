@@ -68,7 +68,8 @@ MicrotaskQueue::~MicrotaskQueue() = default;
 
 void MicrotaskQueue::performMicrotaskCheckpoint(JSC::VM& vm)
 {
-    if (m_performingMicrotaskCheckpoint)
+    // Microtasks only run when the JavaScript execution context stack is empty.
+    if (m_performingMicrotaskCheckpoint || !JSExecState::isExecutionContextStackEmpty())
         return;
 
     SetForScope change(m_performingMicrotaskCheckpoint, true);
@@ -78,12 +79,11 @@ void MicrotaskQueue::performMicrotaskCheckpoint(JSC::VM& vm)
     catchScope.clearExceptionExceptTermination();
     {
         SUPPRESS_UNCOUNTED_ARG auto& data = threadGlobalDataSingleton();
-        auto* previousState = data.currentState();
         JSC::MicrotaskQueue::performMicrotaskCheckpoint</* useCallOnEachMicrotask */ false>(vm,
             [&](JSC::JSGlobalObject*, JSC::JSGlobalObject* nextGlobalObject) ALWAYS_INLINE_LAMBDA {
-                data.setCurrentState(nextGlobalObject ? nextGlobalObject : previousState);
+                data.setCurrentState(nextGlobalObject);
             });
-        data.setCurrentState(previousState);
+        data.setCurrentState(nullptr);
     }
     vm.finalizeSynchronousJSExecution();
 
