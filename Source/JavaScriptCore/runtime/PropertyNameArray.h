@@ -104,7 +104,7 @@ ALWAYS_INLINE void PropertyNameArrayBuilder::add(const Identifier& identifier)
 
 ALWAYS_INLINE void PropertyNameArrayBuilder::addUncheckedInternal(UniquedStringImpl* identifier)
 {
-    m_data->propertyNameVector().append(Identifier::fromUid(m_vm, identifier));
+    m_data->propertyNameVector().append(Identifier::fromUid(identifier));
 }
 
 ALWAYS_INLINE void PropertyNameArrayBuilder::addUnchecked(UniquedStringImpl* identifier)

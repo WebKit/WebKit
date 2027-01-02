@@ -200,7 +200,7 @@ inline JSC::UnlinkedFunctionExecutable* ${objectName}BuiltinsWrapper::name##Exec
     if (!m_##name##Executable) {\\
         JSC::Identifier executableName = functionName##PublicName();\\
         if (overriddenName)\\
-            executableName = JSC::Identifier::fromString(m_vm, overriddenName);\\
+            executableName = JSC::Identifier::fromString(overriddenName);\\
         m_##name##Executable = JSC::Weak<JSC::UnlinkedFunctionExecutable>(JSC::createBuiltinExecutable(m_vm, m_##name##Source, executableName, s_##name##ImplementationVisibility, s_##name##ConstructorKind, s_##name##ConstructAbility, s_##name##InlineAttribute), this, &m_##name##Executable);\\
     }\\
     return m_##name##Executable.get();\\

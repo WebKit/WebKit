@@ -1039,7 +1039,6 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
 {
     VM& vm = globalObject->vm();
     AccessGenerationResult result;
-    Identifier ident = Identifier::fromUid(vm, propertyName.uid());
     {
         GCSafeConcurrentJSLocker locker(codeBlock->m_lock, globalObject->vm());
 
@@ -1155,7 +1154,7 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
                     return RetryCacheLater;
 
                 PropertyOffset offset;
-                Structure* newStructure = Structure::addPropertyTransitionToExistingStructureConcurrently(oldStructure, ident.impl(), static_cast<unsigned>(PropertyAttribute::None), offset);
+                Structure* newStructure = Structure::addPropertyTransitionToExistingStructureConcurrently(oldStructure, propertyName.uid(), static_cast<unsigned>(PropertyAttribute::None), offset);
                 if (!newStructure || !newStructure->propertyAccessesAreCacheable())
                     return GiveUpOnCache;
 
@@ -1189,7 +1188,7 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
                     } else {
                         prototypeAccessChain = nullptr;
                         conditionSet = generateConditionsForPropertySetterMiss(
-                            vm, codeBlock, globalObject, newStructure, ident.impl());
+                            vm, codeBlock, globalObject, newStructure, propertyName.uid());
                         if (!conditionSet.isValid())
                             return GiveUpOnCache;
                     }
@@ -1197,7 +1196,7 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
                 }
                 case PutByKind::DefinePrivateNameById:
                 case PutByKind::DefinePrivateNameByVal:
-                    ASSERT(ident.isPrivateName());
+                    ASSERT(propertyName.isPrivateName());
                     if (!oldStructure->privateElementAdditionsAreCacheable())
                         return RetryCacheLater;
                     break;
@@ -1239,7 +1238,7 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
                     } else {
                         prototypeAccessChain = nullptr;
                         conditionSet = generateConditionsForPrototypePropertyHitCustom(
-                            vm, codeBlock, globalObject, oldStructure, slot.base(), ident.impl(), static_cast<unsigned>(PropertyAttribute::None));
+                            vm, codeBlock, globalObject, oldStructure, slot.base(), propertyName.uid(), static_cast<unsigned>(PropertyAttribute::None));
                         if (!conditionSet.isValid())
                             return GiveUpOnCache;
                     }
@@ -1266,13 +1265,13 @@ static InlineCacheAction tryCachePutBy(JSGlobalObject* globalObject, CodeBlock* 
                         if (!prototypeAccessChain)
                             return GiveUpOnCache;
                         unsigned attributes;
-                        offset = prototypeAccessChain->slotBaseStructure(vm, baseCell->structure())->get(vm, ident.impl(), attributes);
+                        offset = prototypeAccessChain->slotBaseStructure(vm, baseCell->structure())->get(vm, propertyName.uid(), attributes);
                         if (!isValidOffset(offset) || !(attributes & PropertyAttribute::Accessor))
                             return RetryCacheLater;
                     } else {
                         prototypeAccessChain = nullptr;
                         conditionSet = generateConditionsForPrototypePropertyHit(
-                            vm, codeBlock, globalObject, oldStructure, slot.base(), ident.impl());
+                            vm, codeBlock, globalObject, oldStructure, slot.base(), propertyName.uid());
                         if (!conditionSet.isValid())
                             return GiveUpOnCache;
 
@@ -1697,7 +1696,6 @@ static InlineCacheAction tryCacheInBy(
 {
     VM& vm = globalObject->vm();
     AccessGenerationResult result;
-    Identifier ident = Identifier::fromUid(vm, propertyName.uid());
 
     {
         GCSafeConcurrentJSLocker locker(codeBlock->m_lock, vm);
@@ -1766,7 +1764,7 @@ static InlineCacheAction tryCacheInBy(
                 } else {
                     prototypeAccessChain = nullptr;
                     conditionSet = generateConditionsForPrototypePropertyHit(
-                        vm, codeBlock, globalObject, structure, slot.slotBase(), ident.impl());
+                        vm, codeBlock, globalObject, structure, slot.slotBase(), propertyName.uid());
                     if (!conditionSet.isValid())
                         return GiveUpOnCache;
                     ASSERT(slot.isCacheableCustom() || conditionSet.slotBaseCondition().offset() == slot.cachedOffset());
@@ -1794,7 +1792,7 @@ static InlineCacheAction tryCacheInBy(
             } else {
                 prototypeAccessChain = nullptr;
                 conditionSet = generateConditionsForPropertyMiss(
-                    vm, codeBlock, globalObject, structure, ident.impl());
+                    vm, codeBlock, globalObject, structure, propertyName.uid());
                 if (!conditionSet.isValid())
                     return GiveUpOnCache;
             }
@@ -1850,7 +1848,6 @@ static InlineCacheAction tryCacheHasPrivateBrand(JSGlobalObject* globalObject, C
 {
     VM& vm = globalObject->vm();
     AccessGenerationResult result;
-    Identifier ident = Identifier::fromUid(vm, brandID.uid());
 
     {
         GCSafeConcurrentJSLocker locker(codeBlock->m_lock, vm);
@@ -1892,7 +1889,6 @@ static InlineCacheAction tryCacheCheckPrivateBrand(
 {
     VM& vm = globalObject->vm();
     AccessGenerationResult result;
-    Identifier ident = Identifier::fromUid(vm, brandID.uid());
 
     {
         GCSafeConcurrentJSLocker locker(codeBlock->m_lock, vm);
@@ -1934,7 +1930,6 @@ static InlineCacheAction tryCacheSetPrivateBrand(
 {
     VM& vm = globalObject->vm();
     AccessGenerationResult result;
-    Identifier ident = Identifier::fromUid(vm, brandID.uid());
 
     {
         GCSafeConcurrentJSLocker locker(codeBlock->m_lock, vm);

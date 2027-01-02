@@ -2669,7 +2669,7 @@ JSC_DEFINE_JIT_OPERATION(operationPutByIdWithThisStrict, void, (JSGlobalObject* 
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     CacheableIdentifier identifier = CacheableIdentifier::createFromRawBits(rawCacheableIdentifier);
-    Identifier ident = Identifier::fromUid(vm, identifier.uid());
+    Identifier ident = Identifier::fromUid(identifier.uid());
 
     putWithThis<true>(globalObject, encodedBase, encodedThis, encodedValue, ident);
     OPERATION_RETURN(scope);
@@ -2683,7 +2683,7 @@ JSC_DEFINE_JIT_OPERATION(operationPutByIdWithThis, void, (JSGlobalObject* global
     auto scope = DECLARE_THROW_SCOPE(vm);
 
     CacheableIdentifier identifier = CacheableIdentifier::createFromRawBits(rawCacheableIdentifier);
-    Identifier ident = Identifier::fromUid(vm, identifier.uid());
+    Identifier ident = Identifier::fromUid(identifier.uid());
 
     putWithThis<false>(globalObject, encodedBase, encodedThis, encodedValue, ident);
     OPERATION_RETURN(scope);
@@ -2908,7 +2908,7 @@ JSC_DEFINE_JIT_OPERATION(operationDefineAccessorPropertyStringIdent, void, (JSGl
     CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
-    defineAccessorProperty(globalObject, base, Identifier::fromUid(vm, property), getter, setter, attributes);
+    defineAccessorProperty(globalObject, base, Identifier::fromUid(property), getter, setter, attributes);
     OPERATION_RETURN(scope);
 }
 
@@ -6150,7 +6150,7 @@ JSC_DEFINE_JIT_OPERATION(operationResolveScopeForHoistingFuncDeclInEval, Encoded
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
         
-    JSValue resolvedScope = JSScope::resolveScopeForHoistingFuncDeclInEval(globalObject, jsScope, Identifier::fromUid(vm, impl));
+    JSValue resolvedScope = JSScope::resolveScopeForHoistingFuncDeclInEval(globalObject, jsScope, Identifier::fromUid(impl));
     OPERATION_RETURN(scope, JSValue::encode(resolvedScope));
 }
     
@@ -6161,7 +6161,7 @@ JSC_DEFINE_JIT_OPERATION(operationResolveScope, JSCell*, (JSGlobalObject* global
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    JSObject* resolvedScope = JSScope::resolve(globalObject, jsScope, Identifier::fromUid(vm, impl));
+    JSObject* resolvedScope = JSScope::resolve(globalObject, jsScope, Identifier::fromUid(impl));
     OPERATION_RETURN(scope, resolvedScope);
 }
 
@@ -6172,7 +6172,7 @@ JSC_DEFINE_JIT_OPERATION(operationGetDynamicVar, EncodedJSValue, (JSGlobalObject
     JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
     auto scope = DECLARE_THROW_SCOPE(vm);
 
-    Identifier ident = Identifier::fromUid(vm, impl);
+    Identifier ident = Identifier::fromUid(impl);
     OPERATION_RETURN(scope, JSValue::encode(jsScope->getPropertySlot(globalObject, ident, [&] (bool found, PropertySlot& slot) -> JSValue {
         if (!found) {
             GetPutInfo getPutInfo(getPutInfoBits);
@@ -6199,7 +6199,7 @@ ALWAYS_INLINE static void putDynamicVar(JSGlobalObject* globalObject, VM& vm, JS
 {
     auto throwScope = DECLARE_THROW_SCOPE(vm);
 
-    const Identifier& ident = Identifier::fromUid(vm, impl);
+    const Identifier& ident = Identifier::fromUid(impl);
     GetPutInfo getPutInfo(getPutInfoBits);
     bool hasProperty = scope->hasProperty(globalObject, ident);
     RETURN_IF_EXCEPTION(throwScope, void());

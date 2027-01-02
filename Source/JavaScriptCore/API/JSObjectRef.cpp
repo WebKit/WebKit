@@ -141,7 +141,7 @@ JSObjectRef JSObjectMakeFunction(JSContextRef ctx, JSStringRef name, unsigned pa
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
     startingLineNumber = std::max(1, startingLineNumber);
-    Identifier nameID = name ? name->identifier(&vm) : Identifiers::anonymousAtom();
+    Identifier nameID = name ? name->identifier() : Identifiers::anonymousAtom();
     
     MarkedArgumentBuffer args;
     args.ensureCapacity(parameterCount + 1);
@@ -341,7 +341,7 @@ bool JSObjectHasProperty(JSContextRef ctx, JSObjectRef object, JSStringRef prope
 
     JSObject* jsObject = toJS(object);
     
-    return jsObject->hasProperty(globalObject, propertyName->identifier(&vm));
+    return jsObject->hasProperty(globalObject, propertyName->identifier());
 }
 
 JSValueRef JSObjectGetProperty(JSContextRef ctx, JSObjectRef object, JSStringRef propertyName, JSValueRef* exception)
@@ -357,7 +357,7 @@ JSValueRef JSObjectGetProperty(JSContextRef ctx, JSObjectRef object, JSStringRef
 
     JSObject* jsObject = toJS(object);
 
-    JSValue jsValue = jsObject->get(globalObject, propertyName->identifier(&vm));
+    JSValue jsValue = jsObject->get(globalObject, propertyName->identifier());
     if (handleExceptionIfNeeded(scope, ctx, exception) == ExceptionStatus::DidThrow)
         return nullptr;
     return toRef(globalObject, jsValue);
@@ -375,7 +375,7 @@ void JSObjectSetProperty(JSContextRef ctx, JSObjectRef object, JSStringRef prope
     auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
 
     JSObject* jsObject = toJS(object);
-    Identifier name(propertyName->identifier(&vm));
+    Identifier name(propertyName->identifier());
     JSValue jsValue = toJS(globalObject, value);
 
     bool doesNotHaveProperty = attributes && !jsObject->hasProperty(globalObject, name);
@@ -539,7 +539,7 @@ bool JSObjectDeleteProperty(JSContextRef ctx, JSObjectRef object, JSStringRef pr
 
     JSObject* jsObject = toJS(object);
 
-    bool result = JSCell::deleteProperty(jsObject, globalObject, propertyName->identifier(&vm));
+    bool result = JSCell::deleteProperty(jsObject, globalObject, propertyName->identifier());
     if (handleExceptionIfNeeded(scope, ctx, exception) == ExceptionStatus::DidThrow)
         return false;
     return result;
@@ -618,7 +618,7 @@ JSValueRef JSObjectGetPrivateProperty(JSContextRef ctx, JSObjectRef object, JSSt
     JSLockHolder locker(vm);
     JSObject* jsObject = toJS(object);
     JSValue result;
-    Identifier name(propertyName->identifier(&vm));
+    Identifier name(propertyName->identifier());
 
 
     // Get wrapped object if proxied
@@ -643,7 +643,7 @@ bool JSObjectSetPrivateProperty(JSContextRef ctx, JSObjectRef object, JSStringRe
     JSLockHolder locker(vm);
     JSObject* jsObject = toJS(object);
     JSValue jsValue = value ? toJS(globalObject, value) : JSValue();
-    Identifier name(propertyName->identifier(&vm));
+    Identifier name(propertyName->identifier());
 
     // Get wrapped object if proxied
     if (jsObject->inherits<JSGlobalProxy>())
@@ -672,7 +672,7 @@ bool JSObjectDeletePrivateProperty(JSContextRef ctx, JSObjectRef object, JSStrin
     VM& vm = globalObject->vm();
     JSLockHolder locker(vm);
     JSObject* jsObject = toJS(object);
-    Identifier name(propertyName->identifier(&vm));
+    Identifier name(propertyName->identifier());
 
     // Get wrapped object if proxied
     if (jsObject->inherits<JSGlobalProxy>())
@@ -849,7 +849,7 @@ void JSPropertyNameAccumulatorAddName(JSPropertyNameAccumulatorRef array, JSStri
     PropertyNameArrayBuilder* propertyNames = toJS(array);
     VM& vm = propertyNames->vm();
     JSLockHolder locker(vm);
-    propertyNames->add(propertyName->identifier(&vm));
+    propertyNames->add(propertyName->identifier());
 }
 
 JSObjectRef JSObjectGetProxyTarget(JSObjectRef objectRef)

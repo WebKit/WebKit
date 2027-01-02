@@ -244,7 +244,7 @@ private:
     void addProperty(VM& vm, ASCIILiteral name, JSValue value)
     {
         DollarVMAssertScope assertScope;
-        Identifier identifier = Identifier::fromString(vm, name);
+        Identifier identifier = Identifier::fromString(name);
         putDirect(vm, identifier, value);
     }
 };
@@ -581,14 +581,13 @@ public:
     static bool getOwnPropertySlot(JSObject* object, JSGlobalObject* globalObject, PropertyName propertyName, PropertySlot& slot)
     {
         DollarVMAssertScope assertScope;
-        VM& vm = globalObject->vm();
         CustomGetter* thisObject = uncheckedDowncast<CustomGetter>(object);
-        if (propertyName == PropertyName(Identifier::fromString(vm, "customGetter"_s))) {
+        if (propertyName == PropertyName(Identifier::fromString("customGetter"_s))) {
             slot.setCacheableCustom(thisObject, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum, customGetterValueGetter);
             return true;
         }
         
-        if (propertyName == PropertyName(Identifier::fromString(vm, "customGetterAccessor"_s))) {
+        if (propertyName == PropertyName(Identifier::fromString("customGetterAccessor"_s))) {
             slot.setCacheableCustom(thisObject, PropertyAttribute::DontDelete | PropertyAttribute::ReadOnly | PropertyAttribute::DontEnum | PropertyAttribute::CustomAccessor, customGetterAcessorGetter);
             return true;
         }
@@ -606,7 +605,7 @@ JSC_DEFINE_CUSTOM_GETTER(customGetterValueGetter, (JSGlobalObject* globalObject,
     CustomGetter* thisObject = dynamicDowncast<CustomGetter>(JSValue::decode(thisValue));
     if (!thisObject)
         return throwVMTypeError(globalObject, scope);
-    bool shouldThrow = thisObject->get(globalObject, PropertyName(Identifier::fromString(vm, "shouldThrow"_s))).toBoolean(globalObject);
+    bool shouldThrow = thisObject->get(globalObject, PropertyName(Identifier::fromString("shouldThrow"_s))).toBoolean(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
     if (shouldThrow)
         return throwVMTypeError(globalObject, scope);
@@ -622,7 +621,7 @@ JSC_DEFINE_CUSTOM_GETTER(customGetterAcessorGetter, (JSGlobalObject* globalObjec
     JSObject* thisObject = dynamicDowncast<JSObject>(JSValue::decode(thisValue));
     if (!thisObject)
         return throwVMTypeError(globalObject, scope);
-    bool shouldThrow = thisObject->get(globalObject, PropertyName(Identifier::fromString(vm, "shouldThrow"_s))).toBoolean(globalObject);
+    bool shouldThrow = thisObject->get(globalObject, PropertyName(Identifier::fromString("shouldThrow"_s))).toBoolean(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
     if (shouldThrow)
         return throwVMTypeError(globalObject, scope);
@@ -768,7 +767,7 @@ JSC_DEFINE_CUSTOM_GETTER(testStaticAccessorGetter, (JSGlobalObject* globalObject
     if (!thisObject)
         return throwVMTypeError(globalObject, scope);
 
-    if (JSValue result = thisObject->getDirect(vm, PropertyName(Identifier::fromString(vm, "testField"_s))))
+    if (JSValue result = thisObject->getDirect(vm, PropertyName(Identifier::fromString("testField"_s))))
         return JSValue::encode(result);
     return JSValue::encode(jsUndefined());
 }
@@ -784,7 +783,7 @@ JSC_DEFINE_CUSTOM_SETTER(testStaticAccessorPutter, (JSGlobalObject* globalObject
     RETURN_IF_EXCEPTION(scope, false);
     RELEASE_ASSERT(thisObject);
 
-    return thisObject->putDirect(vm, PropertyName(Identifier::fromString(vm, "testField"_s)), JSValue::decode(value));
+    return thisObject->putDirect(vm, PropertyName(Identifier::fromString("testField"_s)), JSValue::decode(value));
 }
 
 static const struct CompactHashIndex staticCustomAccessorTableIndex[4] = {
@@ -866,7 +865,7 @@ JSC_DEFINE_CUSTOM_SETTER(testStaticValuePutter, (JSGlobalObject* globalObject, E
     if (!thisObject)
         return throwVMTypeError(globalObject, scope);
 
-    return thisObject->putDirect(vm, PropertyName(Identifier::fromString(vm, "testStaticValue"_s)), JSValue::decode(value));
+    return thisObject->putDirect(vm, PropertyName(Identifier::fromString("testStaticValue"_s)), JSValue::decode(value));
 }
 
 JSC_DEFINE_CUSTOM_SETTER(testStaticValuePutterSetFlag, (JSGlobalObject* globalObject, EncodedJSValue thisValue, EncodedJSValue, PropertyName))
@@ -879,7 +878,7 @@ JSC_DEFINE_CUSTOM_SETTER(testStaticValuePutterSetFlag, (JSGlobalObject* globalOb
     if (!thisObject)
         return throwVMTypeError(globalObject, scope);
 
-    return thisObject->putDirect(vm, PropertyName(Identifier::fromString(vm, "testStaticValueSetterCalled"_s)), jsBoolean(true));
+    return thisObject->putDirect(vm, PropertyName(Identifier::fromString("testStaticValueSetterCalled"_s)), jsBoolean(true));
 }
 
 static const struct CompactHashIndex staticCustomValueTableIndex[5] = {
@@ -1171,11 +1170,11 @@ void DOMJITGetter::finishCreation(VM& vm)
     {
         const DOMJIT::GetterSetter* domJIT = &DOMJITGetterDOMJIT;
         auto* customGetterSetter = DOMAttributeGetterSetter::create(vm, domJIT->getter(), nullptr, DOMAttributeAnnotation { DOMJITNode::info(), domJIT });
-        putDirectCustomAccessor(vm, Identifier::fromString(vm, "customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
+        putDirectCustomAccessor(vm, Identifier::fromString("customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
     }
     {
         auto* customGetterSetter = DOMAttributeGetterSetter::create(vm, domJITGetterCustomGetter, nullptr, DOMAttributeAnnotation { DOMJITNode::info(), nullptr });
-        putDirectCustomAccessor(vm, Identifier::fromString(vm, "customGetter2"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
+        putDirectCustomAccessor(vm, Identifier::fromString("customGetter2"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
     }
 }
 
@@ -1277,7 +1276,7 @@ void DOMJITGetterNoEffects::finishCreation(VM& vm)
     Base::finishCreation(vm);
     const DOMJIT::GetterSetter* domJIT = &DOMJITGetterNoEffectsDOMJIT;
     auto* customGetterSetter = DOMAttributeGetterSetter::create(vm, domJIT->getter(), nullptr, DOMAttributeAnnotation { DOMJITNode::info(), domJIT });
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
+    putDirectCustomAccessor(vm, Identifier::fromString("customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
 }
 
 JSC_DEFINE_CUSTOM_GETTER(domJITGetterNoEffectCustomGetter, (JSGlobalObject* globalObject, EncodedJSValue thisValue, PropertyName))
@@ -1422,8 +1421,8 @@ void DOMJITGetterComplex::finishCreation(VM& vm, JSGlobalObject* globalObject)
     Base::finishCreation(vm);
     const DOMJIT::GetterSetter* domJIT = &DOMJITGetterComplexDOMJIT;
     auto* customGetterSetter = DOMAttributeGetterSetter::create(vm, domJIT->getter(), nullptr, DOMAttributeAnnotation { DOMJITGetterComplex::info(), domJIT });
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "enableException"_s), 0, functionDOMJITGetterComplexEnableException, ImplementationVisibility::Public, NoIntrinsic, 0);
+    putDirectCustomAccessor(vm, Identifier::fromString("customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("enableException"_s), 0, functionDOMJITGetterComplexEnableException, ImplementationVisibility::Public, NoIntrinsic, 0);
 }
 
 JSC_DECLARE_JIT_OPERATION(functionDOMJITFunctionObjectWithoutTypeCheck, EncodedJSValue, (JSGlobalObject* globalObject, DOMJITNode*));
@@ -1505,7 +1504,7 @@ void DOMJITFunctionObject::finishCreation(VM& vm, JSGlobalObject* globalObject)
 {
     DollarVMAssertScope assertScope;
     Base::finishCreation(vm);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "func"_s), 0, functionDOMJITFunctionObjectWithTypeCheck, ImplementationVisibility::Public, NoIntrinsic, &DOMJITFunctionObjectSignature, static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("func"_s), 0, functionDOMJITFunctionObjectWithTypeCheck, ImplementationVisibility::Public, NoIntrinsic, &DOMJITFunctionObjectSignature, static_cast<unsigned>(PropertyAttribute::ReadOnly));
 }
 
 JSC_DECLARE_JIT_OPERATION(functionDOMJITCheckJSCastObjectWithoutTypeCheck, EncodedJSValue, (JSGlobalObject* globalObject, DOMJITNode* node));
@@ -1568,7 +1567,7 @@ void DOMJITCheckJSCastObject::finishCreation(VM& vm, JSGlobalObject* globalObjec
 {
     DollarVMAssertScope assertScope;
     Base::finishCreation(vm);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "func"_s), 0, functionDOMJITCheckJSCastObjectWithTypeCheck, ImplementationVisibility::Public, NoIntrinsic, &DOMJITCheckJSCastObjectSignature, static_cast<unsigned>(PropertyAttribute::ReadOnly));
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("func"_s), 0, functionDOMJITCheckJSCastObjectWithTypeCheck, ImplementationVisibility::Public, NoIntrinsic, &DOMJITCheckJSCastObjectSignature, static_cast<unsigned>(PropertyAttribute::ReadOnly));
 }
 
 static JSC_DECLARE_CUSTOM_GETTER(domJITGetterBaseJSObjectCustomGetter);
@@ -1646,7 +1645,7 @@ void DOMJITGetterBaseJSObject::finishCreation(VM& vm)
     Base::finishCreation(vm);
     const DOMJIT::GetterSetter* domJIT = &DOMJITGetterBaseJSObjectDOMJIT;
     auto* customGetterSetter = DOMAttributeGetterSetter::create(vm, domJIT->getter(), nullptr, DOMAttributeAnnotation { JSObject::info(), domJIT });
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
+    putDirectCustomAccessor(vm, Identifier::fromString("customGetter"_s), customGetterSetter, PropertyAttribute::ReadOnly | PropertyAttribute::CustomAccessor);
 }
 
 JSC_DEFINE_CUSTOM_GETTER(domJITGetterBaseJSObjectCustomGetter, (JSGlobalObject* globalObject, EncodedJSValue thisValue, PropertyName))
@@ -1754,7 +1753,7 @@ JSC_DEFINE_CUSTOM_GETTER(customGetValue2, (JSGlobalObject* globalObject, Encoded
     RELEASE_ASSERT(JSValue::decode(slotValue).inherits<JSTestCustomGetterSetter>());
 
     auto* target = uncheckedDowncast<JSTestCustomGetterSetter>(JSValue::decode(slotValue));
-    JSValue value = target->getDirect(vm, Identifier::fromString(vm, "value2"_s));
+    JSValue value = target->getDirect(vm, Identifier::fromString("value2"_s));
     return JSValue::encode(value ? value : jsUndefined());
 }
 
@@ -1771,7 +1770,6 @@ JSC_DEFINE_CUSTOM_GETTER(customGetValueGlobalObject, (JSGlobalObject* globalObje
 JSC_DEFINE_CUSTOM_SETTER(customSetAccessor, (JSGlobalObject* globalObject, EncodedJSValue thisObject, EncodedJSValue encodedValue, PropertyName))
 {
     DollarVMAssertScope assertScope;
-    VM& vm = globalObject->vm();
 
     JSValue value = JSValue::decode(encodedValue);
     if (!value.isObject())
@@ -1779,7 +1777,7 @@ JSC_DEFINE_CUSTOM_SETTER(customSetAccessor, (JSGlobalObject* globalObject, Encod
 
     JSObject* object = asObject(value);
     PutPropertySlot slot(object);
-    object->put(object, globalObject, Identifier::fromString(vm, "result"_s), JSValue::decode(thisObject), slot);
+    object->put(object, globalObject, Identifier::fromString("result"_s), JSValue::decode(thisObject), slot);
 
     return true;
 }
@@ -1787,7 +1785,6 @@ JSC_DEFINE_CUSTOM_SETTER(customSetAccessor, (JSGlobalObject* globalObject, Encod
 JSC_DEFINE_CUSTOM_SETTER(customSetAccessorGlobalObject, (JSGlobalObject* globalObject, EncodedJSValue, EncodedJSValue encodedValue, PropertyName))
 {
     DollarVMAssertScope assertScope;
-    VM& vm = globalObject->vm();
 
     JSValue value = JSValue::decode(encodedValue);
     if (!value.isObject())
@@ -1795,7 +1792,7 @@ JSC_DEFINE_CUSTOM_SETTER(customSetAccessorGlobalObject, (JSGlobalObject* globalO
 
     JSObject* object = asObject(value);
     PutPropertySlot slot(object);
-    object->put(object, globalObject, Identifier::fromString(vm, "result"_s), globalObject->globalThis(), slot);
+    object->put(object, globalObject, Identifier::fromString("result"_s), globalObject->globalThis(), slot);
 
     return true;
 }
@@ -1803,7 +1800,6 @@ JSC_DEFINE_CUSTOM_SETTER(customSetAccessorGlobalObject, (JSGlobalObject* globalO
 JSC_DEFINE_CUSTOM_SETTER(customSetValue, (JSGlobalObject* globalObject, EncodedJSValue slotValue, EncodedJSValue encodedValue, PropertyName))
 {
     DollarVMAssertScope assertScope;
-    VM& vm = globalObject->vm();
 
     RELEASE_ASSERT(JSValue::decode(slotValue).inherits<JSTestCustomGetterSetter>());
 
@@ -1813,7 +1809,7 @@ JSC_DEFINE_CUSTOM_SETTER(customSetValue, (JSGlobalObject* globalObject, EncodedJ
 
     JSObject* object = asObject(value);
     PutPropertySlot slot(object);
-    object->put(object, globalObject, Identifier::fromString(vm, "result"_s), JSValue::decode(slotValue), slot);
+    object->put(object, globalObject, Identifier::fromString("result"_s), JSValue::decode(slotValue), slot);
 
     return true;
 }
@@ -1821,7 +1817,6 @@ JSC_DEFINE_CUSTOM_SETTER(customSetValue, (JSGlobalObject* globalObject, EncodedJ
 JSC_DEFINE_CUSTOM_SETTER(customSetValueGlobalObject, (JSGlobalObject* globalObject, EncodedJSValue slotValue, EncodedJSValue encodedValue, PropertyName))
 {
     DollarVMAssertScope assertScope;
-    VM& vm = globalObject->vm();
 
     RELEASE_ASSERT(JSValue::decode(slotValue).inherits<JSTestCustomGetterSetter>());
 
@@ -1831,7 +1826,7 @@ JSC_DEFINE_CUSTOM_SETTER(customSetValueGlobalObject, (JSGlobalObject* globalObje
 
     JSObject* object = asObject(value);
     PutPropertySlot slot(object);
-    object->put(object, globalObject, Identifier::fromString(vm, "result"_s), globalObject->globalThis(), slot);
+    object->put(object, globalObject, Identifier::fromString("result"_s), globalObject->globalThis(), slot);
 
     return true;
 }
@@ -1844,7 +1839,7 @@ JSC_DEFINE_CUSTOM_SETTER(customSetValue2, (JSGlobalObject* globalObject, Encoded
     RELEASE_ASSERT(JSValue::decode(slotValue).inherits<JSTestCustomGetterSetter>());
     auto* target = uncheckedDowncast<JSTestCustomGetterSetter>(JSValue::decode(slotValue));
     PutPropertySlot slot(target);
-    target->putDirect(vm, Identifier::fromString(vm, "value2"_s), JSValue::decode(encodedValue));
+    target->putDirect(vm, Identifier::fromString("value2"_s), JSValue::decode(encodedValue));
     return true;
 }
 
@@ -1868,22 +1863,22 @@ void JSTestCustomGetterSetter::finishCreation(VM& vm)
     DollarVMAssertScope assertScope;
     Base::finishCreation(vm);
 
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customValue"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customValue"_s),
         CustomGetterSetter::create(vm, customGetValue, customSetValue), 0);
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customValue2"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customValue2"_s),
         CustomGetterSetter::create(vm, customGetValue2, customSetValue2), static_cast<unsigned>(PropertyAttribute::CustomValue));
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customAccessor"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customAccessor"_s),
         CustomGetterSetter::create(vm, customGetAccessor, customSetAccessor), static_cast<unsigned>(PropertyAttribute::CustomAccessor));
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customValueGlobalObject"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customValueGlobalObject"_s),
         CustomGetterSetter::create(vm, customGetValueGlobalObject, customSetValueGlobalObject), static_cast<unsigned>(PropertyAttribute::CustomValue));
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customAccessorGlobalObject"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customAccessorGlobalObject"_s),
         CustomGetterSetter::create(vm, customGetAccessorGlobalObject, customSetAccessorGlobalObject), static_cast<unsigned>(PropertyAttribute::CustomAccessor));
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customValueNoSetter"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customValueNoSetter"_s),
         CustomGetterSetter::create(vm, customGetValue, nullptr), static_cast<unsigned>(PropertyAttribute::CustomValue));
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customAccessorReadOnly"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customAccessorReadOnly"_s),
         CustomGetterSetter::create(vm, customGetAccessor, nullptr), PropertyAttribute::CustomAccessor | PropertyAttribute::ReadOnly);
 
-    putDirectCustomAccessor(vm, Identifier::fromString(vm, "customFunction"_s),
+    putDirectCustomAccessor(vm, Identifier::fromString("customFunction"_s),
         CustomGetterSetter::create(vm, customGetAccessor, customFunctionSetter), static_cast<unsigned>(PropertyAttribute::CustomAccessor));
 
 }
@@ -1993,8 +1988,8 @@ public:
         Base::finishCreation(vm);
 
         JSGlobalObject* globalObject = this->realm();
-        putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "addBytes"_s), 0, functionWasmStreamingParserAddBytes, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
-        putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "finalize"_s), 0, functionWasmStreamingParserFinalize, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirectNativeFunction(vm, globalObject, Identifier::fromString("addBytes"_s), 0, functionWasmStreamingParserAddBytes, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirectNativeFunction(vm, globalObject, Identifier::fromString("finalize"_s), 0, functionWasmStreamingParserFinalize, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
 
     DECLARE_INFO;
@@ -2081,7 +2076,7 @@ public:
         Base::finishCreation(vm);
 
         JSGlobalObject* globalObject = this->realm();
-        putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "addBytes"_s), 0, functionWasmStreamingCompilerAddBytes, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
+        putDirectNativeFunction(vm, globalObject, Identifier::fromString("addBytes"_s), 0, functionWasmStreamingCompilerAddBytes, ImplementationVisibility::Public, NoIntrinsic, static_cast<unsigned>(PropertyAttribute::DontEnum));
     }
 
     DECLARE_VISIT_CHILDREN;
@@ -3643,7 +3638,7 @@ JSC_DEFINE_HOST_FUNCTION(functionCreateBuiltin, (JSGlobalObject* globalObject, C
     }
 
     SourceCode source = makeSource(functionText->get(), { }, SourceTaintedOrigin::Untainted);
-    JSFunction* func = JSFunction::create(vm, globalObject, createBuiltinExecutable(vm, source, Identifier::fromString(vm, "foo"_s), visibility, ConstructorKind::None, ConstructAbility::CannotConstruct, InlineAttribute::None)->link(vm, nullptr, source, nullptr), globalObject);
+    JSFunction* func = JSFunction::create(vm, globalObject, createBuiltinExecutable(vm, source, Identifier::fromString("foo"_s), visibility, ConstructorKind::None, ConstructAbility::CannotConstruct, InlineAttribute::None)->link(vm, nullptr, source, nullptr), globalObject);
 
     return JSValue::encode(func);
 }
@@ -4120,7 +4115,7 @@ JSC_DEFINE_HOST_FUNCTION(functionInstallPropertyInlineCacheClearingWatchpointWit
     auto* header = std::bit_cast<uint64_t*>(proto);
     uint64_t savedHeader = *header;
     scribble(proto, sizeof(JSCell));
-    sibling->putDirect(vm, Identifier::fromString(vm, "triggerTransition"_s), jsBoolean(true));
+    sibling->putDirect(vm, Identifier::fromString("triggerTransition"_s), jsBoolean(true));
     *header = savedHeader;
 
     return JSValue::encode(jsUndefined());
@@ -4195,7 +4190,7 @@ JSC_DEFINE_HOST_FUNCTION(functionHelperThreadPoolStatistics, (JSGlobalObject* gl
 
     auto statistics = HelperThreadPool::singleton().statistics();
     auto put = [&](JSObject* object, ASCIILiteral name, double value) {
-        object->putDirect(vm, Identifier::fromString(vm, name), jsNumber(value));
+        object->putDirect(vm, Identifier::fromString(name), jsNumber(value));
     };
     JSObject* result = constructEmptyObject(globalObject);
     put(result, "capacity"_s, statistics.capacity);
@@ -4214,7 +4209,7 @@ JSC_DEFINE_HOST_FUNCTION(functionHelperThreadPoolStatistics, (JSGlobalObject* gl
         put(classResult, "tasks"_s, classStatistics.tasks);
         put(classResult, "tasksWithNoWork"_s, classStatistics.tasksWithNoWork);
         put(classResult, "migrations"_s, classStatistics.migrations);
-        result->putDirect(vm, Identifier::fromString(vm, helperThreadClassName(static_cast<HelperThreadClass>(i))), classResult);
+        result->putDirect(vm, Identifier::fromString(helperThreadClassName(static_cast<HelperThreadClass>(i))), classResult);
     }
     return JSValue::encode(result);
 }
@@ -4420,7 +4415,7 @@ JSC_DEFINE_HOST_FUNCTION(functionGetConcurrently, (JSGlobalObject* globalObject,
         return JSValue::encode(jsNull());
     RefPtr property = callFrame->argument(1).toWTFString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    auto name = PropertyName(Identifier::fromString(vm, property.get()));
+    auto name = PropertyName(Identifier::fromString(property.get()));
     auto offset = obj->structure()->getConcurrently(name.uid());
     if (offset != invalidOffset)
         ASSERT(JSValue::encode(obj->getDirect(offset)));
@@ -4974,18 +4969,18 @@ void JSDollarVM::finishCreation(VM& vm)
     addFunction(vm, allowIfNotFuzz, "exit"_s, functionExit, 0);
     addFunction(vm, allowIfNotFuzz, "failAssertionOnAnotherThread"_s, functionFailAssertionOnAnotherThread, 0);
 
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "dfgTrue"_s), 0, functionDFGTrue, ImplementationVisibility::Public, DFGTrueIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "ftlTrue"_s), 0, functionFTLTrue, ImplementationVisibility::Public, FTLTrueIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "omgTrue"_s), 0, functionOMGTrue, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "isIPIntFrame"_s), 0, functionIsIPIntFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "isBBQFrame"_s), 0, functionIsBBQFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "isOMGFrame"_s), 0, functionIsOMGFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "isOMGForOSREntryFrame"_s), 0, functionIsOMGForOSREntryFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("dfgTrue"_s), 0, functionDFGTrue, ImplementationVisibility::Public, DFGTrueIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("ftlTrue"_s), 0, functionFTLTrue, ImplementationVisibility::Public, FTLTrueIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("omgTrue"_s), 0, functionOMGTrue, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("isIPIntFrame"_s), 0, functionIsIPIntFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("isBBQFrame"_s), 0, functionIsBBQFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("isOMGFrame"_s), 0, functionIsOMGFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("isOMGForOSREntryFrame"_s), 0, functionIsOMGForOSREntryFrame, ImplementationVisibility::Public, NoIntrinsic, jsDollarVMPropertyAttributes);
 
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "cpuMfence"_s), 0, functionCpuMfence, ImplementationVisibility::Public, CPUMfenceIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "cpuRdtsc"_s), 0, functionCpuRdtsc, ImplementationVisibility::Public, CPURdtscIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "cpuCpuid"_s), 0, functionCpuCpuid, ImplementationVisibility::Public, CPUCpuidIntrinsic, jsDollarVMPropertyAttributes);
-    putDirectNativeFunction(vm, globalObject, Identifier::fromString(vm, "cpuPause"_s), 0, functionCpuPause, ImplementationVisibility::Public, CPUPauseIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("cpuMfence"_s), 0, functionCpuMfence, ImplementationVisibility::Public, CPUMfenceIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("cpuRdtsc"_s), 0, functionCpuRdtsc, ImplementationVisibility::Public, CPURdtscIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("cpuCpuid"_s), 0, functionCpuCpuid, ImplementationVisibility::Public, CPUCpuidIntrinsic, jsDollarVMPropertyAttributes);
+    putDirectNativeFunction(vm, globalObject, Identifier::fromString("cpuPause"_s), 0, functionCpuPause, ImplementationVisibility::Public, CPUPauseIntrinsic, jsDollarVMPropertyAttributes);
     addFunction(vm, alwaysAllow, "cpuClflush"_s, functionCpuClflush, 2);
 
     addFunction(vm, alwaysAllow, "llintTrue"_s, functionLLintTrue, 0);
@@ -5193,14 +5188,14 @@ void JSDollarVM::finishCreation(VM& vm)
 void JSDollarVM::addFunction(VM& vm, JSGlobalObject* globalObject, ASCIILiteral name, NativeFunction function, unsigned arguments)
 {
     DollarVMAssertScope assertScope;
-    Identifier identifier = Identifier::fromString(vm, name);
+    Identifier identifier = Identifier::fromString(name);
     putDirect(vm, identifier, JSFunction::create(vm, globalObject, arguments, identifier.impl(), function, ImplementationVisibility::Public), jsDollarVMPropertyAttributes);
 }
 
 void JSDollarVM::addConstructibleFunction(VM& vm, JSGlobalObject* globalObject, ASCIILiteral name, NativeFunction function, unsigned arguments)
 {
     DollarVMAssertScope assertScope;
-    Identifier identifier = Identifier::fromString(vm, name);
+    Identifier identifier = Identifier::fromString(name);
     putDirect(vm, identifier, JSFunction::create(vm, globalObject, arguments, identifier.impl(), function, ImplementationVisibility::Public, NoIntrinsic, function), jsDollarVMPropertyAttributes);
 }
 

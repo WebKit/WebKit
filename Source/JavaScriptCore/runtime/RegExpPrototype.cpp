@@ -840,7 +840,7 @@ static NEVER_INLINE JSArray* tryAddToRegExpSplitCache(JSGlobalObject* globalObje
                 });
             } else {
                 auto subView = input.substring(start, length);
-                auto identifier = subView.is8Bit() ? Identifier::fromString(vm, subView.span8()) : Identifier::fromString(vm, subView.span16());
+                auto identifier = subView.is8Bit() ? Identifier::fromString(subView.span8()) : Identifier::fromString(subView.span16());
 
                 DeferGC defer(vm);
                 string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {
@@ -1411,7 +1411,7 @@ static inline RefPtr<StringImpl> getSubstitution(JSGlobalObject* globalObject, S
                 size_t groupNameEndIndex = find(replacement, '>', groupNameStartIndex);
                 if (groupNameEndIndex != notFound) {
                     RefPtr<StringImpl> groupName = substring(replacement, groupNameStartIndex, groupNameEndIndex - groupNameStartIndex);
-                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(vm, groupName.get()));
+                    JSValue capture = namedCaptures->get(globalObject, Identifier::fromString(groupName.get()));
                     RETURN_IF_EXCEPTION(scope, nullptr);
                     if (!capture.isUndefined()) {
                         RefPtr<StringImpl> captureString = capture.toWTFString(globalObject);

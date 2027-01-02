@@ -36,8 +36,7 @@
 namespace JSC {
 
 ModuleAnalyzer::ModuleAnalyzer(JSGlobalObject* globalObject, const Identifier& moduleKey, const SourceCode& sourceCode, CodeFeatures features)
-    : m_vm(globalObject->vm())
-    , m_moduleRecord(JSModuleRecord::create(globalObject, m_vm, globalObject->moduleRecordStructure(), moduleKey, sourceCode, features))
+    : m_moduleRecord(JSModuleRecord::create(globalObject, globalObject->vm(), globalObject->moduleRecordStructure(), moduleKey, sourceCode, features))
 {
 }
 
@@ -70,7 +69,7 @@ void ModuleAnalyzer::exportVariable(ModuleProgramNode& moduleProgramNode, const 
     // Exported module local variable.
     if (!variable.isImported()) {
         for (auto& exportName : moduleProgramNode.moduleScopeData().exportedBindings().get(localName.get()))
-            moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createLocal(Identifier::fromUid(m_vm, exportName.get()), Identifier::fromUid(m_vm, localName.get())));
+            moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createLocal(Identifier::fromUid(exportName.get()), Identifier::fromUid(localName.get())));
         return;
     }
 
@@ -86,9 +85,9 @@ void ModuleAnalyzer::exportVariable(ModuleProgramNode& moduleProgramNode, const 
         // Sec 15.2.1.16.1 step 11-a-ii-2-b https://tc39.github.io/ecma262/#sec-parsemodule
         for (auto& exportName : moduleProgramNode.moduleScopeData().exportedBindings().get(localName.get())) {
             if (importEntry.phase == AbstractModuleRecord::ModulePhase::Defer)
-                moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createLocal(Identifier::fromUid(m_vm, exportName.get()), Identifier::fromUid(m_vm, localName.get())));
+                moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createLocal(Identifier::fromUid(exportName.get()), Identifier::fromUid(localName.get())));
             else
-                moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createNamespace(Identifier::fromUid(m_vm, exportName.get()), importEntry.moduleRequest, importEntry.moduleRequestType));
+                moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createNamespace(Identifier::fromUid(exportName.get()), importEntry.moduleRequest, importEntry.moduleRequestType));
         }
         return;
     }
@@ -97,7 +96,7 @@ void ModuleAnalyzer::exportVariable(ModuleProgramNode& moduleProgramNode, const 
     // import a from "mod"
     // export { a }
     for (auto& exportName : moduleProgramNode.moduleScopeData().exportedBindings().get(localName.get()))
-        moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createIndirect(Identifier::fromUid(m_vm, exportName.get()), importEntry.importName, importEntry.moduleRequest, importEntry.moduleRequestType));
+        moduleRecord()->addExportEntry(JSModuleRecord::ExportEntry::createIndirect(Identifier::fromUid(exportName.get()), importEntry.importName, importEntry.moduleRequest, importEntry.moduleRequestType));
 }
 
 

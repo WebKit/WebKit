@@ -45,7 +45,7 @@ JSC_DEFINE_HOST_FUNCTION(customSetterFunctionCall, (JSGlobalObject* globalObject
 
 JSCustomSetterFunction::JSCustomSetterFunction(VM& vm, NativeExecutable* executable, JSGlobalObject* globalObject, Structure* structure, const PropertyName& propertyName, CustomFunctionPointer setter)
     : Base(vm, executable, globalObject, structure)
-    , m_propertyName(Identifier::fromUid(vm, propertyName.uid()))
+    , m_propertyName(Identifier::fromUid(propertyName.uid()))
     , m_setter(setter)
 {
 }

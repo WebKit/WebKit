@@ -159,7 +159,7 @@ JSObject* JSLazyEventListener::initializeJSFunction(ScriptExecutionContext& exec
     int overrideLineNumber = m_sourcePosition.m_line.oneBasedInt();
 
     JSObject* jsFunction = constructFunctionSkippingEvalEnabledCheck(
-        lexicalGlobalObject, code.releaseImpl(), lexicallyScopedFeatures, Identifier::fromString(vm, m_functionName.impl()),
+        lexicalGlobalObject, code.releaseImpl(), lexicallyScopedFeatures, Identifier::fromString(m_functionName.impl()),
         SourceOrigin { m_sourceURL, CachedScriptFetcher::create(document->charset()) },
         protect(m_sourceURL.string()).get(), m_sourceTaintedOrigin, m_sourcePosition, overrideLineNumber, functionConstructorParametersEndPosition);
     if (scope.exception()) [[unlikely]] {

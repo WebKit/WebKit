@@ -401,7 +401,7 @@ bool WorkerOrWorkletScriptController::loadModuleSynchronously(WorkerScriptFetche
     {
         JSC::JSPromise* promise;
         if (sourceCode.url().isValid()) {
-            Identifier key = Identifier::fromString(vm, protect(sourceCode.url().string()).get());
+            Identifier key = Identifier::fromString(protect(sourceCode.url().string()).get());
             promise = JSExecState::loadModule(globalObject, key, sourceCode.jsSourceCode(), protector.ptr());
         } else
             promise = JSExecState::loadModule(globalObject, sourceCode.jsSourceCode(), protector.ptr());
@@ -526,7 +526,7 @@ void WorkerOrWorkletScriptController::linkAndEvaluateModule(WorkerScriptFetcher&
     JSLockHolder lock { vm };
 
     NakedPtr<JSC::Exception> returnedException;
-    JSC::JSPromise* promise = JSExecState::linkAndEvaluateModule(globalObject, Identifier::fromUid(vm, protect(scriptFetcher.moduleKey()).get()), nullptr, returnedException);
+    JSC::JSPromise* promise = JSExecState::linkAndEvaluateModule(globalObject, Identifier::fromUid(protect(scriptFetcher.moduleKey()).get()), nullptr, returnedException);
     if ((returnedException && vm.isTerminationException(returnedException)) || isTerminatingExecution()) {
         forbidExecution();
         return;

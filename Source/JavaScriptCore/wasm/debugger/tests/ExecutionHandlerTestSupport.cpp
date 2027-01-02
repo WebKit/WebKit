@@ -188,10 +188,10 @@ private:
         JSC::Identifier shouldExitId = JSC::Identifiers::shouldExitAtom();
         dollar->putDirect(vm, shouldExitId, JSC::JSFunction::create(vm, this, 0, "shouldExit"_s, functionShouldExit, JSC::ImplementationVisibility::Public));
 
-        JSC::Identifier holdDestructionOfId = JSC::Identifier::fromString(vm, "holdDestructionOf"_s);
+        JSC::Identifier holdDestructionOfId = JSC::Identifier::fromString("holdDestructionOf"_s);
         dollar->putDirect(vm, holdDestructionOfId, JSC::JSFunction::create(vm, this, 1, "holdDestructionOf"_s, functionHoldDestructionOf, JSC::ImplementationVisibility::Public));
 
-        putDirect(vm, JSC::Identifier::fromString(vm, "$"_s), dollar);
+        putDirect(vm, JSC::Identifier::fromString("$"_s), dollar);
     }
 };
 

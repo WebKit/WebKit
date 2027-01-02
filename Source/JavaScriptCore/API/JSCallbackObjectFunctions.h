@@ -585,7 +585,6 @@ EncodedJSValue JSCallbackObject<Parent>::callImpl(JSGlobalObject* globalObject, 
 template <class Parent>
 void JSCallbackObject<Parent>::getOwnSpecialPropertyNames(JSObject* object, JSGlobalObject* globalObject, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
 {
-    VM& vm = getVM(globalObject);
     JSCallbackObject* thisObject = uncheckedDowncast<JSCallbackObject>(object);
     JSContextRef execRef = toRef(globalObject);
     JSObjectRef thisRef = toRef(static_cast<JSObject*>(thisObject));
@@ -600,7 +599,7 @@ void JSCallbackObject<Parent>::getOwnSpecialPropertyNames(JSObject* object, JSGl
             StringImpl* name = key.get();
             if (entry->getProperty && (mode == DontEnumPropertiesMode::Include || !(entry->attributes & kJSPropertyAttributeDontEnum))) {
                 ASSERT(!name->isSymbol());
-                propertyNames.add(Identifier::fromString(vm, name));
+                propertyNames.add(Identifier::fromString(name));
             }
         }
         
@@ -608,7 +607,7 @@ void JSCallbackObject<Parent>::getOwnSpecialPropertyNames(JSObject* object, JSGl
             StringImpl* name = key.get();
             if (mode == DontEnumPropertiesMode::Include || !(entry->attributes & kJSPropertyAttributeDontEnum)) {
                 ASSERT(!name->isSymbol());
-                propertyNames.add(Identifier::fromString(vm, name));
+                propertyNames.add(Identifier::fromString(name));
             }
         }
     }

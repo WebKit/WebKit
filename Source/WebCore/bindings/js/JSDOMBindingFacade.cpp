@@ -113,7 +113,7 @@ JSC::JSObject* storedPrototypeObject(JSC::Structure* structure)
 
 bool removeRuntimeEnabledProperty(JSC::VM& vm, JSC::JSObject& target, ASCIILiteral name)
 {
-    auto propertyName = JSC::Identifier::fromString(vm, name);
+    auto propertyName = JSC::Identifier::fromString(name);
     unsigned attributes;
     if (!JSC::isValidOffset(target.structure()->get(vm, propertyName, attributes)))
         return false;
@@ -126,7 +126,7 @@ bool removeRuntimeEnabledProperty(JSC::VM& vm, JSC::JSObject& target, ASCIILiter
 
 bool addRuntimeEnabledProperty(JSC::VM& vm, JSC::JSObject& target, const JSC::ClassInfo* classInfo, std::span<const JSC::HashTableValue> tableValues, ASCIILiteral name)
 {
-    auto propertyName = JSC::Identifier::fromString(vm, name);
+    auto propertyName = JSC::Identifier::fromString(name);
     unsigned attributes;
     // Never overwrite what is already there. If the page installed its own value while the property was
     // disabled, that value wins over reinstating the native one.

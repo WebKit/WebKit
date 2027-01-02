@@ -201,7 +201,7 @@ inline void putNonEnumerable(JSContext *context, JSValue *base, NSString *proper
     descriptor.setConfigurable(true);
     descriptor.setWritable(true);
     bool shouldThrow = false;
-    baseObject->methodTable()->defineOwnProperty(baseObject, globalObject, name->identifier(&vm), descriptor, shouldThrow);
+    baseObject->methodTable()->defineOwnProperty(baseObject, globalObject, name->identifier(), descriptor, shouldThrow);
 
     JSValueRef exception = 0;
     if (handleExceptionIfNeeded(scope, [context JSGlobalContextRef], &exception) == ExceptionStatus::DidThrow)

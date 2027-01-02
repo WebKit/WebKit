@@ -662,7 +662,7 @@ JSValue JSInjectedScriptHost::getOwnPrivatePropertyMethods(JSGlobalObject* globa
         });
 
         for (const auto& [name, entry] : members) {
-            Identifier memberIdentifier = Identifier::fromUid(vm, name.get());
+            Identifier memberIdentifier = Identifier::fromUid(name.get());
             JSValue memberValue = classScope->get(globalObject, memberIdentifier);
             RETURN_IF_EXCEPTION(scope, void());
 

@@ -118,7 +118,7 @@ UnlinkedFunctionExecutable::UnlinkedFunctionExecutable(VM& vm, Structure* struct
     , m_isInferredName(false)
     , m_unlinkedCodeBlockForCall()
     , m_unlinkedCodeBlockForConstruct()
-    , m_ecmaOrInferredName(Identifier::fromUid(vm, node->ecmaName()))
+    , m_ecmaOrInferredName(Identifier::fromUid(node->ecmaName()))
     , m_parentScopeTDZVariables(WTF::move(parentScopeTDZVariables))
 {
     ASSERT(!node->ident() || node->ident() == node->ecmaName());
@@ -143,7 +143,7 @@ UnlinkedFunctionExecutable::UnlinkedFunctionExecutable(VM& vm, Structure* struct
         ensureRareData().m_parentPrivateNameEnvironment = WTF::move(*parentPrivateNameEnvironment);
 
     if (m_ecmaOrInferredName.isNull()) {
-        m_ecmaOrInferredName = Identifier::fromUid(vm, node->inferredName());
+        m_ecmaOrInferredName = Identifier::fromUid(node->inferredName());
         m_isInferredName = !m_ecmaOrInferredName.isNull();
     }
 }

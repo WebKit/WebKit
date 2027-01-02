@@ -360,8 +360,8 @@ JSWebAssemblyInstance* JSWebAssemblyInstance::tryCreate(VM& vm, Structure* insta
     {
         IdentifierSet specifiers;
         for (const auto& import : moduleInformation.imports) {
-            auto moduleName = Identifier::fromString(vm, import.module.get());
-            auto fieldName = Identifier::fromString(vm, import.field.get());
+            auto moduleName = Identifier::fromString(import.module.get());
+            auto fieldName = Identifier::fromString(import.field.get());
             bool skipRequestedModule = false;
             if (fromModuleLoader) {
                 const bool isStringConstantImport = moduleInformation.importedStringConstantsEquals(import.module.get());

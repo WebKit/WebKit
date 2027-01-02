@@ -419,14 +419,6 @@ public:
     static Ref<StringImpl> createByReplacingInCharacters(std::span<const Latin1Character>, char16_t target, char16_t replacement, size_t indexOfFirstTargetCharacter);
     static Ref<StringImpl> createByReplacingInCharacters(std::span<const char16_t>, char16_t target, char16_t replacement, size_t indexOfFirstTargetCharacter);
 
-    static Ref<StringImpl> createStaticStringImpl(std::span<const char> characters)
-    {
-        ASSERT(charactersAreAllASCII(byteCast<Latin1Character>(characters)));
-        return createStaticStringImpl(byteCast<Latin1Character>(characters));
-    }
-    WTF_EXPORT_PRIVATE static Ref<StringImpl> createStaticStringImpl(std::span<const Latin1Character>);
-    WTF_EXPORT_PRIVATE static Ref<StringImpl> createStaticStringImpl(std::span<const char16_t>);
-
     // Reallocate the StringImpl. The originalString must be only owned by the Ref,
     // and the buffer ownership must be BufferInternal. Just like the input pointer of realloc(),
     // the originalString can't be used after this function.
@@ -480,7 +472,6 @@ private:
     // So, we shift left and right when setting and getting our hash code.
     void setHash(unsigned) const;
     void initializeHashAndIsAtom(unsigned);
-    void makeStatic();
 
     unsigned rawHash() const { return state<MemoryOrder::Relaxed>().rawHash(); }
 
@@ -497,8 +488,6 @@ public:
             return existingHash;
         return hashSlowCase();
     }
-
-    WTF_EXPORT_PRIVATE unsigned concurrentHash() const;
 
     unsigned symbolAwareHash() const;
     unsigned existingSymbolAwareHash() const;
@@ -527,32 +516,9 @@ public:
     class StaticStringImpl : private StringImplShape {
         WTF_MAKE_NONCOPYABLE(StaticStringImpl);
     public:
-        // Used to construct static strings, which have an special refCount that can never hit zero.
-        // This means that the static string will never be destroyed, which is important because
-        // static strings will be shared across threads & ref-counted in a non-threadsafe manner.
-        //
-        // In order to make StaticStringImpl thread safe, we also need to ensure that the rest of
-        // the fields are never mutated by threads. We have this guarantee because:
-        //
-        // 1. m_length is only mutated by StringBuilder when hasOneRef(), which is never true for a StaticStringImpl.
-        //
-        // 2. m_data8 and m_data16 are only set on construction and never mutated thereafter.
-        //    We also know that a StringImpl never changes from 8 bit to 16 bit because there
-        //    is no way to set/clear the s_hashFlag8BitBuffer flag other than at construction.
-        //
-        // 3. The hash and flags bits of m_state will not be mutated by different threads because:
-        //
-        //    a. StaticStringImpl's constructor sets the s_hashFlagDidReportCost flag to ensure
-        //       that StringImpl::cost() returns early.
-        //       This means StaticStringImpl costs are not counted. But since there should only
-        //       be a finite set of StaticStringImpls, their cost can be aggregated into a single
-        //       system cost if needed.
-        //    b. setIsAtom() is never called on a StaticStringImpl.
-        //       setIsAtom() asserts !isStatic().
-        //    c. setHash() is never called on a StaticStringImpl.
-        //       StaticStringImpl's constructor sets the hash on construction.
-        //       StringImpl::hash() only sets a new hash iff !hasHash().
-        //       Additionally, StringImpl::setHash() asserts !isStatic().
+        // Static strings carry s_refCountFlagIsStaticString so their refCount never hits zero and they are
+        // never destroyed. Their hash and s_hashFlagDidReportCost are set at construction, so m_length,
+        // m_data8/m_data16, and the hash/flags bits of m_state are never mutated after construction.
 
         explicit constexpr StaticStringImpl(ASCIILiteral, StringKind = StringNormal);
         template<unsigned characterCount> explicit constexpr StaticStringImpl(const char16_t (&characters)[characterCount], StringKind = StringNormal);
@@ -1332,23 +1298,6 @@ inline void StringImpl::initializeHashAndIsAtom(unsigned hash)
     m_state.store<MemoryOrder::Relaxed>(currentState.bits());
 }
 
-inline void StringImpl::makeStatic()
-{
-    auto currentState = state<MemoryOrder::Relaxed>();
-    ASSERT(!currentState.isStatic());
-    ASSERT(currentState.hasOneRef());
-    ASSERT(!currentState.hasHash());
-
-    unsigned computedHash = currentState.is8Bit() ? StringHasher::computeHashAndMaskTop8Bits(span8()) : StringHasher::computeHashAndMaskTop8Bits(span16());
-    unsigned shiftedHash = computedHash << s_flagCount;
-    ASSERT(!(shiftedHash & s_flagMask));
-    ASSERT(shiftedHash);
-
-    currentState.hashAndFlags |= shiftedHash | s_hashFlagDidReportCost;
-    currentState.refCount |= s_refCountFlagIsStaticString;
-    m_state.store<MemoryOrder::Relaxed>(currentState.bits());
-}
-
 inline void StringImpl::ref()
 {
     STRING_STATS_REF_STRING(*this);
@@ -1363,24 +1312,21 @@ inline void StringImpl::ref()
 
 NODELETE inline bool StringImpl::tryRef()
 {
-#if TSAN_ENABLED
-    if (isStatic())
-        return true;
-#endif
-
-    // FIXME: support NODELETE predicates (rdar://178355573).
-    SUPPRESS_NODELETE if (!m_state.transaction<MemoryOrder::Relaxed>([](uint64_t& bits) {
-        auto state = State::fromBits(bits);
+    for (;;) {
+        uint64_t oldBits = m_state.load<MemoryOrder::Relaxed>();
+        auto state = State::fromBits(oldBits);
+        if (state.isStatic()) {
+            STRING_STATS_REF_STRING(*this);
+            return true;
+        }
         if (!state.hasAtLeastOneRef())
             return false;
         state.refCount += s_refCountIncrement;
-        bits = state.bits();
-        return true;
-    }))
-        return false;
-
-    STRING_STATS_REF_STRING(*this);
-    return true;
+        if (m_state.compareExchangeWeak<MemoryOrder::Relaxed>(oldBits, state.bits())) {
+            STRING_STATS_REF_STRING(*this);
+            return true;
+        }
+    }
 }
 
 inline void StringImpl::deref()

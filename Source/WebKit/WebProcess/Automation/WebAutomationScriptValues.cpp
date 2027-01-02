@@ -1171,7 +1171,7 @@ public:
         : m_state(state)
         , m_globalObject(state.globalObject())
         , m_vm(state.globalObject().vm())
-        , m_sessionNodePropertyName(JSC::Identifier::fromString(m_vm, sessionNodePropertyName.impl()))
+        , m_sessionNodePropertyName(JSC::Identifier::fromString(sessionNodePropertyName.impl()))
     {
     }
 
@@ -1271,7 +1271,7 @@ public:
         : m_state(state)
         , m_globalObject(state.globalObject())
         , m_vm(state.globalObject().vm())
-        , m_sessionNodePropertyName(JSC::Identifier::fromString(m_vm, sessionNodePropertyName.impl()))
+        , m_sessionNodePropertyName(JSC::Identifier::fromString(sessionNodePropertyName.impl()))
         , m_callerDocument(state.document())
     {
     }

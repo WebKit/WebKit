@@ -393,24 +393,6 @@ RefPtr<StringImpl> StringImpl::numberToStringFixedWidth(double number, unsigned 
     return create(numberToFixedWidthString(number, decimalPlaces, buffer));
 }
 
-Ref<StringImpl> StringImpl::createStaticStringImpl(std::span<const Latin1Character> characters)
-{
-    if (characters.empty())
-        return *emptySingleton();
-    Ref<StringImpl> result = createInternal(characters);
-    result->makeStatic();
-    return result;
-}
-
-Ref<StringImpl> StringImpl::createStaticStringImpl(std::span<const char16_t> characters)
-{
-    if (characters.empty())
-        return *emptySingleton();
-    Ref<StringImpl> result = create8BitIfPossible(characters);
-    result->makeStatic();
-    return result;
-}
-
 Ref<StringImpl> StringImpl::create8BitIfPossible(std::span<const char16_t> characters)
 {
     if (characters.empty())
@@ -1703,17 +1685,6 @@ NODELETE NEVER_INLINE unsigned StringImpl::hashSlowCase() const
 {
     unsigned hash = is8Bit() ? StringHasher::computeHashAndMaskTop8Bits(span8()) : StringHasher::computeHashAndMaskTop8Bits(span16());
     setHash(hash);
-    return hash;
-}
-
-unsigned StringImpl::concurrentHash() const
-{
-    unsigned hash;
-    if (is8Bit())
-        hash = StringHasher::computeHashAndMaskTop8Bits(span8());
-    else
-        hash = StringHasher::computeHashAndMaskTop8Bits(span16());
-    ASSERT(((hash << s_flagCount) >> s_flagCount) == hash);
     return hash;
 }
 

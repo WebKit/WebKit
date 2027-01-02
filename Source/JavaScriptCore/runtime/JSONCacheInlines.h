@@ -112,7 +112,7 @@ NEVER_INLINE Ref<AtomStringImpl> JSONCache::makeIdentifierSlow(uint64_t key, std
 }
 
 template<typename CharacterType>
-ALWAYS_INLINE Ref<AtomStringImpl> JSONCache::makeIdentifier(VM& vm, std::span<const CharacterType> characters)
+ALWAYS_INLINE Ref<AtomStringImpl> JSONCache::makeIdentifier(std::span<const CharacterType> characters)
 {
     if (characters.empty())
         return *WTF::StaticAtomStrings::emptyAtom().get();
@@ -120,7 +120,7 @@ ALWAYS_INLINE Ref<AtomStringImpl> JSONCache::makeIdentifier(VM& vm, std::span<co
     auto firstCharacter = characters.front();
     if (characters.size() == 1) {
         if (firstCharacter <= maxSingleCharacterString)
-            return vm.smallStrings.singleCharacterStringRep(firstCharacter);
+            return *WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(firstCharacter)).get();
     } else if (characters.size() > maxStringLengthForCache) [[unlikely]]
         return AtomStringImpl::add(characters).releaseNonNull();
 
@@ -141,7 +141,7 @@ NEVER_INLINE AtomStringImpl* JSONCache::existingIdentifierSlow(uint64_t key, std
 }
 
 template<typename CharacterType>
-ALWAYS_INLINE AtomStringImpl* JSONCache::existingIdentifier(VM& vm, std::span<const CharacterType> characters)
+ALWAYS_INLINE AtomStringImpl* JSONCache::existingIdentifier(std::span<const CharacterType> characters)
 {
     if (characters.empty())
         return WTF::StaticAtomStrings::emptyAtom().get();
@@ -149,7 +149,7 @@ ALWAYS_INLINE AtomStringImpl* JSONCache::existingIdentifier(VM& vm, std::span<co
     auto firstCharacter = characters.front();
     if (characters.size() == 1) {
         if (firstCharacter <= maxSingleCharacterString)
-            return vm.smallStrings.existingSingleCharacterStringRep(firstCharacter);
+            return WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(firstCharacter)).get();
     } else if (characters.size() > maxStringLengthForCache) [[unlikely]]
         return nullptr;
 

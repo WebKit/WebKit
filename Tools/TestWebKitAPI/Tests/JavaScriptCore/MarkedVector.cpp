@@ -90,13 +90,13 @@ struct MarkedVectorTestHelper<JSC::JSObject*> {
     static JSC::JSObject* make(VM& vm, JSGlobalObject* globalObject, int i)
     {
         auto* obj = constructEmptyObject(globalObject);
-        obj->putDirect(vm, JSC::Identifier::fromString(vm, "idx"_s), jsNumber(i));
+        obj->putDirect(vm, JSC::Identifier::fromString("idx"_s), jsNumber(i));
         return obj;
     }
     static void verify(VM& vm, JSC::JSObject* value, int i)
     {
         EXPECT_TRUE(value != nullptr);
-        JSValue val = value->getDirect(vm, JSC::Identifier::fromString(vm, "idx"_s));
+        JSValue val = value->getDirect(vm, JSC::Identifier::fromString("idx"_s));
         EXPECT_EQ(val, jsNumber(i));
     }
 

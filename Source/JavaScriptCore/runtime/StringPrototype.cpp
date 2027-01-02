@@ -446,7 +446,7 @@ JSString* replaceUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSStrin
                         if (groupsStructure)
                             groups->putDirectOffset(vm, groupOffset++, captureValue);
                         else
-                            groups->putDirect(vm, Identifier::fromString(vm, groupName.get()), captureValue);
+                            groups->putDirect(vm, Identifier::fromString(groupName.get()), captureValue);
                     }
                 }
             }
@@ -538,7 +538,7 @@ JSString* replaceUsingRegExpSearch(VM& vm, JSGlobalObject* globalObject, JSStrin
                         if (groupsStructure)
                             groups->putDirectOffset(vm, groupOffset++, captureValue);
                         else
-                            groups->putDirect(vm, Identifier::fromString(vm, groupName.get()), captureValue);
+                            groups->putDirect(vm, Identifier::fromString(groupName.get()), captureValue);
                     }
                 }
             }
@@ -1112,7 +1112,7 @@ JSCell* stringSplitFast(JSGlobalObject* globalObject, JSString* thisString, JSSt
                         });
                     } else {
                         auto subView = view->substring(start, end - start);
-                        auto identifier = subView.is8Bit() ? Identifier::fromString(vm, subView.span8()) : Identifier::fromString(vm, subView.span16());
+                        auto identifier = subView.is8Bit() ? Identifier::fromString(subView.span8()) : Identifier::fromString(subView.span16());
 
                         DeferGC defer(vm);
                         string = vm.atomStringToJSStringMap.ensureValue(identifier.impl(), [&] {

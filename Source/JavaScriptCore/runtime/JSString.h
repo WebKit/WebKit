@@ -903,7 +903,7 @@ ALWAYS_INLINE Identifier JSRopeString::toIdentifier(JSGlobalObject* globalObject
     auto scope = DECLARE_THROW_SCOPE(vm);
     auto atomString = static_cast<const JSRopeString*>(this)->resolveRopeToAtomString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    return Identifier::fromString(vm, Ref { *atomString });
+    return Identifier::fromString(Ref { *atomString });
 }
 
 ALWAYS_INLINE void JSString::swapToAtomString(VM& vm, RefPtr<AtomStringImpl>&& atom) const
@@ -934,7 +934,7 @@ ALWAYS_INLINE Identifier JSString::toIdentifier(JSGlobalObject* globalObject) co
         return static_cast<const JSRopeString*>(this)->toIdentifier(globalObject);
     VM& vm = getVM(globalObject);
     if (SUPPRESS_UNCOUNTED_LOCAL AtomStringImpl* atom = existingAtomOrNull())
-        return Identifier::fromString(vm, Ref { *atom });
+        return Identifier::fromString(Ref { *atom });
     if (vm.lastAtomizedIdentifierStringImpl.ptr() != valueInternal().get()) {
         vm.lastAtomizedIdentifierStringImpl = *valueInternal().get();
         vm.lastAtomizedIdentifierAtomStringImpl = AtomStringImpl::add(protect(valueInternal())).releaseNonNull();
@@ -943,7 +943,7 @@ ALWAYS_INLINE Identifier JSString::toIdentifier(JSGlobalObject* globalObject) co
         if (!existingAtomOrNull())
             swapToAtomString(vm, RefPtr { vm.lastAtomizedIdentifierAtomStringImpl.ptr() });
     }
-    return Identifier::fromString(vm, Ref { vm.lastAtomizedIdentifierAtomStringImpl });
+    return Identifier::fromString(Ref { vm.lastAtomizedIdentifierAtomStringImpl });
 }
 
 ALWAYS_INLINE GCOwnedDataScope<AtomStringImpl*> JSString::toAtomString(JSGlobalObject* globalObject) const
@@ -955,7 +955,8 @@ ALWAYS_INLINE GCOwnedDataScope<AtomStringImpl*> JSString::toAtomString(JSGlobalO
     if (SUPPRESS_UNCOUNTED_LOCAL AtomStringImpl* atom = existingAtomOrNull())
         return { this, atom };
     RefPtr<AtomStringImpl> atom(AtomStringImpl::add(protect(valueInternal())));
-    swapToAtomString(getVM(globalObject), WTF::move(atom));
+    if (!existingAtomOrNull())
+        swapToAtomString(getVM(globalObject), WTF::move(atom));
     return { this, static_cast<AtomStringImpl*>(valueInternal().get()) };
 }
 
@@ -968,7 +969,8 @@ ALWAYS_INLINE GCOwnedDataScope<AtomStringImpl*> JSString::toExistingAtomString(J
     if (SUPPRESS_UNCOUNTED_LOCAL AtomStringImpl* atom = existingAtomOrNull())
         return { this, atom };
     if (auto atom = AtomStringImpl::lookUp(protect(valueInternal()).get())) {
-        swapToAtomString(getVM(globalObject), WTF::move(atom));
+        if (!existingAtomOrNull())
+            swapToAtomString(getVM(globalObject), WTF::move(atom));
         return { this, static_cast<AtomStringImpl*>(valueInternal().get()) };
     }
     return { };

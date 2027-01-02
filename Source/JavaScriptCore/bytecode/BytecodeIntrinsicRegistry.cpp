@@ -50,7 +50,7 @@
 #include "LinkTimeConstant.h"
 #include "Microtask.h"
 #include "Nodes.h"
-#include "StrongInlines.h"
+#include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace JSC {
@@ -60,53 +60,58 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(BytecodeIntrinsicRegistry);
 #define INITIALIZE_BYTECODE_INTRINSIC_NAMES_TO_SET(name) m_bytecodeIntrinsicMap.add(BuiltinNames::singleton().name##PrivateName().impl(), Entry(&BytecodeIntrinsicNode::emit_intrinsic_##name));
 #define INITIALIZE_BYTECODE_INTRINSIC_NAMES_TO_SET_FOR_LINK_TIME_CONSTANT(name, code) m_bytecodeIntrinsicMap.add(BuiltinNames::singleton().name##PrivateName().impl(), JSC::LinkTimeConstant::name);
 
-BytecodeIntrinsicRegistry::BytecodeIntrinsicRegistry(VM& vm)
-    : m_vm(vm)
-    , m_bytecodeIntrinsicMap()
+BytecodeIntrinsicRegistry::BytecodeIntrinsicRegistry()
+    : m_bytecodeIntrinsicMap()
 {
     JSC_COMMON_BYTECODE_INTRINSIC_FUNCTIONS_EACH_NAME(INITIALIZE_BYTECODE_INTRINSIC_NAMES_TO_SET)
     JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_EACH_NAME(INITIALIZE_BYTECODE_INTRINSIC_NAMES_TO_SET)
     JSC_FOREACH_LINK_TIME_CONSTANTS(INITIALIZE_BYTECODE_INTRINSIC_NAMES_TO_SET_FOR_LINK_TIME_CONSTANT)
 
-    m_undefined.set(m_vm, jsUndefined());
-    m_Infinity.set(m_vm, jsDoubleNumber(std::numeric_limits<double>::infinity()));
-    m_iterationKindKey.set(m_vm, jsNumber(static_cast<unsigned>(IterationKind::Keys)));
-    m_iterationKindValue.set(m_vm, jsNumber(static_cast<unsigned>(IterationKind::Values)));
-    m_iterationKindEntries.set(m_vm, jsNumber(static_cast<unsigned>(IterationKind::Entries)));
-    m_MAX_ARRAY_INDEX.set(m_vm, jsNumber(MAX_ARRAY_INDEX));
-    m_MAX_STRING_LENGTH.set(m_vm, jsNumber(JSString::MaxLength));
-    m_MAX_SAFE_INTEGER.set(m_vm, jsDoubleNumber(maxSafeInteger()));
-    m_ModuleFetch.set(m_vm, jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Fetch)));
-    m_ModuleInstantiate.set(m_vm, jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Instantiate)));
-    m_ModuleSatisfy.set(m_vm, jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Satisfy)));
-    m_ModuleLink.set(m_vm, jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Link)));
-    m_ModuleReady.set(m_vm, jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Ready)));
-    m_generatorFieldState.set(m_vm, jsNumber(static_cast<unsigned>(JSGenerator::Field::State)));
-    m_generatorFieldNext.set(m_vm, jsNumber(static_cast<unsigned>(JSGenerator::Field::Next)));
-    m_generatorFieldThis.set(m_vm, jsNumber(static_cast<unsigned>(JSGenerator::Field::This)));
-    m_GeneratorResumeModeNormal.set(m_vm, jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode)));
-    m_GeneratorResumeModeReturn.set(m_vm, jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::ReturnMode)));
-    m_GeneratorStateCompleted.set(m_vm, jsNumber(static_cast<int32_t>(JSGenerator::State::Completed)));
-    m_GeneratorStateExecuting.set(m_vm, jsNumber(static_cast<int32_t>(JSGenerator::State::Executing)));
-    m_GeneratorStateInit.set(m_vm, jsNumber(static_cast<int32_t>(JSGenerator::State::Init)));
-    m_arrayIteratorFieldIteratedObject.set(m_vm, jsNumber(static_cast<int32_t>(JSArrayIterator::Field::IteratedObject)));
-    m_arrayIteratorFieldIndex.set(m_vm, jsNumber(static_cast<int32_t>(JSArrayIterator::Field::Index)));
-    m_arrayIteratorFieldKind.set(m_vm, jsNumber(static_cast<int32_t>(JSArrayIterator::Field::Kind)));
+    m_undefined = jsUndefined();
+    m_Infinity = jsDoubleNumber(std::numeric_limits<double>::infinity());
+    m_iterationKindKey = jsNumber(static_cast<unsigned>(IterationKind::Keys));
+    m_iterationKindValue = jsNumber(static_cast<unsigned>(IterationKind::Values));
+    m_iterationKindEntries = jsNumber(static_cast<unsigned>(IterationKind::Entries));
+    m_MAX_ARRAY_INDEX = jsNumber(MAX_ARRAY_INDEX);
+    m_MAX_STRING_LENGTH = jsNumber(JSString::MaxLength);
+    m_MAX_SAFE_INTEGER = jsDoubleNumber(maxSafeInteger());
+    m_ModuleFetch = jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Fetch));
+    m_ModuleInstantiate = jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Instantiate));
+    m_ModuleSatisfy = jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Satisfy));
+    m_ModuleLink = jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Link));
+    m_ModuleReady = jsNumber(static_cast<unsigned>(JSModuleLoader::Status::Ready));
+    m_generatorFieldState = jsNumber(static_cast<unsigned>(JSGenerator::Field::State));
+    m_generatorFieldNext = jsNumber(static_cast<unsigned>(JSGenerator::Field::Next));
+    m_generatorFieldThis = jsNumber(static_cast<unsigned>(JSGenerator::Field::This));
+    m_GeneratorResumeModeNormal = jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::NormalMode));
+    m_GeneratorResumeModeReturn = jsNumber(static_cast<int32_t>(JSGenerator::ResumeMode::ReturnMode));
+    m_GeneratorStateCompleted = jsNumber(static_cast<int32_t>(JSGenerator::State::Completed));
+    m_GeneratorStateExecuting = jsNumber(static_cast<int32_t>(JSGenerator::State::Executing));
+    m_GeneratorStateInit = jsNumber(static_cast<int32_t>(JSGenerator::State::Init));
+    m_arrayIteratorFieldIteratedObject = jsNumber(static_cast<int32_t>(JSArrayIterator::Field::IteratedObject));
+    m_arrayIteratorFieldIndex = jsNumber(static_cast<int32_t>(JSArrayIterator::Field::Index));
+    m_arrayIteratorFieldKind = jsNumber(static_cast<int32_t>(JSArrayIterator::Field::Kind));
 
-    m_wrapForValidIteratorFieldIteratedIterator.set(m_vm, jsNumber(static_cast<int32_t>(JSWrapForValidIterator::Field::IteratedIterator)));
-    m_wrapForValidIteratorFieldIteratedNextMethod.set(m_vm, jsNumber(static_cast<int32_t>(JSWrapForValidIterator::Field::IteratedNextMethod)));
-    m_iteratorHelperFieldGenerator.set(m_vm, jsNumber(static_cast<int32_t>(JSIteratorHelper::Field::Generator)));
-    m_iteratorHelperFieldUnderlyingIterator.set(m_vm, jsNumber(static_cast<int32_t>(JSIteratorHelper::Field::UnderlyingIterator)));
-    m_disposableStackFieldState.set(m_vm, jsNumber(static_cast<int32_t>(JSDisposableStack::Field::State)));
-    m_disposableStackFieldCapability.set(m_vm, jsNumber(static_cast<int32_t>(JSDisposableStack::Field::Capability)));
-    m_DisposableStackStatePending.set(m_vm, jsNumber(static_cast<int32_t>(JSDisposableStack::State::Pending)));
-    m_DisposableStackStateDisposed.set(m_vm, jsNumber(static_cast<int32_t>(JSDisposableStack::State::Disposed)));
-    m_asyncDisposableStackFieldState.set(m_vm, jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::Field::State)));
-    m_asyncDisposableStackFieldCapability.set(m_vm, jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::Field::Capability)));
-    m_AsyncDisposableStackStatePending.set(m_vm, jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::State::Pending)));
-    m_AsyncDisposableStackStateDisposed.set(m_vm, jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::State::Disposed)));
-    m_InternalMicrotaskAsyncFromSyncIteratorContinue.set(m_vm, jsNumber(static_cast<int32_t>(InternalMicrotask::AsyncFromSyncIteratorContinue)));
-    m_InternalMicrotaskAsyncFromSyncIteratorDone.set(m_vm, jsNumber(static_cast<int32_t>(InternalMicrotask::AsyncFromSyncIteratorDone)));
+    m_wrapForValidIteratorFieldIteratedIterator = jsNumber(static_cast<int32_t>(JSWrapForValidIterator::Field::IteratedIterator));
+    m_wrapForValidIteratorFieldIteratedNextMethod = jsNumber(static_cast<int32_t>(JSWrapForValidIterator::Field::IteratedNextMethod));
+    m_iteratorHelperFieldGenerator = jsNumber(static_cast<int32_t>(JSIteratorHelper::Field::Generator));
+    m_iteratorHelperFieldUnderlyingIterator = jsNumber(static_cast<int32_t>(JSIteratorHelper::Field::UnderlyingIterator));
+    m_disposableStackFieldState = jsNumber(static_cast<int32_t>(JSDisposableStack::Field::State));
+    m_disposableStackFieldCapability = jsNumber(static_cast<int32_t>(JSDisposableStack::Field::Capability));
+    m_DisposableStackStatePending = jsNumber(static_cast<int32_t>(JSDisposableStack::State::Pending));
+    m_DisposableStackStateDisposed = jsNumber(static_cast<int32_t>(JSDisposableStack::State::Disposed));
+    m_asyncDisposableStackFieldState = jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::Field::State));
+    m_asyncDisposableStackFieldCapability = jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::Field::Capability));
+    m_AsyncDisposableStackStatePending = jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::State::Pending));
+    m_AsyncDisposableStackStateDisposed = jsNumber(static_cast<int32_t>(JSAsyncDisposableStack::State::Disposed));
+    m_InternalMicrotaskAsyncFromSyncIteratorContinue = jsNumber(static_cast<int32_t>(InternalMicrotask::AsyncFromSyncIteratorContinue));
+    m_InternalMicrotaskAsyncFromSyncIteratorDone = jsNumber(static_cast<int32_t>(InternalMicrotask::AsyncFromSyncIteratorDone));
+}
+
+const BytecodeIntrinsicRegistry& BytecodeIntrinsicRegistry::singleton()
+{
+    static NeverDestroyed<const BytecodeIntrinsicRegistry> registry;
+    return registry;
 }
 
 std::optional<BytecodeIntrinsicRegistry::Entry> BytecodeIntrinsicRegistry::lookup(UniquedStringImpl* uid) const
@@ -120,14 +125,14 @@ std::optional<BytecodeIntrinsicRegistry::Entry> BytecodeIntrinsicRegistry::looku
 }
 
 #define JSC_DECLARE_BYTECODE_INTRINSIC_CONSTANT_GENERATORS(name) \
-    JSValue BytecodeIntrinsicRegistry::name##Value(BytecodeGenerator&) \
+    JSValue BytecodeIntrinsicRegistry::name##Value(BytecodeGenerator&) const \
     { \
-        return m_##name.get(); \
+        return m_##name; \
     }
     JSC_COMMON_BYTECODE_INTRINSIC_CONSTANTS_SIMPLE_EACH_NAME(JSC_DECLARE_BYTECODE_INTRINSIC_CONSTANT_GENERATORS)
 #undef JSC_DECLARE_BYTECODE_INTRINSIC_CONSTANT_GENERATORS
 
-JSValue BytecodeIntrinsicRegistry::orderedHashTableSentinelValue(BytecodeGenerator& generator)
+JSValue BytecodeIntrinsicRegistry::orderedHashTableSentinelValue(BytecodeGenerator& generator) const
 {
     return generator.vm().orderedHashTableSentinel();
 }

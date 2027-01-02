@@ -1078,7 +1078,7 @@ void jsc_value_object_define_property_data(JSCValue* value, const char* property
     descriptor.setEnumerable(flags & JSC_VALUE_PROPERTY_ENUMERABLE);
     descriptor.setConfigurable(flags & JSC_VALUE_PROPERTY_CONFIGURABLE);
     descriptor.setWritable(flags & JSC_VALUE_PROPERTY_WRITABLE);
-    object->methodTable()->defineOwnProperty(object, globalObject, name->identifier(vm.ptr()), descriptor, true);
+    object->methodTable()->defineOwnProperty(object, globalObject, name->identifier(), descriptor, true);
     if (handleExceptionIfNeeded(scope, jsContext, &exception) == ExceptionStatus::DidThrow) {
         jscContextHandleExceptionIfNeeded(priv->context.get(), exception);
         return;
@@ -1123,7 +1123,7 @@ static void jscValueObjectDefinePropertyAccessor(JSCValue* value, const char* pr
         auto function = JSC::JSCCallbackFunction::create(vm, globalObject, "set"_si, functionType, nullptr, WTF::move(closure), G_TYPE_NONE, Vector<GType> { propertyType });
         descriptor.setSetter(function);
     }
-    object->methodTable()->defineOwnProperty(object, globalObject, name->identifier(vm.ptr()), descriptor, true);
+    object->methodTable()->defineOwnProperty(object, globalObject, name->identifier(), descriptor, true);
     if (handleExceptionIfNeeded(scope, jsContext, &exception) == ExceptionStatus::DidThrow) {
         jscContextHandleExceptionIfNeeded(priv->context.get(), exception);
         return;

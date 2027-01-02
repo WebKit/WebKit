@@ -146,7 +146,7 @@ JSC::Identifier ScriptModuleLoader::resolve(JSC::JSGlobalObject* jsGlobalObject,
     if (!useImportMap) {
         URL asURL = parseURLLikeModuleSpecifier(specifier, baseURL);
         if (!asURL.isNull())
-            return JSC::Identifier::fromString(vm, protect(asURL.string()).get());
+            return JSC::Identifier::fromString(protect(asURL.string()).get());
     }
 
     auto result = resolveModuleSpecifier(m_context, m_ownerType, jsGlobalObject->importMap(), specifier, baseURL);
@@ -158,7 +158,7 @@ JSC::Identifier ScriptModuleLoader::resolve(JSC::JSGlobalObject* jsGlobalObject,
         return { };
     }
 
-    return JSC::Identifier::fromString(vm, protect(result->string()).get());
+    return JSC::Identifier::fromString(protect(result->string()).get());
 }
 
 static void rejectToPropagateNetworkError(ScriptExecutionContext& context, Ref<DeferredPromise>&& deferred, ModuleFetchFailureKind failureKind, ASCIILiteral message)
@@ -423,7 +423,7 @@ JSC::JSPromise* ScriptModuleLoader::importModule(JSC::JSGlobalObject* jsGlobalOb
     ASSERT(parameters);
 
     RETURN_IF_EXCEPTION(scope, reject(scope));
-    RELEASE_AND_RETURN(scope, JSC::importModule(jsGlobalObject, JSC::Identifier::fromString(vm, specifier->get()), JSC::Identifier::fromString(vm, protect(baseURL.string()).get()), WTF::move(parameters), WTF::move(scriptFetcher), deferred));
+    RELEASE_AND_RETURN(scope, JSC::importModule(jsGlobalObject, JSC::Identifier::fromString(specifier->get()), JSC::Identifier::fromString(protect(baseURL.string()).get()), WTF::move(parameters), WTF::move(scriptFetcher), deferred));
 }
 
 JSC::JSObject* ScriptModuleLoader::createImportMetaProperties(JSC::JSGlobalObject* jsGlobalObject, JSC::JSModuleLoader*, JSC::JSValue moduleKeyValue, JSC::JSModuleRecord*, RefPtr<JSC::ScriptFetcher>)
@@ -465,7 +465,7 @@ JSC::JSObject* ScriptModuleLoader::createImportMetaProperties(JSC::JSGlobalObjec
 
         return JSC::JSValue::encode(JSC::jsString(vm, protect(result->string())));
     });
-    metaProperties->putDirect(vm, JSC::Identifier::fromString(vm, resolveName.impl()), function);
+    metaProperties->putDirect(vm, JSC::Identifier::fromString(resolveName.impl()), function);
 
     return metaProperties;
 }

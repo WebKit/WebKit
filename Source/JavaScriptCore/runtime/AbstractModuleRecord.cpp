@@ -600,7 +600,7 @@ auto AbstractModuleRecord::resolveExportImpl(JSGlobalObject* globalObject, const
         // Enqueue the tasks in reverse order.
         for (auto iterator = query.moduleRecord->starExportEntries().rbegin(), end = query.moduleRecord->starExportEntries().rend(); iterator != end; ++iterator) {
             const auto& [starModuleName, starModuleRequestType] = *iterator;
-            AbstractModuleRecord* importedModuleRecord = query.moduleRecord->hostResolveImportedModule(globalObject, Identifier::fromUid(vm, starModuleName.get()), starModuleRequestType);
+            AbstractModuleRecord* importedModuleRecord = query.moduleRecord->hostResolveImportedModule(globalObject, Identifier::fromUid(starModuleName.get()), starModuleRequestType);
             RETURN_IF_EXCEPTION(scope, false);
             pendingTasks.append(Task { ResolveQuery(importedModuleRecord, query.exportName.get()), Type::Query });
         }
@@ -871,7 +871,7 @@ JSModuleNamespaceObject* AbstractModuleRecord::getModuleNamespace(JSGlobalObject
                 // Root's own Local / Namespace are served by resolveExport's m_exportEntries
                 // fast path, so they never need to sit in uniqueBindings or the cache. Emit
                 // them directly so the cache-write loop below can skip the owned-name probe.
-                resolutions.append({ Identifier::fromUid(vm, exportName), candidate });
+                resolutions.append({ Identifier::fromUid(exportName), candidate });
                 continue;
             }
 
@@ -883,7 +883,7 @@ JSModuleNamespaceObject* AbstractModuleRecord::getModuleNamespace(JSGlobalObject
         }
 
         for (const auto& [starModuleName, starModuleRequestType] : moduleRecord->starExportEntries()) {
-            AbstractModuleRecord* requestedModuleRecord = moduleRecord->hostResolveImportedModule(globalObject, Identifier::fromUid(vm, starModuleName.get()), starModuleRequestType);
+            AbstractModuleRecord* requestedModuleRecord = moduleRecord->hostResolveImportedModule(globalObject, Identifier::fromUid(starModuleName.get()), starModuleRequestType);
             RETURN_IF_EXCEPTION(scope, nullptr);
             pendingModules.append(requestedModuleRecord);
         }
@@ -894,11 +894,11 @@ JSModuleNamespaceObject* AbstractModuleRecord::getModuleNamespace(JSGlobalObject
         // Every entry here arrived via a star-export edge (root's own names were emitted
         // during the walk), so the cache is always useful.
         cacheResolution(pair.key.get(), pair.value);
-        resolutions.append({ Identifier::fromUid(vm, pair.key.get()), pair.value });
+        resolutions.append({ Identifier::fromUid(pair.key.get()), pair.value });
     }
 
     for (auto& name : slowPathNames) {
-        Identifier ident = Identifier::fromUid(vm, name.get());
+        Identifier ident = Identifier::fromUid(name.get());
         const Resolution resolution = resolveExport(globalObject, ident);
         RETURN_IF_EXCEPTION(scope, nullptr);
         switch (resolution.type) {

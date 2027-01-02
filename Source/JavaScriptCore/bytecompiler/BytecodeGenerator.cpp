@@ -1037,9 +1037,9 @@ BytecodeGenerator::BytecodeGenerator(VM& vm, EvalNode* evalNode, UnlinkedEvalCod
         ASSERT(entry.value.isVar());
         ASSERT(entry.key->isAtom() || entry.key->isSymbol());
         if (entry.value.isSloppyModeHoistedFunction())
-            hoistedFunctions.append(Identifier::fromUid(m_vm, entry.key.get()));
+            hoistedFunctions.append(Identifier::fromUid(entry.key.get()));
         else if (!entry.value.isFunction())
-            variables.append(Identifier::fromUid(m_vm, entry.key.get()));
+            variables.append(Identifier::fromUid(entry.key.get()));
     }
     codeBlock->adoptVariables(WTF::move(variables));
     codeBlock->adoptFunctionHoistingCandidates(WTF::move(hoistedFunctions));
@@ -1702,7 +1702,7 @@ unsigned BytecodeGenerator::addConstant(UniquedStringImpl* uid)
     ASSERT(uid);
     BorrowedIdentifierMap::AddResult result = m_identifierMap.add(uid, m_codeBlock->numberOfIdentifiers());
     if (result.isNewEntry)
-        m_codeBlock->addIdentifier(Identifier::fromUid(m_vm, uid));
+        m_codeBlock->addIdentifier(Identifier::fromUid(uid));
 
     ASSERT(m_codeBlock->identifier(result.iterator->value).impl() == uid);
     return result.iterator->value;
@@ -3457,7 +3457,7 @@ Vector<Identifier> BytecodeGenerator::getParameterNames() const
     for (unsigned i = 0; i < parameters.size(); i++)
         parameters.at(i).first->collectBoundIdentifiers(uids);
     return uids.map([&](UniquedStringImpl* uid) {
-        return Identifier::fromUid(m_vm, uid);
+        return Identifier::fromUid(uid);
     });
 }
 
@@ -3754,7 +3754,7 @@ RegisterID* BytecodeGenerator::emitNewDefaultConstructor(RegisterID* dst, Constr
     UniquedStringImpl* ecmaName, const SourceCode& classSource, NeedsClassFieldInitializer needsClassFieldInitializer, PrivateBrandRequirement privateBrandRequirement)
 {
     UnlinkedFunctionExecutable* executable = m_vm.builtinExecutables()->createDefaultConstructor(constructorKind, name, needsClassFieldInitializer, privateBrandRequirement);
-    executable->setEcmaName(Identifier::fromUid(m_vm, ecmaName));
+    executable->setEcmaName(Identifier::fromUid(ecmaName));
     executable->setClassSource(classSource);
 
     unsigned index = m_codeBlock->addFunctionExpr(executable);
@@ -4967,17 +4967,17 @@ void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, U
 
 void BytecodeGenerator::emitThrowStaticError(ErrorTypeWithExtension errorType, StringImpl* message)
 {
-    emitThrowStaticError(errorType, Identifier::fromString(m_vm, message).impl());
+    emitThrowStaticError(errorType, Identifier::fromString(message).impl());
 }
 
 void BytecodeGenerator::emitThrowReferenceError(ASCIILiteral message)
 {
-    emitThrowStaticError(ErrorTypeWithExtension::ReferenceError, Identifier::fromString(m_vm, message).impl());
+    emitThrowStaticError(ErrorTypeWithExtension::ReferenceError, Identifier::fromString(message).impl());
 }
 
 void BytecodeGenerator::emitThrowTypeError(ASCIILiteral message)
 {
-    emitThrowStaticError(ErrorTypeWithExtension::TypeError, Identifier::fromString(m_vm, message).impl());
+    emitThrowStaticError(ErrorTypeWithExtension::TypeError, Identifier::fromString(message).impl());
 }
 
 void BytecodeGenerator::emitThrowTypeError(UniquedStringImpl* message)
@@ -5235,7 +5235,7 @@ bool BytecodeGenerator::emitReadOnlyExceptionIfNeeded(const Variable& variable)
     // If we're in strict mode, we always throw.
     // If we're not in strict mode, we throw for "const" variables but not the function callee.
     if (ecmaMode().isStrict() || variable.isConst()) {
-        emitThrowTypeError(Identifier::fromString(m_vm, ReadonlyPropertyWriteError).impl());
+        emitThrowTypeError(Identifier::fromString(ReadonlyPropertyWriteError).impl());
         return true;
     }
     return false;

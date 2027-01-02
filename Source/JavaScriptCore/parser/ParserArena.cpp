@@ -109,7 +109,7 @@ UniquedStringImpl* IdentifierArena::makeBigIntDecimalIdentifier(VM& vm, UniquedS
     JSBigInt* heapBigInt;
         heapBigInt = bigInt.asHeapBigInt();
 
-    m_identifiers.append(Identifier::fromString(vm, JSBigInt::tryGetString(vm, heapBigInt, 10)).releaseImpl().releaseNonNull());
+    m_identifiers.append(Identifier::fromString(JSBigInt::tryGetString(vm, heapBigInt, 10)).releaseImpl().releaseNonNull());
     return m_identifiers.last().ptr();
 }
 

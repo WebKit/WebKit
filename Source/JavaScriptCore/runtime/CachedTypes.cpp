@@ -52,6 +52,7 @@
 #include <wtf/StdLibExtras.h>
 #include <wtf/UUID.h>
 #include <wtf/text/AtomStringImpl.h>
+#include <wtf/text/AtomStrings.h>
 #include <wtf/text/SymbolRegistry.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -775,11 +776,29 @@ public:
         memcpy(buffer, payload, size);
     }
 
-    UniquedStringImpl* decode(Decoder& decoder) const
+    T* decode(Decoder& decoder) const
     {
-        auto create = [&](auto buffer) -> UniquedStringImpl* {
-            if (!m_isSymbol)
+        auto create = [&](auto buffer) -> T* {
+            if constexpr (std::is_same_v<T, StringImpl>) {
+                if (!m_isSymbol && !m_isAtomic) {
+                    if constexpr (std::is_same_v<decltype(buffer), std::span<const Latin1Character>>) {
+                        if (buffer.size() == 1)
+                            return &Ref { *WTF::StaticAtomStrings::singleCharacterAtom(buffer[0]).get() }.leakRef();
+                    }
+                    return &StringImpl::create(buffer).leakRef();
+                }
+            } else
+                ASSERT(m_isSymbol || m_isAtomic);
+
+            if (!m_isSymbol) {
+                if (buffer.size() == 1) {
+                    if constexpr (std::is_same_v<decltype(buffer), std::span<const Latin1Character>>)
+                        return &Ref { *WTF::StaticAtomStrings::singleCharacterAtom(buffer[0]).get() }.leakRef();
+                    else if (isLatin1(buffer[0]))
+                        return &Ref { *WTF::StaticAtomStrings::singleCharacterAtom(static_cast<Latin1Character>(buffer[0])).get() }.leakRef();
+                }
                 return AtomStringImpl::add(buffer).leakRef();
+            }
 
             SymbolImpl* symbol;
             VM& vm = decoder.vm();
@@ -832,7 +851,7 @@ class CachedString : public VariableLengthObject<RefPtr<StringImpl>> {
 public:
     void encode(Encoder& encoder, StringImpl* string)
     {
-        m_impl.encode(encoder, static_cast<UniquedStringImpl*>(string));
+        m_impl.encode(encoder, string);
     }
 
     void encode(Encoder& encoder, const RefPtr<StringImpl>& string)
@@ -842,7 +861,7 @@ public:
 
     RefPtr<StringImpl> decode(Decoder& decoder) const
     {
-        return static_cast<RefPtr<StringImpl>>(m_impl.decode(decoder));
+        return m_impl.decode(decoder);
     }
 
     void decode(Decoder& decoder, RefPtr<StringImpl>& dst) const
@@ -851,23 +870,23 @@ public:
     }
 
 private:
-    CachedRefPtr<CachedUniquedStringImpl> m_impl;
+    CachedRefPtr<CachedStringImpl> m_impl;
 };
 
 class CachedIdentifier : public VariableLengthObject<Identifier> {
 public:
     void encode(Encoder& encoder, const Identifier& identifier)
     {
-        m_string.encode(encoder, identifier.impl());
+        m_impl.encode(encoder, identifier.impl());
     }
 
     Identifier decode(Decoder& decoder) const
     {
-        RefPtr<StringImpl> str = m_string.decode(decoder);
+        RefPtr<UniquedStringImpl> str = m_impl.decode(decoder);
         if (!str)
             return Identifier();
 
-        return Identifier::fromUid(decoder.vm(), (UniquedStringImpl*)str.get());
+        return Identifier::fromUid(str.get());
     }
 
     void decode(Decoder& decoder, Identifier& ident) const
@@ -876,7 +895,7 @@ public:
     }
 
 private:
-    CachedString m_string;
+    CachedRefPtr<CachedUniquedStringImpl> m_impl;
 };
 
 template<typename T>
@@ -1439,7 +1458,7 @@ public:
             m_type = EncodedType::String;
             // TODO: This seems wrong? What if this fails.
             auto str = string->tryGetValue();
-            this->allocate<CachedUniquedStringImpl>(encoder)->encode(encoder, *str->get());
+            this->allocate<CachedStringImpl>(encoder)->encode(encoder, *str->get());
             return;
         }
 
@@ -1481,7 +1500,7 @@ public:
             v = this->buffer<CachedSymbolTable>()->decode(decoder);
             break;
         case EncodedType::String: {
-            StringImpl* impl = this->buffer<CachedUniquedStringImpl>()->decode(decoder);
+            StringImpl* impl = this->buffer<CachedStringImpl>()->decode(decoder);
             v = jsString(decoder.vm(), adoptRef(*impl));
             break;
         }

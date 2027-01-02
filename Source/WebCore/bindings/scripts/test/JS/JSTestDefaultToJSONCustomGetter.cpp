@@ -277,13 +277,13 @@ static inline EncodedJSValue jsTestDefaultToJSONCustomGetterPrototypeFunction_to
     auto* result = WebCore::constructEmptyObject(lexicalGlobalObject);
     auto firstStringAttributeValue = toJS<IDLDOMString>(*lexicalGlobalObject, throwScope, impl.firstStringAttribute());
     RETURN_IF_EXCEPTION(throwScope, { });
-    result->putDirect(vm, Identifier::fromString(vm, "firstStringAttribute"_s), firstStringAttributeValue);
+    result->putDirect(vm, Identifier::fromString("firstStringAttribute"_s), firstStringAttributeValue);
     auto customGetterAttributeValue = castedThis->customGetterAttribute(*lexicalGlobalObject);
     RETURN_IF_EXCEPTION(throwScope, { });
-    result->putDirect(vm, Identifier::fromString(vm, "customGetterAttribute"_s), customGetterAttributeValue);
+    result->putDirect(vm, Identifier::fromString("customGetterAttribute"_s), customGetterAttributeValue);
     auto secondLongAttributeValue = toJS<IDLLong>(*lexicalGlobalObject, throwScope, impl.secondLongAttribute());
     RETURN_IF_EXCEPTION(throwScope, { });
-    result->putDirect(vm, Identifier::fromString(vm, "secondLongAttribute"_s), secondLongAttributeValue);
+    result->putDirect(vm, Identifier::fromString("secondLongAttribute"_s), secondLongAttributeValue);
     return JSValue::encode(result);
 }
 

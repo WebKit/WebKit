@@ -248,22 +248,22 @@ template<typename T>
 template<typename CharacterType>
 ALWAYS_INLINE UniquedStringImpl* Lexer<T>::makeIdentifier(std::span<const CharacterType> characters)
 {
-    return m_arena->makeIdentifier(m_vm, characters);
+    return m_arena->makeIdentifier(characters);
 }
 
 template <>
 ALWAYS_INLINE UniquedStringImpl* Lexer<Latin1Character>::makeRightSizedIdentifier(std::span<const char16_t> characters, char16_t)
 {
-    return m_arena->makeLatin1Identifier(m_vm, characters);
+    return m_arena->makeLatin1Identifier(characters);
 }
 
 template <>
 ALWAYS_INLINE UniquedStringImpl* Lexer<char16_t>::makeRightSizedIdentifier(std::span<const char16_t> characters, char16_t orAllChars)
 {
     if (!(orAllChars & ~0xff))
-        return m_arena->makeLatin1Identifier(m_vm, characters);
+        return m_arena->makeLatin1Identifier(characters);
 
-    return m_arena->makeIdentifier(m_vm, characters);
+    return m_arena->makeIdentifier(characters);
 }
 
 template <>
@@ -283,13 +283,13 @@ ALWAYS_INLINE void Lexer<char16_t>::setCodeStart(StringView sourceString)
 template <typename T>
 ALWAYS_INLINE UniquedStringImpl* Lexer<T>::makeLatin1Identifier(std::span<const Latin1Character> characters)
 {
-    return m_arena->makeIdentifier(m_vm, characters);
+    return m_arena->makeIdentifier(characters);
 }
 
 template <typename T>
 ALWAYS_INLINE UniquedStringImpl* Lexer<T>::makeLatin1Identifier(std::span<const char16_t> characters)
 {
-    return m_arena->makeLatin1Identifier(m_vm, characters);
+    return m_arena->makeLatin1Identifier(characters);
 }
 
 #if ASSERT_ENABLED

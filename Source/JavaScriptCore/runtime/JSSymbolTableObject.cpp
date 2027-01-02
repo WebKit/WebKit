@@ -56,9 +56,8 @@ bool JSSymbolTableObject::deleteProperty(JSCell* cell, JSGlobalObject* globalObj
     return Base::deleteProperty(thisObject, globalObject, propertyName, slot);
 }
 
-void JSSymbolTableObject::getOwnSpecialPropertyNames(JSObject* object, JSGlobalObject* globalObject, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
+void JSSymbolTableObject::getOwnSpecialPropertyNames(JSObject* object, JSGlobalObject*, PropertyNameArrayBuilder& propertyNames, DontEnumPropertiesMode mode)
 {
-    VM& vm = globalObject->vm();
     JSSymbolTableObject* thisObject = uncheckedDowncast<JSSymbolTableObject>(object);
     SymbolTable* symbolTable = thisObject->symbolTable();
     {
@@ -70,7 +69,7 @@ void JSSymbolTableObject::getOwnSpecialPropertyNames(JSObject* object, JSGlobalO
                     continue;
                 if (propertyNames.privateSymbolMode() == PrivateSymbolMode::Exclude && symbolTable->hasPrivateName(it->key))
                     continue;
-                propertyNames.add(Identifier::fromUid(vm, it->key.get()));
+                propertyNames.add(Identifier::fromUid(it->key.get()));
             }
         }
     }

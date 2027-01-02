@@ -104,7 +104,7 @@ std::optional<WebAutomationScriptState> WebAutomationScriptState::ensure(WebAuto
     // Without a prototype, no property lookup on this object can reach something that page script defined.
     auto* object = JSC::constructEmptyObject(vm, globalObject.nullPrototypeObjectStructure());
     for (auto mapName : { nodeToNodeHandleMapName, nodeHandleToNodeMapName, staleNodeHandlesMapName })
-        object->putDirect(vm, JSC::Identifier::fromString(vm, mapName), JSC::JSMap::create(vm, globalObject.mapStructure()));
+        object->putDirect(vm, JSC::Identifier::fromString(mapName), JSC::JSMap::create(vm, globalObject.mapStructure()));
     // The name is a private symbol, which page script can't enumerate or name.
     globalObject.putDirect(vm, JSC::Identifier::fromUid(proxy.scriptStateName()), object, JSC::PropertyAttribute::DontEnum | JSC::PropertyAttribute::DontDelete | JSC::PropertyAttribute::ReadOnly);
 
@@ -125,7 +125,7 @@ WebCore::Document* WebAutomationScriptState::document() const
 JSC::JSMap& WebAutomationScriptState::map(ASCIILiteral name) const
 {
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = m_globalObject.vm();
-    auto value = m_object.getDirect(vm, JSC::Identifier::fromString(vm, name));
+    auto value = m_object.getDirect(vm, JSC::Identifier::fromString(name));
     ASSERT(value);
     return uncheckedDowncast<JSC::JSMap>(*value.getObject());
 }
@@ -288,7 +288,7 @@ void WebAutomationScriptState::clearStaleNodes()
 JSC::JSMap* WebAutomationScriptState::bidiHandleTable() const
 {
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = m_globalObject.vm();
-    auto value = m_object.getDirect(vm, JSC::Identifier::fromString(vm, bidiHandleTableName));
+    auto value = m_object.getDirect(vm, JSC::Identifier::fromString(bidiHandleTableName));
     return value ? dynamicDowncast<JSC::JSMap>(value) : nullptr;
 }
 
@@ -298,7 +298,7 @@ uint64_t WebAutomationScriptState::bidiHandleTableGeneration() const
     ASSERT(vm.currentThreadIsHoldingAPILock());
     if (!bidiHandleTable())
         return 0;
-    auto generation = m_object.getDirect(vm, JSC::Identifier::fromString(vm, bidiHandleTableGenerationName));
+    auto generation = m_object.getDirect(vm, JSC::Identifier::fromString(bidiHandleTableGenerationName));
     ASSERT(generation.isNumber());
     return static_cast<uint64_t>(generation.asNumber());
 }
@@ -312,8 +312,8 @@ uint64_t WebAutomationScriptState::ensureBidiHandleTable()
     auto generation = ++lastGeneration;
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = m_globalObject.vm();
     ASSERT(vm.currentThreadIsHoldingAPILock());
-    m_object.putDirect(vm, JSC::Identifier::fromString(vm, bidiHandleTableName), JSC::JSMap::create(vm, m_globalObject.mapStructure()));
-    m_object.putDirect(vm, JSC::Identifier::fromString(vm, bidiHandleTableGenerationName), JSC::jsNumber(static_cast<double>(generation)));
+    m_object.putDirect(vm, JSC::Identifier::fromString(bidiHandleTableName), JSC::JSMap::create(vm, m_globalObject.mapStructure()));
+    m_object.putDirect(vm, JSC::Identifier::fromString(bidiHandleTableGenerationName), JSC::jsNumber(static_cast<double>(generation)));
     return generation;
 }
 
@@ -368,7 +368,7 @@ void WebAutomationScriptState::discardBidiHandleTable(JSC::JSObject& stateObject
 {
     SUPPRESS_UNCOUNTED_LOCAL JSC::VM& vm = stateObject.vm();
     JSC::JSLockHolder locker(vm);
-    stateObject.putDirect(vm, JSC::Identifier::fromString(vm, bidiHandleTableName), JSC::jsUndefined());
+    stateObject.putDirect(vm, JSC::Identifier::fromString(bidiHandleTableName), JSC::jsUndefined());
 }
 
 } // namespace WebKit

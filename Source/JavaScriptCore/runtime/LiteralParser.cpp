@@ -90,17 +90,17 @@ bool LiteralParser<CharType, reviverMode>::tryJSONPParse(Vector<JSONPData>& resu
     do {
         Vector<JSONPPathEntry> path;
         // Unguarded next to start off the lexer
-        Identifier name = Identifier::fromString(vm, m_lexer.currentToken()->identifier());
+        Identifier name = Identifier::fromString(m_lexer.currentToken()->identifier());
         JSONPPathEntry entry;
         if (name == Identifiers::varAtom()) {
             if (m_lexer.next() != TokIdentifier)
                 return false;
             entry.m_type = JSONPPathEntryTypeDeclareVar;
-            entry.m_pathEntryName = Identifier::fromString(vm, m_lexer.currentToken()->identifier());
+            entry.m_pathEntryName = Identifier::fromString(m_lexer.currentToken()->identifier());
             path.append(entry);
         } else {
             entry.m_type = JSONPPathEntryTypeDot;
-            entry.m_pathEntryName = Identifier::fromString(vm, m_lexer.currentToken()->identifier());
+            entry.m_pathEntryName = Identifier::fromString(m_lexer.currentToken()->identifier());
             path.append(entry);
         }
         if (isLexerKeyword(entry.m_pathEntryName))
@@ -136,7 +136,7 @@ bool LiteralParser<CharType, reviverMode>::tryJSONPParse(Vector<JSONPData>& resu
                 entry.m_type = JSONPPathEntryTypeDot;
                 if (m_lexer.next() != TokIdentifier)
                     return false;
-                entry.m_pathEntryName = Identifier::fromString(vm, m_lexer.currentToken()->identifier());
+                entry.m_pathEntryName = Identifier::fromString(m_lexer.currentToken()->identifier());
                 break;
             }
             case TokLParen: {
@@ -188,25 +188,25 @@ ALWAYS_INLINE bool LiteralParser<CharType, reviverMode>::equalIdentifier(Uniqued
 }
 
 template<typename CharType, JSONReviverMode reviverMode>
-ALWAYS_INLINE AtomStringImpl* LiteralParser<CharType, reviverMode>::existingIdentifier(VM& vm, JSONCache& cache, typename Lexer::LiteralParserTokenPtr token)
+ALWAYS_INLINE AtomStringImpl* LiteralParser<CharType, reviverMode>::existingIdentifier(JSONCache& cache, typename Lexer::LiteralParserTokenPtr token)
 {
     if (token->type == TokIdentifier)
-        return cache.existingIdentifier(vm, token->identifier());
+        return cache.existingIdentifier(token->identifier());
     ASSERT(token->type == TokString);
     if (token->stringIs8Bit)
-        return cache.existingIdentifier(vm, token->string8());
-    return cache.existingIdentifier(vm, token->string16());
+        return cache.existingIdentifier(token->string8());
+    return cache.existingIdentifier(token->string16());
 }
 
 template<typename CharType, JSONReviverMode reviverMode>
-ALWAYS_INLINE Identifier LiteralParser<CharType, reviverMode>::makeIdentifier(VM& vm, typename Lexer::LiteralParserTokenPtr token)
+ALWAYS_INLINE Identifier LiteralParser<CharType, reviverMode>::makeIdentifier(typename Lexer::LiteralParserTokenPtr token)
 {
     if (token->type == TokIdentifier)
-        return Identifier::fromString(vm, m_jsonCache.makeIdentifier(vm, token->identifier()));
+        return Identifier::fromString(m_jsonCache.makeIdentifier(token->identifier()));
     ASSERT(token->type == TokString);
     if (token->stringIs8Bit)
-        return Identifier::fromString(vm, m_jsonCache.makeIdentifier(vm, token->string8()));
-    return Identifier::fromString(vm, m_jsonCache.makeIdentifier(vm, token->string16()));
+        return Identifier::fromString(m_jsonCache.makeIdentifier(token->string8()));
+    return Identifier::fromString(m_jsonCache.makeIdentifier(token->string16()));
 }
 
 template<typename CharType, JSONReviverMode reviverMode>
@@ -1942,7 +1942,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
 
             ASSERT(object->structure() == structure);
             auto* originalStructure = structure;
-            auto property = [&, &vm = vm] ALWAYS_INLINE_LAMBDA -> Variant<ExistingProperty, Identifier> {
+            auto property = [&] ALWAYS_INLINE_LAMBDA -> Variant<ExistingProperty, Identifier> {
                 if (consumedProperty)
                     return *consumedProperty;
                 if (Structure* transition = originalStructure->trySingleTransition()) {
@@ -1987,7 +1987,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                         }
                     }
                     // This check avoids refcount churn in the common case of a cached Identifier.
-                    if (SUPPRESS_UNCOUNTED_LOCAL AtomStringImpl* ident = existingIdentifier(vm, jsonCache, m_lexer.currentToken())) {
+                    if (SUPPRESS_UNCOUNTED_LOCAL AtomStringImpl* ident = existingIdentifier(jsonCache, m_lexer.currentToken())) {
                         PropertyOffset offset = 0;
                         Structure* newStructure = Structure::addPropertyTransitionToExistingStructure(originalStructure, ident, 0, offset);
                         if (newStructure) [[likely]] {
@@ -2004,11 +2004,11 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
                             } else if (newStructure->transitionPropertyName() != Identifiers::underscoreProtoAtom() && m_visitedUnderscoreProto.isEmpty())
                                 return existingProperty(newStructure, offset);
                         }
-                        return Identifier::fromString(vm, ident);
+                        return Identifier::fromString(ident);
                     }
                 }
 
-                return makeIdentifier(vm, m_lexer.currentToken());
+                return makeIdentifier(m_lexer.currentToken());
             }();
 
             if (!m_lexer.consumeColon()) [[unlikely]] {
@@ -2026,7 +2026,7 @@ JSValue LiteralParser<CharType, reviverMode>::parseRecursively(VM& vm, uint8_t* 
             // any cached transition, so reset it to Identifier to take the slow path.
             if constexpr (parserMode != StrictJSON) {
                 if (object->structure() != originalStructure && std::holds_alternative<ExistingProperty>(property)) [[unlikely]]
-                    property = Identifier::fromUid(vm, std::get<ExistingProperty>(property).structure->transitionPropertyName());
+                    property = Identifier::fromUid(std::get<ExistingProperty>(property).structure->transitionPropertyName());
             } else {
                 // A strict JSON value cannot run user code, so parsing it cannot have changed the parent's Structure.
                 ASSERT(object->structure() == originalStructure);
@@ -2233,7 +2233,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
             TokenType type = m_lexer.next();
             if (type == TokString || (m_mode != StrictJSON && type == TokIdentifier)) {
                 while (true) {
-                    Identifier ident = makeIdentifier(vm, m_lexer.currentToken());
+                    Identifier ident = makeIdentifier(m_lexer.currentToken());
 
                     if (m_lexer.next() != TokColon) [[unlikely]] {
                         setErrorMessageForToken(TokColon);
@@ -2339,7 +2339,7 @@ JSValue LiteralParser<CharType, reviverMode>::parse(VM& vm, ParserState initialS
                 m_parseErrorMessage = "Property name must be a string literal"_si;
                 return { };
             }
-            m_identifierStack.append(makeIdentifier(vm, m_lexer.currentToken()));
+            m_identifierStack.append(makeIdentifier(m_lexer.currentToken()));
 
             // Check for colon
             if (m_lexer.next() != TokColon) [[unlikely]] {

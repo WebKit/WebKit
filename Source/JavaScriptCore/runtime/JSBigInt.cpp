@@ -58,6 +58,7 @@
 #include <wtf/Hasher.h>
 #include <wtf/Int128.h>
 #include <wtf/MathExtras.h>
+#include <wtf/text/AtomStrings.h>
 #include <wtf/text/MakeString.h>
 
 WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
@@ -397,7 +398,7 @@ JSValue JSBigInt::stringToBigInt(JSGlobalObject* globalObject, StringView s)
 RefPtr<StringImpl> JSBigInt::toString(JSGlobalObject* globalObject, unsigned radix)
 {
     if (this->isZero())
-        return globalObject->vm().smallStrings.singleCharacterStringRep('0');
+        return WTF::StaticAtomStrings::singleCharacterAtom('0').get();
 
     if (hasOneBitSet(radix))
         return toStringBasePowerOfTwo(globalObject->vm(), globalObject, this, radix);
@@ -408,7 +409,7 @@ RefPtr<StringImpl> JSBigInt::toString(JSGlobalObject* globalObject, unsigned rad
 RefPtr<StringImpl> JSBigInt::tryGetString(VM& vm, JSBigInt* bigInt, unsigned radix)
 {
     if (bigInt->isZero())
-        return vm.smallStrings.singleCharacterStringRep('0');
+        return WTF::StaticAtomStrings::singleCharacterAtom('0').get();
 
     if (hasOneBitSet(radix))
         return toStringBasePowerOfTwo(vm, nullptr, bigInt, radix);

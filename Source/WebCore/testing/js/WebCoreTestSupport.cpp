@@ -88,7 +88,7 @@ void injectInternalsObject(JSContextRef context)
     JSLockHolder lock(vm);
     JSDOMGlobalObject* globalObject = downcast<JSDOMGlobalObject>(lexicalGlobalObject);
     if (RefPtr document = dynamicDowncast<Document>(*globalObject->scriptExecutionContext())) {
-        globalObject->putDirect(vm, Identifier::fromString(vm, Internals::internalsId), toJS(lexicalGlobalObject, globalObject, Internals::create(*document)));
+        globalObject->putDirect(vm, Identifier::fromString(Internals::internalsId), toJS(lexicalGlobalObject, globalObject, Internals::create(*document)));
         Options::useDollarVM() = true;
         globalObject->exposeDollarVM(vm);
     }
@@ -284,7 +284,7 @@ void setupNewlyCreatedServiceWorker(uint64_t serviceWorkerIdentifier)
         auto& vm = globalObject.vm();
         JSLockHolder locker(vm);
         auto* contextWrapper = script->globalScopeWrapper();
-        contextWrapper->putDirect(vm, Identifier::fromString(vm, Internals::internalsId), toJS(&globalObject, contextWrapper, ServiceWorkerInternals::create(globalScope, identifier)));
+        contextWrapper->putDirect(vm, Identifier::fromString(Internals::internalsId), toJS(&globalObject, contextWrapper, ServiceWorkerInternals::create(globalScope, identifier)));
     });
 }
 
@@ -303,7 +303,7 @@ void setupWorkerInternals()
         auto& vm = globalObject.vm();
         JSLockHolder locker(vm);
         auto* contextWrapper = script->globalScopeWrapper();
-        contextWrapper->putDirect(vm, Identifier::fromString(vm, Internals::internalsId), toJS(&globalObject, contextWrapper, WorkerInternals::create()));
+        contextWrapper->putDirect(vm, Identifier::fromString(Internals::internalsId), toJS(&globalObject, contextWrapper, WorkerInternals::create()));
     });
 }
 

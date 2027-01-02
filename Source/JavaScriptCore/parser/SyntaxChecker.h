@@ -68,9 +68,7 @@ public:
         SyntaxChecker* m_context;
     };
     
-    SyntaxChecker(VM&, void*)
-    {
-    }
+    SyntaxChecker() = default;
 
     static const constexpr int MetaPropertyBit = 0x80000000;
     enum : int { NoneExpr = 0,

@@ -35,7 +35,6 @@
 #include "ArgList.h"
 #include "BuiltinExecutables.h"
 #include "BuiltinNames.h"
-#include "BytecodeIntrinsicRegistry.h"
 #include "CallMode.h"
 #include "CheckpointOSRExitSideState.h"
 #include "CodeBlock.h"
@@ -477,8 +476,6 @@ WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
     // won't use this.
     m_typedArrayController = adoptRef(new SimpleTypedArrayController());
 
-    m_bytecodeIntrinsicRegistry = makeUnique<BytecodeIntrinsicRegistry>(*this);
-
     if (Options::useTypeProfiler())
         enableTypeProfiler();
     if (Options::useControlFlowProfiler())
@@ -628,7 +625,6 @@ VM::~VM()
 
     ASSERT(currentThreadIsHoldingAPILock());
     m_apiLock->willDestroyVM(this);
-    smallStrings.setIsInitialized(false);
     heap.shutDown();
 
     while (!m_microtaskQueues.isEmpty())

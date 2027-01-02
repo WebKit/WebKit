@@ -98,7 +98,7 @@ public:
     JSValue jsString(CloneBase&);
     StringImpl* string() const LIFETIME_BOUND { return m_string.get(); }
     RefPtr<StringImpl> takeString() { return WTF::move(m_string); }
-    Identifier identifier(VM& vm) const { return Identifier::fromString(vm, m_string); }
+    Identifier identifier() const { return Identifier::fromString(m_string); }
 
 private:
     RefPtr<StringImpl> m_string;
@@ -938,7 +938,7 @@ protected:
             return VisitNamedMemberResult::Break;
         }
 
-        Identifier identifier = cachedString->identifier(vm);
+        Identifier identifier = cachedString->identifier();
         if constexpr (endState == WalkerState::ArrayEndVisitNamedMember)
             RELEASE_ASSERT(identifier != Identifiers::lengthAtom());
 

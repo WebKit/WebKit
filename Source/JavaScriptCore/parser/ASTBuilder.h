@@ -78,9 +78,8 @@ class ASTBuilder {
         Operator m_op;
     };
 public:
-    ASTBuilder(VM& vm, ParserArena& parserArena, SourceCode* sourceCode)
-        : m_vm(vm)
-        , m_parserArena(parserArena)
+    ASTBuilder(ParserArena& parserArena, SourceCode* sourceCode)
+        : m_parserArena(parserArena)
         , m_sourceCode(sourceCode)
         , m_evalCount(0)
     {
@@ -208,7 +207,7 @@ public:
             usesArguments();
 
         if (uid->isSymbol()) {
-            SUPPRESS_UNCOUNTED_ARG auto entry = m_vm.bytecodeIntrinsicRegistry().lookup(uid);
+            SUPPRESS_UNCOUNTED_ARG auto entry = BytecodeIntrinsicRegistry::singleton().lookup(uid);
             if (entry)
                 return m_parserArena.makeNode<BytecodeIntrinsicNode>(BytecodeIntrinsicNode::Type::Constant, location, entry.value(), uid, nullptr, start, start, end);
         }
@@ -1213,7 +1212,6 @@ private:
             static_cast<ClassExprNode*>(defaultValue)->setEcmaName(uid);
     }
 
-    VM& m_vm;
     ParserArena& m_parserArena;
     SourceCode* m_sourceCode;
     Scope m_scope;

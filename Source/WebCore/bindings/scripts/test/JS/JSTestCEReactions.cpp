@@ -295,14 +295,14 @@ static inline bool setJSTestCEReactions_stringifierAttributeSetter(JSGlobalObjec
     auto& vm = JSC::getVM(&lexicalGlobalObject);
     UNUSED_PARAM(vm);
     auto throwScope = DECLARE_THROW_SCOPE(vm);
-    auto id = Identifier::fromString(vm, "stringifierAttribute"_s);
+    auto id = Identifier::fromString("stringifierAttribute"_s);
     auto valueToForwardTo = WebCore::get(&thisObject, &lexicalGlobalObject, id);
     RETURN_IF_EXCEPTION(throwScope, false);
     if (!valueToForwardTo.isObject()) [[unlikely]] {
         throwTypeError(&lexicalGlobalObject, throwScope);
         return false;
     }
-    auto forwardId = Identifier::fromString(vm, "value"_s);
+    auto forwardId = Identifier::fromString("value"_s);
     PutPropertySlot slot(valueToForwardTo, false);
     asObject(valueToForwardTo)->methodTable()->put(asObject(valueToForwardTo), &lexicalGlobalObject, forwardId, value, slot);
     RETURN_IF_EXCEPTION(throwScope, false);
@@ -400,14 +400,14 @@ static inline bool setJSTestCEReactions_stringifierAttributeNotNeededSetter(JSGl
     auto& vm = JSC::getVM(&lexicalGlobalObject);
     UNUSED_PARAM(vm);
     auto throwScope = DECLARE_THROW_SCOPE(vm);
-    auto id = Identifier::fromString(vm, "stringifierAttributeNotNeeded"_s);
+    auto id = Identifier::fromString("stringifierAttributeNotNeeded"_s);
     auto valueToForwardTo = WebCore::get(&thisObject, &lexicalGlobalObject, id);
     RETURN_IF_EXCEPTION(throwScope, false);
     if (!valueToForwardTo.isObject()) [[unlikely]] {
         throwTypeError(&lexicalGlobalObject, throwScope);
         return false;
     }
-    auto forwardId = Identifier::fromString(vm, "valueWithoutReactions"_s);
+    auto forwardId = Identifier::fromString("valueWithoutReactions"_s);
     PutPropertySlot slot(valueToForwardTo, false);
     asObject(valueToForwardTo)->methodTable()->put(asObject(valueToForwardTo), &lexicalGlobalObject, forwardId, value, slot);
     RETURN_IF_EXCEPTION(throwScope, false);
