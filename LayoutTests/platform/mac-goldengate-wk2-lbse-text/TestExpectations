@@ -54,10 +54,6 @@ imported/w3c/web-platform-tests/svg/text/reftests/dominant-baseline-hanging-smal
 # Animation problems
 svg/animations/animateMotion-remove-or-retarget-resets-previous-target.html [ Failure ]
 
-# Overflow/scrollbar handling issues
-svg/in-html/overflow-svg-root-attr.html  [ ImageOnlyFailure ]
-svg/in-html/overflow-svg-root-style.html [ ImageOnlyFailure ]
-
 # Failures found by extending the runs to all SVG related tests (the added directories and svg-tests-outside-svg-directories.txt)
 accessibility/svg-bounds.html                                                                                                                                  [ Failure ]
 accessibility/svg-remote-element.html                                                                                                                          [ Failure ]
@@ -110,8 +106,6 @@ imported/w3c/web-platform-tests/html/syntax/parsing/html-integration-point.html 
 imported/w3c/web-platform-tests/intersection-observer/svg-group-target.html                                                                                    [ Failure ]
 imported/w3c/web-platform-tests/intersection-observer/svg-stroke-change.html                                                                                   [ Failure ]
 imported/w3c/web-platform-tests/paint-timing/fcp-only/fcp-svg.html                                                                                             [ Failure ]
-imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-001.html                                                                 [ Failure ]
-imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-002.html                                                                 [ Crash ]
 imported/w3c/web-platform-tests/scroll-animations/view-timelines/svg-graphics-element-003.html                                                                 [ Failure ]
 resize-observer/resize-observer-with-zoom.html                                                                                                                 [ Timeout ]
 transforms/2d/rotate-and-transform-css-property-in-svg.svg                                                                                                     [ ImageOnlyFailure ]
