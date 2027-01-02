@@ -1,0 +1,6 @@
+A meta charset inside a CDATA section in svg or math is text and must not change the document encoding. In HTML content there is no CDATA section, so the early ">" ends a bogus comment and the meta is honored.
+
+in html (bogus comment): windows-1251
+in math: windows-1252
+in svg: windows-1252
+

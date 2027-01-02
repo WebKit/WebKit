@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const cases = [
+    ["resources/meta-in-cdata-in-svg.html", "in svg"],
+    ["resources/meta-in-cdata-in-math.html", "in math"],
+    ["resources/meta-in-cdata-in-html.html", "in html (bogus comment)"],
+];
+
+let results = [];
+let remaining = cases.length;
+
+function finish() {
+    for (const line of results)
+        document.getElementById("log").textContent += line + "\n";
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+onload = () => {
+    for (const [url, label] of cases) {
+        const iframe = document.createElement("iframe");
+        iframe.onload = () => {
+            results.push(label + ": " + iframe.contentDocument.characterSet);
+            if (!--remaining) {
+                results.sort();
+                finish();
+            }
+        };
+        iframe.src = url;
+        document.body.appendChild(iframe);
+    }
+};
+</script>
+<p>A meta charset inside a CDATA section in svg or math is text and must not change the
+document encoding. In HTML content there is no CDATA section, so the early ">" ends a
+bogus comment and the meta is honored.</p>
+<pre id="log"></pre>

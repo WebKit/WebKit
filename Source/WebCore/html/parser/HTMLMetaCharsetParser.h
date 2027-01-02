@@ -56,6 +56,7 @@ private:
     HTMLTokenizer m_tokenizer;
     const std::unique_ptr<PAL::TextCodec> m_codec;
     SegmentedString m_input;
+    unsigned m_foreignContentDepth { 0 };
     bool m_inHeadSection { true };
     bool m_doneChecking { false };
     PAL::TextEncoding m_encoding;
