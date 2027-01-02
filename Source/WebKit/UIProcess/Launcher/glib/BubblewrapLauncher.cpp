@@ -759,20 +759,34 @@ static bool shouldUnshareNetwork(ProcessLauncher::ProcessType processType, Vecto
 
 static std::optional<UTF8CString> directoryContainingDBusSocket(StringView dbusAddressString)
 {
-    if (!dbusAddressString.startsWith("unix:"_s))
-        return std::nullopt;
+    static constexpr auto unixTransportPrefix = "unix:"_s;
+    static constexpr auto pathKeyPrefix = "path="_s;
 
-    if (auto pathStart = dbusAddressString.find("path="_s); pathStart != notFound) {
-        pathStart += strlen("path=");
+    // A D-Bus address is a ;-separated list of transport:key=value,... entries whose values have
+    // every byte outside [-0-9A-Za-z_/.\*] escaped as %xx, so a socket under /run/user/1000@host
+    // comes as path=/run/user/1000%40host/bus. The first unix:path= entry is the one bound.
+    for (auto entry : dbusAddressString.split(';')) {
+        if (!entry.startsWith(unixTransportPrefix))
+            continue;
 
-        auto pathEnd = dbusAddressString.find(',', pathStart);
-        auto path = pathEnd == notFound ? dbusAddressString.substring(pathStart) : dbusAddressString.substring(pathStart, pathEnd - pathStart);
-        GRefPtr<GFile> file = gFileNewForPath(makeUTF8CString(path));
-        GRefPtr<GFile> parent = adoptGRef(g_file_get_parent(file.get()));
-        if (!parent)
-            return std::nullopt;
+        for (auto keyValue : entry.substring(unixTransportPrefix.length()).split(',')) {
+            if (!keyValue.startsWith(pathKeyPrefix))
+                continue;
 
-        return UTF8CString::unsafeFromUTF8(g_file_peek_path(parent.get()));
+            // Unescape into bytes as GDBus does, which fails for a malformed escape and for %00.
+            auto escapedPath = makeUTF8CString(keyValue.substring(pathKeyPrefix.length()));
+            GUniquePtr<char> path(g_uri_unescape_segment(UTF8CStringView { escapedPath }.utf8(), nullptr, nullptr));
+            // Sandbox arguments are UTF-8, so a socket path that is not cannot be bound.
+            if (!path || !*path || !g_utf8_validate(path.get(), -1, nullptr))
+                return std::nullopt;
+
+            GRefPtr<GFile> file = gFileNewForPath(UTF8CStringView::unsafeFromUTF8(path.get()));
+            GRefPtr<GFile> parent = adoptGRef(g_file_get_parent(file.get()));
+            if (!parent)
+                return std::nullopt;
+
+            return UTF8CString::unsafeFromUTF8(g_file_peek_path(parent.get()));
+        }
     }
 
     return std::nullopt;
