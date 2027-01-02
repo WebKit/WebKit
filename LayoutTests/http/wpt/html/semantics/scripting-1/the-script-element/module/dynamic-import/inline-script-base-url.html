@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>import() in an inline script uses the base URL the document had when the script was prepared</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/webappapis.html#hostloadimportedmodule">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/scripting.html#prepare-the-script-element">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<base href="resources/">
+<script>
+const baseURL = document.baseURI;
+
+function testImports(description, load) {
+    promise_test(async () => {
+        assert_equals((await load("./module.js")).value, 42);
+    }, `${description}: import()`);
+
+    promise_test(async () => {
+        const { referrer } = await load(`./referrer.py?${encodeURIComponent(description)}`);
+        assert_equals(referrer, baseURL);
+    }, `${description}: the referrer is the script's base URL`);
+
+    promise_test(async () => {
+        const module = await load("./nested/import-sibling.js");
+        assert_equals((await module.load()).value, "nested");
+    }, `${description}: import() in an imported module uses that module's URL`);
+}
+
+testImports("Classic script", specifier => import(specifier));
+testImports("eval in a classic script", specifier => (0, eval)(`import("${specifier}")`));
+testImports("Function in a classic script", specifier => Function(`return import("${specifier}")`)());
+</script>
+<script type="module">
+import { referrer } from "./referrer.py?static";
+import { load } from "./nested/import-sibling.js?static";
+
+testImports("Module script", specifier => import(specifier));
+
+promise_test(async () => {
+    assert_equals(referrer, baseURL);
+}, "Module script: a static import has the same referrer");
+
+promise_test(async () => {
+    assert_equals((await load()).value, "nested");
+}, "Module script: import() in a statically imported module uses that module's URL");
+</script>
+<script>
+promise_test(async t => {
+    const base = document.querySelector("base");
+    t.add_cleanup(() => base.setAttribute("href", "resources/"));
+    base.setAttribute("href", "does-not-exist/");
+    assert_equals((await import("./module.js?changed")).value, 42);
+}, "Classic script: changing the document's base URL later has no effect");
+</script>

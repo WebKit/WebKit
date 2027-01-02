@@ -387,7 +387,7 @@ JSC::JSPromise* ScriptModuleLoader::importModule(JSC::JSGlobalObject* jsGlobalOb
             scriptFetcher = WorkerScriptFetcher::create(*parameters, FetchOptions::Credentials::SameOrigin, destination, ReferrerPolicy::EmptyString);
         }
     } else {
-        baseURL = URL { protect(sourceOrigin.string()) };
+        baseURL = sourceOrigin.baseURL();
         if (!baseURL.isValid()) {
             scope.release();
             return rejectPromise(m_context, globalObject, ExceptionCode::TypeError, "Importer module key is not a Symbol or a String."_s);

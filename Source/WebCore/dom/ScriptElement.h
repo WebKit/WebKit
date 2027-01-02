@@ -33,6 +33,7 @@
 #include <WebCore/ScriptType.h>
 #include <WebCore/UserGestureIndicator.h>
 #include <wtf/MonotonicTime.h>
+#include <wtf/URL.h>
 #include <wtf/text/TextPosition.h>
 
 namespace WebCore {
@@ -86,6 +87,7 @@ public:
     ScriptType scriptType() const { return m_scriptType; }
 
     JSC::SourceTaintedness sourceTaintedOrigin() const { return m_taintedOrigin; }
+    const URL& preparationTimeBaseURL() const LIFETIME_BOUND { return m_preparationTimeBaseURL; }
 
     static std::optional<ScriptType> determineScriptType(const String& typeAttribute, const String& languageAttribute, bool isHTMLDocument = true, bool speculationRulesPrefetchEnabled = false);
 
@@ -164,6 +166,7 @@ private:
 
     // https://html.spec.whatwg.org/multipage/scripting.html#preparation-time-document
     Markable<ScriptExecutionContextIdentifier> m_preparationTimeDocumentIdentifier;
+    URL m_preparationTimeBaseURL;
 
     MonotonicTime m_creationTime;
     const RefPtr<UserGestureToken> m_userGestureToken;

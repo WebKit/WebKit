@@ -66,8 +66,8 @@ public:
     {
     }
 
-    ScriptSourceCode(const String& source, JSC::SourceTaintedness sourceTaintedOrigin, URL&& url, const TextPosition& startPosition, JSC::SourceProviderSourceType sourceType, Ref<JSC::ScriptFetcher>&& scriptFetcher)
-        : m_provider(JSC::StringSourceProvider::create(source.impl(), JSC::SourceOrigin { url, WTF::move(scriptFetcher) }, url.string(), sourceTaintedOrigin, startPosition, sourceType))
+    ScriptSourceCode(const String& source, JSC::SourceTaintedness sourceTaintedOrigin, URL&& url, const TextPosition& startPosition, JSC::SourceProviderSourceType sourceType, Ref<JSC::ScriptFetcher>&& scriptFetcher, const URL& baseURL = URL())
+        : m_provider(JSC::StringSourceProvider::create(source.impl(), JSC::SourceOrigin { url, WTF::move(scriptFetcher), baseURL }, url.string(), sourceTaintedOrigin, startPosition, sourceType))
         , m_code(m_provider.copyRef())
     {
     }
