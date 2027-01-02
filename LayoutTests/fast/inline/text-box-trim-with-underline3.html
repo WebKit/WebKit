@@ -1,10 +1,17 @@
 <meta name="fuzzy" content="maxDifference=0-62; totalPixels=0-16" />
 <style>
+/* An ascent equal to the cap height would make the underline adjustment zero. */
+@font-face {
+    font-family: "AhemWithLargeAscent";
+    src: url("../../resources/Ahem.ttf");
+    ascent-override: 100%;
+}
 div {
-    font-family: Monospace;
-    font-size: 20px;
+    font: 20px/2 AhemWithLargeAscent;
+    color: transparent;
+    text-decoration-skip-ink: none;
     text-box: trim-start cap alphabetic;
-    text-decoration: underline;
+    text-decoration: underline black;
     position: absolute;
 }
 </style>
@@ -16,26 +23,26 @@ div {
 </div>
 <div style="top: 80px;">
   <span>PASS if underline forms a single
-    <span style="text-decoration: underline;">line</span>
+    <span style="text-decoration: underline black;">line</span>
   </span>
 </div>
 <div style="top: 120px;">
-  <span style="text-decoration: underline;">PASS if underline forms a single
+  <span style="text-decoration: underline black;">PASS if underline forms a single
     <span style="text-box: trim-both cap alphabetic">line</span>
   </span>
 </div>
 <div style="top: 160px;">
-  <span style="text-decoration: underline;">PASS if underline forms a single
-    <span style="text-decoration: underline; text-box: trim-both cap alphabetic">line</span>
+  <span style="text-decoration: underline black;">PASS if underline forms a single
+    <span style="text-decoration: underline black; text-box: trim-both cap alphabetic">line</span>
   </span>
 </div>
 <div style="top: 200px;">
-  <span style="text-decoration: underline; text-box: trim-both ex alphabetic">PASS if underline forms a single
-    <span style="text-decoration: underline;">line</span>
+  <span style="text-decoration: underline black; text-box: trim-both ex alphabetic">PASS if underline forms a single
+    <span style="text-decoration: underline black;">line</span>
   </span>
 </div>
 <div style="top: 240px;">
-  <span style="text-decoration: underline; text-box: trim-both ex alphabetic">PASS if underline forms a single
-    <span style="text-decoration: underline; text-box: trim-both cap alphabetic">line</span>
+  <span style="text-decoration: underline black; text-box: trim-both ex alphabetic">PASS if underline forms a single
+    <span style="text-decoration: underline black; text-box: trim-both cap alphabetic">line</span>
   </span>
 </div>

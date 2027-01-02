@@ -4,7 +4,7 @@ On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE
 
 
 PASS axTextField.childrenCount === 1
-PASS axTextField.childAtIndex(0).description === 'AXDescription: contact info AutoFill'
+PASS platformValueForW3CName(axTextField.childAtIndex(0)) === 'contact info AutoFill'
 PASS axTextField.childrenCount === 0
 PASS successfullyParsed is true
 

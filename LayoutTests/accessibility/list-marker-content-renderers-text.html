@@ -54,7 +54,8 @@ function nameOfFocusedButton() {
 }
 
 function itemValue(itemId) {
-    return accessibilityController.accessibleElementById(itemId).stringValue;
+    // ATSPI exposes the marker as a child object, which is an object replacement character in the text.
+    return accessibilityController.accessibleElementById(itemId).stringValue.replace("<obj>", "");
 }
 
 if (window.accessibilityController) {

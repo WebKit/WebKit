@@ -53,7 +53,7 @@ if (window.accessibilityController) {
             linkedListbox1 = accessibilityController.accessibleElementById("combobox1").linkedUIElementAtIndex(0);
             return linkedListbox1 != null;
         });
-        output += expect("linkedListbox1.role", "'AXRole: AXList'");
+        output += expect("linkedListbox1.role", "platformRoleForListBox()");
 
         output += "\nHiding List Box #1:\n";
         outsideElement.focus();
@@ -70,7 +70,7 @@ if (window.accessibilityController) {
             linkedListbox1 = accessibilityController.accessibleElementById("combobox1").linkedUIElementAtIndex(0);
             return linkedListbox1 != null;
         });
-        output += expect("linkedListbox1.role", "'AXRole: AXList'");
+        output += expect("linkedListbox1.role", "platformRoleForListBox()");
 
         output += "\Showing List Box #2:\n";
         combobox2.focus();
@@ -79,7 +79,7 @@ if (window.accessibilityController) {
             linkedListbox2 = accessibilityController.accessibleElementById("combobox2").linkedUIElementAtIndex(0);
             return linkedListbox2 != null;
         });
-        output += expect("linkedListbox2.role", "'AXRole: AXList'");
+        output += expect("linkedListbox2.role", "platformRoleForListBox()");
 
         output += "\nHiding List Box #2:\n";
         outsideElement.focus();
@@ -96,7 +96,7 @@ if (window.accessibilityController) {
             linkedListbox2 = accessibilityController.accessibleElementById("combobox2").linkedUIElementAtIndex(0);
             return linkedListbox2 != null;
         });
-        output += expect("linkedListbox2.role", "'AXRole: AXList'");
+        output += expect("linkedListbox2.role", "platformRoleForListBox()");
 
         debug(output);
         finishJSTest();
