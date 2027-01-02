@@ -348,6 +348,10 @@ void PolicyChecker::checkNavigationPolicy(ResourceRequest&& request, const Resou
 
         // Only apply the results if a cross origin redirect will occur. See https://webkit.org/b/297077 and https://webkit.org/b/297554.
         ContentExtensions::applyResultsToRequestIfCrossOriginRedirect(WTF::move(results), page.get(), request);
+
+        // The client is asked about the URL a rule list redirects to, so SubresourceLoader doesn't ask about it again.
+        if (!redirectResponse.isNull())
+            loader->setLastCheckedRequest(ResourceRequest(request));
     }
 #endif
 

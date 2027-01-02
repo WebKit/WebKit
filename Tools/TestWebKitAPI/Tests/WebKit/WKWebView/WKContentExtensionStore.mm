@@ -25,9 +25,10 @@
 
 #import "config.h"
 
-#import "Helpers/cocoa/HTTPServer.h"
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/Test.h"
+#import "Helpers/cocoa/HTTPServer.h"
+#import "Helpers/cocoa/SiteIsolationTestUtilities.h"
 #import "Helpers/cocoa/TestCocoa.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestUIDelegate.h"
@@ -37,10 +38,12 @@
 #import <WebKit/WKContentRuleListStorePrivate.h>
 #import <WebKit/WKFoundation.h>
 #import <WebKit/WKHTTPCookieStorePrivate.h>
+#import <WebKit/WKProcessPoolPrivate.h>
 #import <WebKit/WKUserContentControllerPrivate.h>
 #import <WebKit/WKWebpagePreferencesPrivate.h>
 #import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <WebKit/_WKContentRuleListAction.h>
+#import <WebKit/_WKProcessPoolConfiguration.h>
 #import <WebKit/_WKWebsiteDataStoreConfiguration.h>
 #import <wtf/RetainPtr.h>
 #import <wtf/StdLibExtras.h>
@@ -1509,6 +1512,136 @@ TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectWhenRestoringF
     EXPECT_TRUE(didFinishNavigation);
     EXPECT_WK_STREQ("https://webkit.org/before_redirect", [webView URL].absoluteString);
     EXPECT_TRUE([[webView objectByEvaluatingJavaScript:@"window.wasPersisted"] boolValue]);
+}
+
+// Loads https://example.net/start, which the server redirects to a URL that the rule list redirects to another site, and
+// returns the alert of the page that loads. A web process that is terminated never shows one.
+static RetainPtr<NSString> loadThroughServerRedirectToRuleRedirect(bool (^permitsRedirectAtURL)(NSURL *), NSURL *previousURL = nil, const char* substitution = "https://webkit.org/after_redirect", NSMutableArray<NSString *> *decidedURLs = nil, bool keepsWebProcess = false)
+{
+    using namespace TestWebKitAPI;
+    HTTPServer server({
+        { "/previous"_s, { "<script>alert('previous page loaded')</script>"_s } },
+        { "/start"_s, { 301, { { "Location"_s, "https://example.com/before_redirect"_s } } } },
+        { "/before_redirect"_s, { "<script>alert(location.href)</script>"_s } },
+        { "/after_redirect"_s, { "<script>document.cookie = 'key=value'; alert(`${location.href} ${document.cookie}`)</script>"_s } },
+        { "/after_redirect?from=https://example.com/before_redirect"_s, { "<script>document.cookie = 'key=value'; alert(`${location.href} ${document.cookie}`)</script>"_s } },
+        { "/after_redirect?from=https://webkit.org/after_redirect?from=https://example.com/before_redirect"_s, { "<script>alert(`applied twice: ${location.href}`)</script>"_s } }
+    }, HTTPServer::Protocol::HttpsProxy);
+
+    NSString *rules = [NSString stringWithFormat:@"[ { \"action\": { \"type\": \"redirect\", \"redirect\": { \"regex-substitution\": \"%s\" } }, \"trigger\": { \"url-filter\": \".*before_redirect.*\" } } ]", substitution];
+    auto list = compileContentRuleList(rules.UTF8String);
+
+    auto configuration = server.httpsProxyConfiguration();
+    [[configuration userContentController] addContentRuleList:list.get()];
+    if (keepsWebProcess) {
+        setFeatureEnabled(configuration, @"SiteIsolationEnabled", false);
+
+        RetainPtr processPoolConfiguration = adoptNS([[_WKProcessPoolConfiguration alloc] init]);
+        processPoolConfiguration.get().processSwapsOnNavigation = NO;
+        configuration.processPool = adoptNS([[WKProcessPool alloc] _initWithConfiguration:processPoolConfiguration.get()]).get();
+    }
+
+    RetainPtr webView = adoptNS([[WKWebView alloc] initWithFrame:NSZeroRect configuration:configuration]);
+
+    RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
+    navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *action, WKWebpagePreferences *preferences, void (^decisionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
+        [decidedURLs addObject:action.request.URL.absoluteString];
+        if (permitsRedirectAtURL(action.request.URL))
+            preferences._activeContentRuleListActionPatterns = @{ @"testidentifier": [NSSet setWithObject:@"https://*/*"] };
+
+        decisionHandler(WKNavigationActionPolicyAllow, preferences);
+    };
+
+    [navigationDelegate allowAnyTLSCertificate];
+    webView.get().navigationDelegate = navigationDelegate.get();
+
+    __block RetainPtr<NSString> result;
+    navigationDelegate.get().webContentProcessDidTerminate = ^(WKWebView *, _WKProcessTerminationReason) {
+        result = @"web process terminated";
+    };
+
+    navigationDelegate.get().didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *, NSError *error) {
+        result = [NSString stringWithFormat:@"navigation failed: %@", error.localizedDescription];
+    };
+
+    navigationDelegate.get().didCommitNavigation = ^(WKWebView *view, WKNavigation *) {
+        if ([view.URL.absoluteString isEqualToString:@"about:blank"])
+            result = @"committed about:blank";
+    };
+
+    RetainPtr uiDelegate = adoptNS([TestUIDelegate new]);
+    uiDelegate.get().runJavaScriptAlertPanelWithMessage = ^(WKWebView *, NSString *message, WKFrameInfo *, void (^completionHandler)(void)) {
+        result = message;
+        completionHandler();
+    };
+
+    webView.get().UIDelegate = uiDelegate.get();
+
+    auto loadAndWaitForResult = ^(NSURL *url) {
+        result = nil;
+        [webView loadRequest:[NSURLRequest requestWithURL:url]];
+        while (!result)
+            Util::spinRunLoop();
+    };
+
+    if (previousURL)
+        loadAndWaitForResult(previousURL);
+
+    loadAndWaitForResult([NSURL URLWithString:@"https://example.net/start"]);
+    return result;
+}
+
+TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectAfterServerRedirect)
+{
+    RetainPtr result = loadThroughServerRedirectToRuleRedirect(^bool(NSURL *) {
+        return true;
+    });
+    EXPECT_WK_STREQ(result.get(), "https://webkit.org/after_redirect key=value");
+}
+
+TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectPermittedAtServerRedirect)
+{
+    RetainPtr result = loadThroughServerRedirectToRuleRedirect(^bool(NSURL *url) {
+        return [url.path isEqualToString:@"/before_redirect"];
+    });
+    EXPECT_WK_STREQ(result.get(), "https://webkit.org/after_redirect key=value");
+}
+
+TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectAfterServerRedirectFromAnotherSite)
+{
+    RetainPtr result = loadThroughServerRedirectToRuleRedirect(^bool(NSURL *) {
+        return true;
+    }, [NSURL URLWithString:@"https://example.org/previous"]);
+    EXPECT_WK_STREQ(result.get(), "https://webkit.org/after_redirect key=value");
+}
+
+TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectAfterServerRedirectAppliesOnce)
+{
+    // The redirect target still matches the url-filter, so applying the rule a second time would wrap it again.
+    RetainPtr result = loadThroughServerRedirectToRuleRedirect(^bool(NSURL *) {
+        return true;
+    }, nil, "https://webkit.org/after_redirect?from=\\\\0");
+    EXPECT_WK_STREQ(result.get(), "https://webkit.org/after_redirect?from=https://example.com/before_redirect key=value");
+}
+
+TEST_F(WKContentRuleListStoreTest, MainResourceCrossOriginRedirectAfterServerRedirectAsksClientOnce)
+{
+    // The redirect stays in the web process that showed the previous page.
+    RetainPtr decidedURLs = adoptNS([NSMutableArray new]);
+    RetainPtr result = loadThroughServerRedirectToRuleRedirect(^bool(NSURL *) {
+        return true;
+    }, [NSURL URLWithString:@"https://example.net/previous"], "https://webkit.org/after_redirect", decidedURLs.get(), true);
+    EXPECT_WK_STREQ(result.get(), "https://webkit.org/after_redirect key=value");
+    NSArray *expectedURLs = @[ @"https://example.net/previous", @"https://example.net/start", @"https://webkit.org/after_redirect" ];
+    EXPECT_WK_STREQ([decidedURLs componentsJoinedByString:@", "], [expectedURLs componentsJoinedByString:@", "]);
+}
+
+TEST_F(WKContentRuleListStoreTest, MainResourceServerRedirectWithoutActivePatterns)
+{
+    RetainPtr result = loadThroughServerRedirectToRuleRedirect(^bool(NSURL *) {
+        return false;
+    });
+    EXPECT_WK_STREQ(result.get(), "https://example.com/before_redirect");
 }
 
 TEST_F(WKContentRuleListStoreTest, NullPatternSet)

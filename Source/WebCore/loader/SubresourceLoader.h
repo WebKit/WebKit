@@ -95,6 +95,9 @@ private:
     void willCacheResponseAsync(ResourceHandle*, NSCachedURLResponse*, CompletionHandler<void(NSCachedURLResponse *)>&&) final;
 #endif
 
+    bool redirectsMainFrameToUncheckedSite(const ResourceRequest&) const;
+    void checkNavigationPolicyForRuleListRedirect(ResourceRequest&&, CompletionHandler<void(ResourceRequest&&)>&&);
+
     void releaseResources() final;
 
     bool responseHasHTTPStatusCodeError() const;
