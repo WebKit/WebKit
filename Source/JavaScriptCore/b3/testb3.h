@@ -267,11 +267,19 @@ inline void lowerToAirForTesting(Procedure& proc)
     Air::validate(proc.code());
 }
 
+inline UTF8CString removeAddressesFromDisassembly(const UTF8CString& disassembly)
+{
+    std::regex prefix("(^|\\n) *0x[0-9a-f]+: (<[0-9a-f]{8}> )?");
+    auto result = std::regex_replace(disassembly.toStdString(), prefix, "$1");
+    return toUTF8CString(result.c_str());
+}
+
+// func gets the disassembly without the addresses.
 template<typename Func>
 void checkDisassembly(Compilation& compilation, NOESCAPE const Func& func, const UTF8CString& failText)
 {
     auto disassembly = compilation.disassembly();
-    if (func(disassembly))
+    if (func(removeAddressesFromDisassembly(disassembly)))
         return;
     
     crashLock.lock();
@@ -1668,5 +1676,6 @@ void testShiftOrMismatchedAmountsNoRotate(int32_t);
 
 void testAddBitAndDisjointLogicalImmediate64();
 void testAddBitAndDisjointFoldsInB3();
+void testRemoveAddressesFromDisassembly();
 
 #endif // ENABLE(B3_JIT)

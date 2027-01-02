@@ -3467,6 +3467,32 @@ void testAddBitAndDisjointLogicalImmediate64()
     }
 }
 
+void testRemoveAddressesFromDisassembly()
+{
+    // ARM64. The addresses contain "add", but there is no add instruction.
+    CHECK(removeAddressesFromDisassembly(
+        "          0xffff3b3badcc:    orr\tx0, x0, #0x8000000000\n"
+        "          0xffff3b3badd0:    ldp\tfp, lr, [sp], #0x10\n"
+        "          0xffff3b3badd4:    ret\n"_s)
+        == "   orr\tx0, x0, #0x8000000000\n"
+        "   ldp\tfp, lr, [sp], #0x10\n"
+        "   ret\n"_s);
+
+    // x86_64. Only the address at the start of the line is removed.
+    CHECK(removeAddressesFromDisassembly(
+        "  0x7f1234567add: add $0x1, %rax\n"
+        "  0x7f1234567ae1: jmp 0x7f1234567add\n"_s)
+        == "add $0x1, %rax\n"
+        "jmp 0x7f1234567add\n"_s);
+
+    // RISCV64. The instruction word is removed too.
+    CHECK(removeAddressesFromDisassembly(
+        "    0x3fb4567add: <00addadd> ret\n"_s)
+        == "ret\n"_s);
+
+    CHECK(removeAddressesFromDisassembly({ }).isEmpty());
+}
+
 void testAddBitAndDisjointFoldsInB3()
 {
     {
