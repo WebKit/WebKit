@@ -72,16 +72,23 @@ void Content::append(Content&& newContent)
 
 void Content::insert(Content&& newContent, size_t lineIndex, size_t boxIndex)
 {
+    auto newLineCount = newContent.lines.size();
     lines.insertVector(lineIndex, WTF::move(newContent.lines));
     boxes.insertVector(boxIndex, WTF::move(newContent.boxes));
 
-    if (newContent.lineEllipses) {
-        if (!lineEllipses) {
-            lineEllipses = makeUnique<LineEllipses>();
-            lineEllipses->grow(lineIndex);
-        }
-        lineEllipses->insertVector(lineIndex, WTF::move(*newContent.lineEllipses));
-    }
+    auto hasLineEllipsesAfterNewLines = lineEllipses && lineEllipses->size() > lineIndex;
+    if (!newContent.lineEllipses && !hasLineEllipsesAfterNewLines)
+        return;
+
+    if (!lineEllipses)
+        lineEllipses = makeUnique<LineEllipses>();
+    if (lineEllipses->size() < lineIndex)
+        lineEllipses->grow(lineIndex);
+    auto newLineEllipses = newContent.lineEllipses ? WTF::move(*newContent.lineEllipses) : LineEllipses { };
+    // Line ellipses are indexed by line, so the new lines take one entry each.
+    if (hasLineEllipsesAfterNewLines && newLineEllipses.size() < newLineCount)
+        newLineEllipses.grow(newLineCount);
+    lineEllipses->insertVector(lineIndex, WTF::move(newLineEllipses));
 }
 
 void Content::remove(size_t firstLineIndex, size_t numberOfLines, size_t firstBoxIndex, size_t numberOfBoxes)

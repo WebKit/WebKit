@@ -1,0 +1,22 @@
+<!doctype html>
+<html class="reftest-wait">
+<title>CSS Overflow Test: text-overflow: ellipsis on the lines after a dynamic text insertion</title>
+<link rel="help" href="https://drafts.csswg.org/css-overflow-4/#text-overflow">
+<link rel="match" href="reference/overflow-ellipsis-dynamic-002-ref.html">
+<style>
+div {
+  width: 10ch;
+  font: 16px/1 monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+</style>
+<div>aaaa aaaa aaaa<br>bbbb<br>cccc<br>dddd<br>eeee eeee eeee<br>ffff</div>
+<script>
+onload = () => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const text = [...document.querySelector("div").childNodes].find(node => node.nodeValue == "cccc");
+  text.after("!");
+  document.documentElement.className = "";
+}));
+</script>

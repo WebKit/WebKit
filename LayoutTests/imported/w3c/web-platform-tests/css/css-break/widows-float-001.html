@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Fragmentation: a block formatting context root contains a float on a line that widows moves to the next column</title>
+<link rel="help" href="https://drafts.csswg.org/css-break-3/#widows-orphans">
+<link rel="help" href="https://www.w3.org/TR/CSS22/visudet.html#root-height">
+<link rel="match" href="widows-float-001-ref.html">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+.multicol {
+    columns: 2;
+    column-gap: 0;
+    column-fill: auto;
+    height: 100px;
+    width: 400px;
+}
+.paragraph {
+    display: flow-root;
+    widows: 3;
+    font: 20px/1 Ahem;
+}
+.float {
+    float: left;
+    width: 20px;
+    height: 40px;
+    background-color: green;
+}
+.next {
+    height: 10px;
+    background-color: green;
+}
+</style>
+<div class="multicol">
+  <div class="paragraph">line 0<br>line 1<br>line 2<br>line 3<br>line 4<br>line 5<br><span class="float"></span>line 6</div>
+  <div class="next"></div>
+</div>

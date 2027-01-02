@@ -48,7 +48,7 @@ class InlineInvalidation {
 public:
     NODELETE InlineInvalidation(InlineDamage&, const InlineItemList&, const InlineDisplay::Content&);
 
-    bool rootStyleWillChange(const ElementBox& formattingContextRoot, const Style::ComputedStyle& newStyle);
+    bool rootStyleWillChange(const ElementBox& formattingContextRoot, const Style::ComputedStyle& newStyle, Style::Difference);
     bool styleWillChange(const Box&, const Style::ComputedStyle& newStyle, Style::Difference);
 
     bool textInserted(const InlineTextBox& newOrDamagedInlineTextBox, std::optional<size_t> offset = { });
@@ -74,8 +74,7 @@ private:
     static bool rootStyleChangeNeedsInlineItemListUpdate(const ElementBox& formattingContextRoot, const Style::ComputedStyle& newStyle);
     static bool styleChangeNeedsInlineItemListUpdate(const Box&, const Style::ComputedStyle& newStyle);
 
-    enum class ShouldApplyRangeLayout : bool { No, Yes };
-    bool updateInlineDamage(const InvalidatedLine&, InlineDamage::Reason, ShouldApplyRangeLayout = ShouldApplyRangeLayout::No, LayoutUnit restartPaginationAdjustment = 0_lu);
+    bool updateInlineDamage(const InvalidatedLine&, InlineDamage::Reason, LayoutUnit restartPaginationAdjustment = 0_lu);
     bool setFullLayoutIfNeeded(const Box&);
     const InlineDisplay::Boxes& displayBoxes() const LIFETIME_BOUND { return m_displayContent.boxes; }
     const InlineDisplay::Lines& displayLines() const LIFETIME_BOUND { return m_displayContent.lines; }

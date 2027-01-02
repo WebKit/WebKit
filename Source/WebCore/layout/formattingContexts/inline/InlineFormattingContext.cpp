@@ -288,15 +288,21 @@ LayoutUnit InlineFormattingContext::maximumContentSize(InlineDamage* lineDamage)
     return ceiledLayoutUnit(maximumContentSize);
 }
 
-NODELETE static bool mayExitFromPartialLayout(const InlineDamage& lineDamage, size_t lineIndex, const InlineDisplay::Boxes& newContent)
+NODELETE static bool mayExitFromPartialLayout(const InlineDamage& lineDamage, size_t lineIndex, const InlineDisplay::Content& newContent, const Style::ComputedStyle& rootStyle)
 {
     if (lineDamage.layoutStartPosition()->lineIndex == lineIndex) {
         // Never stop at the damaged line. Adding trailing overflowing content could easily produce the
         // same set of display boxes for the first damaged line.
         return false;
     }
+    // Whether the next line may hyphenate depends on how many lines in a row end with a hyphen, not just this one.
+    if (!rootStyle.hyphenateLimitLines().isNoLimit())
+        return false;
     auto trailingContentFromPreviousLayout = lineDamage.trailingContentForLine(lineIndex);
-    return trailingContentFromPreviousLayout ? (!newContent.isEmpty() && *trailingContentFromPreviousLayout == newContent.last()) : false;
+    if (!trailingContentFromPreviousLayout || newContent.boxes.isEmpty() || newContent.lines.isEmpty())
+        return false;
+    // The next line starts where this line box ends.
+    return trailingContentFromPreviousLayout->displayBox == newContent.boxes.last() && trailingContentFromPreviousLayout->lineBoxLogicalRect == newContent.lines.last().lineBoxLogicalRect();
 }
 
 NODELETE static inline void handleAfterSideMargin(BlockLayoutState::MarginState& marginState, InlineDisplay::Content& displayContent)
@@ -309,7 +315,7 @@ NODELETE static inline void handleAfterSideMargin(BlockLayoutState::MarginState&
 // the content to have as many lines per item, and boxes per line, as the lines before the damage.
 static void reserveCapacityForDisplayContentAfterDamage(InlineDisplay::Content& displayContent, const InlineDamage& lineDamage, InlineItemRange needsLayoutRange)
 {
-    if (lineDamage.hasTrailingDisplayBoxes())
+    if (lineDamage.hasTrailingContent())
         return;
     auto precedingLineCount = lineDamage.layoutStartPosition()->lineIndex;
     auto precedingItemCount = needsLayoutRange.start.index;
@@ -384,7 +390,7 @@ UniqueRef<InlineLayoutResult> InlineFormattingContext::lineLayout(AbstractLineBu
             break;
         }
 
-        if (isPartialLayout && mayExitFromPartialLayout(*lineDamage, lineIndex, layoutResult->displayContent.boxes)) {
+        if (isPartialLayout && mayExitFromPartialLayout(*lineDamage, lineIndex, layoutResult->displayContent, root().style())) {
             layoutResult->range = InlineLayoutResult::Range::PartialFromDamage;
             break;
         }
