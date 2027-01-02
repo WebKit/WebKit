@@ -5,7 +5,7 @@ Frame: 'topRow'
 --------
 This page was successfully loaded.
 My protocol is http:
-My referrer is blank
+My referrer is NOT blank
 
 
 --------
