@@ -41,6 +41,7 @@
 #include "InlineIteratorBox.h"
 #include "InlineIteratorBoxInlines.h"
 #include "InlineIteratorLineBoxInlines.h"
+#include "LayoutIntegrationLineLayout.h"
 #include "LayoutRepainter.h"
 #include "LocalFrame.h"
 #include "MaskPainter.h"
@@ -256,6 +257,11 @@ bool RenderReplaced::setNeedsLayoutIfNeededAfterNaturalSizeChange()
     // Flex and grid layout use the intrinsic image width/height even if width/height are specified.
     if (!imageSizeIsConstrained || containingBlockNeedsToRecomputePreferredSize || isFlexItem() || isGridItem()) {
         setNeedsLayout();
+        // A box that was never laid out is new content, which its own inline damage already covers.
+        if (everHadLayout()) {
+            if (CheckedPtr inlineLayout = LayoutIntegration::LineLayout::containing(*this))
+                inlineLayout->boxContentWillChange(*this);
+        }
         return true;
     }
 

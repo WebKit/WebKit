@@ -375,7 +375,7 @@ bool LineLayout::rootStyleWillChange(const RenderBlockFlow& root, const Style::C
         return true;
     }
 
-    return Layout::InlineInvalidation { ensureLineDamage(), inlineItemsForInvalidation(), m_inlineContent->displayContent() }.rootStyleWillChange(protect(root.layoutBox()), newStyle);
+    return Layout::InlineInvalidation { ensureLineDamage(), inlineItemsForInvalidation(), m_inlineContent->displayContent() }.rootStyleWillChange(protect(root.layoutBox()), newStyle, diff);
 }
 
 bool LineLayout::styleWillChange(const RenderElement& renderer, const Style::ComputedStyle& newStyle, Style::Difference diff)
@@ -636,6 +636,10 @@ std::optional<LayoutRect> LineLayout::layout(RenderBlockFlow::MarginInfo& margin
 
     auto parentBlockFormattingState = Layout::BlockFormattingState { protect(flow())->placedFloats() };
     auto& placedFloats = parentBlockFormattingState.placedFloats();
+    // Partial layout doesn't support floats, and a float may start intruding after the content change was recorded.
+    // A pagination restart places the floats of the lines it lays out again.
+    if (Layout::InlineInvalidation::mayOnlyNeedPartialLayout(m_lineDamage.get()) && !m_lineDamage->reasons().contains(Layout::InlineDamage::Reason::Pagination) && !placedFloats.isEmpty())
+        Layout::InlineInvalidation::resetInlineDamage(*m_lineDamage);
     auto isPartialLayout = Layout::InlineInvalidation::mayOnlyNeedPartialLayout(m_lineDamage.get());
     auto layoutStartLineIndex = isPartialLayout ? m_lineDamage->layoutStartPosition()->lineIndex : 0;
     if (!isPartialLayout) {
