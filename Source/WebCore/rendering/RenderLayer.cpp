@@ -3704,7 +3704,7 @@ void RenderLayer::paintLayerWithEffects(GraphicsContext& context, const LayerPai
         if ((paintFlags & PaintLayerFlag::HaveTransparency) && !isCanvasDrawable()) {
             if (this != paintingInfo.rootLayer && parent())
                 protect(parent())->beginTransparencyLayers(context, paintingInfo, paintingInfo.paintDirtyRect);
-            else
+            else if (!isPaintingResourceLayerForSVG())
                 beginTransparencyLayers(context, paintingInfo, paintingInfo.paintDirtyRect);
         }
 
