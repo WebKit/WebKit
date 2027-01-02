@@ -46,6 +46,7 @@
 #include "SkiaPaintingEngine.h"
 #include "SkiaRecordingResult.h"
 #include "SkiaUtilities.h"
+#include <array>
 #include <cmath>
 #include <ranges>
 WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
@@ -57,7 +58,6 @@ WTF_IGNORE_WARNINGS_IN_THIRD_PARTY_CODE_BEGIN
 #include <skia/core/SkPictureRecorder.h>
 #include <skia/core/SkPoint3.h>
 #include <skia/core/SkRRect.h>
-#include <skia/core/SkRegion.h>
 #include <skia/core/SkSurface.h>
 #include <skia/core/SkTileMode.h>
 #include <skia/effects/SkImageFilters.h>
@@ -222,18 +222,17 @@ void GraphicsContextSkia::drawRect(const FloatRect& rect, float borderThickness)
     if (strokeStyle() == StrokeStyle::NoStroke)
         return;
 
-    SkIRect rects[4] = {
-        SkIRect::MakeXYWH(rect.x(), rect.y(), rect.width(), borderThickness),
-        SkIRect::MakeXYWH(rect.x(), rect.maxY() - borderThickness, rect.width(), borderThickness),
-        SkIRect::MakeXYWH(rect.x(), rect.y() + borderThickness, borderThickness, rect.height() - 2 * borderThickness),
-        SkIRect::MakeXYWH(rect.maxX() - borderThickness, rect.y() + borderThickness, borderThickness, rect.height() - 2 * borderThickness)
-    };
-
-    SkRegion region;
-    region.setRects(rects, 4);
-    SkPaint strokePaint = createStrokePaint();
+    SkPaint strokePaint = createFillPaint();
     setupStrokeSource(strokePaint);
-    m_canvas.drawRegion(region, strokePaint);
+
+    const std::array borderRects {
+        FloatRect(rect.x(), rect.y(), rect.width(), borderThickness),
+        FloatRect(rect.x(), rect.maxY() - borderThickness, rect.width(), borderThickness),
+        FloatRect(rect.x(), rect.y() + borderThickness, borderThickness, rect.height() - 2 * borderThickness),
+        FloatRect(rect.maxX() - borderThickness, rect.y() + borderThickness, borderThickness, rect.height() - 2 * borderThickness)
+    };
+    for (const auto& borderRect : borderRects)
+        m_canvas.drawRect(borderRect, strokePaint);
 }
 
 static SkSamplingOptions toSkSamplingOptions(InterpolationQuality quality)
