@@ -288,6 +288,9 @@ public:
     PREFERRED_TYPE(EnumSet<BoxAxis>) unsigned anchorFunctionScrollCompensatedAxes : 2;
     PREFERRED_TYPE(bool) unsigned isPopoverInvoker : 1;
 
+    // The will-change effects of the properties targeted by current animations, see https://drafts.csswg.org/web-animations-1/#side-effects-section.
+    PREFERRED_TYPE(WillChangeEffects) unsigned willChangeEffectsFromAnimations : WillChangeEffects::bitCount;
+
     PREFERRED_TYPE(ScrollAxisLock) unsigned scrollAxisLock : 1;
 
 private:

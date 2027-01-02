@@ -15,6 +15,12 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-current-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-current-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-current.html
+/LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-fixedpos-cb-backdrop-filter-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-fixedpos-cb-backdrop-filter-ref.html
+/LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-fixedpos-cb-backdrop-filter.html
+/LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-fixedpos-cb-filter-expected.html
+/LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-fixedpos-cb-filter.html
+/LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-fixedpos-cb-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-in-effect-expected.html
 /LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-in-effect-ref.html
 /LayoutTests/imported/w3c/web-platform-tests/web-animations/animation-model/side-effects-of-animations-in-effect.html

@@ -27,6 +27,7 @@
 #include <WebCore/CSSPropertyNames.h>
 #include <WebCore/StyleCustomIdent.h>
 #include <WebCore/StyleValueTypes.h>
+#include <wtf/EnumSet.h>
 #include <wtf/PointerComparison.h>
 #include <wtf/RefCounted.h>
 #include <wtf/TZoneMalloc.h>
@@ -35,6 +36,50 @@
 namespace WebCore::Style {
 
 struct WillChange;
+
+// The effects, other than creating a stacking context, that a property listed in 'will-change' must have on the element.
+// https://drafts.csswg.org/css-will-change/#will-change
+// Animations have the same effects for the properties they target, see https://drafts.csswg.org/web-animations-1/#side-effects-section.
+struct WillChangeEffects {
+    enum class Effect : uint8_t {
+        // Creating a containing block for absolutely and fixed positioned descendants.
+        ContainingBlockForOutOfFlowPositioned,
+        // As above, except on the root element ('filter' and 'backdrop-filter').
+        ContainingBlockForOutOfFlowPositionedExceptOnRootElement,
+        // Creating a containing block for absolutely positioned descendants only ('position').
+        ContainingBlockForAbsolutelyPositioned,
+        BackdropRoot,
+
+        HighestEnumValue = BackdropRoot
+    };
+
+    static constexpr unsigned bitCount = std::to_underlying(Effect::HighestEnumValue) + 1;
+
+    NODELETE static WillChangeEffects forProperty(CSSPropertyID);
+
+    static WillChangeEffects fromRaw(EnumSet<Effect>::StorageType raw) { return { EnumSet<Effect>::fromRaw(raw) }; }
+    EnumSet<Effect>::StorageType toRaw() const { return effects.toRaw(); }
+
+    void add(WillChangeEffects other) { effects.add(other.effects); }
+
+    bool createsContainingBlockForOutOfFlowPositioned(bool isRootElement) const
+    {
+        return effects.contains(Effect::ContainingBlockForOutOfFlowPositioned)
+            || (!isRootElement && effects.contains(Effect::ContainingBlockForOutOfFlowPositionedExceptOnRootElement));
+    }
+
+    bool createsContainingBlockForAbsolutelyPositioned(bool isRootElement) const
+    {
+        return createsContainingBlockForOutOfFlowPositioned(isRootElement)
+            || effects.contains(Effect::ContainingBlockForAbsolutelyPositioned);
+    }
+
+    bool canBeBackdropRoot() const { return effects.contains(Effect::BackdropRoot); }
+
+    bool operator==(const WillChangeEffects&) const = default;
+
+    EnumSet<Effect> effects;
+};
 
 // <animateable-feature>
 struct WillChangeAnimatableFeature {
@@ -166,9 +211,9 @@ private:
         NODELETE bool containsScrollPosition() const;
         NODELETE bool containsContents() const;
         NODELETE bool containsProperty(CSSPropertyID) const;
-        NODELETE bool createsContainingBlockForAbsolutelyPositioned(bool isRootElement) const;
-        NODELETE bool createsContainingBlockForOutOfFlowPositioned(bool isRootElement) const;
-        NODELETE bool canBeBackdropRoot() const;
+        bool createsContainingBlockForAbsolutelyPositioned(bool isRootElement) const { return m_effects.createsContainingBlockForAbsolutelyPositioned(isRootElement); }
+        bool createsContainingBlockForOutOfFlowPositioned(bool isRootElement) const { return m_effects.createsContainingBlockForOutOfFlowPositioned(isRootElement); }
+        bool canBeBackdropRoot() const { return m_effects.canBeBackdropRoot(); }
         bool canCreateStackingContext() const { return m_canCreateStackingContext; }
         bool canTriggerCompositing() const { return m_canTriggerCompositing; }
         bool canTriggerCompositingOnInline() const { return m_canTriggerCompositingOnInline; }
@@ -191,6 +236,7 @@ private:
 
         NODELETE void initializeCachedChecks();
 
+        WillChangeEffects m_effects;
         bool m_canCreateStackingContext { false };
         bool m_canTriggerCompositing { false };
         bool m_canTriggerCompositingOnInline { false };

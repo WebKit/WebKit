@@ -307,6 +307,11 @@ void ComputedStyleBase::setWordSpacingFromAnimation(WordSpacing&& value)
     }
 }
 
+void ComputedStyleBase::setWillChangeEffectsFromAnimations(WillChangeEffects effects)
+{
+    SET_NESTED_VAR(m_nonInheritedData, rareData, willChangeEffectsFromAnimations, effects.toRaw());
+}
+
 void ComputedStyleBase::setZoomFromAnimation(Zoom value)
 {
     // Match StyleBuilderCustom::applyValueZoom: treat zoom: 0 as 1.

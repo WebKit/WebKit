@@ -159,6 +159,7 @@ NonInheritedRareData::NonInheritedRareData()
     , usesAnchorFunctions(false)
     , anchorFunctionScrollCompensatedAxes(0)
     , isPopoverInvoker(false)
+    , willChangeEffectsFromAnimations(0)
     , scrollAxisLock(static_cast<unsigned>(ComputedStyle::initialScrollAxisLock()))
 {
 }
@@ -288,6 +289,7 @@ inline NonInheritedRareData::NonInheritedRareData(const NonInheritedRareData& o)
     , usesAnchorFunctions(o.usesAnchorFunctions)
     , anchorFunctionScrollCompensatedAxes(o.anchorFunctionScrollCompensatedAxes)
     , isPopoverInvoker(o.isPopoverInvoker)
+    , willChangeEffectsFromAnimations(o.willChangeEffectsFromAnimations)
     , scrollAxisLock(o.scrollAxisLock)
 {
 }
@@ -424,6 +426,7 @@ bool NonInheritedRareData::operator==(const NonInheritedRareData& o) const
         && usesAnchorFunctions == o.usesAnchorFunctions
         && anchorFunctionScrollCompensatedAxes == o.anchorFunctionScrollCompensatedAxes
         && isPopoverInvoker == o.isPopoverInvoker
+        && willChangeEffectsFromAnimations == o.willChangeEffectsFromAnimations
         && scrollAxisLock == o.scrollAxisLock;
 }
 
@@ -604,6 +607,7 @@ void NonInheritedRareData::dumpDifferences(TextStream& ts, const NonInheritedRar
     LOG_IF_DIFFERENT_WITH_CAST(bool, usesAnchorFunctions);
     LOG_IF_DIFFERENT_WITH_CAST(bool, anchorFunctionScrollCompensatedAxes);
     LOG_IF_DIFFERENT_WITH_CAST(bool, isPopoverInvoker);
+    LOG_IF_DIFFERENT(willChangeEffectsFromAnimations);
 
     LOG_IF_DIFFERENT_WITH_CAST(ScrollAxisLock, scrollAxisLock);
 }

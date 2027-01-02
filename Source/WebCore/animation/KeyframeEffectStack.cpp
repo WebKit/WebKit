@@ -153,6 +153,8 @@ OptionSet<AnimationImpact> KeyframeEffectStack::applyKeyframeEffects(Style::Comp
 
     auto unanimatedStyle = Style::ComputedStyle::clone(targetStyle);
 
+    Style::WillChangeEffects willChangeEffects;
+
     // We iterate over a snapshot of the effect list as it may mutate during application.
     for (RefPtr effect : copyToVector(sortedEffects())) {
         auto keyframeRecomputationReason = effect->recomputeKeyframesIfNecessary(previousLastStyleChangeEventStyle, unanimatedStyle, resolutionContext);
@@ -168,6 +170,8 @@ OptionSet<AnimationImpact> KeyframeEffectStack::applyKeyframeEffects(Style::Comp
         if (effect->triggersStackingContext())
             impact.add(AnimationImpact::ForcesStackingContext);
 
+        willChangeEffects.add(effect->willChangeEffects());
+
         if (transformRelatedPropertyChanged && effect->isRunningAcceleratedTransformRelatedAnimation())
             effect->transformRelatedPropertyDidChange();
 
@@ -179,6 +183,9 @@ OptionSet<AnimationImpact> KeyframeEffectStack::applyKeyframeEffects(Style::Comp
 
         affectedProperties.addAll(effect->animatedProperties());
     }
+
+    // The effects in this stack are all current or in effect, so they act as if will-change included the properties they target.
+    targetStyle.setWillChangeEffectsFromAnimations(willChangeEffects);
 
     return impact;
 }

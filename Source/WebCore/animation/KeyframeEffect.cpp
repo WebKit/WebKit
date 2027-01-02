@@ -1355,7 +1355,7 @@ void KeyframeEffect::setBlendingKeyframes(BlendingKeyframes&& blendingKeyframes)
     m_needsComputedKeyframeOffsetsUpdate = true;
 
     computedNeedsForcedLayout();
-    computeStackingContextImpact();
+    computeWillChangeImpact();
     computeAcceleratedPropertiesState();
     computeSomeKeyframesUseStepsOrLinearTimingFunctionWithPoints();
     computeHasImplicitKeyframeForAcceleratedProperty();
@@ -1499,14 +1499,21 @@ void KeyframeEffect::computedNeedsForcedLayout()
     }();
 }
 
-void KeyframeEffect::computeStackingContextImpact()
+void KeyframeEffect::computeWillChangeImpact()
 {
+    // https://drafts.csswg.org/web-animations-1/#side-effects-section
+    // "For every property targeted by at least one animation effect that is current or in effect, and which is associated
+    // with an animation whose replace state is not removed, the user agent must act as if the will-change property on the
+    // effect target includes the property."
     m_triggersStackingContext = false;
+    m_willChangeEffects = { };
     for (auto property : m_blendingKeyframes.properties()) {
-        if (std::holds_alternative<CSSPropertyID>(property) && Style::WillChangeAnimatableFeature::propertyCreatesStackingContext(std::get<CSSPropertyID>(property))) {
+        auto* cssProperty = std::get_if<CSSPropertyID>(&property);
+        if (!cssProperty)
+            continue;
+        if (Style::WillChangeAnimatableFeature::propertyCreatesStackingContext(*cssProperty))
             m_triggersStackingContext = true;
-            break;
-        }
+        m_willChangeEffects.add(Style::WillChangeEffects::forProperty(*cssProperty));
     }
 }
 
