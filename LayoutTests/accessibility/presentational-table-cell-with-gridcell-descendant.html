@@ -1,0 +1,69 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+</head>
+<body>
+
+<table role="grid" id="none-grid">
+    <tr><th>Monday</th><th>Tuesday</th></tr>
+    <tr>
+        <td role="none"><button role="gridcell" id="none-1-0">Amber</button></td>
+        <td role="none"><button role="gridcell" id="none-1-1">Birch</button></td>
+    </tr>
+    <tr>
+        <td role="none"><button role="gridcell" id="none-2-0">Cedar</button></td>
+        <td role="none"><button role="gridcell" id="none-2-1">Daisy</button></td>
+    </tr>
+</table>
+
+<table role="grid" id="indexed-grid" aria-rowcount="3" aria-colcount="2">
+    <tr aria-rowindex="1"><th aria-colindex="1">Monday</th><th aria-colindex="2">Tuesday</th></tr>
+    <tr aria-rowindex="2">
+        <td role="none"><button role="gridcell" aria-colindex="1" id="indexed-1-0">Amber</button></td>
+        <td role="none"><button role="gridcell" aria-colindex="2" id="indexed-1-1">Birch</button></td>
+    </tr>
+    <tr aria-rowindex="3">
+        <td role="none"><button role="gridcell" aria-colindex="1" id="indexed-2-0">Cedar</button></td>
+        <td role="none"><button role="gridcell" aria-colindex="2" id="indexed-2-1">Daisy</button></td>
+    </tr>
+</table>
+
+<table role="grid" id="presentation-grid">
+    <tr><th>Monday</th><th>Tuesday</th></tr>
+    <tr>
+        <td role="presentation"><button role="gridcell" id="presentation-1-0">Amber</button></td>
+        <td role="presentation"><button role="gridcell" id="presentation-1-1">Birch</button></td>
+    </tr>
+    <tr>
+        <td role="presentation"><button role="gridcell" id="presentation-2-0">Cedar</button></td>
+        <td role="presentation"><button role="gridcell" id="presentation-2-1">Daisy</button></td>
+    </tr>
+</table>
+
+<script>
+var output = "This test ensures that a role=\"gridcell\" inside a td with role=\"none\" or role=\"presentation\" is exposed as the cell, with its row and column.\n\n";
+
+if (window.accessibilityController) {
+    var grid, cell;
+    for (const prefix of ["none", "indexed", "presentation"]) {
+        grid = accessibilityController.accessibleElementById(`${prefix}-grid`);
+        output += expect("grid.rowCount", "3");
+        output += expect("grid.columnCount", "2");
+        for (let row = 1; row <= 2; row++) {
+            for (let column = 0; column <= 1; column++) {
+                cell = accessibilityController.accessibleElementById(`${prefix}-${row}-${column}`);
+                output += expect("cell.rowIndexRange()", `'{${row}, 1}'`);
+                output += expect("cell.columnIndexRange()", `'{${column}, 1}'`);
+                output += expect(`grid.cellForColumnAndRow(${column}, ${row}).domIdentifier`, `'${prefix}-${row}-${column}'`);
+            }
+        }
+        output += "\n";
+    }
+
+    debug(output);
+}
+</script>
+</body>
+</html>

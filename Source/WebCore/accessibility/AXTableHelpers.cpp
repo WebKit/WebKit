@@ -111,6 +111,9 @@ bool isTableCellElement(Element& element)
     if (is<HTMLTableCellElement>(element) && hasRole(element, nullAtom()))
         return true;
 
+    if (hasPresentationRole(element))
+        return false;
+
     bool isAnonymous = false;
     CheckedPtr renderer = element.renderer();
 #if USE(ATSPI)
