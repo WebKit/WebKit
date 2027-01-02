@@ -186,7 +186,7 @@ void EnhancedSecuritySitesPersistence::deleteSite(const WebCore::RegistrableDoma
         return;
     }
 
-    CheckedPtr deleteStatement = cachedStatement(StatementType::DeleteSite).get();
+    auto deleteStatement = cachedStatement(StatementType::DeleteSite);
 
     if (!deleteStatement
         || deleteStatement->bindText(1, site.string()) != SQLITE_OK
@@ -278,18 +278,20 @@ void EnhancedSecuritySitesPersistence::trackEnhancedSecurityForDomain(WebCore::R
         return;
     }
 
-    CheckedPtr selectSiteStatement = cachedStatement(StatementType::SelectSite).get();
+    {
+        auto selectSiteStatement = cachedStatement(StatementType::SelectSite);
 
-    if (!selectSiteStatement
-        || selectSiteStatement->bindText(1, site.string()) != SQLITE_OK)
-        return reportSQLError(__FUNCTION__, "Failed to query specific site"_s);
+        if (!selectSiteStatement
+            || selectSiteStatement->bindText(1, site.string()) != SQLITE_OK)
+            return reportSQLError(__FUNCTION__, "Failed to query specific site"_s);
 
-    if (selectSiteStatement->step() == SQLITE_ROW) {
-        if (static_cast<EnhancedSecurity>(selectSiteStatement->columnInt(0)) == EnhancedSecurity::Disabled)
-            return;
+        if (selectSiteStatement->step() == SQLITE_ROW) {
+            if (static_cast<EnhancedSecurity>(selectSiteStatement->columnInt(0)) == EnhancedSecurity::Disabled)
+                return;
+        }
     }
 
-    CheckedPtr insertSiteStatement = cachedStatement(StatementType::InsertSite).get();
+    auto insertSiteStatement = cachedStatement(StatementType::InsertSite);
 
     auto nowSeconds = WallTime::now().secondsSinceEpoch().value();
     constexpr double secondsPerDay = 86400;

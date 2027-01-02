@@ -39,15 +39,17 @@ public:
     NODELETE WEBCORE_EXPORT SQLiteStatementAutoResetScope();
     NODELETE WEBCORE_EXPORT explicit SQLiteStatementAutoResetScope(CheckedPtr<SQLiteStatement>&&);
     NODELETE WEBCORE_EXPORT SQLiteStatementAutoResetScope(SQLiteStatementAutoResetScope&&);
-    NODELETE WEBCORE_EXPORT SQLiteStatementAutoResetScope& operator=(SQLiteStatementAutoResetScope&&);
+    WEBCORE_EXPORT SQLiteStatementAutoResetScope& operator=(SQLiteStatementAutoResetScope&&);
     WEBCORE_EXPORT ~SQLiteStatementAutoResetScope();
 
     explicit operator bool() const { return !!m_statement; }
     bool operator!() const { return !m_statement; }
 
-    NODELETE WEBCORE_EXPORT CheckedPtr<SQLiteStatement> get();
+    NODELETE WEBCORE_EXPORT CheckedPtr<SQLiteStatement> get() const &;
+    CheckedPtr<SQLiteStatement> get() const && = delete;
     NODELETE WEBCORE_EXPORT CheckedPtr<SQLiteStatement> operator->();
-    NODELETE WEBCORE_EXPORT SQLiteStatement& operator*() const;
+    NODELETE WEBCORE_EXPORT SQLiteStatement& operator*() const &;
+    SQLiteStatement& operator*() const && = delete;
 
 private:
     CheckedPtr<SQLiteStatement> m_statement;
