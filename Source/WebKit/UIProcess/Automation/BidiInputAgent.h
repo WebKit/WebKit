@@ -160,16 +160,16 @@ public:
     void releaseActions(StringImpl* context, Inspector::CommandCallback<void>&&) override;
     void setFiles(StringImpl* context, Ref<JSON::Object>&& element, Ref<JSON::Array>&& files, Inspector::CommandCallback<void>&&) override;
 
-    void willClosePage(const String& pageHandle);
+    void willClosePage(StringImpl* pageHandle);
 
 private:
     // https://w3c.github.io/webdriver/#dfn-get-the-input-state — keyed by top-level context handle.
-    Automation::BidiInputState& inputStateForTopLevelContext(const String& pageHandle) LIFETIME_BOUND;
+    Automation::BidiInputState& inputStateForTopLevelContext(StringImpl* pageHandle) LIFETIME_BOUND;
 
     WeakPtr<WebAutomationSession> m_session;
     const Ref<Inspector::BidiInputBackendDispatcher> m_inputDomainDispatcher;
     // Queued commands and in-flight dispatches also hold a Ref, so a state can outlive its entry here after willClosePage().
-    HashMap<String, Ref<Automation::BidiInputState>> m_inputStates;
+    HashMap<RefPtr<StringImpl>, Ref<Automation::BidiInputState>> m_inputStates;
 };
 
 } // namespace WebKit

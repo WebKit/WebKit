@@ -106,7 +106,7 @@ static bool shouldReplayRealmCreatedEvents(const HashSet<AtomString>& events)
     return events.contains(AtomString { BidiEventNames::Script::RealmCreated });
 }
 
-static bool subscriptionMatchesScope(const BidiEventSubscription& subscription, const HashSet<String>& browsingContexts)
+static bool subscriptionMatchesScope(const BidiEventSubscription& subscription, const HashSet<RefPtr<StringImpl>>& browsingContexts)
 {
     if (subscription.isGlobal())
         return true;
@@ -164,7 +164,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
     // https://webkit.org/b/309502
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContexts && userContexts->length(), NotImplemented, "Subscriptions by userContext are not supported yet."_s);
 
-    HashSet<String> browsingContextIDs;
+    HashSet<RefPtr<StringImpl>> browsingContextIDs;
     if (contexts) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!contexts->length(), InvalidParameter, "At least one browsing context must be provided."_s);
 
@@ -178,7 +178,7 @@ void BidiSessionAgent::subscribe(Ref<JSON::Array>&& eventsMoveIn, RefPtr<JSON::A
             auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext.impl());
             ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
 
-            browsingContextIDs.add(pageAndFrameHandles.value().first);
+            browsingContextIDs.add(WTF::move(pageAndFrameHandles.value().first));
         }
     }
 
@@ -287,7 +287,7 @@ void BidiSessionAgent::subscriptionsDidChange()
         session->bidiSubscriptionsDidChange();
 }
 
-bool BidiSessionAgent::eventIsEnabled(const String& eventName, const HashSet<String>& browsingContexts)
+bool BidiSessionAgent::eventIsEnabled(const String& eventName, const HashSet<RefPtr<StringImpl>>& browsingContexts)
 {
     // https://w3c.github.io/webdriver-bidi/#event-is-enabled
     AtomString atomEventName { eventName };

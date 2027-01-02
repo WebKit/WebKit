@@ -78,11 +78,11 @@ static bool isDomainCookie(const WebCore::Cookie& cookie)
     return cookie.domain.startsWith('.');
 }
 
-static String domainForCookie(const WebCore::Cookie& cookie)
+static RefPtr<StringImpl> domainForCookie(const WebCore::Cookie& cookie)
 {
     if (isDomainCookie(cookie))
-        return cookie.domain.substring(1);
-    return cookie.domain;
+        return substring(cookie.domain.impl(), 1);
+    return cookie.domain.impl();
 }
 
 // The byte length of the cookie as it would appear in a Cookie header. Like other implementations
@@ -126,7 +126,7 @@ Ref<ProtocolCookie> BidiStorageAgent::serializeCookie(const WebCore::Cookie& coo
     auto result = ProtocolCookie::create()
         .setName(cookie.name.impl())
         .setValue(WTF::move(value))
-        .setDomain(domainForCookie(cookie).releaseImpl())
+        .setDomain(domainForCookie(cookie))
         .setPath(cookie.path.impl())
         .setSize(static_cast<int>(std::min<uint64_t>(sizeForCookie(cookie), std::numeric_limits<int>::max())))
         .setHttpOnly(cookie.httpOnly)
@@ -242,7 +242,7 @@ bool BidiCookieFilter::matches(const WebCore::Cookie& cookie) const
         return false;
     if (value && *value != utf8Bytes(cookie.value))
         return false;
-    if (domain && *domain != domainForCookie(cookie))
+    if (domain && !equal(domain->impl(), domainForCookie(cookie)))
         return false;
     if (path && *path != cookie.path)
         return false;
@@ -280,14 +280,14 @@ bool BidiStoragePartition::containsCookie(const WebCore::Cookie& cookie) const
     if (sourceOriginHost.isNull())
         return true;
 
-    auto cookieDomain = domainForCookie(cookie);
+    RefPtr cookieDomain = domainForCookie(cookie);
     if (equalIgnoringASCIICase(sourceOriginHost, cookieDomain))
         return true;
     if (!isDomainCookie(cookie))
         return false;
-    return sourceOriginHost.length() > cookieDomain.length()
+    return sourceOriginHost.length() > length(cookieDomain)
         && sourceOriginHost.endsWithIgnoringASCIICase(cookieDomain)
-        && sourceOriginHost[sourceOriginHost.length() - cookieDomain.length() - 1] == '.';
+        && sourceOriginHost[sourceOriginHost.length() - length(cookieDomain) - 1] == '.';
 }
 
 Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resolveStoragePartition(const RefPtr<JSON::Object>& partitionSpec)
@@ -305,20 +305,20 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
         if (*type == Inspector::Protocol::BidiStorage::PartitionDescriptorType::Context) {
             RefPtr contextValue = partitionSpec->getValue("context"_s);
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!contextValue, InvalidParameter);
-            String context = contextValue->asString();
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(context.isNull(), InvalidParameter);
+            RefPtr<StringImpl> context;
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!contextValue->asString(context), InvalidParameter);
 
             // https://w3c.github.io/webdriver-bidi/#get-a-navigable. The context may be a child frame in another
             // web process with site isolation; the frame's page, and so its data store, is known in the UI process.
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(context.isEmpty(), FrameNotFound);
-            auto handles = session->extractBrowsingContextHandles(context.impl());
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isEmpty(context), FrameNotFound);
+            auto handles = session->extractBrowsingContextHandles(context);
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!handles, FrameNotFound);
             // extractBrowsingContextHandles() has already checked that a child frame exists and belongs to the page.
-            RefPtr page = session->webPageProxyForHandle(handles->first.impl());
+            RefPtr page = session->webPageProxyForHandle(handles->first);
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page, FrameNotFound);
 
             // The navigable's storage partition is its user context's cookie store, which WebKit does not partition by origin.
-            partitionKey->setUserContext(browserAgent.userContextForPage(*page).releaseImpl());
+            partitionKey->setUserContext(browserAgent.userContextForPage(*page));
             return BidiStoragePartition { protect(page->websiteDataStore()), WTF::move(partitionKey), { } };
         }
     }
@@ -326,20 +326,18 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
     // The default values for storage partition key attributes are { userContext: "default" }. There are no
     // required partition key attributes. sourceOrigin has no default: when given, it is kept in the key and
     // limits the partition to that origin's cookies.
-    String userContext = "default"_s;
+    RefPtr userContext = "default"_si;
     String sourceOrigin;
     if (partitionSpec) {
-        if (RefPtr userContextValue = partitionSpec->getValue("userContext"_s)) {
-            userContext = userContextValue->asString();
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(userContext.isNull(), InvalidParameter);
-        }
+        if (RefPtr userContextValue = partitionSpec->getValue("userContext"_s))
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!userContextValue->asString(userContext), InvalidParameter);
         if (RefPtr sourceOriginValue = partitionSpec->getValue("sourceOrigin"_s)) {
             sourceOrigin = sourceOriginValue->asString();
             SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(sourceOrigin.isNull(), InvalidParameter);
         }
     }
 
-    SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.impl()), NoSuchUserContext);
+    SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
     RefPtr dataStore = browserAgent.dataStoreForUserContext(userContext);
     SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!dataStore, NoSuchStoragePartition);
 
@@ -352,7 +350,7 @@ Inspector::Protocol::ErrorStringOr<BidiStoragePartition> BidiStorageAgent::resol
         partitionKey->setSourceOrigin(sourceOriginURL.protocolHostAndPort());
     }
 
-    partitionKey->setUserContext(userContext.impl());
+    partitionKey->setUserContext(WTF::move(userContext));
     return BidiStoragePartition { dataStore.releaseNonNull(), WTF::move(partitionKey), WTF::move(sourceOriginHost) };
 }
 

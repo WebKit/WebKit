@@ -87,10 +87,10 @@ public:
     Inspector::BidiNetworkFrontendDispatcher& networkDomainNotifier() const LIFETIME_BOUND { return m_networkDomainNotifier; }
     Inspector::BidiScriptFrontendDispatcher& scriptDomainNotifier() const LIFETIME_BOUND { return m_scriptDomainNotifier; }
 
-    bool eventIsEnabled(const String& eventName, const HashSet<String>& contexts);
+    bool eventIsEnabled(const String& eventName, const HashSet<RefPtr<StringImpl>>& contexts);
     // Whether a subscription includes the event, in any browsing context.
     bool hasSubscriptionToEvent(const String& eventName) const;
-    void emitEventIfEnabled(const String& eventName, const HashSet<String>& browsingContexts, NOESCAPE const Function<void()>&);
+    void emitEventIfEnabled(const String& eventName, const HashSet<RefPtr<StringImpl>>& browsingContexts, NOESCAPE const Function<void()>&);
 
     // Shared parsing and validation helpers for the BiDi protocol.
     static std::optional<double> integerValue(const JSON::Value&, double minimum, double maximum);

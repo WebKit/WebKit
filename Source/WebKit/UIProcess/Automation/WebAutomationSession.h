@@ -152,7 +152,7 @@ public:
 
 using AutomationCompletionHandler = WTF::CompletionHandler<void(std::optional<AutomationCommandError>)>;
 
-using PageAndFrameHandle = std::pair<String, String>;
+using PageAndFrameHandle = std::pair<RefPtr<StringImpl>, RefPtr<StringImpl>>;
 
 class WebAutomationSession final : public API::ObjectImpl<API::Object::Type::AutomationSession>
     , public IPC::MessageReceiver
@@ -226,10 +226,10 @@ public:
     void bidiSubscriptionsDidChange();
     // browsingContext.navigate: loads `url` in the page, or in `frameHandle`'s frame when it is not empty, and resolves with the
     // requested URL and the navigation id. Unlike the classic command, a navigation that fails or whose context closes is an error.
-    void navigateBrowsingContextForBidi(const String&, const String&, const String& url, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
+    void navigateBrowsingContextForBidi(StringImpl*, StringImpl*, const String& url, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
     // browsingContext.reload: reloads the page, or `frameHandle`'s frame when it is not empty, with the same completion as navigate.
     enum class IgnoreCache : bool { No, Yes };
-    void reloadBrowsingContextForBidi(const String&, const String&, IgnoreCache, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
+    void reloadBrowsingContextForBidi(StringImpl*, StringImpl*, IgnoreCache, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
     void navigationStartedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     void navigationCommittedForFrame(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
     // The load event of a document that script reopened with document.open(), after its frame's load had ended.
@@ -325,16 +325,16 @@ public:
     void navigateBrowsingContext(StringImpl*, StringImpl* url, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
     void goBackInBrowsingContext(StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
     void goForwardInBrowsingContext(StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
-    void traverseHistoryInBrowsingContext(const String&, int delta, Inspector::CommandCallback<void>&&);
+    void traverseHistoryInBrowsingContext(StringImpl*, int delta, Inspector::CommandCallback<void>&&);
     void reloadBrowsingContext(StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
     void waitForNavigationToComplete(StringImpl*, StringImpl*, std::optional<Inspector::Protocol::Automation::PageLoadStrategy>&&, std::optional<double>&& pageLoadTimeout, Inspector::CommandCallback<void>&&) override;
     void evaluateJavaScriptFunction(StringImpl*, StringImpl*, StringImpl* function, Ref<JSON::Array>&& arguments, std::optional<bool>&& expectsImplicitCallbackArgument, std::optional<bool>&& forceUserGesture, std::optional<double>&& callbackTimeout, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
-    void locateNodesForBidi(const String&, const String&, const String& locator, std::optional<Vector<String>>&& startNodeIdentifiers, std::optional<uint64_t> maxNodeCount, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, std::optional<WebCore::FrameIdentifier> containerFrameID, Inspector::CommandCallback<String>&&);
+    void locateNodesForBidi(StringImpl*, StringImpl*, const String& locator, std::optional<Vector<String>>&& startNodeIdentifiers, std::optional<uint64_t> maxNodeCount, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, std::optional<WebCore::FrameIdentifier> containerFrameID, Inspector::CommandCallback<String>&&);
 #if ENABLE(WEBDRIVER_BIDI)
-    void evaluateBidiScript(const String&, const String&, StringImpl* expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
-    void releaseBidiHandles(const String&, const String&, std::optional<RealmIdentifier> expectedRealmIdentifier, Vector<String>&&, Inspector::CommandCallback<void>&&);
-    void getBidiRealmInfo(const String&, const String&, CompletionHandler<void(std::optional<RealmIdentifier>&&)>&&);
-    void evaluateBidiCallFunction(const String&, const String&, std::optional<RealmIdentifier>, StringImpl* functionDeclaration, Ref<JSON::Array>&& arguments, RefPtr<JSON::Object>&& thisValue, HashSet<String>&& channelNames, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
+    void evaluateBidiScript(StringImpl*, StringImpl*, StringImpl* expression, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, BidiScriptResultOwnership, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
+    void releaseBidiHandles(StringImpl*, StringImpl*, std::optional<RealmIdentifier> expectedRealmIdentifier, Vector<String>&&, Inspector::CommandCallback<void>&&);
+    void getBidiRealmInfo(StringImpl*, StringImpl*, CompletionHandler<void(std::optional<RealmIdentifier>&&)>&&);
+    void evaluateBidiCallFunction(StringImpl*, StringImpl*, std::optional<RealmIdentifier>, StringImpl* functionDeclaration, Ref<JSON::Array>&& arguments, RefPtr<JSON::Object>&& thisValue, HashSet<String>&& channelNames, bool awaitPromise, std::optional<double> maxObjectDepth, std::optional<double> maxDomDepth, const String& includeShadowTree, bool userActivation, std::optional<double>&& callbackTimeout, Inspector::CommandCallbackOf<String, RealmIdentifier>&&);
 #endif
     void performMouseInteraction(StringImpl*, Ref<JSON::Object>&& requestedPosition, Inspector::Protocol::Automation::MouseButton, Inspector::Protocol::Automation::MouseInteraction, Ref<JSON::Array>&& keyModifiers, Inspector::CommandCallback<Ref<Inspector::Protocol::Automation::Point>>&&) override;
     void performKeyboardInteractions(StringImpl*, Ref<JSON::Array>&& interactions, Inspector::CommandCallback<void>&&) override;
@@ -342,7 +342,7 @@ public:
     void cancelInteractionSequence(StringImpl*, StringImpl*, Inspector::CommandCallback<void>&&) override;
     void takeScreenshot(StringImpl*, StringImpl*, StringImpl*, std::optional<bool>&& scrollIntoViewIfNeeded, std::optional<bool>&& clipToViewport, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
 #if ENABLE(WEBDRIVER_BIDI)
-    void captureBidiScreenshot(const String&, const String&, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, const String& clipElementSharedId, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, const String& mimeType, std::optional<double>&& quality, Inspector::CommandCallback<RefPtr<StringImpl>>&&);
+    void captureBidiScreenshot(StringImpl*, StringImpl*, bool documentOrigin, std::optional<WebCore::FloatRect>&& clip, const String& clipElementSharedId, std::optional<double>&& maxWidth, std::optional<double>&& maxHeight, const String& mimeType, std::optional<double>&& quality, Inspector::CommandCallback<RefPtr<StringImpl>>&&);
 #endif
     void resolveChildFrameHandle(StringImpl*, StringImpl*, std::optional<int>&& ordinal, StringImpl* name, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
     void resolveParentFrameHandle(StringImpl*, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
@@ -441,18 +441,18 @@ public:
     RefPtr<WebPageProxy> webPageProxyForHandle(StringImpl*);
     std::optional<WebCore::FrameIdentifier> webFrameIDForHandle(StringImpl*, bool& frameNotFound);
     static bool isInFrameTreeOfItsPage(const WebFrameProxy&);
-    String effectiveHandleForWebFrameProxy(const WebFrameProxy&);
+    RefPtr<StringImpl> effectiveHandleForWebFrameProxy(const WebFrameProxy&);
 #if ENABLE(WEBDRIVER_BIDI)
-    HashSet<String> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
+    HashSet<RefPtr<StringImpl>> bidiSubscriptionScopeForFrame(const WebFrameProxy&) const;
     bool isInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
     bool takeInitialAboutBlankNavigation(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>);
-    String bidiUserContextForPage(const WebPageProxy&);
-    String bidiUserContextForFrame(const WebFrameProxy&);
+    RefPtr<StringImpl> bidiUserContextForPage(const WebPageProxy&);
+    RefPtr<StringImpl> bidiUserContextForFrame(const WebFrameProxy&);
     bool isInitialDocumentOfOpenedPage(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
     bool isLoadingInitialDocumentOfOpenedPage(const WebFrameProxy&, std::optional<WebCore::NavigationIdentifier>) const;
 #endif
-    String handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
-    String handleForWebPageProxy(const WebPageProxy&);
+    RefPtr<StringImpl> handleForWebFrameID(std::optional<WebCore::FrameIdentifier>);
+    RefPtr<StringImpl> handleForWebPageProxy(const WebPageProxy&);
 
     std::expected<PageAndFrameHandle, AutomationCommandError> extractBrowsingContextHandles(StringImpl*);
 
@@ -464,8 +464,8 @@ public:
     // FIXME: A client window is the operating system window, which can hold several tabs. Tabs in one window
     // should share one handle; settle this before browser.setClientWindowState (webkit.org/b/288109).
     enum class ClientWindowState : uint8_t { Normal, Minimized, Maximized, Fullscreen };
-    String clientWindowHandleForPage(const WebPageProxy&);
-    RefPtr<WebPageProxy> webPageProxyForClientWindowHandle(const String&);
+    RefPtr<StringImpl> clientWindowHandleForPage(const WebPageProxy&);
+    RefPtr<WebPageProxy> webPageProxyForClientWindowHandle(StringImpl*);
     ClientWindowState clientWindowStateForPage(WebPageProxy&);
     // Whether the operating system window hosting the page can receive keyboard input.
     bool isClientWindowActiveForPage(WebPageProxy&);
@@ -475,7 +475,7 @@ public:
     std::expected<Vector<Ref<WebPageProxy>>, AutomationCommandError> pagesForTopLevelBrowsingContexts(const JSON::Array& contexts);
     bool isValidUserContext(StringImpl* userContextID) const;
     std::expected<String, AutomationCommandError> nodeHandleForSharedReference(const JSON::Object& sharedReference) const;
-    void setFilesForBidi(const String& pageHandle, const String& frameHandle, const String& nodeHandle, Vector<String>&& paths, AutomationCompletionHandler&&);
+    void setFilesForBidi(StringImpl* pageHandle, StringImpl* frameHandle, const String& nodeHandle, Vector<String>&& paths, AutomationCompletionHandler&&);
 #endif
 
 private:
@@ -530,7 +530,7 @@ private:
 
 #if ENABLE(WEBDRIVER_BIDI)
     WebPageProxy* getOpenerPage(const WebPageProxy&);
-    std::pair<String, String> getClientWindowAndUserContext(const WebPageProxy&);
+    std::pair<RefPtr<StringImpl>, RefPtr<StringImpl>> getClientWindowAndUserContext(const WebPageProxy&);
 #endif
 
     // IPC::MessageReceiver (Implemented by generated code in WebAutomationSessionMessageReceiver.cpp).
@@ -669,12 +669,12 @@ private:
     // What downloadWillBegin reported for a download that has not ended yet, so that downloadEnd can repeat it after the
     // download's page or navigation is gone.
     struct BidiDownload {
-        String download;
-        String context;
-        HashSet<String> subscriptionScope;
-        String navigation;
-        String url;
-        String userContext;
+        RefPtr<StringImpl> download;
+        RefPtr<StringImpl> context;
+        HashSet<RefPtr<StringImpl>> subscriptionScope;
+        RefPtr<StringImpl> navigation;
+        RefPtr<StringImpl> url;
+        RefPtr<StringImpl> userContext;
     };
     HashMap<DownloadID, BidiDownload> m_bidiDownloads;
     std::optional<BidiDownload> bidiDownloadForProxy(DownloadProxy&, const URL&);
@@ -703,7 +703,7 @@ private:
     // Shared by navigate and reload once the load has been started: records the command's pending navigation and
     // completes `callback` with `requestedURL` and the navigation id when the classic wait for the frame finishes.
     void awaitNavigationForBidi(WebPageProxy&, WebFrameProxy&, Ref<BidiPendingNavigation>&&, RefPtr<API::Navigation>&& awaitedNavigation, SameDocumentNavigation, const String& requestedURL, Inspector::Protocol::Automation::PageLoadStrategy, Seconds pageLoadTimeout, Inspector::CommandCallbackOf<RefPtr<StringImpl>, RefPtr<StringImpl>>&&);
-    RefPtr<WebFrameProxy> frameForBidiHandles(const String&, const String&);
+    RefPtr<WebFrameProxy> frameForBidiHandles(StringImpl*, StringImpl*);
 
     String m_defaultDownloadFolder;
 #endif
@@ -712,17 +712,17 @@ private:
     HashMap<String, Ref<SandboxExtension>> m_sandboxExtensions;
 #endif
 
-    HashMap<WebPageProxyIdentifier, String> m_webPageHandleMap;
+    HashMap<WebPageProxyIdentifier, RefPtr<StringImpl>> m_webPageHandleMap;
     HashMap<RefPtr<StringImpl>, WebPageProxyIdentifier> m_handleWebPageMap;
 #if ENABLE(WK_WEB_EXTENSIONS_IN_WEBDRIVER)
     HashSet<WebPageProxyIdentifier> m_webExtensionPageIdentifiers;
 #endif
-    HashMap<WebPageProxyIdentifier, String> m_webPageClientWindowHandleMap;
-    // The pages reported in browsingContext.contextCreated, with the context of each one's original opener, or a null String.
-    HashMap<WebPageProxyIdentifier, String> m_originalOpenerHandlesOfReportedPages;
-    HashMap<String, WebPageProxyIdentifier> m_clientWindowHandleWebPageMap;
+    HashMap<WebPageProxyIdentifier, RefPtr<StringImpl>> m_webPageClientWindowHandleMap;
+    // The pages reported in browsingContext.contextCreated, with the context of each one's original opener, or null.
+    HashMap<WebPageProxyIdentifier, RefPtr<StringImpl>> m_originalOpenerHandlesOfReportedPages;
+    HashMap<RefPtr<StringImpl>, WebPageProxyIdentifier> m_clientWindowHandleWebPageMap;
 
-    HashMap<WebCore::FrameIdentifier, String> m_webFrameHandleMap;
+    HashMap<WebCore::FrameIdentifier, RefPtr<StringImpl>> m_webFrameHandleMap;
     HashMap<RefPtr<StringImpl>, WebCore::FrameIdentifier> m_handleWebFrameMap;
 
     // The authoritative record of every node reference this session has issued, per
@@ -757,7 +757,7 @@ private:
     HashMap<uint64_t, Inspector::CommandCallback<RefPtr<StringImpl>>> m_evaluateJavaScriptFunctionCallbacks;
 #if ENABLE(WEBDRIVER_BIDI)
     HashMap<uint64_t, Inspector::CommandCallbackOf<String, RealmIdentifier>> m_bidiScriptResultCallbacks;
-    HashMap<String, HashSet<String>> m_bidiChannelNamesByContext;
+    HashMap<RefPtr<StringImpl>, HashSet<String>> m_bidiChannelNamesByContext;
 #endif
 
     enum class WindowTransitionedToState {

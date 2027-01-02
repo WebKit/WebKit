@@ -882,14 +882,14 @@ BidiInputAgent::BidiInputAgent(WebAutomationSession& session, BackendDispatcher&
 
 BidiInputAgent::~BidiInputAgent() = default;
 
-Automation::BidiInputState& BidiInputAgent::inputStateForTopLevelContext(const String& pageHandle) LIFETIME_BOUND
+Automation::BidiInputState& BidiInputAgent::inputStateForTopLevelContext(StringImpl* pageHandle) LIFETIME_BOUND
 {
     return m_inputStates.ensure(pageHandle, [] {
         return Automation::BidiInputState::create();
     }).iterator->value.get();
 }
 
-void BidiInputAgent::willClosePage(const String& pageHandle)
+void BidiInputAgent::willClosePage(StringImpl* pageHandle)
 {
 #if ENABLE(WEBDRIVER_MOUSE_INTERACTIONS)
     RefPtr session = m_session;
@@ -907,7 +907,7 @@ void BidiInputAgent::willClosePage(const String& pageHandle)
 }
 
 #if ENABLE(WEBDRIVER_ACTIONS_API)
-static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInputState& state, const String& pageHandle, const String& frameHandle, CommandResult<Vector<SimulatedInputKeyFrame>>&& keyFrames, Function<void()>&& beforeReply, CommandCallback<void>&& callback, CompletionHandler<void()>&& done)
+static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInputState& state, StringImpl* pageHandle, StringImpl* frameHandle, CommandResult<Vector<SimulatedInputKeyFrame>>&& keyFrames, Function<void()>&& beforeReply, CommandCallback<void>&& callback, CompletionHandler<void()>&& done)
 {
     if (!keyFrames) {
         callback(makeUnexpected(keyFrames.error()));
@@ -915,9 +915,9 @@ static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInp
     }
 
     // The keyframes reference SimulatedInputSources owned by the state.
-    auto reply = [protectedSession = Ref { session }, inputState = Ref { state }, pageHandle, beforeReply = WTF::move(beforeReply), callback = WTF::move(callback), done = WTF::move(done)](std::optional<AutomationCommandError> error) mutable {
+    auto reply = [protectedSession = Ref { session }, inputState = Ref { state }, pageHandle = RefPtr { pageHandle }, beforeReply = WTF::move(beforeReply), callback = WTF::move(callback), done = WTF::move(done)](std::optional<AutomationCommandError> error) mutable {
         // https://w3c.github.io/webdriver-bidi/#get-a-navigable
-        RefPtr page = protectedSession->webPageProxyForHandle(pageHandle.impl());
+        RefPtr page = protectedSession->webPageProxyForHandle(pageHandle);
         if (!page || page->isClosed())
             error = AUTOMATION_COMMAND_ERROR_WITH_NAME(FrameNotFound);
 
@@ -931,12 +931,12 @@ static void dispatchKeyFrames(WebAutomationSession& session, Automation::BidiInp
         done();
     };
 
-    RefPtr page = session.webPageProxyForHandle(pageHandle.impl());
+    RefPtr page = session.webPageProxyForHandle(pageHandle);
     if (!page || page->isClosed())
         return reply(AUTOMATION_COMMAND_ERROR_WITH_NAME(FrameNotFound));
 
     bool frameNotFound = false;
-    auto frameID = session.webFrameIDForHandle(frameHandle.impl(), frameNotFound);
+    auto frameID = session.webFrameIDForHandle(frameHandle, frameNotFound);
     if (frameNotFound)
         return reply(AUTOMATION_COMMAND_ERROR_WITH_NAME(FrameNotFound));
 

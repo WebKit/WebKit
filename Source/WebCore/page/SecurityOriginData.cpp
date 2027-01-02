@@ -45,18 +45,23 @@ namespace WebCore {
 
 String SecurityOriginData::toString() const
 {
+    return toStringImpl();
+}
+
+RefPtr<StringImpl> SecurityOriginData::toStringImpl() const
+{
     auto protocol = this->protocol();
     if (protocol == "file"_s)
-        return "file://"_s;
+        return "file://"_si;
 
     auto host = this->host();
     if (protocol.isEmpty() && host.isEmpty())
-        return { };
+        return nullptr;
 
     auto port = this->port();
     if (!port)
-        return makeString(protocol, "://"_s, host);
-    return makeString(protocol, "://"_s, host, ':', static_cast<uint32_t>(*port));
+        return makeStringImpl(protocol, "://"_s, host);
+    return makeStringImpl(protocol, "://"_s, host, ':', static_cast<uint32_t>(*port));
 }
 
 URL SecurityOriginData::toURL() const

@@ -85,9 +85,9 @@ static Inspector::CommandResult<void> updateValidatedDepthParameter(const JSON::
     return { };
 }
 
-static String protocolRealmIdentifierString(RealmIdentifier realmIdentifier)
+static RefPtr<StringImpl> protocolRealmIdentifierString(RealmIdentifier realmIdentifier)
 {
-    return makeString("realm-"_s, realmIdentifier.loggingString());
+    return makeStringImpl("realm-"_s, realmIdentifier.loggingString());
 }
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(BidiScriptAgent);
@@ -154,7 +154,7 @@ static void resolveWindowContexts(JSON::Value& value, WebAutomationSession& sess
         return;
     }
 
-    properties->setString("context"_s, session.effectiveHandleForWebFrameProxy(*frame).impl());
+    properties->setString("context"_s, session.effectiveHandleForWebFrameProxy(*frame));
 }
 
 static RefPtr<Inspector::Protocol::BidiScript::RemoteValue> deserializeRemoteValue(const JSON::Value* jsonValue)
@@ -341,21 +341,20 @@ void BidiScriptAgent::callFunction(StringImpl* functionDeclaration, bool awaitPr
             ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS(InvalidParameter, result.error());
     }
 
-    String browsingContext;
+    RefPtr<StringImpl> browsingContext;
     std::optional<RealmIdentifier> targetRealmIdentifier;
     if (contextTarget) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isEmpty(contextTarget), FrameNotFound);
-        browsingContext = contextTarget.get();
+        browsingContext = WTF::move(contextTarget);
     } else {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(isEmpty(realmTarget), FrameNotFound);
-        targetRealmIdentifier = parseRealmIdentifier(realmTarget.get());
+        targetRealmIdentifier = parseRealmIdentifier(realmTarget);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!targetRealmIdentifier, FrameNotFound);
-        auto realmBrowsingContext = browsingContextForRealm(*targetRealmIdentifier);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!realmBrowsingContext, FrameNotFound);
-        browsingContext = *realmBrowsingContext;
+        browsingContext = browsingContextForRealm(*targetRealmIdentifier);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!browsingContext, FrameNotFound);
     }
 
-    auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext.impl());
+    auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext);
     ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
     auto& [topLevelContextHandle, frameHandle] = pageAndFrameHandles.value();
 
@@ -413,15 +412,14 @@ void BidiScriptAgent::disown(Ref<JSON::Array>&& handles, Ref<JSON::Object>&& tar
     // Validate realm identifier early, even when context is also provided.
     std::optional<RealmIdentifier> realmIdentifier;
     if (hasRealm) {
-        realmIdentifier = parseRealmIdentifier(realmID.get());
+        realmIdentifier = parseRealmIdentifier(realmID);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!realmIdentifier, FrameNotFound);
     }
 
     // Resolve target to a valid browsing context.
     if (!hasBrowsingContext) {
-        auto resolvedBrowsingContext = browsingContextForRealm(*realmIdentifier);
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!resolvedBrowsingContext, FrameNotFound);
-        browsingContext = resolvedBrowsingContext->impl();
+        browsingContext = browsingContextForRealm(*realmIdentifier);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!browsingContext, FrameNotFound);
     }
 
     auto pageAndFrameHandles = session->extractBrowsingContextHandles(browsingContext.get());
@@ -509,7 +507,7 @@ void BidiScriptAgent::evaluate(StringImpl* expression, bool awaitPromise, Ref<JS
         });
 }
 
-void BidiScriptAgent::finishEvaluateBidiScriptResult(const String& realmID, Inspector::CommandResult<String>&& result, Inspector::CommandCallbackOf<Inspector::Protocol::BidiScript::EvaluateResultType, RefPtr<StringImpl>, RefPtr<Inspector::Protocol::BidiScript::RemoteValue>, RefPtr<Inspector::Protocol::BidiScript::ExceptionDetails>>&& callback)
+void BidiScriptAgent::finishEvaluateBidiScriptResult(RefPtr<StringImpl>&& realmID, Inspector::CommandResult<String>&& result, Inspector::CommandCallbackOf<Inspector::Protocol::BidiScript::EvaluateResultType, RefPtr<StringImpl>, RefPtr<Inspector::Protocol::BidiScript::RemoteValue>, RefPtr<Inspector::Protocol::BidiScript::ExceptionDetails>>&& callback)
 {
     using namespace Inspector::Protocol;
 
@@ -539,7 +537,7 @@ void BidiScriptAgent::finishEvaluateBidiScriptResult(const String& realmID, Insp
         if (auto exception = exceptionObject->getValue("exception"_s))
             resolveWindowContexts(*exception, *session);
         auto exceptionDetails = buildExceptionDetailsFromExceptionObject(*exceptionObject);
-        callback({ { BidiScript::EvaluateResultType::Exception, realmID.impl(), nullptr, WTF::move(exceptionDetails) } });
+        callback({ { BidiScript::EvaluateResultType::Exception, WTF::move(realmID), nullptr, WTF::move(exceptionDetails) } });
         return;
     }
 
@@ -547,7 +545,7 @@ void BidiScriptAgent::finishEvaluateBidiScriptResult(const String& realmID, Insp
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!resultValue || !resultValue->asObject(), InternalError, "Malformed script result"_s);
     resolveWindowContexts(*resultValue, *session);
     auto remote = deserializeRemoteValue(resultValue.get());
-    callback({ { BidiScript::EvaluateResultType::Success, realmID.impl(), WTF::move(remote), nullptr } });
+    callback({ { BidiScript::EvaluateResultType::Success, WTF::move(realmID), WTF::move(remote), nullptr } });
 }
 
 void BidiScriptAgent::getRealms(StringImpl* optionalBrowsingContext, std::optional<Inspector::Protocol::BidiScript::RealmType>&& optionalRealmType, Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RealmInfo>>>&& callback)
@@ -568,14 +566,14 @@ void BidiScriptAgent::getRealms(StringImpl* optionalBrowsingContext, std::option
     // Validate browsingContext parameter if provided and resolve its owning page.
     // Per W3C BiDi spec: the optional 'context' parameter is a browsingContext.BrowsingContext
     // that filters realms to those associated with the specified navigable (top-level or nested/iframe).
-    std::optional<String> contextHandleFilter;
+    RefPtr<StringImpl> contextHandleFilter;
     RefPtr<WebPageProxy> resolvedPageForContext;
     if (!isEmpty(optionalBrowsingContext)) {
         contextHandleFilter = optionalBrowsingContext;
 
         auto pageAndFrameHandles = session->extractBrowsingContextHandles(optionalBrowsingContext);
         ASYNC_FAIL_IF_UNEXPECTED_RESULT(pageAndFrameHandles);
-        resolvedPageForContext = session->webPageProxyForHandle(pageAndFrameHandles.value().first.impl());
+        resolvedPageForContext = session->webPageProxyForHandle(pageAndFrameHandles.value().first);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!resolvedPageForContext, FrameNotFound);
     }
 
@@ -607,9 +605,11 @@ void BidiScriptAgent::getRealms(StringImpl* optionalBrowsingContext, std::option
     processRealmsForPagesAsync(WTF::move(pagesToProcess), WTF::move(optionalRealmType), WTF::move(contextHandleFilter), { }, WTF::move(callback));
 }
 
-bool BidiScriptAgent::PreloadScriptInfo::matches(WebPageProxyIdentifier pageIdentifier, const String& userContext) const
+bool BidiScriptAgent::PreloadScriptInfo::matches(WebPageProxyIdentifier pageIdentifier, StringImpl* userContext) const
 {
-    return (!contexts || contexts->contains(pageIdentifier)) && (!userContexts || userContexts->contains(userContext));
+    return (!contexts || contexts->contains(pageIdentifier)) && (!userContexts || userContexts->containsIf([&](auto& scriptUserContext) {
+        return equal(scriptUserContext, userContext);
+    }));
 }
 
 BidiPreloadScripts BidiScriptAgent::preloadScriptsForPage(const WebPageProxy& page) const
@@ -626,7 +626,7 @@ BidiPreloadScripts BidiScriptAgent::preloadScriptsForPage(const WebPageProxy& pa
     if (!page.isControlledByAutomation())
         return scripts;
 
-    auto userContext = session->bidiProcessor().browserAgent().userContextForPage(page);
+    RefPtr userContext = session->bidiProcessor().browserAgent().userContextForPage(page);
     for (const auto& script : borrow(m_preloadScripts)) {
         if (script.matches(page.identifier(), userContext))
             scripts.functionDeclarations.append(script.functionDeclaration);
@@ -649,7 +649,7 @@ void BidiScriptAgent::updatePreloadScriptsForPages(const PreloadScriptInfo& chan
         process->forEachWebPage([&](WebPageProxy& page, WebCore::PageIdentifier pageID) {
             if (!page.isControlledByAutomation() || page.isClosed())
                 return;
-            auto userContext = session->bidiProcessor().browserAgent().userContextForPage(page);
+            RefPtr userContext = session->bidiProcessor().browserAgent().userContextForPage(page);
             if (changedScript.matches(page.identifier(), userContext))
                 process->setBidiPreloadScripts(pageID, preloadScriptsForPage(page), [callbackAggregator] { });
         });
@@ -694,7 +694,7 @@ void BidiScriptAgent::addPreloadScript(StringImpl* functionDeclaration, RefPtr<J
         }
     }
 
-    std::optional<Vector<String>> userContexts;
+    std::optional<Vector<RefPtr<StringImpl>>> userContexts;
     if (optionalUserContexts) {
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalUserContexts->length(), InvalidParameter, "userContexts array cannot be empty"_s);
 
@@ -722,7 +722,7 @@ void BidiScriptAgent::addPreloadScript(StringImpl* functionDeclaration, RefPtr<J
     });
 
     updatePreloadScriptsForPages(borrow(m_preloadScripts)->last(), [callback = WTF::move(callback), scriptID] {
-        callback(makeString(preloadScriptPrefix, scriptID.toUInt64()).releaseImpl());
+        callback(makeStringImpl(preloadScriptPrefix, scriptID.toUInt64()));
     });
 }
 
@@ -751,36 +751,36 @@ void BidiScriptAgent::removePreloadScript(StringImpl* script, Inspector::Command
 Ref<Inspector::Protocol::BidiScript::RealmInfo> BidiScriptAgent::createProtocolRealmInfo(RealmIdentifier realmIdentifier, const RealmInfo& activeRealm)
 {
     auto realmInfo = Inspector::Protocol::BidiScript::RealmInfo::create()
-        .setRealm(protocolRealmIdentifierString(realmIdentifier).releaseImpl())
-        .setOrigin(originStringFromSecurityOriginData(activeRealm.origin).releaseImpl())
+        .setRealm(protocolRealmIdentifierString(realmIdentifier))
+        .setOrigin(originStringFromSecurityOriginData(activeRealm.origin))
         .setType(activeRealm.type)
         .release();
 
     if (activeRealm.context)
-        realmInfo->setContext((*activeRealm.context).impl());
+        realmInfo->setContext(activeRealm.context.copyRef());
 
-    if (!activeRealm.userContext.isNull())
-        realmInfo->setUserContext(activeRealm.userContext.impl());
+    if (activeRealm.userContext)
+        realmInfo->setUserContext(activeRealm.userContext.copyRef());
 
     if (!activeRealm.owners.isEmpty()) {
         auto owners = JSON::ArrayOf<RefPtr<StringImpl>>::create();
         for (auto owner : borrow(activeRealm.owners))
-            owners->addItem(protocolRealmIdentifierString(owner).impl());
+            owners->addItem(protocolRealmIdentifierString(owner));
         realmInfo->setOwners(WTF::move(owners));
     }
 
     return realmInfo;
 }
 
-String BidiScriptAgent::originStringFromSecurityOriginData(const WebCore::SecurityOriginData& originData)
+RefPtr<StringImpl> BidiScriptAgent::originStringFromSecurityOriginData(const WebCore::SecurityOriginData& originData)
 {
     if (originData.isOpaque())
-        return "null"_s;
+        return "null"_si;
 
-    return originData.toString();
+    return originData.toStringImpl();
 }
 
-std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(const WorkerIdentifier& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier realmIdentifier, RealmIdentifier ownerRealmIdentifier, const String& ownerBrowsingContext, const WebCore::SecurityOriginData& origin, bool emitCreatedEvent)
+std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(const WorkerIdentifier& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier realmIdentifier, RealmIdentifier ownerRealmIdentifier, StringImpl* ownerBrowsingContext, const WebCore::SecurityOriginData& origin, bool emitCreatedEvent)
 {
     if (m_browsingContextToRealmId.getOptional(ownerBrowsingContext) != ownerRealmIdentifier)
         return std::nullopt;
@@ -789,16 +789,16 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
         return workerRealm.workerIdentifier == workerIdentifier
             && workerRealm.ownerFrameIdentifier == ownerFrameIdentifier
             && workerRealm.ownerRealmIdentifier == ownerRealmIdentifier
-            && workerRealm.ownerBrowsingContext == ownerBrowsingContext;
+            && equal(workerRealm.ownerBrowsingContext, ownerBrowsingContext);
     };
 
-    HashSet<String> associatedTopLevelContexts;
+    HashSet<RefPtr<StringImpl>> associatedTopLevelContexts;
     {
         Borrow activeRealms { m_activeRealms };
         auto ownerRealmIterator = activeRealms->find(ownerRealmIdentifier);
         if (ownerRealmIterator == activeRealms->end()
             || ownerRealmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window
-            || ownerRealmIterator->value.context != ownerBrowsingContext
+            || !equal(ownerRealmIterator->value.context, ownerBrowsingContext)
             || ownerRealmIterator->value.frameIdentifier != ownerFrameIdentifier)
             return std::nullopt;
 
@@ -822,7 +822,7 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
     RealmInfo realmInfo {
         origin,
         Inspector::Protocol::BidiScript::RealmType::DedicatedWorker,
-        std::nullopt,
+        nullptr,
         { },
         WTF::move(associatedTopLevelContexts),
         emitCreatedEvent,
@@ -842,7 +842,7 @@ std::optional<RealmIdentifier> BidiScriptAgent::registerDedicatedWorkerRealm(con
     return realmIdentifier;
 }
 
-void BidiScriptAgent::processRealmsForPagesAsync(Deque<Ref<WebPageProxy>>&& pagesToProcess, std::optional<Inspector::Protocol::BidiScript::RealmType>&& optionalRealmType, std::optional<String>&& contextHandleFilter, Vector<RefPtr<Inspector::Protocol::BidiScript::RealmInfo>>&& accumulated, Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RealmInfo>>>&& callback)
+void BidiScriptAgent::processRealmsForPagesAsync(Deque<Ref<WebPageProxy>>&& pagesToProcess, std::optional<Inspector::Protocol::BidiScript::RealmType>&& optionalRealmType, RefPtr<StringImpl>&& contextHandleFilter, Vector<RefPtr<Inspector::Protocol::BidiScript::RealmInfo>>&& accumulated, Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RealmInfo>>>&& callback)
 {
     if (pagesToProcess.isEmpty()) {
         // Assemble final array with window realms only.
@@ -896,13 +896,13 @@ void BidiScriptAgent::processRealmsForPagesAsync(Deque<Ref<WebPageProxy>>&& page
 
         size_t index = 0;
         for (auto& frameInfo : borrow(candidateFrames)) {
-            auto contextHandle = protectedThis->contextHandleForFrame(frameInfo);
+            RefPtr contextHandle = protectedThis->contextHandleForFrame(frameInfo);
             if (!contextHandle) {
                 ++index;
                 continue;
             }
 
-            auto pageAndFrameHandles = session->extractBrowsingContextHandles(contextHandle->impl());
+            auto pageAndFrameHandles = session->extractBrowsingContextHandles(contextHandle);
             if (!pageAndFrameHandles) {
                 ++index;
                 continue;
@@ -943,24 +943,24 @@ bool BidiScriptAgent::isFrameExecutionReady(const FrameInfoData& frameInfo)
     return true;
 }
 
-std::optional<String> BidiScriptAgent::contextHandleForFrame(const FrameInfoData& frameInfo)
+RefPtr<StringImpl> BidiScriptAgent::contextHandleForFrame(const FrameInfoData& frameInfo)
 {
     RefPtr session = m_session;
     if (!session)
-        return std::nullopt;
+        return nullptr;
 
     RefPtr frame = WebFrameProxy::webFrame(frameInfo.frameID);
     if (!frame)
-        return std::nullopt;
+        return nullptr;
 
     RefPtr page = frame->page();
     if (!page || !page->isControlledByAutomation())
-        return std::nullopt;
+        return nullptr;
 
     return session->effectiveHandleForWebFrameProxy(*frame);
 }
 
-void BidiScriptAgent::collectExecutionReadyFrames(FrameTreeNodeData&& frameTree, Vector<FrameInfoData>& frames, const std::optional<String>& contextHandleFilter)
+void BidiScriptAgent::collectExecutionReadyFrames(FrameTreeNodeData&& frameTree, Vector<FrameInfoData>& frames, StringImpl* contextHandleFilter)
 {
     // FIXME: Per W3C BiDi spec, when contextHandleFilter is present, we should also include
     // worker realms whose owner set includes the active document of that context.
@@ -969,8 +969,8 @@ void BidiScriptAgent::collectExecutionReadyFrames(FrameTreeNodeData&& frameTree,
     // Check if frame is execution ready per W3C BiDi spec step 1:
     // "Let environment settings be a list of all the environment settings objects that have their execution ready flag set."
     if (isFrameExecutionReady(frameTree.info)) {
-        auto handle = contextHandleForFrame(frameTree.info);
-        bool shouldInclude = !contextHandleFilter || (handle && *handle == *contextHandleFilter);
+        RefPtr handle = contextHandleForFrame(frameTree.info);
+        bool shouldInclude = !contextHandleFilter || equal(handle, contextHandleFilter);
         if (shouldInclude)
             frames.append(WTF::move(frameTree.info));
     }
@@ -990,16 +990,16 @@ void BidiScriptAgent::sendRealmCreatedEvent(RealmIdentifier realmIdentifier, con
         if (!realmInfo.owners.isEmpty()) {
             ownerRealms = JSON::ArrayOf<RefPtr<StringImpl>>::create();
             for (auto ownerRealm : borrow(realmInfo.owners))
-                ownerRealms->addItem(protocolRealmIdentifierString(ownerRealm).impl());
+                ownerRealms->addItem(protocolRealmIdentifierString(ownerRealm));
         }
 
         session->bidiProcessor().scriptDomainNotifier().realmCreated(
-            protocolRealmIdentifierString(realmIdentifier).releaseImpl(),
-            originStringFromSecurityOriginData(realmInfo.origin).releaseImpl(),
+            protocolRealmIdentifierString(realmIdentifier),
+            originStringFromSecurityOriginData(realmInfo.origin),
             realmInfo.type,
-            realmInfo.context.value_or(nullString()).releaseImpl(),
+            realmInfo.context.copyRef(),
             WTF::move(ownerRealms),
-            realmInfo.userContext.impl()
+            realmInfo.userContext.copyRef()
         );
     });
 }
@@ -1011,11 +1011,11 @@ void BidiScriptAgent::sendRealmDestroyedEvent(RealmIdentifier realmIdentifier, c
         return;
 
     session->bidiProcessor().emitEventIfEnabled(BidiEventNames::Script::RealmDestroyed, realmInfo.associatedTopLevelContexts, [&] {
-        session->bidiProcessor().scriptDomainNotifier().realmDestroyed(protocolRealmIdentifierString(realmIdentifier).releaseImpl());
+        session->bidiProcessor().scriptDomainNotifier().realmDestroyed(protocolRealmIdentifierString(realmIdentifier));
     });
 }
 
-void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier realmIdentifier, WebCore::FrameIdentifier frameIdentifier, String browsingContext, String topLevelContext, const String& userContext, const WebCore::SecurityOriginData& origin)
+void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier realmIdentifier, WebCore::FrameIdentifier frameIdentifier, RefPtr<StringImpl>&& browsingContext, RefPtr<StringImpl>&& topLevelContext, RefPtr<StringImpl>&& userContext, const WebCore::SecurityOriginData& origin)
 {
     if (auto previousRealmIdentifier = m_browsingContextToRealmId.getOptional(browsingContext); previousRealmIdentifier && *previousRealmIdentifier != realmIdentifier)
         notifyRealmDestroyedFromBrowsingContext(*previousRealmIdentifier, browsingContext);
@@ -1025,19 +1025,19 @@ void BidiScriptAgent::notifyRealmCreatedFromBrowsingContext(RealmIdentifier real
     RealmInfo realmInfo {
         origin,
         Inspector::Protocol::BidiScript::RealmType::Window,
-        browsingContext,
+        WTF::move(browsingContext),
         { },
         { },
         true,
         frameIdentifier,
-        userContext
+        WTF::move(userContext)
     };
-    realmInfo.associatedTopLevelContexts.add(topLevelContext);
+    realmInfo.associatedTopLevelContexts.add(WTF::move(topLevelContext));
     auto addResult = m_activeRealms.set(realmIdentifier, WTF::move(realmInfo));
     sendRealmCreatedEvent(realmIdentifier, addResult.iterator->value);
 }
 
-void BidiScriptAgent::notifyRealmDestroyedFromBrowsingContext(RealmIdentifier realmIdentifier, String browsingContext)
+void BidiScriptAgent::notifyRealmDestroyedFromBrowsingContext(RealmIdentifier realmIdentifier, StringImpl* browsingContext)
 {
     std::optional<RealmInfo> realmInfo;
     {
@@ -1046,7 +1046,7 @@ void BidiScriptAgent::notifyRealmDestroyedFromBrowsingContext(RealmIdentifier re
         if (activeRealmIterator == activeRealms->end())
             return;
         if (activeRealmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window
-            || activeRealmIterator->value.context != browsingContext)
+            || !equal(activeRealmIterator->value.context, browsingContext))
             return;
 
         realmInfo = WTF::move(activeRealmIterator->value);
@@ -1061,7 +1061,7 @@ void BidiScriptAgent::notifyRealmDestroyedFromBrowsingContext(RealmIdentifier re
     sendRealmDestroyedEvent(realmIdentifier, *realmInfo);
 }
 
-void BidiScriptAgent::notifyRealmCreatedFromWorker(const WorkerIdentifier& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier realmIdentifier, RealmIdentifier ownerRealmIdentifier, String ownerBrowsingContext, const WebCore::SecurityOriginData& origin)
+void BidiScriptAgent::notifyRealmCreatedFromWorker(const WorkerIdentifier& workerIdentifier, WebCore::FrameIdentifier ownerFrameIdentifier, RealmIdentifier realmIdentifier, RealmIdentifier ownerRealmIdentifier, StringImpl* ownerBrowsingContext, const WebCore::SecurityOriginData& origin)
 {
     registerDedicatedWorkerRealm(workerIdentifier, ownerFrameIdentifier, realmIdentifier, ownerRealmIdentifier, ownerBrowsingContext, origin, true);
 }
@@ -1110,11 +1110,11 @@ void BidiScriptAgent::removeDedicatedWorkerRealmsForOwnerRealm(RealmIdentifier o
         removeDedicatedWorkerRealm(realmIdentifier);
 }
 
-void BidiScriptAgent::removeDedicatedWorkerRealmsForBrowsingContext(const String& browsingContext)
+void BidiScriptAgent::removeDedicatedWorkerRealmsForBrowsingContext(StringImpl* browsingContext)
 {
     Vector<RealmIdentifier> realmIdentifiers;
     for (const auto& entry : borrow(m_dedicatedWorkerRealms)) {
-        if (entry.value.ownerBrowsingContext == browsingContext)
+        if (equal(entry.value.ownerBrowsingContext, browsingContext))
             realmIdentifiers.append(entry.key);
     }
 
@@ -1141,7 +1141,8 @@ void BidiScriptAgent::notifyRealmsDestroyedForProcess(WebCore::ProcessIdentifier
         }
 
         if (activeRealmIterator->value.type == Inspector::Protocol::BidiScript::RealmType::Window && activeRealmIterator->value.context) {
-            notifyRealmDestroyedFromBrowsingContext(realmIdentifier, *activeRealmIterator->value.context);
+            RefPtr browsingContext = activeRealmIterator->value.context;
+            notifyRealmDestroyedFromBrowsingContext(realmIdentifier, browsingContext);
             continue;
         }
 
@@ -1151,7 +1152,7 @@ void BidiScriptAgent::notifyRealmsDestroyedForProcess(WebCore::ProcessIdentifier
     }
 }
 
-std::optional<RealmIdentifier> BidiScriptAgent::realmIdentifierForBrowsingContext(const String& browsingContext) const
+std::optional<RealmIdentifier> BidiScriptAgent::realmIdentifierForBrowsingContext(StringImpl* browsingContext) const
 {
     return m_browsingContextToRealmId.getOptional(browsingContext);
 }
@@ -1165,19 +1166,19 @@ RefPtr<Inspector::Protocol::BidiScript::Source> BidiScriptAgent::sourceForFrame(
 
     // A message can arrive after the frame got a new realm, for example from the process of the previous document.
     // Registering the new realm destroyed the old one, so such a message isn't attributed to the new document.
-    auto browsingContext = session->effectiveHandleForWebFrameProxy(frame);
+    RefPtr browsingContext = session->effectiveHandleForWebFrameProxy(frame);
     {
         Borrow activeRealms { m_activeRealms };
         auto realmIterator = activeRealms->find(realmIdentifier);
-        if (realmIterator == activeRealms->end() || realmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window || realmIterator->value.context != browsingContext)
+        if (realmIterator == activeRealms->end() || realmIterator->value.type != Inspector::Protocol::BidiScript::RealmType::Window || !equal(realmIterator->value.context, browsingContext))
             return nullptr;
     }
 
     auto source = Inspector::Protocol::BidiScript::Source::create()
-        .setRealm(protocolRealmIdentifierString(realmIdentifier).releaseImpl())
+        .setRealm(protocolRealmIdentifierString(realmIdentifier))
         .release();
-    source->setContext(browsingContext.impl());
-    source->setUserContext(session->bidiProcessor().browserAgent().userContextForPage(*page).releaseImpl());
+    source->setContext(WTF::move(browsingContext));
+    source->setUserContext(session->bidiProcessor().browserAgent().userContextForPage(*page));
     return source;
 }
 
@@ -1194,7 +1195,7 @@ Ref<Inspector::Protocol::BidiScript::RemoteValue> BidiScriptAgent::remoteValueFr
     return deserializeRemoteValue(&serializedValue).releaseNonNull();
 }
 
-void BidiScriptAgent::emitEventsForActiveRealms(const HashSet<String>& contextFilter)
+void BidiScriptAgent::emitEventsForActiveRealms(const HashSet<RefPtr<StringImpl>>& contextFilter)
 {
     // Per W3C BiDi spec: when subscribing to script.realmCreated with subscribe priority 2,
     // emit events for all currently active realms.
@@ -1219,7 +1220,7 @@ void BidiScriptAgent::emitEventsForActiveRealms(const HashSet<String>& contextFi
     }
 }
 
-std::optional<RealmIdentifier> BidiScriptAgent::parseRealmIdentifier(const String& realmID)
+std::optional<RealmIdentifier> BidiScriptAgent::parseRealmIdentifier(StringView realmID)
 {
     if (!realmID.startsWith("realm-"_s))
         return std::nullopt;
@@ -1239,13 +1240,13 @@ std::optional<RealmIdentifier> BidiScriptAgent::parseRealmIdentifier(const Strin
     return RealmIdentifier { NonProcessQualifiedRealmIdentifier { *objectIdentifierValue }, WebCore::ProcessIdentifier { *processIdentifierValue } };
 }
 
-std::optional<String> BidiScriptAgent::browsingContextForRealm(RealmIdentifier realmIdentifier) const
+StringImpl* BidiScriptAgent::browsingContextForRealm(RealmIdentifier realmIdentifier) const
 {
     auto it = m_activeRealms.find(realmIdentifier);
     if (it == m_activeRealms.end())
-        return std::nullopt;
+        return nullptr;
 
-    return it->value.context;
+    return it->value.context.get();
 }
 
 BidiScriptAgent::ParsedStackTrace BidiScriptAgent::parseStackTrace(const String& stackTraceString)
