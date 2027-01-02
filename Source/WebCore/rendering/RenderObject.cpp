@@ -514,7 +514,16 @@ static bool sizeMayDependOnContent(const RenderElement& renderer)
     auto isMinimumSizingKeyword = [](const Style::MinimumSize& size) {
         return !size.isAuto() && size.isSizingKeywordOrAuto();
     };
-    return isMinimumSizingKeyword(style.minWidth()) || isMinimumSizingKeyword(style.minHeight()) || style.maxWidth().isSizingKeyword() || style.maxHeight().isSizingKeyword();
+    if (isMinimumSizingKeyword(style.minWidth()) || isMinimumSizingKeyword(style.minHeight()) || style.maxWidth().isSizingKeyword() || style.maxHeight().isSizingKeyword())
+        return true;
+
+    // A flex item's main size comes from its flex basis (e.g. flex-basis: content).
+    if (CheckedPtr box = dynamicDowncast<RenderBox>(renderer); box && box->isFlexItem()) {
+        auto& flexBasis = style.flexBasis();
+        auto flexBasisIsMainSize = flexBasis.isAuto() && !flexBasis.isCalcSize();
+        return !flexBasisIsMainSize && !flexBasis.tryFixed();
+    }
+    return false;
 }
 
 static inline bool isLayoutBoundary(const RenderElement& renderer)
