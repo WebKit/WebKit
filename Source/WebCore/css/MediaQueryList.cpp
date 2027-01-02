@@ -106,7 +106,7 @@ void MediaQueryList::evaluate(MQ::MediaQueryEvaluator& evaluator, MediaQueryMatc
     if (document && document->quirks().shouldSilenceMediaQueryListChangeEvents())
         return;
 
-    dispatchEvent(MediaQueryListEvent::create(eventNames().changeEvent, media(), matches()));
+    dispatchEvent(MediaQueryListEvent::create(eventNames().changeEvent, media(), m_matches));
     m_needsNotification = false;
 }
 
