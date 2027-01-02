@@ -40,8 +40,6 @@ using DoubleToStringConverter = WTF::double_conversion::DoubleToStringConverter;
 // To avoid conflict with WTF::StringBuilder.
 typedef WTF::double_conversion::StringBuilder DoubleConversionStringBuilder;
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC {
 
 static JSC_DECLARE_HOST_FUNCTION(numberProtoFuncToLocaleString);
@@ -116,6 +114,13 @@ static ALWAYS_INLINE EncodedJSValue throwVMToThisNumberError(JSGlobalObject* glo
     return throwVMTypeError(globalObject, scope, makeStringImpl("thisNumberValue called on incompatible "_s, typeString->get()));
 }
 
+// The character for a digit from 0 to 35. There is no table, so there is no index to check.
+static constexpr char radixDigit(unsigned digit)
+{
+    ASSERT_UNDER_CONSTEXPR_CONTEXT(digit < 36);
+    return digit + (digit < 10 ? '0' : 'a' - 10);
+}
+
 // The largest finite floating point number is 1.mantissa * 2^(0x7fe-0x3ff).
 // Since 2^N in binary is a one bit followed by N zero bits. 1 * 2^3ff requires
 // at most 1024 characters to the left of a decimal point, in base 2 (1025 if
@@ -123,13 +128,33 @@ static ALWAYS_INLINE EncodedJSValue throwVMToThisNumberError(JSGlobalObject* glo
 // has up to 52 bits to the right of the decimal point. Each decrement of the
 // exponent down to a minimum of -0x3fe adds an additional digit to the length
 // of the fraction. As such the maximum fraction size is 1075 (1076 including
-// a point). We pick a buffer size such that can simply place the point in the
-// center of the buffer, and are guaranteed to have enough space in each direction
-// fo any number of digits an IEEE number may require to represent.
-typedef char RadixBuffer[2180];
+// a point). A number with a fraction has at most 53 digits to the left of the
+// point, so 2048 characters are enough for every number.
+//
+// The size is a power of two, so the modulo is a bitwise and with a constant. The
+// index is always valid after it, and the compiler removes the bounds check.
+template<size_t size> requires (hasOneBitSet(size))
+class RadixBuffer {
+public:
+    char& operator[](size_t index) LIFETIME_BOUND { return at(index); }
 
-NODELETE static inline char* int52ToStringWithRadix(char* startOfResultString, int64_t int52Value, unsigned radix)
+    ALWAYS_INLINE char& at(size_t index) LIFETIME_BOUND
+    {
+        ASSERT(index < size);
+        return m_characters[index % size];
+    }
+
+    std::span<const char> span(size_t start, size_t end) const LIFETIME_BOUND { return std::span { m_characters }.subspan(start, end - start); }
+
+private:
+    std::array<char, size> m_characters;
+};
+
+// Writes the result at the end of the buffer.
+template<size_t size>
+NODELETE static inline std::span<const char> int52ToStringWithRadix(RadixBuffer<size>& buffer LIFETIME_BOUND, int64_t int52Value, unsigned radix)
 {
+    size_t startOfResultString = size;
     bool negative = false;
     uint64_t positiveNumber = int52Value;
     if (int52Value < 0) {
@@ -138,26 +163,19 @@ NODELETE static inline char* int52ToStringWithRadix(char* startOfResultString, i
     }
 
     do {
-        uint64_t index = positiveNumber % radix;
-        ASSERT(index < sizeof(radixDigits));
-        *--startOfResultString = radixDigits[index];
+        buffer[--startOfResultString] = radixDigit(static_cast<unsigned>(positiveNumber % radix));
         positiveNumber /= radix;
     } while (positiveNumber);
     if (negative)
-        *--startOfResultString = '-';
+        buffer[--startOfResultString] = '-';
 
-    return startOfResultString;
+    return buffer.span(startOfResultString, size);
 }
 
-static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumber, unsigned radix)
+static std::span<const char> toStringWithRadixInternal(RadixBuffer<2048>& buffer LIFETIME_BOUND, double originalNumber, unsigned radix)
 {
     ASSERT(std::isfinite(originalNumber));
     ASSERT(radix >= 2 && radix <= 36);
-
-    // Position the decimal point at the center of the string, set
-    // the startOfResultString pointer to point at the decimal point.
-    char* decimalPoint = buffer + sizeof(buffer) / 2;
-    char* startOfResultString = decimalPoint;
 
     // Extract the sign.
     bool isNegative = originalNumber < 0;
@@ -169,11 +187,18 @@ static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumbe
     // Check if the value has a fractional part to convert.
     double fractionPart = number - integerPart;
     if (!fractionPart) {
-        *decimalPoint = '\0';
         // We do not need to care the negative zero (-0) since it is also converted to "0" in all the radix.
         if (integerPart < (static_cast<int64_t>(1) << (JSValue::numberOfInt52Bits - 1)))
-            return int52ToStringWithRadix(startOfResultString, static_cast<int64_t>(originalNumber), radix);
-    } else {
+            return int52ToStringWithRadix(buffer, static_cast<int64_t>(originalNumber), radix);
+    }
+
+    // The integer part is written in front of the decimal point, the fraction after it. There are
+    // at most 53 digits and a sign in front of a fraction.
+    size_t decimalPoint = fractionPart ? 64 : 2048;
+    size_t startOfResultString = decimalPoint;
+    size_t endOfResultString = decimalPoint;
+
+    if (fractionPart) {
         // We use this to test for odd values in odd radix bases.
         // Where the base is even, (e.g. 10), to determine whether a value is even we need only
         // consider the least significant digit. For example, 124 in base 10 is even, because '4'
@@ -193,13 +218,12 @@ static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumbe
         uint32_t digit = integerPartIsOdd;
 
         // Write the decimal point now.
-        *decimalPoint = '.';
+        buffer[endOfResultString++] = '.';
 
         // Higher precision representation of the fractional part.
         Uint16WithFraction fraction(fractionPart);
 
         bool needsRoundingUp = false;
-        char* endOfResultString = decimalPoint + 1;
 
         // Calculate the delta from the current number to the next & previous possible IEEE numbers.
         double nextNumber = nextafter(number, std::numeric_limits<double>::infinity());
@@ -247,11 +271,10 @@ static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumbe
                         break;
                 }
 
-                ASSERT(endOfResultString < (buffer + sizeof(buffer) - 1));
                 // Write a digit to the string.
                 fraction *= radix;
                 digit = fraction.floorAndSubtract();
-                *endOfResultString++ = radixDigits[digit];
+                buffer[endOfResultString++] = radixDigit(digit);
                 // Keep track whether the portion written is currently even, if the radix is odd.
                 if (digit & 1)
                     isOddInOddRadix = !isOddInOddRadix;
@@ -275,12 +298,11 @@ static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumbe
                 } else if (fraction < halfDelta)
                     break;
 
-                ASSERT(endOfResultString < (buffer + sizeof(buffer) - 1));
                 fraction *= radix;
                 digit = fraction.floorAndSubtract();
                 if (digit & 1)
                     isOddInOddRadix = !isOddInOddRadix;
-                *endOfResultString++ = radixDigits[digit];
+                buffer[endOfResultString++] = radixDigit(digit);
 
                 halfDelta *= radix;
             }
@@ -291,16 +313,16 @@ static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumbe
             // Whilst the last digit is the maximum in the current radix, remove it.
             // e.g. rounding up the last digit in "12.3999" is the same as rounding up the
             // last digit in "12.3" - both round up to "12.4".
-            while (endOfResultString[-1] == radixDigits[radix - 1])
+            while (buffer[endOfResultString - 1] == radixDigit(radix - 1))
                 --endOfResultString;
 
             // Radix digits are sequential in ascii/unicode, except for '9' and 'a'.
             // E.g. the first 'if' case handles rounding 67.89 to 67.8a in base 16.
             // The 'else if' case handles rounding of all other digits.
-            if (endOfResultString[-1] == '9')
-                endOfResultString[-1] = 'a';
-            else if (endOfResultString[-1] != '.')
-                ++endOfResultString[-1];
+            if (buffer[endOfResultString - 1] == '9')
+                buffer[endOfResultString - 1] = 'a';
+            else if (buffer[endOfResultString - 1] != '.')
+                ++buffer[endOfResultString - 1];
             else {
                 // One other possibility - there may be no digits to round up in the fraction
                 // (or all may be been rounded off already), in which case we may need to
@@ -315,39 +337,32 @@ static char* toStringWithRadixInternal(RadixBuffer& buffer, double originalNumbe
             }
         } else {
             // We only need to check for trailing zeros if the value does not get rounded up.
-            while (endOfResultString[-1] == '0')
+            while (buffer[endOfResultString - 1] == '0')
                 --endOfResultString;
         }
-
-        *endOfResultString = '\0';
-        ASSERT(endOfResultString < buffer + sizeof(buffer));
     }
 
     BigInteger units(integerPart);
 
     // Always loop at least once, to emit at least '0'.
     do {
-        ASSERT(buffer < startOfResultString);
-
         // Read a single digit and write it to the front of the string.
         // Divide by radix to remove one digit from the value.
         uint32_t digit = units.divide(radix);
-        *--startOfResultString = radixDigits[digit];
+        buffer[--startOfResultString] = radixDigit(digit);
     } while (!!units);
 
     // If the number is negative, prepend '-'.
     if (isNegative)
-        *--startOfResultString = '-';
-    ASSERT(buffer <= startOfResultString);
+        buffer[--startOfResultString] = '-';
 
-    return startOfResultString;
+    return buffer.span(startOfResultString, endOfResultString);
 }
 
 static RefPtr<StringImpl> toStringWithRadixInternal(int32_t number, unsigned radix)
 {
-    Latin1Character buf[1 + 32]; // Worst case is radix == 2, which gives us 32 digits + sign.
-    Latin1Character* end = std::end(buf);
-    Latin1Character* p = end;
+    RadixBuffer<64> buffer; // Worst case is radix == 2, which gives us 32 digits + sign.
+    size_t startOfResultString = 64;
 
     bool negative = false;
     uint32_t positiveNumber = number;
@@ -358,16 +373,14 @@ static RefPtr<StringImpl> toStringWithRadixInternal(int32_t number, unsigned rad
 
     // Always loop at least once, to emit at least '0'.
     do {
-        uint32_t index = positiveNumber % radix;
-        ASSERT(index < sizeof(radixDigits));
-        *--p = radixDigits[index];
+        buffer[--startOfResultString] = radixDigit(static_cast<unsigned>(positiveNumber % radix));
         positiveNumber /= radix;
     } while (positiveNumber);
 
     if (negative)
-        *--p = '-';
+        buffer[--startOfResultString] = '-';
 
-    return StringImpl::create(std::span<const Latin1Character> { p, end });
+    return StringImpl::create(buffer.span(startOfResultString, 64));
 }
 
 RefPtr<StringImpl> toStringWithRadix(double doubleValue, int32_t radix)
@@ -381,8 +394,8 @@ RefPtr<StringImpl> toStringWithRadix(double doubleValue, int32_t radix)
     if (radix == 10 || !std::isfinite(doubleValue))
         return StringImpl::fromNumber(doubleValue);
 
-    RadixBuffer buffer;
-    return StringImpl::fromLatin1(toStringWithRadixInternal(buffer, doubleValue, radix));
+    RadixBuffer<2048> buffer;
+    return StringImpl::create(toStringWithRadixInternal(buffer, doubleValue, radix));
 }
 
 // toExponential converts a number to a string, always formatting as an exponential.
@@ -550,7 +563,7 @@ static ALWAYS_INLINE JSString* int32ToStringInternal(VM& vm, int32_t value, int3
     if (static_cast<unsigned>(value) < static_cast<unsigned>(radix)) {
         ASSERT(value <= 36);
         ASSERT(value >= 0);
-        return vm.smallStrings.singleCharacterString(radixDigits[value]);
+        return vm.smallStrings.singleCharacterString(radixDigit(value));
     }
 
     return jsNontrivialString(vm, toStringWithRadixInternal(value, radix));
@@ -571,8 +584,8 @@ static ALWAYS_INLINE JSString* numberToStringInternal(VM& vm, double doubleValue
     if (!std::isfinite(doubleValue))
         return jsNontrivialString(vm, StringImpl::fromNumber(doubleValue));
 
-    RadixBuffer buffer;
-    return jsString(vm, StringImpl::fromLatin1(toStringWithRadixInternal(buffer, doubleValue, radix)));
+    RadixBuffer<2048> buffer;
+    return jsString(vm, StringImpl::create(toStringWithRadixInternal(buffer, doubleValue, radix)));
 }
 
 JSString* int32ToString(VM& vm, int32_t value, int32_t radix)
@@ -587,7 +600,7 @@ JSString* int52ToString(VM& vm, int64_t value, int32_t radix)
     if (static_cast<uint64_t>(value) < static_cast<uint64_t>(radix)) {
         ASSERT(value <= 36);
         ASSERT(value >= 0);
-        return vm.smallStrings.singleCharacterString(radixDigits[value]);
+        return vm.smallStrings.singleCharacterString(radixDigit(static_cast<unsigned>(value)));
     }
 
     if (isInRange<int64_t>(value, INT32_MIN, INT32_MAX))
@@ -596,14 +609,8 @@ JSString* int52ToString(VM& vm, int64_t value, int32_t radix)
     if (radix == 10)
         return jsNontrivialString(vm, protect(vm.numericStrings.add(static_cast<double>(value))));
 
-    // Position the decimal point at the center of the string, set
-    // the startOfResultString pointer to point at the decimal point.
-    RadixBuffer buffer;
-    char* decimalPoint = buffer + sizeof(buffer) / 2;
-    char* startOfResultString = decimalPoint;
-    *decimalPoint = '\0';
-
-    return jsNontrivialString(vm, StringImpl::fromLatin1(int52ToStringWithRadix(startOfResultString, value, radix)));
+    RadixBuffer<64> buffer; // Worst case is radix == 2, which gives us 52 digits + sign.
+    return jsNontrivialString(vm, StringImpl::create(int52ToStringWithRadix(buffer, value, radix)));
 }
 
 JSString* numberToString(VM& vm, double doubleValue, int32_t radix)
@@ -690,5 +697,3 @@ void NumericStrings::initializeDoubleCache()
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
