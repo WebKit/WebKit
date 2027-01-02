@@ -1,0 +1,57 @@
+Save Edit Help End
+Save Edit  Help End
+Save Edit  Help End
+Save
+Edit Help
+End
+Save Before Edit After End
+Save
+Inner Edit Help
+End
+Save Edit End
+Save Edit Help End Save Edit Help End   Save  Edit Help End      Run
+
+FAIL aria-actions: exclude an action behind one wrapper assert_equals: <div role="menuitem" tabindex="0" aria-actions="wrapped-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude an action behind one wrapper">
+    Save <span><button id="wrapped-edit">Edit</button> <button>Help</button></span> End
+  </div> expected "Save Help End" but got "Save End"
+FAIL aria-actions: exclude an action behind several wrappers assert_equals: <div role="menuitem" tabindex="0" aria-actions="deep-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude an action behind several wrappers">
+    Save <span><span><span><button id="deep-edit">Edit</button>
+    <button>Help</button></span></span></span> End
+  </div> expected "Save Help End" but got "Save End"
+FAIL aria-actions: exclude an action behind a presentational wrapper assert_equals: <div role="menuitem" tabindex="0" aria-actions="presentational-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude an action behind a presentational wrapper">
+    Save <span role="none"><button id="presentational-edit">Edit</button>
+    <button>Help</button></span> End
+  </div> expected "Save Help End" but got "Save End"
+FAIL aria-actions: exclude an action behind an independently nameable wrapper assert_equals: <div role="menuitem" tabindex="0" aria-actions="nameable-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude an action behind an independently nameable wrapper">
+    Save
+    <div role="button" tabindex="0">
+      <button id="nameable-edit">Edit</button> <button>Help</button>
+    </div>
+    End
+  </div> expected "Save Help End" but got "Save End"
+PASS aria-actions: preserve wrapper text surrounding an excluded action
+FAIL aria-actions: exclude an action inside an aria-labelledby target assert_equals: <div role="menuitem" tabindex="0" aria-actions="caption-edit" aria-labelledby="caption" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude an action inside an aria-labelledby target">
+  </div> expected "Save Help End" but got "Save Edit Help End"
+FAIL aria-actions: the current node's aria-actions do not replace the root node's IDREFs assert_equals: <div role="menuitem" tabindex="0" aria-actions="outer-edit" class="ex" data-expectedlabel="Save Inner Help End" data-testname="aria-actions: the current node's aria-actions do not replace the root node's IDREFs">
+    Save
+    <div role="button" tabindex="0" aria-actions="inner-help" class="ex" data-expectedlabel="Inner Edit" data-testname="aria-actions: a node uses its own aria-actions when it is the root node">
+      Inner <button id="outer-edit">Edit</button> <button id="inner-help">Help</button>
+    </div>
+    End
+  </div> expected "Save Inner Help End" but got "Save End"
+FAIL aria-actions: a node uses its own aria-actions when it is the root node assert_equals: <div role="button" tabindex="0" aria-actions="inner-help" class="ex" data-expectedlabel="Inner Edit" data-testname="aria-actions: a node uses its own aria-actions when it is the root node">
+      Inner <button id="outer-edit">Edit</button> <button id="inner-help">Help</button>
+    </div> expected "Inner Edit" but got "Inner Edit Help"
+PASS aria-actions: a native label's action retains its own name
+FAIL aria-actions: exclude an action inside an explicit native label assert_equals: <input id="native-label-control" aria-actions="native-label-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude an action inside an explicit native label"> expected "Save Help End" but got "Save Edit Help End"
+FAIL aria-actions: exclude an action inside a wrapping native label assert_equals: <input aria-actions="wrapped-label-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude an action inside a wrapping native label"> expected "Save Help End" but got "Save Edit Help End"
+PASS aria-actions: a wrapping label's action retains its own name
+FAIL aria-actions: exclude an action inside an interestfor naming target assert_equals: <button interestfor="hint" aria-actions="hint-edit" class="ex" data-expectedlabel="Run" data-testname="aria-actions: exclude an action inside an interestfor naming target"></button> expected "Run" but got ""
+FAIL aria-actions: exclude an action inside an image input's hint naming target assert_equals: <input type="image" popovertarget="hint" aria-actions="hint-edit" class="ex" data-expectedlabel="Run" data-testname="aria-actions: exclude an action inside an image input's hint naming target"> expected "Run" but got "Submit"
+PASS aria-actions: an action inside a naming hint retains its own name
+FAIL aria-actions: an interestfor description includes the action promise_test: Unhandled rejection with value: object "Error: get_accessibility_properties_for_element is a testdriver.js function which cannot be run in this context."
+FAIL aria-actions: a hint popover description includes the action promise_test: Unhandled rejection with value: object "Error: get_accessibility_properties_for_element is a testdriver.js function which cannot be run in this context."
+FAIL aria-actions: an aria-describedby description includes the action promise_test: Unhandled rejection with value: object "Error: get_accessibility_properties_for_element is a testdriver.js function which cannot be run in this context."
+PASS aria-actions: querying the host does not change the action's own name
+PASS aria-actions: exclude many referenced descendants without changing independent target names
+

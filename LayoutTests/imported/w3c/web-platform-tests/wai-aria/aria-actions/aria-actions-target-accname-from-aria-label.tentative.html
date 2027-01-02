@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+  <title>aria-actions: referenced nodes retain their own accessible names (tentative)</title>
+  <link rel="help" href="https://github.com/w3c/aria/pull/2208">
+  <link rel="help" href="https://github.com/w3c/aria/pull/1805">
+  <script src="/resources/testharness.js"></script>
+  <script src="/resources/testharnessreport.js"></script>
+  <script src="/resources/testdriver.js"></script>
+  <script src="/resources/testdriver-vendor.js"></script>
+  <script src="/resources/testdriver-actions.js"></script>
+  <script src="/wai-aria/scripts/aria-utils.js"></script>
+  <style>
+    #subtree-edit::before, #generated-host::before {
+      content: "Before ";
+    }
+    #subtree-edit::after, #generated-host::after {
+      content: " After";
+    }
+  </style>
+</head>
+<body>
+
+<!--
+  When a referenced node's own accessible name is computed, it is the root node.
+  Excluding it from another node's name from content does not change its own
+  name, including text from labels, descendants, and generated content.
+-->
+
+<div role="menu">
+  <div role="menuitem" tabindex="0" aria-actions="native-labelled-edit"
+       class="ex" data-expectedlabel="Save"
+       data-testname="aria-actions: exclude an action's aria-label from the host name">
+    Save
+    <button id="native-labelled-edit" aria-label="Edit document"
+            class="ex" data-expectedlabel="Edit document"
+            data-testname="aria-actions: a native action retains its own aria-label">Edit</button>
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="referenced-edit"
+       class="ex" data-expectedlabel="Save"
+       data-testname="aria-actions: exclude an action's referenced label from the host name">
+    Save
+    <button id="referenced-edit" aria-labelledby="edit-label"
+            class="ex" data-expectedlabel="Edit document"
+            data-testname="aria-actions: an action retains its own aria-labelledby name">Edit</button>
+  </div>
+
+  <div role="menuitem" tabindex="0" aria-actions="subtree-edit"
+       class="ex" data-expectedlabel="Save"
+       data-testname="aria-actions: exclude an action's descendants and generated content">
+    Save
+    <button id="subtree-edit" class="ex" data-expectedlabel="Before Edit details After"
+            data-testname="aria-actions: an action's own name includes descendants and generated content">
+      Edit <span>details</span>
+    </button>
+  </div>
+
+  <div id="generated-host" role="menuitem" tabindex="0" aria-actions="generated-edit"
+       class="ex" data-expectedlabel="Before Save After"
+       data-testname="aria-actions: preserve generated content on the root node">
+    Save <button id="generated-edit">Edit</button>
+  </div>
+</div>
+<span id="edit-label">Edit document</span>
+
+<script>
+  AriaUtils.verifyLabelsBySelector(".ex");
+</script>
+
+</body>
+</html>

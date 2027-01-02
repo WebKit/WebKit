@@ -101,7 +101,7 @@
 
 ARIAActionsSupportEnabled:
   type: bool
-  status: testable
+  status: preview
   category: dom
   humanReadableName: "aria-actions"
   humanReadableDescription: "Enable support for aria-actions"

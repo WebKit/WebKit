@@ -1,0 +1,34 @@
+File menu Open Close
+Save Edit  Delete Help End
+Save Edit Help End
+Save Edit Help End
+Save Edit Help End
+Save Edit Help End
+Save Edit Help End
+
+FAIL aria-actions: exclude every rendered child node matching an IDREF assert_equals: <button class="ex" aria-actions="open-doc close-doc" data-testname="aria-actions: exclude every rendered child node matching an IDREF" data-expectedlabel="File menu">
+  File menu
+  <span id="open-doc">Open</span>
+  <span id="close-doc">Close</span>
+</button> expected "File menu" but got "File menu Open Close"
+FAIL aria-actions: exclude referenced child nodes and referenced descendants in one list assert_equals: <div role="menuitem" tabindex="0" aria-actions="first-edit second-delete" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: exclude referenced child nodes and referenced descendants in one list">
+    Save <button id="first-edit">Edit</button>
+    <span><button id="second-delete">Delete</button> <button>Help</button></span>
+    End
+  </div> expected "Save Help End" but got "Save End"
+FAIL aria-actions: duplicate and unresolved IDREFs do not affect unreferenced content assert_equals: <div role="menuitem" tabindex="0" aria-actions="duplicate-edit missing duplicate-edit" class="ex" data-expectedlabel="Save Help End" data-testname="aria-actions: duplicate and unresolved IDREFs do not affect unreferenced content">
+    Save <button id="duplicate-edit">Edit</button> <button>Help</button> End
+  </div> expected "Save Help End" but got "Save End"
+FAIL aria-actions: no attribute leaves name from content unchanged assert_equals: <div role="menuitem" tabindex="0" class="ex" data-expectedlabel="Save Edit Help End" data-testname="aria-actions: no attribute leaves name from content unchanged">
+    Save <button>Edit</button> <button>Help</button> End
+  </div> expected "Save Edit Help End" but got "Save End"
+FAIL aria-actions: an empty list leaves name from content unchanged assert_equals: <div role="menuitem" tabindex="0" aria-actions="" class="ex" data-expectedlabel="Save Edit Help End" data-testname="aria-actions: an empty list leaves name from content unchanged">
+    Save <button>Edit</button> <button>Help</button> End
+  </div> expected "Save Edit Help End" but got "Save End"
+FAIL aria-actions: unresolved IDREFs leave name from content unchanged assert_equals: <div role="menuitem" tabindex="0" aria-actions="missing" class="ex" data-expectedlabel="Save Edit Help End" data-testname="aria-actions: unresolved IDREFs leave name from content unchanged">
+    Save <button>Edit</button> <button>Help</button> End
+  </div> expected "Save Edit Help End" but got "Save End"
+FAIL aria-actions: IDREF matching uses the complete ID assert_equals: <div role="menuitem" tabindex="0" aria-actions="exact-edit" class="ex" data-expectedlabel="Save Edit Help End" data-testname="aria-actions: IDREF matching uses the complete ID">
+    Save <button id="exact-edit-other">Edit</button> <button>Help</button> End
+  </div> expected "Save Edit Help End" but got "Save End"
+

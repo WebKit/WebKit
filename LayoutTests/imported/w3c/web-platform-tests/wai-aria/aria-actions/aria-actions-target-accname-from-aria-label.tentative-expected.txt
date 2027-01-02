@@ -1,0 +1,14 @@
+Save  Edit
+Save  Edit
+Save  Edit details
+Save Edit
+Edit document
+
+PASS aria-actions: exclude an action's aria-label from the host name
+PASS aria-actions: a native action retains its own aria-label
+PASS aria-actions: exclude an action's referenced label from the host name
+PASS aria-actions: an action retains its own aria-labelledby name
+PASS aria-actions: exclude an action's descendants and generated content
+PASS aria-actions: an action's own name includes descendants and generated content
+PASS aria-actions: preserve generated content on the root node
+
