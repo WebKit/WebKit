@@ -1501,6 +1501,10 @@ void TestController::ensureViewSupportsOptionsForTest(const TestInvocation& test
         m_targetView = nullptr;
         m_mainWebView = nullptr;
         m_createdOtherPage = false;
+
+        // A service worker can outlive the view, and its process keeps the preferences that the old view enabled.
+        // Don't let the next test run its service workers there.
+        terminateServiceWorkers();
     }
 
     platformEnsureGPUProcessConfiguredForOptions(options);
