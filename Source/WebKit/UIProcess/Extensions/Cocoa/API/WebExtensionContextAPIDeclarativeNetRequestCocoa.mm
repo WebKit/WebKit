@@ -128,11 +128,22 @@ void WebExtensionContext::declarativeNetRequestUpdateEnabledRulesets(const Vecto
         return;
     }
 
+    // A failed load only undoes what this call changes, so leave out rulesets already in the requested state.
+    auto rulesetIdentifiersToReenable = rulesetIdentifiersToDisable;
+    rulesetIdentifiersToReenable.removeAllMatching([&](auto& identifier) {
+        return !m_enabledStaticRulesetIDs.contains(identifier);
+    });
+
+    auto rulesetIdentifiersToRedisable = rulesetIdentifiersToEnable;
+    rulesetIdentifiersToRedisable.removeAllMatching([&](auto& identifier) {
+        return m_enabledStaticRulesetIDs.contains(identifier);
+    });
+
     NSMutableDictionary *rulesetIdentifiersToEnabledState = [NSMutableDictionary dictionary];
     declarativeNetRequestToggleRulesets(rulesetIdentifiersToDisable, false, rulesetIdentifiersToEnabledState);
     declarativeNetRequestToggleRulesets(rulesetIdentifiersToEnable, true, rulesetIdentifiersToEnabledState);
 
-    loadDeclarativeNetRequestRules([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler), rulesetIdentifiersToEnable, rulesetIdentifiersToDisable, rulesetIdentifiersToEnabledState = RetainPtr { rulesetIdentifiersToEnabledState }](bool success) mutable {
+    loadDeclarativeNetRequestRules([this, protectedThis = Ref { *this }, completionHandler = WTF::move(completionHandler), rulesetIdentifiersToReenable = WTF::move(rulesetIdentifiersToReenable), rulesetIdentifiersToRedisable = WTF::move(rulesetIdentifiersToRedisable), rulesetIdentifiersToEnabledState =RetainPtr { rulesetIdentifiersToEnabledState }](bool success) mutable {
         if (success) {
             saveDeclarativeNetRequestRulesetStateToStorage(rulesetIdentifiersToEnabledState.get());
             completionHandler({ });
@@ -141,8 +152,8 @@ void WebExtensionContext::declarativeNetRequestUpdateEnabledRulesets(const Vecto
 
         // If loading the rules failed, undo the changed rulesets to get us back to a working state. We don't need to save anything to disk since
         // we only do that in the success case.
-        declarativeNetRequestToggleRulesets(rulesetIdentifiersToDisable, true, rulesetIdentifiersToEnabledState.get());
-        declarativeNetRequestToggleRulesets(rulesetIdentifiersToEnable, false, rulesetIdentifiersToEnabledState.get());
+        declarativeNetRequestToggleRulesets(rulesetIdentifiersToReenable, true, rulesetIdentifiersToEnabledState.get());
+        declarativeNetRequestToggleRulesets(rulesetIdentifiersToRedisable, false, rulesetIdentifiersToEnabledState.get());
 
         completionHandler(toWebExtensionError(@"declarativeNetRequest.updateEnabledRulesets()", nullString(), @"Failed to apply rules."));
     });
