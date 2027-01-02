@@ -1,0 +1,24 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="draggable" draggable="true"><button>Draggable</button></div>
+<div id="autofocus" autofocus><button>Autofocus</button></div>
+<div id="plain"><button>Plain</button></div>
+
+<script>
+var output = "This test ensures the autofocus and draggable attributes give an element that would otherwise be generic a minimum role of group.\n\n";
+
+if (window.accessibilityController) {
+    output += expect("accessibilityController.accessibleElementById('draggable').role", "'Group'");
+    output += expect("accessibilityController.accessibleElementById('autofocus').role", "'Group'");
+    output += expect("accessibilityController.accessibleElementById('plain').role !== 'Group'", "true");
+    debug(output);
+}
+</script>
+</body>
+</html>

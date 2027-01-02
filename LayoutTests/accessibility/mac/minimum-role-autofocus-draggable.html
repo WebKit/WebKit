@@ -1,0 +1,55 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="draggable" draggable="true">Draggable div</div>
+<div id="draggable-empty" draggable="">Draggable div with empty value</div>
+<div id="not-draggable" draggable="false">Non-draggable div</div>
+<div id="autofocus" autofocus>Autofocus div</div>
+<div id="none-draggable" role="none" draggable="true">Draggable div with role none</div>
+<div id="generic-draggable" role="generic" draggable="true">Draggable div with role generic</div>
+<section id="section-draggable" draggable="true">Draggable section</section>
+<span id="span-draggable" draggable="true">Draggable span</span>
+<h2 id="heading-draggable" draggable="true">Draggable heading</h2>
+<div id="dynamic">Dynamic div</div>
+
+<script>
+var output = "This test ensures the autofocus and draggable attributes give an element that would otherwise be generic a minimum role of group.\n\n";
+
+function roleAndSubrole(id) {
+    var element = accessibilityController.accessibleElementById(id);
+    return element ? `${element.role} ${element.subrole}` : "not exposed";
+}
+
+function computedRole(id) {
+    return internals.getComputedRole(document.getElementById(id));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    setTimeout(async function() {
+        for (const id of ["draggable", "draggable-empty", "autofocus", "none-draggable", "generic-draggable", "section-draggable", "span-draggable"]) {
+            output += expect(`computedRole('${id}')`, "'group'");
+            output += expect(`roleAndSubrole('${id}')`, "'AXRole: AXGroup AXSubrole: AXApplicationGroup'");
+        }
+        output += expect("computedRole('not-draggable')", "'generic'");
+        output += expect("computedRole('heading-draggable')", "'heading'");
+
+        output += expect("computedRole('dynamic')", "'generic'");
+        document.getElementById("dynamic").setAttribute("draggable", "true");
+        output += await expectAsync("computedRole('dynamic')", "'group'");
+        document.getElementById("dynamic").removeAttribute("draggable");
+        output += await expectAsync("computedRole('dynamic')", "'generic'");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
