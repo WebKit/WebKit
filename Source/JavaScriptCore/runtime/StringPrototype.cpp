@@ -816,7 +816,9 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncCodePointAt, (JSGlobalObject* globalObje
     if (!checkObjectCoercible(thisValue)) [[unlikely]]
         return throwVMTypeError(globalObject, scope);
 
-    RefPtr<StringImpl> string = thisValue.toWTFString(globalObject); // Intentionally resolving as codePointAt requires resolved strings in the higher tiers.
+    auto* thisString = thisValue.toString(globalObject);
+    RETURN_IF_EXCEPTION(scope, encodedJSValue());
+    auto string = thisString->value(globalObject); // Intentionally resolving as the codePointAt thunk requires resolved strings.
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
     unsigned length = WTF::length(string);
 
@@ -824,7 +826,7 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncCodePointAt, (JSGlobalObject* globalObje
     if (argument0.isUInt32()) {
         unsigned position = argument0.asUInt32();
         if (position < length)
-            return JSValue::encode(jsNumber(codePointAt(string, position, length)));
+            return JSValue::encode(jsNumber(codePointAt(string->get(), position, length)));
         return JSValue::encode(jsUndefined());
     }
 
@@ -833,7 +835,7 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncCodePointAt, (JSGlobalObject* globalObje
     double doublePosition = argument0.toIntegerOrInfinity(globalObject);
     RETURN_IF_EXCEPTION(scope, encodedJSValue());
     if (doublePosition >= 0 && doublePosition < length)
-        return JSValue::encode(jsNumber(codePointAt(string, static_cast<unsigned>(doublePosition), length)));
+        return JSValue::encode(jsNumber(codePointAt(string->get(), static_cast<unsigned>(doublePosition), length)));
     return JSValue::encode(jsUndefined());
 }
 
