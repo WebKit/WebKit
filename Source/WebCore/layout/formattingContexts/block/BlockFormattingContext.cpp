@@ -134,8 +134,9 @@ ConstraintsForBlockContent BlockFormattingContext::computeConstraintsForContent(
     // The body that fills the root element has a definite block size, the one its children's percentages resolve against.
     if (box->stretchesToViewport())
         contentBoxBlockSize = contentBoxBlockSizeForPercentages;
+    auto fillAvailableBlockSize = BlockFormattingUtils::fillAvailableBlockSizeForContent(box, geometry, contentBoxBlockSize, constraints, writingMode);
     auto stretchFitZeroMargins = ConstraintsForBlockContent::StretchFitZeroMargins { .blockStart = !geometry.borderAndPaddingBefore(), .blockEnd = !geometry.borderAndPaddingAfter() };
-    return { { { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() }, geometry.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages, stretchFitZeroMargins };
+    return { { { geometry.borderAndPaddingStart(), geometry.contentBoxWidth() }, geometry.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages, fillAvailableBlockSize, stretchFitZeroMargins };
 }
 
 void BlockFormattingContext::handleBlockContainerEnd(const RenderBlockFlow& box, BlockLayoutResult& result)

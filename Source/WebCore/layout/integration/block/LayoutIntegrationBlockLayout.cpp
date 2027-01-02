@@ -115,8 +115,10 @@ static Layout::ConstraintsForBlockContent constraintsForContent(const RenderBloc
     auto spaceOnLeft = root.shouldPlaceVerticalScrollbarOnLeft() || root.style().scrollbarGutter().isStableBothEdges() ? std::min<LayoutUnit>(root.verticalScrollbarWidth(), std::max(0_lu, root.logicalWidth() - root.borderAndPaddingLogicalWidth())) : 0_lu;
     auto contentBoxLogicalLeft = root.borderAndPaddingLogicalLeft() + spaceOnLeft;
     auto contentBoxInlineStart = root.writingMode().isLogicalLeftInlineStart() ? contentBoxLogicalLeft : root.logicalWidth() - contentBoxLogicalLeft - root.contentBoxLogicalWidth();
+    // What RenderBox::computeSizingKeywordLogicalContentHeightUsingGeneric resolves the -webkit-fill-available block sizes of the root's children against, up to the viewport.
+    auto fillAvailableBlockSize = root.availableLogicalHeight(AvailableLogicalHeightType::ExcludeMarginBorderPadding);
     // The root is an independent formatting context, so a stretch block size in its content counts the margins.
-    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages, { .blockStart = false, .blockEnd = false } };
+    return { { { contentBoxInlineStart, root.contentBoxLogicalWidth() }, root.borderAndPaddingBefore() }, contentBoxBlockSize, contentBoxBlockSizeForPercentages, fillAvailableBlockSize, { .blockStart = false, .blockEnd = false } };
 }
 
 void BlockLayout::layout()

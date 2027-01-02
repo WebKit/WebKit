@@ -66,6 +66,7 @@ public:
     static bool isBlockAxisRatioDependent(const RenderBox&, const ConstraintsForBlockContent&, WritingMode);
     static bool isInlineAxisRatioDependent(const RenderBox&, const ConstraintsForBlockContent&, WritingMode);
     static std::optional<LayoutUnit> definiteContentBoxBlockSize(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, WritingMode);
+    static LayoutUnit fillAvailableBlockSizeForContent(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> contentBoxBlockSize, const ConstraintsForBlockContent&, WritingMode);
 
 private:
     static std::optional<LayoutUnit> stretchFitBorderBoxBlockSize(const BoxGeometry&, const ConstraintsForBlockContent&);

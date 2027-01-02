@@ -38,7 +38,7 @@ struct ConstraintsForBlockContent : public ConstraintsForInFlowContent {
         bool blockEnd { false };
     };
 
-    ConstraintsForBlockContent(const ConstraintsForInFlowContent&, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages, StretchFitZeroMargins);
+    ConstraintsForBlockContent(const ConstraintsForInFlowContent&, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages, LayoutUnit fillAvailableBlockSize, StretchFitZeroMargins);
 
 private:
     // Read only through BlockFormattingUtils and BlockQuirks, so that each computation gets the block size it needs.
@@ -49,17 +49,21 @@ private:
     std::optional<LayoutUnit> contentBoxBlockSize() const { return m_contentBoxBlockSize; }
     // What the percentage block sizes in the content resolve against. In quirks mode it can be known when contentBoxBlockSize() is not.
     std::optional<LayoutUnit> contentBoxBlockSizeForPercentages() const { return m_contentBoxBlockSizeForPercentages; }
+    // What the legacy -webkit-fill-available block sizes in the content resolve against, also where the content box block size is not definite.
+    LayoutUnit fillAvailableBlockSize() const { return m_fillAvailableBlockSize; }
     StretchFitZeroMargins stretchFitZeroMargins() const { return m_stretchFitZeroMargins; }
 
     std::optional<LayoutUnit> m_contentBoxBlockSize;
     std::optional<LayoutUnit> m_contentBoxBlockSizeForPercentages;
+    LayoutUnit m_fillAvailableBlockSize;
     StretchFitZeroMargins m_stretchFitZeroMargins;
 };
 
-inline ConstraintsForBlockContent::ConstraintsForBlockContent(const ConstraintsForInFlowContent& genericConstraints, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages, StretchFitZeroMargins stretchFitZeroMargins)
+inline ConstraintsForBlockContent::ConstraintsForBlockContent(const ConstraintsForInFlowContent& genericConstraints, std::optional<LayoutUnit> contentBoxBlockSize, std::optional<LayoutUnit> contentBoxBlockSizeForPercentages, LayoutUnit fillAvailableBlockSize, StretchFitZeroMargins stretchFitZeroMargins)
     : ConstraintsForInFlowContent(genericConstraints)
     , m_contentBoxBlockSize(contentBoxBlockSize)
     , m_contentBoxBlockSizeForPercentages(contentBoxBlockSizeForPercentages)
+    , m_fillAvailableBlockSize(fillAvailableBlockSize)
     , m_stretchFitZeroMargins(stretchFitZeroMargins)
 {
 }

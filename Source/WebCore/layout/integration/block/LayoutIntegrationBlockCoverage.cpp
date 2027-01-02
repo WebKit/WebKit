@@ -150,14 +150,17 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
     auto isLegacyIntrinsicKeyword = [](const auto& size) {
         return size.isIntrinsicKeyword() || size.isMinIntrinsic();
     };
-    // Lengths, percentages, calc(), min-content, max-content, fit-content, stretch, calc-size(), stretch(), fit-content() and the legacy intrinsic and min-intrinsic keywords, but not -webkit-fill-available, for which isStretch() is true too, and none of the legacy keywords as the basis of a calc-size().
+    auto isLegacySizingKeyword = [&](const auto& size) {
+        return size.isFillAvailable() || isLegacyIntrinsicKeyword(size);
+    };
+    // Lengths, percentages, calc(), min-content, max-content, fit-content, stretch, calc-size(), stretch(), fit-content() and the legacy -webkit-fill-available, intrinsic and min-intrinsic keywords, but none of the legacy keywords as the basis of a calc-size().
     auto isSupportedSize = [&](const auto& size) {
-        return (size.isSpecified() || size.isIntrinsic() || size.isStretch() || size.isCalcSize() || isLegacyIntrinsicKeyword(size)) && !size.isFillAvailable() && !(size.isCalcSize() && isLegacyIntrinsicKeyword(size));
+        return (size.isSpecified() || size.isIntrinsic() || size.isStretch() || size.isCalcSize() || isLegacyIntrinsicKeyword(size)) && !(size.isCalcSize() && isLegacySizingKeyword(size));
     };
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
     };
-    // With a preferred aspect ratio, calc-size(), stretch() and fit-content() min and max sizes, the legacy intrinsic and min-intrinsic keywords, and a calc-size() block size with a percentage basis, stay with render tree layout.
+    // With a preferred aspect ratio, calc-size(), stretch() and fit-content() min and max sizes, the legacy -webkit-fill-available, intrinsic and min-intrinsic keywords, and a calc-size() block size with a percentage basis, stay with render tree layout.
     auto hasSupportedAspectRatio = [&] {
         if (!style->aspectRatio().hasRatio())
             return true;
@@ -170,7 +173,7 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         };
         if (isDegenerateRatio(ratio) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(minimumBlockSize) || isFunctionalNotation(maximumBlockSize))
             return false;
-        if (isLegacyIntrinsicKeyword(style->logicalWidth()) || isLegacyIntrinsicKeyword(style->logicalMinWidth()) || isLegacyIntrinsicKeyword(style->logicalMaxWidth()) || isLegacyIntrinsicKeyword(blockSize) || isLegacyIntrinsicKeyword(minimumBlockSize) || isLegacyIntrinsicKeyword(maximumBlockSize))
+        if (isLegacySizingKeyword(style->logicalWidth()) || isLegacySizingKeyword(style->logicalMinWidth()) || isLegacySizingKeyword(style->logicalMaxWidth()) || isLegacySizingKeyword(blockSize) || isLegacySizingKeyword(minimumBlockSize) || isLegacySizingKeyword(maximumBlockSize))
             return false;
         if (blockSize.isCalcSize() && blockSize.calcSize().basisHasPercentage())
             return false;
@@ -199,13 +202,32 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         };
         return !style->logicalHeight().isStretch() || !(isSizingKeyword(style->logicalMinHeight()) || isSizingKeyword(style->logicalMaxHeight()));
     };
+    // A -webkit-fill-available block size resolves against the block sizes of the boxes around it, where an auto block size passes on the one available to it. Render tree layout takes it past a calc-size() without applying it, and clamps it by the percentage min and max block sizes of a percentage block size as if that resolved to it (RenderBox::constrainContentBoxLogicalHeightByMinMax).
+    auto hasSupportedFillAvailableBlockSize = [&] {
+        auto hasUnsupportedBlockSize = [](const Style::ComputedStyle& style) {
+            auto& blockSize = style.logicalHeight();
+            auto& minimumBlockSize = style.logicalMinHeight();
+            auto& maximumBlockSize = style.logicalMaxHeight();
+            if (blockSize.isCalcSize() || minimumBlockSize.isCalcSize() || maximumBlockSize.isCalcSize())
+                return true;
+            return blockSize.isPercentOrCalculated() && (minimumBlockSize.isPercentOrCalculated() || maximumBlockSize.isPercentOrCalculated());
+        };
+        if (!style->logicalHeight().isFillAvailable() && !style->logicalMinHeight().isFillAvailable() && !style->logicalMaxHeight().isFillAvailable())
+            return true;
+        for (CheckedPtr<const RenderElement> ancestor = blockContainer->parent(); ancestor && ancestor != &root; ancestor = ancestor->parent()) {
+            CheckedRef ancestorStyle = ancestor->style();
+            if (hasUnsupportedBlockSize(ancestorStyle.get()))
+                return false;
+        }
+        return true;
+    };
     if ((!isAuto(style->logicalWidth()) && !isSupportedSize(style->logicalWidth()))
         || (!isAuto(style->logicalMinWidth()) && !isSupportedSize(style->logicalMinWidth()))
         || (!style->logicalMaxWidth().isNone() && !isSupportedSize(style->logicalMaxWidth()))
         || (!isAuto(style->logicalHeight()) && !isSupportedSize(style->logicalHeight()))
         || (!isAuto(style->logicalMinHeight()) && !isSupportedSize(style->logicalMinHeight()))
         || (!style->logicalMaxHeight().isNone() && !isSupportedSize(style->logicalMaxHeight()))
-        || !hasSupportedAspectRatio() || !hasSupportedStretchBlockSize())
+        || !hasSupportedAspectRatio() || !hasSupportedStretchBlockSize() || !hasSupportedFillAvailableBlockSize())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
     if (style->clear() != Clear::None || !style->marginTrim().isNone())
         return BlockAvoidanceReason::ContentHasUnsupportedStyle;

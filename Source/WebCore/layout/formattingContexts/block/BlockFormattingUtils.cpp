@@ -518,6 +518,12 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const 
                 // Clamped between the min-content and max-content block sizes, the block size of the content.
                 return maxContentBorderBoxBlockSize;
             },
+            [&](const CSS::Keyword::WebkitFillAvailable&) -> std::optional<LayoutUnit> {
+                // The legacy -webkit-fill-available keyword makes the border box as large as the block size available to it, whatever the box-sizing and without taking off the margins, where a border-box box-sizing keeps the content box from going below zero.
+                if (style->boxSizing() == BoxSizing::BorderBox)
+                    return std::max(constraints.fillAvailableBlockSize(), borderAndPaddingBlockSize);
+                return constraints.fillAvailableBlockSize();
+            },
             [&](WTF::IsAnyOf<CSS::Keyword::Intrinsic, CSS::Keyword::MinIntrinsic> auto const&) -> std::optional<LayoutUnit> {
                 // The legacy intrinsic and min-intrinsic keywords are the fit-content and min-content block sizes, the block size of the content.
                 return maxContentBorderBoxBlockSize;
@@ -549,13 +555,16 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const 
         blockSize = std::min(blockSize, *maximumBlockSize);
     if (minimumBlockSize)
         blockSize = std::max(blockSize, *minimumBlockSize);
+    // An auto min block size "resolves to a used value of 0" (css-sizing-3 §3.2), which keeps a block size that the available block size gives from going below the border and padding.
+    if (auto& minimumSize = style->logicalMinHeight(writingMode); minimumSize.isAuto() && !minimumSize.isCalcSize())
+        blockSize = std::max(blockSize, borderAndPaddingBlockSize);
     return blockSize;
 }
 
 bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent& constraints)
 {
-    // min-content and max-content: "for a box's block size, unless otherwise specified, this is equivalent to its automatic size" (css-sizing-3 §3.2), and so are fit-content for a block container and the legacy intrinsic and min-intrinsic keywords, and stretch without a stretch-fit block size (§4.2).
-    return blockSize.isAuto() || blockSize.isIntrinsic() || blockSize.isIntrinsicKeyword() || blockSize.isMinIntrinsic() || (isPercentageOfContainingBlock(blockSize) && !constraints.contentBoxBlockSizeForPercentages()) || (blockSize.isStretch() && !constraints.contentBoxBlockSize());
+    // min-content and max-content: "for a box's block size, unless otherwise specified, this is equivalent to its automatic size" (css-sizing-3 §3.2), and so are fit-content for a block container and the legacy intrinsic and min-intrinsic keywords, and stretch without a stretch-fit block size (§4.2), unlike the legacy -webkit-fill-available keyword, which always resolves.
+    return blockSize.isAuto() || blockSize.isIntrinsic() || blockSize.isIntrinsicKeyword() || blockSize.isMinIntrinsic() || (isPercentageOfContainingBlock(blockSize) && !constraints.contentBoxBlockSizeForPercentages()) || (blockSize.isStretch() && !blockSize.isFillAvailable() && !constraints.contentBoxBlockSize());
 }
 
 // "Sizes the margin box to fill the containing block exactly", in "an axis where percentage sizes can resolve to a definite value" (css-sizing-3 §4.2), which a quirks mode percentage looking past an auto block size does not count as.
@@ -594,6 +603,17 @@ std::optional<LayoutUnit> BlockFormattingUtils::definiteContentBoxBlockSize(cons
     if (blockSizeBehavesAsAuto(box.style().logicalHeight(writingMode), constraints) && !isBlockAxisRatioDependent(box, constraints, writingMode))
         return { };
     return std::max(0_lu, borderBoxBlockSize(box, geometry, { }, constraints, writingMode) - geometry.verticalBorderAndPadding());
+}
+
+// A definite content box block size of its own, or else the block size available to the box, less its margins, border and padding, within its min and max block sizes, which goes up to the viewport where no box has a definite block size.
+LayoutUnit BlockFormattingUtils::fillAvailableBlockSizeForContent(const RenderBox& box, const BoxGeometry& geometry, std::optional<LayoutUnit> contentBoxBlockSize, const ConstraintsForBlockContent& constraints, WritingMode writingMode)
+{
+    // An anonymous block box, and one with an auto block size that does not come from a preferred aspect ratio, pass on the available block size.
+    if (contentBoxBlockSize && !box.isAnonymous() && (!box.style().logicalHeight(writingMode).isAuto() || isBlockAxisRatioDependent(box, constraints, writingMode)))
+        return *contentBoxBlockSize;
+    auto borderAndPaddingBlockSize = geometry.verticalBorderAndPadding();
+    auto availableContentBoxBlockSize = constraints.fillAvailableBlockSize() - geometry.marginBefore() - geometry.marginAfter() - borderAndPaddingBlockSize;
+    return borderBoxBlockSize(box, geometry, availableContentBoxBlockSize, constraints, writingMode) - borderAndPaddingBlockSize;
 }
 
 }

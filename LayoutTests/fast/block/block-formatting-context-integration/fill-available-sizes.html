@@ -1,0 +1,29 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<!-- The legacy -webkit-fill-available keyword: as the block size, the border box fills the block size available in the containing block, which an auto block size passes on less its margins, border and padding and within its min and max block sizes, whatever the box-sizing and without taking off the box's own margins. As the inline size, it is stretch. -->
+<style>
+.root { display: flow-root; width: 200px; margin-bottom: 4px; background: lightgray; }
+.v { background: blue; }
+.w { background: orange; }
+</style>
+<div class="root"><div style="height: 30px"><div class="v" style="height: -webkit-fill-available; padding: 5px 0"></div></div></div>
+<div class="root"><div style="height: 30px"><div class="v" style="height: -webkit-fill-available; padding: 5px 0; box-sizing: border-box"></div></div></div>
+<div class="root"><div style="height: 40px"><div style="margin-bottom: 6px; padding: 3px 0"><div class="v" style="height: -webkit-fill-available"></div></div></div></div>
+<div class="root"><div style="height: 30px"><div class="v" style="height: -webkit-fill-available; margin-top: 6px"></div></div></div>
+<div class="root"><div style="height: 30px"><div class="v" style="height: 10px; min-height: -webkit-fill-available"></div></div></div>
+<div class="root"><div style="height: 30px"><div class="v" style="height: 500px; max-height: -webkit-fill-available"></div></div></div>
+<div class="root"><div style="height: 30px"><div class="v" style="height: -webkit-fill-available"><div class="w" style="height: 50%"></div></div></div></div>
+<div class="root"><div style="height: 40px"><div style="max-height: 20px"><div class="v" style="height: -webkit-fill-available"></div></div></div></div>
+<div class="root" style="margin-bottom: 14px"><div style="height: 20px"><div style="min-height: 30px"><div class="v" style="height: -webkit-fill-available"></div></div></div></div>
+<div class="root" style="margin-bottom: 10px"><div style="height: 30px"><div class="v" style="height: -webkit-fill-available"><div style="height: 6px; margin-bottom: 20px"></div></div><div class="w" style="height: 5px"></div></div></div>
+<div class="root"><div style="height: 30px"><div style="height: 50%"><div class="v" style="height: -webkit-fill-available"></div></div></div></div>
+<div class="root"><div style="height: 30px"><div style="height: min-content; padding-top: 5px"><div class="v" style="height: -webkit-fill-available"></div></div></div></div>
+<div class="root" style="margin-bottom: 14px"><div style="height: 10px"><div class="v" style="height: -webkit-fill-available; padding: 10px 0"></div></div></div>
+<div class="root"><div style="height: 30px"><div style="height: -webkit-fill-available; padding-top: 6px"><div class="v" style="height: -webkit-fill-available"></div></div></div></div>
+<div style="position: absolute; left: 250px; top: 8px">
+<div class="root"><div style="height: 30px; min-height: min-content"><div class="v" style="height: -webkit-fill-available"></div></div></div>
+<div class="root" style="margin-top: 50px"><div style="height: 10px; padding-top: 1px"><div style="margin-bottom: 30px"><div style="margin-top: -40px"><div class="v" style="height: -webkit-fill-available"></div></div></div></div></div>
+<div class="root" style="margin-bottom: 20px"><div style="height: 4px"><div><div class="v" style="height: -webkit-fill-available; padding: 10px 0; min-height: 50%"></div></div></div></div>
+<div class="root" style="margin-bottom: 20px"><div style="height: 4px"><div><div class="v" style="height: -webkit-fill-available; padding: 10px 0; min-height: 50%; box-sizing: border-box"></div></div></div></div>
+<div class="root"><div class="v" style="width: 500px; max-width: -webkit-fill-available; margin: 0 20px; height: 10px"></div></div>
+<div class="root"><div class="v" style="width: 50px; min-width: -webkit-fill-available; margin-left: 30px; height: 10px"></div></div>
+</div>
