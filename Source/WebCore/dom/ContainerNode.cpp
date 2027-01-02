@@ -70,6 +70,7 @@
 #include "SerializedNode.h"
 #include "SlotAssignment.h"
 #include "StaticNodeList.h"
+#include "StyleDocumentScope.h"
 #include "TemplateContentDocumentFragment.h"
 #include "TypedElementDescendantIteratorInlines.h"
 #include <algorithm>
@@ -532,7 +533,7 @@ NODELETE static inline bool hasDisplayContents(Element *element)
 
 // The parent or shadow host of an element with a stored style has one too or a renderer, so the stored styles
 // below an element without a renderer can be found by descending through elements with stored styles.
-static void clearStoredStylesWithoutRenderers(Element& root)
+static void clearStoredStylesReachableFrom(Element& root)
 {
     if (!root.renderOrDisplayContentsOrNoneStyle())
         return;
@@ -540,7 +541,7 @@ static void clearStoredStylesWithoutRenderers(Element& root)
         element.clearDisplayContentsOrNoneStyle();
         if (RefPtr shadowRoot = element.shadowRoot()) {
             for (Ref child : childrenOfType<Element>(*shadowRoot))
-                clearStoredStylesWithoutRenderers(child);
+                clearStoredStylesReachableFrom(child);
         }
     };
     clearStoredStyle(root);
@@ -552,6 +553,16 @@ static void clearStoredStylesWithoutRenderers(Element& root)
         }
         clearStoredStyle(element);
         it.traverseNext();
+    }
+}
+
+static void clearStoredStylesWithoutRenderers(Element& root)
+{
+    clearStoredStylesReachableFrom(root);
+    // A root requiring style without renderer stores its style even when its parent has none.
+    for (Ref styleRoot : root.document().styleScope().rootsRequiringStyleWithoutRenderer()) {
+        if (root.isShadowIncludingInclusiveAncestorOf(styleRoot.get()))
+            clearStoredStylesReachableFrom(styleRoot);
     }
 }
 

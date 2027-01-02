@@ -94,7 +94,9 @@ bool SVGFEDiffuseLightingElement::setFilterEffectAttribute(FilterEffect& filterE
 
     switch (attrName.nodeName()) {
     case AttributeNames::lighting_colorAttr:
-        return effect.setLightingColor(protect(renderer()->style())->lightingColorResolvingCurrentColorApplyingColorFilter());
+        if (CheckedPtr style = renderOrDisplayContentsOrNoneStyle())
+            return effect.setLightingColor(style->lightingColorResolvingCurrentColorApplyingColorFilter());
+        return false;
     case AttributeNames::surfaceScaleAttr:
         return effect.setSurfaceScale(surfaceScale());
     case AttributeNames::diffuseConstantAttr:
@@ -162,21 +164,21 @@ RefPtr<FilterEffect> SVGFEDiffuseLightingElement::createFilterEffect(const Filte
     if (!lightElement)
         return nullptr;
 
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return nullptr;
 
     Ref lightSource = lightElement->lightSource();
-    return FEDiffuseLighting::create(protect(renderer->style())->lightingColorResolvingCurrentColorApplyingColorFilter(), surfaceScale(), diffuseConstant(), kernelUnitLengthX(), kernelUnitLengthY(), WTF::move(lightSource));
+    return FEDiffuseLighting::create(style->lightingColorResolvingCurrentColorApplyingColorFilter(), surfaceScale(), diffuseConstant(), kernelUnitLengthX(), kernelUnitLengthY(), WTF::move(lightSource));
 }
 
 bool SVGFEDiffuseLightingElement::taintsOrigin() const
 {
     // §16.3: tainted when lighting-color depends on currentColor.
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return false;
-    return renderer->style().lightingColor().containsCurrentColor();
+    return style->lightingColor().containsCurrentColor();
 }
 
 } // namespace WebCore

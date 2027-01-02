@@ -60,10 +60,12 @@
 #include "RenderTreeUpdaterViewTransition.h"
 #include "RenderView.h"
 #include "SVGElement.h"
+#include "SVGFilterElement.h"
 #include "Settings.h"
 #include "StyleableInlines.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+SettersInlines.h"
+#include "StyleDocumentScope.h"
 #include "StyleResolver.h"
 #include "StyleTreeResolver.h"
 #include "TextManipulationController.h"
@@ -161,15 +163,22 @@ void RenderTreeUpdater::commit(std::unique_ptr<Style::Update> styleUpdate)
 void RenderTreeUpdater::updateNonRenderedElementsRequiringStyle()
 {
     ListHashSet<Ref<Element>> dependentElements;
+    ListHashSet<Ref<SVGFilterElement>> filtersWithChangedStyle;
     for (Ref element : m_styleUpdate->nonRenderedElementsRequiringStyle()) {
         // Keep the style of an element the walk didn't reach or give a renderer. Only keep it if the parent has
-        // a kept style or a renderer, which the parent got first since the elements are in tree order.
+        // a kept style or a renderer, which the parent got first since the elements are in tree order. Style
+        // resolution reaches a root requiring style without renderer through ancestors that keep no style.
         auto parentHasStyle = [&] {
             RefPtr parent = element->parentOrShadowHostElement();
-            return !parent || parent->renderOrDisplayContentsOrNoneStyle();
+            return !parent || parent->renderOrDisplayContentsOrNoneStyle() || m_document->styleScope().rootsRequiringStyleWithoutRenderer().contains(element.get());
         };
-        if (auto* elementUpdate = m_styleUpdate->elementUpdate(element); elementUpdate && elementUpdate->style && !element->renderer() && parentHasStyle())
+        if (auto* elementUpdate = m_styleUpdate->elementUpdate(element); elementUpdate && elementUpdate->style && !element->renderer() && parentHasStyle()) {
             element->storeDisplayContentsOrNoneStyle(WTF::move(elementUpdate->style));
+            if (!elementUpdate->changes.isEmpty()) {
+                if (RefPtr filter = ElementState::filterUsingStyle(element))
+                    filtersWithChangedStyle.add(filter.releaseNonNull());
+            }
+        }
         if (RefPtr dependentElement = ElementState::elementWithRendererStateDependingOnStyle(element))
             dependentElements.add(dependentElement.releaseNonNull());
     }
@@ -177,6 +186,8 @@ void RenderTreeUpdater::updateNonRenderedElementsRequiringStyle()
         if (CheckedPtr renderer = element->renderer())
             ElementState::update(element, *renderer);
     }
+    for (auto& filter : filtersWithChangedStyle)
+        ElementState::filterStyleChanged(filter);
 }
 
 void RenderTreeUpdater::updateAnimationsForNewlyRegisteredAnchors()

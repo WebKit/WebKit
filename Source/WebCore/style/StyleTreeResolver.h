@@ -38,6 +38,7 @@
 #include "Styleable.h"
 #include "TreeResolutionState.h"
 #include <wtf/Function.h>
+#include <wtf/HashSet.h>
 #include <wtf/Ref.h>
 #include <wtf/UniqueRef.h>
 
@@ -108,6 +109,7 @@ private:
     std::optional<ResolvedStyle> resolveAncestorFirstLinePseudoElement(Element&, const ElementUpdate&);
     std::optional<ResolvedStyle> resolveAncestorFirstLetterPseudoElement(Element&, const ElementUpdate&, ResolutionContext&);
 
+    void resetStyleForNonRenderedSubtree(Element&);
     void resetStyleForNonRenderedDescendants(Element&);
 
     struct Scope : RefCounted<Scope> {
@@ -132,6 +134,9 @@ private:
         bool resolvedFirstLineAndLetterChild { false };
         bool needsUpdateQueryContainerDependentStyle { false };
         IsInDisplayNoneTree isInDisplayNoneTree { IsInDisplayNoneTree::No };
+        // display:none descendants in the tree scope of the root have their descendants resolved too.
+        RefPtr<const Element> rootRequiringStyleWithoutRenderer;
+        bool isOnPathToRootRequiringStyleWithoutRenderer { false };
         unsigned nestedInlineFormattingContextCount { 0 };
 
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
@@ -145,6 +150,13 @@ private:
     };
 
     Scope& scope() { return m_scopeStack.last(); }
+
+    bool isRootRequiringStyleWithoutRenderer(const Element&) const;
+    RefPtr<const Element> rootRequiringStyleWithoutRendererForChildren(const Element&);
+    bool isAncestorOfRootRequiringStyleWithoutRenderer(const Element&);
+    bool requiresStyleWithoutRenderer(const Element&);
+    bool requiresDescendantStylesWithoutRenderer(const Element&);
+    bool keepsDisplayNoneStyle(const Element&);
     const Scope& scope() const { return m_scopeStack.last(); }
 
     Parent& parent() LIFETIME_BOUND { return m_parentStack.last(); }
@@ -218,6 +230,7 @@ private:
     };
     HashMap<Ref<Element>, DeferredDescendantResolutionState> m_deferredDescendantResolutionStates;
     bool m_needsInterleavedLayout { false };
+    std::optional<HashSet<Ref<const Element>>> m_ancestorsOfRootsRequiringStyleWithoutRenderer;
     bool m_didFirstInterleavedLayout { false };
 
     struct QueryContainerState {

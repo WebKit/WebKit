@@ -49,9 +49,9 @@ Ref<SVGFEFloodElement> SVGFEFloodElement::create(const QualifiedName& tagName, D
 
 bool SVGFEFloodElement::setFilterEffectAttribute(FilterEffect& effect, const QualifiedName& attrName)
 {
-    CheckedPtr renderer = this->renderer();
-    ASSERT(renderer);
-    CheckedRef style = renderer->style();
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
+        return false;
 
     auto& feFlood = downcast<FEFlood>(effect);
     if (attrName == SVGNames::flood_colorAttr)
@@ -65,21 +65,20 @@ bool SVGFEFloodElement::setFilterEffectAttribute(FilterEffect& effect, const Qua
 
 RefPtr<FilterEffect> SVGFEFloodElement::createFilterEffect(const FilterEffectVector&, const GraphicsContext&) const
 {
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return nullptr;
 
-    CheckedRef style = renderer->style();
     return FEFlood::create(style->floodColorResolvingCurrentColorApplyingColorFilter(), Style::evaluate<float>(style->floodOpacity()));
 }
 
 bool SVGFEFloodElement::taintsOrigin() const
 {
     // §16.3: tainted when flood-color depends on currentColor.
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return false;
-    return renderer->style().floodColor().containsCurrentColor();
+    return style->floodColor().containsCurrentColor();
 }
 
 } // namespace WebCore

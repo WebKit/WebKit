@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<!-- A color-interpolation-filters change of a primitive in a display: none subtree updates the filtered element.
+     The transfer function doubles the green channel. In sRGB 64 becomes 128, which is green. In linearRGB it doesn't. -->
+<style>
+feComponentTransfer { color-interpolation-filters: linearRGB; }
+.srgb feComponentTransfer { color-interpolation-filters: sRGB; }
+</style>
+<svg style="display: none">
+  <filter id="f" x="0" y="0" width="1" height="1">
+    <feComponentTransfer>
+      <feFuncR type="linear" slope="0"/>
+      <feFuncG type="linear" slope="2"/>
+      <feFuncB type="linear" slope="0"/>
+    </feComponentTransfer>
+  </filter>
+</svg>
+<div style="width: 100px; height: 100px; background-color: rgb(0, 64, 0); filter: url(#f)"></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelector("filter").classList.add("srgb");
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait")));
+}));
+</script>
+</html>

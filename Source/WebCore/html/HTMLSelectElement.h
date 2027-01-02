@@ -102,8 +102,6 @@ public:
     // The list box <select> that shows the element: the select itself, its descendants, its shadow tree or the shadow
     // tree of a descendant. The list box uses their styles although they have no renderers.
     static RefPtr<HTMLSelectElement> listBoxSelectForContent(const Element&);
-    // The descendants of these display:none elements still require their style.
-    static bool isListBoxContentRequiringDescendantStyles(const Element&);
     void invalidateListBoxRendererState();
     NODELETE bool isSingleSelectDropdownBox() const;
     NODELETE bool canHaveBaseAppearance() const;

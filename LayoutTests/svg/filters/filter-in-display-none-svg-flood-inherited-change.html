@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<!-- An inherited style change above a display: none subtree reaches a primitive using currentColor. -->
+<div id="container" style="display: none; color: red">
+  <svg>
+    <filter id="f" x="0" y="0" width="1" height="1">
+      <feFlood flood-color="currentColor"/>
+    </filter>
+  </svg>
+</div>
+<div style="width: 100px; height: 100px; background-color: red; filter: url(#f)"></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.getElementById("container").style.color = "green";
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait")));
+}));
+</script>
+</html>

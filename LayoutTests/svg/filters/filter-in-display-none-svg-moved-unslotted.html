@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- A filter moved out of the composed tree with its display: none ancestors keeps no stale styles. -->
+<div id="hidden" style="display: none; color: red">
+  <svg id="svg">
+    <filter id="f">
+      <feFlood id="flood" flood-color="currentColor"/>
+    </filter>
+  </svg>
+</div>
+<div id="host" style="color: green"></div>
+<div style="width: 100px; height: 100px; filter: url(#f)"></div>
+<pre id="result"></pre>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+document.body.offsetHeight;
+const host = document.getElementById("host");
+host.attachShadow({ mode: "open" });
+host.moveBefore(document.getElementById("svg"), null);
+document.body.offsetHeight;
+const color = getComputedStyle(document.getElementById("flood")).color;
+document.getElementById("result").textContent = color != "rgb(255, 0, 0)" ? "PASS" : "FAIL: stale color " + color;
+</script>

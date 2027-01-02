@@ -472,13 +472,6 @@ void HTMLSelectElement::invalidateListBoxRendererState()
         invalidateRendererState();
 }
 
-bool HTMLSelectElement::isListBoxContentRequiringDescendantStyles(const Element& element)
-{
-    // A list box paints the options in a display:none group or other element. The shadow trees and the <select>
-    // itself are not included.
-    return element.isInSelectOrDataListSubtree() && !is<HTMLSelectElement>(element) && listBoxSelectForContent(element);
-}
-
 bool HTMLSelectElement::usesMenuList() const
 {
 #if PLATFORM(IOS_FAMILY)

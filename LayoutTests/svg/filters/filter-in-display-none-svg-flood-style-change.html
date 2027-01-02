@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<!-- A style change of a primitive in a display: none subtree updates the filtered element. -->
+<style>
+feFlood { flood-color: red; }
+.green feFlood { flood-color: green; }
+</style>
+<svg style="display: none">
+  <filter id="f" x="0" y="0" width="1" height="1">
+    <feFlood/>
+  </filter>
+</svg>
+<div style="width: 100px; height: 100px; background-color: red; filter: url(#f)"></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.querySelector("filter").classList.add("green");
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait")));
+}));
+</script>
+</html>

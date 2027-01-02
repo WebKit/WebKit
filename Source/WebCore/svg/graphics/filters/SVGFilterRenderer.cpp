@@ -92,7 +92,7 @@ static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> 
         return std::nullopt;
 
 #if USE(CAIRO)
-    const auto colorSpace = filterElement.colorInterpolation() == ColorInterpolation::LinearRGB ? ColorSpace::LinearSRGB() : ColorSpace::SRGB();
+    const auto colorSpace = filterElement.colorInterpolationFilters() == ColorInterpolation::LinearRGB ? ColorSpace::LinearSRGB() : ColorSpace::SRGB();
 #else
     const auto colorSpace = ColorSpace::SRGB();
 #endif
@@ -130,7 +130,7 @@ static std::optional<std::tuple<SVGFilterEffectGraph, FilterEffectGeometryMap>> 
         if (effectGeometry)
             effectGeometryMap.add(*effect, *effectGeometry);
 
-        if (effectElement->colorInterpolation() == ColorInterpolation::LinearRGB)
+        if (effectElement->colorInterpolationFilters() == ColorInterpolation::LinearRGB)
             effect->setOperatingColorSpace(ColorSpace::LinearSRGB());
 
         graph.addNamedNode(AtomString { effectElement->result() }, { *effect });

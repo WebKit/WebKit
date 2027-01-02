@@ -100,7 +100,9 @@ bool SVGFESpecularLightingElement::setFilterEffectAttribute(FilterEffect& filter
 
     switch (attrName.nodeName()) {
     case AttributeNames::lighting_colorAttr:
-        return effect.setLightingColor(protect(renderer()->style())->lightingColorResolvingCurrentColorApplyingColorFilter());
+        if (CheckedPtr style = renderOrDisplayContentsOrNoneStyle())
+            return effect.setLightingColor(style->lightingColorResolvingCurrentColorApplyingColorFilter());
+        return false;
     case AttributeNames::surfaceScaleAttr:
         return effect.setSurfaceScale(surfaceScale());
     case AttributeNames::specularConstantAttr:
@@ -163,21 +165,21 @@ RefPtr<FilterEffect> SVGFESpecularLightingElement::createFilterEffect(const Filt
     if (!lightElement)
         return nullptr;
 
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return nullptr;
 
     Ref lightSource = lightElement->lightSource();
-    return FESpecularLighting::create(protect(renderer->style())->lightingColorResolvingCurrentColorApplyingColorFilter(), surfaceScale(), specularConstant(), specularExponent(), kernelUnitLengthX(), kernelUnitLengthY(), WTF::move(lightSource));
+    return FESpecularLighting::create(style->lightingColorResolvingCurrentColorApplyingColorFilter(), surfaceScale(), specularConstant(), specularExponent(), kernelUnitLengthX(), kernelUnitLengthY(), WTF::move(lightSource));
 }
 
 bool SVGFESpecularLightingElement::taintsOrigin() const
 {
     // §16.3: tainted when lighting-color depends on currentColor.
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return false;
-    return renderer->style().lightingColor().containsCurrentColor();
+    return style->lightingColor().containsCurrentColor();
 }
 
 } // namespace WebCore

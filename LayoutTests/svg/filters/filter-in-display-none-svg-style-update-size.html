@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<!-- Below a display: none element only the path to the filter is resolved, not the other content. -->
+<div id="hidden" style="display: none">
+  <div id="content"></div>
+  <svg>
+    <g id="symbols"></g>
+    <filter id="f" x="0" y="0" width="1" height="1">
+      <feFlood flood-color="currentColor"/>
+    </filter>
+  </svg>
+</div>
+<div style="width: 100px; height: 100px; filter: url(#f)"></div>
+<pre id="result"></pre>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+for (let i = 0; i < 50; ++i) {
+    document.getElementById("content").append(document.createElement("div"));
+    document.getElementById("symbols").append(document.createElementNS("http://www.w3.org/2000/svg", "path"));
+}
+document.body.offsetHeight;
+document.getElementById("hidden").style.color = "green";
+document.body.offsetHeight;
+const size = internals.lastStyleUpdateSize;
+document.getElementById("result").textContent = size < 10 ? "PASS" : "FAIL: style update size " + size;
+</script>

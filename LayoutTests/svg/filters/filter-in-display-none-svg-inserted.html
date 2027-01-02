@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<!-- A filter inserted into a display: none subtree after the reference applies with its style. -->
+<svg id="defs" style="display: none"></svg>
+<div style="width: 100px; height: 100px; background-color: red; filter: url(#f)"></div>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    document.getElementById("defs").innerHTML = '<filter id="f" x="0" y="0" width="1" height="1"><feFlood flood-color="green"/></filter>';
+    requestAnimationFrame(() => requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait")));
+}));
+</script>
+</html>

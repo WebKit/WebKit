@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<!-- The filter is in a display: none subtree. Its primitives still use their style. -->
+<svg style="display: none">
+  <filter id="f" x="0" y="0" width="1" height="1">
+    <feFlood flood-color="green"/>
+  </filter>
+</svg>
+<div style="width: 100px; height: 100px; background-color: red; filter: url(#f)"></div>

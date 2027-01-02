@@ -53,6 +53,7 @@ class RenderTextControlMultiLine;
 class RenderTextControlInnerBlock;
 class RenderTextControlSingleLine;
 class RenderWidget;
+class SVGFilterElement;
 class ImageMap;
 struct ImageMapFocusRing;
 
@@ -66,6 +67,9 @@ public:
     static std::optional<ImageMapFocusRing> imageMapFocusRing(const HTMLImageElement&, const ImageMap*);
     // An element, usually earlier in the tree, whose renderer state is built from the style of the given element.
     static RefPtr<Element> elementWithRendererStateDependingOnStyle(const Element&);
+    // A filter whose effects are built with the style of the given element.
+    static RefPtr<SVGFilterElement> filterUsingStyle(Element&);
+    static void filterStyleChanged(SVGFilterElement&);
 #if ASSERT_ENABLED
     // Whether the list box state matches the <select>, unless an update is pending.
     static bool listBoxSelectStateIsCurrent(const RenderListBox&);

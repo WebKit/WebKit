@@ -71,7 +71,6 @@
 #include "ShadowRoot.h"
 #include "StyleAdjuster.h"
 #include "StyleComputedStyle+GettersInlines.h"
-#include "StyleExtractor.h"
 #include "StyleKeyword+Mappings.h"
 #include "StyleResolver.h"
 #include "StyleUpdate.h"
@@ -740,16 +739,11 @@ const Style::ComputedStyle* SVGElement::computedStyle(const std::optional<Style:
     return m_svgRareData->overrideComputedStyle(*this, parentStyle);
 }
 
-ColorInterpolation SVGElement::colorInterpolation() const
+ColorInterpolation SVGElement::colorInterpolationFilters() const
 {
-    if (auto renderer = this->renderer())
-        return renderer->style().colorInterpolationFilters();
-
-    // Try to determine the property value from the computed style.
-    if (auto value = Style::Extractor(const_cast<SVGElement*>(this)).propertyValue(CSSPropertyID::ColorInterpolationFilters, Style::Extractor::UpdateLayout::No))
-        return fromCSSValue<ColorInterpolation>(*value);
-
-    return ColorInterpolation::Auto;
+    if (CheckedPtr style = renderOrDisplayContentsOrNoneStyle())
+        return style->colorInterpolationFilters();
+    return ColorInterpolation::LinearRGB;
 }
 
 QualifiedName SVGElement::animatableAttributeForName(const AtomString& localName)

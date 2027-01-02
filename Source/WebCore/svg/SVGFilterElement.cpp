@@ -27,6 +27,7 @@
 #include "SVGFilterElement.h"
 
 #include "ContainerNodeInlines.h"
+#include "Document.h"
 #include "LegacyRenderSVGResourceFilter.h"
 #include "NodeName.h"
 #include "RenderSVGResourceFilter.h"
@@ -36,6 +37,7 @@
 #include "SVGNames.h"
 #include "SVGParsingError.h"
 #include "Settings.h"
+#include "StyleDocumentScope.h"
 #include <wtf/NeverDestroyed.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -114,6 +116,22 @@ void SVGFilterElement::svgAttributeChanged(const QualifiedName& attrName)
     }
 
     SVGElement::svgAttributeChanged(attrName);
+}
+
+Node::NeedsPostConnectionSteps SVGFilterElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
+{
+    auto result = SVGElement::insertionSteps(insertionType, parentOfInsertedTree);
+    // A filter applies from a display:none subtree too, and its primitives use their style.
+    if (insertionType.connectedToDocument)
+        protect(document())->styleScope().addRootRequiringStyleWithoutRenderer(*this);
+    return result;
+}
+
+void SVGFilterElement::removingSteps(RemovalType removalType, ContainerNode& oldParentOfRemovedTree)
+{
+    SVGElement::removingSteps(removalType, oldParentOfRemovedTree);
+    if (removalType.disconnectedFromDocument)
+        protect(document())->styleScope().removeRootRequiringStyleWithoutRenderer(*this);
 }
 
 void SVGFilterElement::childrenChanged(const ChildChange& change)

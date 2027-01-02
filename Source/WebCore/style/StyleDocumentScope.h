@@ -93,6 +93,11 @@ public:
 
     AnchorPositionedToAnchorMap& anchorPositionedToAnchorMap() LIFETIME_BOUND { return m_anchorPositionedToAnchorMap; }
     const AnchorPositionedToAnchorMap& anchorPositionedToAnchorMap() const LIFETIME_BOUND { return m_anchorPositionedToAnchorMap; }
+
+    // Roots of subtrees that require style without renderers, also below display:none elements.
+    const WeakHashSet<Element, WeakPtrImplWithEventTargetData>& rootsRequiringStyleWithoutRenderer() const LIFETIME_BOUND { return m_rootsRequiringStyleWithoutRenderer; }
+    void addRootRequiringStyleWithoutRenderer(Element& element) { m_rootsRequiringStyleWithoutRenderer.add(element); }
+    void removeRootRequiringStyleWithoutRenderer(Element& element) { m_rootsRequiringStyleWithoutRenderer.remove(element); }
     void updateAnchorPositioningStateAfterStyleResolution();
 
     // Query containers whose descendants the current style resolution pass left unresolved.
@@ -144,6 +149,7 @@ private:
     HashMap<ResolverSharingKey, Ref<Resolver>> m_sharedShadowTreeResolvers;
 
     AnchorPositionedToAnchorMap m_anchorPositionedToAnchorMap;
+    WeakHashSet<Element, WeakPtrImplWithEventTargetData> m_rootsRequiringStyleWithoutRenderer;
 
     WeakHashSet<const Element, WeakPtrImplWithEventTargetData> m_queryContainersWithUnresolvedDescendants;
 };

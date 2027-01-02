@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- A style change of a primitive in a display: none subtree repaints the filtered element. -->
+<style>
+feFlood { flood-color: red; }
+.green feFlood { flood-color: green; }
+#target { width: 100px; height: 100px; filter: url(#f); }
+</style>
+<svg style="display: none">
+  <filter id="f" x="0" y="0" width="1" height="1">
+    <feFlood/>
+  </filter>
+</svg>
+<div id="target"></div>
+<pre id="result"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    internals.startTrackingRepaints();
+    document.querySelector("filter").classList.add("green");
+    document.body.offsetHeight;
+    const repaintRects = internals.repaintRectsAsText();
+    internals.stopTrackingRepaints();
+    document.getElementById("result").textContent = repaintRects;
+    testRunner.notifyDone();
+}));
+</script>

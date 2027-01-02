@@ -27,6 +27,7 @@
 #include "RenderTreeUpdaterElementState.h"
 
 #include "Document.h"
+#include "ElementChildIteratorInlines.h"
 #include "ElementInlines.h"
 #include "FrameSelection.h"
 #include "HTMLAreaElement.h"
@@ -50,6 +51,7 @@
 #include "HTMLTextAreaElement.h"
 #include "HTMLTextFormControlElement.h"
 #include "ImageMap.h"
+#include "LegacyRenderSVGResourceFilter.h"
 #include "LocalFrame.h"
 #include "LocalizedStrings.h"
 #include "NodeTraversal.h"
@@ -63,6 +65,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderObjectTypeSwitch.h"
 #include "RenderProgress.h"
+#include "RenderSVGResourceFilter.h"
 #include "RenderSearchField.h"
 #include "RenderSlider.h"
 #include "RenderTableCell.h"
@@ -73,6 +76,10 @@
 #include "RenderTheme.h"
 #include "RenderView.h"
 #include "RenderWidget.h"
+#include "SVGElementTypeHelpers.h"
+#include "SVGFilterElement.h"
+#include "SVGFilterPrimitiveStandardAttributes.h"
+#include "SVGResourceElementClient.h"
 #include "SliderThumbElement.h"
 #include "SpinButtonElement.h"
 #include "StepRange.h"
@@ -355,6 +362,30 @@ RefPtr<Element> RenderTreeUpdater::ElementState::elementWithRendererStateDependi
             return select;
     }
     return nullptr;
+}
+
+RefPtr<SVGFilterElement> RenderTreeUpdater::ElementState::filterUsingStyle(Element& element)
+{
+    if (RefPtr filter = dynamicDowncast<SVGFilterElement>(element))
+        return filter;
+    if (!is<SVGFilterPrimitiveStandardAttributes>(element))
+        return nullptr;
+    return dynamicDowncast<SVGFilterElement>(element.parentElement());
+}
+
+void RenderTreeUpdater::ElementState::filterStyleChanged(SVGFilterElement& filter)
+{
+    for (Ref primitive : childrenOfType<SVGFilterPrimitiveStandardAttributes>(filter))
+        primitive->markFilterEffectForRebuild();
+    if (CheckedPtr filterRenderer = dynamicDowncast<LegacyRenderSVGResourceFilter>(filter.renderer())) {
+        filterRenderer->markFilterForRebuild();
+        filterRenderer->markAllClientLayersForInvalidation();
+    } else if (CheckedPtr filterRenderer = dynamicDowncast<RenderSVGResourceFilter>(filter.renderer()))
+        filterRenderer->invalidateFilter();
+    for (CheckedPtr client : filter.referencingCSSClients()) {
+        if (client)
+            client->resourceChanged(filter);
+    }
 }
 
 static RenderListBox::SelectState listBoxSelectState(const HTMLSelectElement& select)

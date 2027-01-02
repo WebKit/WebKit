@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!-- After a filter is removed from a display: none subtree, its former ancestors report current computed style. -->
+<div id="hidden" style="display: none; color: red">
+  <svg id="svg">
+    <filter id="f">
+      <feFlood flood-color="currentColor"/>
+    </filter>
+  </svg>
+</div>
+<div style="width: 100px; height: 100px; filter: url(#f)"></div>
+<pre id="result"></pre>
+<script>
+if (window.testRunner)
+    testRunner.dumpAsText();
+document.body.offsetHeight;
+document.getElementById("f").remove();
+document.body.offsetHeight;
+document.getElementById("hidden").style.color = "green";
+document.getElementById("result").textContent = getComputedStyle(document.getElementById("svg")).color == "rgb(0, 128, 0)" ? "PASS" : "FAIL: " + getComputedStyle(document.getElementById("svg")).color;
+</script>

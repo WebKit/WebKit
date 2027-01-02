@@ -187,7 +187,7 @@ public:
     using Node::computedStyle;
     const Style::ComputedStyle* computedStyle(const std::optional<Style::PseudoElementIdentifier>&) final;
 
-    ColorInterpolation colorInterpolation() const;
+    ColorInterpolation colorInterpolationFilters() const;
 
     // These are needed for the RenderTree, animation and DOM.
     inline AtomString className() const; // Defined in SVGElementInlines.h

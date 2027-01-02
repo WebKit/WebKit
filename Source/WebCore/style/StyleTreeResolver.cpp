@@ -42,6 +42,7 @@
 #include "EventTarget.h"
 #include "HTMLAreaElement.h"
 #include "HTMLBodyElement.h"
+#include "HTMLDataListElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLMeterElement.h"
 #include "HTMLNames.h"
@@ -259,6 +260,17 @@ ResolvedStyle TreeResolver::styleForStyleable(const Styleable& styleable, Resolu
     return resolvedStyle;
 }
 
+void TreeResolver::resetStyleForNonRenderedSubtree(Element& subtreeRoot)
+{
+    if (subtreeRoot.needsStyleRecalc()) {
+        subtreeRoot.resetComputedStyle();
+        subtreeRoot.resetStyleRelations();
+        subtreeRoot.resetStyleResolutionFlags();
+        subtreeRoot.setHasValidStyle();
+    }
+    resetStyleForNonRenderedDescendants(subtreeRoot);
+}
+
 void TreeResolver::resetStyleForNonRenderedDescendants(Element& subtreeRoot)
 {
     auto descendants = composedTreeDescendants(subtreeRoot);
@@ -298,28 +310,66 @@ static bool affectsRenderedSubtree(Element& element, const Style::ComputedStyle&
     return false;
 }
 
+bool TreeResolver::isRootRequiringStyleWithoutRenderer(const Element& element) const
+{
+    return m_document->styleScope().rootsRequiringStyleWithoutRenderer().contains(element);
+}
+
+// The root of the subtree whose descendants require style without renderers, for the children of the element.
+RefPtr<const Element> TreeResolver::rootRequiringStyleWithoutRendererForChildren(const Element& element)
+{
+    // A list box paints its content.
+    if (RefPtr select = dynamicDowncast<HTMLSelectElement>(element))
+        return select->usesMenuList() ? nullptr : &element;
+    // The descendants of a <datalist> are never resolved since it is display:none.
+    if (is<HTMLDataListElement>(element))
+        return nullptr;
+    if (isRootRequiringStyleWithoutRenderer(element))
+        return &element;
+    return parent().rootRequiringStyleWithoutRenderer;
+}
+
+// The roots requiring style without renderers can be below display:none elements.
+bool TreeResolver::isAncestorOfRootRequiringStyleWithoutRenderer(const Element& element)
+{
+    if (!m_ancestorsOfRootsRequiringStyleWithoutRenderer) {
+        m_ancestorsOfRootsRequiringStyleWithoutRenderer.emplace();
+        for (Ref root : m_document->styleScope().rootsRequiringStyleWithoutRenderer()) {
+            for (Ref ancestor : composedTreeAncestors(root.get())) {
+                if (!m_ancestorsOfRootsRequiringStyleWithoutRenderer->add(ancestor).isNewEntry)
+                    break;
+            }
+        }
+    }
+    return m_ancestorsOfRootsRequiringStyleWithoutRenderer->contains(element);
+}
+
 // Elements whose style is used without a renderer of their own, mostly by the renderer of another element.
-static bool requiresStyleWithoutRenderer(const Element& element)
+bool TreeResolver::requiresStyleWithoutRenderer(const Element& element)
 {
     // An image draws the focus ring of an area of its map.
     if (is<HTMLAreaElement>(element))
         return true;
-    return HTMLSelectElement::listBoxSelectForContent(element);
+    return parent().rootRequiringStyleWithoutRenderer || isRootRequiringStyleWithoutRenderer(element);
 }
 
 // display:none elements whose descendants still require their style.
-static bool requiresDescendantStylesWithoutRenderer(const Element& element)
+bool TreeResolver::requiresDescendantStylesWithoutRenderer(const Element& element)
 {
-    return HTMLSelectElement::isListBoxContentRequiringDescendantStyles(element);
+    if (isAncestorOfRootRequiringStyleWithoutRenderer(element))
+        return true;
+    if (is<HTMLSelectElement>(element))
+        return false;
+    // Shadow trees in the subtree are not included.
+    RefPtr root = rootRequiringStyleWithoutRendererForChildren(element);
+    return root && &element.treeScope() == &root->treeScope();
 }
 
-static bool keepsDisplayNoneStyle(const Element& element)
+bool TreeResolver::keepsDisplayNoneStyle(const Element& element)
 {
     if (element.hasDisplayNone())
         return true;
-    if (requiresStyleWithoutRenderer(element))
-        return true;
-    return false;
+    return requiresStyleWithoutRenderer(element);
 }
 
 auto TreeResolver::computeDescendantsToResolve(const ElementUpdate& update, const Style::ComputedStyle* existingStyle, Validity validity) const -> DescendantsToResolve
@@ -389,12 +439,13 @@ auto TreeResolver::resolveElement(Element& element, const Style::ComputedStyle* 
 
     if (!affectsRenderedSubtree(element, protect(*update.style))) {
         styleable.setLastStyleChangeEventStyle(nullptr);
-        if (update.style->display() == DisplayType::None && keepsDisplayNoneStyle(element)) {
+        if (update.style->display() == DisplayType::None) {
             if (requiresDescendantStylesWithoutRenderer(element)) {
                 auto descendantsToResolve = computeDescendantsToResolve(update, existingStyle, element.styleValidity());
                 return { WTF::move(update), descendantsToResolve };
             }
-            return { WTF::move(update), DescendantsToResolve::None };
+            if (keepsDisplayNoneStyle(element))
+                return { WTF::move(update), DescendantsToResolve::None };
         }
         return { };
     }
@@ -1267,6 +1318,14 @@ void TreeResolver::pushParent(Element& element, const Style::ComputedStyle& styl
         scope().selectorMatchingState.containerQueryEvaluationState.sizeQueryContainers.append(element);
 
     Parent parent(element, style, changes, descendantsToResolve, isInDisplayNoneTree);
+    parent.rootRequiringStyleWithoutRenderer = rootRequiringStyleWithoutRendererForChildren(element);
+    // A hidden list box paints nothing.
+    if (parent.rootRequiringStyleWithoutRenderer == &element && is<HTMLSelectElement>(element) && style.display() == DisplayType::None)
+        parent.rootRequiringStyleWithoutRenderer = nullptr;
+    if (!parent.rootRequiringStyleWithoutRenderer) {
+        bool isDisplayNoneOnPath = style.display() == DisplayType::None && !element.rendererIsNeeded(style) && isAncestorOfRootRequiringStyleWithoutRenderer(element);
+        parent.isOnPathToRootRequiringStyleWithoutRenderer = this->parent().isOnPathToRootRequiringStyleWithoutRenderer || isDisplayNoneOnPath;
+    }
     incrementNestedInlineFormattingContextCountIfNeeded(parent, style);
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     parent.didAXUpdateFontSubtree = didAXUpdateFontSubtree;
@@ -1520,6 +1579,13 @@ void TreeResolver::resolveComposedTree()
             continue;
         }
 
+        // Below a display:none element only the path to the roots requiring style is resolved.
+        if (parent.isOnPathToRootRequiringStyleWithoutRenderer && !isRootRequiringStyleWithoutRenderer(element) && !isAncestorOfRootRequiringStyleWithoutRenderer(element)) {
+            resetStyleForNonRenderedSubtree(element.get());
+            it.traverseNextSkippingChildren();
+            continue;
+        }
+
         CheckedPtr style = existingStyle(element.get());
 
         auto changes = OptionSet<Change> { };
@@ -1530,6 +1596,9 @@ void TreeResolver::resolveComposedTree()
         bool didAXUpdateTextColorSubtree = parent.didAXUpdateTextColorSubtree;
 #endif
         auto resolutionType = determineResolutionType(element.get(), style, parent.descendantsToResolve, parent.changes);
+        // The path to a root requiring style keeps no styles.
+        if (!resolutionType && !style && requiresDescendantStylesWithoutRenderer(element.get()))
+            resolutionType = ResolutionType::Full;
         if (resolutionType) {
             element->resetComputedStyle();
 
@@ -1691,6 +1760,8 @@ auto TreeResolver::updateStateForQueryContainer(Element& element, const Style::C
 
 std::unique_ptr<Update> TreeResolver::resolve()
 {
+    m_ancestorsOfRootsRequiringStyleWithoutRenderer = std::nullopt;
+
     auto didInterleavedLayout = std::exchange(m_needsInterleavedLayout, false);
     if (didInterleavedLayout)
         m_didFirstInterleavedLayout = true;

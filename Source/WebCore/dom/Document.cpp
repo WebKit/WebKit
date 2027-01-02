@@ -2907,7 +2907,7 @@ void Document::updateTextRenderer(Text& text, unsigned offsetOfReplacedText, uns
 
 void Document::updateSVGRenderer(SVGElement& element, Style::SVGRendererUpdateType kind)
 {
-    if (renderTreeState() != RenderTreeState::Built)
+    if (renderTreeState() != RenderTreeState::Built || !element.renderer())
         return;
 
     // TransformAttributeOnly bypasses Style::Update so it does not flip needsStyleRecalc()

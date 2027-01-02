@@ -134,9 +134,13 @@ bool SVGFEDropShadowElement::setFilterEffectAttribute(FilterEffect& filterEffect
     case AttributeNames::dyAttr:
         return effect.setDy(dy());
     case AttributeNames::flood_colorAttr:
-        return effect.setShadowColor(protect(renderer()->style())->floodColorResolvingCurrentColor());
+        if (CheckedPtr style = renderOrDisplayContentsOrNoneStyle())
+            return effect.setShadowColor(style->floodColorResolvingCurrentColor());
+        return false;
     case AttributeNames::flood_opacityAttr:
-        return effect.setShadowOpacity(Style::evaluate<float>(renderer()->style().floodOpacity()));
+        if (CheckedPtr style = renderOrDisplayContentsOrNoneStyle())
+            return effect.setShadowOpacity(Style::evaluate<float>(style->floodOpacity()));
+        return false;
     default:
         break;
     }
@@ -152,10 +156,10 @@ bool SVGFEDropShadowElement::isIdentity() const
 bool SVGFEDropShadowElement::taintsOrigin() const
 {
     // §16.3: tainted when flood-color depends on currentColor.
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return false;
-    return renderer->style().floodColor().containsCurrentColor();
+    return style->floodColor().containsCurrentColor();
 }
 
 IntOutsets SVGFEDropShadowElement::outsets(const FloatRect& targetBoundingBox, SVGUnitTypes::SVGUnitType primitiveUnits) const
@@ -170,14 +174,13 @@ IntOutsets SVGFEDropShadowElement::outsets(const FloatRect& targetBoundingBox, S
 
 RefPtr<FilterEffect> SVGFEDropShadowElement::createFilterEffect(const FilterEffectVector&, const GraphicsContext&) const
 {
-    CheckedPtr renderer = this->renderer();
-    if (!renderer)
+    CheckedPtr style = renderOrDisplayContentsOrNoneStyle();
+    if (!style)
         return nullptr;
 
     if (stdDeviationX() < 0 || stdDeviationY() < 0)
         return nullptr;
 
-    CheckedRef style = renderer->style();
     return FEDropShadow::create(stdDeviationX(), stdDeviationY(), dx(), dy(), style->floodColorResolvingCurrentColorApplyingColorFilter(), Style::evaluate<float>(style->floodOpacity()));
 }
 
