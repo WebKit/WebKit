@@ -4128,7 +4128,7 @@ private:
 #endif
 
     void dispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier);
-    void renderFallbackContentInFrameOwnerElement(IPC::Connection&, WebCore::FrameIdentifier);
+    void renderFallbackContentInFrameOwnerElement(IPC::Connection&, WebCore::FrameIdentifier, WebCore::ShouldFireErrorEvent);
     void addResourceTimingFromSubframe(IPC::Connection&, WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming&&);
 
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)

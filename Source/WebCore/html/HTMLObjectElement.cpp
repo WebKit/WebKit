@@ -29,6 +29,8 @@
 #include "CachedImage.h"
 #include "ContainerNodeInlines.h"
 #include "ElementChildIteratorInlines.h"
+#include "Event.h"
+#include "EventNames.h"
 #include "FrameLoader.h"
 #include "HTMLDocument.h"
 #include "HTMLFormElement.h"
@@ -232,7 +234,7 @@ void HTMLObjectElement::updateWidget(CreatePlugins createPlugins)
     if (success)
         success = requestObject(url, serviceType, paramNames, paramValues);
     if (!success && hasFallbackContent())
-        renderFallbackContent();
+        renderFallbackContent(ShouldFireErrorEvent::No);
 }
 
 Node::NeedsPostConnectionSteps HTMLObjectElement::insertionSteps(InsertionType insertionType, ContainerNode& parentOfInsertedTree)
@@ -275,7 +277,7 @@ String HTMLObjectElement::imageSourceURL() const
     return attributeWithoutSynchronization(dataAttr);
 }
 
-void HTMLObjectElement::renderFallbackContent()
+void HTMLObjectElement::renderFallbackContent(ShouldFireErrorEvent shouldFireErrorEvent)
 {
     if (m_useFallbackContent)
         return;
@@ -303,6 +305,9 @@ void HTMLObjectElement::renderFallbackContent()
     }
 
     m_useFallbackContent = true;
+
+    if (shouldFireErrorEvent == ShouldFireErrorEvent::Yes)
+        queueTaskToDispatchEvent(TaskSource::Networking, Event::create(eventNames().errorEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
 void HTMLObjectElement::addSubresourceAttributeURLs(OrderedHashSet<URL>& urls) const

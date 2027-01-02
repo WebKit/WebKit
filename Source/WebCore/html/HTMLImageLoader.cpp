@@ -27,6 +27,7 @@
 #include "Element.h"
 #include "Event.h"
 #include "EventNames.h"
+#include "FrameLoaderTypes.h"
 #include "HTMLNames.h"
 #include "HTMLObjectElement.h"
 #include "HTMLVideoElement.h"
@@ -98,7 +99,7 @@ void HTMLImageLoader::notifyFinished(CachedResource&, const NetworkLoadMetrics& 
 
     if (loadError) {
         if (RefPtr objectElement = dynamicDowncast<HTMLObjectElement>(element()))
-            objectElement->renderFallbackContent();
+            objectElement->renderFallbackContent(ShouldFireErrorEvent::No);
     }
 }
 

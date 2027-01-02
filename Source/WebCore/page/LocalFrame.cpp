@@ -385,10 +385,10 @@ void LocalFrame::frameDetached()
     loader().frameDetached();
 }
 
-bool LocalFrame::renderFallbackContentInOwnerElement()
+bool LocalFrame::renderFallbackContentInOwnerElement(ShouldFireErrorEvent shouldFireErrorEvent)
 {
     if (RefPtr owner = dynamicDowncast<HTMLObjectElement>(ownerElement())) {
-        owner->renderFallbackContent();
+        owner->renderFallbackContent(shouldFireErrorEvent);
         return true;
     }
 
@@ -396,7 +396,7 @@ bool LocalFrame::renderFallbackContentInOwnerElement()
     if (!parentFrame)
         parentFrame = protect(loader().client())->provisionalParentFrame();
     if (is<RemoteFrame>(parentFrame))
-        protect(loader().client())->renderFallbackContentInOwnerElementInAnotherProcess();
+        protect(loader().client())->renderFallbackContentInOwnerElementInAnotherProcess(shouldFireErrorEvent);
     return false;
 }
 

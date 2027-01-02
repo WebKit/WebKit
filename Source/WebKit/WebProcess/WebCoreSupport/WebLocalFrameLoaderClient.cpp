@@ -2349,10 +2349,10 @@ void WebLocalFrameLoaderClient::dispatchLoadEventToOwnerElementInAnotherProcess(
         page->send(Messages::WebPageProxy::DispatchLoadEventToFrameOwnerElement(m_frame->frameID()));
 }
 
-void WebLocalFrameLoaderClient::renderFallbackContentInOwnerElementInAnotherProcess()
+void WebLocalFrameLoaderClient::renderFallbackContentInOwnerElementInAnotherProcess(ShouldFireErrorEvent shouldFireErrorEvent)
 {
     if (RefPtr page = m_frame->page())
-        page->send(Messages::WebPageProxy::RenderFallbackContentInFrameOwnerElement(m_frame->frameID()));
+        page->send(Messages::WebPageProxy::RenderFallbackContentInFrameOwnerElement(m_frame->frameID(), shouldFireErrorEvent));
 }
 
 void WebLocalFrameLoaderClient::frameNameChanged(const String& frameName)

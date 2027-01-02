@@ -4237,7 +4237,7 @@ void FrameLoader::receivedMainResourceError(const ResourceError& error, LoadWill
     // that both data sources on the frame are either this or nil.
     stop();
     if (loadWillContinueInAnotherProcess == LoadWillContinueInAnotherProcess::No && m_client->shouldFallBack(error))
-        frame->renderFallbackContentInOwnerElement();
+        frame->renderFallbackContentInOwnerElement(error.isCancellation() ? ShouldFireErrorEvent::No : ShouldFireErrorEvent::Yes);
 
     if (m_state == FrameState::Provisional && m_provisionalDocumentLoader) {
         if (m_submittedFormURL == m_provisionalDocumentLoader->originalRequestCopy().url())

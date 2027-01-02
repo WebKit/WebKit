@@ -111,6 +111,7 @@ struct ViewportArguments;
 
 enum class ReferrerPolicy : uint8_t;
 enum class SandboxFlag : uint16_t;
+enum class ShouldFireErrorEvent : bool;
 enum class UserScriptInjectionTime : bool;
 
 using SandboxFlags = OptionSet<SandboxFlag>;
@@ -174,7 +175,7 @@ public:
     const FrameLoader& loader() const LIFETIME_BOUND { return m_loader.get(); }
     FrameLoader& loader() LIFETIME_BOUND { return m_loader.get(); }
 
-    bool renderFallbackContentInOwnerElement();
+    bool renderFallbackContentInOwnerElement(ShouldFireErrorEvent);
 
     inline FrameSelection& selection(); // Defined in LocalFrameInlines.h
     inline const FrameSelection& selection() const; // Defined in LocalFrameInlines.h

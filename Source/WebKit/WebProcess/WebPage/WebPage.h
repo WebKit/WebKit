@@ -2962,7 +2962,7 @@ private:
     void useRedirectionForCurrentNavigation(WebCore::ResourceResponse&&);
 
     void dispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier);
-    void renderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier);
+    void renderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier, WebCore::ShouldFireErrorEvent);
     void addResourceTimingFromSubframe(WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming&&);
 
     void frameWasFocusedInAnotherProcess(std::optional<WebCore::FrameIdentifier>&&);

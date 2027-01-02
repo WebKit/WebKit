@@ -335,7 +335,7 @@ private:
 
 
     void dispatchLoadEventToOwnerElementInAnotherProcess() final;
-    void renderFallbackContentInOwnerElementInAnotherProcess() final;
+    void renderFallbackContentInOwnerElementInAnotherProcess(WebCore::ShouldFireErrorEvent) final;
 
     void frameNameChanged(const String&) final;
 

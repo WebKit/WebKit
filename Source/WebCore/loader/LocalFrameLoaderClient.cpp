@@ -100,7 +100,7 @@ RefPtr<Frame> LocalFrameLoaderClient::provisionalParentFrame() const
     return nullptr;
 }
 
-void LocalFrameLoaderClient::renderFallbackContentInOwnerElementInAnotherProcess()
+void LocalFrameLoaderClient::renderFallbackContentInOwnerElementInAnotherProcess(ShouldFireErrorEvent)
 {
 }
 
