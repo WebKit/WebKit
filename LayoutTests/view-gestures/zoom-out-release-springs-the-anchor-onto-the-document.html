@@ -50,12 +50,12 @@
             return { x: state.x + origin.x / state.scale, y: state.y + origin.y / state.scale };
         }
 
-        // What the document can reach at this scale. window.inner* is the viewport in content coordinates, so it
-        // already covers more content as the scale falls.
+        // What the document can reach at this scale. window.visualViewport is the viewport in content coordinates
+        // excluding classic scrollbars, so it matches scrollWidth/scrollHeight and covers more content as scale falls.
         function isOnDocument(state)
         {
-            const maxScrollX = document.scrollingElement.scrollWidth - window.innerWidth;
-            const maxScrollY = document.scrollingElement.scrollHeight - window.innerHeight;
+            const maxScrollX = Math.max(document.scrollingElement.scrollWidth - window.visualViewport.width, 0);
+            const maxScrollY = Math.max(document.scrollingElement.scrollHeight - window.visualViewport.height, 0);
             return state.x >= -1 && state.y >= -1 && state.x <= maxScrollX + 1 && state.y <= maxScrollY + 1;
         }
 
@@ -117,7 +117,10 @@
                 x: held.x + zoomOutOrigin.x * (1 / held.scale - 1 / released.scale),
                 y: held.y + zoomOutOrigin.y * (1 / held.scale - 1 / released.scale),
             };
-            const maxScroll = { x: document.scrollingElement.scrollWidth - window.innerWidth, y: document.scrollingElement.scrollHeight - window.innerHeight };
+            const maxScroll = {
+                x: Math.max(document.scrollingElement.scrollWidth - window.visualViewport.width, 0),
+                y: Math.max(document.scrollingElement.scrollHeight - window.visualViewport.height, 0),
+            };
             const overhang = {
                 x: anchorAtSettledScale.x - Math.min(Math.max(anchorAtSettledScale.x, 0), maxScroll.x),
                 y: anchorAtSettledScale.y - Math.min(Math.max(anchorAtSettledScale.y, 0), maxScroll.y),

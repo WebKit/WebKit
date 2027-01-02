@@ -92,7 +92,7 @@
             await UIHelper.magnifyGestureAt(100, 100, 1);
 
             const before = { scale: await UIHelper.zoomScale(), x: window.scrollX, y: window.scrollY };
-            const layout = { width: window.innerWidth * before.scale, height: window.innerHeight * before.scale };
+            const layout = { width: window.visualViewport.width * before.scale, height: window.visualViewport.height * before.scale };
 
             output.push(`Zoomed in at (100, 100) to scale ${before.scale.toFixed(2)}, then held a zoom out at (${zoomOutOrigin.x}, ${zoomOutOrigin.y}):`);
 

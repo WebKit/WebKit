@@ -224,8 +224,10 @@ public:
 
     void adjustExposedContentRectForProgrammaticScroll(ScrollPosition);
 
+    NODELETE bool hasDelegatedScrollingGeometry() const { return m_delegatedScrollingGeometry.has_value(); }
     NODELETE WEBCORE_EXPORT FloatSize unobscuredContentSize() const;
     WEBCORE_EXPORT void setUnobscuredContentSize(const FloatSize&);
+    WEBCORE_EXPORT void clearDelegatedScrollingGeometry();
 
 #if PLATFORM(IOS_FAMILY)
     void setActualScrollPosition(const IntPoint&);

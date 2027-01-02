@@ -248,6 +248,7 @@ void LocalFrameViewLayoutContext::performLayout(bool canDeferUpdateLayerPosition
     if (protect(view())->updateFixedPositionLayoutRect() && subtreeLayoutRoot())
         convertSubtreeLayoutToFullLayout();
 #endif
+    bool hadPendingDelegatedViewportUpdate = false;
     {
         SetForScope layoutPhase(m_layoutPhase, LayoutPhase::InPreLayout);
 
@@ -255,6 +256,12 @@ void LocalFrameViewLayoutContext::performLayout(bool canDeferUpdateLayerPosition
             // If this is a new top-level layout and there are any remaining tasks from the previous layout, finish them now.
             if (!isLayoutNested() && m_postLayoutTaskTimer.isActive())
                 runPostLayoutTasks();
+
+            if (protect(view())->consumeNeedsDelegatedViewportUpdate()) {
+                hadPendingDelegatedViewportUpdate = true;
+                if (protect(view())->updateDelegatedViewportForViewSizeChange() && subtreeLayoutRoot())
+                    convertSubtreeLayoutToFullLayout();
+            }
 
             updateStyleForLayout();
         }
@@ -265,6 +272,12 @@ void LocalFrameViewLayoutContext::performLayout(bool canDeferUpdateLayerPosition
         protect(view())->autoSizeIfEnabled();
         if (!renderView())
             return;
+
+        if (!protect(document())->isInStyleInterleavedLayoutForSelfOrAncestor() && protect(view())->consumeNeedsDelegatedViewportUpdate()) {
+            hadPendingDelegatedViewportUpdate = true;
+            if (protect(view())->updateDelegatedViewportForViewSizeChange() && subtreeLayoutRoot())
+                convertSubtreeLayoutToFullLayout();
+        }
 
         layoutRoot = subtreeLayoutRoot() ? subtreeLayoutRoot() : renderView();
         m_needsFullRepaint = is<RenderView>(layoutRoot) && (m_firstLayout || protect(renderView())->documentState().printing);
@@ -334,6 +347,16 @@ void LocalFrameViewLayoutContext::performLayout(bool canDeferUpdateLayerPosition
             // navigating away from the current document (see webkit.org/b/173329).
             if (view().hasOneRef())
                 return;
+
+            if (!protect(document())->isInStyleInterleavedLayoutForSelfOrAncestor() && (protect(view())->consumeNeedsDelegatedViewportUpdate() || hadPendingDelegatedViewportUpdate)) {
+                if (protect(view())->updateDelegatedViewportForViewSizeChange()) {
+                    if (CheckedPtr checkedLayoutRoot = layoutRoot; checkedLayoutRoot && checkedLayoutRoot->needsLayout()) {
+                        performLayout(canDeferUpdateLayerPositions);
+                        if (view().hasOneRef())
+                            return;
+                    }
+                }
+            }
         }
     }
     {
