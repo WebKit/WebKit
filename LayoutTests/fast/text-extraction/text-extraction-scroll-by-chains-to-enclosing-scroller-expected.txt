@@ -1,0 +1,21 @@
+Tests that scrolling by a delta in a scroller that cannot scroll further in that direction scrolls the nearest enclosing scroller that can.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS horizontalResult.error is ""
+PASS horizontalResult.summary.includes('enclosing') is false
+PASS carousel.scrollLeft is 100
+PASS feed.scrollTop is 0
+PASS verticalResult.error is ""
+PASS verticalResult.summary is "Scrolled enclosing div labeled “Feed” (target cannot scroll further)"
+PASS carousel.scrollLeft is 100
+PASS feed.scrollTop is 150
+PASS pageResult.error is ""
+PASS pageResult.summary is "Scrolled enclosing page (target cannot scroll further)"
+PASS document.scrollingElement.scrollTop is 200
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Carousel item
+
