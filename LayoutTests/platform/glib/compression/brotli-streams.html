@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<title>Brotli streams with invalid, incomplete and trailing data</title>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script>
+// Decompresses to 'expected output'.
+const validInput = new Uint8Array([
+    0x21, 0x38, 0x00, 0x04, 0x65, 0x78, 0x70, 0x65, 0x63, 0x74,
+    0x65, 0x64, 0x20, 0x6F, 0x75, 0x74, 0x70, 0x75, 0x74, 0x03
+]);
+const expectedOutput = 'expected output';
+
+async function process(stream, chunks)
+{
+    const writer = stream.writable.getWriter();
+    const writes = chunks.map(chunk => writer.write(chunk));
+    writes.push(writer.close());
+    writes.forEach(promise => promise.catch(() => { }));
+
+    const output = [];
+    const reader = stream.readable.getReader();
+    try {
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done)
+                return { output: await new Blob(output).arrayBuffer() };
+            output.push(value);
+        }
+    } catch (error) {
+        return { output: await new Blob(output).arrayBuffer(), error };
+    }
+}
+
+const decompress = chunks => process(new DecompressionStream('brotli'), chunks);
+const compress = chunks => process(new CompressionStream('brotli'), chunks);
+const text = result => new TextDecoder().decode(result.output);
+
+promise_test(async () => {
+    const result = await decompress(Array.from(validInput, byte => new Uint8Array([byte])));
+    assert_equals(result.error, undefined);
+    assert_equals(text(result), expectedOutput);
+}, 'Single byte chunks');
+
+promise_test(async () => {
+    const result = await decompress([validInput, new Uint8Array()]);
+    assert_equals(result.error, undefined);
+    assert_equals(text(result), expectedOutput);
+}, 'Empty chunk after the end of the stream');
+
+promise_test(async () => {
+    const result = await decompress([validInput, validInput]);
+    assert_true(result.error instanceof TypeError);
+    assert_equals(text(result), expectedOutput);
+}, 'Second stream in a later chunk');
+
+promise_test(async () => {
+    const result = await decompress([]);
+    assert_true(result.error instanceof TypeError);
+}, 'No input');
+
+promise_test(async () => {
+    for (let length = 1; length < validInput.length; ++length) {
+        const result = await decompress([validInput.slice(0, length)]);
+        assert_true(result.error instanceof TypeError, `${length} bytes`);
+    }
+}, 'Truncated input');
+
+promise_test(async () => {
+    const result = await decompress([new Uint8Array(64).fill(0xFF), validInput]);
+    assert_true(result.error instanceof TypeError);
+    assert_equals(result.output.byteLength, 0);
+}, 'Valid chunk after corrupt input');
+
+promise_test(async () => {
+    // This is a complete and empty stream with a 30 bit window.
+    const result = await decompress([new Uint8Array([0x11, 0xDE])]);
+    assert_true(result.error instanceof TypeError);
+}, 'Large window');
+
+promise_test(async () => {
+    const chunk = new Uint8Array(256 * 1024);
+    const compressed = await compress([chunk, new Uint8Array(), chunk, chunk, chunk]);
+    assert_equals(compressed.error, undefined);
+    assert_less_than(compressed.output.byteLength, 1024);
+    const result = await decompress([new Uint8Array(compressed.output)]);
+    assert_equals(result.error, undefined);
+    assert_equals(result.output.byteLength, 4 * chunk.length);
+    assert_equals(new Uint8Array(result.output).findIndex(byte => byte), -1);
+}, 'Small input with a large output');
+
+promise_test(async () => {
+    const compressed = await compress([]);
+    assert_equals(compressed.error, undefined);
+    const result = await decompress([new Uint8Array(compressed.output)]);
+    assert_equals(result.error, undefined);
+    assert_equals(result.output.byteLength, 0);
+}, 'Compressing nothing');
+</script>

@@ -27,6 +27,7 @@
 
 #include "BufferSource.h"
 #include "ExceptionOr.h"
+#include "SharedBuffer.h"
 #include <JavaScriptCore/GenericTypedArrayViewInlines.h>
 #include <JavaScriptCore/JSCInlines.h>
 #include <JavaScriptCore/JSGenericTypedArrayViewInlines.h>
@@ -37,11 +38,16 @@ namespace WebCore {
 ExceptionOr<Ref<DecompressionStreamDecoder>> DecompressionStreamDecoder::create(unsigned char formatChar)
 {
     auto format = static_cast<Formats::CompressionFormat>(formatChar);
-#if !PLATFORM(COCOA)
+#if !PLATFORM(COCOA) && !USE(BROTLI)
     if (format == Formats::CompressionFormat::Brotli)
         return Exception { ExceptionCode::NotSupportedError, "Unsupported algorithm"_s };
 #endif
-    return adoptRef(*new DecompressionStreamDecoder(format));
+    Ref decoder = adoptRef(*new DecompressionStreamDecoder(format));
+#if USE(BROTLI)
+    if (format == Formats::CompressionFormat::Brotli && !decoder->initializeBrotli())
+        return Exception { ExceptionCode::TypeError, "Initialization Failed."_s };
+#endif
+    return decoder;
 }
 
 ExceptionOr<RefPtr<Uint8Array>> DecompressionStreamDecoder::decode(const BufferSource&& input)
@@ -77,6 +83,9 @@ ExceptionOr<Ref<JSC::ArrayBuffer>> DecompressionStreamDecoder::decompress(std::s
 #if PLATFORM(COCOA)
     if (m_format == Formats::CompressionFormat::Brotli)
         return decompressAppleCompressionFramework(input);
+#elif USE(BROTLI)
+    if (m_format == Formats::CompressionFormat::Brotli)
+        return decompressBrotli(input);
 #endif
     return decompressZlib(input);
 }
@@ -186,5 +195,80 @@ ExceptionOr<Ref<JSC::ArrayBuffer>> DecompressionStreamDecoder::decompressZlib(st
 
     return decompressedData.releaseNonNull();
 }
+
+#if USE(BROTLI)
+bool DecompressionStreamDecoder::initializeBrotli()
+{
+    m_brotliDecoder.reset(BrotliDecoderCreateInstance(nullptr, nullptr, nullptr));
+    return !!m_brotliDecoder;
+}
+
+ExceptionOr<Ref<JSC::ArrayBuffer>> DecompressionStreamDecoder::decompressBrotli(std::span<const uint8_t> input)
+{
+    // Only kept for the next call if the stream continues.
+    auto decoder = std::exchange(m_brotliDecoder, nullptr);
+    if (!decoder && !m_didReachBrotliStreamEnd)
+        return Exception { ExceptionCode::TypeError, "Failed to Decode Data."_s };
+
+    size_t allocateSize = startingAllocationSize;
+    SharedBufferBuilder storage;
+
+    size_t availableIn = input.size();
+    const uint8_t* nextIn = input.data();
+    bool didReachStreamEnd = m_didReachBrotliStreamEnd;
+    bool shouldDecompress = !didReachStreamEnd;
+
+    while (shouldDecompress) {
+        Vector<uint8_t> output;
+        if (!output.tryReserveInitialCapacity(allocateSize)) {
+            allocateSize /= 4;
+
+            if (allocateSize < startingAllocationSize)
+                return Exception { ExceptionCode::OutOfMemoryError };
+
+            continue;
+        }
+
+        output.grow(allocateSize);
+
+        size_t availableOut = output.size();
+        uint8_t* nextOut = output.mutableSpan().data();
+
+        auto result = BrotliDecoderDecompressStream(decoder.get(), &availableIn, &nextIn, &availableOut, &nextOut, nullptr);
+        if (result == BROTLI_DECODER_RESULT_ERROR)
+            return Exception { ExceptionCode::TypeError, "Failed to Decode Data."_s };
+
+        didReachStreamEnd = result == BROTLI_DECODER_RESULT_SUCCESS;
+
+        // The decoder can ask for more input while it still has output.
+        shouldDecompress = result == BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT || BrotliDecoderHasMoreOutput(decoder.get());
+
+        if (!shouldDecompress && m_didFinish && !didReachStreamEnd)
+            return Exception { ExceptionCode::TypeError, "Incomplete compressed input."_s };
+
+        output.shrink(output.size() - availableOut);
+        storage.append(WTF::move(output));
+
+        // An ArrayBuffer cannot be created from more data than this.
+        if (storage.size() > std::numeric_limits<unsigned>::max())
+            return Exception { ExceptionCode::OutOfMemoryError };
+
+        if (allocateSize < maxAllocationSize)
+            allocateSize *= 2;
+    }
+
+    RefPtr decompressedData = storage.takeBufferAsArrayBuffer();
+    if (!decompressedData)
+        return Exception { ExceptionCode::OutOfMemoryError };
+
+    m_didReachBrotliStreamEnd = didReachStreamEnd;
+    if (!didReachStreamEnd)
+        m_brotliDecoder = WTF::move(decoder);
+    else if (availableIn)
+        m_didDetectExtraBytes = true;
+
+    return decompressedData.releaseNonNull();
+}
+#endif // USE(BROTLI)
 
 } // namespace WebCore

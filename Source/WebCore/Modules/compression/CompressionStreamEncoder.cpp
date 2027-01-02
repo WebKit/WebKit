@@ -85,6 +85,9 @@ ExceptionOr<Ref<JSC::ArrayBuffer>> CompressionStreamEncoder::compress(std::span<
 #if PLATFORM(COCOA)
     if (m_format == Formats::CompressionFormat::Brotli)
         return compressAppleCompressionFramework(input);
+#elif USE(BROTLI)
+    if (m_format == Formats::CompressionFormat::Brotli)
+        return compressBrotli(input);
 #endif
     return compressZlib(input);
 }
@@ -157,5 +160,66 @@ ExceptionOr<Ref<JSC::ArrayBuffer>> CompressionStreamEncoder::compressZlib(std::s
 
     return compressedData.releaseNonNull();
 }
+
+#if USE(BROTLI)
+bool CompressionStreamEncoder::initializeBrotli()
+{
+    m_brotliEncoder.reset(BrotliEncoderCreateInstance(nullptr, nullptr, nullptr));
+    return m_brotliEncoder && BrotliEncoderSetParameter(m_brotliEncoder.get(), BROTLI_PARAM_QUALITY, brotliQuality);
+}
+
+ExceptionOr<Ref<JSC::ArrayBuffer>> CompressionStreamEncoder::compressBrotli(std::span<const uint8_t> input)
+{
+    // Only kept for the next call if the stream continues.
+    auto encoder = std::exchange(m_brotliEncoder, nullptr);
+    if (!encoder)
+        return Exception { ExceptionCode::TypeError, "Failed to compress data."_s };
+
+    size_t allocateSize = std::max(input.size(), startingAllocationSize);
+    SharedBufferBuilder storage;
+
+    auto operation = m_didFinish ? BROTLI_OPERATION_FINISH : BROTLI_OPERATION_PROCESS;
+    size_t availableIn = input.size();
+    const uint8_t* nextIn = input.data();
+    bool shouldCompress = true;
+
+    while (shouldCompress) {
+        Vector<uint8_t> output;
+        if (!output.tryReserveInitialCapacity(allocateSize)) {
+            allocateSize /= 4;
+
+            if (allocateSize < startingAllocationSize)
+                return Exception { ExceptionCode::OutOfMemoryError };
+
+            continue;
+        }
+
+        output.grow(allocateSize);
+
+        size_t availableOut = output.size();
+        uint8_t* nextOut = output.mutableSpan().data();
+
+        if (!BrotliEncoderCompressStream(encoder.get(), operation, &availableIn, &nextIn, &availableOut, &nextOut, nullptr))
+            return Exception { ExceptionCode::TypeError, "Failed to compress data."_s };
+
+        shouldCompress = availableIn || BrotliEncoderHasMoreOutput(encoder.get());
+
+        output.shrink(output.size() - availableOut);
+        storage.append(WTF::move(output));
+
+        if (allocateSize < maxAllocationSize)
+            allocateSize *= 2;
+    }
+
+    RefPtr compressedData = storage.takeBufferAsArrayBuffer();
+    if (!compressedData)
+        return Exception { ExceptionCode::OutOfMemoryError };
+
+    if (!m_didFinish)
+        m_brotliEncoder = WTF::move(encoder);
+
+    return compressedData.releaseNonNull();
+}
+#endif // USE(BROTLI)
 
 } // namespace WebCore

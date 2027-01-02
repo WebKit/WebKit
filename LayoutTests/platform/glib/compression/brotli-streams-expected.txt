@@ -1,0 +1,11 @@
+
+PASS Single byte chunks
+PASS Empty chunk after the end of the stream
+PASS Second stream in a later chunk
+PASS No input
+PASS Truncated input
+PASS Valid chunk after corrupt input
+PASS Large window
+PASS Small input with a large output
+PASS Compressing nothing
+
