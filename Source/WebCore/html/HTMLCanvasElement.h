@@ -64,9 +64,9 @@ class VideoFrame;
 class WebGLRenderingContextBase;
 class WebCoreOpaqueRoot;
 struct CanvasRenderingContext2DSettings;
+struct CanvasUpdateElementGeometryOptions;
 struct ImageBitmapRenderingContextSettings;
 struct UncachedString;
-struct UpdateElementGeometryOptions;
 
 class HTMLCanvasElement final : public HTMLElement, public ActiveDOMObject, public CanvasBase {
     WTF_MAKE_TZONE_ALLOCATED(HTMLCanvasElement);
@@ -99,7 +99,7 @@ public:
     ExceptionOr<void> updateElementGeometry(Ref<Element>&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder);
     ExceptionOr<void> clearElementGeometry(Ref<Element>&&);
 
-    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
+    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const CanvasUpdateElementGeometryOptions&);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
     ExceptionOr<Ref<DOMMatrix>> getElementTransform(const Element&);
 

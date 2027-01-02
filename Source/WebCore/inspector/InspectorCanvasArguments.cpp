@@ -27,8 +27,8 @@
 #include "config.h"
 #include "InspectorCanvasArguments.h"
 
+#include "CanvasUpdateElementGeometryOptions.h"
 #include "Path2D.h"
-#include "UpdateElementGeometryOptions.h"
 #include "WebGLBuffer.h"
 #include "WebGLFramebuffer.h"
 #include "WebGLProgram.h"
@@ -313,7 +313,7 @@ NODELETE static std::optional<InspectorCanvasProcessedArgument> processJSON(Ref<
     return { { WTF::move(valueIndex), swizzleType } };
 }
 
-static Ref<JSON::Object> process(InspectorCanvas&, const UpdateElementGeometryOptions& updateElementGeometryOptions)
+static Ref<JSON::Object> process(InspectorCanvas&, const CanvasUpdateElementGeometryOptions& updateElementGeometryOptions)
 {
     return updateElementGeometryOptions.toJSON();
 }
@@ -410,9 +410,9 @@ auto InspectorCanvasArgumentProcessor<IDLDictionary<DOMMatrix2DInit>>::operator(
     return {{ WTF::move(array), RecordingSwizzleType::DOMMatrix }};
 }
 
-auto InspectorCanvasArgumentProcessor<IDLDictionary<UpdateElementGeometryOptions>>::operator()(InspectorCanvas& context, const UpdateElementGeometryOptions& argument) -> std::optional<InspectorCanvasProcessedArgument>
+auto InspectorCanvasArgumentProcessor<IDLDictionary<CanvasUpdateElementGeometryOptions>>::operator()(InspectorCanvas& context, const CanvasUpdateElementGeometryOptions& argument) -> std::optional<InspectorCanvasProcessedArgument>
 {
-    return processJSON(context.valueIndexForData(process(context, argument)->toJSONString()), RecordingSwizzleType::UpdateElementGeometryOptions);
+    return processJSON(context.valueIndexForData(process(context, argument)->toJSONString()), RecordingSwizzleType::CanvasUpdateElementGeometryOptions);
 }
 
 // MARK: - Strings

@@ -1431,6 +1431,7 @@ set(WebCore_NON_SVG_IDL_FILES
     html/canvas/CanvasTextBaseline.idl
     html/canvas/CanvasToneMapping.idl
     html/canvas/CanvasToneMappingMode.idl
+    html/canvas/CanvasUpdateElementGeometryOptions.idl
     html/canvas/ImageBitmapRenderingContext.idl
     html/canvas/ImageBitmapRenderingContextSettings.idl
     html/canvas/ImageSmoothingQuality.idl
@@ -1439,7 +1440,6 @@ set(WebCore_NON_SVG_IDL_FILES
     html/canvas/Path2D.idl
     html/canvas/PredefinedColorSpace.idl
     html/canvas/RenderingMode.idl
-    html/canvas/UpdateElementGeometryOptions.idl
 
     html/closewatcher/CloseWatcher.idl
 

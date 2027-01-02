@@ -1849,6 +1849,7 @@ html/canvas/CanvasRenderingContext.cpp
 html/canvas/CanvasRenderingContext2D.cpp @header:RenderStyleGetters @cost:8
 html/canvas/CanvasRenderingContext2DBase.cpp @header:RenderStyleGetters @cost:9
 html/canvas/CanvasStyle.cpp
+html/canvas/CanvasUpdateElementGeometryOptions.cpp
 html/canvas/EXTBlendMinMax.cpp
 html/canvas/EXTClipControl.cpp
 html/canvas/EXTColorBufferFloat.cpp
@@ -1889,7 +1890,6 @@ html/canvas/PaintRenderingContext2D.cpp
 html/canvas/Path2D.cpp
 html/canvas/PlaceholderRenderingContext.cpp
 html/canvas/PredefinedColorSpace.cpp
-html/canvas/UpdateElementGeometryOptions.cpp
 html/canvas/WebGL2RenderingContext.cpp
 html/canvas/WebGLBlendFuncExtended.cpp
 html/canvas/WebGLBuffer.cpp
@@ -4218,6 +4218,7 @@ JSCanvasToneMappingMode.cpp
 JSCanvasTextDrawingStyles.cpp
 JSCanvasTextRendering.cpp
 JSCanvasTransform.cpp
+JSCanvasUpdateElementGeometryOptions.cpp
 JSCanvasUserInterface.cpp
 JSCaptionDisplaySettingsOptions.cpp
 JSCaretPosition.cpp
@@ -5368,7 +5369,6 @@ JSUnderlyingSourceStartCallback.cpp
 JSUndoItem.cpp
 JSUndoManager.cpp
 JSUnknownCredentialOptions.cpp
-JSUpdateElementGeometryOptions.cpp
 JSUserActivation.cpp
 JSUserMessageHandler.cpp
 JSUserMessageHandlersNamespace.cpp

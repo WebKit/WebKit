@@ -14710,9 +14710,9 @@
 		7C3A1E2F4B5D6A7081920004 /* PlanarImageConverterCV.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = PlanarImageConverterCV.h; sourceTree = "<group>"; };
 		7C3A1E2F4B5D6A7081920005 /* PlanarImageConverterCV.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = PlanarImageConverterCV.mm; sourceTree = "<group>"; };
 		729D052E25313E2600422098 /* RenderingResourceIdentifier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = RenderingResourceIdentifier.h; sourceTree = "<group>"; };
-		729E39483066D74800AFE142 /* UpdateElementGeometryOptions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = UpdateElementGeometryOptions.idl; sourceTree = "<group>"; };
-		729E39493066D76E00AFE142 /* UpdateElementGeometryOptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = UpdateElementGeometryOptions.h; sourceTree = "<group>"; };
-		729E394A3066E85F00AFE142 /* UpdateElementGeometryOptions.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = UpdateElementGeometryOptions.cpp; sourceTree = "<group>"; };
+		729E39483066D74800AFE142 /* CanvasUpdateElementGeometryOptions.idl */ = {isa = PBXFileReference; lastKnownFileType = text; path = CanvasUpdateElementGeometryOptions.idl; sourceTree = "<group>"; };
+		729E39493066D76E00AFE142 /* CanvasUpdateElementGeometryOptions.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = CanvasUpdateElementGeometryOptions.h; sourceTree = "<group>"; };
+		729E394A3066E85F00AFE142 /* CanvasUpdateElementGeometryOptions.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = CanvasUpdateElementGeometryOptions.cpp; sourceTree = "<group>"; };
 		72A13A9F274C5CC700E2A88E /* FilterEffectApplier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FilterEffectApplier.h; sourceTree = "<group>"; };
 		72A13AB6274DCEDC00E2A88E /* FEColorMatrixSoftwareApplier.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FEColorMatrixSoftwareApplier.cpp; sourceTree = "<group>"; };
 		72A13AB7274DCEDC00E2A88E /* FEColorMatrixSoftwareApplier.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FEColorMatrixSoftwareApplier.h; sourceTree = "<group>"; };
@@ -28911,6 +28911,9 @@
 				7224293F301ABB3600856621 /* CanvasToneMappingMode.h */,
 				72242940301ABB3600856621 /* CanvasToneMappingMode.idl */,
 				7C193BB51F5E0EB80088F3E6 /* CanvasTransform.idl */,
+				729E394A3066E85F00AFE142 /* CanvasUpdateElementGeometryOptions.cpp */,
+				729E39493066D76E00AFE142 /* CanvasUpdateElementGeometryOptions.h */,
+				729E39483066D74800AFE142 /* CanvasUpdateElementGeometryOptions.idl */,
 				7C193BB81F5E0EBA0088F3E6 /* CanvasUserInterface.idl */,
 				724ED3291A3A7E5400F5F13C /* EXTBlendMinMax.cpp */,
 				724ED32A1A3A7E5400F5F13C /* EXTBlendMinMax.h */,
@@ -29037,9 +29040,6 @@
 				BCA5591D263F10B9007F19B3 /* PredefinedColorSpace.cpp */,
 				BCA5591A263F10B9007F19B3 /* PredefinedColorSpace.h */,
 				BCA5591C263F10B9007F19B3 /* PredefinedColorSpace.idl */,
-				729E394A3066E85F00AFE142 /* UpdateElementGeometryOptions.cpp */,
-				729E39493066D76E00AFE142 /* UpdateElementGeometryOptions.h */,
-				729E39483066D74800AFE142 /* UpdateElementGeometryOptions.idl */,
 				D3F3D35B1A69A5060059FC2B /* WebGL2RenderingContext.cpp */,
 				D3F3D35C1A69A5060059FC2B /* WebGL2RenderingContext.h */,
 				D3F3D35D1A69A5060059FC2B /* WebGL2RenderingContext.idl */,

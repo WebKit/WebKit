@@ -35,6 +35,7 @@
 #include "CanvasPattern.h"
 #include "CanvasRenderingContext2D.h"
 #include "CanvasRenderingContext2DSettings.h"
+#include "CanvasUpdateElementGeometryOptions.h"
 #include "ContainerNodeInlines.h"
 #include "DOMMatrix.h"
 #include "DocumentQuirks.h"
@@ -75,7 +76,6 @@
 #include "ScriptTrackingPrivacyCategory.h"
 #include "Settings.h"
 #include "StringAdaptors.h"
-#include "UpdateElementGeometryOptions.h"
 #include "WebCoreOpaqueRoot.h"
 #include <JavaScriptCore/JSCInlines.h>
 #include <math.h>
@@ -388,7 +388,7 @@ ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(Ref<Element>&& elemen
     return { };
 }
 
-ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(const CanvasElementImageSource& source, const UpdateElementGeometryOptions& options)
+ExceptionOr<void> HTMLCanvasElement::updateElementGeometry(const CanvasElementImageSource& source, const CanvasUpdateElementGeometryOptions& options)
 {
     auto element = canvasDrawableElement(source);
     if (element.hasException())
