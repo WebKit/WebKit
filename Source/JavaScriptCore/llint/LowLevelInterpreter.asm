@@ -233,6 +233,7 @@ const ArithProfileIntInt = constexpr (BinaryArithProfile::observedIntIntBits())
 const ArithProfileNumberInt = constexpr (BinaryArithProfile::observedNumberIntBits())
 const ArithProfileIntNumber = constexpr (BinaryArithProfile::observedIntNumberBits())
 const ArithProfileNumberNumber = constexpr (BinaryArithProfile::observedNumberNumberBits())
+const ArithProfileDoubleResult = constexpr (ObservedResults::doubleResultBits)
 
 # Pointer Tags
 const AddressDiversified = 1

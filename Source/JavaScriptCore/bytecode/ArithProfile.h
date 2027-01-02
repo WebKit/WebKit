@@ -75,6 +75,7 @@ public:
         Int52Overflow    = 1 << 4,
         HeapBigInt       = 1 << 5,
     };
+    static constexpr uint8_t doubleResultBits = Int32Overflow | Int52Overflow | NegZeroDouble | NonNegZeroDouble;
     static constexpr uint32_t numBitsNeeded = 6;
 
     static constexpr int64_t int52OverflowPoint = static_cast<int64_t>(1) << (JSValue::numberOfInt52Bits - 1);

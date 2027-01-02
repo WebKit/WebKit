@@ -594,7 +594,9 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_pow)
     JSValue right = GET_C(bytecode.m_rhs).jsValue();
     JSValue result = jsPow(globalObject, left, right);
     CHECK_EXCEPTION();
-    RETURN(result);
+    RETURN_WITH_PROFILING(result, {
+        updateArithProfileForBinaryArithOp(globalObject, codeBlock, pc, result, left, right);
+    });
 }
 
 JSC_DEFINE_COMMON_SLOW_PATH(slow_path_lshift)

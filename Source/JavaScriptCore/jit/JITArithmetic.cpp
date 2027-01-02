@@ -679,7 +679,15 @@ void JIT::emit_op_pow(const JSInstruction* currentInstruction)
     rshift32(TrustedImm32(1), rightGPR);
     branchTest32(NonZero, rightGPR).linkTo(loop, this);
 
+    JumpList notInt32;
+    branchConvertDoubleToInt32(fpRegT1, resultGPR, notInt32, fpRegT0);
+    boxInt32(resultGPR, resultGPR);
+    Jump done = jump();
+    notInt32.link(this);
+    if (shouldEmitProfiling())
+        m_unlinkedCodeBlock->binaryArithProfile(bytecode.m_profileIndex).emitSetDouble(*this, scratchGPR);
     boxDouble(fpRegT1, resultGPR);
+    done.link(this);
     emitPutVirtualRegister(result, resultGPR);
 }
 

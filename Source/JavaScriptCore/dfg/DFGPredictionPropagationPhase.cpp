@@ -411,6 +411,15 @@ private:
             break;
         }
 
+        case ArithPow: {
+            SpeculatedType left = node->child1()->prediction();
+            SpeculatedType right = node->child2()->prediction();
+
+            if (left && right)
+                changed |= mergePrediction(m_graph.powShouldSpeculateInt32(node) ? SpecInt32Only : SpecBytecodeDouble);
+            break;
+        }
+
         case ValuePow: {
             SpeculatedType left = node->child1()->prediction();
             SpeculatedType right = node->child2()->prediction();
@@ -420,11 +429,17 @@ private:
                     changed |= mergePrediction(SpecHeapBigInt);
                 else if (node->child1()->shouldSpeculateBigInt() && node->child2()->shouldSpeculateBigInt())
                     changed |= mergePrediction(SpecBigInt);
-                else if (isFullNumberOrBooleanSpeculationExpectingDefined(left)
+                else if (!m_graph.binaryArithShouldSpeculateUntyped(node)
+                    && isFullNumberOrBooleanSpeculationExpectingDefined(left)
                     && isFullNumberOrBooleanSpeculationExpectingDefined(right))
-                    changed |= mergePrediction(SpecBytecodeDouble);
-                else
-                    changed |= mergePrediction(SpecBytecodeDouble | SpecBigInt);
+                    changed |= mergePrediction(m_graph.powShouldSpeculateInt32(node) ? SpecInt32Only : SpecBytecodeDouble);
+                else {
+                    changed |= mergePrediction(SpecInt32Only | SpecBytecodeDouble);
+                    if (node->mayHaveBigIntResult()
+                        || (left & SpecBigInt)
+                        || (right & SpecBigInt))
+                        changed |= mergePrediction(SpecBigInt);
+                }
             }
             break;
         }
@@ -1238,7 +1253,6 @@ private:
             setPrediction(SpecString);
             break;
 
-        case ArithPow:
         case ArithSqrt:
         case ArithFRound:
         case ArithF16Round:
@@ -1646,6 +1660,7 @@ private:
         case ArithMul:
         case ArithDiv:
         case ArithMod:
+        case ArithPow:
         case ArithAbs:
         case ArithSign:
         case GetByVal:

@@ -109,14 +109,23 @@ private:
 
     void fixupArithPow(Node* node)
     {
-        if (node->child2()->shouldSpeculateInt32OrBooleanForArithmetic()) {
-            fixDoubleOrBooleanEdge(node->child1());
-            fixIntOrBooleanEdge(node->child2());
-            return;
-        }
-
+        bool speculateInt32 = m_graph.powShouldSpeculateInt32(node);
         fixDoubleOrBooleanEdge(node->child1());
-        fixDoubleOrBooleanEdge(node->child2());
+        if (node->child2()->shouldSpeculateInt32OrBooleanForArithmetic())
+            fixIntOrBooleanEdge(node->child2());
+        else
+            fixDoubleOrBooleanEdge(node->child2());
+
+        if (speculateInt32) {
+            Node* doubleResult = m_insertionSet.insertNode(m_indexInBlock, SpecBytecodeDouble, *node);
+            doubleResult->setResult(NodeResultDouble);
+            doubleResult->clearFlags(NodeMustGenerate);
+            NodeFlags bytecodeUseFlags = node->flags() & NodeBytecodeBackPropMask;
+            node->setOpAndDefaultFlags(DoubleAsInt32);
+            node->mergeFlags(bytecodeUseFlags);
+            node->children.initialize(Edge(doubleResult, DoubleRepUse), Edge(), Edge());
+            node->setArithMode(Arith::CheckOverflowAndNegativeZero);
+        }
     }
 
     void fixupArithDiv(Node* node, Edge& leftChild, Edge& rightChild)

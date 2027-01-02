@@ -40,6 +40,7 @@
 #include "FunctionAllowlist.h"
 #include "JITScannable.h"
 #include "JumpTable.h"
+#include "MathCommon.h"
 #include "MethodOfGettingAValueProfile.h"
 #include <wtf/BitSet.h>
 #include <wtf/BitVector.h>
@@ -698,8 +699,27 @@ public:
         return node->canSpeculateInt32(pass == PrimaryPass ? DFGRareCase : AllRareCases);
     }
 
-    // The Math.min and Math.max host functions and thunks box an integral result as an Int32, and the
-    // profiles of the code using the result expect that.
+    bool powShouldSpeculateInt32(Node* node)
+    {
+        ASSERT(node->op() == ArithPow || node->op() == ValuePow);
+        if (node->op() == ValuePow && (binaryArithShouldSpeculateHeapBigInt(node) || binaryArithShouldSpeculateUntyped(node)))
+            return false;
+        if (node->mayHaveNonIntResult())
+            return false;
+        if (nodeMayOverflowInt32(node->arithNodeFlags(), AllRareCases) || nodeMayNegZero(node->arithNodeFlags(), AllRareCases))
+            return false;
+        if (hasExitSite(node, Overflow) || hasExitSite(node, NegativeZero))
+            return false;
+        if (node->child1()->isNumberConstant() && node->child2()->isNumberConstant()) {
+            double result = operationMathPow(node->child1()->asNumber(), node->child2()->asNumber());
+            if (!jsNumber(result).isInt32())
+                return false;
+        }
+        return true;
+    }
+
+    // The Math.min, Math.max, and pow host functions and fast paths box an integral result as an
+    // Int32, and the profiles of the code using the result expect that.
     static bool valueRepBoxesIntegralDoubleAsInt32(Node* valueRep)
     {
         ASSERT(valueRep->op() == ValueRep);

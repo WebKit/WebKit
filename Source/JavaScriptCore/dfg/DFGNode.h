@@ -969,7 +969,7 @@ public:
     bool nodeOperationBoxesIntegralResultAsInt32()
     {
         ASSERT(hasDoubleResult());
-        return m_op == ArithMin || m_op == ArithMax;
+        return m_op == ArithMin || m_op == ArithMax || m_op == ArithPow;
     }
 
     bool valueRepBoxesIntegralDoubleAsInt32() const
