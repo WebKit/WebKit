@@ -36,9 +36,8 @@
 
 # Filter issues
 svg/crash-svg-filter-empty-viewport.svg                                          [ Failure ]
-svg/filters/feImage-filterUnits-userSpaceOnUse-primitiveUnits-userSpaceOnUse.svg [ ImageOnlyFailure ]
-svg/filters/feImage-late-indirect-update.svg                                     [ ImageOnlyFailure ]
-svg/filters/feImage-reference-svg-primitive.svg                                  [ ImageOnlyFailure ]
+# LBSE keeps a stale feImage image after the transform of the referenced element changes.
+svg/filters/feImage-animated-transform-on-target-rect.svg                        [ ImageOnlyFailure ]
 svg/filters/filter-on-filter-for-text.svg                                        [ ImageOnlyFailure ]
 svg/filters/filter-on-tspan.svg                                                  [ ImageOnlyFailure ]
 svg/filters/svg-gaussianblur-edgeMode-duplicate.svg                              [ ImageOnlyFailure ]
@@ -187,6 +186,9 @@ svg/compositing/transform-change-repainting-no-viewBox-repaintRects.html        
 svg/compositing/transform-change-repainting-viewBox-repaintRects.html                                             [ Pass ]
 svg/custom/pattern-content-inheritance-cycle.svg                                                                  [ Pass ]
 svg/filters/feImage-filterUnits-objectBoundingBox-primitiveUnits-userSpaceOnUse.svg                               [ Pass ]
+svg/filters/feImage-filterUnits-userSpaceOnUse-primitiveUnits-userSpaceOnUse.svg                                  [ Pass ]
+svg/filters/feImage-late-indirect-update.svg                                                                      [ Pass ]
+svg/filters/feImage-reference-svg-primitive.svg                                                                   [ Pass ]
 svg/transforms/layout-tiny-elements-in-scaled-group.svg                                                           [ Pass ]
 svg/transforms/rotation-origin-in-small-units.svg                                                                 [ Pass ]
 svg/transforms/rotation-tiny-element-in-group.svg                                                                 [ Pass ]

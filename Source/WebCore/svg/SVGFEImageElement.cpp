@@ -34,6 +34,7 @@
 #include "LegacyRenderSVGResource.h"
 #include "LegacyRenderSVGResourceFEImage.h"
 #include "NativeImage.h"
+#include "Page.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderLayer.h"
 #include "RenderLayerInlines.h"
@@ -309,7 +310,13 @@ std::tuple<RefPtr<ImageBuffer>, FloatRect> SVGFEImageElement::imageBufferForEffe
     }
 
     auto scaledImageRect = GraphicsContext::scaledImageBufferRect(renderer->repaintRectInLocalCoordinates(), scale);
-    RefPtr imageBuffer = destinationContext.createImageBufferForScaledRect(scaledImageRect, scale);
+    std::optional<RenderingMode> renderingMode;
+    if (layerRenderer) {
+        RefPtr page = document().page();
+        if (!page || !page->preferredFilterRenderingModes(destinationContext, IsRenderingSVGFilter::Yes).contains(FilterRenderingMode::Accelerated))
+            renderingMode = RenderingMode::Unaccelerated;
+    }
+    RefPtr imageBuffer = destinationContext.createImageBufferForScaledRect(scaledImageRect, scale, ColorSpace::SRGB(), renderingMode);
     if (!imageBuffer)
         return { };
 
