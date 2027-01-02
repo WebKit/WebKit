@@ -42,7 +42,7 @@
 namespace JSC {
 
 namespace Yarr {
-struct YarrPattern;
+struct YarrPatternMetadata;
 }
 
 struct RegExpRepresentation;
@@ -221,7 +221,7 @@ private:
     RegExp(VM&, StringImpl*, OptionSet<Yarr::Flags>);
     void finishCreation(VM&);
 
-    void updateMetadataFromPattern(Yarr::YarrPattern&);
+    void updateMetadata(Yarr::YarrPatternMetadata&);
     void updateDirectMatchOnly8BitJITCode();
 
     static RegExp* createWithoutCaching(VM&, StringImpl*, OptionSet<Yarr::Flags>);

@@ -164,41 +164,40 @@ RegExp::RegExp(VM& vm, StringImpl* patternString, OptionSet<Yarr::Flags> flags)
 void RegExp::finishCreation(VM& vm)
 {
     Base::finishCreation(vm);
-    Yarr::YarrPattern pattern(m_patternString, m_flags, m_constructionErrorCode);
+    Yarr::YarrPatternMetadata metadata;
+    m_constructionErrorCode = Yarr::parseMetadata(m_patternString, m_flags, metadata);
     if (!isValid()) {
         m_state = ParseError;
         return;
     }
 
-    updateMetadataFromPattern(pattern);
+    updateMetadata(metadata);
 }
 
-void RegExp::updateMetadataFromPattern(Yarr::YarrPattern& pattern)
+void RegExp::updateMetadata(Yarr::YarrPatternMetadata& metadata)
 {
-    // We don't need to rebuild the metadata because m_patternString and m_flags never
-    // change and all the YarrPatterns that end up here are constructed from them.
+    // m_patternString and m_flags never change, so all metadata passed here is parsed from them.
     if (m_hasMetadata) {
-        ASSERT(equal(m_atom.get(), pattern.m_atom.get()));
-        ASSERT(m_specificPattern == pattern.m_specificPattern);
-        ASSERT(m_numSubpatterns == pattern.m_numSubpatterns);
-        ASSERT(!!m_rareData == (!pattern.m_captureGroupNames.isEmpty() || !pattern.m_namedGroupToParenIndices.isEmpty()));
-        ASSERT(!m_rareData || m_rareData->m_captureGroupNames.size() == pattern.m_captureGroupNames.size());
-        ASSERT(!m_rareData || m_rareData->m_numDuplicateNamedCaptureGroups == pattern.m_numDuplicateNamedCaptureGroups);
+        ASSERT(equal(m_atom.get(), metadata.m_atom.get()));
+        ASSERT(m_specificPattern == metadata.m_specificPattern);
+        ASSERT(m_numSubpatterns == metadata.m_numSubpatterns);
+        ASSERT(!!m_rareData == (!metadata.m_captureGroupNames.isEmpty() || !metadata.m_namedGroupToParenIndices.isEmpty()));
+        ASSERT(!m_rareData || m_rareData->m_captureGroupNames.size() == metadata.m_captureGroupNames.size());
+        ASSERT(!m_rareData || m_rareData->m_numDuplicateNamedCaptureGroups == metadata.m_numDuplicateNamedCaptureGroups);
         return;
     }
 
-    m_atom = WTF::move(pattern.m_atom);
-    m_specificPattern = pattern.m_specificPattern;
-    m_numSubpatterns = pattern.m_numSubpatterns;
+    m_atom = WTF::move(metadata.m_atom);
+    m_specificPattern = metadata.m_specificPattern;
+    m_numSubpatterns = metadata.m_numSubpatterns;
 
-    if (!pattern.m_captureGroupNames.isEmpty() || !pattern.m_namedGroupToParenIndices.isEmpty()) {
+    if (!metadata.m_captureGroupNames.isEmpty() || !metadata.m_namedGroupToParenIndices.isEmpty()) {
         auto rareData = makeUnique<RareData>();
-        rareData->m_numDuplicateNamedCaptureGroups = pattern.m_numDuplicateNamedCaptureGroups;
-        rareData->m_captureGroupNames = FixedVector<RefPtr<AtomStringImpl>>::map(pattern.m_captureGroupNames, [](auto& name) {
+        rareData->m_numDuplicateNamedCaptureGroups = metadata.m_numDuplicateNamedCaptureGroups;
+        rareData->m_captureGroupNames = FixedVector<RefPtr<AtomStringImpl>>::map(metadata.m_captureGroupNames, [](auto& name) {
             return AtomStringImpl::add(name);
-
         });
-        rareData->m_namedGroupToParenIndices.swap(pattern.m_namedGroupToParenIndices);
+        rareData->m_namedGroupToParenIndices.swap(metadata.m_namedGroupToParenIndices);
         // The concurrent GC thread reads m_rareData in visitChildren, so it must observe a fully initialized RareData.
         WTF::storeStoreFence();
         m_rareData = WTF::move(rareData);
@@ -322,7 +321,7 @@ void RegExp::byteCodeCompileIfNecessary(VM* vm)
         m_state = ParseError;
         return;
     }
-    updateMetadataFromPattern(pattern);
+    updateMetadata(pattern);
 
     m_regExpBytecode = byteCodeCompilePattern(vm, pattern, m_constructionErrorCode);
     if (!m_regExpBytecode) {
@@ -343,7 +342,7 @@ void RegExp::compile(VM* vm, Yarr::CharSize charSize, std::optional<StringView> 
         m_state = ParseError;
         return;
     }
-    updateMetadataFromPattern(pattern);
+    updateMetadata(pattern);
 
     if (!hasCode()) {
         ASSERT(m_state == NotCompiled);
@@ -429,7 +428,7 @@ void RegExp::compileMatchOnly(VM* vm, Yarr::CharSize charSize, std::optional<Str
         m_state = ParseError;
         return;
     }
-    updateMetadataFromPattern(pattern);
+    updateMetadata(pattern);
 
     if (!hasCode()) {
         ASSERT(m_state == NotCompiled);
