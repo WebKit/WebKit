@@ -237,6 +237,10 @@ WebAutomationSession::~WebAutomationSession()
         sandboxExtension->revoke();
 #endif
 #if ENABLE(REMOTE_INSPECTOR)
+    // Pending replies can outlive this object; the channel they would be sent through does not.
+    if (auto* channel = std::exchange(m_remoteChannel, nullptr))
+        m_frontendRouter->disconnectFrontend(*channel);
+
     disconnectAllInspectorPassthroughChannels();
 #endif
     ASSERT(!m_client);
