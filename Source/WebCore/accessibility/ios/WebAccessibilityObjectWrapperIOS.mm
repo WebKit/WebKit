@@ -74,6 +74,7 @@
 #import "WAKWindow.h"
 #import "WebCoreThread.h"
 #import <CoreText/CoreText.h>
+#import <pal/cocoa/SPIConstants.h>
 #import <wtf/Borrow.h>
 #import <wtf/HashFunctions.h>
 #import <wtf/IterationStatus.h>
