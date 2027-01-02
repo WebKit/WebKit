@@ -425,6 +425,20 @@ void AssemblyHelpers::loadPropertyWithEncodedOffset(GPRReg object, GPRReg encode
     loadValue(BaseIndex(result, encodedOffset, TimesEight), result);
 }
 
+void AssemblyHelpers::loadPropertyWithEncodedOffsetBranchless(GPRReg object, GPRReg encodedOffset, GPRReg result, GPRReg scratch)
+{
+    ASSERT(noOverlap(object, encodedOffset, scratch));
+    ASSERT(noOverlap(encodedOffset, result));
+#if CPU(ARM64)
+    loadPtr(Address(object, JSObject::butterflyOffset()), scratch);
+    moveConditionally64(GreaterThanOrEqual, encodedOffset, TrustedImm32(0), object, scratch, result);
+    loadValue(BaseIndex(result, encodedOffset, TimesEight), result);
+#else
+    UNUSED_PARAM(scratch);
+    loadPropertyWithEncodedOffset(object, encodedOffset, result);
+#endif
+}
+
 void AssemblyHelpers::storePropertyWithEncodedOffset(GPRReg value, GPRReg object, GPRReg encodedOffset, GPRReg scratch)
 {
     // Actually, object can be the same as scratch.
@@ -438,10 +452,34 @@ void AssemblyHelpers::storePropertyWithEncodedOffset(GPRReg value, GPRReg object
     storeValue(value, BaseIndex(scratch, encodedOffset, TimesEight));
 }
 
-template<uint32_t primaryMask, ptrdiff_t primaryEntriesOffset, uint32_t secondaryMask, ptrdiff_t secondaryEntriesOffset>
+void AssemblyHelpers::storePropertyWithEncodedOffsetBranchless(GPRReg value, GPRReg object, GPRReg encodedOffset, GPRReg scratch)
+{
+    ASSERT(noOverlap(object, encodedOffset, scratch));
+    ASSERT(noOverlap(value, scratch));
+#if CPU(ARM64)
+    loadPtr(Address(object, JSObject::butterflyOffset()), scratch);
+    moveConditionally64(GreaterThanOrEqual, encodedOffset, TrustedImm32(0), object, scratch, scratch);
+    storeValue(value, BaseIndex(scratch, encodedOffset, TimesEight));
+#else
+    storePropertyWithEncodedOffset(value, object, encodedOffset, scratch);
+#endif
+}
+
+template<typename Entry, unsigned primaryHashShift2, unsigned secondaryHashShift, uint32_t primaryMask, ptrdiff_t primaryEntriesOffset, uint32_t secondaryMask, ptrdiff_t secondaryEntriesOffset, bool loadThirdWord>
 AssemblyHelpers::JumpList AssemblyHelpers::findMegamorphicCacheEntry(VM& vm, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl* uid, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR)
 {
-    using Entry = MegamorphicCache::LoadEntry;
+    constexpr ptrdiff_t structureIDOffset = [] {
+        if constexpr (std::is_same_v<Entry, MegamorphicCache::StoreEntry>)
+            return Entry::offsetOfOldStructureID();
+        else
+            return Entry::offsetOfStructureID();
+    }();
+    static_assert(sizeof(Entry) == 16 || sizeof(Entry) == 24);
+    static_assert(!Entry::offsetOfUid());
+    static_assert(structureIDOffset == 8);
+    static_assert(Entry::offsetOfEpoch() == 12);
+    static_assert(!loadThirdWord || sizeof(Entry) == 24);
+    static_assert(primaryEntriesOffset <= std::numeric_limits<int32_t>::max());
 
     // uidGPR can be InvalidGPRReg if uid is non-nullptr.
     if (!uid)
@@ -451,14 +489,8 @@ AssemblyHelpers::JumpList AssemblyHelpers::findMegamorphicCacheEntry(VM& vm, GPR
     JumpList slowCases;
 
     load32(Address(baseGPR, JSCell::structureIDOffset()), scratch1GPR);
-#if CPU(ARM64)
-    extractUnsignedBitfield32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift1), TrustedImm32(32 - MegamorphicCache::structureIDHashShift1), scratch2GPR);
-    xorUnsignedRightShift32(scratch2GPR, scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift2), scratch3GPR);
-#else
     urshift32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift1), scratch2GPR);
-    urshift32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift2), scratch3GPR);
-    xor32(scratch2GPR, scratch3GPR);
-#endif
+    xorUnsignedRightShift32(scratch2GPR, scratch1GPR, TrustedImm32(primaryHashShift2), scratch3GPR);
     if (uid)
         add32(TrustedImm32(uid->hash()), scratch3GPR);
     else {
@@ -472,55 +504,62 @@ AssemblyHelpers::JumpList AssemblyHelpers::findMegamorphicCacheEntry(VM& vm, GPR
         addUnsignedRightShift32(scratch3GPR, scratch2GPR, TrustedImm32(StringImpl::s_flagCount), scratch3GPR);
     }
 
+    auto scaleEntryIndex = [&] {
+        if constexpr (sizeof(Entry) == 24)
+            getEffectiveAddress(BaseIndex(scratch3GPR, scratch3GPR, TimesTwo), scratch3GPR);
+        else {
+            static_assert(sizeof(Entry) == 16);
+            add32(scratch3GPR, scratch3GPR);
+        }
+    };
+
+    auto probeEntry = [&](JumpList& failCases) {
+        if (uid)
+            failCases.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfUid()), TrustedImmPtr(uid)));
+        else
+            failCases.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfUid()), uidGPR));
+        if constexpr (loadThirdWord)
+            loadPair64(Address(scratch3GPR, structureIDOffset), scratch1GPR, scratch3GPR);
+        else
+            load64(Address(scratch3GPR, structureIDOffset), scratch1GPR);
+        xor64(scratch2GPR, scratch1GPR);
+        failCases.append(branchTest64(NonZero, scratch1GPR, TrustedImm64(0x0000ffffffffffffULL)));
+    };
+
     and32(TrustedImm32(primaryMask), scratch3GPR);
-    if (hasOneBitSet(sizeof(Entry))) // is a power of 2
-        lshift32(TrustedImm32(getLSBSet(sizeof(Entry))), scratch3GPR);
-    else
-        mul32(TrustedImm32(sizeof(Entry)), scratch3GPR, scratch3GPR);
+    scaleEntryIndex();
     auto& cache = vm.ensureMegamorphicCache();
-    move(TrustedImmPtr(&cache), scratch2GPR);
-    addPtr(scratch2GPR, scratch3GPR);
-    if constexpr (primaryEntriesOffset)
-        addPtr(TrustedImm32(primaryEntriesOffset), scratch3GPR);
+    if constexpr (MegamorphicCache::offsetOfEpoch() <= primaryEntriesOffset && primaryEntriesOffset - MegamorphicCache::offsetOfEpoch() <= 255) {
+        move(TrustedImmPtr(std::bit_cast<uint8_t*>(&cache) + primaryEntriesOffset), scratch2GPR);
+        getEffectiveAddress(BaseIndex(scratch2GPR, scratch3GPR, TimesEight), scratch3GPR);
+        load16(Address(scratch2GPR, MegamorphicCache::offsetOfEpoch() - primaryEntriesOffset), scratch2GPR);
+    } else {
+        move(TrustedImmPtr(&cache), scratch2GPR);
+        getEffectiveAddress(BaseIndex(scratch2GPR, scratch3GPR, TimesEight, static_cast<int32_t>(primaryEntriesOffset)), scratch3GPR);
+        load16(Address(scratch2GPR, MegamorphicCache::offsetOfEpoch()), scratch2GPR);
+    }
 
-    load16(Address(scratch2GPR, MegamorphicCache::offsetOfEpoch()), scratch2GPR);
+    // scratch2GPR = structureID | (globalEpoch << 32); bits 48..63 stay zero so xor leaves entry[14..15] intact.
+    // A primary hit with a stale epoch also falls through to the secondary probe, which checks the
+    // same packed key and rejects stale entries to slowCases; combining both checks avoids an extra
+    // branch on the common hit path.
+    orLeftShift64(scratch1GPR, scratch2GPR, TrustedImm32(32), scratch2GPR);
+    probeEntry(primaryFail);
 
-    primaryFail.append(branch32(NotEqual, scratch1GPR, Address(scratch3GPR, Entry::offsetOfStructureID())));
-    if (uid)
-        primaryFail.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfUid()), TrustedImmPtr(uid)));
-    else
-        primaryFail.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfUid()), uidGPR));
-    // We already hit StructureID and uid. And we get stale epoch for this entry.
-    // Since all entries in the secondary cache has stale epoch for this StructureID and uid pair, we should just go to the slow case.
-    slowCases.append(branch32WithMemory16(NotEqual, Address(scratch3GPR, Entry::offsetOfEpoch()), scratch2GPR));
-
-    // Primary hit: scratch3GPR points at the matching entry. Skip the secondary lookup.
     Jump primaryHit = jump();
 
-    // Secondary cache lookup. Now,
-    //   1. scratch1GPR holds StructureID.
-    //   2. scratch2GPR holds global epoch.
     primaryFail.link(this);
     if (uid)
-        add32(TrustedImm32(static_cast<uint32_t>(std::bit_cast<uintptr_t>(uid))), scratch1GPR, scratch3GPR);
+        add32(TrustedImm32(static_cast<uint32_t>(std::bit_cast<uintptr_t>(uid))), scratch2GPR, scratch3GPR);
     else
-        add32(uidGPR, scratch1GPR, scratch3GPR);
-    addUnsignedRightShift32(scratch3GPR, scratch3GPR, TrustedImm32(MegamorphicCache::structureIDHashShift3), scratch3GPR);
+        add32(uidGPR, scratch2GPR, scratch3GPR);
+    addUnsignedRightShift32(scratch3GPR, scratch3GPR, TrustedImm32(secondaryHashShift), scratch3GPR);
     and32(TrustedImm32(secondaryMask), scratch3GPR);
-    if constexpr (hasOneBitSet(sizeof(Entry))) // is a power of 2
-        lshift32(TrustedImm32(getLSBSet(sizeof(Entry))), scratch3GPR);
-    else
-        mul32(TrustedImm32(sizeof(Entry)), scratch3GPR, scratch3GPR);
-    addPtr(TrustedImmPtr(std::bit_cast<uint8_t*>(&cache) + secondaryEntriesOffset), scratch3GPR);
+    scaleEntryIndex();
+    move(TrustedImmPtr(std::bit_cast<uint8_t*>(&cache) + secondaryEntriesOffset), scratch1GPR);
+    getEffectiveAddress(BaseIndex(scratch1GPR, scratch3GPR, TimesEight), scratch3GPR);
+    probeEntry(slowCases);
 
-    slowCases.append(branch32(NotEqual, scratch1GPR, Address(scratch3GPR, Entry::offsetOfStructureID())));
-    if (uid)
-        slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfUid()), TrustedImmPtr(uid)));
-    else
-        slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfUid()), uidGPR));
-    slowCases.append(branch32WithMemory16(NotEqual, Address(scratch3GPR, Entry::offsetOfEpoch()), scratch2GPR));
-
-    // Secondary hit falls through; the primary hit converges here. scratch3GPR points at the entry.
     primaryHit.link(this);
 
     return slowCases;
@@ -537,16 +576,20 @@ AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicProperty(VM& vm, GPRRe
     ASSERT(noOverlap(lookupBaseGPR, uidGPR, scratch2GPR, scratch3GPR));
 
     using Entry = MegamorphicCache::LoadEntry;
+    static_assert(Entry::offsetOfEncodedOffset() == 14);
+    static_assert(Entry::offsetOfHolder() == 16);
     JumpList slowCases = findMegamorphicCacheEntry<
+        Entry,
+        MegamorphicCache::structureIDHashShift2, MegamorphicCache::structureIDHashShift3,
         MegamorphicCache::loadCachePrimaryMask, MegamorphicCache::offsetOfLoadCachePrimaryEntries(),
-        MegamorphicCache::loadCacheSecondaryMask, MegamorphicCache::offsetOfLoadCacheSecondaryEntries()>(
+        MegamorphicCache::loadCacheSecondaryMask, MegamorphicCache::offsetOfLoadCacheSecondaryEntries(),
+        true>(
             vm, lookupBaseGPR, uidGPR, uid, scratch1GPR, scratch2GPR, scratch3GPR);
 
-    loadPtr(Address(scratch3GPR, Entry::offsetOfHolder()), scratch2GPR);
-    auto missed = branchTestPtr(Zero, scratch2GPR);
-    moveConditionally64(Equal, scratch2GPR, TrustedImm32(std::bit_cast<uintptr_t>(JSCell::seenMultipleCalleeObjects())), baseGPR, scratch2GPR, scratch1GPR);
-    load16SignedExtendTo64(Address(scratch3GPR, Entry::offsetOfEncodedOffset()), scratch2GPR);
-    loadPropertyWithEncodedOffset(scratch1GPR, scratch2GPR, resultGPR);
+    auto missed = branchTestPtr(Zero, scratch3GPR);
+    moveConditionally64(Equal, scratch3GPR, TrustedImm32(std::bit_cast<uintptr_t>(JSCell::seenMultipleCalleeObjects())), baseGPR, scratch3GPR, scratch3GPR);
+    rshift64(scratch1GPR, TrustedImm32(48), scratch2GPR);
+    loadPropertyWithEncodedOffsetBranchless(scratch3GPR, scratch2GPR, resultGPR, scratch1GPR);
     auto done = jump();
 
     missed.link(this);
@@ -560,14 +603,19 @@ AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicProperty(VM& vm, GPRRe
 AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicPrivateProperty(VM& vm, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl* uid, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR)
 {
     using Entry = MegamorphicCache::LoadEntry;
+    static_assert(Entry::offsetOfEncodedOffset() == 14);
+    static_assert(Entry::offsetOfHolder() == 16);
     JumpList slowCases = findMegamorphicCacheEntry<
+        Entry,
+        MegamorphicCache::structureIDHashShift2, MegamorphicCache::structureIDHashShift3,
         MegamorphicCache::loadCachePrimaryMask, MegamorphicCache::offsetOfLoadCachePrimaryEntries(),
-        MegamorphicCache::loadCacheSecondaryMask, MegamorphicCache::offsetOfLoadCacheSecondaryEntries()>(
+        MegamorphicCache::loadCacheSecondaryMask, MegamorphicCache::offsetOfLoadCacheSecondaryEntries(),
+        true>(
             vm, baseGPR, uidGPR, uid, scratch1GPR, scratch2GPR, scratch3GPR);
 
-    slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, Entry::offsetOfHolder()), TrustedImmPtr(JSCell::seenMultipleCalleeObjects())));
-    load16SignedExtendTo64(Address(scratch3GPR, Entry::offsetOfEncodedOffset()), scratch2GPR);
-    loadPropertyWithEncodedOffset(baseGPR, scratch2GPR, resultGPR);
+    slowCases.append(branch64(NotEqual, scratch3GPR, TrustedImm32(std::bit_cast<uintptr_t>(JSCell::seenMultipleCalleeObjects()))));
+    rshift64(scratch1GPR, TrustedImm32(48), scratch2GPR);
+    loadPropertyWithEncodedOffsetBranchless(baseGPR, scratch2GPR, resultGPR, scratch1GPR);
 
     return slowCases;
 }
@@ -575,199 +623,62 @@ AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicPrivateProperty(VM& vm
 AssemblyHelpers::JumpList AssemblyHelpers::loadMegamorphicGetterSetter(VM& vm, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl* uid, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR)
 {
     using Entry = MegamorphicCache::GetterEntry;
+    static_assert(Entry::offsetOfEncodedOffset() == 14);
+    static_assert(Entry::offsetOfHolder() == 16);
     JumpList slowCases = findMegamorphicCacheEntry<
+        Entry,
+        MegamorphicCache::structureIDHashShift2, MegamorphicCache::structureIDHashShift3,
         MegamorphicCache::getterCachePrimaryMask, MegamorphicCache::offsetOfGetterCachePrimaryEntries(),
-        MegamorphicCache::getterCacheSecondaryMask, MegamorphicCache::offsetOfGetterCacheSecondaryEntries()>(
+        MegamorphicCache::getterCacheSecondaryMask, MegamorphicCache::offsetOfGetterCacheSecondaryEntries(),
+        true>(
             vm, baseGPR, uidGPR, uid, scratch1GPR, scratch2GPR, scratch3GPR);
 
-    loadPtr(Address(scratch3GPR, Entry::offsetOfHolder()), scratch1GPR);
-    moveConditionally64(Equal, scratch1GPR, TrustedImm32(std::bit_cast<uintptr_t>(JSCell::seenMultipleCalleeObjects())), baseGPR, scratch1GPR, scratch1GPR);
-    load16SignedExtendTo64(Address(scratch3GPR, Entry::offsetOfEncodedOffset()), scratch2GPR);
-    loadPropertyWithEncodedOffset(scratch1GPR, scratch2GPR, resultGPR);
+    moveConditionally64(Equal, scratch3GPR, TrustedImm32(std::bit_cast<uintptr_t>(JSCell::seenMultipleCalleeObjects())), baseGPR, scratch3GPR, scratch3GPR);
+    rshift64(scratch1GPR, TrustedImm32(48), scratch2GPR);
+    loadPropertyWithEncodedOffsetBranchless(scratch3GPR, scratch2GPR, resultGPR, scratch1GPR);
 
     return slowCases;
 }
 
 std::tuple<AssemblyHelpers::JumpList, AssemblyHelpers::JumpList> AssemblyHelpers::storeMegamorphicProperty(VM& vm, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl* uid, GPRReg valueGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR)
 {
-    // uidGPR can be InvalidGPRReg if uid is non-nullptr.
+    using Entry = MegamorphicCache::StoreEntry;
+    static_assert(Entry::offsetOfEncodedOffset() == 14);
+    JumpList slowCases = findMegamorphicCacheEntry<
+        Entry,
+        MegamorphicCache::structureIDHashShift4, MegamorphicCache::structureIDHashShift5,
+        MegamorphicCache::storeCachePrimaryMask, MegamorphicCache::offsetOfStoreCachePrimaryEntries(),
+        MegamorphicCache::storeCacheSecondaryMask, MegamorphicCache::offsetOfStoreCacheSecondaryEntries()>(
+            vm, baseGPR, uidGPR, uid, scratch1GPR, scratch2GPR, scratch3GPR);
 
-    if (!uid)
-        ASSERT(uidGPR != InvalidGPRReg);
-
-    JumpList primaryFail;
-    JumpList slowCases;
     JumpList reallocatingCases;
-
-    load32(Address(baseGPR, JSCell::structureIDOffset()), scratch1GPR);
-#if CPU(ARM64)
-    extractUnsignedBitfield32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift1), TrustedImm32(32 - MegamorphicCache::structureIDHashShift1), scratch2GPR);
-    xorUnsignedRightShift32(scratch2GPR, scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift4), scratch3GPR);
-#else
-    urshift32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift1), scratch2GPR);
-    urshift32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift4), scratch3GPR);
-    xor32(scratch2GPR, scratch3GPR);
-#endif
-
-    if (uid)
-        add32(TrustedImm32(uid->hash()), scratch3GPR);
-    else {
-        // Note that we don't test if the hash is zero here. AtomStringImpl's can't have a zero
-        // hash, however, a SymbolImpl may. But, because this is a cache, we don't care. We only
-        // ever load the result from the cache if the cache entry matches what we are querying for.
-        // So we either get super lucky and use zero for the hash and somehow collide with the entity
-        // we're looking for, or we realize we're comparing against another entity, and go to the
-        // slow path anyways.
-        load64(Address(uidGPR, UniquedStringImpl::stateOffset()), scratch2GPR);
-        addUnsignedRightShift32(scratch3GPR, scratch2GPR, TrustedImm32(StringImpl::s_flagCount), scratch3GPR);
-    }
-
-    and32(TrustedImm32(MegamorphicCache::storeCachePrimaryMask), scratch3GPR);
-    if (hasOneBitSet(sizeof(MegamorphicCache::StoreEntry))) // is a power of 2
-        lshift32(TrustedImm32(getLSBSet(sizeof(MegamorphicCache::StoreEntry))), scratch3GPR);
-    else
-        mul32(TrustedImm32(sizeof(MegamorphicCache::StoreEntry)), scratch3GPR, scratch3GPR);
-    auto& cache = vm.ensureMegamorphicCache();
-    move(TrustedImmPtr(&cache), scratch2GPR);
-    addPtr(scratch2GPR, scratch3GPR);
-    addPtr(TrustedImmPtr(MegamorphicCache::offsetOfStoreCachePrimaryEntries()), scratch3GPR);
-
-    load16(Address(scratch2GPR, MegamorphicCache::offsetOfEpoch()), scratch2GPR);
-
-    primaryFail.append(branch32(NotEqual, scratch1GPR, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfOldStructureID())));
-    if (uid)
-        primaryFail.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfUid()), TrustedImmPtr(uid)));
-    else
-        primaryFail.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfUid()), uidGPR));
-    // We already hit StructureID and uid. And we get stale epoch for this entry.
-    // Since all entries in the secondary cache has stale epoch for this StructureID and uid pair, we should just go to the slow case.
-    slowCases.append(branch32WithMemory16(NotEqual, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfEpoch()), scratch2GPR));
-
-    // Cache hit!
-    Label cacheHit = label();
-    reallocatingCases.append(branchTest8(NonZero, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfReallocating())));
-    load32(Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfNewStructureID()), scratch2GPR);
-    load16SignedExtendTo64(Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfEncodedOffset()), scratch3GPR);
-    auto replaceCase = branch32(Equal, scratch2GPR, scratch1GPR);
+    reallocatingCases.append(branchTest8(NonZero, Address(scratch3GPR, Entry::offsetOfReallocating())));
+    load32(Address(scratch3GPR, Entry::offsetOfNewStructureID()), scratch3GPR);
+    auto replaceCase = branch32(Equal, scratch3GPR, scratch2GPR);
 
     // We only support non-allocating transition. This means we do not need to nuke Structure* for transition here.
-    store32(scratch2GPR, Address(baseGPR, JSCell::structureIDOffset()));
+    store32(scratch3GPR, Address(baseGPR, JSCell::structureIDOffset()));
 
     replaceCase.link(this);
-    storePropertyWithEncodedOffset(valueGPR, baseGPR, scratch3GPR, scratch1GPR);
-    auto done = jump();
-
-    // Secondary cache lookup
-    primaryFail.link(this);
-    if (uid)
-        add32(TrustedImm32(static_cast<uint32_t>(std::bit_cast<uintptr_t>(uid))), scratch1GPR, scratch3GPR);
-    else
-        add32(uidGPR, scratch1GPR, scratch3GPR);
-    addUnsignedRightShift32(scratch3GPR, scratch3GPR, TrustedImm32(MegamorphicCache::structureIDHashShift5), scratch3GPR);
-    and32(TrustedImm32(MegamorphicCache::storeCacheSecondaryMask), scratch3GPR);
-    if constexpr (hasOneBitSet(sizeof(MegamorphicCache::StoreEntry))) // is a power of 2
-        lshift32(TrustedImm32(getLSBSet(sizeof(MegamorphicCache::StoreEntry))), scratch3GPR);
-    else
-        mul32(TrustedImm32(sizeof(MegamorphicCache::StoreEntry)), scratch3GPR, scratch3GPR);
-    addPtr(TrustedImmPtr(std::bit_cast<uint8_t*>(&cache) + MegamorphicCache::offsetOfStoreCacheSecondaryEntries()), scratch3GPR);
-
-    slowCases.append(branch32(NotEqual, scratch1GPR, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfOldStructureID())));
-    if (uid)
-        slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfUid()), TrustedImmPtr(uid)));
-    else
-        slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfUid()), uidGPR));
-    slowCases.append(branch32WithMemory16(NotEqual, Address(scratch3GPR, MegamorphicCache::StoreEntry::offsetOfEpoch()), scratch2GPR));
-    jump().linkTo(cacheHit, this);
-
-    done.link(this);
+    rshift64(scratch1GPR, TrustedImm32(48), scratch3GPR);
+    storePropertyWithEncodedOffsetBranchless(valueGPR, baseGPR, scratch3GPR, scratch1GPR);
 
     return std::tuple { slowCases, reallocatingCases };
 }
 
 AssemblyHelpers::JumpList AssemblyHelpers::hasMegamorphicProperty(VM& vm, GPRReg baseGPR, GPRReg uidGPR, UniquedStringImpl* uid, GPRReg resultGPR, GPRReg scratch1GPR, GPRReg scratch2GPR, GPRReg scratch3GPR)
 {
-    // uidGPR can be InvalidGPRReg if uid is non-nullptr.
+    using Entry = MegamorphicCache::HasEntry;
+    static_assert(Entry::offsetOfResult() == 14);
+    JumpList slowCases = findMegamorphicCacheEntry<
+        Entry,
+        MegamorphicCache::structureIDHashShift6, MegamorphicCache::structureIDHashShift7,
+        MegamorphicCache::hasCachePrimaryMask, MegamorphicCache::offsetOfHasCachePrimaryEntries(),
+        MegamorphicCache::hasCacheSecondaryMask, MegamorphicCache::offsetOfHasCacheSecondaryEntries()>(
+            vm, baseGPR, uidGPR, uid, scratch1GPR, scratch2GPR, scratch3GPR);
 
-    if (!uid)
-        ASSERT(uidGPR != InvalidGPRReg);
-
-    JumpList primaryFail;
-    JumpList slowCases;
-
-    load32(Address(baseGPR, JSCell::structureIDOffset()), scratch1GPR);
-#if CPU(ARM64)
-    extractUnsignedBitfield32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift1), TrustedImm32(32 - MegamorphicCache::structureIDHashShift1), scratch2GPR);
-    xorUnsignedRightShift32(scratch2GPR, scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift6), scratch3GPR);
-#else
-    urshift32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift1), scratch2GPR);
-    urshift32(scratch1GPR, TrustedImm32(MegamorphicCache::structureIDHashShift6), scratch3GPR);
-    xor32(scratch2GPR, scratch3GPR);
-#endif
-    if (uid)
-        add32(TrustedImm32(uid->hash()), scratch3GPR);
-    else {
-        // Note that we don't test if the hash is zero here. AtomStringImpl's can't have a zero
-        // hash, however, a SymbolImpl may. But, because this is a cache, we don't care. We only
-        // ever load the result from the cache if the cache entry matches what we are querying for.
-        // So we either get super lucky and use zero for the hash and somehow collide with the entity
-        // we're looking for, or we realize we're comparing against another entity, and go to the
-        // slow path anyways.
-        load64(Address(uidGPR, UniquedStringImpl::stateOffset()), scratch2GPR);
-        addUnsignedRightShift32(scratch3GPR, scratch2GPR, TrustedImm32(StringImpl::s_flagCount), scratch3GPR);
-    }
-
-    and32(TrustedImm32(MegamorphicCache::hasCachePrimaryMask), scratch3GPR);
-    if (hasOneBitSet(sizeof(MegamorphicCache::HasEntry))) // is a power of 2
-        lshift32(TrustedImm32(getLSBSet(sizeof(MegamorphicCache::HasEntry))), scratch3GPR);
-    else
-        mul32(TrustedImm32(sizeof(MegamorphicCache::HasEntry)), scratch3GPR, scratch3GPR);
-    auto& cache = vm.ensureMegamorphicCache();
-    move(TrustedImmPtr(&cache), scratch2GPR);
-    addPtr(scratch2GPR, scratch3GPR);
-    addPtr(TrustedImmPtr(MegamorphicCache::offsetOfHasCachePrimaryEntries()), scratch3GPR);
-
-    load16(Address(scratch2GPR, MegamorphicCache::offsetOfEpoch()), scratch2GPR);
-
-    primaryFail.append(branch32(NotEqual, scratch1GPR, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfStructureID())));
-    if (uid)
-        primaryFail.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfUid()), TrustedImmPtr(uid)));
-    else
-        primaryFail.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfUid()), uidGPR));
-    // We already hit StructureID and uid. And we get stale epoch for this entry.
-    // Since all entries in the secondary cache has stale epoch for this StructureID and uid pair, we should just go to the slow case.
-    slowCases.append(branch32WithMemory16(NotEqual, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfEpoch()), scratch2GPR));
-
-    // Cache hit!
-    Label cacheHit = label();
-    load16(Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfResult()), scratch2GPR);
+    urshift64(scratch1GPR, TrustedImm32(48), scratch2GPR);
     boxBoolean(scratch2GPR, resultGPR);
-    auto done = jump();
-
-    // Secondary cache lookup. Now,
-    //   1. scratch1GPR holds StructureID.
-    //   2. scratch2GPR holds global epoch.
-    primaryFail.link(this);
-    if (uid)
-        add32(TrustedImm32(static_cast<uint32_t>(std::bit_cast<uintptr_t>(uid))), scratch1GPR, scratch3GPR);
-    else
-        add32(uidGPR, scratch1GPR, scratch3GPR);
-    addUnsignedRightShift32(scratch3GPR, scratch3GPR, TrustedImm32(MegamorphicCache::structureIDHashShift7), scratch3GPR);
-    and32(TrustedImm32(MegamorphicCache::hasCacheSecondaryMask), scratch3GPR);
-    if constexpr (hasOneBitSet(sizeof(MegamorphicCache::HasEntry))) // is a power of 2
-        lshift32(TrustedImm32(getLSBSet(sizeof(MegamorphicCache::HasEntry))), scratch3GPR);
-    else
-        mul32(TrustedImm32(sizeof(MegamorphicCache::HasEntry)), scratch3GPR, scratch3GPR);
-    addPtr(TrustedImmPtr(std::bit_cast<uint8_t*>(&cache) + MegamorphicCache::offsetOfHasCacheSecondaryEntries()), scratch3GPR);
-
-    slowCases.append(branch32(NotEqual, scratch1GPR, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfStructureID())));
-    if (uid)
-        slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfUid()), TrustedImmPtr(uid)));
-    else
-        slowCases.append(branchPtr(NotEqual, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfUid()), uidGPR));
-    slowCases.append(branch32WithMemory16(NotEqual, Address(scratch3GPR, MegamorphicCache::HasEntry::offsetOfEpoch()), scratch2GPR));
-    jump().linkTo(cacheHit, this);
-
-    done.link(this);
 
     return slowCases;
 }

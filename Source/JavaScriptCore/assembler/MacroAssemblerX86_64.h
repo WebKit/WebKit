@@ -5522,6 +5522,28 @@ public:
         add32(src1, scratchRegister(), dest);
     }
 
+    void xorUnsignedRightShift32(RegisterID src1, RegisterID src2, TrustedImm32 amount, RegisterID dest)
+    {
+        if (src1 != dest) {
+            urshift32(src2, amount, dest);
+            xor32(src1, dest);
+        } else {
+            urshift32(src2, amount, scratchRegister());
+            xor32(scratchRegister(), dest);
+        }
+    }
+
+    void orLeftShift64(RegisterID src1, RegisterID src2, TrustedImm32 amount, RegisterID dest)
+    {
+        if (src1 != dest) {
+            lshift64(src2, amount, dest);
+            or64(src1, dest);
+        } else {
+            lshift64(src2, amount, scratchRegister());
+            or64(scratchRegister(), dest);
+        }
+    }
+
     void lshift64(TrustedImm32 imm, RegisterID dest)
     {
         if (!(imm.m_value & 0x3f)) [[unlikely]]

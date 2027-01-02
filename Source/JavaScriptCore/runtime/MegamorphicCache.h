@@ -111,9 +111,9 @@ public:
     struct StoreEntry {
         static constexpr ptrdiff_t offsetOfUid() { return OBJECT_OFFSETOF(StoreEntry, m_uid); }
         static constexpr ptrdiff_t offsetOfOldStructureID() { return OBJECT_OFFSETOF(StoreEntry, m_oldStructureID); }
-        static constexpr ptrdiff_t offsetOfNewStructureID() { return OBJECT_OFFSETOF(StoreEntry, m_newStructureID); }
         static constexpr ptrdiff_t offsetOfEpoch() { return OBJECT_OFFSETOF(StoreEntry, m_epoch); }
         static constexpr ptrdiff_t offsetOfEncodedOffset() { return OBJECT_OFFSETOF(StoreEntry, m_encodedOffset); }
+        static constexpr ptrdiff_t offsetOfNewStructureID() { return OBJECT_OFFSETOF(StoreEntry, m_newStructureID); }
         static constexpr ptrdiff_t offsetOfReallocating() { return OBJECT_OFFSETOF(StoreEntry, m_reallocating); }
 
         PropertyOffset offset() const { return propertyOffsetFromIndexRelativeToBase(m_encodedOffset); }
@@ -123,17 +123,17 @@ public:
             ASSERT(isValidOffset(offset) && offset <= maxOffset);
             m_uid = uid;
             m_oldStructureID = oldStructureID;
-            m_newStructureID = newStructureID;
             m_epoch = epoch;
             m_encodedOffset = static_cast<int16_t>(indexRelativeToBase(offset));
+            m_newStructureID = newStructureID;
             m_reallocating = reallocating;
         }
 
         RefPtr<UniquedStringImpl> m_uid;
         StructureID m_oldStructureID { };
-        StructureID m_newStructureID { };
         uint16_t m_epoch { invalidEpoch };
         int16_t m_encodedOffset { 0 };
+        StructureID m_newStructureID { };
         uint8_t m_reallocating { 0 };
     };
 
@@ -323,6 +323,7 @@ public:
 private:
     NODELETE JS_EXPORT_PRIVATE void clearEntries();
 
+    uint16_t m_epoch { 1 };
     std::array<LoadEntry, loadCachePrimarySize> m_loadCachePrimaryEntries { };
     std::array<LoadEntry, loadCacheSecondarySize> m_loadCacheSecondaryEntries { };
     std::array<StoreEntry, storeCachePrimarySize> m_storeCachePrimaryEntries { };
@@ -331,7 +332,6 @@ private:
     std::array<HasEntry, hasCacheSecondarySize> m_hasCacheSecondaryEntries { };
     std::array<GetterEntry, getterCachePrimarySize> m_getterCachePrimaryEntries { };
     std::array<GetterEntry, getterCacheSecondarySize> m_getterCacheSecondaryEntries { };
-    uint16_t m_epoch { 1 };
 };
 
 } // namespace JSC
