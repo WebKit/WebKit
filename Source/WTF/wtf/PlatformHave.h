@@ -1492,7 +1492,10 @@
 // Multichannel (>2 ch) Opus decoding in AudioToolbox's Opus decoder.
 // Compiled in by default starting with the 27 releases (AudioCodecs OPUS_DECODE_MULTICHANNEL=1).
 #if (PLATFORM(IOS_FAMILY) && __IPHONE_OS_VERSION_MIN_REQUIRED >= 270000) \
-    || (PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 270000)
+    || (PLATFORM(MAC) && __MAC_OS_X_VERSION_MIN_REQUIRED >= 270000) \
+    || (PLATFORM(APPLETV) && __TV_OS_VERSION_MIN_REQUIRED >= 270000) \
+    || (PLATFORM(WATCHOS) && __WATCH_OS_VERSION_MIN_REQUIRED >= 270000) \
+    || (PLATFORM(VISION) && __VISION_OS_VERSION_MIN_REQUIRED >= 270000)
 #define HAVE_OPUS_DECODE_MULTICHANNEL 1
 #endif
 
