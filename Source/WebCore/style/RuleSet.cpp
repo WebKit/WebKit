@@ -110,14 +110,9 @@ static bool isHostSelectorMatchingInShadowTree(const CSSSelector& startSelector)
     return !hasOnlyOneCompound && hasHostInLastCompound;
 }
 
-static bool shouldHaveBucketForAttributeName(const CSSSelector& attributeSelector)
+static bool isSVGAnimatableAttributeSelector(const CSSSelector& attributeSelector)
 {
-    // Don't make buckets for lazy attributes since we don't want to synchronize.
-    if (attributeSelector.attribute().localNameLowercase() == HTMLNames::styleAttr->localName())
-        return false;
-    if (SVGElement::animatableAttributeForName(attributeSelector.attribute().localName()) != nullQName())
-        return false;
-    return true;
+    return SVGElement::animatableAttributeForName(attributeSelector.attribute().localName()) != nullQName();
 }
 
 void RuleSet::addRule(const StyleRule& rule, unsigned selectorIndex, unsigned selectorListIndex)
@@ -168,10 +163,12 @@ void RuleSet::addRule(RuleData&& ruleData, CascadeLayerIdentifier cascadeLayerId
 void RuleSet::addRuleToBucket(RuleData& ruleData)
 {
     unsigned classBucketSize = 0;
+    unsigned attributeBucketSize = 0;
     const CSSSelector* idSelector = nullptr;
     const CSSSelector* tagSelector = nullptr;
     const CSSSelector* classSelector = nullptr;
     const CSSSelector* attributeSelector = nullptr;
+    const CSSSelector* styleAttributeSelector = nullptr;
     const CSSSelector* linkSelector = nullptr;
     const CSSSelector* focusSelector = nullptr;
     const CSSSelector* focusVisibleSelector = nullptr;
@@ -188,6 +185,21 @@ void RuleSet::addRuleToBucket(RuleData& ruleData)
 #if ENABLE(VIDEO)
     const CSSSelector* cuePseudoElementSelector = nullptr;
 #endif
+    auto considerAttributeSelector = [&](const CSSSelector& selector) {
+        auto& lowercaseName = selector.attribute().localNameLowercase();
+        if (lowercaseName == HTMLNames::styleAttr->localName()) {
+            // The style attribute is synchronized lazily from the inline style, so it gets a bucket of its own.
+            if (selector.attribute().matches(HTMLNames::styleAttr))
+                styleAttributeSelector = &selector;
+            return;
+        }
+        unsigned bucketSize = rulesCountForName(m_attributeLowercaseLocalNameRules, lowercaseName);
+        if (!attributeSelector || bucketSize < attributeBucketSize) {
+            attributeSelector = &selector;
+            attributeBucketSize = bucketSize;
+        }
+    };
+
     Vector<const CSSSelector*, 4> nestedSelectors;
     // We only process the subject (rightmost) compound.
     for (const CSSSelector* selector = &ruleData.selector(); selector; selector = selector->followingInCompound()) {
@@ -200,8 +212,7 @@ void RuleSet::addRuleToBucket(RuleData& ruleData)
                 break;
             case CSSSelector::Match::List:
                 if (!current->isEquivalentToClassSelector()) {
-                    if (shouldHaveBucketForAttributeName(*current))
-                        attributeSelector = current;
+                    considerAttributeSelector(*current);
                     break;
                 }
                 [[fallthrough]];
@@ -225,8 +236,7 @@ void RuleSet::addRuleToBucket(RuleData& ruleData)
             case CSSSelector::Match::Contain:
             case CSSSelector::Match::Begin:
             case CSSSelector::Match::End:
-                if (shouldHaveBucketForAttributeName(*current))
-                    attributeSelector = current;
+                considerAttributeSelector(*current);
                 break;
             case CSSSelector::Match::Tag:
                 if (current->tagQName().localName() != starAtom())
@@ -414,6 +424,14 @@ void RuleSet::addRuleToBucket(RuleData& ruleData)
     if (attributeSelector) {
         addToRuleSet(attributeSelector->attribute().localName(), m_attributeLocalNameRules, ruleData);
         addToRuleSet(attributeSelector->attribute().localNameLowercase(), m_attributeLowercaseLocalNameRules, ruleData);
+        // SVG elements synchronize animatable attributes lazily, so they can't use the attribute buckets for them.
+        if (isSVGAnimatableAttributeSelector(*attributeSelector))
+            m_svgAnimatableAttributeRules.append(ruleData);
+        return;
+    }
+
+    if (styleAttributeSelector) {
+        m_styleAttributeRules.append(ruleData);
         return;
     }
 
@@ -566,6 +584,8 @@ void RuleSet::traverseRuleDatas(NOESCAPE const Function& function)
     traverseMap(m_tagLowercaseLocalNameRules);
     traverseMap(m_userAgentPartRules);
     traverseMap(m_namedPseudoElementRules);
+    traverseVector(m_svgAnimatableAttributeRules);
+    traverseVector(m_styleAttributeRules);
     traverseVector(m_linkPseudoClassRules);
 #if ENABLE(VIDEO)
     traverseVector(m_cuePseudoRules);
@@ -672,6 +692,8 @@ void RuleSet::shrinkToFit()
     shrinkMapVectorsToFit(m_userAgentPartRules);
     shrinkMapVectorsToFit(m_namedPseudoElementRules);
 
+    m_svgAnimatableAttributeRules.shrinkToFit();
+    m_styleAttributeRules.shrinkToFit();
     m_linkPseudoClassRules.shrinkToFit();
 #if ENABLE(VIDEO)
     m_cuePseudoRules.shrinkToFit();

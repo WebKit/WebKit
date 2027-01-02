@@ -247,15 +247,25 @@ void ElementRuleCollector::collectMatchingRules(const RuleSet& ruleSet, const Ma
         for (auto& className : element.classNames())
             collectMatchingRulesForList(ruleSet.classRules(className), ruleSet, matchRequest);
     }
+    bool isSVGElement = element.isSVGElement();
     if (element.hasAttributesWithoutUpdate() && ruleSet.hasAttributeRules()) {
+        bool skipSVGAnimatableAttributes = isSVGElement && !ruleSet.svgAnimatableAttributeRules().isEmpty();
         Vector<const RuleSet::RuleDataVector*, 4> ruleVectors;
         for (auto& attribute : element.attributes()) {
+            if (skipSVGAnimatableAttributes && SVGElement::animatableAttributeForName(attribute.localName()) != nullQName())
+                continue;
             if (auto* rules = ruleSet.attributeRules(attribute.localName(), isCaseInsensitiveForHTML))
                 ruleVectors.append(rules);
         }
         for (auto* rules : ruleVectors)
             collectMatchingRulesForList(rules, ruleSet, matchRequest);
     }
+    // SVG animatable attributes may not be synchronized yet.
+    if (isSVGElement)
+        collectMatchingRulesForList(ruleSet.svgAnimatableAttributeRules(), ruleSet, matchRequest);
+    // A CSSOM change to the inline style marks the style attribute dirty instead of updating it.
+    if (!ruleSet.styleAttributeRules().isEmpty() && element.mayHaveStyleAttribute())
+        collectMatchingRulesForList(ruleSet.styleAttributeRules(), ruleSet, matchRequest);
 
     if (m_pseudoElementRequest) {
         if (m_pseudoElementRequest->type() == PseudoElementType::UserAgentPartFallback)

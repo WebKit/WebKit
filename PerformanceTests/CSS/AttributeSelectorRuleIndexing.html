@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Performance test for HTML attribute selector rule indexing</title>
+</head>
+<body>
+<div id="container" style="height: 1px; overflow: hidden;"></div>
+<script src="../resources/runner.js"></script>
+<script>
+const ruleCount = 2000;
+const style = document.createElement('style');
+let css = '.toggled * { color: green; }\n';
+for (let i = 0; i < ruleCount; ++i) {
+    switch (i % 4) {
+    case 0:
+        css += `[href*="ad-slot-${i}.example"] { display: none !important; }\n`;
+        break;
+    case 1:
+        css += `[class*="promo-card-${i}"] { display: none !important; }\n`;
+        break;
+    case 2:
+        css += `[style*="z-index: ${10000 + i}"] { display: none !important; }\n`;
+        break;
+    case 3:
+        css += `[width="728"][height="${90 + i}"] { display: none !important; }\n`;
+        break;
+    }
+}
+style.textContent = css;
+document.head.appendChild(style);
+
+const container = document.getElementById('container');
+const tags = ['div', 'span', 'p', 'section', 'article', 'li', 'a', 'img'];
+for (let i = 0; i < 6000; ++i) {
+    const el = document.createElement(tags[i % tags.length]);
+    if (i % 8 === 6)
+        el.setAttribute('href', 'https://content.example/item/' + i);
+    else if (i % 8 === 7) {
+        el.setAttribute('width', '300');
+        el.setAttribute('height', '200');
+    } else if (i % 5 === 0)
+        el.className = 'feed-item';
+    el.textContent = 'x';
+    container.appendChild(el);
+}
+
+PerfTestRunner.measureRunsPerSecond({
+    description: "Style recalculation with 2,000 HTML attribute selectors ([href*=], [class*=], [style*=], [width=][height=]).",
+    run: function() {
+        container.classList.add('toggled');
+        container.offsetHeight;
+
+        container.classList.remove('toggled');
+        container.offsetHeight;
+    }
+});
+</script>
+</body>
+</html>

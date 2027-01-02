@@ -106,6 +106,10 @@ public:
     const RuleDataVector* idRules(const AtomString& key) const LIFETIME_BOUND { return m_idRules.get(key); }
     const RuleDataVector* classRules(const AtomString& key) const LIFETIME_BOUND { return m_classRules.get(key); }
     const RuleDataVector* attributeRules(const AtomString& key, bool isHTMLName) const LIFETIME_BOUND;
+    // Rules from attributeRules() keyed by an SVG animatable attribute name. SVG elements match these without looking at their attributes.
+    const RuleDataVector& svgAnimatableAttributeRules() const LIFETIME_BOUND { return m_svgAnimatableAttributeRules; }
+    // Rules for the style attribute, which may be out of date when the inline style was changed through CSSOM.
+    const RuleDataVector& styleAttributeRules() const LIFETIME_BOUND { return m_styleAttributeRules; }
     const RuleDataVector* tagRules(const AtomString& key, bool isHTMLName) const LIFETIME_BOUND;
     const RuleDataVector* userAgentPartRules(const AtomString& key) const LIFETIME_BOUND { return m_userAgentPartRules.get(key); }
     const RuleDataVector& linkPseudoClassRules() const LIFETIME_BOUND { return m_linkPseudoClassRules; }
@@ -232,6 +236,8 @@ private:
     AtomRuleMap m_tagLowercaseLocalNameRules;
     AtomRuleMap m_userAgentPartRules;
     AtomRuleMap m_namedPseudoElementRules;
+    RuleDataVector m_svgAnimatableAttributeRules;
+    RuleDataVector m_styleAttributeRules;
     RuleDataVector m_linkPseudoClassRules;
 #if ENABLE(VIDEO)
     RuleDataVector m_cuePseudoRules;
