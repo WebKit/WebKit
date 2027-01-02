@@ -753,6 +753,8 @@ void Internals::resetToConsistentState(Page& page)
     captionPreferences->setCaptionsStyleSheetOverride(emptyString());
     captionPreferences->setPreferredLanguage(emptyString());
 
+    page.clearCaptionDisplaySettingsClientForTesting();
+
     if (page.mediaPlaybackIsSuspended())
         page.resumeAllMediaPlayback();
 #endif

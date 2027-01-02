@@ -1,0 +1,37 @@
+<!doctype html><!-- webkit-test-runner [ IPCTestingAPIEnabled=true ] -->
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+window.addEventListener('load', async () => {
+    if (!window.IPC)
+        return testRunner?.notifyDone();
+
+    const { CoreIPC } = await import('./coreipc.js');
+    if (!CoreIPC.UI.WebPageProxy?.ShowCaptionDisplaySettings)
+        return testRunner?.notifyDone();
+
+    const sendWithAnchorBounds = (location, size) => {
+        CoreIPC.UI.WebPageProxy.ShowCaptionDisplaySettings(IPC.webPageProxyID, {
+            identifier: 1,
+            options: {
+                anchorBounds: { optionalValue: { location, size } },
+                xPositionArea: { },
+                yPositionArea: { optionalValue: 0 },
+            },
+        });
+    };
+
+    sendWithAnchorBounds({ x: NaN, y: 0 }, { width: 0, height: 0 });
+    sendWithAnchorBounds({ x: 1e30, y: 1e30 }, { width: 1e30, height: 1e30 });
+    sendWithAnchorBounds({ x: 0, y: 0 }, { width: -10, height: -10 });
+
+    IPC.sendSyncMessage('UI', 0, IPC.messages.WebProcessProxy_TakeInvalidMessageStringForTesting.name, 1000, []);
+    testRunner?.notifyDone();
+});
+</script>
+<body>
+    <p>This test passes if WebKit does not crash.</p>
+</body>
