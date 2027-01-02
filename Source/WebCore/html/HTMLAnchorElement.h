@@ -30,6 +30,7 @@
 #include <WebCore/PrivateClickMeasurement.h>
 #include <WebCore/SharedStringHash.h>
 #include <WebCore/SpeculationRules.h>
+#include <WebCore/Timer.h>
 #include <WebCore/URLDecomposition.h>
 #include <wtf/OptionSet.h>
 
@@ -124,16 +125,19 @@ private:
     void setFullURL(const URL&) final;
 
     void checkForSpeculationRules();
+    void moderatePrefetchHoverTimerFired();
 
     enum class PrefetchEagerness : uint8_t {
         None,
         Conservative,
+        Moderate,
         Immediate,
     };
 
     PrefetchEagerness m_prefetchEagerness { PrefetchEagerness::None };
     Vector<String> m_speculationRulesTags;
     std::optional<ReferrerPolicy> m_prefetchReferrerPolicy;
+    std::unique_ptr<Timer> m_moderatePrefetchHoverTimer;
 
     bool m_hasRootEditableElementForSelectionOnMouseDown { false };
     bool m_wasShiftKeyDownOnMouseDown { false };
