@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400">
+<marker id="marker" markerWidth="20" markerHeight="20" refX="10" refY="10" markerUnits="userSpaceOnUse">
+    <rect width="20" height="20" fill="green"/>
+</marker>
+<filter id="filter" filterUnits="userSpaceOnUse" x="0" y="0" width="400" height="400" color-interpolation-filters="sRGB">
+    <feOffset dx="10" dy="10"/>
+</filter>
+<g filter="url(#filter)">
+    <path d="M 40 50 L 160 50" stroke="blue" stroke-width="4" marker-start="url(#marker)" marker-end="url(#marker)"/>
+</g>
+<g filter="url(#filter)">
+    <path d="M 250 30 L 250 150" stroke="blue" stroke-width="4"/>
+</g>
+<g filter="url(#filter)">
+    <rect x="300" y="200" width="40" height="40" fill="green"/>
+    <path d="M 40 250 L 160 250" stroke="blue" stroke-width="4"/>
+</g>
+<g filter="url(#filter)">
+    <g>
+        <path d="M 40 350 L 160 350" stroke="blue" stroke-width="4"/>
+    </g>
+</g>
+</svg>

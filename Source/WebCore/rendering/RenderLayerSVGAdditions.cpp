@@ -706,7 +706,7 @@ void RenderLayer::paintChildrenInDOMOrderForSVG(GraphicsContext& context, const 
             // viewport container, so no layer descendant ever needs the inverse correction.
             LayoutSize nominalCorrection;
             if (this == paintingInfo.rootLayer && !isPaintingResourceLayerForSVG() && renderer().isSVGLayerAwareRenderer() && !renderer().isRenderSVGRoot())
-                nominalCorrection = toLayoutSize(renderer().nominalSVGLayoutLocation());
+                nominalCorrection = toLayoutSize(renderer().nominalSVGLayoutLocation()) - svgFilterChildLayerCorrection;
 
             for (const auto& fragment : layerFragments) {
                 if (!fragment.shouldPaintContent || fragment.dirtyForegroundRect().isEmpty())

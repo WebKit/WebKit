@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200">
+  <filter id="offsetFilter" filterUnits="userSpaceOnUse" x="0" y="0" width="1600" height="800" color-interpolation-filters="sRGB">
+    <feOffset dx="40" dy="40"/>
+  </filter>
+  <filter id="offsetFilterUnscaled" filterUnits="userSpaceOnUse" x="0" y="0" width="400" height="200" color-interpolation-filters="sRGB">
+    <feOffset dx="10" dy="10"/>
+  </filter>
+  <g filter="url(#offsetFilterUnscaled)">
+    <path d="M20 50 L120 50" stroke="blue" stroke-width="40"/>
+    <rect x="20" y="100" width="100" height="50" fill="lime"/>
+  </g>
+  <g filter="url(#offsetFilter)" transform="scale(0.25)">
+    <path d="M800 200 L1200 200" stroke="blue" stroke-width="160"/>
+    <rect x="800" y="400" width="400" height="200" fill="lime"/>
+  </g>
+</svg>
