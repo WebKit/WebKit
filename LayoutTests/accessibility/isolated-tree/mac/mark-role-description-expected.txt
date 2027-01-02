@@ -1,0 +1,11 @@
+This test ensures the mark role uses the role description 'highlight' from the Core Accessibility API Mappings.
+
+PASS: accessibilityController.accessibleElementById('mark').roleDescription === 'AXRoleDescription: highlight'
+PASS: accessibilityController.accessibleElementById('role-mark').roleDescription === 'AXRoleDescription: highlight'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Some marked text.
+
+Some marked text.

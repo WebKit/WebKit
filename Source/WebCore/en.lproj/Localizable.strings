@@ -2069,7 +2069,7 @@
 "hide closed captions" = "hide closed captions";
 
 /* accessibility role description for a mark element */
-"highlighted" = "highlighted";
+"highlight" = "highlight";
 
 /* accessibility label for hour fields. */
 "hour" = "hour";
