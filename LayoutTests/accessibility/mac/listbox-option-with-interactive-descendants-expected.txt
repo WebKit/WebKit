@@ -2,7 +2,7 @@ This tests that a focusable descendant of an ARIA option is exposed, while an op
 
 PASS: option1.role === 'AXRole: AXStaticText'
 PASS: option1.isSelected === true
-option1: AXTitle: Ann
+option1: AXTitle: Ann Remove Ann
 PASS: !!button1 === true
 PASS: button1.role === 'AXRole: AXButton'
 PASS: button1.parentElement().isEqual(option1) === true

@@ -3617,9 +3617,7 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
         if (RefPtr containerNode = dynamicDowncast<ContainerNode>(node); containerNode && cache) {
             for (Ref element : descendantsOfType<Element>(*containerNode)) {
                 if (RefPtr descendantObject = cache->getOrCreate(element.get()); descendantObject && descendantObject->isHeading()) {
-                    TextUnderElementMode mode;
-                    mode.includeFocusableContent = true;
-                    String nameFromHeading = descendantObject->textUnderElement(mode);
+                    String nameFromHeading = descendantObject->textUnderElement();
                     if (!nameFromHeading.isEmpty())
                         textOrder.append(AccessibilityText(nameFromHeading, AccessibilityTextSource::Heading));
                 }
@@ -3660,21 +3658,6 @@ void AccessibilityNodeObject::visibleText(Vector<AccessibilityText>& textOrder) 
 
     if (dependsOnTextUnderElement()) {
         TextUnderElementMode mode;
-
-        // Headings often include links as direct children. Those links need to be included in text under element.
-        if (isHeading())
-            mode.includeFocusableContent = true;
-
-        // Base-appearance select options can have interactive content (buttons, links) whose text
-        // should be included in the menu item's title for VoiceOver to read.
-        if (RefPtr optionElement = dynamicDowncast<HTMLOptionElement>(node.get()); optionElement && optionElement->isRenderedWithBaseAppearance())
-            mode.includeFocusableContent = true;
-
-#if PLATFORM(IOS_FAMILY)
-        // A button that exposes its interactive descendants still takes its name from all of its content.
-        if ((role() == AccessibilityRole::Button || role() == AccessibilityRole::ToggleButton) && exposesInteractiveDescendants())
-            mode.includeFocusableContent = true;
-#endif
 
         // Track nodes referenced via aria-labelledby to avoid double-counting them
         // when they're encountered again in the tree.
@@ -3971,8 +3954,7 @@ static bool shouldUseAccessibilityObjectInnerText(AccessibilityObject& object, T
     //
     // The goal is to return a reasonable title for the outer container div, because
     // it's focusable - but without making its title be the full inner text, which is
-    // quite long. As a heuristic, skip links, controls, and elements that are usually
-    // containers with lots of children.
+    // quite long. As a heuristic, skip elements that are usually containers with lots of children.
 
     // ARIA states that certain elements are not allowed to expose their children content for name calculation.
     if (mode.childrenInclusion == TextUnderElementMode::Children::IncludeNameFromContentsChildren
@@ -3983,17 +3965,15 @@ static bool shouldUseAccessibilityObjectInnerText(AccessibilityObject& object, T
         return false;
 
     // If something doesn't expose any children, then we can always take the inner text content.
-    // This is what we want when someone puts an <a> inside a <button> for example.
     if (object.isDescendantOfBarrenParent())
         return true;
 
-    // Skip focusable children, so we don't include the text of links and controls. Focusable images only contribute their text alternative, so keep them.
-    if (object.canSetFocusAttribute() && !mode.includeFocusableContent && !object.isImage())
-        return false;
-
     if (mode.descendIntoContainers == DescendIntoContainers::No) {
-        // Skip big container elements like lists, tables, etc.
+        // Skip big container elements like lists, tables, menus, etc.
         if (object.isAccessibilityList() || object.isExposableTable() || object.isTree() || object.isCanvas())
+            return false;
+
+        if (object.isMenu() || object.isMenuBar() || object.isListBox() || object.isRadioGroup() || object.isTabList() || object.isToolbar())
             return false;
     }
 
@@ -4762,7 +4742,7 @@ static String accessibleNameForNode(Node& node, Node* labelledbyNode, DescendInt
     if (axObject) {
         // https://w3c.github.io/accname/#comp_name_from_content: the root of an aria-labelledby or aria-describedby traversal contributes its content regardless of role.
         if (labelledbyNode || axObject->accessibleNameDerivesFromContent())
-            text = axObject->textUnderElement({ TextUnderElementMode::Children::IncludeNameFromContentsChildren, true, true, false, IncludeListMarkerText::No, descendIntoContainers, TrimWhitespace::Yes, labelledbyNode });
+            text = axObject->textUnderElement({ TextUnderElementMode::Children::IncludeNameFromContentsChildren, true, false, IncludeListMarkerText::No, descendIntoContainers, TrimWhitespace::Yes, labelledbyNode });
     } else
         text = (element ? element->innerText() : node.textContent()).simplifyWhiteSpace(isASCIIWhitespace);
 
