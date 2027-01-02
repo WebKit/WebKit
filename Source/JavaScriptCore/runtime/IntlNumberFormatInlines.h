@@ -36,8 +36,6 @@
 #include <wtf/Range.h>
 #include <wtf/StdLibExtras.h>
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC  {
 
 template<typename IntlType>
@@ -235,7 +233,7 @@ void appendNumberFormatDigitOptionsToSkeleton(IntlType* intlInstance, StringBuil
             skeletonBuilder.append(string);
         } else {
             unsigned nonFraction = string.size() - intlInstance->m_maximumFractionDigits;
-            skeletonBuilder.append(std::span(string.span().data(), nonFraction), '.', std::span(string.span().data() + nonFraction, intlInstance->m_maximumFractionDigits));
+            skeletonBuilder.append(string.span().first(nonFraction), '.', string.span().subspan(nonFraction));
         }
     } else {
         switch (intlInstance->m_roundingType) {
@@ -398,5 +396,3 @@ inline IntlMathematicalValue toIntlMathematicalValue(JSGlobalObject* globalObjec
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

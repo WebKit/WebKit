@@ -90,7 +90,7 @@ public:
         Display m_display : 1 { Display::Always };
     };
 
-    const UnitData* units() const { return m_units; }
+    std::span<const UnitData, numberOfTemporalUnits> units() const LIFETIME_BOUND { return m_units; }
     StringImpl* timeSeparator() const LIFETIME_BOUND;
 
     UNumberFormatter* createNumberFormatterIfNecessary(JSGlobalObject*, TemporalUnit) const;
@@ -120,7 +120,7 @@ private:
     ASCIICString m_dataLocaleWithExtensions;
     unsigned m_fractionalDigits { 0 };
     Style m_style { Style::Long };
-    UnitData m_units[numberOfTemporalUnits] { };
+    std::array<UnitData, numberOfTemporalUnits> m_units { };
 };
 
 } // namespace JSC

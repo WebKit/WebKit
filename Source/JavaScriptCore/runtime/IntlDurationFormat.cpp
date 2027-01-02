@@ -43,8 +43,6 @@
 #include <unicode/ures.h>
 #define U_HIDE_DRAFT_API 1
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC {
 namespace IntlDurationFormatInternal {
 static constexpr bool verbose = false;
@@ -155,7 +153,7 @@ static IntlDurationFormat::UnitData intlDurationUnitOptions(JSGlobalObject* glob
     return { style, display };
 }
 
-static constexpr IntlDurationFormat::UnitStyle digitalDefaults[numberOfTemporalUnits] = {
+static constexpr std::array<IntlDurationFormat::UnitStyle, numberOfTemporalUnits> digitalDefaults {
     IntlDurationFormat::UnitStyle::Short,
     IntlDurationFormat::UnitStyle::Short,
     IntlDurationFormat::UnitStyle::Short,
@@ -168,7 +166,7 @@ static constexpr IntlDurationFormat::UnitStyle digitalDefaults[numberOfTemporalU
     IntlDurationFormat::UnitStyle::Numeric,
 };
 
-static constexpr StyleListKind styleLists[numberOfTemporalUnits] = {
+static constexpr std::array<StyleListKind, numberOfTemporalUnits> styleLists {
     StyleListKind::LongShortNarrow,
     StyleListKind::LongShortNarrow,
     StyleListKind::LongShortNarrow,
@@ -322,7 +320,7 @@ static RefPtr<StringImpl> retrieveSeparator(const ASCIICString& locale, StringIm
     if (U_FAILURE(status))
         return fallbackTimeSeparator;
 
-    return StringImpl::create({ data, static_cast<size_t>(length) });
+    return StringImpl::create(unsafeMakeSpan(data, static_cast<size_t>(length)));
 }
 
 StringImpl* IntlDurationFormat::timeSeparator() const
@@ -876,5 +874,3 @@ ASCIILiteral IntlDurationFormat::displayString(Display display)
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

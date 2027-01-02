@@ -38,8 +38,6 @@
 #include <unicode/unumsys.h>
 #include <wtf/unicode/icu/ICUHelpers.h>
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC {
 
 const ClassInfo IntlLocale::s_info = { "Object"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(IntlLocale) };
@@ -126,7 +124,7 @@ bool LocaleIDBuilder::canonicalize()
 // Because ICU's C API doesn't have set[Language|Script|Region|Variants] functions...
 void LocaleIDBuilder::overrideLanguageScriptRegionVariants(StringView language, StringView script, StringView region, StringView variants)
 {
-    unsigned length = strlen(m_buffer.span().data());
+    size_t length = strlenSpan(m_buffer.span());
 
     StringView localeIDView { m_buffer.span().first(length) };
 
@@ -1107,5 +1105,3 @@ JSObject* IntlLocale::weekInfo(JSGlobalObject* globalObject)
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

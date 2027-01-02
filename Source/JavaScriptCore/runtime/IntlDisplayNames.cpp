@@ -34,8 +34,6 @@
 #include <wtf/Borrow.h>
 #include <wtf/unicode/icu/ICUHelpers.h>
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC {
 
 const ClassInfo IntlDisplayNames::s_info = { "Object"_s, &Base::s_info, nullptr, nullptr, CREATE_METHOD_TABLE(IntlDisplayNames) };
@@ -249,7 +247,7 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
         }
 
         // 6. Let code be the result of mapping code to upper case as described in 6.1.
-        const char16_t currency[4] = {
+        const std::array<char16_t, 4> currency {
             toASCIIUpper(codeUnitAt(code, 0)),
             toASCIIUpper(codeUnitAt(code, 1)),
             toASCIIUpper(codeUnitAt(code, 2)),
@@ -258,7 +256,7 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
         // The result of ucurr_getName is static string so that we do not need to free the result.
         int32_t length = 0;
         UBool isChoiceFormat = false; // We need to pass this, otherwise, we will see crash in ICU 64.
-        const char16_t* result = ucurr_getName(currency, m_localeCString.data(), style, &isChoiceFormat, &length, &status);
+        const char16_t* result = ucurr_getName(currency.data(), m_localeCString.data(), style, &isChoiceFormat, &length, &status);
         if (U_FAILURE(status))
             return throwTypeError(globalObject, scope, "Failed to query a display name."_s);
         // ucurr_getName returns U_USING_DEFAULT_WARNING if the display-name is not found. But U_USING_DEFAULT_WARNING is returned even if
@@ -266,9 +264,9 @@ JSValue IntlDisplayNames::of(JSGlobalObject* globalObject, JSValue codeValue) co
         // result == currency to check whether ICU actually failed to find the corresponding display-name. This pointer comparison is ensured by
         // ICU API document.
         // > Returns pointer to display string of 'len' char16_ts. If the resource data contains no entry for 'currency', then 'currency' itself is returned.
-        if (status == U_USING_DEFAULT_WARNING && result == currency)
-            return (m_fallback == Fallback::None) ? jsUndefined() : jsString(vm, StringView({ currency, 3 }));
-        return jsString(vm, StringImpl::create(std::span { result, static_cast<size_t>(length) }));
+        if (status == U_USING_DEFAULT_WARNING && result == currency.data())
+            return (m_fallback == Fallback::None) ? jsUndefined() : jsString(vm, StringView(std::span { currency }.first<3>()));
+        return jsString(vm, StringImpl::create(unsafeMakeSpan(result, static_cast<size_t>(length))));
     }
     case Type::Calendar: {
         // a. If code does not match the Unicode Locale Identifier type nonterminal, throw a RangeError exception.
@@ -421,5 +419,3 @@ ASCIILiteral IntlDisplayNames::languageDisplayString(LanguageDisplay languageDis
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END

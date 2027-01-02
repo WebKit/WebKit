@@ -61,8 +61,6 @@
 #include <unicode/udateintervalformat.h>
 #define U_HIDE_DRAFT_API 1
 
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_BEGIN
-
 namespace JSC {
 
 // We do not use ICUDeleter<udtitvfmt_close> because we do not want to include udateintervalformat.h in IntlDateTimeFormat.h.
@@ -2062,7 +2060,7 @@ static JSValue buildFormattedDateIntervalParts(JSGlobalObject* globalObject, con
         throwTypeError(globalObject, scope, "Failed to format date interval"_s);
         return { };
     }
-    Vector<char16_t, 32> buffer(std::span<const char16_t> { formattedStringPointer, static_cast<size_t>(formattedStringLength) });
+    Vector<char16_t, 32> buffer(unsafeMakeSpan(formattedStringPointer, static_cast<size_t>(formattedStringLength)));
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(buffer);
 
     StringView resultStringView(buffer.span());
@@ -2687,7 +2685,7 @@ JSValue IntlDateTimeFormat::formatRange(JSGlobalObject* globalObject, JSValue xV
             throwTypeError(globalObject, scope, "Failed to format date interval"_s);
             return { };
         }
-        Vector<char16_t, 32> buffer(std::span<const char16_t> { formattedStringPointer, static_cast<size_t>(formattedStringLength) });
+        Vector<char16_t, 32> buffer(unsafeMakeSpan(formattedStringPointer, static_cast<size_t>(formattedStringLength)));
         replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(buffer);
         return jsString(vm, StringImpl::create(borrow(buffer)->span()));
     }
@@ -2709,11 +2707,9 @@ JSValue IntlDateTimeFormat::formatRange(JSGlobalObject* globalObject, JSValue xV
         return jsString(vm, StringImpl::create(borrow(singleResult)->span()));
     }
 
-    Vector<char16_t, 32> resultChars(std::span(chars, length));
+    Vector<char16_t, 32> resultChars(unsafeMakeSpan(chars, static_cast<size_t>(length)));
     replaceNarrowNoBreakSpaceOrThinSpaceWithNormalSpace(resultChars);
     return jsString(vm, StringImpl::create(borrow(resultChars)->span()));
 }
 
 } // namespace JSC
-
-WTF_ALLOW_UNSAFE_BUFFER_USAGE_END
