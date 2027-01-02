@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<title>CSS Text: changing 'text-align' after text is inserted realigns every line</title>
+<link rel="help" href="https://drafts.csswg.org/css-text-3/#text-align-property">
+<link rel="match" href="reference/text-align-dynamic-after-text-insertion-001-ref.html">
+<meta name="assert" content="When 'text-align' changes after text is inserted and styles are updated, every line takes the new alignment, not only the lines after the inserted text.">
+<style>
+#target {
+  border: black solid 1px;
+  font-family: monospace;
+  font-size: 32px;
+  line-height: 1;
+  width: 10ch;
+}
+</style>
+<div id="target">aaaa aaaa bbbb bbbb cccc</div>
+<script>
+document.body.offsetHeight;
+document.getElementById("target").firstChild.appendData(" dddd");
+// Flushes style, so the text insertion and the 'text-align' change reach layout through separate style updates.
+document.getAnimations();
+document.getElementById("target").style.textAlign = "right";
+</script>
