@@ -26,9 +26,11 @@ import io
 import logging
 import math
 import multiprocessing
+import multiprocessing.connection
 import queue as Queue
 import signal
 import sys
+import time
 from types import FrameType, TracebackType
 from typing import TYPE_CHECKING, Any, Callable, Iterable, NoReturn, Sequence, Tuple, Type, Union
 
@@ -330,6 +332,32 @@ class _Process(object):
         if value in (getattr(signal, 'SIGTERM'), getattr(signal, 'SIGINT')):
             cls.working = False
 
+    @staticmethod
+    def _wait_for_queues(queue: _BiDirectionalQueue, group_queues: Sequence[_Queue]) -> None:
+        with Timeout.DisableAlarm():
+            difference = Timeout.difference()
+            if difference is not None and difference <= 0:
+                return
+            timeout = min(difference, 1.0) if difference is not None else 1.0
+
+            readers = []
+            incoming = getattr(queue, 'incoming', None)
+            reader = getattr(incoming, '_reader', None)
+            if reader is None:
+                time.sleep(min(timeout, 0.01))
+                return
+            readers.append(reader)
+
+            for group_queue in group_queues:
+                underlying = getattr(group_queue, 'queue', None)
+                group_reader = getattr(underlying, '_reader', None)
+                if group_reader is None:
+                    time.sleep(min(timeout, 0.01))
+                    return
+                readers.append(group_reader)
+
+            multiprocessing.connection.wait(readers, timeout=timeout)
+
     @classmethod
     def main(
         cls, name: str, loglevel: int,
@@ -340,8 +368,6 @@ class _Process(object):
     ) -> None:
         from tblib import pickling_support
 
-        cls.name = name
-        cls.working = True
         cls.name = name
         cls.working = True
         repeat_task_queue: list[Any] = []
@@ -420,8 +446,9 @@ class _Process(object):
                                 elif main_task is not None:
                                     task = main_task  # Got a task from main queue
                             except Queue.Empty:
-                                pass  # No task available, continue looping
+                                pass  # No task available
                             if not task:
+                                cls._wait_for_queues(queue, group_queues)
                                 continue  # Continue to next iteration of worker loop
 
                     # Handle _StopRepeat message (applies to all workers from any queue)
