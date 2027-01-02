@@ -173,6 +173,14 @@ ExceptionOr<Ref<IntersectionObserver>> IntersectionObserver::create(Document& do
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(IntersectionObserver);
 
+static bool hasNonZeroMargin(const IntersectionObserverMarginBox& marginBox)
+{
+    return !marginBox.top().isKnownZero()
+        || !marginBox.right().isKnownZero()
+        || !marginBox.bottom().isKnownZero()
+        || !marginBox.left().isKnownZero();
+}
+
 IntersectionObserver::IntersectionObserver(Document& document, Ref<IntersectionObserverCallback>&& callback, ContainerNode* root, IntersectionObserverMarginBox&& parsedRootMargin, IntersectionObserverMarginBox&& parsedScrollMargin, Vector<double>&& thresholds, IncludeObscuredInsets includeObscuredInsets)
     : m_root(root)
     , m_rootMargin(WTF::move(parsedRootMargin))
@@ -180,6 +188,8 @@ IntersectionObserver::IntersectionObserver(Document& document, Ref<IntersectionO
     , m_thresholds(WTF::move(thresholds))
     , m_callback(WTF::move(callback))
     , m_includeObscuredInsets(includeObscuredInsets)
+    , m_hasRootMargin(hasNonZeroMargin(m_rootMargin))
+    , m_hasScrollMargin(hasNonZeroMargin(m_scrollMargin))
 {
     if (RefPtr rootDocument = dynamicDowncast<Document>(root)) {
         auto& observerData = rootDocument->ensureIntersectionObserverData();
@@ -273,12 +283,6 @@ Vector<Ref<Element>> IntersectionObserver::takeAllTargets()
     return targets;
 }
 
-Vector<GCReachableRef<Element>> IntersectionObserver::takeTargetsWaitingForFirstObservation()
-{
-    Locker locker { m_observationTargetsLock };
-    return std::exchange(m_targetsWaitingForFirstObservation, { });
-}
-
 void IntersectionObserver::observe(Element& target)
 {
     if (!trackingDocument() || isObserving(target))
@@ -293,7 +297,7 @@ void IntersectionObserver::observe(Element& target)
         // Per the specification, we should dispatch at least one observation for the target. For this reason, we make sure to keep the
         // target alive until this first observation. This, in turn, will keep the IntersectionObserver's JS wrapper alive via
         // isReachableFromOpaqueRoots(), so the callback stays alive.
-        m_targetsWaitingForFirstObservation.append(target);
+        m_targetsWaitingForFirstObservation.add(target);
     }
 
     RefPtr document = trackingDocument();
@@ -311,7 +315,7 @@ void IntersectionObserver::unobserve(Element& target)
         Locker locker { m_observationTargetsLock };
         bool removed = m_observationTargets.remove(&target);
         ASSERT_UNUSED(removed, removed);
-        m_targetsWaitingForFirstObservation.removeFirstMatching([&](auto& pendingTarget) { return pendingTarget.ptr() == &target; });
+        m_targetsWaitingForFirstObservation.remove(&target);
     }
 
     if (!hasObservationTargets()) {
@@ -343,7 +347,7 @@ void IntersectionObserver::targetDestroyed(Element& target)
     {
         Locker locker { m_observationTargetsLock };
         m_observationTargets.remove(target);
-        ASSERT(!m_targetsWaitingForFirstObservation.containsIf([&](auto& pendingTarget) { return pendingTarget.ptr() == &target; }));
+        ASSERT(!m_targetsWaitingForFirstObservation.contains(&target));
     }
 
     if (!hasObservationTargets()) {
@@ -391,55 +395,51 @@ static void expandRootBoundsWithRootMargin(FloatRect& rootBounds, const Intersec
     rootBounds.expand(rootMarginEdges);
 }
 
-auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRegistration& registration, FrameView& hostFrameView, Element& target, ApplyRootMargin applyRootMargin) const -> IntersectionObservationState
+struct IntersectionObserver::RootObservationContext {
+    // Not set when the root is implicit, cross-origin with the target, and Site Isolation is enabled.
+    CheckedPtr<RenderBox> rootRenderer;
+    CheckedPtr<LegacyRenderSVGRoot> rootLegacySVGRoot;
+    CheckedPtr<RenderSVGRoot> rootSVGRoot;
+    CheckedPtr<RenderBlock> rootBlock;
+    FloatRect layoutViewportRootBounds;
+    FloatRect expandedLayoutViewportRootBounds;
+    FloatRect boxRootBounds;
+    FloatRect expandedBoxRootBounds;
+    FloatRect cachedAbsoluteRootBoundsKey;
+    std::optional<FloatRect> cachedAbsoluteRootBounds;
+    FloatRect cachedClientRootBoundsKey;
+    std::optional<FloatRect> cachedClientRootBounds;
+    bool hasValidRoot { false };
+    bool hasExpandedRootBounds { false };
+};
+
+auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRegistration& registration, FrameView& hostFrameView, Element& target, ApplyRootMargin applyRootMargin, RootObservationContext& rootContext) const -> IntersectionObservationState
 {
     bool isFirstObservation = !registration.previousThresholdIndex;
 
-    // This is not set if the root is implicit (meaning the root is the main frame),
-    // it's cross-origin with the target, and Site Isolation is enabled. In that case,
-    // the renderer is in another process and can't be accessed.
-    CheckedPtr<RenderBox> rootRenderer;
-
+    CheckedPtr<RenderBox> rootRenderer = rootContext.rootRenderer;
     CheckedPtr<RenderElement> targetRenderer;
     IntersectionObservationState intersectionState;
 
-    auto layoutViewportRectForIntersection = [&] {
-        if (m_includeObscuredInsets == IncludeObscuredInsets::Yes) {
-            // IncludeObscuredInsets::Yes is only used by ContentVisibilityDocumentState, which
-            // tracks the visibility of an element wrt. its document.
-            // Therefore the intersection observer is guaranteed to be a local and explicit root
-            // observer, so frameView must be local too.
-            return downcast<LocalFrameView>(hostFrameView).layoutViewportRectIncludingObscuredInsets();
-        }
-
-        return hostFrameView.layoutViewportRect();
-    };
-
     auto computeRootBounds = [&]() {
+        if (!rootContext.hasValidRoot)
+            return;
+
         targetRenderer = target.renderer();
         if (!targetRenderer)
             return;
 
         if (root()) {
-            if (!root()->renderer())
-                return;
-
-            // Use RenderBox here rather than RenderBlock so explicit SVG roots
-            // (LegacyRenderSVGRoot and RenderSVGRoot are RenderReplaced) are accepted.
-            rootRenderer = dynamicDowncast<RenderBox>(root()->renderer());
-            if (!rootRenderer)
-                return;
-
             auto isRootAncestorOfTarget = [&] {
                 // containingBlock() skips the SVG boundary (the SVG root is a
                 // RenderReplaced), so resolve an explicit SVG root via the target's SVG tree root.
-                if (CheckedPtr legacySVGRoot = dynamicDowncast<LegacyRenderSVGRoot>(rootRenderer))
-                    return SVGRenderSupport::findTreeRootObject(*targetRenderer) == legacySVGRoot;
-                if (CheckedPtr svgRoot = dynamicDowncast<RenderSVGRoot>(rootRenderer))
-                    return selfOrAncestorOfType<RenderSVGRoot>(*targetRenderer) == svgRoot;
+                if (rootContext.rootLegacySVGRoot)
+                    return SVGRenderSupport::findTreeRootObject(*targetRenderer) == rootContext.rootLegacySVGRoot;
+                if (rootContext.rootSVGRoot)
+                    return selfOrAncestorOfType<RenderSVGRoot>(*targetRenderer) == rootContext.rootSVGRoot;
 
                 // isContainingBlockAncestorFor is only available on RenderBlock.
-                CheckedPtr rootBlock = dynamicDowncast<RenderBlock>(rootRenderer);
+                CheckedPtr rootBlock = rootContext.rootBlock;
                 return rootBlock && rootBlock->isContainingBlockAncestorFor(*targetRenderer);
             };
 
@@ -448,37 +448,27 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
 
             intersectionState.canComputeIntersection = true;
             if (root() == &target.document())
-                intersectionState.rootBounds = layoutViewportRectForIntersection();
-            else if (rootRenderer->hasNonVisibleOverflow())
-                intersectionState.rootBounds = rootRenderer->paddingBoxRect();
+                intersectionState.rootBounds = applyRootMargin == ApplyRootMargin::Yes ? rootContext.expandedLayoutViewportRootBounds : rootContext.layoutViewportRootBounds;
             else
-                intersectionState.rootBounds = { FloatPoint(), rootRenderer->borderBoxSize() };
-
+                intersectionState.rootBounds = applyRootMargin == ApplyRootMargin::Yes ? rootContext.expandedBoxRootBounds : rootContext.boxRootBounds;
             return;
         }
 
-        if (RefPtr hostLocalFrameView = dynamicDowncast<LocalFrameView>(hostFrameView))
-            rootRenderer = hostLocalFrameView->renderView();
-
         intersectionState.canComputeIntersection = true;
-        intersectionState.rootBounds = layoutViewportRectForIntersection();
+        if (applyRootMargin == ApplyRootMargin::Yes) {
+            // If applyRootMargin is Yes, the root and target frames are same-origin.
+            // Therefore the root renderer should be available, as the root is in the
+            // same process as the target (with or without Site Isolation).
+            ASSERT(rootRenderer && rootContext.hasExpandedRootBounds);
+            intersectionState.rootBounds = rootContext.expandedLayoutViewportRootBounds;
+        } else
+            intersectionState.rootBounds = rootContext.layoutViewportRootBounds;
     };
 
     computeRootBounds();
     if (!intersectionState.canComputeIntersection) {
         intersectionState.observationChanged = isFirstObservation || *registration.previousThresholdIndex != 0;
         return intersectionState;
-    }
-
-    if (applyRootMargin == ApplyRootMargin::Yes) {
-        // If applyRootMargin is Yes, the root and target frames are same-origin.
-        // Therefore the root renderer should be available, as the root is in the
-        // same process as the target (with or without Site Isolation)
-        ASSERT(rootRenderer);
-        auto rootUsedZoom = rootRenderer ? Style::ZoomFactor { rootRenderer->style().usedZoom() } : Style::ZoomFactor::none();
-
-        expandRootBoundsWithRootMargin(intersectionState.rootBounds, scrollMarginBox(), rootUsedZoom);
-        expandRootBoundsWithRootMargin(intersectionState.rootBounds, rootMarginBox(), rootUsedZoom);
     }
 
     auto localTargetBounds = targetRenderer->localBoundsForIntersection();
@@ -500,6 +490,18 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
             return std::nullopt;
 
         if (root()) {
+            OptionSet<VisibleRectContext::Option> options {
+                VisibleRectContext::Option::UseEdgeInclusiveIntersection,
+                VisibleRectContext::Option::ApplyCompositedClips,
+                VisibleRectContext::Option::ApplyCompositedContainerScrolls
+            };
+            if (!m_hasScrollMargin) {
+                options.add(VisibleRectContext::Option::UseScrollportClip);
+                auto result = targetRenderer->computeVisibleRectsInContainer({ localTargetBounds }, rootRenderer, { .options = options }, { });
+                if (!result)
+                    return std::nullopt;
+                return result->clippedOverflowRect;
+            }
             auto applyScrollMargin = [&](const Frame&, const LayoutRect& clipRect) -> std::optional<LayoutRect> {
                 return expandedByScrollMargin(clipRect);
             };
@@ -508,11 +510,7 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
                 { localTargetBounds },
                 rootRenderer,
                 {
-                    .options = {
-                        VisibleRectContext::Option::UseEdgeInclusiveIntersection,
-                        VisibleRectContext::Option::ApplyCompositedClips,
-                        VisibleRectContext::Option::ApplyCompositedContainerScrolls
-                    },
+                    .options = options,
                     .scrollContainerClipRectAdjuster = &scrollMarginAdjuster,
                 },
                 { }
@@ -521,6 +519,9 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
                 return std::nullopt;
             return result->clippedOverflowRect;
         }
+
+        if (!m_hasScrollMargin)
+            return targetRenderer->computeClippedRectInMainFrameContentCoordinates(localTargetBounds, RenderObject::UseScrollportClip::Yes);
 
         // Scroll margin should not propagate past the first cross-origin frame in the chain leading to the main frame.
         // e.g given the chain: main <- cross-origin <- same-origin 2 <- same-origin 1 <- target
@@ -598,7 +599,13 @@ auto IntersectionObserver::computeIntersectionState(const IntersectionObserverRe
 
     intersectionState.observationChanged = isFirstObservation || intersectionState.thresholdIndex != registration.previousThresholdIndex;
     if (intersectionState.observationChanged) {
-        intersectionState.absoluteRootBounds = rootLocalToAbsoluteRect(intersectionState.rootBounds);
+        if (rootContext.cachedAbsoluteRootBounds && rootContext.cachedAbsoluteRootBoundsKey == intersectionState.rootBounds)
+            intersectionState.absoluteRootBounds = *rootContext.cachedAbsoluteRootBounds;
+        else {
+            intersectionState.absoluteRootBounds = rootLocalToAbsoluteRect(intersectionState.rootBounds);
+            rootContext.cachedAbsoluteRootBoundsKey = intersectionState.rootBounds;
+            rootContext.cachedAbsoluteRootBounds = intersectionState.absoluteRootBounds;
+        }
 
         if (!intersectionState.absoluteTargetRect)
             intersectionState.absoluteTargetRect = targetRenderer->localToAbsoluteQuad(FloatRect(localTargetBounds)).boundingBox();
@@ -617,25 +624,115 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
     if (!timestamp)
         return NeedNotify::No;
 
+    const auto targets = observationTargets();
+    if (targets.isEmpty())
+        return NeedNotify::No;
+
     auto needNotify = NeedNotify::No;
 
-    // Cache Document::isFullyActive() because it's expensive, and it's likely that observation
-    // targets all belong to a handful of documents.
-    auto isDocumentFullyActive = [cache = WeakHashMap<Document, bool, WeakPtrImplWithEventTargetData> { }] (const Document &document) mutable {
-        auto isFullyActive = cache.ensure(document, [&] () {
-            return document.isFullyActive();
-        }).iterator->value;
+    auto layoutViewportRectForIntersection = [&] {
+        if (m_includeObscuredInsets == IncludeObscuredInsets::Yes) {
+            // IncludeObscuredInsets::Yes is only used by ContentVisibilityDocumentState, which
+            // tracks the visibility of an element wrt. its document.
+            // Therefore the intersection observer is guaranteed to be a local and explicit root
+            // observer, so frameView must be local too.
+            return downcast<LocalFrameView>(*hostFrameView).layoutViewportRectIncludingObscuredInsets();
+        }
 
-        // Invariant: the fully active status of a document can't change when updating observations.
-        ASSERT(isFullyActive == document.isFullyActive());
-        return isFullyActive;
+        return hostFrameView->layoutViewportRect();
     };
 
-    for (const auto& target : observationTargets()) {
+    auto expandBounds = [&](FloatRect bounds, Style::ZoomFactor zoomFactor) {
+        if (m_hasScrollMargin)
+            expandRootBoundsWithRootMargin(bounds, m_scrollMargin, zoomFactor);
+        if (m_hasRootMargin)
+            expandRootBoundsWithRootMargin(bounds, m_rootMargin, zoomFactor);
+        return bounds;
+    };
+
+    RootObservationContext rootContext;
+    if (RefPtr rootNode = root()) {
+        // Use RenderBox here rather than RenderBlock so explicit SVG roots
+        // (LegacyRenderSVGRoot and RenderSVGRoot are RenderReplaced) are accepted.
+        if (CheckedPtr rootRenderer = dynamicDowncast<RenderBox>(rootNode->renderer())) {
+            rootContext.rootRenderer = rootRenderer;
+            rootContext.hasValidRoot = true;
+            rootContext.rootLegacySVGRoot = dynamicDowncast<LegacyRenderSVGRoot>(rootRenderer);
+            if (!rootContext.rootLegacySVGRoot) {
+                rootContext.rootSVGRoot = dynamicDowncast<RenderSVGRoot>(rootRenderer);
+                if (!rootContext.rootSVGRoot)
+                    rootContext.rootBlock = dynamicDowncast<RenderBlock>(rootRenderer);
+            }
+
+            auto rootUsedZoom = Style::ZoomFactor { rootRenderer->style().usedZoom() };
+            if (is<Document>(*rootNode)) {
+                rootContext.layoutViewportRootBounds = layoutViewportRectForIntersection();
+                rootContext.expandedLayoutViewportRootBounds = expandBounds(rootContext.layoutViewportRootBounds, rootUsedZoom);
+            }
+            if (rootRenderer->hasNonVisibleOverflow())
+                rootContext.boxRootBounds = rootRenderer->paddingBoxRect();
+            else
+                rootContext.boxRootBounds = { FloatPoint(), rootRenderer->borderBoxSize() };
+            rootContext.expandedBoxRootBounds = expandBounds(rootContext.boxRootBounds, rootUsedZoom);
+            rootContext.hasExpandedRootBounds = true;
+        }
+    } else {
+        if (RefPtr hostLocalFrameView = dynamicDowncast<LocalFrameView>(*hostFrameView))
+            rootContext.rootRenderer = hostLocalFrameView->renderView();
+        rootContext.hasValidRoot = true;
+        rootContext.layoutViewportRootBounds = layoutViewportRectForIntersection();
+        if (rootContext.rootRenderer) {
+            auto rootUsedZoom = Style::ZoomFactor { rootContext.rootRenderer->style().usedZoom() };
+            rootContext.expandedLayoutViewportRootBounds = expandBounds(rootContext.layoutViewportRootBounds, rootUsedZoom);
+            rootContext.hasExpandedRootBounds = true;
+        }
+    }
+
+    bool shouldDeferDuringResize = false;
+    if (RefPtr document = dynamicDowncast<Document>(m_callback->scriptExecutionContext())) {
+        if (RefPtr page = document->page())
+            shouldDeferDuringResize = document->quirks().shouldDeferIntersectionObserversDuringResize() && page->isWithinResizeDebounceWindow();
+    }
+
+    struct DocumentObservationInfo {
+        bool isFullyActive { false };
+        bool isSameOrigin { false };
+    };
+    RefPtr hostFrameSecurityOrigin = hostFrame.frameDocumentSecurityOrigin();
+    RefPtr<const Document> cachedDocument;
+    DocumentObservationInfo cachedDocumentInfo;
+    WeakHashMap<Document, DocumentObservationInfo, WeakPtrImplWithEventTargetData> documentInfoCache;
+
+    auto computeDocumentInfo = [&](const Document& document) -> DocumentObservationInfo {
+        bool isFullyActive = root() ? true : document.isFullyActive();
+        bool isSameOrigin = hostFrameSecurityOrigin ? protect(document.securityOrigin())->isSameOriginDomain(*hostFrameSecurityOrigin) : false;
+        return { isFullyActive, isSameOrigin };
+    };
+
+    auto documentInfoFor = [&](const Document& document) -> DocumentObservationInfo {
+        if (cachedDocument.get() == &document)
+            return cachedDocumentInfo;
+
+        if (!cachedDocument) {
+            cachedDocument = &document;
+            cachedDocumentInfo = computeDocumentInfo(document);
+            return cachedDocumentInfo;
+        }
+
+        auto info = documentInfoCache.ensure(document, [&] {
+            return computeDocumentInfo(document);
+        }).iterator->value;
+        ASSERT(root() || info.isFullyActive == document.isFullyActive());
+        return info;
+    };
+
+    for (const auto& target : targets) {
+        auto documentInfo = documentInfoFor(protect(target->document()));
+
         // Per HTML spec, "update the rendering" step (which includes "run the update intersection
         // observations") only occurs for fully active documents. Hence skip updating the target if
         // its document is not fully active.
-        if (!root() && !isDocumentFullyActive(protect(target->document())))
+        if (!root() && !documentInfo.isFullyActive)
             continue;
 
         auto& targetRegistrations = target->intersectionObserverDataIfExists()->registrations;
@@ -646,25 +743,18 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
         Borrow borrowedRegistrations = targetRegistrations;
         auto& registration = borrowedRegistrations[index];
 
-        bool isSameOriginObservation = [&] () {
-            if (RefPtr hostFrameSecurityOrigin = hostFrame.frameDocumentSecurityOrigin())
-                return protect(protect(target->document())->securityOrigin())->isSameOriginDomain(*hostFrameSecurityOrigin);
-
-            return false;
-        }();
+        bool isSameOriginObservation = documentInfo.isSameOrigin;
         auto applyRootMargin = isSameOriginObservation ? ApplyRootMargin::Yes : ApplyRootMargin::No;
-        auto intersectionState = computeIntersectionState(registration, *hostFrameView, target, applyRootMargin);
+        auto intersectionState = computeIntersectionState(registration, *hostFrameView, target, applyRootMargin, rootContext);
 
         if (intersectionState.observationChanged) {
-            if (intersectionState.isIntersecting) {
-                if (RefPtr document = dynamicDowncast<Document>(m_callback->scriptExecutionContext())) {
-                    if (RefPtr page = document->page()) {
-                        if (document->quirks().shouldDeferIntersectionObserversDuringResize() && page->isWithinResizeDebounceWindow()) {
-                            registration.previousThresholdIndex = intersectionState.thresholdIndex;
-                            continue;
-                        }
-                    }
+            if (intersectionState.isIntersecting && shouldDeferDuringResize) {
+                if (!registration.previousThresholdIndex) {
+                    Locker locker { m_observationTargetsLock };
+                    m_targetsWaitingForFirstObservation.remove(target.ptr());
                 }
+                registration.previousThresholdIndex = intersectionState.thresholdIndex;
+                continue;
             }
             FloatRect targetBoundingClientRect;
             FloatRect clientIntersectionRect;
@@ -676,7 +766,13 @@ auto IntersectionObserver::updateObservations(const Frame& hostFrame) -> NeedNot
                 RefPtr targetFrameView = target->document().view();
                 auto targetZoomForClient = target->document().zoomForClient(target->renderer()->style());
                 targetBoundingClientRect = targetFrameView->absoluteToClientRect(*intersectionState.absoluteTargetRect, targetZoomForClient);
-                clientRootBounds = hostFrameView->absoluteToLayoutViewportRect(*intersectionState.absoluteRootBounds);
+                if (rootContext.cachedClientRootBounds && rootContext.cachedClientRootBoundsKey == *intersectionState.absoluteRootBounds)
+                    clientRootBounds = *rootContext.cachedClientRootBounds;
+                else {
+                    clientRootBounds = hostFrameView->absoluteToLayoutViewportRect(*intersectionState.absoluteRootBounds);
+                    rootContext.cachedClientRootBoundsKey = *intersectionState.absoluteRootBounds;
+                    rootContext.cachedClientRootBounds = clientRootBounds;
+                }
 
                 if (intersectionState.isIntersecting) {
                     ASSERT(intersectionState.absoluteIntersectionRect);
@@ -733,6 +829,8 @@ void IntersectionObserver::appendQueuedEntry(Ref<IntersectionObserverEntry>&& en
     {
         Locker locker { m_observationTargetsLock };
         m_pendingTargets.append(entry->target());
+        if (!m_targetsWaitingForFirstObservation.isEmpty())
+            m_targetsWaitingForFirstObservation.remove(&entry->target());
     }
     m_queuedEntries.append(WTF::move(entry));
 }
@@ -754,7 +852,6 @@ void IntersectionObserver::notify()
     }
 
     auto takenRecords = takeRecords();
-    auto targetsWaitingForFirstObservation = takeTargetsWaitingForFirstObservation();
 
     // FIXME: The JSIntersectionObserver wrapper should be kept alive as long as the intersection observer can fire events.
     ASSERT(m_callback->hasCallback());

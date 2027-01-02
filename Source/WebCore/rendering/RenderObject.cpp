@@ -1274,14 +1274,15 @@ LayoutRect RenderObject::localBoundsForIntersection() const
     return { };
 }
 
-static std::optional<LayoutRect> clippedRectInContentsSpace(const RenderObject& renderer, const LayoutRect& rect, const ClipRectAdjuster* clipRectAdjuster)
+static std::optional<LayoutRect> clippedRectInContentsSpace(const RenderObject& renderer, const LayoutRect& rect, const ClipRectAdjuster* clipRectAdjuster, OptionSet<VisibleRectContext::Option> extraOptions = { })
 {
+    auto options = extraOptions | OptionSet<VisibleRectContext::Option> {
+        VisibleRectContext::Option::UseEdgeInclusiveIntersection,
+        VisibleRectContext::Option::ApplyCompositedClips,
+        VisibleRectContext::Option::ApplyCompositedContainerScrolls
+    };
     auto rects = renderer.computeVisibleRectsInContainer({ rect }, protect(renderer.view()).ptr(), {
-        .options = {
-            VisibleRectContext::Option::UseEdgeInclusiveIntersection,
-            VisibleRectContext::Option::ApplyCompositedClips,
-            VisibleRectContext::Option::ApplyCompositedContainerScrolls
-        },
+        .options = options,
         .scrollContainerClipRectAdjuster = clipRectAdjuster
     }, { });
     if (!rects)
@@ -1310,7 +1311,7 @@ std::optional<LayoutRect> RenderObject::computeClippedRectInContentCoordinates(c
 //
 // clipRectAdjuster is given the chance to adjust each scroll container and frame
 // viewport clip encountered along the way, from the innermost frame outwards.
-static std::optional<LayoutRect> computeClippedRectInMainFrameContentCoordinates(const LayoutRect& rect, Variant<const RenderObject*, const Frame*> rendererOrFrame, NOESCAPE const ClipRectAdjuster& clipRectAdjuster)
+static std::optional<LayoutRect> computeClippedRectInMainFrameContentCoordinates(const LayoutRect& rect, Variant<const RenderObject*, const Frame*> rendererOrFrame, const ClipRectAdjuster* clipRectAdjuster, OptionSet<VisibleRectContext::Option> extraOptions)
 {
     RefPtr<const Frame> enclosingFrame = WTF::visit(WTF::makeVisitor(
         [&] (const RenderObject* renderer) { return static_cast<const Frame*>(&renderer->frame()); },
@@ -1327,7 +1328,7 @@ static std::optional<LayoutRect> computeClippedRectInMainFrameContentCoordinates
 
     auto absoluteClippedRect = WTF::visit(WTF::makeVisitor(
         [&] (const RenderObject* renderer) {
-            return clippedRectInContentsSpace(*renderer, rect, &clipRectAdjuster);
+            return clippedRectInContentsSpace(*renderer, rect, clipRectAdjuster, extraOptions);
         },
         [&] (const Frame* frame) -> std::optional<LayoutRect> {
             // This rect is in coordinate space of parent frame. It doesn't give clipRectAdjuster
@@ -1362,8 +1363,10 @@ static std::optional<LayoutRect> computeClippedRectInMainFrameContentCoordinates
 
     // Compute the frame's viewport (this is in the coordinate space of enclosingFrame too.)
     auto frameRect = enclosingFrameView->layoutViewportRect();
-    if (auto adjustedFrameRect = clipRectAdjuster(*enclosingFrame, frameRect))
-        frameRect = *adjustedFrameRect;
+    if (clipRectAdjuster) {
+        if (auto adjustedFrameRect = (*clipRectAdjuster)(*enclosingFrame, frameRect))
+            frameRect = *adjustedFrameRect;
+    }
 
     if (!absoluteClippedRect->edgeInclusiveIntersect(frameRect))
         return std::nullopt;
@@ -1375,11 +1378,11 @@ static std::optional<LayoutRect> computeClippedRectInMainFrameContentCoordinates
     if (RefPtr ownerRenderer = enclosingFrame->ownerRenderer()) {
         // Adjust for where the owner renderer places the frame.
         absoluteClippedRect->moveBy(ownerRenderer->widgetContentLocation());
-        return computeClippedRectInMainFrameContentCoordinates(*absoluteClippedRect, ownerRenderer.get(), clipRectAdjuster);
+        return computeClippedRectInMainFrameContentCoordinates(*absoluteClippedRect, ownerRenderer.get(), clipRectAdjuster, extraOptions);
     }
 
     absoluteClippedRect->moveBy(enclosingFrameParentView->childFrameOwnerContentBoxLocation(*enclosingFrame));
-    return computeClippedRectInMainFrameContentCoordinates(*absoluteClippedRect, enclosingFrame.get(), clipRectAdjuster);
+    return computeClippedRectInMainFrameContentCoordinates(*absoluteClippedRect, enclosingFrame.get(), clipRectAdjuster, extraOptions);
 }
 
 std::optional<LayoutRect> RenderObject::computeClippedRectInMainFrameContentCoordinates(const LayoutRect& localRect, NOESCAPE const ClipRectAdjuster& clipRectAdjuster) const
@@ -1387,7 +1390,18 @@ std::optional<LayoutRect> RenderObject::computeClippedRectInMainFrameContentCoor
     if (isSkippedContent())
         return std::nullopt;
 
-    return WebCore::computeClippedRectInMainFrameContentCoordinates(localRect, this, clipRectAdjuster);
+    return WebCore::computeClippedRectInMainFrameContentCoordinates(localRect, this, &clipRectAdjuster, { });
+}
+
+std::optional<LayoutRect> RenderObject::computeClippedRectInMainFrameContentCoordinates(const LayoutRect& localRect, UseScrollportClip useScrollportClip) const
+{
+    if (isSkippedContent())
+        return std::nullopt;
+
+    OptionSet<VisibleRectContext::Option> extraOptions;
+    if (useScrollportClip == UseScrollportClip::Yes)
+        extraOptions.add(VisibleRectContext::Option::UseScrollportClip);
+    return WebCore::computeClippedRectInMainFrameContentCoordinates(localRect, this, nullptr, extraOptions);
 }
 
 #if ENABLE(TREE_DEBUGGING)

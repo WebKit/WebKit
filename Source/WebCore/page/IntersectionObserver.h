@@ -30,6 +30,7 @@
 #include "GCReachableRef.h"
 #include "IntersectionObserverCallback.h"
 #include "IntersectionObserverMarginBox.h"
+#include <wtf/HashSet.h>
 #include <wtf/Lock.h>
 #include <wtf/ReducedResolutionSeconds.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
@@ -139,7 +140,6 @@ private:
     bool removeTargetRegistration(Element&);
     void removeAllTargets();
 
-    Vector<GCReachableRef<Element>> takeTargetsWaitingForFirstObservation();
     Vector<Ref<Element>> takeAllTargets();
 
     bool hasPendingTargets() const
@@ -153,6 +153,8 @@ private:
         Locker locker { m_observationTargetsLock };
         return !m_targetsWaitingForFirstObservation.isEmpty();
     }
+
+    struct RootObservationContext;
 
     struct IntersectionObservationState {
         FloatRect rootBounds;
@@ -168,7 +170,7 @@ private:
     };
 
     enum class ApplyRootMargin : bool { No, Yes };
-    IntersectionObservationState computeIntersectionState(const IntersectionObserverRegistration&, FrameView&, Element& target, ApplyRootMargin) const;
+    IntersectionObservationState computeIntersectionState(const IntersectionObserverRegistration&, FrameView&, Element& target, ApplyRootMargin, RootObservationContext&) const;
 
     Type m_type { Type::Local };
 
@@ -182,10 +184,12 @@ private:
     mutable Lock m_observationTargetsLock;
     WeakListHashSet<Element, WeakPtrImplWithEventTargetData> m_observationTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
     Vector<GCReachableRef<Element>> m_pendingTargets WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
-    Vector<GCReachableRef<Element>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
+    HashSet<GCReachableRef<Element>> m_targetsWaitingForFirstObservation WTF_GUARDED_BY_LOCK(m_observationTargetsLock);
 
     Vector<Ref<IntersectionObserverEntry>> m_queuedEntries;
     IncludeObscuredInsets m_includeObscuredInsets { IncludeObscuredInsets::No };
+    bool m_hasRootMargin { false };
+    bool m_hasScrollMargin { false };
 };
 
 } // namespace WebCore

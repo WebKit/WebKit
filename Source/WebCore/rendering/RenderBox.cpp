@@ -1268,11 +1268,14 @@ bool RenderBox::applyCachedClipAndScrollPosition(RepaintRects& rects, const Rend
     if (effectiveOverflowY() == Overflow::Visible)
         clipRect.expandToInfiniteY();
 
-    if (context.scrollContainerClipRectAdjuster && (isScrollContainerX() || isScrollContainerY())) {
+    if ((context.scrollContainerClipRectAdjuster || context.options.contains(VisibleRectContext::Option::UseScrollportClip)) && (isScrollContainerX() || isScrollContainerY())) {
         auto scrollportRect = clipRect;
         scrollportRect.contract(borderWidths());
-        if (auto adjustedClipRect = context.adjustScrollContainerClipRect(protect(frame()), scrollportRect))
-            clipRect = *adjustedClipRect;
+        if (context.scrollContainerClipRectAdjuster) {
+            if (auto adjustedClipRect = context.adjustScrollContainerClipRect(protect(frame()), scrollportRect))
+                clipRect = *adjustedClipRect;
+        } else
+            clipRect = scrollportRect;
     }
 
     bool intersects;

@@ -1028,7 +1028,9 @@ public:
     std::optional<LayoutRect> computeClippedRectInContentCoordinates(const LayoutRect& localRect) const;
 
     // The local intersection rect mapped out to the root frame's contents coordinates, with clips and scrolls applied.
+    enum class UseScrollportClip : bool { No, Yes };
     std::optional<LayoutRect> computeClippedRectInMainFrameContentCoordinates(const LayoutRect& localRect, NOESCAPE const ClipRectAdjuster&) const;
+    std::optional<LayoutRect> computeClippedRectInMainFrameContentCoordinates(const LayoutRect& localRect, UseScrollportClip = UseScrollportClip::No) const;
 
     WEBCORE_EXPORT bool hasEmptyVisibleRectRespectingParentFrames() const;
 

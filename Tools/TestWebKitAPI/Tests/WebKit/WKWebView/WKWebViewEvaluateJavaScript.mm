@@ -1401,3 +1401,102 @@ TEST(EvaluateJavaScript, Serialization)
     EXPECT_TRUE([result isEqual:expectedDictionary]);
 }
 
+TEST(DOMObservers, IntersectionObserverGeometryAndLifecycle)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:NSMakeRect(0, 0, 800, 600)]);
+    [webView synchronouslyLoadHTMLString:@"<!DOCTYPE html><body style='margin:0'></body>"];
+
+    NSError *error = nil;
+    id result = [webView objectByCallingAsyncFunction:
+        @"const nextFrame = () => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));"
+        // 1. Implicit root with rootMargin: intersecting, inside margin, outside margin.
+        "const tIn = document.createElement('div'); tIn.style.cssText = 'position:absolute;top:10px;left:0;width:50px;height:50px';"
+        "const tMargin = document.createElement('div'); tMargin.style.cssText = 'position:absolute;top:640px;left:0;width:50px;height:50px';"
+        "const tOut = document.createElement('div'); tOut.style.cssText = 'position:absolute;top:900px;left:0;width:50px;height:50px';"
+        "document.body.append(tIn, tMargin, tOut);"
+        "const implicitEntries = new Map();"
+        "const ioImplicit = new IntersectionObserver(es => { for (const e of es) implicitEntries.set(e.target, e.isIntersecting); }, { rootMargin: '100px 0px' });"
+        "ioImplicit.observe(tIn); ioImplicit.observe(tMargin); ioImplicit.observe(tOut);"
+        "await nextFrame();"
+        "const implicitRes = [implicitEntries.get(tIn), implicitEntries.get(tMargin), implicitEntries.get(tOut)];"
+        "ioImplicit.disconnect(); tIn.remove(); tMargin.remove(); tOut.remove();"
+        // 2. Explicit root + nested scroll container with border: 0px scrollMargin must clip to scrollport (exclude border).
+        "const outer = document.createElement('div'); outer.style.cssText = 'position:relative;width:300px;height:300px;overflow:auto;border:10px solid black';"
+        "const inner = document.createElement('div'); inner.style.cssText = 'position:relative;width:100px;height:100px;overflow:auto;border:20px solid black';"
+        "const spacer = document.createElement('div'); spacer.style.cssText = 'width:50px;height:105px';"
+        "const underBorder = document.createElement('div'); underBorder.style.cssText = 'width:50px;height:10px';"
+        "inner.append(spacer, underBorder); outer.appendChild(inner); document.body.appendChild(outer);"
+        "let zeroMarginIntersecting = null, nonZeroMarginIntersecting = null;"
+        "const ioZero = new IntersectionObserver(es => { zeroMarginIntersecting = es[es.length - 1].isIntersecting; }, { root: outer });"
+        "const ioScrollMargin = new IntersectionObserver(es => { nonZeroMarginIntersecting = es[es.length - 1].isIntersecting; }, { root: outer, scrollMargin: '30px' });"
+        "ioZero.observe(underBorder); ioScrollMargin.observe(underBorder);"
+        "await nextFrame();"
+        "ioZero.disconnect(); ioScrollMargin.disconnect(); outer.remove();"
+        // 3. Explicit SVG root.
+        "const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');"
+        "svg.setAttribute('width', '100'); svg.setAttribute('height', '100');"
+        "const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');"
+        "rect.setAttribute('x', '10'); rect.setAttribute('y', '10'); rect.setAttribute('width', '20'); rect.setAttribute('height', '20');"
+        "svg.appendChild(rect); document.body.appendChild(svg);"
+        "let svgIntersecting = null;"
+        "const ioSvg = new IntersectionObserver(es => { svgIntersecting = es[es.length - 1].isIntersecting; }, { root: svg });"
+        "ioSvg.observe(rect);"
+        "await nextFrame();"
+        "ioSvg.disconnect(); svg.remove();"
+        // 4. Explicit Document root and multi-document implicit root with targets in main document and same-origin iframe.
+        "const tDocMain = document.createElement('div'); tDocMain.style.cssText = 'position:absolute;top:10px;left:0;width:40px;height:40px'; document.body.appendChild(tDocMain);"
+        "const docIframe = document.createElement('iframe'); docIframe.style.cssText = 'position:absolute;top:10px;left:100px;width:100px;height:100px;border:0'; document.body.appendChild(docIframe);"
+        "const tDocSub = docIframe.contentDocument.createElement('div'); tDocSub.style.cssText = 'width:40px;height:40px'; docIframe.contentDocument.body.appendChild(tDocSub);"
+        "const docRootEntries = new Map(), multiDocImplicitEntries = new Map();"
+        "const ioDocRoot = new IntersectionObserver(es => { for (const e of es) docRootEntries.set(e.target, e.isIntersecting); }, { root: document });"
+        "const ioMultiDoc = new IntersectionObserver(es => { for (const e of es) multiDocImplicitEntries.set(e.target, e.isIntersecting); });"
+        "ioDocRoot.observe(tDocMain); ioDocRoot.observe(tDocSub);"
+        "ioMultiDoc.observe(tDocMain); ioMultiDoc.observe(tDocSub);"
+        "await nextFrame();"
+        "const docRootRes = [docRootEntries.get(tDocMain), docRootEntries.get(tDocSub)];"
+        "const multiDocImplicitRes = [multiDocImplicitEntries.get(tDocMain), multiDocImplicitEntries.get(tDocSub)];"
+        "ioDocRoot.disconnect(); ioMultiDoc.disconnect(); tDocMain.remove(); docIframe.remove();"
+        // 5. takeRecords() before first observation still allows first callback to fire; takeRecords() after updateObservations drains records cleanly.
+        "const tTake = document.createElement('div'); tTake.style.cssText = 'width:50px;height:50px'; document.body.appendChild(tTake);"
+        "let takeCallbackCount = 0;"
+        "const ioTake = new IntersectionObserver(es => { takeCallbackCount += es.length; });"
+        "ioTake.observe(tTake);"
+        "const immediateTaken = ioTake.takeRecords().length;"
+        "await nextFrame();"
+        "ioTake.disconnect();"
+        "let drainedCallbackCount = 0;"
+        "const ioDrain = new IntersectionObserver(es => { drainedCallbackCount += es.length; });"
+        "const ch = new MessageChannel();"
+        "const drainedTaken = await new Promise(resolve => {"
+        "    ch.port2.onmessage = () => resolve(ioDrain.takeRecords().length);"
+        "    requestAnimationFrame(() => { ioDrain.observe(tTake); ch.port1.postMessage(0); });"
+        "});"
+        "await nextFrame();"
+        "ioDrain.disconnect(); tTake.remove();"
+        // 6. Batch observe + unobserve before first observation delivers 0 entries.
+        "const batch = [];"
+        "for (let i = 0; i < 500; ++i) { const d = document.createElement('div'); document.body.appendChild(d); batch.push(d); }"
+        "let unobserveCount = 0;"
+        "const ioBatch = new IntersectionObserver(es => { unobserveCount += es.length; });"
+        "for (const d of batch) ioBatch.observe(d);"
+        "for (const d of batch) ioBatch.unobserve(d);"
+        "await nextFrame();"
+        "for (const d of batch) d.remove();"
+        "return { implicitRes, zeroMarginIntersecting, nonZeroMarginIntersecting, svgIntersecting, docRootRes, multiDocImplicitRes, immediateTaken, takeCallbackCount, drainedTaken, drainedCallbackCount, unobserveCount };"
+        withArguments:@{ } error:&error];
+
+    EXPECT_NULL(error);
+    NSArray *expectedImplicitRes = @[ @YES, @YES, @NO ];
+    EXPECT_TRUE([result[@"implicitRes"] isEqual:expectedImplicitRes]);
+    EXPECT_FALSE([result[@"zeroMarginIntersecting"] boolValue]);
+    EXPECT_TRUE([result[@"nonZeroMarginIntersecting"] boolValue]);
+    EXPECT_TRUE([result[@"svgIntersecting"] boolValue]);
+    NSArray *expectedDocRootRes = @[ @YES, @NO ];
+    EXPECT_TRUE([result[@"docRootRes"] isEqual:expectedDocRootRes]);
+    NSArray *expectedMultiDocImplicitRes = @[ @YES, @YES ];
+    EXPECT_TRUE([result[@"multiDocImplicitRes"] isEqual:expectedMultiDocImplicitRes]);
+    EXPECT_EQ([result[@"immediateTaken"] integerValue], 0);
+    EXPECT_EQ([result[@"takeCallbackCount"] integerValue], 1);
+    EXPECT_EQ([result[@"drainedTaken"] integerValue] + [result[@"drainedCallbackCount"] integerValue], 1);
+    EXPECT_EQ([result[@"unobserveCount"] integerValue], 0);
+}
