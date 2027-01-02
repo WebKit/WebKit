@@ -1,0 +1,39 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const rounds = 20;
+let round = 0;
+
+function nextRound()
+{
+    if (++round > rounds) {
+        document.body.textContent = "PASS if no crash";
+        if (window.testRunner)
+            testRunner.notifyDone();
+        return;
+    }
+
+    let frame = document.createElement("iframe");
+    frame.src = "http://localhost:8000/site-isolation/resources/create-subframes-repeatedly.html";
+    window.addEventListener("message", function listener(event) {
+        if (event.data != "creating")
+            return;
+        window.removeEventListener("message", listener);
+        setTimeout(() => {
+            frame.src = "about:blank";
+            setTimeout(() => {
+                frame.remove();
+                setTimeout(nextRound, 0);
+            }, 5 * (1 + round % 6));
+        }, 150);
+    });
+    document.body.appendChild(frame);
+}
+
+onload = nextRound;
+</script>
+<body></body>
