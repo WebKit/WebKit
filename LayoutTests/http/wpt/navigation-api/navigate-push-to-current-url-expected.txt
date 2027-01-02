@@ -1,0 +1,5 @@
+
+PASS navigation.navigate() to the current URL with history 'push' adds an entry
+PASS navigation.navigate() to the current URL with history 'auto' replaces
+PASS navigation.navigate() to another URL with history 'push' adds an entry
+
