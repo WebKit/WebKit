@@ -38,27 +38,30 @@ ViewTransitionTypeSet::ViewTransitionTypeSet(Document& document, Vector<AtomStri
     : m_typeSet()
     , m_document(document)
 {
-    for (auto initialActiveType : initialActiveTypes)
-        m_typeSet.add(initialActiveType);
+    for (auto& initialActiveType : initialActiveTypes)
+        m_typeSet.add(WTF::move(initialActiveType));
 }
 
 void ViewTransitionTypeSet::initializeSetLike(DOMSetAdapter& setAdapter) const
 {
-    for (auto activeType : m_typeSet)
+    for (const auto& activeType : m_typeSet)
         setAdapter.add<IDLDOMString>(activeType);
 }
 
 void ViewTransitionTypeSet::clearFromSetLike()
 {
-    std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (!m_document)
+    if (m_typeSet.isEmpty())
         return;
-    if (RefPtr documentElement = m_document->documentElement()) {
-        styleInvalidation.emplace(
-            *documentElement,
-            CSSSelector::PseudoClass::ActiveViewTransitionType,
-            Style::PseudoClassChangeInvalidation::AnyValue
-        );
+
+    std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
+    if (RefPtr document = m_document) {
+        if (RefPtr documentElement = document->documentElement()) {
+            styleInvalidation.emplace(
+                *documentElement,
+                CSSSelector::PseudoClass::ActiveViewTransitionType,
+                Style::PseudoClassChangeInvalidation::AnyValue
+            );
+        }
     }
 
     m_typeSet.clear();
@@ -66,15 +69,18 @@ void ViewTransitionTypeSet::clearFromSetLike()
 
 void ViewTransitionTypeSet::addToSetLike(const AtomString& type)
 {
-    std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (!m_document)
+    if (m_typeSet.contains(type))
         return;
-    if (RefPtr documentElement = m_document->documentElement()) {
-        styleInvalidation.emplace(
-            *documentElement,
-            CSSSelector::PseudoClass::ActiveViewTransitionType,
-            Style::PseudoClassChangeInvalidation::AnyValue
-        );
+
+    std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
+    if (RefPtr document = m_document) {
+        if (RefPtr documentElement = document->documentElement()) {
+            styleInvalidation.emplace(
+                *documentElement,
+                CSSSelector::PseudoClass::ActiveViewTransitionType,
+                Style::PseudoClassChangeInvalidation::AnyValue
+            );
+        }
     }
 
     m_typeSet.add(type);
@@ -82,15 +88,18 @@ void ViewTransitionTypeSet::addToSetLike(const AtomString& type)
 
 bool ViewTransitionTypeSet::removeFromSetLike(const AtomString& type)
 {
-    std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
-    if (!m_document)
+    if (!m_typeSet.contains(type))
         return false;
-    if (RefPtr documentElement = m_document->documentElement()) {
-        styleInvalidation.emplace(
-            *documentElement,
-            CSSSelector::PseudoClass::ActiveViewTransitionType,
-            Style::PseudoClassChangeInvalidation::AnyValue
-        );
+
+    std::optional<Style::PseudoClassChangeInvalidation> styleInvalidation;
+    if (RefPtr document = m_document) {
+        if (RefPtr documentElement = document->documentElement()) {
+            styleInvalidation.emplace(
+                *documentElement,
+                CSSSelector::PseudoClass::ActiveViewTransitionType,
+                Style::PseudoClassChangeInvalidation::AnyValue
+            );
+        }
     }
 
     return m_typeSet.remove(type);
