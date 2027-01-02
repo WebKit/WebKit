@@ -46,9 +46,9 @@ void CachedApplicationManifest::finishLoading(const FragmentedSharedBuffer* data
         Ref contiguousData = data->makeContiguous();
         setEncodedSize(data->size());
         m_text = protect(m_decoder)->decodeAndFlush(contiguousData->span());
-        m_data = WTF::move(contiguousData);
+        setResourceBuffer(WTF::move(contiguousData));
     } else {
-        m_data = nullptr;
+        setResourceBuffer(nullptr);
         setEncodedSize(0);
     }
     CachedResource::finishLoading(data, metrics);
