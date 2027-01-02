@@ -27,10 +27,13 @@
 #include "config.h"
 #include "Structure.h"
 
+#include "ArrayPrototype.h"
 #include "BrandedStructure.h"
 #include "BuiltinNames.h"
 #include "DumpContext.h"
+#include "FunctionPrototype.h"
 #include "JSCInlines.h"
+#include "ObjectPrototype.h"
 #include "PropertyNameArray.h"
 #include "PropertyTable.h"
 #include "WebAssemblyGCStructure.h"
@@ -726,6 +729,21 @@ Structure* Structure::removeNewPropertyTransition(VM& vm, Structure* structure, 
     return transition;
 }
 
+static bool previousPrototypeIsNullOrRealmPrimordial(const Structure* structure)
+{
+    if (!structure->hasMonoProto())
+        return false;
+    JSObject* prototype = structure->storedPrototypeObject();
+    if (!prototype)
+        return true;
+    JSGlobalObject* realm = structure->realm();
+    if (!realm)
+        return false;
+    return prototype == realm->objectPrototype()
+        || prototype == realm->functionPrototype()
+        || prototype == realm->arrayPrototype();
+}
+
 Structure* Structure::changePrototypeTransition(VM& vm, Structure* structure, JSValue prototype, DeferredStructureTransitionWatchpointFire& deferred)
 {
     ASSERT(isValidPrototype(prototype));
@@ -743,15 +761,18 @@ Structure* Structure::changePrototypeTransition(VM& vm, Structure* structure, JS
         }
     }
 
-    // Changing [[Prototype]] means that we refresh this object completely.
-    // This is very likely that this object will behaves differently from the previous one.
-    // Let's pin the table and break the edge to the previous Structure.
     Structure* transition = Structure::create(vm, structure, &deferred);
-    PropertyTable* table = structure->copyPropertyTableForPinning(vm);
-    transition->pin(Locker { transition->m_lock }, vm, table);
     transition->m_prototype.set(vm, transition, prototype);
     transition->setTransitionKind(TransitionKind::ChangePrototype);
     transition->setMaxOffset(vm, structure->maxOffset());
+    // Only keep m_previous across ChangePrototype when the predecessor's prototype is null or
+    // owned by the realm, so live objects and Structure::isCheapDuringGC() do not retain old user prototypes.
+    if (!structure->isDictionary() && structure->maxOffset() == invalidOffset)
+        transition->clearPreviousID();
+    else if (!shouldChain || transition->transitionCountHasOverflowed() || !previousPrototypeIsNullOrRealmPrimordial(structure)) {
+        PropertyTable* table = structure->copyPropertyTableForPinning(vm);
+        transition->pin(Locker { transition->m_lock }, vm, table);
+    }
     checkOffset(transition->transitionOffset(), transition->inlineCapacity());
     if (shouldChain) {
         GCSafeConcurrentJSLocker locker(structure->m_lock, vm);
