@@ -32,6 +32,7 @@
 #include <wtf/Noncopyable.h>
 #include <wtf/PrintStream.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/Vector.h>
 
 namespace JSC {
 
@@ -53,7 +54,7 @@ public:
 
     void mark(const AbstractLocker&, CodeBlock* candidateCodeBlock);
     
-    void clearCurrentlyExecutingAndRemoveDeadCodeBlocks(VM&) WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
+    void clearCurrentlyExecutingAndRemoveDeadCodeBlocks(VM&, CollectionScope) WTF_REQUIRES_CAPABILITY(conductorWithWorldStoppedRole);
 
     bool contains(const AbstractLocker&, void* candidateCodeBlock);
     Lock& getLock() LIFETIME_BOUND WTF_RETURNS_LOCK(m_lock) { return m_lock; }
@@ -78,6 +79,7 @@ public:
 private:
     HashSet<CodeBlock*> m_codeBlocks;
     HashSet<CodeBlock*> m_currentlyExecuting;
+    Vector<CodeBlock*> m_codeBlocksAddedSinceLastCollection;
     Lock m_lock;
 };
 
