@@ -114,6 +114,23 @@ void WebExtensionContext::permissionsRequest(HashSet<String> permissions, HashSe
     if (requestedAllHostsPattern && !m_requestedOptionalAccessToAllHosts)
         m_requestedOptionalAccessToAllHosts = YES;
 
+    // Denied permissions and match patterns are never prompted for, so they can't be granted.
+    for (auto& permission : permissions) {
+        if (permissionState(permission) == PermissionState::DeniedExplicitly) {
+            completionHandler(false);
+            return;
+        }
+    }
+
+    for (Ref pattern : matchPatterns) {
+        // Denying all websites still leaves a single website open to being requested.
+        auto state = permissionState(pattern.get());
+        if (state == PermissionState::DeniedExplicitly || (state == PermissionState::DeniedImplicitly && pattern->matchesAllHosts())) {
+            completionHandler(false);
+            return;
+        }
+    }
+
     class ResultHolder : public RefCounted<ResultHolder> {
     public:
         static Ref<ResultHolder> create() { return adoptRef(*new ResultHolder()); }
