@@ -85,6 +85,7 @@
 #import <pal/cocoa/SPIConstants.h>
 #import <pal/spi/cocoa/NSAccessibilitySPI.h>
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
+#import <pal/system/ios/Device.h>
 #import <wtf/Borrow.h>
 #import <wtf/Condition.h>
 #import <wtf/RetainPtr.h>
@@ -1095,6 +1096,9 @@ static void storeAccessibilityRemoteConnectionInformation(id element, pid_t pid,
 #if ENABLE(ENDOWMENT_BASED_APPLICATION_STATE_TRACKING)
 - (RefPtr<WebKit::LayerHostingVisibilityPropagator>)_createLayerHostingVisibilityPropagator
 {
+    if (!PAL::deviceClassIsHomeView())
+        return nullptr;
+
     Ref propagator = WebKit::LayerHostingVisibilityPropagator::create();
     _layerHostingVisibilityPropagators.add(propagator.get());
     [self _setupVisibilityPropagation];

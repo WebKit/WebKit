@@ -35,6 +35,7 @@
 #import "Helpers/cocoa/TestWKWebView.h"
 #import "Helpers/cocoa/WKWebViewConfigurationExtras.h"
 #import <WebKit/WKWebViewPrivateForTesting.h>
+#import <pal/system/ios/Device.h>
 
 namespace TestWebKitAPI {
 
@@ -106,8 +107,9 @@ TEST(ApplicationStateTracking, NavigatingFromPDFDoesNotLeaveWebViewInactive)
 
 class EndowmentStateTrackingTestHarness {
 public:
-    EndowmentStateTrackingTestHarness()
+    explicit EndowmentStateTrackingTestHarness(bool isHomeView = true)
     {
+        PAL::setDeviceClassIsHomeViewForTesting(isHomeView);
         m_configuration = [WKWebViewConfiguration _test_configurationWithTestPlugInClassName:@"WebProcessPlugInWithInternals" configureJSCForTesting:YES];
         m_webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 568) configuration:m_configuration.get() addToWindow:NO]);
         m_window = adoptNS([[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 320, 568)]);
@@ -119,6 +121,7 @@ public:
     ~EndowmentStateTrackingTestHarness()
     {
         [WKWebView _setVisibilityEndowmentForTesting:YES];
+        PAL::setDeviceClassIsHomeViewForTesting(std::nullopt);
     }
 
     void postWithScene(NSNotificationName name)
@@ -181,6 +184,17 @@ TEST(ApplicationStateTracking, SceneForegroundReactivatesEvenWithoutEndowment)
     harness.postWithScene(UISceneWillEnterForegroundNotification);
     harness.waitForActivityStateUpdate();
     EXPECT_TRUE(harness.isPageActive());
+}
+
+TEST(ApplicationStateTracking, EndowmentIgnoredWhenNotHomeView)
+{
+    [WKWebView _setVisibilityEndowmentForTesting:YES];
+    EndowmentStateTrackingTestHarness harness { false };
+    EXPECT_TRUE(harness.isPageActive());
+
+    harness.postWithScene(UISceneDidEnterBackgroundNotification);
+    harness.waitForActivityStateUpdate();
+    EXPECT_FALSE(harness.isPageActive());
 }
 
 #endif // ENABLE(ENDOWMENT_BASED_APPLICATION_STATE_TRACKING)
