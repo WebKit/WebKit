@@ -1,0 +1,84 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<html>
+<script src="/js-test-resources/js-test.js"></script>
+<script src="/js-test-resources/ui-helper.js"></script>
+<body>
+<div id="before" tabindex="0">Before the frames</div>
+<iframe id="emptyFrame" src="http://localhost:8000/site-isolation/resources/focus-no-focusable-elements-iframe.html"></iframe>
+<iframe id="targetFrame" src="http://localhost:8000/site-isolation/resources/focus-single-focusable-element-iframe.html"></iframe>
+<div id="after" tabindex="0">After the frames</div>
+<script>
+description("Tests that Tab and Shift-Tab move through and out of a cross-origin iframe that has no focusable elements.");
+jsTestIsAsync = true;
+
+let innerTargetFocusCount = 0;
+window.addEventListener("message", event => {
+    if (event.data === "innerTargetFocused")
+        innerTargetFocusCount++;
+});
+
+function activeElementId() {
+    return document.activeElement ? document.activeElement.id : "";
+}
+
+async function waitFor(condition, label) {
+    for (let attempt = 0; attempt < 100; ++attempt) {
+        if (condition())
+            return;
+        await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    testFailed(`Timed out waiting for ${label}; document.activeElement is '${activeElementId()}'`);
+}
+
+async function pressTab(withShift) {
+    await UIHelper.keyDown("\t", withShift ? ["shiftKey"] : []);
+    await new Promise(resolve => setTimeout(resolve, 200));
+}
+
+async function expectActiveElement(id) {
+    await waitFor(() => activeElementId() === id, id);
+    shouldBeEqualToString("document.activeElement.id", id);
+}
+
+async function expectInnerTargetFocused(count) {
+    await waitFor(() => innerTargetFocusCount === count, `inner target focus #${count}`);
+    shouldBeEqualToString("document.activeElement.id", "targetFrame");
+    shouldBe("innerTargetFocusCount", `${count}`);
+}
+
+window.addEventListener("load", async () => {
+    testRunner?.dumpAsText();
+    await UIHelper.setHardwareKeyboardAttached(true);
+
+    document.getElementById("before").focus();
+    shouldBeEqualToString("document.activeElement.id", "before");
+
+    debug("\nTab into the frame without focusable elements:");
+    await pressTab(false);
+    await expectActiveElement("emptyFrame");
+
+    debug("\nTab into the next frame:");
+    await pressTab(false);
+    await expectInnerTargetFocused(1);
+
+    debug("\nTab out of the frames:");
+    await pressTab(false);
+    await expectActiveElement("after");
+
+    debug("\nShift-Tab back into the frame with a focusable element:");
+    await pressTab(true);
+    await expectInnerTargetFocused(2);
+
+    debug("\nShift-Tab back to the frame without focusable elements:");
+    await pressTab(true);
+    await expectActiveElement("emptyFrame");
+
+    debug("\nShift-Tab out of the frames:");
+    await pressTab(true);
+    await expectActiveElement("before");
+
+    finishJSTest();
+});
+</script>
+</body>
+</html>
