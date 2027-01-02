@@ -73,6 +73,9 @@ class WebDriverTestRunner(object):
 
     RUNNER_CLASSES = (WebDriverTestRunnerSelenium, WebDriverTestRunnerW3C)
 
+    # The subtest statuses that are unexpected failures, which already reflect the test expectations.
+    UNEXPECTED_FAILURE_STATUSES = ('FAIL', 'ERROR', 'TIMEOUT')
+
     # The expected and actual results to upload for each subtest status, which already reflects the test expectations.
     UPLOAD_RESULTS = {
         'PASS': (None, None),
@@ -92,6 +95,8 @@ class WebDriverTestRunner(object):
 
     def __init__(self, port):
         self._port = port
+        # Each unexpected failure that passed when retried, as (test, subtest), or (test, None) for a harness error.
+        self._flaky_tests = set()
         _log.info('Using port %s' % self._port.name())
         _log.info('Test configuration: %s' % self._port.test_configuration())
         if self._port.get_option('site_isolation'):
@@ -138,12 +143,66 @@ class WebDriverTestRunner(object):
         for i in range(len(self._runners)):
             if runner_tests[i]:
                 self._runners[i].run(runner_tests[i])
+        if self._should_retry_failures():
+            try:
+                self._retry_unexpected_failures()
+            except Exception as error:
+                # The first run's results still stand, with the failures that weren't found flaky.
+                _log.error('Retrying the unexpected failures failed: %s' % error)
         self._end_time = time.time()
+
+    def _should_retry_failures(self):
+        retry_failures = self._port.get_option('retry_failures')
+        if retry_failures is None:
+            return self._port.should_retry_webdriver_failures()
+        return retry_failures
+
+    @classmethod
+    def unexpected_failures(cls, test_results):
+        """The unexpected failures in test_results, as (test, subtest), or (test, None) for a harness error."""
+        failures = []
+        for result in test_results:
+            if result.status == 'OK':
+                failures.extend((result.test, subtest) for subtest, status, _, _ in result.subtest_results if status in cls.UNEXPECTED_FAILURE_STATUSES)
+            elif result.status == 'ERROR':
+                failures.append((result.test, None))
+        # A subtest can fail and then fail again in its teardown, but it's retried once.
+        return list(dict.fromkeys(failures))
+
+    @classmethod
+    def passed_on_retry(cls, failure, retry_results):
+        test, subtest = failure
+        for result in retry_results:
+            if result.test != test or result.status != 'OK':
+                continue
+            statuses = [status for name, status, _, _ in result.subtest_results if subtest is None or name == subtest]
+            if statuses and not any(status in cls.UNEXPECTED_FAILURE_STATUSES for status in statuses):
+                return True
+        return False
+
+    def _retry_unexpected_failures(self):
+        runner_failures = [self.unexpected_failures(runner.results()) for runner in self._runners]
+        failures_count = sum(len(failures) for failures in runner_failures)
+        if not failures_count:
+            return
+
+        _log.info('')
+        _log.info('Retrying %d unexpected failure%s ...' % (failures_count, '' if failures_count == 1 else 's'))
+        _log.info('')
+        for runner, failures in zip(self._runners, runner_failures):
+            if not failures:
+                continue
+            # Each subtest by its pytest node ID, so that the parameters of a parametrized one are kept.
+            tests = [os.path.join(self._tests_dir, test) + ('::' + subtest.split('::', 1)[1] if subtest else '') for test, subtest in failures]
+            retry_results = []
+            runner.run(tests, results=retry_results)
+            self._flaky_tests.update(failure for failure in failures if self.passed_on_retry(failure, retry_results))
 
     def process_results(self):
         results = {}
         expected_count = 0
         passed_count = 0
+        flaky_count = 0
         failures_count = 0
         timeout_count = 0
         test_results = []
@@ -154,6 +213,9 @@ class WebDriverTestRunner(object):
                 for subtest, status, _, _ in result.subtest_results:
                     if status in ['PASS', 'SKIP', 'XFAIL']:
                         expected_count += 1
+                    elif (result.test, subtest) in self._flaky_tests:
+                        results.setdefault('FLAKY', []).append(os.path.join(os.path.dirname(result.test), subtest))
+                        flaky_count += 1
                     elif status in ['FAIL', 'ERROR']:
                         results.setdefault('FAIL', []).append(os.path.join(os.path.dirname(result.test), subtest))
                         failures_count += 1
@@ -163,6 +225,9 @@ class WebDriverTestRunner(object):
                     elif status in ['XPASS', 'XPASS_TIMEOUT']:
                         results.setdefault(status, []).append(os.path.join(os.path.dirname(result.test), subtest))
                         passed_count += 1
+            elif result.status == 'ERROR' and (result.test, None) in self._flaky_tests:
+                results.setdefault('FLAKY', []).append(result.test)
+                flaky_count += 1
             elif result.status == 'ERROR':  # Harness execution error
                 results.setdefault('FAIL', []).append(result.test)
             else:
@@ -176,7 +241,7 @@ class WebDriverTestRunner(object):
             _log.info('All tests ran as expected')
             return retval
 
-        _log.info('%d tests ran as expected, %d didn\'t\n' % (expected_count, failures_count + timeout_count + passed_count))
+        _log.info('%d tests ran as expected, %d didn\'t\n' % (expected_count, failures_count + timeout_count + passed_count + flaky_count))
 
         def report(status, actual, expected=None):
             retval = 0
@@ -198,6 +263,8 @@ class WebDriverTestRunner(object):
 
         report('XPASS', 'passed', 'fail')
         report('XPASS_TIMEOUT', 'passed', 'timeout')
+        # Failures that passed when retried don't count against the run.
+        report('FLAKY', 'flakiness')
         retval += report('FAIL', 'failures')
         retval += report('TIMEOUT', 'timeouts')
 
@@ -259,12 +326,16 @@ class WebDriverTestRunner(object):
             results['test'] = result.test
             results['status'] = result.status
             results['message'] = result.message
+            if (result.test, None) in self._flaky_tests:
+                results['flaky'] = True
             results['subtests'] = []
             for name, status, message, backtrace in result.subtest_results:
                 subtest = {}
                 subtest['name'] = name.split('::', 1)[1]
                 subtest['status'] = status
                 subtest['message'] = message
+                if (result.test, name) in self._flaky_tests:
+                    subtest['flaky'] = True
                 if backtrace:
                     subtest['stack'] = backtrace
                 results['subtests'].append(subtest)
