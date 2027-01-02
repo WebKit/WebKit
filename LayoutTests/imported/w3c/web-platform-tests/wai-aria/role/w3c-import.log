@@ -35,6 +35,7 @@ List of files:
 /LayoutTests/imported/w3c/web-platform-tests/wai-aria/role/menu-roles.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/wai-aria/role/region-roles.html
 /LayoutTests/imported/w3c/web-platform-tests/wai-aria/role/role_none_conflict_resolution.html
+/LayoutTests/imported/w3c/web-platform-tests/wai-aria/role/role_none_conflict_resolution_spec_ambiguities.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/wai-aria/role/roles.html
 /LayoutTests/imported/w3c/web-platform-tests/wai-aria/role/roles.tentative.html
 /LayoutTests/imported/w3c/web-platform-tests/wai-aria/role/synonym-roles.html

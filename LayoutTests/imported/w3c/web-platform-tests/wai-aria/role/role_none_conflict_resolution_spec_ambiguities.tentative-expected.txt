@@ -1,0 +1,14 @@
+Presentational role inherited with global
+
+a
+b
+c
+a
+col 1	col 2
+cell 1	cell 2
+cell 3	cell 4
+
+PASS presentational roles conflict - ul[role=none] > li[aria-describedby]
+PASS presentational roles conflict - table[role=none] td[aria-describedby]
+PASS presentational roles conflict - table.with-style[role=none] td[aria-describedby]
+

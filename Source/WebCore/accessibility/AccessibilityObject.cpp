@@ -87,6 +87,7 @@
 #include "HTMLParserIdioms.h"
 #include "HTMLSelectElement.h"
 #include "HTMLSlotElement.h"
+#include "HTMLTableElement.h"
 #include "HTMLTableSectionElement.h"
 #include "HTMLTextAreaElement.h"
 #include "HitTestResult.h"
@@ -3515,6 +3516,22 @@ String AccessibilityObject::computedRoleString() const
 
     // FIXME: Need a few special cases that aren't in the RoleMap: option, etc. http://webkit.org/b/128296
     auto role = this->role();
+
+    if (ariaRoleAttribute() == AccessibilityRole::Unknown) {
+        if (is<HTMLOptGroupElement>(element()))
+            return reverseAriaRoleMap().get(std::to_underlying(AccessibilityRole::Group));
+
+        if (RefPtr section = dynamicDowncast<HTMLTableSectionElement>(element())) {
+            RefPtr table = dynamicDowncast<HTMLTableElement>(section->parentElement());
+            CheckedPtr cache = axObjectCache();
+            RefPtr tableObject = table && cache ? cache->get(*table) : nullptr;
+            if (tableObject && tableObject->isExposableTable())
+                return reverseAriaRoleMap().get(std::to_underlying(AccessibilityRole::RowGroup));
+        }
+    }
+
+    if (role == AccessibilityRole::ListItem && inheritsPresentationalRole())
+        return reverseAriaRoleMap().get(std::to_underlying(AccessibilityRole::Presentational));
 
     if (role == AccessibilityRole::Image && isIgnored())
         return reverseAriaRoleMap().get(std::to_underlying(AccessibilityRole::Presentational));
