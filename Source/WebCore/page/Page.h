@@ -1292,6 +1292,7 @@ public:
     void setIsTakingSnapshotsForApplicationSuspension(bool isTakingSnapshotsForApplicationSuspension) { m_isTakingSnapshotsForApplicationSuspension = isTakingSnapshotsForApplicationSuspension; }
 
     MonotonicTime lastRenderingUpdateTimestamp() const { return m_lastRenderingUpdateTimestamp; }
+    void setDisplayLinkTimestampForNextRenderingUpdate(MonotonicTime timestamp) { m_displayLinkTimestampForNextRenderingUpdate = timestamp; }
     std::optional<MonotonicTime> nextRenderingUpdateTimestamp() const;
     WEBCORE_EXPORT std::optional<Seconds> timeToNextRenderingUpdateForTesting() const;
 
@@ -1907,6 +1908,8 @@ private:
     bool m_isServiceWorkerPage { false };
 
     MonotonicTime m_lastRenderingUpdateTimestamp;
+    std::optional<MonotonicTime> m_displayLinkTimestampForNextRenderingUpdate;
+    MonotonicTime m_previousFrozenNowTimestamp;
     bool m_renderingUpdateIsScheduled { false };
 #if ENABLE(ACCESSIBILITY_ISOLATED_TREE)
     MonotonicTime m_lastAccessibilityObjectRegionsUpdate;

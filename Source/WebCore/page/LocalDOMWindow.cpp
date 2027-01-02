@@ -860,9 +860,9 @@ ReducedResolutionSeconds LocalDOMWindow::nowTimestamp() const
     return protect(performance())->nowInReducedResolutionSeconds();
 }
 
-void LocalDOMWindow::freezeNowTimestamp()
+void LocalDOMWindow::freezeNowTimestamp(MonotonicTime timestamp)
 {
-    m_frozenNowTimestamp = nowTimestamp();
+    m_frozenNowTimestamp = protect(performance())->relativeTimeFromTimeOriginInReducedResolutionSeconds(timestamp);
 }
 
 void LocalDOMWindow::unfreezeNowTimestamp()

@@ -34,6 +34,7 @@
 #include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/Lock.h>
+#include <wtf/MonotonicTime.h>
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -62,7 +63,7 @@ public:
         virtual ~Client() = default;
 
     private:
-        virtual void displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool wantsFullSpeedUpdates, bool anyObserverWantsCallback) = 0;
+        virtual void displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool wantsFullSpeedUpdates, bool anyObserverWantsCallback, MonotonicTime displayLinkTimestamp) = 0;
     };
 
     explicit DisplayLink(WebCore::PlatformDisplayID);
@@ -97,7 +98,7 @@ private:
     static WebCore::FramesPerSecond nominalFramesPerSecondFromDisplayLink(CVDisplayLinkRef);
     bool setNominalFramesPerSecond(WebCore::FramesPerSecond);
 #endif
-    void notifyObserversDisplayDidRefresh();
+    void notifyObserversDisplayDidRefresh(MonotonicTime displayLinkTimestamp = MonotonicTime::now());
 
     void platformInitialize();
     void platformFinalize();

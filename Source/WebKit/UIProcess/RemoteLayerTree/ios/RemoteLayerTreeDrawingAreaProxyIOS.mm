@@ -160,8 +160,10 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
     _lastDisplayLinkFireTime = MonotonicTime::now();
 
-    if (RefPtr drawingArea = _drawingAreaProxy)
+    if (RefPtr drawingArea = _drawingAreaProxy) {
+        drawingArea->setDisplayLinkTimestamp(_lastDisplayLinkFireTime - Seconds { CACurrentMediaTime() - sender.timestamp });
         drawingArea->didRefreshDisplay();
+    }
 
     _currentUpdate = _currentUpdate.nextUpdate();
 }
@@ -196,8 +198,10 @@ ALLOW_DEPRECATED_DECLARATIONS_END
     if (![self _needsForcedDisplayRefresh])
         return;
 
-    if (RefPtr drawingArea = _drawingAreaProxy)
+    if (RefPtr drawingArea = _drawingAreaProxy) {
+        drawingArea->setDisplayLinkTimestamp(std::nullopt);
         drawingArea->didRefreshDisplay();
+    }
     _currentUpdate = _currentUpdate.nextUpdate();
 }
 
@@ -218,8 +222,10 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 {
     RELEASE_ASSERT(isUIThread());
     _lastDisplayLinkFireTime = MonotonicTime::now();
-    if (RefPtr drawingArea = _drawingAreaProxy)
+    if (RefPtr drawingArea = _drawingAreaProxy) {
+        drawingArea->setDisplayLinkTimestamp(std::nullopt);
         drawingArea->didRefreshDisplay();
+    }
     _currentUpdate = _currentUpdate.nextUpdate();
 }
 #endif // ENABLE(TIMER_DRIVEN_DISPLAY_REFRESH_FOR_TESTING)

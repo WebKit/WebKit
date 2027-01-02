@@ -153,6 +153,7 @@ public:
     TransactionID nextUnrequestedMainFrameLayerTreeTransactionID() const { return m_webPageProxyProcessState.nextLayerTreeTransactionID; }
 
     virtual void didRefreshDisplay();
+    void setDisplayLinkTimestamp(std::optional<MonotonicTime> timestamp) { m_displayLinkTimestamp = timestamp; }
     virtual bool displayLinkWantsHighFrameRateForTesting() const { return false; };
 #if ENABLE(THREADED_ANIMATIONS)
     bool schedulesUpdatesForMonotonicAnimationsForTesting() const;
@@ -325,6 +326,7 @@ private:
 
     const RetainPtr<CALayer> m_slowFrameIndicatorLayer;
     Deque<Seconds> m_frameDurations;
+    std::optional<MonotonicTime> m_displayLinkTimestamp;
 
     Markable<IPC::AsyncReplyID> m_replyForUnhidingContent;
     bool m_hasDetachedRootLayer { false };

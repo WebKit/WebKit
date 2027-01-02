@@ -77,7 +77,7 @@ public:
 
 private:
     // This is called on the display link callback thread.
-    void displayLinkFired(PlatformDisplayID displayID, DisplayUpdate, bool wantsFullSpeedUpdates, bool anyObserverWantsCallback) override
+    void displayLinkFired(PlatformDisplayID displayID, DisplayUpdate, bool wantsFullSpeedUpdates, bool anyObserverWantsCallback, MonotonicTime) override
     {
         RefPtr<RemoteLayerTreeEventDispatcher> eventDispatcher;
         {

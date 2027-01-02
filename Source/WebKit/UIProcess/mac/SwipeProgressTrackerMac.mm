@@ -227,7 +227,7 @@ void SwipeProgressTracker::endAnimation()
     protect(m_viewGestureController)->endSwipeGesture(protect(m_targetItem), m_cancelled);
 }
 
-void SwipeProgressTracker::displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool, bool)
+void SwipeProgressTracker::displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool, bool, MonotonicTime)
 {
     RunLoop::mainSingleton().dispatch([pageIdentifier = m_pageIdentifier] {
         RefPtr controller = ViewGestureController::controllerForPage(pageIdentifier);

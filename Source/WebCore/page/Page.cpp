@@ -2648,6 +2648,16 @@ void Page::updateRendering()
     m_lastRenderingUpdateTimestamp = MonotonicTime::now();
     m_renderingUpdateIsScheduled = false;
 
+    // Prefer the display refresh time this update belongs to, so successive updates see evenly spaced
+    // timestamps regardless of scheduling delays.
+    auto frozenNowTimestamp = m_lastRenderingUpdateTimestamp;
+    if (auto displayLinkTimestamp = std::exchange(m_displayLinkTimestampForNextRenderingUpdate, std::nullopt)) {
+        if (*displayLinkTimestamp <= frozenNowTimestamp && frozenNowTimestamp - *displayLinkTimestamp < 100_ms)
+            frozenNowTimestamp = *displayLinkTimestamp;
+    }
+    frozenNowTimestamp = std::max(frozenNowTimestamp, m_previousFrozenNowTimestamp);
+    m_previousFrozenNowTimestamp = frozenNowTimestamp;
+
     bool isSVGImagePage = chrome().client().isSVGImageChromeClient();
     if (!isSVGImagePage)
         tracePoint(RenderingUpdateStart);
@@ -2671,8 +2681,8 @@ void Page::updateRendering()
 
     // Timestamps should not change while serving the rendering update steps.
     Vector<WeakPtr<Document, WeakPtrImplWithEventTargetData>> initialDocuments;
-    forEachDocument([&initialDocuments] (Document& document) {
-        protect(document.window())->freezeNowTimestamp();
+    forEachDocument([&initialDocuments, frozenNowTimestamp](Document& document) {
+        protect(document.window())->freezeNowTimestamp(frozenNowTimestamp);
         initialDocuments.append(document);
     });
 

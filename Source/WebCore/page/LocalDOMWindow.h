@@ -340,7 +340,7 @@ public:
     Performance& performance() const;
 
     WEBCORE_EXPORT ReducedResolutionSeconds nowTimestamp() const;
-    void freezeNowTimestamp();
+    void freezeNowTimestamp(MonotonicTime);
     NODELETE void unfreezeNowTimestamp();
     ReducedResolutionSeconds frozenNowTimestamp() const;
 
