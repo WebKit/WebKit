@@ -131,3 +131,5 @@ IPCConnectionTesterMessageReceiver.cpp
 IPCStreamTesterMessageReceiver.cpp
 IPCTesterMessageReceiver.cpp
 IPCTesterReceiverMessageReceiver.cpp
+SwiftIPCTesterMessageReceiver.cpp @no-unify
+SwiftIPCWorkQueueTesterMessageReceiver.cpp @no-unify

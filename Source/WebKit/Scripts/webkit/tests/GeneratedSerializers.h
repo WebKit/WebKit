@@ -121,9 +121,11 @@ template<typename> class RectEdges;
 class OpaqueTypeObject;
 struct Amazing;
 struct FrameIdentifierType;
+struct TestIdentifierType;
 }
 
 namespace WebKit {
+enum class TestKind : uint8_t;
 class PlatformClass;
 class CustomEncoded;
 class LayerProperties;
@@ -136,9 +138,16 @@ class CoreIPCclass NSSomeOtherFoundationType;
 class CoreIPCDDScannerResult;
 #endif
 class RValueWithFunctionCalls;
+struct TestPoint;
+class TestBase;
+class TestDerived;
+#if ENABLE(TEST_IPC_TYPE_CONDITION)
+struct TestConditional;
+#endif
 class Fabulous;
 class NotAnIdentifierTag;
 struct SwiftAtomicTestIdentifierType;
+struct TestAtomicIdentifierType;
 }
 
 enum class EnumWithoutNamespace : uint8_t;
@@ -518,6 +527,38 @@ template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<Namespace::SwiftDerived> {
 };
 #endif
 
+template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<WTF::ObjectIdentifier<WebCore::TestIdentifierType>> {
+    static void encode(Encoder&, const WTF::ObjectIdentifier<WebCore::TestIdentifierType>&);
+    static std::optional<WTF::ObjectIdentifier<WebCore::TestIdentifierType>> decode(Decoder&);
+};
+
+template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>> {
+    static void encode(Encoder&, const WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>&);
+    static std::optional<WTF::AtomicObjectIdentifier<WebKit::TestAtomicIdentifierType>> decode(Decoder&);
+};
+
+template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<WebKit::TestPoint> {
+    static void encode(Encoder&, const WebKit::TestPoint&);
+    static std::optional<WebKit::TestPoint> decode(Decoder&);
+};
+
+template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<WebKit::TestBase> {
+    static void encode(Encoder&, const WebKit::TestBase&);
+    static std::optional<WebKit::TestBase> decode(Decoder&);
+};
+
+template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<WebKit::TestDerived> {
+    static void encode(Encoder&, const WebKit::TestDerived&);
+    static std::optional<WebKit::TestDerived> decode(Decoder&);
+};
+
+#if ENABLE(TEST_IPC_TYPE_CONDITION)
+template<> struct WEBKIT_SHARED_EXPORT ArgumentCoder<WebKit::TestConditional> {
+    static void encode(Encoder&, const WebKit::TestConditional&);
+    static std::optional<WebKit::TestConditional> decode(Decoder&);
+};
+#endif
+
 } // namespace IPC
 
 
@@ -535,5 +576,6 @@ template<> WEBKIT_SHARED_EXPORT bool isValidEnum<EnumNamespace::InnerEnumType>(u
 #endif
 template<> WEBKIT_SHARED_EXPORT bool isValidEnum<Namespace::SwiftEnum>(uint8_t);
 template<> WEBKIT_SHARED_EXPORT bool isValidOptionSet<Namespace::SwiftOptionSet>(OptionSet<Namespace::SwiftOptionSet>);
+template<> WEBKIT_SHARED_EXPORT bool isValidEnum<WebKit::TestKind>(uint8_t);
 
 } // namespace WTF

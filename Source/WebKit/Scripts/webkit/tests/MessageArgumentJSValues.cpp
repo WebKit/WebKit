@@ -371,6 +371,76 @@ std::optional<JSC::JSValue> jsValueForArguments(JSC::JSGlobalObject* globalObjec
         return jsValueForDecodedMessage<MessageName::TestWithSwiftConditionallyAndEnabledBy_TestSyncMessage>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessageReply:
         return jsValueForDecodedMessage<MessageName::TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessageReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_NoArguments:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_NoArguments>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_OneArgument:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_OneArgument>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithAsyncReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithAsyncReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithTwoReplies:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithTwoReplies>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithOptional:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithOptional>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithEmptyReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithEmptyReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithTypes:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithTypes>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithKeywordNames:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithKeywordNames>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALine:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALine>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_Init:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_Init>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_SynchronousEcho:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_SynchronousEcho>(globalObject, decoder);
+#if ENABLE(TEST_CONDITION)
+    case MessageName::TestWithSwiftIPC_Conditional:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_Conditional>(globalObject, decoder);
+#endif
+    case MessageName::TestWithSwiftIPC_Gated:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_Gated>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithAsyncReplyReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithAsyncReplyReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithTwoRepliesReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithTwoRepliesReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithOptionalReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithOptionalReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithEmptyReplyReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithEmptyReplyReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithTypesReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithTypesReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithKeywordNamesReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithKeywordNamesReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALineReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALineReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCEnabledBy_Plain:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCEnabledBy_Plain>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCEnabledBy_Gated:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCEnabledBy_Gated>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCEnabledBy_GatedByEither:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCEnabledBy_GatedByEither>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCEnabledBy_GatedReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCEnabledBy_GatedReply>(globalObject, decoder);
+#if ENABLE(TEST_CONDITION)
+    case MessageName::TestWithSwiftIPCMessagesOnly_Notify:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCMessagesOnly_Notify>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCMessagesOnly_Query:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCMessagesOnly_Query>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCMessagesOnly_QueryReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCMessagesOnly_QueryReply>(globalObject, decoder);
+#endif
+    case MessageName::TestWithSwiftIPCStream_Draw:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCStream_Draw>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCStream_ReadBack:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCStream_ReadBack>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCStream_ReadBackOutOfStream:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCStream_ReadBackOutOfStream>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCStream_Finish:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCStream_Finish>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCStream_SetLabel:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCStream_SetLabel>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCStream_FinishReply:
+        return jsValueForDecodedMessage<MessageName::TestWithSwiftIPCStream_FinishReply>(globalObject, decoder);
     case MessageName::TestWithSwiftTypes_MessageWithoutReply:
         return jsValueForDecodedMessage<MessageName::TestWithSwiftTypes_MessageWithoutReply>(globalObject, decoder);
     case MessageName::TestWithSwiftTypes_MessageWithoutParameters:
@@ -546,6 +616,34 @@ std::optional<JSC::JSValue> jsValueForReplyArguments(JSC::JSGlobalObject* global
         return jsValueForDecodedMessageReply<MessageName::TestWithSwiftConditionallyAndEnabledBy_TestAsyncMessage>(globalObject, decoder);
     case MessageName::TestWithSwiftConditionallyAndEnabledBy_TestSyncMessage:
         return jsValueForDecodedMessageReply<MessageName::TestWithSwiftConditionallyAndEnabledBy_TestSyncMessage>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithAsyncReply:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_WithAsyncReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithTwoReplies:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_WithTwoReplies>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithOptional:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_WithOptional>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithEmptyReply:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_WithEmptyReply>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithTypes:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_WithTypes>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithKeywordNames:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_WithKeywordNames>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALine:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALine>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPC_SynchronousEcho:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPC_SynchronousEcho>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCEnabledBy_Gated:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPCEnabledBy_Gated>(globalObject, decoder);
+#if ENABLE(TEST_CONDITION)
+    case MessageName::TestWithSwiftIPCMessagesOnly_Query:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPCMessagesOnly_Query>(globalObject, decoder);
+#endif
+    case MessageName::TestWithSwiftIPCStream_ReadBack:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPCStream_ReadBack>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCStream_ReadBackOutOfStream:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPCStream_ReadBackOutOfStream>(globalObject, decoder);
+    case MessageName::TestWithSwiftIPCStream_Finish:
+        return jsValueForDecodedMessageReply<MessageName::TestWithSwiftIPCStream_Finish>(globalObject, decoder);
     case MessageName::TestWithSwiftTypes_MessageWithReply:
         return jsValueForDecodedMessageReply<MessageName::TestWithSwiftTypes_MessageWithReply>(globalObject, decoder);
     case MessageName::TestWithSwiftTypes_MessageWithMultipleReplies:

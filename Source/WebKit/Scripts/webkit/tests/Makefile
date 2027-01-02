@@ -28,6 +28,10 @@ TESTS = \
     TestWithSwift \
     TestWithSwiftConditionally \
     TestWithSwiftConditionallyAndEnabledBy \
+    TestWithSwiftIPC \
+    TestWithSwiftIPCEnabledBy \
+    TestWithSwiftIPCMessagesOnly \
+    TestWithSwiftIPCStream \
     TestWithSwiftTypes \
     TestWithSwiftTypesOptIn \
     TestWithValidator \
@@ -37,7 +41,7 @@ TESTS = \
 #
 
 all:
-	python3 ../../generate-serializers.py cpp TestSerializedType.serialization.in
+	python3 ../../generate-serializers.py cpp TestSerializedType.serialization.in TestSwiftIPCTypes.serialization.in
 	python3 ../../generate-message-receiver.py . $(TESTS)
 	python3 ../opaque_ipc_types.py
 	python3 ../untrusted_origins.py

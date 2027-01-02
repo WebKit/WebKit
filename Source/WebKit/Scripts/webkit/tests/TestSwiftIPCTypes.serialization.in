@@ -1,0 +1,43 @@
+# Types marked [SwiftIPC], whose Swift forms are in GeneratedIPCTypes.swift.
+
+[SwiftIPC] template: struct WebCore::TestIdentifierType
+class WTF::ObjectIdentifier {
+    [Validator='WTF::ObjectIdentifierGenericBase::isValidIdentifier(*toUInt64)'] uint64_t toUInt64()
+}
+
+[SwiftIPC] template: struct WebKit::TestAtomicIdentifierType
+[CustomHeader] class WTF::AtomicObjectIdentifier {
+    [Validator='WTF::ObjectIdentifierGenericBase::isValidIdentifier(*toUInt64)'] uint64_t toUInt64()
+}
+
+[SwiftIPC] enum class WebKit::TestKind : uint8_t {
+    First,
+    Second
+}
+
+[SwiftIPC] struct WebKit::TestPoint {
+    int32_t x;
+    int32_t y;
+    std::optional<String> label;
+    WebKit::TestKind kind;
+    std::optional<WebCore::TestIdentifier> owner;
+}
+
+class WebKit::TestBase {
+    uint32_t baseValue;
+}
+
+[SwiftIPC] class WebKit::TestDerived : WebKit::TestBase {
+    uint64_t value()
+    [NotSerialized] uint32_t m_cache;
+    bool m_protocol;
+    bool m_inout;
+    Vector<std::optional<WebKit::TestKind>> m_kinds;
+    WebKit::TestAtomicIdentifier atomicID;
+}
+
+#if ENABLE(TEST_IPC_TYPE_CONDITION)
+[SwiftIPC] struct WebKit::TestConditional {
+    WebKit::TestKind kind;
+}
+#endif

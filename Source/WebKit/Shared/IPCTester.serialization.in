@@ -82,4 +82,19 @@ header: "IPCTesterPayload.h"
     Vector<Ref<WebKit::IPCTesterNode>> children();
 };
 
+#if ENABLE(SWIFT_IPC)
+header: "SwiftIPCTestTypes.h"
+[SwiftIPC] enum class WebKit::SwiftIPCTestKind : uint8_t {
+    First,
+    Second,
+};
+
+[SwiftIPC, CustomHeader] struct WebKit::SwiftIPCTestPoint {
+    int32_t x;
+    int32_t y;
+    std::optional<String> label;
+    WebKit::SwiftIPCTestKind kind;
+};
+#endif
+
 #endif
