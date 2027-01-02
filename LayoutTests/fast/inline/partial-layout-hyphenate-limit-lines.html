@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<style>
+.container {
+    width: 180px;
+    font: 10px/1 Ahem;
+    hyphens: auto;
+    -webkit-hyphenate-limit-lines: 3;
+    text-align: right;
+}
+</style>
+<!-- The inserted text removes the hyphen from the line before the last two hyphenated lines of the previous layout, so the line after them may hyphenate again. -->
+<div id="container" class="container" lang="en"></div>
+<pre id="result"></pre>
+<script>
+window.testRunner?.dumpAsText();
+
+function geometry(element)
+{
+    // Every character, relative to the element.
+    const origin = element.getBoundingClientRect();
+    const range = document.createRange();
+    const result = [];
+    for (const node of element.childNodes) {
+        for (let offset = 0; offset < node.length; ++offset) {
+            range.setStart(node, offset);
+            range.setEnd(node, offset + 1);
+            result.push([...range.getClientRects()].map(rect => `${rect.x - origin.x},${rect.y - origin.y},${rect.width},${rect.height}`).join(" "));
+        }
+    }
+    return result.join("\n");
+}
+
+for (const word of ["responsibility", "extraordinary", "incomprehensibilities", "communication", "representation", "extraordinary", "characteristically", "environmental"])
+    container.append(`${word} `);
+document.body.offsetHeight;
+
+container.firstChild.after("bbb ");
+const geometryAfterChange = geometry(container);
+
+const freshContainer = container.cloneNode(true);
+container.after(freshContainer);
+result.textContent = geometryAfterChange == geometry(freshContainer) ? "PASS" : "FAIL: The result does not match a fresh layout.";
+freshContainer.remove();
+container.remove();
+</script>
