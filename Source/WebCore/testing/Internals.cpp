@@ -9471,7 +9471,7 @@ AccessibilityObject* Internals::axObjectForElement(Element& element) const
 
     if (CheckedPtr cache = document->axObjectCache()) {
         cache->performDeferredCacheUpdate(ForceLayout::No);
-        return cache->exportedGetOrCreate(element);
+        return cache->exportedGetOrCreateEvenIfUnrendered(element);
     }
     return nullptr;
 }

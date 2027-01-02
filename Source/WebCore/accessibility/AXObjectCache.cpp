@@ -1277,6 +1277,11 @@ AccessibilityObject* AXObjectCache::exportedGetOrCreate(Node& node)
     return getOrCreate(node, IsPartOfRelation::No);
 }
 
+AccessibilityObject* AXObjectCache::exportedGetOrCreateEvenIfUnrendered(Element& element)
+{
+    return getOrCreate(element, IsPartOfRelation::Yes);
+}
+
 Document* AXObjectCache::document() const
 {
     return m_document.get();

@@ -1,0 +1,14 @@
+This test ensures the computed label and role of elements that aren't rendered can be queried, without exposing them in the accessibility tree.
+
+PASS: axContainer.childrenCount === 1
+PASS: internals.getComputedLabel(document.getElementById('hidden')) === 'Hidden label'
+PASS: internals.getComputedLabel(document.getElementById('closed')) === 'Closed dialog'
+PASS: internals.getComputedLabel(document.getElementById('audio')) === 'Audio title'
+PASS: internals.getComputedRole(document.getElementById('hidden')) === 'none'
+PASS: axContainer.childrenCount === 1
+PASS: axContainer.childAtIndex(0).title.includes('Visible') === true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Visible
