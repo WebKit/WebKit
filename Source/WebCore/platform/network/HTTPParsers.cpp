@@ -42,7 +42,6 @@
 #include "SecurityOrigin.h"
 #include <wtf/CheckedArithmetic.h>
 #include <wtf/DateMath.h>
-#include <wtf/NeverDestroyed.h>
 #include <wtf/OptionSet.h>
 #include <wtf/text/MakeString.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -51,65 +50,6 @@
 #include <wtf/unicode/CharacterNames.h>
 
 namespace WebCore {
-
-// True if characters which satisfy the predicate are present, incrementing
-// "pos" to the next character which does not satisfy the predicate.
-// Note: might return pos == str.length().
-static inline bool skipWhile(const String& str, unsigned& pos, NOESCAPE const Function<bool(const char16_t)>& predicate)
-{
-    const unsigned start = pos;
-    const unsigned len = str.length();
-    while (pos < len && predicate(str[pos]))
-        ++pos;
-    return pos != start;
-}
-
-// true if there is more to parse, after incrementing pos past whitespace.
-// Note: Might return pos == str.length()
-static inline bool skipWhiteSpace(const String& str, unsigned& pos)
-{
-    skipWhile(str, pos, isTabOrSpace<char16_t>);
-    return pos < str.length();
-}
-
-// Returns true if the function can match the whole token (case insensitive)
-// incrementing pos on match, otherwise leaving pos unchanged.
-// Note: Might return pos == str.length()
-NODELETE static inline bool skipToken(const String& str, unsigned& pos, ASCIILiteral token)
-{
-    if (token.length() > str.length())
-        return false;
-
-    unsigned current = pos;
-    for (auto character : token.span8()) {
-        if (toASCIILower(str[current]) != character)
-            return false;
-        ++current;
-    }
-
-    pos = current;
-    return true;
-}
-
-// True if the expected equals sign is seen and there is more to follow.
-static inline bool skipEquals(const String& str, unsigned &pos)
-{
-    return skipWhiteSpace(str, pos) && str[pos++] == '=' && skipWhiteSpace(str, pos);
-}
-
-// True if a value present, incrementing pos to next space or semicolon, if any.
-// Note: might return pos == str.length().
-NODELETE static inline bool skipValue(const String& str, unsigned& pos)
-{
-    unsigned start = pos;
-    unsigned len = str.length();
-    while (pos < len) {
-        if (isTabOrSpace(str[pos]) || str[pos] == ';')
-            break;
-        ++pos;
-    }
-    return pos != start;
-}
 
 // See RFC 7230, Section 3.1.2.
 bool isValidReasonPhrase(const String& value)
@@ -204,6 +144,26 @@ bool isValidHTTPToken(const String& value)
 }
 
 #if USE(GLIB)
+// True if characters which satisfy the predicate are present, incrementing
+// "pos" to the next character which does not satisfy the predicate.
+// Note: might return pos == str.length().
+static inline bool skipWhile(const String& str, unsigned& pos, NOESCAPE const Function<bool(const char16_t)>& predicate)
+{
+    const unsigned start = pos;
+    const unsigned len = str.length();
+    while (pos < len && predicate(str[pos]))
+        ++pos;
+    return pos != start;
+}
+
+// true if there is more to parse, after incrementing pos past whitespace.
+// Note: Might return pos == str.length()
+static inline bool skipWhiteSpace(const String& str, unsigned& pos)
+{
+    skipWhile(str, pos, isTabOrSpace<char16_t>);
+    return pos < str.length();
+}
+
 // True if the character at the given position satisifies a predicate, incrementing "pos" by one.
 // Note: Might return pos == str.length()
 static inline bool skipCharacter(const String& value, unsigned& pos, NOESCAPE const Function<bool(const char16_t)>& predicate)
@@ -509,95 +469,6 @@ std::optional<MIMEType> extractMIMEType(const HTTPHeaderMap& headers)
             mimeType->setCharset(String { charset });
     }
     return mimeType;
-}
-
-XSSProtectionDisposition parseXSSProtectionHeader(const String& header, String& failureReason, unsigned& failurePosition, String& reportURL)
-{
-    static NeverDestroyed<String> failureReasonInvalidToggle(MAKE_STATIC_STRING_IMPL("expected 0 or 1"));
-    static NeverDestroyed<String> failureReasonInvalidSeparator(MAKE_STATIC_STRING_IMPL("expected semicolon"));
-    static NeverDestroyed<String> failureReasonInvalidEquals(MAKE_STATIC_STRING_IMPL("expected equals sign"));
-    static NeverDestroyed<String> failureReasonInvalidMode(MAKE_STATIC_STRING_IMPL("invalid mode directive"));
-    static NeverDestroyed<String> failureReasonInvalidReport(MAKE_STATIC_STRING_IMPL("invalid report directive"));
-    static NeverDestroyed<String> failureReasonDuplicateMode(MAKE_STATIC_STRING_IMPL("duplicate mode directive"));
-    static NeverDestroyed<String> failureReasonDuplicateReport(MAKE_STATIC_STRING_IMPL("duplicate report directive"));
-    static NeverDestroyed<String> failureReasonInvalidDirective(MAKE_STATIC_STRING_IMPL("unrecognized directive"));
-
-    unsigned pos = 0;
-
-    if (!skipWhiteSpace(header, pos))
-        return XSSProtectionDisposition::Enabled;
-
-    if (header[pos] == '0')
-        return XSSProtectionDisposition::Disabled;
-
-    if (header[pos++] != '1') {
-        failureReason = failureReasonInvalidToggle;
-        return XSSProtectionDisposition::Invalid;
-    }
-
-    XSSProtectionDisposition result = XSSProtectionDisposition::Enabled;
-    bool modeDirectiveSeen = false;
-    bool reportDirectiveSeen = false;
-
-    while (1) {
-        // At end of previous directive: consume whitespace, semicolon, and whitespace.
-        if (!skipWhiteSpace(header, pos))
-            return result;
-
-        if (header[pos++] != ';') {
-            failureReason = failureReasonInvalidSeparator;
-            failurePosition = pos;
-            return XSSProtectionDisposition::Invalid;
-        }
-
-        if (!skipWhiteSpace(header, pos))
-            return result;
-
-        // At start of next directive.
-        if (skipToken(header, pos, "mode"_s)) {
-            if (modeDirectiveSeen) {
-                failureReason = failureReasonDuplicateMode;
-                failurePosition = pos;
-                return XSSProtectionDisposition::Invalid;
-            }
-            modeDirectiveSeen = true;
-            if (!skipEquals(header, pos)) {
-                failureReason = failureReasonInvalidEquals;
-                failurePosition = pos;
-                return XSSProtectionDisposition::Invalid;
-            }
-            if (!skipToken(header, pos, "block"_s)) {
-                failureReason = failureReasonInvalidMode;
-                failurePosition = pos;
-                return XSSProtectionDisposition::Invalid;
-            }
-            result = XSSProtectionDisposition::BlockEnabled;
-        } else if (skipToken(header, pos, "report"_s)) {
-            if (reportDirectiveSeen) {
-                failureReason = failureReasonDuplicateReport;
-                failurePosition = pos;
-                return XSSProtectionDisposition::Invalid;
-            }
-            reportDirectiveSeen = true;
-            if (!skipEquals(header, pos)) {
-                failureReason = failureReasonInvalidEquals;
-                failurePosition = pos;
-                return XSSProtectionDisposition::Invalid;
-            }
-            size_t startPos = pos;
-            if (!skipValue(header, pos)) {
-                failureReason = failureReasonInvalidReport;
-                failurePosition = pos;
-                return XSSProtectionDisposition::Invalid;
-            }
-            reportURL = header.substring(startPos, pos - startPos);
-            failurePosition = startPos; // If later semantic check deems unacceptable.
-        } else {
-            failureReason = failureReasonInvalidDirective;
-            failurePosition = pos;
-            return XSSProtectionDisposition::Invalid;
-        }
-    }
 }
 
 ContentTypeOptionsDisposition parseContentTypeOptionsHeader(StringView header)
