@@ -35,6 +35,7 @@
 #include <wtf/Forward.h>
 #include <wtf/HashFunctions.h>
 #include <wtf/StdLibExtras.h>
+#include <wtf/SwiftBridging.h>
 #include <wtf/text/SuperFastHash.h>
 
 #if USE(CF)
@@ -102,7 +103,7 @@ public:
     WTF_EXPORT_PRIVATE RetainPtr<NSString> createNSString() const;
 #endif
 
-    static ASCIILiteral deletedValue();
+    SWIFT_UNSAFE static ASCIILiteral deletedValue();
     bool isDeletedValue() const { return characters() == reinterpret_cast<char*>(-1); }
 
 #if USE(CF)
@@ -120,7 +121,7 @@ private:
     }
 
     std::span<const char> m_charactersWithNullTerminator;
-};
+} SWIFT_SELF_CONTAINED;
 
 inline bool operator==(ASCIILiteral a, ASCIILiteral b)
 {
