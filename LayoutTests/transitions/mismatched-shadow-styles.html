@@ -42,13 +42,18 @@
   <script src="resources/transition-test-helpers.js"></script>
   <script type="text/javascript">
 
+    function checkNoTransition(id)
+    {
+      return () => document.getElementById(id).getAnimations().length ? `FAIL - "${id}" element should not have a transition<br>` : "";
+    }
+
     const expectedValues = [
       // [time, element-id, property, expected-value, tolerance]
       // For box-shadow, we test shadow-x and shadow-y to see if it's animating.
       [0.25, 'none-to-normal', 'box-shadow', [10, 10], 1],
       [0.25, 'none-to-inset', 'box-shadow', [10, 10], 1],
-      [0.25, 'inset-to-normal', 'box-shadow', [20, 20], 1],
-      [0.25, 'normal-to-inset', 'box-shadow', [20, 20], 1],
+      [0.25, 'inset-to-normal', 'box-shadow', [20, 20], 1, checkNoTransition('inset-to-normal'), shouldNotBeTransitioning],
+      [0.25, 'normal-to-inset', 'box-shadow', [20, 20], 1, checkNoTransition('normal-to-inset'), shouldNotBeTransitioning],
     ];
   
     function setupTest()

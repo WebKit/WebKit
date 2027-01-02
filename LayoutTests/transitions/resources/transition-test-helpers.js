@@ -105,10 +105,24 @@ function parseLengthPair(s)
     return null;
 }
 
+function splitTopLevel(value, separator)
+{
+    return value.split(separator == "," ? /,\s*(?![^(]*\))/ : / (?![^(]*\))/);
+}
+
+function isExpectedShadow(value, expected, tolerance)
+{
+    // The expected value is a flat list with the x and y offsets of each shadow.
+    const offsets = splitTopLevel(value, ",").flatMap(shadow => splitTopLevel(shadow, " ").filter(part => /^-?[\d.]+(px)?$/.test(part)).slice(0, 2));
+    return offsets.length == expected.length && expected.every((number, i) => isCloseEnough(parseFloat(offsets[i]), number, tolerance));
+}
+
 function isExpectedValue(value, expected, tolerance)
 {
     if (!value)
         return false;
+    if (Array.isArray(value))
+        return value.length == expected.length && value.every((item, i) => isExpectedValue(item, expected[i], tolerance));
     if (typeof expected == "string")
         return value == expected;
     if (typeof expected == "number")
@@ -117,9 +131,13 @@ function isExpectedValue(value, expected, tolerance)
     if (/^\w+\(.+\)$/.test(value)) {
         // Split examples like "rgb(1, 2, 3)" into array [1, 2, 3].
         values = value.split("(")[1].split(")")[0].split(/, /);
+        if (value.startsWith("rgba(") && expected.length == 3)
+            values.pop();
     } else {
         // Split elements separated by spaces that are not inside parentheses.
-        values = value.split(/(?!\(.*) (?![^(]*?\))/);
+        values = splitTopLevel(splitTopLevel(value, ",")[0], " ");
+        if (values.length != expected.length)
+            values = value.split(/,?\s+(?![^(]*\))/);
     }
     if (values.length != expected.length)
         return false;
@@ -166,6 +184,8 @@ function checkExpectedValue(expected, index)
         }
     } else if (/^(?:-webkit-)?border-(?:top|bottom)-(?:left|right)-radius$/.test(property))
         pass = isExpectedValue(parseLengthPair(computedValue), [expectedValue, expectedValue], tolerance);
+    else if (/shadow$/.test(property) && Array.isArray(expectedValue) && expectedValue.every(item => typeof item == "number"))
+        pass = isExpectedShadow(computedValue, expectedValue, tolerance);
     else
         pass = isExpectedValue(computedValue, expectedValue, tolerance);
 
@@ -199,14 +219,18 @@ function pauseTransitionAtTimeOnElement(transitionProperty, time, element)
     if (transitionProperty.startsWith(prefix) && !propertiesRequiringPrefix.includes(transitionProperty))
         transitionProperty = transitionProperty.substr(prefix.length);
 
-    const animations = element.getAnimations();
-    for (let animation of animations) {
-        if (animation instanceof CSSTransition && animation.transitionProperty == transitionProperty) {
-            animation.pause();
-            animation.currentTime = time * 1000;
-            return true;
-        }
+    const transitions = element.getAnimations().filter(animation => animation instanceof CSSTransition);
+    let matching = transitions.filter(animation => animation.transitionProperty == transitionProperty);
+    if (!matching.length)
+        matching = transitions.filter(animation => animation.transitionProperty.replace(/^-webkit-/, "") == transitionProperty.replace(/^-webkit-/, ""));
+    if (!matching.length)
+        matching = transitions.filter(animation => animation.transitionProperty.replace(/^-webkit-/, "").startsWith(transitionProperty + "-"));
+    for (let animation of matching) {
+        animation.pause();
+        animation.currentTime = time * 1000;
     }
+    if (matching.length)
+        return true;
     console.log(`A transition for property ${transitionProperty} could not be found`);
     return false;
 }
