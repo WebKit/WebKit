@@ -21,6 +21,7 @@
 #include <wtf/HashTable.h>
 
 #include <wtf/NeverDestroyed.h>
+#include <wtf/WordLock.h>
 
 namespace WTF {
 
@@ -62,6 +63,31 @@ void HashTableStats::dumpStats()
     }
     dataLogF("%d rehashes\n", numRehashes.load());
     dataLogF("%d reinserts\n", numReinserts.load());
+}
+
+#endif
+
+#if CHECK_HASHTABLE_ITERATORS
+
+static WordLock validityTokenLock;
+static HashTableIteratorValidityToken* freeValidityTokens WTF_GUARDED_BY_LOCK(validityTokenLock);
+
+HashTableIteratorValidityToken* acquireHashTableIteratorValidityToken()
+{
+    {
+        Locker locker { validityTokenLock };
+        if (auto* token = freeValidityTokens) {
+            freeValidityTokens = token->nextFree;
+            return token;
+        }
+    }
+    return new HashTableIteratorValidityToken;
+}
+
+void releaseHashTableIteratorValidityToken(HashTableIteratorValidityToken* token)
+{
+    Locker locker { validityTokenLock };
+    token->nextFree = std::exchange(freeValidityTokens, token);
 }
 
 #endif

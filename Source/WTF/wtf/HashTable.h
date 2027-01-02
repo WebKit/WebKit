@@ -174,19 +174,23 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTableType, typename IteratorType>
     void addIterator(const HashTableType*, IteratorType*);
 
-    template<typename IteratorType>
-    void removeIterator(IteratorType*);
-
     template<typename HashTableType>
     void invalidateIterators(const HashTableType*);
 
-#if !CHECK_HASHTABLE_ITERATORS
+#if CHECK_HASHTABLE_ITERATORS
+
+    struct HashTableIteratorValidityToken {
+        std::atomic<uint64_t> generation { 0 };
+        HashTableIteratorValidityToken* nextFree { nullptr };
+    };
+
+    WTF_EXPORT_PRIVATE HashTableIteratorValidityToken* acquireHashTableIteratorValidityToken();
+    WTF_EXPORT_PRIVATE void releaseHashTableIteratorValidityToken(HashTableIteratorValidityToken*);
+
+#else
 
     template<typename HashTableType, typename IteratorType>
     inline void addIterator(const HashTableType*, IteratorType*) { }
-
-    template<typename IteratorType>
-    inline void removeIterator(IteratorType*) { }
 
     template<typename HashTableType>
     void invalidateIterators(const HashTableType*) { }
@@ -288,34 +292,6 @@ static_assert(std::is_trivial_v<StatusBytes>);
             addIterator(static_cast<const HashTableType*>(0), this);
         }
 
-        // default copy, assignment and destructor are OK if CHECK_HASHTABLE_ITERATORS is 0
-
-#if CHECK_HASHTABLE_ITERATORS
-        ~HashTableConstIterator()
-        {
-            removeIterator(this);
-        }
-
-        HashTableConstIterator(const const_iterator& other)
-            : m_position(other.m_position), m_endPosition(other.m_endPosition), m_statusBytes(other.m_statusBytes), m_statusWord(other.m_statusWord)
-        {
-            addIterator(other.m_table, this);
-        }
-
-        const_iterator& operator=(const const_iterator& other)
-        {
-            m_position = other.m_position;
-            m_endPosition = other.m_endPosition;
-            m_statusBytes = other.m_statusBytes;
-            m_statusWord = other.m_statusWord;
-
-            removeIterator(this);
-            addIterator(other.m_table, this);
-
-            return *this;
-        }
-#endif
-
         PointerType get() const
         {
             checkValidity();
@@ -354,7 +330,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
         void checkValidity() const
         {
 #if CHECK_HASHTABLE_ITERATORS
-            ASSERT(m_table);
+            ASSERT(m_validityToken);
+            ASSERT(m_generation == m_validityToken->generation.load(std::memory_order_relaxed));
 #endif
         }
 
@@ -362,9 +339,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
 #if CHECK_HASHTABLE_ITERATORS
         void checkValidity(const const_iterator& other) const
         {
-            ASSERT(m_table);
-            ASSERT_UNUSED(other, other.m_table);
-            ASSERT(m_table == other.m_table);
+            checkValidity();
+            other.checkValidity();
+            ASSERT(m_validityToken == other.m_validityToken);
         }
 #else
         void checkValidity(const const_iterator&) const { }
@@ -377,11 +354,8 @@ static_assert(std::is_trivial_v<StatusBytes>);
 
 #if CHECK_HASHTABLE_ITERATORS
     public:
-        // Any modifications of the m_next or m_previous of an iterator that is in a linked list of a HashTable::m_iterator,
-        // should be guarded with m_table->m_mutex.
-        mutable const HashTableType* m_table;
-        mutable const_iterator* m_next;
-        mutable const_iterator* m_previous;
+        HashTableIteratorValidityToken* m_validityToken { nullptr };
+        uint64_t m_generation { 0 };
 #endif
     };
 
@@ -566,6 +540,9 @@ static_assert(std::is_trivial_v<StatusBytes>);
         {
             crashIfBorrowed();
             invalidateIterators(this); 
+#if CHECK_HASHTABLE_ITERATORS
+            releaseHashTableIteratorValidityToken(m_iteratorValidityToken);
+#endif
             if (auto* table = std::exchange(m_table, nullptr))
                 deallocateTable(table);
 #if CHECK_HASHTABLE_USE_AFTER_DESTRUCTION
@@ -888,10 +865,7 @@ static_assert(std::is_trivial_v<StatusBytes>);
 
 #if CHECK_HASHTABLE_ITERATORS
     public:
-        // All access to m_iterators should be guarded with m_mutex.
-        mutable const_iterator* m_iterators;
-        // Use std::unique_ptr so HashTable can still be memmove'd or memcpy'ed.
-        mutable std::unique_ptr<Lock> m_mutex;
+        HashTableIteratorValidityToken* const m_iteratorValidityToken { acquireHashTableIteratorValidityToken() };
 #endif
 
 #if DUMP_HASHTABLE_STATS_PER_TABLE
@@ -903,10 +877,6 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::HashTable()
         : m_table(nullptr)
-#if CHECK_HASHTABLE_ITERATORS
-        , m_iterators(0)
-        , m_mutex(makeUnique<Lock>())
-#endif
 #if DUMP_HASHTABLE_STATS_PER_TABLE
         , m_stats(makeUnique<Stats>())
 #endif
@@ -1596,10 +1566,6 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::HashTable(const HashTable& other)
         : m_table(nullptr)
-#if CHECK_HASHTABLE_ITERATORS
-        , m_iterators(nullptr)
-        , m_mutex(makeUnique<Lock>())
-#endif
 #if DUMP_HASHTABLE_STATS_PER_TABLE
         , m_stats(makeUnique<Stats>(*other.m_stats))
 #endif
@@ -1656,10 +1622,6 @@ static_assert(std::is_trivial_v<StatusBytes>);
 
     template<typename Key, typename Value, typename Extractor, typename HashFunctions, typename Traits, typename KeyTraits, typename Malloc>
     inline HashTable<Key, Value, Extractor, HashFunctions, Traits, KeyTraits, Malloc>::HashTable(HashTable&& other)
-#if CHECK_HASHTABLE_ITERATORS
-        : m_iterators(nullptr)
-        , m_mutex(makeUnique<Lock>())
-#endif
     {
         other.crashIfBorrowed();
         invalidateIterators(&other);
@@ -1738,64 +1700,16 @@ static_assert(std::is_trivial_v<StatusBytes>);
     template<typename HashTableType>
     void invalidateIterators(const HashTableType* table)
     {
-        Locker locker { *table->m_mutex };
-        typename HashTableType::const_iterator* next;
-        for (auto* p = table->m_iterators; p; p = next) {
-            next = p->m_next;
-            p->m_table = nullptr;
-            p->m_next = nullptr;
-            p->m_previous = nullptr;
-        }
-        table->m_iterators = nullptr;
+        table->m_iteratorValidityToken->generation.fetch_add(1, std::memory_order_relaxed);
     }
 
     template<typename HashTableType, typename IteratorType>
     void addIterator(const HashTableType* table, IteratorType* it)
     {
-        it->m_table = table;
-        it->m_previous = nullptr;
-
-        // Insert iterator at head of doubly-linked list of iterators.
-        if (!table) {
-            it->m_next = nullptr;
-        } else {
-            Locker locker { *table->m_mutex };
-            ASSERT(table->m_iterators != it);
-            it->m_next = table->m_iterators;
-            table->m_iterators = it;
-            if (it->m_next) {
-                ASSERT(!it->m_next->m_previous);
-                it->m_next->m_previous = it;
-            }
-        }
-    }
-
-    template<typename IteratorType>
-    void removeIterator(IteratorType* it)
-    {
-        // Delete iterator from doubly-linked list of iterators.
-        if (!it->m_table) {
-            ASSERT(!it->m_next);
-            ASSERT(!it->m_previous);
-        } else {
-            Locker locker { *it->m_table->m_mutex };
-            if (it->m_next) {
-                ASSERT(it->m_next->m_previous == it);
-                it->m_next->m_previous = it->m_previous;
-            }
-            if (it->m_previous) {
-                ASSERT(it->m_table->m_iterators != it);
-                ASSERT(it->m_previous->m_next == it);
-                it->m_previous->m_next = it->m_next;
-            } else {
-                ASSERT(it->m_table->m_iterators == it);
-                it->m_table->m_iterators = it->m_next;
-            }
-        }
-
-        it->m_table = nullptr;
-        it->m_next = nullptr;
-        it->m_previous = nullptr;
+        if (!table)
+            return;
+        it->m_validityToken = table->m_iteratorValidityToken;
+        it->m_generation = table->m_iteratorValidityToken->generation.load(std::memory_order_relaxed);
     }
 
 #endif // CHECK_HASHTABLE_ITERATORS
