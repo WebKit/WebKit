@@ -678,6 +678,60 @@ static void testWebViewClipboardPermissionRequest(EditorTest* test, gconstpointe
     g_assert_true(g_str_has_prefix(error->message, "NotAllowedError:"));
 }
 
+#if USE(GTK4)
+static GtkWidget* findEmojiChooser(GtkWidget* widget)
+{
+    for (GtkWidget* child = gtk_widget_get_first_child(widget); child; child = gtk_widget_get_next_sibling(child)) {
+        if (GTK_IS_EMOJI_CHOOSER(child))
+            return child;
+        if (GtkWidget* chooser = findEmojiChooser(child))
+            return chooser;
+    }
+    return nullptr;
+}
+
+static void testWebViewEmojiChooserPosition(EditorTest* test, gconstpointer)
+{
+    test->loadHtml("<html><body style='margin: 0'><input id='input' style='position: absolute; left: 100px; top: 100px; width: 200px; height: 30px' value='hello'></body></html>", nullptr);
+    test->waitUntilLoadFinished();
+
+    gtk_window_present(GTK_WINDOW(test->m_parentWindow));
+    gtk_widget_grab_focus(GTK_WIDGET(test->webView()));
+    test->clickMouseButton(150, 110);
+    test->wait(0.1);
+
+    GUniqueOutPtr<GError> error;
+    JSCValue* value = test->runJavaScriptAndWaitUntilFinished("const input = document.getElementById('input'); input.setSelectionRange(5, 5); document.activeElement === input;", &error.outPtr());
+    g_assert_no_error(error.get());
+    g_assert_nonnull(value);
+    g_assert_true(WebViewTest::javascriptResultToBoolean(value));
+
+    // The synthesized key would otherwise be consumed by the default input method context.
+    webkit_web_view_set_input_method_context(test->webView(), nullptr);
+    test->keyStroke(GDK_KEY_period, { WebViewTest::Modifiers::Control });
+
+    GtkWidget* chooser = nullptr;
+    for (unsigned i = 0; i < 100 && !chooser; ++i) {
+        chooser = findEmojiChooser(GTK_WIDGET(test->webView()));
+        if (!chooser)
+            test->wait(0.01);
+    }
+    g_assert_nonnull(chooser);
+    g_assert_true(gtk_widget_get_visible(chooser));
+
+    GdkRectangle pointingTo;
+    g_assert_true(gtk_popover_get_pointing_to(GTK_POPOVER(chooser), &pointingTo));
+    g_assert_cmpint(pointingTo.x, >=, 100);
+    g_assert_cmpint(pointingTo.y, >=, 100);
+
+    gtk_popover_popdown(GTK_POPOVER(chooser));
+
+    // Let the popover finish closing and run the queued emoji chooser completion callback.
+    while (g_main_context_pending(nullptr))
+        g_main_context_iteration(nullptr, FALSE);
+}
+#endif
+
 void beforeAll()
 {
     EditorTest::add("WebKitWebView", "editable/editable", testWebViewEditorEditable);
@@ -689,6 +743,9 @@ void beforeAll()
     EditorTest::add("WebKitWebView", "insert/image", testWebViewEditorInsertImage);
     EditorTest::add("WebKitWebView", "insert/link", testWebViewEditorCreateLink);
     EditorTest::add("WebKitWebView", "clipboard/permission-request", testWebViewClipboardPermissionRequest);
+#if USE(GTK4)
+    EditorTest::add("WebKitWebView", "emoji-chooser/position", testWebViewEmojiChooserPosition);
+#endif
 }
 
 void afterAll()

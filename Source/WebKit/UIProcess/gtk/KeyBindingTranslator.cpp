@@ -227,17 +227,36 @@ static Vector<String> handleCustomKeyBindings(unsigned keyval, GdkModifierType s
     return handleKeyBindingsForMap(std::span(customKeyBindings), keyval, state);
 }
 
+static constexpr auto emojiKeyBindings = WTF::toArray<KeyCombinationEntry>({
+    { GDK_KEY_period,    GDK_CONTROL_MASK, "GtkInsertEmoji"_s },
+    { GDK_KEY_semicolon, GDK_CONTROL_MASK, "GtkInsertEmoji"_s }
+});
+
+static Vector<String> handleEmojiKeyBindings(unsigned keyval, GdkModifierType state)
+{
+    return handleKeyBindingsForMap(std::span(emojiKeyBindings), keyval, state);
+}
+
 #if USE(GTK4)
 Vector<String> KeyBindingTranslator::commandsForKeyEvent(GtkEventControllerKey* controller)
 {
     ASSERT(m_pendingEditorCommands.isEmpty());
 
+    auto* event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(controller));
+    auto keyval = gdk_key_event_get_keyval(event);
+    auto state = gdk_event_get_modifier_state(event);
+
+    // Don't let our dummy GtkTextView handle these shortcuts itself. It wants to open its own
+    // competing emoji chooser before WebKitWebViewBase can create ours.
+    auto commands = handleEmojiKeyBindings(keyval, state);
+    if (!commands.isEmpty())
+        return commands;
+
     gtk_event_controller_key_forward(GTK_EVENT_CONTROLLER_KEY(controller), m_nativeWidget.get());
     if (!m_pendingEditorCommands.isEmpty())
         return WTF::move(m_pendingEditorCommands);
 
-    auto* event = gtk_event_controller_get_current_event(GTK_EVENT_CONTROLLER(controller));
-    return handleCustomKeyBindings(gdk_key_event_get_keyval(event), gdk_event_get_modifier_state(event));
+    return handleCustomKeyBindings(keyval, state);
 }
 #else
 Vector<String> KeyBindingTranslator::commandsForKeyEvent(GdkEventKey* event)
@@ -326,11 +345,16 @@ static constexpr auto predefinedKeyBindings = WTF::toArray<KeyCombinationEntry>(
 
 Vector<String> KeyBindingTranslator::commandsForKeyval(unsigned keyval, unsigned modifiers)
 {
-    auto commands = handleKeyBindingsForMap(predefinedKeyBindings, keyval, static_cast<GdkModifierType>(modifiers));
+    auto state = static_cast<GdkModifierType>(modifiers);
+    auto commands = handleKeyBindingsForMap(predefinedKeyBindings, keyval, state);
     if (!commands.isEmpty())
         return commands;
 
-    return handleCustomKeyBindings(keyval, static_cast<GdkModifierType>(modifiers));
+    commands = handleEmojiKeyBindings(keyval, state);
+    if (!commands.isEmpty())
+        return commands;
+
+    return handleCustomKeyBindings(keyval, state);
 }
 
 } // namespace WebKit
