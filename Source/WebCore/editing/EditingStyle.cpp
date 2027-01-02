@@ -57,7 +57,6 @@
 #include "LocalFrameInlines.h"
 #include "MutableStyleProperties.h"
 #include "Node.h"
-#include "NodeTraversal.h"
 #include "QualifiedName.h"
 #include "Range.h"
 #include "RenderElement.h"
@@ -908,33 +907,21 @@ void EditingStyle::collapseTextDecorationProperties()
     mutableStyle->removeProperty(CSSPropertyID::WebkitTextDecorationsInEffect);
 }
 
-// CSS properties that create a visual difference only when applied to text.
-static constexpr auto textOnlyProperties = WTF::toArray<CSSPropertyID>({
-    CSSPropertyID::TextDecorationLine,
-    CSSPropertyID::WebkitTextDecorationsInEffect,
-    CSSPropertyID::FontStyle,
-    CSSPropertyID::FontWeight,
-    CSSPropertyID::Color,
-});
-
 TriState EditingStyle::triStateOfStyle(EditingStyle* style) const
 {
     if (!style || !style->m_mutableStyle)
         return TriState::False;
-    return triStateOfStyle(protect(*style->m_mutableStyle).get(), ShouldIgnoreTextOnlyProperties::No);
+    return triStateOfStyle(protect(*style->m_mutableStyle).get());
 }
 
 template<typename T>
-TriState EditingStyle::triStateOfStyle(T& styleToCompare, ShouldIgnoreTextOnlyProperties shouldIgnoreTextOnlyProperties) const
+TriState EditingStyle::triStateOfStyle(T& styleToCompare) const
 {
     RefPtr mutableStyle = m_mutableStyle;
     if (!mutableStyle)
         return TriState::True;
 
     auto difference = getPropertiesNotIn(*mutableStyle, styleToCompare);
-
-    if (shouldIgnoreTextOnlyProperties == ShouldIgnoreTextOnlyProperties::Yes)
-        difference->removeProperties(textOnlyProperties);
 
     if (difference->isEmpty())
         return TriState::True;
@@ -946,32 +933,38 @@ TriState EditingStyle::triStateOfStyle(T& styleToCompare, ShouldIgnoreTextOnlyPr
 
 TriState EditingStyle::triStateOfStyle(const VisibleSelection& selection) const
 {
-    if (!selection.isCaretOrRange())
-        return TriState::False;
-
     if (selection.isCaret())
         return triStateOfStyle(EditingStyle::styleAtSelectionStart(selection).get());
 
-    TriState state = TriState::False;
-    bool nodeIsStart = true;
-    for (RefPtr node = selection.start().deprecatedNode(); node; node = NodeTraversal::next(*node)) {
-        if (node->renderer() && node->hasEditableStyle()) {
-            Style::Extractor computedStyle(node.get());
-            TriState nodeState = triStateOfStyle(computedStyle, node->isTextNode() ? EditingStyle::ShouldIgnoreTextOnlyProperties::No : EditingStyle::ShouldIgnoreTextOnlyProperties::Yes);
-            if (nodeIsStart) {
-                state = nodeState;
-                nodeIsStart = false;
-            } else if (state != nodeState && node->isTextNode()) {
-                state = TriState::Indeterminate;
-                break;
-            }
-        }
+    auto range = selection.firstRange();
+    if (!range)
+        return TriState::False;
 
-        if (node == selection.end().deprecatedNode())
-            break;
+    RefPtr mutableStyle = m_mutableStyle;
+    bool hasTextAlign = mutableStyle && mutableStyle->getPropertyCSSValue(CSSPropertyID::TextAlign);
+
+    std::optional<TriState> contentState;
+    std::optional<TriState> firstElementState;
+    for (Ref node : intersectingNodes(*range)) {
+        if (!node->renderer() || !node->hasEditableStyle())
+            continue;
+
+        // The alignment also moves images and line breaks, not only text.
+        bool isContent = node->isTextNode() || (hasTextAlign && editingIgnoresContent(node));
+        if (!isContent && (contentState || firstElementState))
+            continue;
+
+        Style::Extractor computedStyle(node.ptr());
+        auto nodeState = triStateOfStyle(computedStyle);
+        if (!isContent)
+            firstElementState = nodeState;
+        else if (!contentState)
+            contentState = nodeState;
+        else if (*contentState != nodeState)
+            return TriState::Indeterminate;
     }
 
-    return state;
+    return contentState.value_or(firstElementState.value_or(TriState::False));
 }
 
 static RefPtr<CSSValueList> textDecorationValueList(const StyleProperties& properties)

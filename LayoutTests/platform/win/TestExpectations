@@ -1437,8 +1437,6 @@ http/tests/secure-input [ Skip ]
 editing/deleting/delete-ligature-001.html [ Failure ]
 editing/deleting/delete-ligature-002.html [ Failure ]
 
-webkit.org/b/179613 editing/execCommand/underline-selection-containing-image.html [ Failure ]
-
 webkit.org/b/150684 editing/input/reveal-caret-of-multiline-contenteditable.html [ Failure ]
 
 webkit.org/b/173281 editing/style/set-foreColor-with-color-filter.html [ Skip ]
