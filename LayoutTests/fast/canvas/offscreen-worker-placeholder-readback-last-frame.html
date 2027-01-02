@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<style>
+canvas { width: 40px; height: 40px; }
+</style>
+<body>
+<pre id="log"></pre>
+<script>
+// Once the page has read a placeholder canvas back, later reads give the last frame that the running worker drew.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const size = 256;
+const colors = ["rgb(200, 0, 0)", "rgb(0, 0, 200)", "rgb(0, 128, 0)"];
+const expectedPixels = ["200, 0, 0, 255", "0, 0, 200, 255", "0, 128, 0, 255"];
+
+const workerSource = `
+    let context;
+    onmessage = (event) => {
+        if (event.data.canvas)
+            context = event.data.canvas.getContext("2d");
+        requestAnimationFrame(() => {
+            context.fillStyle = event.data.color;
+            context.fillRect(0, 0, ${size}, ${size});
+            // Two more frames, so that this one is committed to the placeholder.
+            requestAnimationFrame(() => requestAnimationFrame(() => postMessage("drawn")));
+        });
+    };`;
+const worker = new Worker(URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" })));
+
+const reader = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+
+function centerPixel(canvas) {
+    reader.clearRect(0, 0, 1, 1);
+    reader.drawImage(canvas, size / 2, size / 2, 1, 1, 0, 0, 1, 1);
+    return Array.from(reader.getImageData(0, 0, 1, 1).data).join(", ");
+}
+
+function nextFrame() {
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+async function draw(message, transfer) {
+    const drawn = new Promise(resolve => worker.onmessage = resolve);
+    worker.postMessage(message, transfer);
+    await drawn;
+    await nextFrame();
+    await nextFrame();
+}
+
+(async () => {
+    const placeholder = document.createElement("canvas");
+    placeholder.width = placeholder.height = size;
+    document.body.append(placeholder);
+    const offscreen = placeholder.transferControlToOffscreen();
+
+    await draw({ canvas: offscreen, color: colors[0] }, [offscreen]);
+    // The first read makes the worker send its next frames to the page too.
+    centerPixel(placeholder);
+
+    for (let i = 1; i < colors.length; ++i) {
+        await draw({ color: colors[i] });
+        const pixel = centerPixel(placeholder);
+        const passed = pixel == expectedPixels[i];
+        log.textContent += `${passed ? "PASS" : "FAIL"}: read of frame ${i}${passed ? " gives the worker's last frame" : `: pixel ${pixel}, expected ${expectedPixels[i]}`}.\n`;
+    }
+
+    worker.terminate();
+    if (window.testRunner)
+        testRunner.notifyDone();
+})();
+</script>
+</body>

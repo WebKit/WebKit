@@ -27,9 +27,12 @@
 
 #if USE(SKIA)
 #include "ImageBuffer.h"
+#include <wtf/Lock.h>
 #include <wtf/RunLoop.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
+
+class GrDirectContext;
 
 namespace WebCore {
 class GLFence;
@@ -42,18 +45,26 @@ public:
     explicit SkiaSerializedImageBuffer(ImageBuffer&);
     virtual ~SkiaSerializedImageBuffer();
 
+    // Has to be called in the thread of the context, before the context releases its resources.
+    static void detachFromContext(GrDirectContext&);
+
 private:
     RefPtr<ImageBuffer> sinkIntoImageBuffer() override;
     size_t memoryCost() const override;
+    void detachImageFromContext(GrDirectContext&);
 
     const RefPtr<ImageBuffer> m_imageBuffer;
     FloatSize m_logicalSize;
     float m_resolutionScale { 1 };
     ColorSpace m_colorSpace { ColorSpace::SRGB() };
     ImageBufferFormat m_bufferFormat;
-    RefPtr<NativeImage> m_image;
+    Lock m_imageLock;
+    RefPtr<NativeImage> m_image WTF_GUARDED_BY_LOCK(m_imageLock);
+    std::unique_ptr<GLFence> m_fence WTF_GUARDED_BY_LOCK(m_imageLock);
+    std::unique_ptr<GLFence> m_releaseFence WTF_GUARDED_BY_LOCK(m_imageLock);
+    bool m_didSinkImage WTF_GUARDED_BY_LOCK(m_imageLock) { false };
+    GrDirectContext* m_imageContext { nullptr };
     ThreadSafeWeakPtr<RunLoop> m_runLoop;
-    std::unique_ptr<GLFence> m_fence;
     size_t m_memoryCost { 0 };
 };
 
