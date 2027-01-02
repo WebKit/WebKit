@@ -70,8 +70,8 @@ private:
     enum class IncludeParentID: bool { No, Yes };
 
     void getNextTree(Vector<Ref<WebPageProxy>>&&, Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>>, std::optional<uint64_t> maxDepth, Inspector::CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiBrowsingContext::Info>>>&&);
-    Ref<Inspector::Protocol::BidiBrowsingContext::Info> getNavigableInfo(const WebKit::FrameTreeNodeData&, const String& clientWindow, const String& userContext, std::optional<uint64_t> maxDepth, IncludeParentID);
-    String getBrowsingContextID(const WebCore::FrameIdentifier&) const;
+    Ref<Inspector::Protocol::BidiBrowsingContext::Info> getNavigableInfo(const WebKit::FrameTreeNodeData&, StringImpl* clientWindow, StringImpl* userContext, std::optional<uint64_t> maxDepth, IncludeParentID);
+    RefPtr<StringImpl> getBrowsingContextID(const WebCore::FrameIdentifier&) const;
 
     WeakPtr<WebAutomationSession> m_session;
     const Ref<Inspector::BidiBrowsingContextBackendDispatcher> m_browsingContextDomainDispatcher;

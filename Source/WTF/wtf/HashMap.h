@@ -235,6 +235,7 @@ public:
     template<SmartPtr K = KeyType> std::optional<MappedType> getOptional(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>*) const;
     template<SmartPtr K = KeyType> bool remove(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>*);
     template<SmartPtr K = KeyType> MappedTakeType take(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>*);
+    template<SmartPtr K = KeyType> AddResult ensure(typename GetPtrHelper<K>::UnderlyingType*, NOESCAPE const Invocable<MappedType()> auto&) LIFETIME_BOUND;
 
     // Overloads for smart pointer keys that take the raw reference type as the parameter.
     template<SmartPtr K = KeyType> iterator find(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>& ref) LIFETIME_BOUND { return find(&ref); }
@@ -674,6 +675,13 @@ template<SmartPtr K>
 inline auto HashMap<T, U, V, W, X, Y, M>::contains(std::add_const_t<typename GetPtrHelper<K>::UnderlyingType>* key) const -> bool
 {
     return m_impl.template contains<HashMapTranslator<KeyValuePairTraits, HashFunctions>>(key);
+}
+
+template<typename T, typename U, typename V, typename W, typename X, typename Y, typename M>
+template<SmartPtr K>
+inline auto HashMap<T, U, V, W, X, Y, M>::ensure(typename GetPtrHelper<K>::UnderlyingType* key, NOESCAPE const Invocable<MappedType()> auto& functor) LIFETIME_BOUND -> AddResult
+{
+    return HashTableType::knownGoodAddResult(ensureImpl(key, functor));
 }
 
 template<typename T, typename U, typename V, typename W, typename X, typename Y, typename M>

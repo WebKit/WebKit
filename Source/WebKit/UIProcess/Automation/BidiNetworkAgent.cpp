@@ -119,79 +119,79 @@ CommandResult<void> BidiNetworkAgent::setCacheBehavior(CacheBehavior cacheBehavi
 // MARK: Network events.
 
 // https://fetch.spec.whatwg.org/#concept-request-destination
-static String destinationString(WebCore::FetchOptionsDestination destination)
+static RefPtr<StringImpl> destinationString(WebCore::FetchOptionsDestination destination)
 {
     using Destination = WebCore::FetchOptionsDestination;
     switch (destination) {
     case Destination::EmptyString:
     case Destination::CompressionDictionary:
-        return emptyString();
+        return StringImpl::emptySingleton();
     case Destination::Audio:
-        return "audio"_s;
+        return "audio"_si;
     case Destination::Audioworklet:
-        return "audioworklet"_s;
+        return "audioworklet"_si;
     case Destination::Document:
-        return "document"_s;
+        return "document"_si;
     case Destination::Embed:
-        return "embed"_s;
+        return "embed"_si;
     case Destination::Environmentmap:
-        return "environmentmap"_s;
+        return "environmentmap"_si;
     case Destination::Font:
-        return "font"_s;
+        return "font"_si;
     case Destination::Iframe:
-        return "iframe"_s;
+        return "iframe"_si;
     case Destination::Image:
-        return "image"_s;
+        return "image"_si;
     case Destination::Json:
-        return "json"_s;
+        return "json"_si;
     case Destination::Manifest:
-        return "manifest"_s;
+        return "manifest"_si;
     case Destination::Model:
-        return "model"_s;
+        return "model"_si;
     case Destination::Object:
-        return "object"_s;
+        return "object"_si;
     case Destination::Paintworklet:
-        return "paintworklet"_s;
+        return "paintworklet"_si;
     case Destination::Report:
-        return "report"_s;
+        return "report"_si;
     case Destination::Script:
-        return "script"_s;
+        return "script"_si;
     case Destination::Serviceworker:
-        return "serviceworker"_s;
+        return "serviceworker"_si;
     case Destination::Sharedworker:
-        return "sharedworker"_s;
+        return "sharedworker"_si;
     case Destination::Speculationrules:
-        return "speculationrules"_s;
+        return "speculationrules"_si;
     case Destination::Style:
-        return "style"_s;
+        return "style"_si;
     case Destination::Text:
-        return "text"_s;
+        return "text"_si;
     case Destination::Track:
-        return "track"_s;
+        return "track"_si;
     case Destination::Video:
-        return "video"_s;
+        return "video"_si;
     case Destination::Worker:
-        return "worker"_s;
+        return "worker"_si;
     case Destination::Xslt:
-        return "xslt"_s;
+        return "xslt"_si;
     }
     ASSERT_NOT_REACHED();
-    return emptyString();
+    return StringImpl::emptySingleton();
 }
 
 // https://w3c.github.io/resource-timing/#dom-performanceresourcetiming-initiatortype
 // WebCore's initiator type of the load's cached resource, when it has one. Navigations of top-level browsing contexts
 // have no initiator type, and those of child browsing contexts have "iframe".
-static String initiatorTypeString(WebCore::FetchOptionsDestination destination, const String& initiatorType)
+static RefPtr<StringImpl> initiatorTypeString(WebCore::FetchOptionsDestination destination, const String& initiatorType)
 {
     using Destination = WebCore::FetchOptionsDestination;
     if (destination == Destination::Document)
-        return nullString();
+        return nullptr;
     if (destination == Destination::Iframe)
-        return "iframe"_s;
+        return "iframe"_si;
     if (initiatorType.isEmpty())
-        return "other"_s;
-    return initiatorType;
+        return "other"_si;
+    return initiatorType.impl();
 }
 
 static double millisecondsSinceEpoch(WallTime time)
@@ -213,7 +213,7 @@ BidiNetworkAgent::EventTarget BidiNetworkAgent::eventTargetForRequest(const Requ
 
     RefPtr frame = WebFrameProxy::webFrame(state.frameID);
     if (frame && frame->page() == page.get()) {
-        target.context = session->effectiveHandleForWebFrameProxy(*frame).releaseImpl();
+        target.context = session->effectiveHandleForWebFrameProxy(*frame);
         target.subscriptionScope = session->bidiSubscriptionScopeForFrame(*frame);
         return target;
     }
@@ -276,7 +276,7 @@ Ref<Inspector::Protocol::BidiNetwork::RequestData> BidiNetworkAgent::buildReques
         .setCookies(WTF::move(cookies))
         .setHeadersSize(static_cast<int>(headersSize))
         .setBodySizeIsNull()
-        .setDestination(destinationString(state.destination).releaseImpl())
+        .setDestination(destinationString(state.destination))
         .setInitiatorTypeIsNull()
         .setTimings(WTF::move(timings))
         .release();
@@ -284,8 +284,8 @@ Ref<Inspector::Protocol::BidiNetwork::RequestData> BidiNetworkAgent::buildReques
     if (state.bodySize)
         requestData->setBodySize(static_cast<int>(std::min<uint64_t>(*state.bodySize, std::numeric_limits<int>::max())));
 
-    if (auto initiatorType = initiatorTypeString(state.destination, state.initiatorType); !initiatorType.isNull())
-        requestData->setInitiatorType(initiatorType.impl());
+    if (RefPtr initiatorType = initiatorTypeString(state.destination, state.initiatorType))
+        requestData->setInitiatorType(WTF::move(initiatorType));
 
     return requestData;
 }
@@ -301,7 +301,7 @@ void BidiNetworkAgent::emitBeforeRequestSent(const RequestState& state)
     auto& processor = session->bidiProcessor();
     processor.emitEventIfEnabled(BidiEventNames::Network::BeforeRequestSent, target.subscriptionScope, [&] {
         // FIXME: Report the navigation that a navigation request belongs to (webkit.org/b/336213).
-        processor.networkDomainNotifier().beforeRequestSent(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, buildRequestData(state), millisecondsSinceEpoch(state.requestTime), target.userContext.impl(), nullptr);
+        processor.networkDomainNotifier().beforeRequestSent(WTF::move(target.context), false, Inspector::NullTag { }, state.redirectCount, buildRequestData(state), millisecondsSinceEpoch(state.requestTime), WTF::move(target.userContext), nullptr);
     });
 }
 

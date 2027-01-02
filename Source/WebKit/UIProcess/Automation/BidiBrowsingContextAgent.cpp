@@ -74,7 +74,7 @@ static CommandResult<void> readSerializationDepth(const JSON::Object& serializat
 
     auto number = value->asDouble();
     if (!number || !std::isfinite(*number))
-        return makeUnexpected(makeString("serializationOptions."_s, key, " must be a non-negative integer or null"_s).releaseImpl());
+        return makeUnexpected(makeStringImpl("serializationOptions."_s, key, " must be a non-negative integer or null"_s));
     depth = *number;
     return { };
 }
@@ -98,7 +98,7 @@ static CommandResult<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RemoteVa
         auto details = resultObject->getString("message"_s);
         if (!isLocateNodesError)
             return makeUnexpected(STRING_FOR_PREDEFINED_ERROR_NAME_AND_DETAILS(InternalError, details).releaseImpl());
-        return makeUnexpected(makeString(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(*errorMessage), errorNameAndDetailsSeparator, details).releaseImpl());
+        return makeUnexpected(makeStringImpl(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(*errorMessage), errorNameAndDetailsSeparator, details));
     }
 
     auto serializedNodes = resultObject->getArray("nodes"_s);
@@ -283,12 +283,12 @@ void BidiBrowsingContextAgent::close(StringImpl* browsingContext, std::optional<
     ASYNC_FAIL_IF_UNEXPECTED_RESULT(handles);
     auto [pageHandle, frameHandle] = handles.value();
 
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!frameHandle.isEmpty(), InvalidParameter);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!isEmpty(frameHandle), InvalidParameter);
 
-    RefPtr webPageProxy = session->webPageProxyForHandle(pageHandle.impl());
+    RefPtr webPageProxy = session->webPageProxyForHandle(pageHandle);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!webPageProxy, FrameNotFound);
 
-    session->closeBrowsingContext(pageHandle.impl(), WTF::move(callback));
+    session->closeBrowsingContext(pageHandle, WTF::move(callback));
 }
 
 static constexpr Inspector::Protocol::Automation::BrowsingContextPresentation defaultBrowsingContextPresentation = Inspector::Protocol::Automation::BrowsingContextPresentation::Tab;
@@ -330,49 +330,49 @@ void BidiBrowsingContextAgent::create(Inspector::Protocol::BidiBrowsingContext::
         auto [resultContext, resultPresentation] = WTF::move(result.value());
         RefPtr protectedThis = weakThis;
 
-        String userContext = "default"_s;
+        RefPtr userContext = "default"_si;
         if (RefPtr session = protectedThis ? protectedThis->m_session.get() : nullptr) {
             if (RefPtr page = session->webPageProxyForHandle(resultContext.get()))
                 userContext = session->bidiUserContextForPage(*page);
         }
 
         if (background || !protectedThis) {
-            callback({ { WTF::move(resultContext), userContext.releaseImpl() } });
+            callback({ { WTF::move(resultContext), WTF::move(userContext) } });
             return;
         }
 
         // Embedders open new tabs unselected, as WebDriver classic's New Window expects. The context exists even if
         // activating it fails, so return it either way.
         protectedThis->activate(resultContext.get(), [context = resultContext, userContext = WTF::move(userContext), callback = WTF::move(callback)](CommandResult<void>&&) mutable {
-            callback({ { WTF::move(context), userContext.releaseImpl() } });
+            callback({ { WTF::move(context), WTF::move(userContext) } });
         });
     });
 }
 
-String BidiBrowsingContextAgent::getBrowsingContextID(const WebCore::FrameIdentifier& frameID) const
+RefPtr<StringImpl> BidiBrowsingContextAgent::getBrowsingContextID(const WebCore::FrameIdentifier& frameID) const
 {
     RefPtr session = m_session.get();
     if (!session)
-        return { };
+        return nullptr;
 
     if (RefPtr frame = WebFrameProxy::webFrame(frameID); frame && frame->isMainFrame()) {
         if (RefPtr page = frame->page())
             return session->handleForWebPageProxy(*page);
-        return WTF::emptyString();
+        return StringImpl::emptySingleton();
     }
     return session->handleForWebFrameID(frameID);
 }
 
-Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::getNavigableInfo(const WebKit::FrameTreeNodeData& tree, const String& clientWindow, const String& userContext, std::optional<uint64_t> maxDepth, IncludeParentID includeParentID)
+Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::getNavigableInfo(const WebKit::FrameTreeNodeData& tree, StringImpl* clientWindow, StringImpl* userContext, std::optional<uint64_t> maxDepth, IncludeParentID includeParentID)
 {
     // https://w3c.github.io/webdriver-bidi/#get-the-navigable-info
 
     RefPtr frame = WebFrameProxy::webFrame(tree.info.frameID);
     auto info = Inspector::Protocol::BidiBrowsingContext::Info::create()
-        .setContext(getBrowsingContextID(tree.info.frameID).releaseImpl())
+        .setContext(getBrowsingContextID(tree.info.frameID))
         .setUrl(frame ? frame->url().string() : aboutBlankURL().string())
-        .setClientWindow(clientWindow.impl())
-        .setUserContext(userContext.impl())
+        .setClientWindow(clientWindow)
+        .setUserContext(userContext)
         .setChildrenIsNull()
         .setOriginalOpenerIsNull()
         .release();
@@ -382,7 +382,7 @@ Ref<Inspector::Protocol::BidiBrowsingContext::Info> BidiBrowsingContextAgent::ge
 
     if (includeParentID == IncludeParentID::Yes) {
         if (RefPtr parent = frame ? frame->parentFrame() : nullptr)
-            info->setParent(getBrowsingContextID(parent->frameID()).releaseImpl());
+            info->setParent(getBrowsingContextID(parent->frameID()));
         else
             info->setParentIsNull();
     }
@@ -425,8 +425,8 @@ void BidiBrowsingContextAgent::getNextTree(Vector<Ref<WebPageProxy>>&& pagesToPr
     // Every navigable of a page is in the client window of the page's top-level browsing context, whichever
     // process hosts it.
     RefPtr session = m_session;
-    String clientWindow = session ? session->clientWindowHandleForPage(webPageProxy) : String();
-    String userContext = session ? session->bidiUserContextForPage(webPageProxy) : "default"_s;
+    RefPtr<StringImpl> clientWindow = session ? session->clientWindowHandleForPage(webPageProxy) : nullptr;
+    RefPtr userContext = session ? session->bidiUserContextForPage(webPageProxy) : "default"_si;
     webPageProxy->getAllFrames([weakThis = WeakPtr { *this }, pagesToProcess = WTF::move(pagesToProcess), resultsObject = WTF::move(resultsObject), callback = WTF::move(callback), maxDepth, protectedPage = Ref { webPageProxy }, clientWindow = WTF::move(clientWindow), userContext = WTF::move(userContext)](std::optional<WebKit::FrameTreeNodeData>&& tree) mutable {
         RefPtr protectedThis = weakThis.get();
         if (!protectedThis)
@@ -457,9 +457,9 @@ void BidiBrowsingContextAgent::getTree(StringImpl* optionalRoot, std::optional<d
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!handles, FrameNotFound);
         auto [pageHandle, frameHandle] = handles.value();
 
-        RefPtr page = session->webPageProxyForHandle(pageHandle.impl());
+        RefPtr page = session->webPageProxyForHandle(pageHandle);
         bool frameNotFound = false;
-        auto frameID = session->webFrameIDForHandle(frameHandle.impl(), frameNotFound);
+        auto frameID = session->webFrameIDForHandle(frameHandle, frameNotFound);
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!page || frameNotFound || !frameID, FrameNotFound);
 
         // Every navigable of a page is in the client window of the page's top-level browsing context, whichever
@@ -488,7 +488,7 @@ void BidiBrowsingContextAgent::getTree(StringImpl* optionalRoot, std::optional<d
         });
     } else {
         pagesToProcess.removeAllMatching([&](auto& page) {
-            return session->handleForWebPageProxy(page) != optionalRoot;
+            return !equal(session->handleForWebPageProxy(page), optionalRoot);
         });
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(pagesToProcess.isEmpty(), FrameNotFound);
     }
@@ -519,16 +519,16 @@ void BidiBrowsingContextAgent::handleUserPrompt(StringImpl* browsingContext, std
     auto& pageHandle = handles.value().first;
 
     if (!optionalShouldAccept.value_or(true)) {
-        callback(session->dismissCurrentJavaScriptDialog(pageHandle.impl()));
+        callback(session->dismissCurrentJavaScriptDialog(pageHandle));
         return;
     }
 
     // A prompt is answered with userText, or the empty string when it is omitted, not with the dialog's default
     // text. userText only applies to prompt dialogs, so ignore the error that other dialog types report.
     // Accepting still fails with no such alert when no dialog is showing.
-    std::ignore = session->setUserInputForCurrentJavaScriptPrompt(pageHandle.impl(), (!optionalUserText ? emptyString() : optionalUserText).impl());
+    std::ignore = session->setUserInputForCurrentJavaScriptPrompt(pageHandle, (!optionalUserText ? emptyString() : optionalUserText).impl());
 
-    callback(session->acceptCurrentJavaScriptDialog(pageHandle.impl()));
+    callback(session->acceptCurrentJavaScriptDialog(pageHandle));
 }
 
 void BidiBrowsingContextAgent::locateNodes(StringImpl* browsingContext, Ref<JSON::Object>&& locatorMoveIn, std::optional<double>&& optionalMaxNodeCount, RefPtr<JSON::Object>&& optionalSerializationOptionsMoveIn, RefPtr<JSON::Array>&& optionalStartNodes, CommandCallback<Ref<JSON::ArrayOf<Inspector::Protocol::BidiScript::RemoteValue>>>&& callback)
@@ -669,19 +669,19 @@ void BidiBrowsingContextAgent::locateNodes(StringImpl* browsingContext, Ref<JSON
 
         // A top-level context has no frame handle and no parent.
         bool childFrameNotFound = false;
-        auto childFrameID = session->webFrameIDForHandle(childHandles.value().second.impl(), childFrameNotFound);
+        auto childFrameID = session->webFrameIDForHandle(childHandles.value().second, childFrameNotFound);
         ASSERT(!childFrameNotFound);
         RefPtr childFrame = childFrameID ? WebFrameProxy::webFrame(*childFrameID) : nullptr;
         RefPtr parentFrame = childFrame ? childFrame->parentFrame() : nullptr;
 
         // Compare frames rather than handles, since asking for a frame's handle creates one.
         bool isChildOfBrowsingContext = false;
-        if (parentFrame && frameHandle.isEmpty()) {
-            RefPtr page = session->webPageProxyForHandle(topLevelContextHandle.impl());
+        if (parentFrame && isEmpty(frameHandle)) {
+            RefPtr page = session->webPageProxyForHandle(topLevelContextHandle);
             isChildOfBrowsingContext = page && parentFrame->isMainFrame() && parentFrame->page() == page.get();
         } else if (parentFrame) {
             bool frameNotFound = false;
-            auto frameID = session->webFrameIDForHandle(frameHandle.impl(), frameNotFound);
+            auto frameID = session->webFrameIDForHandle(frameHandle, frameNotFound);
             isChildOfBrowsingContext = frameID && parentFrame->frameID() == *frameID;
         }
         if (!isChildOfBrowsingContext)
@@ -733,14 +733,14 @@ void BidiBrowsingContextAgent::navigate(StringImpl* browsingContext, StringImpl*
     ASYNC_FAIL_IF_UNEXPECTED_RESULT(handles);
     auto [pageHandle, frameHandle] = handles.value();
 
-    RefPtr webPageProxy = session->webPageProxyForHandle(pageHandle.impl());
+    RefPtr webPageProxy = session->webPageProxyForHandle(pageHandle);
     ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!webPageProxy, FrameNotFound);
 
     // The URL is parsed against the navigable's active document.
     URL baseURL { webPageProxy->currentURL().releaseImpl() };
-    if (!frameHandle.isEmpty()) {
+    if (!isEmpty(frameHandle)) {
         bool frameNotFound = false;
-        auto frameID = session->webFrameIDForHandle(frameHandle.impl(), frameNotFound);
+        auto frameID = session->webFrameIDForHandle(frameHandle, frameNotFound);
         RefPtr frame = frameID && !frameNotFound ? WebFrameProxy::webFrame(*frameID) : nullptr;
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!frame, FrameNotFound);
         baseURL = frame->url();
@@ -806,7 +806,7 @@ void BidiBrowsingContextAgent::traverseHistory(StringImpl* browsingContext, doub
     auto [pageHandle, frameHandle] = handles.value();
 
     // Only a top-level traversable has a session history to traverse.
-    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!frameHandle.isEmpty(), InvalidParameter, "The browsing context is not a top-level browsing context"_s);
+    ASYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!isEmpty(frameHandle), InvalidParameter, "The browsing context is not a top-level browsing context"_s);
 
     // A safe integer can be as large as 2^53 - 1, beyond the range of int, so this guards the cast below.
     // No session history is anywhere near that long, so such a delta cannot name an entry.
@@ -858,7 +858,7 @@ void BidiBrowsingContextAgent::setViewport(StringImpl* optionalContext, RefPtr<J
         RefPtr mainFrame = page->mainFrame();
         ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!mainFrame, InvalidParameter);
         auto mainFrameID = getBrowsingContextID(mainFrame->frameID());
-        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(mainFrameID != optionalContext, InvalidParameter);
+        ASYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!equal(mainFrameID, optionalContext), InvalidParameter);
 
         session->setViewportForPage(*page, viewportWidth, viewportHeight, optionalDevicePixelRatio, WTF::move(callback));
     } else {

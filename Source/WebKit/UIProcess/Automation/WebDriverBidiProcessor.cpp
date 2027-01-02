@@ -138,7 +138,7 @@ Inspector::CommandResult<void> WebDriverBidiProcessor::validateSerializationOpti
 {
     for (auto key : { "maxDomDepth"_s, "maxObjectDepth"_s }) {
         if (auto value = serializationOptions.getValue(key); value && !value->isNull() && !integerValue(*value, 0, JSC::maxSafeInteger()))
-            return makeUnexpected(makeString("serializationOptions."_s, key, " must be null or an integer between 0 and 2^53-1"_s).releaseImpl());
+            return makeUnexpected(makeStringImpl("serializationOptions."_s, key, " must be null or an integer between 0 and 2^53-1"_s));
     }
 
     RefPtr<JSON::Value> includeShadowTreeValue;
@@ -325,7 +325,7 @@ void WebDriverBidiProcessor::sendBidiMessage(StringImpl* message)
     session->sendBidiMessage(msgObj->toJSONString());
 }
 
-bool WebDriverBidiProcessor::eventIsEnabled(const String& eventName, const HashSet<String>& contexts)
+bool WebDriverBidiProcessor::eventIsEnabled(const String& eventName, const HashSet<RefPtr<StringImpl>>& contexts)
 {
     return m_sessionAgent->eventIsEnabled(eventName, contexts);
 }
@@ -335,7 +335,7 @@ bool WebDriverBidiProcessor::hasSubscriptionToEvent(const String& eventName) con
     return m_sessionAgent->hasSubscriptionToEvent(eventName);
 }
 
-void WebDriverBidiProcessor::emitEventIfEnabled(const String& eventName, const HashSet<String>& browsingContexts, NOESCAPE const Function<void()>& callback)
+void WebDriverBidiProcessor::emitEventIfEnabled(const String& eventName, const HashSet<RefPtr<StringImpl>>& browsingContexts, NOESCAPE const Function<void()>& callback)
 {
     if (m_sessionAgent->eventIsEnabled(eventName, browsingContexts)) [[unlikely]]
         callback();

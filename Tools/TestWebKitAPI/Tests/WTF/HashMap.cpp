@@ -400,6 +400,70 @@ TEST(WTF_HashMap, RefPtrKey_AddUsingRaw)
     EXPECT_STREQ("ref(a) ref(a) deref(a) deref(a) ", takeLogStr().c_str());
 }
 
+TEST(WTF_HashMap, RefPtrKey_EnsureUsingRaw)
+{
+    DerivedRefLogger a("a");
+
+    HashMap<RefPtr<RefLogger>, int> map;
+
+    {
+        RefPtr<RefLogger> ptr(&a);
+        auto addResult = map.ensure(ptr.get(), [] {
+            return 1;
+        });
+        EXPECT_TRUE(addResult.isNewEntry);
+        EXPECT_EQ(1, addResult.iterator->value);
+    }
+
+    EXPECT_STREQ("ref(a) ref(a) deref(a) ", takeLogStr().c_str());
+
+    {
+        bool functorCalled = false;
+        auto addResult = map.ensure(&a, [&] {
+            functorCalled = true;
+            return 2;
+        });
+        EXPECT_FALSE(addResult.isNewEntry);
+        EXPECT_FALSE(functorCalled);
+        EXPECT_EQ(1, addResult.iterator->value);
+    }
+
+    EXPECT_STREQ("", takeLogStr().c_str());
+
+    map.clear();
+
+    EXPECT_STREQ("deref(a) ", takeLogStr().c_str());
+}
+
+TEST(WTF_HashMap, StringImplKey_EnsureUsingRaw)
+{
+    HashMap<RefPtr<StringImpl>, int> map;
+
+    Ref first = StringImpl::create("key"_s);
+    auto addResult = map.ensure(first.ptr(), [] {
+        return 1;
+    });
+    EXPECT_TRUE(addResult.isNewEntry);
+    EXPECT_EQ(first.ptr(), addResult.iterator->key.get());
+    EXPECT_FALSE(first->hasOneRef());
+
+    // A different StringImpl with the same characters finds the existing entry and isn't referenced by the map.
+    Ref second = StringImpl::create("key"_s);
+    EXPECT_NE(first.ptr(), second.ptr());
+    bool functorCalled = false;
+    auto secondAddResult = map.ensure(second.ptr(), [&] {
+        functorCalled = true;
+        return 2;
+    });
+    EXPECT_FALSE(secondAddResult.isNewEntry);
+    EXPECT_FALSE(functorCalled);
+    EXPECT_EQ(1, secondAddResult.iterator->value);
+    EXPECT_EQ(first.ptr(), secondAddResult.iterator->key.get());
+    EXPECT_TRUE(second->hasOneRef());
+
+    EXPECT_EQ(1u, map.size());
+}
+
 TEST(WTF_HashMap, RefPtrKey_AddKeyAlreadyPresent)
 {
     DerivedRefLogger a("a");

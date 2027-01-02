@@ -101,7 +101,7 @@ static void *kAutomationTestChannelKey = &kAutomationTestChannelKey;
     if (!page)
         return nil;
     Ref session = downcast<WebKit::WebAutomationSession>([self _apiObject]);
-    return session->handleForWebPageProxy(*page).createNSString().autorelease();
+    return createNSString(session->handleForWebPageProxy(*page)).autorelease();
 }
 
 - (void)_setMessageToFrontendHandlerForTesting:(void (^)(NSString *))handler

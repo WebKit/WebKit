@@ -148,6 +148,7 @@ public:
     }
     
     WEBCORE_EXPORT String toString() const;
+    WEBCORE_EXPORT RefPtr<StringImpl> toStringImpl() const;
 
     WEBCORE_EXPORT URL toURL() const;
 

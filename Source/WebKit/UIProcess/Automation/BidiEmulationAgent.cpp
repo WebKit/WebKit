@@ -109,12 +109,12 @@ CommandResult<void> BidiEmulationAgent::setScrollbarTypeOverride(Ref<JSON::Value
     if (optionalUserContexts) {
         SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!optionalUserContexts->length(), InvalidParameter, "The parameter 'userContexts' cannot be empty."_s);
 
-        HashSet<String> userContexts;
+        HashSet<RefPtr<StringImpl>> userContexts;
         for (const auto& userContextValue : *optionalUserContexts) {
-            String userContext = userContextValue->asString();
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(userContext.isNull(), InvalidParameter, "The parameter 'userContexts' must contain strings."_s);
-            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext.impl()), NoSuchUserContext);
-            userContexts.add(userContext);
+            RefPtr userContext = userContextValue->asString();
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_AND_DETAILS_IF(!userContext, InvalidParameter, "The parameter 'userContexts' must contain strings."_s);
+            SYNC_FAIL_WITH_PREDEFINED_ERROR_IF(!session->isValidUserContext(userContext), NoSuchUserContext);
+            userContexts.add(WTF::move(userContext));
         }
 
         for (auto& userContext : userContexts) {

@@ -64,8 +64,8 @@ public:
     void willClosePage(const WebPageProxy&);
 
     bool isValidUserContext(StringImpl* userContextID) const;
-    String userContextForPage(const WebPageProxy&) const;
-    RefPtr<WebsiteDataStore> dataStoreForUserContext(const String& userContextID);
+    RefPtr<StringImpl> userContextForPage(const WebPageProxy&) const;
+    RefPtr<WebsiteDataStore> dataStoreForUserContext(StringImpl* userContextID);
     std::optional<BidiDownloadBehavior> downloadBehaviorForPage(const WebPageProxy&) const;
 
 private:

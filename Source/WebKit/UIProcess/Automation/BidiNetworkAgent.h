@@ -104,8 +104,8 @@ private:
     // contexts whose subscriptions the events match.
     struct EventTarget {
         Inspector::Nullable<RefPtr<StringImpl>> context;
-        HashSet<String> subscriptionScope;
-        String userContext;
+        HashSet<RefPtr<StringImpl>> subscriptionScope;
+        RefPtr<StringImpl> userContext;
     };
     EventTarget eventTargetForRequest(const RequestState&) const;
 

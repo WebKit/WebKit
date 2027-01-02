@@ -49,8 +49,8 @@ using UserContext = Inspector::Protocol::BidiBrowser::UserContext;
 struct BidiEventSubscription {
     String id;
     HashSet<AtomString> events;
-    HashSet<String> browsingContextIDs;
-    HashSet<String> userContextIDs;
+    HashSet<RefPtr<StringImpl>> browsingContextIDs;
+    HashSet<RefPtr<StringImpl>> userContextIDs;
 
     bool isGlobal() const
     {
@@ -67,7 +67,7 @@ public:
     void subscribe(Ref<JSON::Array>&& events, RefPtr<JSON::Array>&& contexts, RefPtr<JSON::Array>&& userContexts, Inspector::CommandCallback<Inspector::Protocol::BidiSession::SubscriptionID>&&) override;
     void unsubscribe(RefPtr<JSON::Array>&& subscriptions, RefPtr<JSON::Array>&& events, Inspector::CommandCallback<void>&&) override;
 
-    bool eventIsEnabled(const String& eventName, const HashSet<String>& browsingContexts);
+    bool eventIsEnabled(const String& eventName, const HashSet<RefPtr<StringImpl>>& browsingContexts);
     bool hasSubscriptionToEvent(const String& eventName) const { return m_subscribedEventNames.contains(AtomString { eventName }); }
 
 private:
