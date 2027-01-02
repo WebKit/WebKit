@@ -31,7 +31,7 @@ WI.TabBarItem = class TabBarItem
         // This class should not be instantiated directly. Create a concrete subclass instead.
         console.assert(this.constructor !== WI.TabBarItem && this instanceof WI.TabBarItem, this);
 
-        console.assert(representedObject instanceof WI.TabContentView, representedObject);
+        console.assert(!representedObject || representedObject instanceof WI.TabContentView, representedObject);
 
         this._representedObject = representedObject || null;
         this._parentTabBar = null;
