@@ -1096,8 +1096,8 @@ inline const ClassInfo* JSCell::classInfo() const
     // structure may have been swept already (and we're probably being called from this object's
     // destructor). This can only be verified for the mutator thread since other threads might be
     // querying JSCells that are not being swept by the mutator.
-    // validateIsNotSweeping() is out-of-line to avoid pulling vm() into this header.
-    ASSERT(validateIsNotSweeping());
+    // isNotSweeping() is out-of-line to avoid pulling vm() into this header.
+    ASSERT(isNotSweeping());
     return structure()->classInfoForCells();
 }
 
