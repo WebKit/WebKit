@@ -505,6 +505,18 @@ CheckedPtr<RenderBox> RenderObject::enclosingScrollableContainer(BoxAxis axis) c
     return WebCore::enclosingScrollableContainer(*this, axis);
 }
 
+static bool sizeMayDependOnContent(const RenderElement& renderer)
+{
+    auto& style = renderer.style();
+    if (style.width().isSizingKeywordOrAuto() || style.height().isSizingKeywordOrAuto() || style.height().isPercentOrCalculated())
+        return true;
+
+    auto isMinimumSizingKeyword = [](const Style::MinimumSize& size) {
+        return !size.isAuto() && size.isSizingKeywordOrAuto();
+    };
+    return isMinimumSizingKeyword(style.minWidth()) || isMinimumSizingKeyword(style.minHeight()) || style.maxWidth().isSizingKeyword() || style.maxHeight().isSizingKeyword();
+}
+
 static inline bool isLayoutBoundary(const RenderElement& renderer)
 {
     // FIXME: In future it may be possible to broaden these conditions in order to improve performance.
@@ -533,7 +545,7 @@ static inline bool isLayoutBoundary(const RenderElement& renderer)
         return false;
     }
 
-    if (renderer.style().width().isSizingKeywordOrAuto() || renderer.style().height().isSizingKeywordOrAuto() || renderer.style().height().isPercentOrCalculated())
+    if (sizeMayDependOnContent(renderer))
         return false;
 
     // The descendants of a single-axis scroll container can be snap areas of the nearest scroll container in its overflow: clip
