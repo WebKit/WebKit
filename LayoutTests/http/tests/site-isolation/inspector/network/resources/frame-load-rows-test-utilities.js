@@ -93,7 +93,7 @@ window.awaitResourceSettled = function(resource, timeout = awaitTimeout) {
     ]);
 };
 
-// WI.networkManager.frames also lists frames whose load has not committed yet.
+// Note: Page.frameAttached and Network.requestWillBeSent can attach a provisional child frame before its load commits.
 window.awaitChildFrame = function(predicate, timeout) {
     return pollUntil(() => Array.from(WI.networkManager.mainFrame?.childFrameCollection || []).find(predicate), timeout);
 };
