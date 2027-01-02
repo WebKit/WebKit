@@ -77,7 +77,6 @@ protected:
     virtual bool pointIsInsideViewportClip(const FloatPoint&) { return true; }
     virtual bool updateLayoutSizeIfNeeded() { return false; }
     bool nodeAtPoint(const HitTestRequest&, HitTestResult&, const HitTestLocation& locationInContainer, const LayoutPoint& accumulatedOffset, HitTestAction) override;
-    void addFocusRingRects(Vector<LayoutRect>& rects, const LayoutPoint& additionalOffset, const RenderLayerModelObject* container) const override;
 
     bool m_isLayoutSizeChanged { false };
 

@@ -246,7 +246,15 @@ void RenderSVGModelObject::addFocusRingRects(Vector<LayoutRect>& rects, const La
     auto repaintBoundingBox = enclosingLayoutRect(repaintRectInLocalCoordinates());
     if (repaintBoundingBox.size().isEmpty())
         return;
-    rects.append(LayoutRect(additionalOffset, repaintBoundingBox.size()));
+    repaintBoundingBox.move(additionalOffset - nominalSVGLayoutLocation());
+    rects.append(repaintBoundingBox);
+}
+
+void RenderSVGModelObject::absoluteFocusRingQuads(Vector<FloatQuad>& quads)
+{
+    auto repaintRect = repaintRectInLocalCoordinates();
+    repaintRect.moveBy(-nominalSVGLayoutLocation());
+    quads.append(localToAbsoluteQuad(FloatQuad(repaintRect)));
 }
 
 // FloatRect::intersects does not consider horizontal or vertical lines (because of isEmpty()).
