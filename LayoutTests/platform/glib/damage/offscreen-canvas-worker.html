@@ -49,7 +49,7 @@
           });
       }
 
-      requestAnimationFrame(() => requestAnimationFrame(async () => {
+      requestAnimationFrame(() => requestAnimationFrameAfterPendingCompositions(async () => {
           await drawAndWaitForDamage("green", [0, 0, 50, 50]);
 
           // Only the rect is damaged, inflated by a pixel for antialiasing and another for the filtering of scaled contents.
