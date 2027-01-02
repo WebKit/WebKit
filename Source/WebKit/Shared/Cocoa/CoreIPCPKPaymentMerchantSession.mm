@@ -91,8 +91,8 @@ CoreIPCPKPaymentMerchantSession::CoreIPCPKPaymentMerchantSession(PKPaymentMercha
     if (RetainPtr signedFields = dynamic_objc_cast<NSArray>([dictionary.get() objectForKey:@"signedFields"])) {
         Vector<RetainPtr<NSString>> result(ReserveCapacityTag { }, [signedFields.get() count]);
         for (id item in signedFields.get()) {
-            if ([item isKindOfClass:NSString.class])
-                result.append(item);
+            if (RetainPtr string = dynamic_objc_cast<NSString>(item))
+                result.append(WTF::move(string));
         }
         data.signedFields = WTF::move(result);
     }

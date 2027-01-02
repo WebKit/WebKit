@@ -1299,7 +1299,7 @@ static inline void continueAfterRequest(RetainPtr<id <ASCCredentialProtocol>> cr
         RetainPtr<NSString> errorMessage;
         if ([error.get().domain isEqualToString:WKErrorDomain]) {
             exceptionCode = toExceptionCode(error.get().code);
-            errorMessage = error.get().userInfo[NSLocalizedDescriptionKey];
+            errorMessage = dynamic_objc_cast<NSString>(error.get().userInfo[NSLocalizedDescriptionKey]);
         } else {
             exceptionCode = ExceptionCode::NotAllowedError;
 

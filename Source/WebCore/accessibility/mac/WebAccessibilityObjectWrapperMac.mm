@@ -4542,12 +4542,12 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_BEGIN
         // The parameter wrapper object has lost its AX object since being given to the client, so bail early.
         if (!context.uiElement)
             return nil;
-    } else if ([parameter isKindOfClass:[NSNumber class]])
-        context.number = parameter;
-    else if ([parameter isKindOfClass:[NSArray class]])
-        context.array = parameter;
-    else if ([parameter isKindOfClass:[NSDictionary class]])
-        context.dictionary = parameter;
+    } else if (RetainPtr number = dynamic_objc_cast<NSNumber>(parameter))
+        context.number = WTF::move(number);
+    else if (RetainPtr array = dynamic_objc_cast<NSArray>(parameter))
+        context.array = WTF::move(array);
+    else if (RetainPtr dictionary = dynamic_objc_cast<NSDictionary>(parameter))
+        context.dictionary = WTF::move(dictionary);
     else if ([parameter isKindOfClass:[NSValue class]] && nsValueHasObjCType<NSPoint>((NSValue*)parameter)) {
         context.pointSet = true;
         context.point = [(NSValue*)parameter pointValue];
