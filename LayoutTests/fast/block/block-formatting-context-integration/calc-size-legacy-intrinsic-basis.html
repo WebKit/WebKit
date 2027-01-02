@@ -1,0 +1,7 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<!-- The legacy intrinsic and min-intrinsic keywords as the basis of a calc-size() stay with render tree layout. -->
+<div style="display: flow-root; width: 200px">
+<div style="width: calc-size(intrinsic, size + 10px); visibility: hidden"><div style="width: 30px; height: 10px"></div></div>
+<div style="width: calc-size(min-intrinsic, size + 10px); visibility: hidden"><div style="width: 30px; height: 10px"></div></div>
+</div>
+<div style="width: 50px; height: 10px; background: green"></div>

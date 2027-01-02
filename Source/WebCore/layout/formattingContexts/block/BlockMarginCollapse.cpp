@@ -53,12 +53,19 @@ bool BlockMarginCollapse::marginsCollapseThrough(const BoxState& boxState, const
     if (minimumBlockSize.isKnownPositive() || minimumBlockSize.isCalculated())
         return false;
     auto& blockSize = style->logicalHeight(writingMode);
-    // Stretch is not a "zero or 'auto' computed 'height'" or a "zero computed 'min-height'" (CSS 2.2 §8.3.1), also where it resolves to zero or behaves as auto.
+    // Stretch, also as the basis of a calc-size(), is not a "zero or 'auto' computed 'height'" or a "zero computed 'min-height'" (CSS 2.2 §8.3.1), also where it resolves to zero or behaves as auto.
     if (minimumBlockSize.isStretch() || blockSize.isStretch())
         return false;
     // "For the purpose of margin collapsing, if the block axis is the ratio-dependent axis, it is not considered to have a computed block-size of auto." (css-sizing-4 §4.2.1)
     if (BlockFormattingUtils::isBlockAxisRatioDependent(box, constraints, writingMode))
         return false;
+    // CSS 2.2 §8.3.1 predates calc-size(), which "acts like this keyword" (css-sizing-4 §7) but can size a box without content: a positive size keeps the margins apart, and a calc-size() height without a keyword basis that resolves to zero counts as zero.
+    if (blockSize.isCalcSize() || minimumBlockSize.isCalcSize()) {
+        if (BlockFormattingUtils::borderBoxBlockSize(box, geometry, 0_lu, constraints, writingMode) > 0)
+            return false;
+        if (blockSize.isCalcSize() && blockSize.isSpecified())
+            return true;
+    }
     return blockSize.isKnownZero() || BlockFormattingUtils::blockSizeBehavesAsAuto(blockSize, constraints);
 }
 

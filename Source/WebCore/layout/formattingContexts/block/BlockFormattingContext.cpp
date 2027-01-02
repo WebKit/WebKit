@@ -199,8 +199,8 @@ void BlockFormattingContext::placeInContainingBlock(BoxState&& boxState, const C
     auto contentBoxBlockEnd = leavesOutBlockEndMargin ? m_marginCollapse.adjoiningMarginsStart() : m_marginCollapse.collapsedMarginEnd();
     auto maxContentBlockSize = std::max(0_lu, contentBoxBlockEnd - boxState.contentBoxBlockStart(constraintsForContent));
     computeBlockSize(box, maxContentBlockSize, parent.constraintsForContent, geometry);
-    // "The bottom margin of an in-flow block box with a 'height' of 'auto' and a 'min-height' of zero collapses with its last in-flow block-level child's bottom margin" (CSS 2.2 §8.3.1). Any min-height or max-height that changes the auto block size separates them as well.
-    auto minimumOrMaximumBlockSizeSeparatesMargins = geometry.contentBoxHeight() != maxContentBlockSize;
+    // "The bottom margin of an in-flow block box with a 'height' of 'auto' and a 'min-height' of zero collapses with its last in-flow block-level child's bottom margin" (CSS 2.2 §8.3.1). Any min-height or max-height that changes the block size separates them as well.
+    auto minimumOrMaximumBlockSizeSeparatesMargins = geometry.borderBoxHeight() != BlockFormattingUtils::borderBoxBlockSize(box, geometry, maxContentBlockSize, parent.constraintsForContent, writingMode, BlockFormattingUtils::ApplyMinimumAndMaximumBlockSizes::No);
     // Quirks mode: unlike min-height, filling the parent does not separate them. The body fills it within its min and max block sizes.
     if (box->stretchesToViewport()) {
         auto filledContentBoxBlockSize = BlockQuirks::bodyFillingContentBoxBlockSize(geometry, collapsedBlockStartMargins, blockEndMarginCollapsesWithChildren ? m_marginCollapse.adjoiningMargins() : AdjoiningMargins { }, parent.constraintsForContent);

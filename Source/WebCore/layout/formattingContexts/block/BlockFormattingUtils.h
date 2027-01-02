@@ -57,7 +57,8 @@ public:
     // The outer min-content and max-content contributions of a box (css-sizing-3 §5.2) from its intrinsic inline sizes and its border and padding, where percentages are cyclic (§5.2.1).
     static IntrinsicWidthConstraints intrinsicInlineSizeContributions(const RenderBox&, IntrinsicWidthConstraints intrinsicInlineSizes, LayoutUnit borderAndPaddingInlineSize, WritingMode);
     // CSS 2.2 §10.6.3 (block-level, non-replaced elements in normal flow) with min/max-height (§10.7), or the block size a preferred aspect ratio gives the inline size. The geometry has the border, padding and inline size. Without the max-content block size, before the content is laid out, min-content, max-content and fit-content minimum and maximum block sizes and the automatic minimum of an aspect ratio do not apply.
-    static LayoutUnit borderBoxBlockSize(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent&, WritingMode);
+    enum class ApplyMinimumAndMaximumBlockSizes : bool { No, Yes };
+    static LayoutUnit borderBoxBlockSize(const RenderBox&, const BoxGeometry&, std::optional<LayoutUnit> maxContentBlockSize, const ConstraintsForBlockContent&, WritingMode, ApplyMinimumAndMaximumBlockSizes = ApplyMinimumAndMaximumBlockSizes::Yes);
     static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent&);
     static bool isBlockAxisRatioDependent(const RenderBox&, const ConstraintsForBlockContent&, WritingMode);
     static std::optional<LayoutUnit> definiteContentBoxBlockSize(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, WritingMode);

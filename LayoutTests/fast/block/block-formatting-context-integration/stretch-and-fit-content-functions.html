@@ -1,0 +1,19 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; position: absolute; }
+.inline { left: 10px; width: 300px; }
+.block { top: 120px; width: 20px; height: 100px; }
+.fit { left: 10px; width: min-content; }
+.b { background: blue; }
+.c { height: 10px; }
+</style>
+<div class="root inline" style="top: 10px"><div class=b style="width: stretch(200px); margin-left: 30px; margin-right: 20px; height: 10px"></div></div>
+<div class="root inline" style="top: 30px"><div class=b style="width: stretch(50%); margin-left: 10%; padding-left: 10px; height: 10px"></div></div>
+<div class="root inline" style="top: 50px"><div class=b style="width: stretch(250px); max-width: stretch(150px); margin-right: 25px; height: 10px"></div></div>
+<div class="root inline" style="top: 70px"><div class=b style="width: fit-content(20px)"><div class=c style="width: 60px"></div></div></div>
+<div class="root inline" style="top: 90px"><div class=b style="width: fit-content(250px); margin-left: 20px"><div class=c style="width: 60px"></div></div></div>
+<div class="root block" style="left: 10px"><div class=b style="height: stretch(60px); margin: 10px 0 20px"></div></div>
+<div class="root block" style="left: 40px"><div class=b style="height: stretch(50%); margin-bottom: 10px"><div style="height: 50%"></div></div></div>
+<div class="root block" style="left: 70px"><div class=b style="height: fit-content(30px)"><div class=c></div></div></div>
+<div class="root fit" style="top: 230px"><div class=b style="width: stretch(100px); margin-right: 10px; height: 10px"></div></div>
+<div class="root fit" style="top: 250px"><div class=b style="width: fit-content(100px)"><div class=c style="width: 60px"></div></div></div>

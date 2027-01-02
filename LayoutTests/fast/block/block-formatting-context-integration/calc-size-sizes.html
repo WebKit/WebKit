@@ -1,0 +1,32 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; position: absolute; }
+.inline { left: 10px; width: 200px; }
+.block { top: 200px; width: 20px; }
+.b { background: blue; }
+.g { background: green; }
+.c { height: 10px; }
+</style>
+<div class="root inline" style="top: 10px"><div class=b style="width: calc-size(auto, size - 60px); height: 10px"></div></div>
+<div class="root inline" style="top: 30px"><div class=b style="width: calc-size(stretch, size / 2 - 10%); margin-left: 20px; height: 10px"></div></div>
+<div class="root inline" style="top: 50px"><div class=b style="width: calc-size(min-content, size * 2); padding: 0 5px"><div class=c style="width: 30px"></div></div></div>
+<div class="root inline" style="top: 70px"><div class=b style="width: calc-size(max-content, size + 10%); box-sizing: border-box; padding: 0 5px"><div class=c style="width: 30px"></div></div></div>
+<div class="root inline" style="top: 90px"><div class=b style="max-width: calc-size(max-content, size / 2)"><div class=c style="width: 60px"></div></div></div>
+<div class="root inline" style="top: 110px"><div class=b style="width: 10px; min-width: calc-size(min-content, size + 100px)"><div class=c style="width: 30px"></div></div></div>
+<div class="root inline" style="top: 130px"><div class=b style="width: calc-size(fit-content, size + 20px)"><div class=c style="width: 50px"></div></div></div>
+<div class="root inline" style="top: 150px"><div class=b style="width: calc-size(any, 120px); height: 10px"></div></div>
+<div class="root inline" style="top: 170px"><div class=b style="width: fit-content"><div style="width: calc-size(auto, size + 40px)"><div class=c style="width: 50px"></div></div></div></div>
+<div class="root block" style="left: 10px; height: 100px"><div class=b style="height: calc-size(auto, size + 20px)"><div class=c></div></div></div>
+<div class="root block" style="left: 40px; height: 100px"><div class=b style="height: calc-size(auto, size + 20px); box-sizing: border-box; padding: 4px 0; border-top: 2px solid blue; border-bottom: 2px solid blue"><div class=c></div></div></div>
+<div class="root block" style="left: 70px; height: 100px"><div class=b style="height: calc-size(30%, size / 3)"></div></div>
+<div class="root block" style="left: 100px; height: 100px"><div class=b style="height: calc-size(auto, 5%)"></div></div>
+<div class="root block" style="left: 130px; height: 100px"><div class=b style="height: calc-size(stretch, size / 10); margin: 5px 0"></div></div>
+<div class="root block" style="left: 160px; height: 100px"><div class=b style="min-height: calc-size(min-content, size + 15px)"><div class=c></div></div></div>
+<div class="root block" style="left: 190px; height: 100px"><div class=b style="height: 60px; max-height: calc-size(fit-content, size * 2)"><div class=c></div></div></div>
+<div class="root block" style="left: 220px"><div class=g style="height: 5px"></div><div style="height: calc-size(auto, size * 0); margin: 10px 0"></div><div class=b style="height: 4px"></div></div>
+<div class="root block" style="left: 250px"><div class=g style="height: 5px"></div><div style="height: calc-size(auto, size + 5px); margin: 10px 0"></div><div class=b style="height: 4px"></div></div>
+<div class="root block" style="left: 280px"><div class=b style="height: calc-size(30%, size / 3)"><div class=c></div></div></div>
+<div class="root block" style="left: 310px"><div style="height: calc-size(auto, size + 20px)"><div class=b style="height: 10px; margin-bottom: 30px"></div></div><div class=b style="height: 4px"></div></div>
+<div class="root block" style="left: 340px"><div class=g style="height: 5px"></div><div style="height: calc-size(stretch, size); margin: 10px 0"></div><div class=b style="height: 4px"></div></div>
+<div class="root block" style="left: 370px"><div class=g style="height: 5px"></div><div style="height: calc-size(any, 0px); margin: 10px 0"></div><div class=b style="height: 4px"></div></div>
+<div class="root" style="left: 400px; top: 200px; width: 200px"><div style="width: max-content"><div class=b style="max-width: calc-size(stretch, size / 2)"><div class=c style="width: 60px"></div></div></div></div>
