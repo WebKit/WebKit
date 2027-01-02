@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Visible overflow from a grouped foreignObject outside the SVG viewport</title>
+<link rel="help" href="https://svgwg.org/svg2-draft/embedded.html#ForeignObjectElement">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=335986">
+<link rel="match" href="foreign-object-visible-overflow-in-group-ref.html">
+<meta name="assert" content="A group paints visible overflow from HTML children even when the foreignObject itself is outside the viewport, including after a child changes size.">
+<p>Test passes if there is a filled green square and no red.</p>
+<svg width="100" height="100" style="background: red">
+  <g>
+    <foreignObject x="-60" width="50" height="50" overflow="visible">
+      <div style="width: 160px; height: 50px; background: green"></div>
+    </foreignObject>
+  </g>
+  <g>
+    <foreignObject x="-60" y="50" width="50" height="50" overflow="visible">
+      <div id="child" style="width: 50px; height: 50px; background: green"></div>
+    </foreignObject>
+  </g>
+</svg>
+<script>
+  const child = document.getElementById("child");
+  child.getBoundingClientRect();
+  child.style.width = "160px";
+</script>
