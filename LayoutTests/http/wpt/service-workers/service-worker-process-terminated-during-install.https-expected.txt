@@ -1,0 +1,6 @@
+
+PASS Setup service worker process
+PASS Registration succeeds if the process is terminated once while the worker is starting
+PASS Registration is rejected if the process is terminated repeatedly while the worker is starting
+PASS Worker becomes redundant if the process is terminated while the install event is handled
+

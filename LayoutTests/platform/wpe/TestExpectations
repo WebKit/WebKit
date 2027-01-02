@@ -499,7 +499,6 @@ webkit.org/b/213717 fast/scrolling/overflow-scrollable-after-back.html [ Timeout
 
 # Flaky tests detected from 29Jan2023 to 23Feb2023
 webkit.org/b/281053 http/tests/media/user-gesture-preserved-across-xmlhttprequest.html [ Failure ]
-webkit.org/b/252878 http/wpt/service-workers/controlled-sharedworker.https.html [ Failure Pass ]
 webkit.org/b/242225 [ Release ] http/wpt/service-workers/cache-control-request.html [ Pass Failure ]
 webkit.org/b/214454 imported/w3c/web-platform-tests/css/css-backgrounds/background-attachment-margin-root-001.html [ ImageOnlyFailure ]
 webkit.org/b/214454 imported/w3c/web-platform-tests/css/css-backgrounds/background-margin-root.html [ ImageOnlyFailure ]

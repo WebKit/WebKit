@@ -242,7 +242,6 @@ public:
     WEBCORE_EXPORT void getOriginsWithRegistrations(CompletionHandler<void(const HashSet<SecurityOriginData>&)>&&);
 
     PAL::SessionID sessionID() const { return m_sessionID; }
-    WEBCORE_EXPORT bool needsContextConnectionForRegistrableDomain(const RegistrableDomain&) const;
 
     void removeFromScopeToRegistrationMap(const ServiceWorkerRegistrationKey&);
 
@@ -255,6 +254,7 @@ public:
     WEBCORE_EXPORT SWServerToContextConnection* contextConnectionForRegistrableDomain(const RegistrableDomain&, CrossOriginEmbedderPolicyValue);
     WEBCORE_EXPORT void forEachContextConnectionForRegistrableDomain(const RegistrableDomain&, NOESCAPE const Function<void(SWServerToContextConnection&)>&);
     WEBCORE_EXPORT void createContextConnection(const Site&, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, CrossOriginEmbedderPolicyValue);
+    WEBCORE_EXPORT void createReplacementContextConnectionIfNeeded(const Site&, std::optional<ScriptExecutionContextIdentifier> serviceWorkerPageIdentifier, CrossOriginEmbedderPolicyValue);
 
     WEBCORE_EXPORT bool isImportCompletedForOrigin(const SecurityOriginData& topOrigin) const;
     WEBCORE_EXPORT void importRegistrationsForOrigin(const SecurityOriginData& topOrigin, CompletionHandler<void()>&&);
@@ -352,6 +352,7 @@ private:
     void tryInstallContextData(const std::optional<ProcessIdentifier>&, ServiceWorkerContextData&&);
     std::optional<CredentiallessSupport> credentiallessSupport() const;
     void installContextData(const ServiceWorkerContextData&);
+    bool needsContextConnectionForRegistrableDomain(const RegistrableDomain&) const;
 
     NODELETE SWServerRegistration* registrationFromServiceWorkerIdentifier(ServiceWorkerIdentifier);
 

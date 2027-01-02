@@ -38,6 +38,7 @@ namespace WebCore {
 
 class SWServerWorker;
 class ServiceWorkerJob;
+struct ServiceWorkerContextData;
 struct WorkerFetchResult;
 
 class SWServerJobQueue final : public CanMakeCheckedPtr<SWServerJobQueue>, public CanMakeWeakPtr<SWServerJobQueue> {
@@ -51,6 +52,15 @@ public:
 
         const ServiceWorkerJobData& data() const LIFETIME_BOUND { return m_data; }
 
+        std::optional<ServiceWorkerIdentifier> workerIdentifier() const { return m_workerIdentifier; }
+        void setWorkerIdentifier(std::optional<ServiceWorkerIdentifier> identifier) { m_workerIdentifier = identifier; }
+
+        bool didRestartWorker() const { return m_didRestartWorker; }
+        void setDidRestartWorker() { m_didRestartWorker = true; }
+
+        bool isResolvingRegistrationPromise() const { return m_isResolvingRegistrationPromise; }
+        void setIsResolvingRegistrationPromise(bool isResolving) { m_isResolvingRegistrationPromise = isResolving; }
+
     private:
         explicit Job(ServiceWorkerJobData&& data)
             : m_data(WTF::move(data))
@@ -58,6 +68,9 @@ public:
         }
 
         const ServiceWorkerJobData m_data;
+        std::optional<ServiceWorkerIdentifier> m_workerIdentifier;
+        bool m_didRestartWorker { false };
+        bool m_isResolvingRegistrationPromise { false };
     };
 
     explicit SWServerJobQueue(SWServer&, const ServiceWorkerRegistrationKey&);
@@ -77,6 +90,10 @@ public:
     void scriptContextStarted(const ServiceWorkerJobDataIdentifier&, ServiceWorkerIdentifier);
     void didFinishInstall(const ServiceWorkerJobDataIdentifier&, SWServerWorker&, bool wasSuccessful);
     void didResolveRegistrationPromise();
+    void willInstallWorker(ServiceWorkerIdentifier);
+    void rejectInstall(const ServiceWorkerJobDataIdentifier&, const String& message);
+    void workerContextTerminated(SWServerWorker&);
+    std::optional<ServiceWorkerContextData> takeContextDataForRestart(SWServerWorker&);
     void cancelJobsFromConnection(SWServerConnectionIdentifier);
     void cancelJobsFromServiceWorker(ServiceWorkerIdentifier);
 
@@ -93,6 +110,8 @@ private:
     void runUpdateJob(Job&);
 
     void install(SWServerRegistration&, ServiceWorkerIdentifier);
+    void installFailed(SWServerRegistration&, SWServerWorker&);
+    NODELETE bool isInstallingWorker(const SWServerWorker&) const;
 
     void removeAllJobsMatching(NOESCAPE const Function<bool(const ServiceWorkerJobData&)>&);
     void scriptAndImportedScriptsFetchFinished(Job&, SWServerRegistration&);

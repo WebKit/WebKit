@@ -1,0 +1,79 @@
+<!doctype html>
+<html>
+<head>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/utils.js"></script>
+<script src="resources/routines.js"></script>
+</head>
+<body>
+<script>
+async function waitForBlockedRequest(parameters, count)
+{
+    const url = `resources/blocking-script.py?${parameters}&action=count`;
+    while (parseInt(await (await fetch(url)).text()) < count)
+        await waitFor(50);
+}
+
+async function releaseBlockedRequest(parameters)
+{
+    await fetch(`resources/blocking-script.py?${parameters}`);
+}
+
+async function registerAndWaitForActivated(script, scope)
+{
+    const registration = await navigator.serviceWorker.register(script, { scope });
+    await waitForState(registration.installing || registration.waiting || registration.active, "activated");
+    return registration;
+}
+
+promise_test(async () => {
+    testRunner.setUseSeparateServiceWorkerProcess(true);
+    const registration = await registerAndWaitForActivated("resources/blocking-install-worker.js?block=0&token=" + token(), "resources/setup");
+    await registration.unregister();
+}, "Setup service worker process");
+
+promise_test(async () => {
+    const parameters = "block=1&token=" + token();
+    const promise = registerAndWaitForActivated("resources/blocking-import-worker.js?" + parameters, "resources/restarted");
+
+    await waitForBlockedRequest(parameters, 1);
+    testRunner.terminateServiceWorkers();
+
+    const registration = await promise;
+    await registration.unregister();
+}, "Registration succeeds if the process is terminated once while the worker is starting");
+
+promise_test(async (test) => {
+    const scope = "resources/rejected";
+    const parameters = "block=2&token=" + token();
+    const promise = promise_rejects_js(test, TypeError, navigator.serviceWorker.register("resources/blocking-import-worker.js?" + parameters, { scope }));
+
+    await waitForBlockedRequest(parameters, 1);
+    testRunner.terminateServiceWorkers();
+    await waitForBlockedRequest(parameters, 2);
+    testRunner.terminateServiceWorkers();
+    await promise;
+    await releaseBlockedRequest(parameters);
+
+    const registration = await registerAndWaitForActivated("resources/blocking-install-worker.js?block=0&token=" + token(), scope);
+    await registration.unregister();
+}, "Registration is rejected if the process is terminated repeatedly while the worker is starting");
+
+promise_test(async () => {
+    const scope = "resources/redundant";
+    const parameters = "block=1&token=" + token();
+    const registration = await navigator.serviceWorker.register("resources/blocking-install-worker.js?" + parameters, { scope });
+    const worker = registration.installing;
+
+    await waitForBlockedRequest(parameters, 1);
+    testRunner.terminateServiceWorkers();
+    await waitForState(worker, "redundant");
+    await releaseBlockedRequest(parameters);
+
+    const newRegistration = await registerAndWaitForActivated("resources/blocking-install-worker.js?block=0&token=" + token(), scope);
+    await newRegistration.unregister();
+}, "Worker becomes redundant if the process is terminated while the install event is handled");
+</script>
+</body>
+</html>
