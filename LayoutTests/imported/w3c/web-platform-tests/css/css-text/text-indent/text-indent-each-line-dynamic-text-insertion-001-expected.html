@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<title>CSS Text: 'text-indent: each-line' after a forced line break when text is inserted</title>
+<style>
+.container {
+  border: black solid 1px;
+  font-family: monospace;
+  font-size: 32px;
+  line-height: 1;
+  width: 8ch;
+}
+.indented {
+  padding-left: 4ch;
+}
+</style>
+<div class="container"><div class="indented">aaa</div><div class="indented">bbbc</div></div>
+<div class="container"><div class="indented">aaa</div><div class="indented">bbbc</div></div>
+<div class="container">aaa<br>bbbc</div>

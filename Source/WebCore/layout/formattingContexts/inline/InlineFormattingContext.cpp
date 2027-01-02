@@ -163,8 +163,8 @@ std::unique_ptr<InlineLayoutResult> InlineFormattingContext::layout(const Constr
         if (!lineDamage->layoutStartPosition()->lineIndex)
             return { };
         auto lastLineIndex = lineDamage->layoutStartPosition()->lineIndex - 1;
-        // FIXME: We should be able to extract the last line information and provide it to layout as "previous line" (ends in line break and inline direction).
-        return PreviousLine { lastLineIndex, { }, { }, true, { }, { } };
+        // FIXME: We should be able to extract the inline direction of the last line too.
+        return PreviousLine { lastLineIndex, { }, lineDamage->previousLineEndsParagraph(), true, { }, { } };
     }();
 
     auto& inlineLayoutState = layoutState();
@@ -181,6 +181,7 @@ std::unique_ptr<InlineLayoutResult> InlineFormattingContext::layout(const Constr
             inlineLayoutState.setContentFitsWithinMaximumLinesWithoutLineWidthOverride(constrainer.contentFitsWithinMaximumLines());
         }
     }
+    inlineLayoutState.setSuccessiveHyphenatedLineCount(previousLine ? lineDamage->precedingHyphenatedLineCount() : 0lu);
 
     if (TextOnlySimpleLineBuilder::isEligibleForSimplifiedTextOnlyInlineLayoutByContent(inlineItems, inlineLayoutState) && TextOnlySimpleLineBuilder::isEligibleForSimplifiedInlineLayoutByStyle(root())) {
         auto simplifiedLineBuilder = makeUniqueRef<TextOnlySimpleLineBuilder>(*this, root(), constraints.horizontal(), inlineItemList);

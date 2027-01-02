@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<title>CSS Text: 'hyphenate-limit-lines' counts a line that breaks at a soft hyphen followed by an inline box boundary or a word break opportunity</title>
+<style>
+div {
+  border: black solid 1px;
+  font-family: monospace;
+  font-size: 32px;
+  line-height: 1;
+  width: 6ch;
+}
+</style>
+<body lang="en">
+<div>imple-<br>mentation<br>imple-<br>mentation</div>
+<div>imple-<br>mentation<br>imple-<br>mentation</div>
+<div>imple-<br>mentation<br>imple-<br>mentation</div>
+</body>

@@ -660,8 +660,11 @@ std::optional<LineLayoutResult::InlineContentEnding> InlineFormattingUtils::inli
             continue;
         if (run.isLineBreak())
             return { LineLayoutResult::InlineContentEnding::LineBreak };
-        if (run.isText() && run.textContent().needsHyphen)
-            return { LineLayoutResult::InlineContentEnding::Hyphen };
+        // Line::addTrailingHyphen puts the hyphen on the last text run, which inline box boundaries and word break opportunities may follow (e.g. <span>hyph&shy;</span>).
+        for (auto& trailingRun : lineContent.runs | std::views::reverse) {
+            if (trailingRun.isText())
+                return { trailingRun.textContent().needsHyphen ? LineLayoutResult::InlineContentEnding::Hyphen : LineLayoutResult::InlineContentEnding::Generic };
+        }
         return { LineLayoutResult::InlineContentEnding::Generic };
     }
     return { };
