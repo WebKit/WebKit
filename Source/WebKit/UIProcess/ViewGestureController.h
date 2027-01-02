@@ -226,6 +226,10 @@ public:
 
 #if PLATFORM(GTK)
     void cancelSwipe();
+
+    enum class TouchSwipeEdge : uint8_t { None, Left, Right };
+    void setTouchSwipeEdge(TouchSwipeEdge edge) { m_touchSwipeEdge = edge; }
+    TouchSwipeEdge touchSwipeEdge() const { return m_touchSwipeEdge; }
 #if USE(GTK4)
     void snapshot(GtkSnapshot*, GskRenderNode*);
 #else
@@ -539,6 +543,7 @@ private:
     int m_swipeOutlineSize;
     GRefPtr<GtkCssProvider> m_cssProvider;
 #endif
+    TouchSwipeEdge m_touchSwipeEdge { TouchSwipeEdge::None };
 #endif // PLATFORM(GTK)
 
     bool m_isConnectedToProcess { false };
