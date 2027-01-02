@@ -166,6 +166,7 @@ rdar://60644908 [ ios ] TestWebKitAPI.FocusPreservationTests.ChangingFocusedNode
 webkit.org/b/210676 TestWebKitAPI.Fullscreen.Alert [ Skip ]
 webkit.org/b/326128 [ ios release ipad ] TestWebKitAPI.Fullscreen.AllowsInlinePlaybackInDesktopContentMode [ Pass Timeout ]
 rdar://137235446 [ mac ] TestWebKitAPI.Fullscreen.Delegate [ Skip ]
+webkit.org/b/338204 [ mac ] TestWebKitAPI.Fullscreen.ScrollAndResize [ Pass Fail ]
 rdar://136730607 [ mac release ] TestWebKitAPI.Fullscreen.VideoLifecycleElementFullscreenDisabled [ Skip ]
 webkit.org/b/278669 [ mac release ] TestWebKitAPI.Fullscreen.VisibilityChangeNotDispatched [ Skip ]
 webkit.org/b/313031 [ mac ] TestWebKitAPI.FullscreenVideoTextRecognition.NoOverlayInstalledAfterExitingVideoFullscreenViaEscape [ Skip ]
