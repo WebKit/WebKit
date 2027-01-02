@@ -69,6 +69,7 @@ class WebGLRenderingContextBase;
 
 template<typename> class ExceptionOr;
 
+struct CanvasElementImageDefaultSize;
 struct UpdateElementGeometryOptions;
 
 using OffscreenRenderingContext = Variant<
@@ -147,6 +148,7 @@ public:
 
     ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
+    ExceptionOr<CanvasElementImageDefaultSize> getElementImageDefaultSize(const CanvasElementImageSource&);
 
     CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
 

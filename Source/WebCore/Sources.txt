@@ -4189,6 +4189,7 @@ JSCanvasDrawImage.cpp
 JSCanvasDrawPath.cpp
 JSCanvasElementGeometryUpdateEvent.cpp
 JSCanvasElementImage.cpp
+JSCanvasElementImageDefaultSize.cpp
 JSCanvasFillRule.cpp
 JSCanvasFillStrokeStyles.cpp
 JSCanvasFilters.cpp
