@@ -28,6 +28,7 @@
 
 #include "ExceptionOr.h"
 #include "ScriptExecutionContext.h"
+#include "TaskSource.h"
 #include <wtf/Borrow.h>
 
 namespace WebCore {
@@ -93,46 +94,61 @@ ExceptionOr<std::optional<size_t>> CryptoAlgorithm::getKeyLength(const CryptoAlg
 }
 
 template<typename ResultCallbackType, typename OperationType>
-static void dispatchAlgorithmOperation(WorkQueue& workQueue, ScriptExecutionContext& context, ResultCallbackType&& callback, CryptoAlgorithm::ExceptionCallback&& exceptionCallback, OperationType&& operation)
+static void dispatchAlgorithmOperation(WorkQueue& workQueue, ScriptExecutionContext& context, bool useCallingThread, ResultCallbackType&& callback, CryptoAlgorithm::ExceptionCallback&& exceptionCallback, OperationType&& operation)
 {
-    workQueue.dispatch(
-        [operation = std::forward<OperationType>(operation), callback = std::forward<ResultCallbackType>(callback), exceptionCallback = WTF::move(exceptionCallback), contextIdentifier = context.identifier()]() mutable {
-            auto result = operation();
-            ScriptExecutionContext::postTaskTo(contextIdentifier, [result = WTF::move(result), callback = WTF::move(callback), exceptionCallback = WTF::move(exceptionCallback)](auto&) mutable {
-                if (result.hasException()) {
-                    exceptionCallback(result.releaseException().code());
-                    return;
-                }
-                callback(result.releaseReturnValue());
-            });
+    auto settle = [callback = std::forward<ResultCallbackType>(callback), exceptionCallback = WTF::move(exceptionCallback)](auto&& result) mutable {
+        if (result.hasException()) {
+            exceptionCallback(result.releaseException().code());
+            return;
+        }
+        callback(result.releaseReturnValue());
+    };
+
+    if (useCallingThread) {
+        context.queueTask(TaskSource::Crypto, [result = operation(), settle = WTF::move(settle)] mutable {
+            settle(WTF::move(result));
         });
+        return;
+    }
+
+    workQueue.dispatch([operation = std::forward<OperationType>(operation), settle = WTF::move(settle), contextIdentifier = context.identifier()] mutable {
+        ScriptExecutionContext::postTaskTo(contextIdentifier, [result = operation(), settle = WTF::move(settle)](auto&) mutable {
+            settle(WTF::move(result));
+        });
+    });
 }
 
 void CryptoAlgorithm::dispatchOperationInWorkQueue(WorkQueue& workQueue, ScriptExecutionContext& context, VectorCallback&& callback, ExceptionCallback&& exceptionCallback, Function<ExceptionOr<Vector<uint8_t>>()>&& operation)
 {
-    dispatchAlgorithmOperation(workQueue, context, WTF::move(callback), WTF::move(exceptionCallback), WTF::move(operation));
+    dispatchAlgorithmOperation(workQueue, context, false, WTF::move(callback), WTF::move(exceptionCallback), WTF::move(operation));
+}
+
+void CryptoAlgorithm::dispatchHashOperation(WorkQueue& workQueue, ScriptExecutionContext& context, size_t inputSize, VectorCallback&& callback, ExceptionCallback&& exceptionCallback, Function<ExceptionOr<Vector<uint8_t>>()>&& operation)
+{
+    dispatchAlgorithmOperation(workQueue, context, shouldUseCallingThread(inputSize), WTF::move(callback), WTF::move(exceptionCallback), WTF::move(operation));
 }
 
 void CryptoAlgorithm::dispatchOperationInWorkQueue(WorkQueue& workQueue, ScriptExecutionContext& context, BoolCallback&& callback, ExceptionCallback&& exceptionCallback, Function<ExceptionOr<bool>()>&& operation)
 {
-    dispatchAlgorithmOperation(workQueue, context, WTF::move(callback), WTF::move(exceptionCallback), WTF::move(operation));
+    dispatchAlgorithmOperation(workQueue, context, false, WTF::move(callback), WTF::move(exceptionCallback), WTF::move(operation));
+}
+
+void CryptoAlgorithm::dispatchHashOperation(WorkQueue& workQueue, ScriptExecutionContext& context, size_t inputSize, BoolCallback&& callback, ExceptionCallback&& exceptionCallback, Function<ExceptionOr<bool>()>&& operation)
+{
+    dispatchAlgorithmOperation(workQueue, context, shouldUseCallingThread(inputSize), WTF::move(callback), WTF::move(exceptionCallback), WTF::move(operation));
 }
 
 void CryptoAlgorithm::dispatchDigest(WorkQueue& workQueue, ScriptExecutionContext& context, VectorCallback&& callback, ExceptionCallback&&exceptionCallback, Vector<uint8_t>&& message, PAL::Crypto::CryptoDigest::Algorithm algo)
 {
-    workQueue.dispatch([message = WTF::move(message), callback = WTF::move(callback), contextIdentifier = context.identifier(), exceptionCallback = WTF::move(exceptionCallback), algo]() mutable {
-        auto digest = PAL::Crypto::CryptoDigest::create(algo);
-        if (!digest) {
-            exceptionCallback(ExceptionCode::OperationError);
-            return;
-        }
-        digest->addBytes(borrow(message)->span());
-        auto result = digest->computeHash();
-
-        ScriptExecutionContext::postTaskTo(contextIdentifier, [callback = WTF::move(callback), result = WTF::move(result), exceptionCallback = WTF::move(exceptionCallback)](auto&) mutable {
-            callback(WTF::move(result));
+    auto useCallingThread = shouldUseCallingThread(message.size());
+    dispatchAlgorithmOperation(workQueue, context, useCallingThread, WTF::move(callback), WTF::move(exceptionCallback),
+        [message = WTF::move(message), algo] -> ExceptionOr<Vector<uint8_t>> {
+            auto digest = PAL::Crypto::CryptoDigest::create(algo);
+            if (!digest)
+                return Exception { ExceptionCode::OperationError };
+            digest->addBytes(borrow(message)->span());
+            return digest->computeHash();
         });
-    });
 }
 
 } // namespace WebCore

@@ -1,0 +1,4 @@
+
+PASS A small digest in a worker does not wait for a large one
+PASS Tasks queued behind a digest that calls close() do not run
+
