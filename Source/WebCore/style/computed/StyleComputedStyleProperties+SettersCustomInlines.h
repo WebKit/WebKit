@@ -302,7 +302,7 @@ inline void ComputedStyleProperties::setFontVariantPosition(FontVariantPosition 
 inline void ComputedStyleProperties::setLocale(WebkitLocale value)
 {
     auto description = fontDescription();
-    description.setComputedLocale(value.takePlatform());
+    description.setComputedLocale(WTF::move(value));
     setFontDescription(WTF::move(description));
 }
 

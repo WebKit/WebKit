@@ -44,6 +44,7 @@
 #include <WebCore/StyleTextAutospace.h>
 #include <WebCore/StyleTextRendering.h>
 #include <WebCore/StyleTextSpacingTrim.h>
+#include <WebCore/StyleWebKitLocale.h>
 #include <wtf/Platform.h>
 #include <wtf/RefCountedFixedVector.h>
 
@@ -94,7 +95,7 @@ public:
     // only use fixed default size when there is only one font family, and that family is "monospace"
     bool useFixedDefaultSize() const { return familyCount() == 1 && firstFamily().name == monospaceFamily; }
 
-    const AtomString& computedLocale() const LIFETIME_BOUND { return m_computedLocale; } // This is what you should be using for web-exposed things like -webkit-locale
+    const Style::WebkitLocale& computedLocale() const LIFETIME_BOUND { return m_computedLocale; } // This is what you should be using for web-exposed things like -webkit-locale
     const AtomString& usedLocale() const LIFETIME_BOUND { return m_usedLocale; } // This is what you should be using for things like text shaping and font fallback
     UScriptCode script() const { return static_cast<UScriptCode>(m_script); }
     FontOrientation orientation() const { return static_cast<FontOrientation>(m_orientation); }
@@ -157,7 +158,7 @@ public:
     void setFontStyleSlope(std::optional<FontSelectionValue> slope) { m_fontSelectionRequest.slope = slope; }
     void setFontStyleAxis(FontStyleAxis axis) { m_fontSelectionRequest.slopeAxis = axis; updatePenalizeObliqueFontSelection(); }
     void setIsItalic(bool isItalic) { setFontStyleSlope(isItalic ? std::optional<FontSelectionValue> { italicValue() } : std::optional<FontSelectionValue> { }); }
-    void setComputedLocale(const AtomString&);
+    void setComputedLocale(Style::WebkitLocale&&);
     void setOrientation(FontOrientation orientation) { m_orientation = std::to_underlying(orientation); }
     void setNonCJKGlyphOrientation(NonCJKGlyphOrientation orientation) { m_nonCJKGlyphOrientation = std::to_underlying(orientation); }
     void setWidthVariant(FontWidthVariant variant) { m_widthVariant = std::to_underlying(variant); } // Make sure new callers of this sync with FontPlatformData::isForTextCombine()!
@@ -223,7 +224,7 @@ private:
     }
 
     Ref<RefCountedFixedVector<FontFamily>> m_families;
-    AtomString m_computedLocale;
+    Style::WebkitLocale m_computedLocale;
     AtomString m_usedLocale;
     FontFeatureSettings m_featureSettings;
     FontVariationSettings m_variationSettings;

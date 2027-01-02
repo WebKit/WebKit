@@ -43,8 +43,8 @@ namespace WebCore {
 
 struct SameSizeAsFontCascadeDescription {
     void* array;
+    Style::WebkitLocale locale;
     AtomString string;
-    AtomString string2;
     Vector<void*> vector;
     Vector<void*> vector2;
     Style::FontVariantAlternates alternates;
@@ -64,6 +64,7 @@ static_assert(sizeof(FontCascadeDescription) == sizeof(SameSizeAsFontCascadeDesc
 
 FontCascadeDescription::FontCascadeDescription()
     : m_families(RefCountedFixedVector<FontFamily>::create(1))
+    , m_computedLocale(CSS::Keyword::Auto { })
     , m_variantAlternates(CSS::Keyword::Normal { })
     , m_fontPalette(CSS::Keyword::Normal { })
     , m_sizeAdjust(CSS::Keyword::None { })
@@ -127,13 +128,13 @@ bool FontCascadeDescription::hasNormalVariantsExceptCaps() const
         && variantEmoji() == Style::FontVariantEmoji::Normal;
 }
 
-void FontCascadeDescription::setComputedLocale(const AtomString& computedLocale)
+void FontCascadeDescription::setComputedLocale(Style::WebkitLocale&& computedLocale)
 {
-    m_computedLocale = computedLocale;
+    m_computedLocale = WTF::move(computedLocale);
 
-    auto script = localeToScriptCode(m_computedLocale);
+    auto script = localeToScriptCode(m_computedLocale.platform());
     m_script = script;
-    m_usedLocale = script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale;
+    m_usedLocale = script == USCRIPT_HAN ? AtomString { userPreferredChineseLocale().get() } : m_computedLocale.platform();
 }
 
 bool FontCascadeDescription::familiesEqualForTextAutoSizing(const FontCascadeDescription& other) const

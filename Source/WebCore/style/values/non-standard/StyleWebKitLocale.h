@@ -45,7 +45,6 @@ struct WebkitLocale {
     WebkitLocale(Platform&& value) : m_platform { WTF::move(value) } { }
 
     const Platform& platform() const LIFETIME_BOUND { return m_platform; }
-    Platform takePlatform() { return WTF::move(m_platform); }
 
     bool isAuto() const { return m_platform.isNull(); }
 
