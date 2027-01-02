@@ -1010,7 +1010,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-abstract
+AXPlatformAttributes: computed-role:doc-abstract, tag:div, xml-roles:doc-abstract
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1029,7 +1029,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-acknowledgments
+AXPlatformAttributes: computed-role:doc-acknowledgments, tag:div, xml-roles:doc-acknowledgments
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1048,7 +1048,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-afterword
+AXPlatformAttributes: computed-role:doc-afterword, tag:div, xml-roles:doc-afterword
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1067,7 +1067,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-appendix
+AXPlatformAttributes: computed-role:doc-appendix, tag:div, xml-roles:doc-appendix
 ------------
 AXRole: AXLink
 AXParent: AXWebArea
@@ -1087,7 +1087,7 @@ AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
 AXURL: (null)
-AXPlatformAttributes: computed-role:link, tag:div, xml-roles:doc-backlink
+AXPlatformAttributes: computed-role:doc-backlink, tag:div, xml-roles:doc-backlink
 ------------
 AXRole: AXListItem
 AXParent: AXWebArea
@@ -1106,7 +1106,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:listitem, tag:div, xml-roles:doc-biblioentry
+AXPlatformAttributes: computed-role:doc-biblioentry, tag:div, xml-roles:doc-biblioentry
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1125,7 +1125,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-bibliography
+AXPlatformAttributes: computed-role:doc-bibliography, tag:div, xml-roles:doc-bibliography
 ------------
 AXRole: AXLink
 AXParent: AXWebArea
@@ -1145,7 +1145,7 @@ AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
 AXURL: (null)
-AXPlatformAttributes: computed-role:link, tag:div, xml-roles:doc-biblioref
+AXPlatformAttributes: computed-role:doc-biblioref, tag:div, xml-roles:doc-biblioref
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1164,7 +1164,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-chapter
+AXPlatformAttributes: computed-role:doc-chapter, tag:div, xml-roles:doc-chapter
 ------------
 AXRole: AXSection
 AXParent: AXWebArea
@@ -1183,7 +1183,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-colophon
+AXPlatformAttributes: computed-role:doc-colophon, tag:div, xml-roles:doc-colophon
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1202,7 +1202,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-conclusion
+AXPlatformAttributes: computed-role:doc-conclusion, tag:div, xml-roles:doc-conclusion
 ------------
 AXRole: AXImage
 AXParent: AXWebArea
@@ -1221,7 +1221,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:image, tag:div, xml-roles:doc-cover
+AXPlatformAttributes: computed-role:doc-cover, tag:div, xml-roles:doc-cover
 ------------
 AXRole: AXSection
 AXParent: AXWebArea
@@ -1240,7 +1240,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-credit
+AXPlatformAttributes: computed-role:doc-credit, tag:div, xml-roles:doc-credit
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1259,7 +1259,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-credits
+AXPlatformAttributes: computed-role:doc-credits, tag:div, xml-roles:doc-credits
 ------------
 AXRole: AXSection
 AXParent: AXWebArea
@@ -1278,7 +1278,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-dedication
+AXPlatformAttributes: computed-role:doc-dedication, tag:div, xml-roles:doc-dedication
 ------------
 AXRole: AXListItem
 AXParent: AXWebArea
@@ -1297,7 +1297,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:listitem, tag:div, xml-roles:doc-endnote
+AXPlatformAttributes: computed-role:doc-endnote, tag:div, xml-roles:doc-endnote
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1316,7 +1316,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-endnotes
+AXPlatformAttributes: computed-role:doc-endnotes, tag:div, xml-roles:doc-endnotes
 ------------
 AXRole: AXSection
 AXParent: AXWebArea
@@ -1335,7 +1335,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-epigraph
+AXPlatformAttributes: computed-role:doc-epigraph, tag:div, xml-roles:doc-epigraph
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1354,7 +1354,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-epilogue
+AXPlatformAttributes: computed-role:doc-epilogue, tag:div, xml-roles:doc-epilogue
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1373,7 +1373,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-errata
+AXPlatformAttributes: computed-role:doc-errata, tag:div, xml-roles:doc-errata
 ------------
 AXRole: AXSection
 AXParent: AXWebArea
@@ -1392,7 +1392,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-example
+AXPlatformAttributes: computed-role:doc-example, tag:div, xml-roles:doc-example
 ------------
 AXRole: AXFootnote
 AXParent: AXWebArea
@@ -1411,7 +1411,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-footnote
+AXPlatformAttributes: computed-role:doc-footnote, tag:div, xml-roles:doc-footnote
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1430,7 +1430,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-foreword
+AXPlatformAttributes: computed-role:doc-foreword, tag:div, xml-roles:doc-foreword
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1449,7 +1449,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-glossary
+AXPlatformAttributes: computed-role:doc-glossary, tag:div, xml-roles:doc-glossary
 ------------
 AXRole: AXLink
 AXParent: AXWebArea
@@ -1469,7 +1469,7 @@ AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
 AXURL: (null)
-AXPlatformAttributes: computed-role:link, tag:div, xml-roles:doc-glossref
+AXPlatformAttributes: computed-role:doc-glossref, tag:div, xml-roles:doc-glossref
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1488,7 +1488,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:navigation, tag:div, xml-roles:doc-index
+AXPlatformAttributes: computed-role:doc-index, tag:div, xml-roles:doc-index
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1507,7 +1507,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-introduction
+AXPlatformAttributes: computed-role:doc-introduction, tag:div, xml-roles:doc-introduction
 ------------
 AXRole: AXLink
 AXParent: AXWebArea
@@ -1527,7 +1527,7 @@ AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
 AXURL: (null)
-AXPlatformAttributes: computed-role:link, tag:div, xml-roles:doc-noteref
+AXPlatformAttributes: computed-role:doc-noteref, tag:div, xml-roles:doc-noteref
 ------------
 AXRole: AXComment
 AXParent: AXWebArea
@@ -1546,7 +1546,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:note, tag:div, xml-roles:doc-notice
+AXPlatformAttributes: computed-role:doc-notice, tag:div, xml-roles:doc-notice
 ------------
 AXRole: AXSeparator
 AXParent: AXWebArea
@@ -1565,7 +1565,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:separator, tag:div, xml-roles:doc-pagebreak
+AXPlatformAttributes: computed-role:doc-pagebreak, tag:div, xml-roles:doc-pagebreak
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1584,7 +1584,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:navigation, tag:div, xml-roles:doc-pagelist
+AXPlatformAttributes: computed-role:doc-pagelist, tag:div, xml-roles:doc-pagelist
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1603,7 +1603,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-part
+AXPlatformAttributes: computed-role:doc-part, tag:div, xml-roles:doc-part
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1622,7 +1622,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-preface
+AXPlatformAttributes: computed-role:doc-preface, tag:div, xml-roles:doc-preface
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1641,7 +1641,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:region, tag:div, xml-roles:doc-prologue
+AXPlatformAttributes: computed-role:doc-prologue, tag:div, xml-roles:doc-prologue
 ------------
 AXRole: AXSection
 AXParent: AXWebArea
@@ -1660,7 +1660,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-pullquote
+AXPlatformAttributes: computed-role:doc-pullquote, tag:div, xml-roles:doc-pullquote
 ------------
 AXRole: AXSection
 AXParent: AXWebArea
@@ -1679,7 +1679,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:group, tag:div, xml-roles:doc-qna
+AXPlatformAttributes: computed-role:doc-qna, tag:div, xml-roles:doc-qna
 ------------
 AXRole: AXHeading
 AXParent: AXWebArea
@@ -1698,7 +1698,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:heading, tag:div, xml-roles:doc-subtitle
+AXPlatformAttributes: computed-role:doc-subtitle, tag:div, xml-roles:doc-subtitle
 ------------
 AXRole: AXComment
 AXParent: AXWebArea
@@ -1717,7 +1717,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:note, tag:div, xml-roles:doc-tip
+AXPlatformAttributes: computed-role:doc-tip, tag:div, xml-roles:doc-tip
 ------------
 AXRole: AXLandmarkRegion
 AXParent: AXWebArea
@@ -1736,7 +1736,7 @@ AXEnabled: 1
 AXExpanded: 0
 AXRequired: 0
 AXChecked: 0
-AXPlatformAttributes: computed-role:navigation, tag:div, xml-roles:doc-toc
+AXPlatformAttributes: computed-role:doc-toc, tag:div, xml-roles:doc-toc
 ------------
 AXRole: AXDocument
 AXParent: AXWebArea

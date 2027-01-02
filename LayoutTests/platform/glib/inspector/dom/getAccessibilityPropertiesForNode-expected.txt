@@ -410,235 +410,235 @@ Total elements to be tested: 126.
 <div role="doc-toc">doc-toc</div>
     exists: true
     label:
-    role: navigation
+    role: doc-toc
     parentNodeId: exists
 
 <div role="doc-tip">doc-tip</div>
     exists: true
     label:
-    role: note
+    role: doc-tip
     parentNodeId: exists
 
 <div role="doc-subtitle">doc-subtitle</div>
     exists: true
     label: doc-subtitle
-    role: heading
+    role: doc-subtitle
     parentNodeId: exists
 
 <div role="doc-qna">doc-qna</div>
     exists: true
     label:
-    role: group
+    role: doc-qna
     parentNodeId: exists
 
 <div role="doc-pullquote">doc-pullquote</div>
     exists: true
     label:
-    role: group
+    role: doc-pullquote
     parentNodeId: exists
 
 <div role="doc-prologue">doc-prologue</div>
     exists: true
     label:
-    role: region
+    role: doc-prologue
     parentNodeId: exists
 
 <div role="doc-preface">doc-preface</div>
     exists: true
     label:
-    role: region
+    role: doc-preface
     parentNodeId: exists
 
 <div role="doc-part">doc-part</div>
     exists: true
     label:
-    role: region
+    role: doc-part
     parentNodeId: exists
 
 <div role="doc-pagelist">doc-pagelist</div>
     exists: true
     label:
-    role: navigation
+    role: doc-pagelist
     parentNodeId: exists
 
 <div role="doc-pagebreak">doc-pagebreak</div>
     exists: true
     label:
-    role: separator
+    role: doc-pagebreak
     parentNodeId: exists
 
 <div role="doc-notice">doc-notice</div>
     exists: true
     label:
-    role: note
+    role: doc-notice
     parentNodeId: exists
 
 <div role="doc-noteref">doc-noteref</div>
     exists: true
     label: doc-noteref
-    role: link
+    role: doc-noteref
     parentNodeId: exists
 
 <div role="doc-introduction">doc-introduction</div>
     exists: true
     label:
-    role: region
+    role: doc-introduction
     parentNodeId: exists
 
 <div role="doc-index">doc-index</div>
     exists: true
     label:
-    role: navigation
+    role: doc-index
     parentNodeId: exists
 
 <div role="doc-glossref">doc-glossref</div>
     exists: true
     label: doc-glossref
-    role: link
+    role: doc-glossref
     parentNodeId: exists
 
 <div role="doc-glossary">doc-glossary</div>
     exists: true
     label:
-    role: region
+    role: doc-glossary
     parentNodeId: exists
 
 <div role="doc-foreword">doc-foreword</div>
     exists: true
     label:
-    role: region
+    role: doc-foreword
     parentNodeId: exists
 
 <div role="doc-footnote">doc-footnote</div>
     exists: true
     label:
-    role: group
+    role: doc-footnote
     parentNodeId: exists
 
 <div role="doc-example">doc-example</div>
     exists: true
     label:
-    role: group
+    role: doc-example
     parentNodeId: exists
 
 <div role="doc-errata">doc-errata</div>
     exists: true
     label:
-    role: region
+    role: doc-errata
     parentNodeId: exists
 
 <div role="doc-epilogue">doc-epilogue</div>
     exists: true
     label:
-    role: region
+    role: doc-epilogue
     parentNodeId: exists
 
 <div role="doc-epigraph">doc-epigraph</div>
     exists: true
     label:
-    role: group
+    role: doc-epigraph
     parentNodeId: exists
 
 <div role="doc-endnotes">doc-endnotes</div>
     exists: true
     label:
-    role: region
+    role: doc-endnotes
     parentNodeId: exists
 
 <div role="doc-endnote">doc-endnote</div>
     exists: true
     label: doc-endnote
-    role: listitem
+    role: doc-endnote
     parentNodeId: exists
 
 <div role="doc-dedication">doc-dedication</div>
     exists: true
     label:
-    role: group
+    role: doc-dedication
     parentNodeId: exists
 
 <div role="doc-credits">doc-credits</div>
     exists: true
     label:
-    role: region
+    role: doc-credits
     parentNodeId: exists
 
 <div role="doc-credit">doc-credit</div>
     exists: true
     label:
-    role: group
+    role: doc-credit
     parentNodeId: exists
 
 <div role="doc-cover">doc-cover</div>
     exists: true
     label:
-    role: image
+    role: doc-cover
     parentNodeId: exists
 
 <div role="doc-conclusion">doc-conclusion</div>
     exists: true
     label:
-    role: region
+    role: doc-conclusion
     parentNodeId: exists
 
 <div role="doc-colophon">doc-colophon</div>
     exists: true
     label:
-    role: group
+    role: doc-colophon
     parentNodeId: exists
 
 <div role="doc-chapter">doc-chapter</div>
     exists: true
     label:
-    role: region
+    role: doc-chapter
     parentNodeId: exists
 
 <div role="doc-biblioref">doc-biblioref</div>
     exists: true
     label: doc-biblioref
-    role: link
+    role: doc-biblioref
     parentNodeId: exists
 
 <div role="doc-bibliography">doc-bibliography</div>
     exists: true
     label:
-    role: region
+    role: doc-bibliography
     parentNodeId: exists
 
 <div role="doc-biblioentry">doc-biblioentry</div>
     exists: true
     label: doc-biblioentry
-    role: listitem
+    role: doc-biblioentry
     parentNodeId: exists
 
 <div role="doc-backlink">doc-backlink</div>
     exists: true
     label: doc-backlink
-    role: link
+    role: doc-backlink
     parentNodeId: exists
 
 <div role="doc-appendix">doc-appendix</div>
     exists: true
     label:
-    role: region
+    role: doc-appendix
     parentNodeId: exists
 
 <div role="doc-afterword">doc-afterword</div>
     exists: true
     label:
-    role: region
+    role: doc-afterword
     parentNodeId: exists
 
 <div role="doc-acknowledgments">doc-acknowledgments</div>
     exists: true
     label:
-    role: region
+    role: doc-acknowledgments
     parentNodeId: exists
 
 <div role="doc-abstract">doc-abstract</div>
     exists: true
     label:
-    role: group
+    role: doc-abstract
     parentNodeId: exists
 
 <div role="checkbox" aria-checked="false">unchecked</div>

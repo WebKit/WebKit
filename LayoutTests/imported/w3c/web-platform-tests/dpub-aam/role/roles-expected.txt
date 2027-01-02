@@ -1,0 +1,82 @@
+DPUB-AAM changed expectations for role description and other details since the initial v1.0 implementations, many of which are not yet testable via WPT, but this tests the new DPUB `computedrole` mapping expectations. Additional rationale in ARIA #1887.
+
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+x
+
+PASS role: doc-abstract
+PASS role: doc-acknowledgments
+PASS role: doc-afterword
+PASS role: doc-appendix
+PASS role: doc-backlink
+PASS role: doc-bibliography
+PASS role: doc-biblioref
+PASS role: doc-chapter
+PASS role: doc-colophon
+PASS role: doc-conclusion
+PASS role: doc-cover
+PASS role: doc-credit
+PASS role: doc-credits
+PASS role: doc-dedication
+PASS role: doc-endnotes
+PASS role: doc-epigraph
+PASS role: doc-epilogue
+PASS role: doc-errata
+PASS role: doc-example
+PASS role: doc-footnote
+PASS role: doc-foreword
+PASS role: doc-glossary
+PASS role: doc-glossref
+PASS role: doc-index
+PASS role: doc-introduction
+PASS role: doc-noteref
+PASS role: doc-notice
+PASS role: doc-pagebreak
+PASS role: doc-pagelist
+PASS role: doc-pagefooter
+PASS role: doc-pageheader
+PASS role: doc-part
+PASS role: doc-preface
+PASS role: doc-prologue
+PASS role: doc-pullquote
+PASS role: doc-qna
+PASS role: doc-subtitle
+PASS role: doc-tip
+PASS role: doc-toc
+
