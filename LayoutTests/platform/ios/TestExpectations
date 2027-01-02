@@ -9911,8 +9911,6 @@ imported/w3c/web-platform-tests/workers/WorkerNavigator_platform.htm [ Pass Cras
 
 imported/w3c/web-platform-tests/FileAPI/file/send-file-form-utf-8.html [ Pass Timeout ] # rdar://178340017
 
-imported/w3c/web-platform-tests/fetch/api/request/destination/fetch-destination-prefetch.https.html [ Pass Timeout ] # rdar://178340027
-
 imported/w3c/web-platform-tests/html/semantics/forms/form-submission-0/multipart-formdata.window.html [ Pass Failure ] # rdar://178340037
 imported/w3c/web-platform-tests/html/semantics/forms/form-submission-0/text-plain.window.html [ Pass Failure ] # rdar://178340037
 imported/w3c/web-platform-tests/html/semantics/forms/form-submission-0/urlencoded2.window.html [ Pass Failure ] # rdar://178340037

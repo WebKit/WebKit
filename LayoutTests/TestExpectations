@@ -946,6 +946,24 @@ imported/w3c/web-platform-tests/preload/preconnect-onerror-event.html [ Skip ]
 imported/w3c/web-platform-tests/preload/preconnect.html [ Skip ]
 imported/w3c/web-platform-tests/preload/prefetch-events.html [ Skip ]
 
+# WebKit does not fire load or error events on <link rel=prefetch>.
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/iframe-data-inherit.http-rp/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/iframe-data-inherit.meta/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/iframe-data-inherit.meta/unset/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/iframe-inherit.http-rp/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/iframe-inherit.meta/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/iframe-inherit.meta/unset/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/srcdoc-inherit.http-rp/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/srcdoc-inherit.meta/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/srcdoc-inherit.meta/unset/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/top.http-rp/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/top.meta/opt-in/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/mixed-content/gen/top.meta/unset/link-prefetch-tag.https.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/navigation-timing/prefetch-transfer-size-iframe.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/navigation-timing/prefetch-transfer-size-executor.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/content-security-policy/resource-hints/prefetch-generate-directives.html [ Skip ]
+webkit.org/b/201348 imported/w3c/web-platform-tests/fetch/api/request/destination/fetch-destination-prefetch.https.html [ Skip ]
+
 imported/w3c/web-platform-tests/preload/preload-error.sub.html [ Pass Failure ]
 
 # Skip tests whose output change every run.
