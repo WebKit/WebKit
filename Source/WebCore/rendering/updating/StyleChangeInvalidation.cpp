@@ -174,13 +174,11 @@ static bool isOrWasOutOfFlowOrFloatingBox(const RenderElement& renderer, const S
     return isOutOfFlowOrFloatingBoxWithStyle(renderer, oldStyle) || isOutOfFlowOrFloatingBoxWithStyle(renderer, renderer.style());
 }
 
-static bool isFlexItem(const RenderElement& renderer)
+// Out-of-flow children are not flex items, but one that just went out of flow still has the sizes its flex container gave it.
+static bool isFlexContainerChild(const RenderElement& renderer)
 {
     CheckedPtr box = dynamicDowncast<RenderBox>(renderer);
-    if (!box)
-        return false;
-    // RenderBox::isFlexItem() leaves out the items of RenderDeprecatedFlexibleBox, which lays out -webkit-box.
-    return box->isFlexItem() || (box->parent() && box->parent()->isRenderDeprecatedFlexibleBox() && !box->isExcludedFromNormalLayout());
+    return box && box->parent() && box->parent()->isFlexibleBoxIncludingDeprecated() && !box->isExcludedFromNormalLayout();
 }
 
 static bool isGridItem(const RenderElement& renderer)
@@ -319,7 +317,7 @@ void StyleChangeInvalidation::invalidateBeforeChange(const Style::ComputedStyle&
     if (isOrWillBeOutOfFlowOrFloatingBox(m_renderer, newStyle))
         invalidateAsOutOfFlowOrFloatingBoxBeforeChange(oldStyle, newStyle);
 
-    if (isFlexItem(m_renderer))
+    if (isFlexContainerChild(m_renderer))
         invalidateAsFlexItemBeforeChange(oldStyle, newStyle);
     else if (isInlineLevelBox(m_renderer))
         invalidateAsInlineLevelBoxBeforeChange(newStyle);
@@ -357,7 +355,7 @@ void StyleChangeInvalidation::invalidateAfterChange(const Style::ComputedStyle& 
         invalidateAsOutOfFlowOrFloatingBoxAfterChange(oldStyle);
     // Inline-level boxes have no role here: their inline formatting context invalidates before the change, against the old
     // style (LineLayout::styleWillChange()), and finds the boxes that need layout when it lays out.
-    if (isFlexItem(m_renderer))
+    if (isFlexContainerChild(m_renderer))
         invalidateAsFlexItemAfterChange(oldStyle);
     else if (isGridItem(m_renderer))
         invalidateAsGridItemAfterChange(oldStyle);
@@ -651,7 +649,7 @@ void StyleChangeInvalidation::invalidateAsOutOfFlowOrFloatingBoxBeforeChange(con
 // FFC: a flex item that is about to go out of flow.
 void StyleChangeInvalidation::invalidateAsFlexItemBeforeChange(const Style::ComputedStyle& oldStyle, const Style::ComputedStyle& newStyle)
 {
-    ASSERT(isFlexItem(m_renderer));
+    ASSERT(isFlexContainerChild(m_renderer));
     if (oldStyle.hasOutOfFlowPosition() || !newStyle.hasOutOfFlowPosition())
         return;
     CheckedRef box = downcast<RenderBox>(m_renderer);
@@ -1464,7 +1462,7 @@ void StyleChangeInvalidation::invalidateAsOutOfFlowOrFloatingBoxAfterChange(cons
 // FFC, and RenderDeprecatedFlexibleBox for -webkit-box: a flex item.
 void StyleChangeInvalidation::invalidateAsFlexItemAfterChange(const Style::ComputedStyle& oldStyle)
 {
-    ASSERT(isFlexItem(m_renderer));
+    ASSERT(isFlexContainerChild(m_renderer));
     CheckedRef box = downcast<RenderBox>(m_renderer);
     // Absolutely positioned children of a flex box are out-of-flow, and thus, not flex items. This means that we need to clear
     // any override content size set by our container, because it would likely be incorrect after the style change.
