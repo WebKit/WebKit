@@ -245,9 +245,8 @@ std::unique_ptr<DisplayVBlankMonitor> DisplayVBlankMonitorDRM::create(PlatformDi
     vblank.request.type = static_cast<drmVBlankSeqType>(DRM_VBLANK_RELATIVE | crtcBitmask);
     vblank.request.sequence = 0;
     vblank.request.signal = 0;
-    auto ret = drmWaitVBlank(drmNodeWithCrtcInfo->drmNodeFd.value(), &vblank);
-    if (ret) {
-        RELEASE_LOG_FAULT(DisplayLink, "Could not create a vblank monitor for display %u: drmWaitVBlank failed: %s", displayID, safeStrerror(-ret));
+    if (drmWaitVBlank(drmNodeWithCrtcInfo->drmNodeFd.value(), &vblank)) {
+        RELEASE_LOG_FAULT(DisplayLink, "Could not create a vblank monitor for display %u: drmWaitVBlank failed: %s", displayID, safeStrerror(errno));
         return nullptr;
     }
 
@@ -261,25 +260,46 @@ DisplayVBlankMonitorDRM::DisplayVBlankMonitorDRM(unsigned refreshRate, UnixFileD
 {
 }
 
-bool DisplayVBlankMonitorDRM::waitForVBlank() const
+bool DisplayVBlankMonitorDRM::waitForVBlank()
 {
+    if (m_useTimer) {
+        // vblank events don't work for this CRTC, pace the display link with the refresh rate instead.
+        auto period = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::duration<double>(1.0 / std::max(refreshRate(), 1u)));
+        m_nextTimerVBlank = std::max(m_nextTimerVBlank + period, std::chrono::steady_clock::now());
+        std::this_thread::sleep_until(m_nextTimerVBlank);
+        return true;
+    }
+
     drmVBlank vblank;
     vblank.request.type = static_cast<drmVBlankSeqType>(DRM_VBLANK_RELATIVE | m_crtcBitmask);
     vblank.request.sequence = 1;
     vblank.request.signal = 0;
-    auto ret = drmWaitVBlank(m_fd.value(), &vblank);
-    if (ret == -EPERM) {
+    if (!drmWaitVBlank(m_fd.value(), &vblank))
+        return true;
+
+    // drmWaitVBlank() returns -1 on failure and sets errno. Save it before anything else can change it.
+    int error = errno;
+    switch (error) {
+    case EINVAL:
+    case EPERM:
         // This can happen when the screen is suspended and the web view hasn't noticed it.
+        // The kernel reports EINVAL when vblank handling is disabled for the CRTC.
         // The display link should be stopped in those cases, but since it isn't, we can at
         // least sleep for a while pretending the screen is on.
         std::this_thread::sleep_for(std::chrono::milliseconds(500));
         return true;
-    }
-    if (ret) {
-        drmError(ret, "DisplayVBlankMonitorDRM");
+    case EBUSY:
+        // The kernel gave up waiting for the vblank (it waits up to 3 seconds). Some drivers
+        // never signal vblank events for a CRTC, for instance msm with command mode DSI panels,
+        // so waiting again would stall the display link for seconds on every frame.
+        RELEASE_LOG_FAULT(DisplayLink, "Timed out waiting for vblank, falling back to a timer at %u Hz", refreshRate());
+        m_useTimer = true;
+        m_nextTimerVBlank = std::chrono::steady_clock::now();
+        return true;
+    default:
+        RELEASE_LOG_FAULT(DisplayLink, "drmWaitVBlank failed: %s", safeStrerror(error));
         return false;
     }
-    return true;
 }
 
 } // namespace WebKit

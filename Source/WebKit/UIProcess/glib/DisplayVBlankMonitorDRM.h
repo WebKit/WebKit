@@ -28,6 +28,7 @@
 #if USE(LIBDRM)
 
 #include "DisplayVBlankMonitorThreaded.h"
+#include <chrono>
 #include <wtf/unix/UnixFileDescriptor.h>
 
 namespace WebKit {
@@ -39,10 +40,12 @@ public:
 
 private:
     Type type() const override { return Type::Drm; }
-    bool waitForVBlank() const override;
+    bool waitForVBlank() override;
 
     WTF::UnixFileDescriptor m_fd;
     int m_crtcBitmask { 0 };
+    bool m_useTimer { false };
+    std::chrono::steady_clock::time_point m_nextTimerVBlank;
 };
 
 } // namespace WebKit
