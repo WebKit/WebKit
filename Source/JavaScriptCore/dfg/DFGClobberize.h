@@ -331,7 +331,7 @@ void clobberize(Graph& graph, Node* node, NOESCAPE const ReadFunctor& read, NOES
         return;
 
     case StringLocaleCompare:
-        read(World);
+        read(MiscFields);
         write(SideState);
         def(PureValue(node));
         return;
