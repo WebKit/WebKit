@@ -11023,11 +11023,58 @@ IGNORE_CLANG_WARNINGS_END
 
     void compileNewArrayWithSize()
     {
-        LValue publicLength = lowInt32(m_node->child1());
-
         JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
         RegisteredStructure structure = m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(
             m_node->indexingType()));
+
+        if (m_node->child1().useKind() == Int52RepUse) {
+            LValue size = lowStrictInt52(m_node->child1());
+            if (!globalObject->isHavingABadTime() && !hasAnyArrayStorage(m_node->indexingType())) {
+                IndexingType indexingType = m_node->indexingType();
+                LBasicBlock fastCase = m_out.newBlock();
+                LBasicBlock largeCase = m_out.newBlock();
+                LBasicBlock continuation = m_out.newBlock();
+
+                LBasicBlock lastNext = m_out.insertNewBlocksBefore(fastCase);
+                m_out.branch(
+                    m_out.aboveOrEqual(size, m_out.constInt64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)),
+                    rarely(largeCase), usually(fastCase));
+
+                m_out.appendTo(fastCase, largeCase);
+                LValue publicLength = m_out.castToInt32(size);
+                constexpr bool shouldInitializeElements = true;
+                constexpr bool shouldLargeArraySizeCreateArrayStorage = false;
+                LValue fastArray = allocateJSArray(
+                    publicLength, publicLength,
+                    weakPointer(globalObject->arrayStructureForIndexingTypeDuringAllocation(indexingType)),
+                    m_out.constInt32(indexingType),
+                    shouldInitializeElements,
+                    shouldLargeArraySizeCreateArrayStorage).array;
+                mutatorFence();
+                ValueFromBlock fastResult = m_out.anchor(fastArray);
+                m_out.jump(continuation);
+
+                m_out.appendTo(largeCase, continuation);
+                LValue largeStructure = weakStructure(m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithArrayStorage)));
+                LValue largeArray = vmCall(Int64, operationNewArrayWithInt52Size, weakPointer(globalObject), largeStructure, size, m_out.intPtrZero);
+                ValueFromBlock largeResult = m_out.anchor(largeArray);
+                m_out.jump(continuation);
+
+                m_out.appendTo(continuation, lastNext);
+                setJSValue(m_out.phi(Int64, fastResult, largeResult));
+                return;
+            }
+
+            LValue structureValue = m_out.select(
+                m_out.aboveOrEqual(size, m_out.constInt64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)),
+                weakStructure(m_graph.registerStructure(globalObject->arrayStructureForIndexingTypeDuringAllocation(ArrayWithArrayStorage))),
+                weakStructure(structure));
+            setJSValue(vmCall(Int64, operationNewArrayWithInt52Size, weakPointer(globalObject), structureValue, size, m_out.intPtrZero));
+            return;
+        }
+
+        ASSERT(m_node->child1().useKind() == Int32Use);
+        LValue publicLength = lowInt32(m_node->child1());
 
         if (!globalObject->isHavingABadTime() && !hasAnyArrayStorage(m_node->indexingType())) {
             IndexingType indexingType = m_node->indexingType();
@@ -11196,9 +11243,17 @@ IGNORE_CLANG_WARNINGS_END
 
     void compileNewArrayWithSizeAndStructure()
     {
-        LValue publicLength = lowInt32(m_node->child1());
+        LValue publicLength;
+        if (m_node->child1().useKind() == Int52RepUse) {
+            LValue size = lowStrictInt52(m_node->child1());
+            speculate(OutOfBounds, noValue(), nullptr, m_out.aboveOrEqual(size, m_out.constInt64(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)));
+            publicLength = m_out.castToInt32(size);
+        } else {
+            ASSERT(m_node->child1().useKind() == Int32Use);
+            publicLength = lowInt32(m_node->child1());
+            speculate(OutOfBounds, noValue(), nullptr, m_out.aboveOrEqual(publicLength, m_out.constInt32(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)));
+        }
         RegisteredStructure structure = m_node->structure();
-        speculate(OutOfBounds, noValue(), nullptr, m_out.aboveOrEqual(publicLength, m_out.constInt32(MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH)));
         bool shouldInitializeElements = true;
         bool shouldLargeArraySizeCreateArrayStorage = false;
         setJSValue(allocateJSArray(publicLength, publicLength, weakStructure(structure), m_out.constInt32(structure->indexingType()), shouldInitializeElements, shouldLargeArraySizeCreateArrayStorage).array);

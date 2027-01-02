@@ -3824,20 +3824,22 @@ bool AbstractInterpreter<AbstractStateType>::executeEffects(unsigned clobberLimi
     case NewArrayWithSize: {
         bool folding = false;
         if (m_graph.isWatchingHavingABadTimeWatchpoint(node)) {
-            if (node->child1().useKind() == Int32Use && node->child1()->isInt32Constant()) {
-                int32_t length = node->child1()->asInt32();
-                if (length >= 0 && length < MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH) {
-                    switch (node->indexingType()) {
-                    case ALL_DOUBLE_INDEXING_TYPES:
-                    case ALL_INT32_INDEXING_TYPES:
-                    case ALL_CONTIGUOUS_INDEXING_TYPES: {
-                        setForNode(node, m_graph.globalObjectFor(node->origin.semantic)->arrayStructureForIndexingTypeDuringAllocation(node->indexingMode()));
-                        folding = true;
-                        break;
-                    }
-                    default:
-                        break;
-                    }
+            std::optional<int64_t> length;
+            if (node->child1().useKind() == Int32Use && node->child1()->isInt32Constant())
+                length = node->child1()->asInt32();
+            else if (node->child1().useKind() == Int52RepUse && node->child1()->isAnyIntConstant())
+                length = node->child1()->asAnyInt();
+            if (length && *length >= 0 && *length < MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH) {
+                switch (node->indexingType()) {
+                case ALL_DOUBLE_INDEXING_TYPES:
+                case ALL_INT32_INDEXING_TYPES:
+                case ALL_CONTIGUOUS_INDEXING_TYPES: {
+                    setForNode(node, m_graph.globalObjectFor(node->origin.semantic)->arrayStructureForIndexingTypeDuringAllocation(node->indexingMode()));
+                    folding = true;
+                    break;
+                }
+                default:
+                    break;
                 }
             }
         }

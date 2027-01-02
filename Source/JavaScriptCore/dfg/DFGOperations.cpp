@@ -2979,6 +2979,32 @@ JSC_DEFINE_JIT_OPERATION(operationNewArrayWithSize, char*, (JSGlobalObject* glob
     OPERATION_RETURN(scope, std::bit_cast<char*>(result));
 }
 
+JSC_DEFINE_JIT_OPERATION(operationNewArrayWithInt52Size, char*, (JSGlobalObject* globalObject, Structure* arrayStructure, int64_t size, Butterfly* butterfly))
+{
+    VM& vm = globalObject->vm();
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (size < 0 || size > std::numeric_limits<uint32_t>::max()) [[unlikely]] {
+        throwException(globalObject, scope, createRangeError(globalObject, ArrayInvalidLengthError));
+        OPERATION_RETURN(scope, nullptr);
+    }
+
+    JSArray* result;
+    if (butterfly) {
+        ASSERT(butterfly->publicLength() <= butterfly->vectorLength());
+        result = JSArray::createWithButterfly(vm, nullptr, arrayStructure, butterfly);
+    } else {
+        result = JSArray::tryCreate(vm, arrayStructure, static_cast<uint32_t>(size));
+        if (!result) [[unlikely]] {
+            throwOutOfMemoryError(globalObject, scope);
+            OPERATION_RETURN(scope, nullptr);
+        }
+    }
+    OPERATION_RETURN(scope, std::bit_cast<char*>(result));
+}
+
 JSC_DEFINE_JIT_OPERATION(operationNewArrayWithSizeAndHint, char*, (JSGlobalObject* globalObject, Structure* arrayStructure, int32_t size, int32_t vectorLengthHint, Butterfly* butterfly))
 {
     VM& vm = globalObject->vm();

@@ -1272,18 +1272,26 @@ private:
 
             case NewArrayWithSize: {
                 if (m_graph.isWatchingHavingABadTimeWatchpoint(node)) {
-                    if (node->child1().useKind() == Int32Use && node->child1()->isInt32Constant()) {
-                        int32_t length = node->child1()->asInt32();
-                        if (0 <= length
-                            && length < MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH
-                            && !hasAnyArrayStorage(node->indexingType())) {
-                                m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.
-                                alreadyHandled = true; // Don't allow the default constant folder to do things to this.
+                    std::optional<int64_t> length;
+                    if (node->child1().useKind() == Int32Use && node->child1()->isInt32Constant())
+                        length = node->child1()->asInt32();
+                    else if (node->child1().useKind() == Int52RepUse && node->child1()->isAnyIntConstant())
+                        length = node->child1()->asAnyInt();
+                    if (length
+                        && 0 <= *length
+                        && *length < MIN_ARRAY_STORAGE_CONSTRUCTION_LENGTH
+                        && !hasAnyArrayStorage(node->indexingType())) {
+                            m_interpreter.execute(indexInBlock); // Push CFA over this node after we get the state before.
+                            alreadyHandled = true; // Don't allow the default constant folder to do things to this.
 
-                                Node* butterfly = m_insertionSet.insertNode(indexInBlock, SpecNone, NewButterflyWithSize, node->origin, OpInfo(node->indexingType()), OpInfo(node->vectorLengthHint()), node->child1());
-                                node->convertToNewArrayWithButterfly(node->child1(), butterfly);
-                                changed = true;
-                        }
+                            Edge sizeEdge = node->child1();
+                            if (sizeEdge.useKind() == Int52RepUse) {
+                                Node* int32Size = m_insertionSet.insertConstant(indexInBlock, node->origin, jsNumber(static_cast<int32_t>(*length)));
+                                sizeEdge = Edge(int32Size, Int32Use);
+                            }
+                            Node* butterfly = m_insertionSet.insertNode(indexInBlock, SpecNone, NewButterflyWithSize, node->origin, OpInfo(node->indexingType()), OpInfo(node->vectorLengthHint()), sizeEdge);
+                            node->convertToNewArrayWithButterfly(sizeEdge, butterfly);
+                            changed = true;
                     }
                 }
                 break;
@@ -1904,14 +1912,39 @@ private:
                                         }
                                     }
 
-                                    if (callee->classInfo() == ArrayConstructor::info() && node->numChildren() == 3 && !m_graph.hasExitSite(node->origin.semantic, BadType) && !m_graph.hasExitSite(node->origin.semantic, OutOfBounds)) {
+                                    if (callee->classInfo() == ArrayConstructor::info() && node->numChildren() == 3 && !m_graph.hasExitSite(node->origin.semantic, BadType) && !m_graph.hasExitSite(node->origin.semantic, OutOfBounds) && !m_graph.hasExitSite(node->origin.semantic, Int52Overflow)) {
                                         if (structure && structure->classInfoForCells() == JSArray::info() && structure->hasMonoProto() && !hasAnyArrayStorage(structure->indexingType())) {
                                             if (m_graph.isWatchingHavingABadTimeWatchpoint(node)) {
                                                 m_graph.freeze(rareData);
                                                 m_graph.watchpoints().addLazily(rareData->allocationProfileWatchpointSet());
                                                 m_graph.freeze(globalObject);
                                                 m_graph.watchpoints().addLazily(globalObject->structureCacheClearedWatchpointSet());
+                                                Node* sizeNode = m_graph.child(node, 2).node();
+                                                SpeculatedType sizeType = m_state.forNode(sizeNode).m_type;
+                                                SpeculatedType sizeSpeculation = sizeNode->prediction();
+                                                constexpr SpeculatedType nonInt32Number = SpecFullNumber & ~SpecInt32Only;
+                                                Node* int52Size = nullptr;
+                                                if (sizeNode->op() == ValueRep && sizeNode->child1().useKind() == Int52RepUse)
+                                                    int52Size = sizeNode->child1().node();
+                                                else if (!isInt32Speculation(sizeType)
+                                                    && (sizeType & nonInt32Number)
+                                                    && (sizeSpeculation & nonInt32Number)) {
+                                                    m_interpreter.execute(indexInBlock);
+                                                    alreadyHandled = true;
+
+                                                    if (sizeNode->op() == ValueRep && sizeNode->child1().useKind() == DoubleRepUse) {
+                                                        int52Size = m_insertionSet.insertNode(
+                                                            indexInBlock, SpecInt52Any, Int52Rep, node->origin,
+                                                            Edge(sizeNode->child1().node(), DoubleRepRealUse));
+                                                    } else {
+                                                        int52Size = m_insertionSet.insertNode(
+                                                            indexInBlock, SpecInt52Any, Int52Rep, node->origin,
+                                                            Edge(sizeNode, RealNumberUse));
+                                                    }
+                                                }
                                                 node->convertToNewArrayWithSizeAndStructure(m_graph, m_graph.registerStructure(structure));
+                                                if (int52Size)
+                                                    node->child1() = Edge(int52Size, Int52RepUse);
                                                 changed = true;
                                                 break;
                                             }
