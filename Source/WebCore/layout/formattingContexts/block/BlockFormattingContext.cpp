@@ -255,10 +255,53 @@ void BlockFormattingContext::computeInlineSizeAndMargins(const RenderBox& box, c
     // Percentages "refer to width of containing block" (CSS 2.2 §8.3). "If 'margin-top', or 'margin-bottom' are auto, their used value is 0."
     // (CSS 2.2 §10.6.3)
     geometry.setVerticalMargin({ usedStyle.marginBefore(writingMode, containingBlockInlineSize).valueOrZero(), usedStyle.marginAfter(writingMode, containingBlockInlineSize).valueOrZero() });
-    auto [borderBoxInlineSize, marginStart, marginEnd] = BlockFormattingUtils::inlineSizeAndMargins(box, geometry, constraints, parentStyle);
+    auto intrinsicInlineSizes = std::optional<IntrinsicWidthConstraints> { };
+    if (BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(box, writingMode))
+        intrinsicInlineSizes = computeIntrinsicInlineSizes(downcast<RenderBlockFlow>(box));
+    auto [borderBoxInlineSize, marginStart, marginEnd] = BlockFormattingUtils::inlineSizeAndMargins(box, geometry, constraints, parentStyle, intrinsicInlineSizes);
     geometry.setContentBoxWidth(borderBoxInlineSize - geometry.horizontalBorderAndPadding());
     // Unlike border and padding, the inline-start and inline-end margins follow the direction of the containing block.
     geometry.setHorizontalMargin({ marginStart, marginEnd });
+}
+
+// With inline-size containment, "the inline-axis intrinsic sizes of the principal box are determined as if the element had no content" (css-contain-2 §3.2), but for the explicit intrinsic inner size contain-intrinsic-inline-size gives (css-sizing-4 §5.2).
+static std::optional<IntrinsicWidthConstraints> explicitIntrinsicInnerInlineSizes(const RenderBox& box)
+{
+    if (!box.shouldApplySizeOrInlineSizeContainment())
+        return { };
+    auto inlineSize = box.explicitIntrinsicInnerLogicalWidth().value_or(0_lu);
+    return IntrinsicWidthConstraints { inlineSize, inlineSize };
+}
+
+// The min-content and max-content inline sizes of a block container (css-sizing-3 §5.1): the largest of the outer min-content and max-content contributions of its children (§5.2), from the block items of its content.
+IntrinsicWidthConstraints BlockFormattingContext::computeIntrinsicInlineSizes(const RenderBlockFlow& box) const
+{
+    if (auto sizes = explicitIntrinsicInnerInlineSizes(box))
+        return *sizes;
+    auto writingMode = root().writingMode();
+    // The intrinsic inline sizes of the block containers whose end the walk has not reached yet.
+    auto intrinsicInlineSizes = Vector<IntrinsicWidthConstraints> { { } };
+    auto blockItems = BlockItemsBuilder { box }.build();
+    for (auto& blockItem : borrow(blockItems)) {
+        CheckedRef descendant = blockItem.box();
+        switch (blockItem.type()) {
+        case BlockItem::Type::BlockContainerStart:
+            intrinsicInlineSizes.constructAndAppend();
+            break;
+        case BlockItem::Type::BlockContainerEnd: {
+            auto descendantIntrinsicInlineSizes = intrinsicInlineSizes.takeLast();
+            if (auto sizes = explicitIntrinsicInnerInlineSizes(descendant))
+                descendantIntrinsicInlineSizes = *sizes;
+            // Its percentage padding is cyclic, resolved against zero (css-sizing-3 §5.2.1).
+            auto contributions = BlockFormattingUtils::intrinsicInlineSizeContributions(descendant, descendantIntrinsicInlineSizes, computeBorderAndPadding(descendant, 0_lu).horizontalBorderAndPadding(), writingMode);
+            auto containingBlockIntrinsicInlineSizes = intrinsicInlineSizes.takeLast();
+            intrinsicInlineSizes.append({ std::max(containingBlockIntrinsicInlineSizes.minimum, contributions.minimum), std::max(containingBlockIntrinsicInlineSizes.maximum, contributions.maximum) });
+            break;
+        }
+        }
+    }
+    ASSERT(intrinsicInlineSizes.size() == 1);
+    return intrinsicInlineSizes.takeLast();
 }
 
 void BlockFormattingContext::computeBlockSize(const RenderBox& box, LayoutUnit maxContentBlockSize, const ConstraintsForBlockContent& constraints, BoxGeometry& geometry) const

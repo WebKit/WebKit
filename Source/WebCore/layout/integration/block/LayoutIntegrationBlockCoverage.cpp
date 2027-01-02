@@ -26,6 +26,7 @@
 #include "config.h"
 #include "LayoutIntegrationBlockCoverage.h"
 
+#include "BlockFormattingUtils.h"
 #include "HTMLButtonElement.h"
 #include "HTMLInputElement.h"
 #include "HTMLLegendElement.h"
@@ -112,7 +113,17 @@ static bool isDegenerateRatio(double ratio)
     return !std::isfinite(ratio) || ratio <= 0;
 }
 
-static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderElement& renderer)
+// The box's intrinsic inline sizes are needed when it, or a box around it in the content of the root, uses intrinsic sizing for its inline size.
+static bool needsIntrinsicInlineSizes(const RenderBlockFlow& root, const RenderBlockFlow& box)
+{
+    for (CheckedPtr<const RenderElement> ancestor = &box; ancestor && ancestor != &root; ancestor = ancestor->parent()) {
+        if (CheckedPtr ancestorBox = dynamicDowncast<RenderBox>(*ancestor); ancestorBox && Layout::BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(*ancestorBox, root.writingMode()))
+            return true;
+    }
+    return false;
+}
+
+static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBlockFlow& root, const RenderElement& renderer)
 {
     if (renderer.isFloating())
         return BlockAvoidanceReason::ContentHasFloat;
@@ -132,31 +143,31 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderEl
         return BlockAvoidanceReason::ContentHasInlineContent;
 
     CheckedRef style = blockContainer->style();
-    // Lengths, percentages and calc(), not the sizing keywords, stretch(), fit-content() or calc-size().
+    // Lengths, percentages, calc(), min-content, max-content and fit-content, but not stretch, the legacy keywords, stretch(), or calc-size() and fit-content(), for which isIntrinsic() is true too.
     auto isSupportedSize = [](const auto& size) {
-        return size.isSpecified() && !size.isCalcSize() && !size.isStretchFunction() && !size.isFitContentFunction();
+        return (size.isSpecified() || size.isIntrinsic()) && !size.isCalcSize() && !size.isStretchFunction() && !size.isFitContentFunction();
     };
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
     };
-    // Also min-content, max-content and fit-content block sizes, but not calc-size() or fit-content() of them, for which isIntrinsic() is true too.
-    auto isSupportedBlockSize = [&](const auto& size) {
-        return isSupportedSize(size) || (size.isIntrinsic() && !size.isCalcSize() && !size.isFitContentFunction());
-    };
-    // A preferred aspect ratio gives the block size from the inline size, not the inline size from a block size, and leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax).
+    // A preferred aspect ratio gives the block size from the inline size, not the inline size from a block size, and leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax). Nor does it transfer the min and max block sizes to the min-content and max-content inline sizes and contributions (RenderBox::applyTransferredMinMaxSizesFromAspectRatio).
     auto hasSupportedAspectRatio = [&] {
         if (!style->aspectRatio().hasRatio())
             return true;
         auto ratio = style->logicalAspectRatio();
         auto& blockSize = style->logicalHeight();
-        return !isDegenerateRatio(ratio) && (isAuto(blockSize) || blockSize.isIntrinsic()) && !style->logicalMinHeight().isIntrinsic() && !style->logicalMaxHeight().isIntrinsic();
+        auto& minimumBlockSize = style->logicalMinHeight();
+        auto& maximumBlockSize = style->logicalMaxHeight();
+        if (isDegenerateRatio(ratio) || !(isAuto(blockSize) || blockSize.isIntrinsic()) || minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic())
+            return false;
+        return (minimumBlockSize.isAuto() && maximumBlockSize.isNone()) || !needsIntrinsicInlineSizes(root, *blockContainer);
     };
     if ((!isAuto(style->logicalWidth()) && !isSupportedSize(style->logicalWidth()))
         || (!isAuto(style->logicalMinWidth()) && !isSupportedSize(style->logicalMinWidth()))
         || (!style->logicalMaxWidth().isNone() && !isSupportedSize(style->logicalMaxWidth()))
-        || (!isAuto(style->logicalHeight()) && !isSupportedBlockSize(style->logicalHeight()))
-        || (!isAuto(style->logicalMinHeight()) && !isSupportedBlockSize(style->logicalMinHeight()))
-        || (!style->logicalMaxHeight().isNone() && !isSupportedBlockSize(style->logicalMaxHeight()))
+        || (!isAuto(style->logicalHeight()) && !isSupportedSize(style->logicalHeight()))
+        || (!isAuto(style->logicalMinHeight()) && !isSupportedSize(style->logicalMinHeight()))
+        || (!style->logicalMaxHeight().isNone() && !isSupportedSize(style->logicalMaxHeight()))
         || !hasSupportedAspectRatio() || blockContainer->shouldApplySizeContainment())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
     // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
@@ -176,7 +187,7 @@ static std::optional<BlockAvoidanceReason> blockLayoutAvoidanceReason(const Rend
         CheckedPtr renderer = dynamicDowncast<RenderElement>(*descendant);
         if (!renderer)
             continue;
-        if (auto reason = contentAvoidanceReason(*renderer))
+        if (auto reason = contentAvoidanceReason(root, *renderer))
             return reason;
     }
     return { };
