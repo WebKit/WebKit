@@ -1,0 +1,14 @@
+{
+  "version": 3,
+  "file": "source-map-names-condition.js",
+  "sources": [
+    "source-map-names-condition.orig.js"
+  ],
+  "sourcesContent": [
+    "function check(value) {\n  return value;\n}\n"
+  ],
+  "names": [
+    "value"
+  ],
+  "mappings": "AAAA,SAAS,MAAMA,GACb,OAAOA"
+}

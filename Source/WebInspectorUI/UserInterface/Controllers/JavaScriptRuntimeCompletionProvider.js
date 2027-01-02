@@ -178,6 +178,7 @@ WI.JavaScriptRuntimeCompletionProvider = class JavaScriptRuntimeCompletionProvid
                 generatePreview: false,
                 saveResult: false,
                 disableAwaitConvenience: true,
+                resolveNames: true,
             };
             if (target.hasCommand("Runtime.releaseObjectGroup"))
                 this._targetsWithCompletionObjects.add(target);

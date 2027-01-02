@@ -280,6 +280,9 @@ JSObject* ProgramExecutable::initializeGlobalProperties(VM& vm, JSGlobalObject* 
 #endif
         globalObject->bumpGlobalLexicalBindingEpoch(vm);
     }
+
+    globalLexicalEnvironment->symbolTable()->collectDebuggerInfo(this);
+
     return nullptr;
 }
 

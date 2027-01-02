@@ -245,6 +245,15 @@ void SymbolTable::collectDebuggerInfo(CodeBlock* codeBlock)
     }
 }
 
+void SymbolTable::collectDebuggerInfo(ScriptExecutable* executable)
+{
+    auto& rareData = ensureRareData();
+    if (rareData.m_debuggerSourceID)
+        return;
+    rareData.m_debuggerSourceID = executable->sourceID();
+    rareData.m_debuggerLineColumn = { static_cast<unsigned>(executable->firstLine()), executable->startColumn() };
+}
+
 GlobalVariableID SymbolTable::uniqueIDForVariable(const ConcurrentJSLocker&, UniquedStringImpl* key, VM& vm)
 {
     RELEASE_ASSERT(m_rareData);

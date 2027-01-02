@@ -45,6 +45,7 @@
 namespace JSC {
 
 class CodeBlock;
+class ScriptExecutable;
 class SymbolTable;
 struct DebuggerLocation;
 
@@ -674,6 +675,7 @@ public:
     NODELETE StringImpl* inferredName();
     NODELETE DebuggerLocation debuggerLocation();
     void collectDebuggerInfo(CodeBlock*);
+    void collectDebuggerInfo(ScriptExecutable*);
 
     InferredValue<JSScope>& singleton() LIFETIME_BOUND { return m_singleton; }
 

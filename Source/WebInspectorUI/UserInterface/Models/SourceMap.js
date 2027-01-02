@@ -40,6 +40,9 @@ WI.SourceMap = class SourceMap
         for (let [sourceURL, data] of dataForSourceMapResourceURL)
             this._sourceMapResourceForURL.set(sourceURL, new WI.SourceMapResource(this, sourceURL, data));
 
+        this._hasNames = this._mappings.some((mapping) => mapping.length > 6);
+        this._nameResolverPromise = null;
+
         WI.SourceMap._instances.add(this);
     }
 
@@ -113,7 +116,6 @@ WI.SourceMap = class SourceMap
             if ("names" in map && (!Array.isArray(map.names) || map.names.some((name) => typeof name !== "string")))
                 throw WI.SourceMap._invalidPropertyError(WI.unlocalizedString("names"));
             let names = map.names || [];
-            // Currently `names` is unused, but check it anyways for conformance.
 
             let sourceURLs = [];
             for (let i = 0; i < map.sources.length; ++i) {
@@ -209,18 +211,24 @@ WI.SourceMap = class SourceMap
                     if (sourceURLIndex < 0 || sourceURLIndex >= sourceURLs.length || originalLine < 0 || originalColumn < 0)
                         throw WI.SourceMap._invalidPropertyError(WI.unlocalizedString("mappings"));
 
+                    let name = null;
                     let relativeNameIndex = vlq.decode();
                     if (relativeNameIndex !== WI.SourceMap._VLQ.AtSeparator) {
                         nameIndex += relativeNameIndex;
                         if (nameIndex < 0 || nameIndex >= names.length)
                             throw WI.SourceMap._invalidPropertyError(WI.unlocalizedString("mappings"));
-                        // Currently `names` is unused, but check it anyways for conformance.
+                        name = names[nameIndex];
                     }
 
                     if (vlq.hasNextCharacter() && !vlq.atSeparator())
                         throw WI.SourceMap._invalidPropertyError(WI.unlocalizedString("mappings"));
 
-                    mappings.push([generatedLine, generatedColumn, sourceURLs[sourceURLIndex], originalLine, originalColumn, isRangeMapping]);
+                    let mapping = [generatedLine, generatedColumn, sourceURLs[sourceURLIndex], originalLine, originalColumn, isRangeMapping];
+
+                    if (name !== null)
+                        mapping.push(name);
+
+                    mappings.push(mapping);
                     ++lineIndex;
                 } else {
                     if (relativeSourceURLIndex !== WI.SourceMap._VLQ.AtSeparator)
@@ -274,6 +282,7 @@ WI.SourceMap = class SourceMap
 
     get originalSourceCode() { return this._originalSourceCode; }
     get sourceMappingURL() { return this._sourceMappingURL; }
+    get hasNames() { return this._hasNames; }
 
     get sourceMappingBasePathURLComponents()
     {
@@ -373,6 +382,29 @@ WI.SourceMap = class SourceMap
                 originalColumn = columnNumber;
         }
         return [sourceMapResource, originalLine, originalColumn];
+    }
+
+    findOriginalName(lineNumber, columnNumber)
+    {
+        let mapping = this._mappings[this._mappings.upperBound([lineNumber, columnNumber], (a, b) => a[0] - b[0] || a[1] - b[1]) - 1] || [];
+        if (mapping[0] !== lineNumber || mapping[1] !== columnNumber)
+            return null;
+        return mapping[6] ?? null;
+    }
+
+    nameResolver()
+    {
+        this._nameResolverPromise ||= new Promise((resolve) => {
+            if (!this._hasNames || !(this._originalSourceCode instanceof WI.Script)) {
+                resolve(null);
+                return;
+            }
+
+            this._originalSourceCode.requestScriptSyntaxTree((scriptSyntaxTree) => {
+                resolve(WI.SourceMapNameResolver.create(this, scriptSyntaxTree));
+            });
+        });
+        return this._nameResolverPromise;
     }
 
     findGeneratedPosition(sourceURL, lineNumber, columnNumber = 0)

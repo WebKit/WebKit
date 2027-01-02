@@ -25,12 +25,13 @@
 
 WI.ObjectTreePropertyTreeElement = class ObjectTreePropertyTreeElement extends WI.ObjectTreeBaseTreeElement
 {
-    constructor(property, propertyPath, mode, prototypeName)
+    constructor(property, propertyPath, mode, prototypeName, propertyNameResolver)
     {
         super(property, propertyPath, property);
 
         this._mode = mode || WI.ObjectTreeView.Mode.Properties;
         this._prototypeName = prototypeName;
+        this._propertyNameResolver = propertyNameResolver || null;
 
         this._fetchStart = 0;
         this._fetchEnd = WI.ObjectTreeView.showMoreFetchCount;
@@ -209,7 +210,17 @@ WI.ObjectTreePropertyTreeElement = class ObjectTreePropertyTreeElement extends W
                 valueOrGetterElement.appendChild(this.createSetterElement());
         }
 
-        nameElement.textContent = this.property.name + (shouldAddColon ? ": " : "");
+        let originalName = this._propertyNameResolver?.(this.property.name) || null;
+        if (originalName && originalName !== this.property.name) {
+            nameElement.textContent = originalName + " ";
+
+            let minifiedNameElement = nameElement.appendChild(document.createElement("span"));
+            minifiedNameElement.className = "minified-name";
+            minifiedNameElement.textContent = "(" + this.property.name + ")";
+            if (shouldAddColon)
+                nameElement.appendChild(document.createTextNode(": "));
+        } else
+            nameElement.textContent = this.property.name + (shouldAddColon ? ": " : "");
 
         valueOrGetterElement.classList.add("value");
         if (this.hadError())

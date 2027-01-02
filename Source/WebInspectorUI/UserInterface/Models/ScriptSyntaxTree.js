@@ -66,7 +66,7 @@ WI.ScriptSyntaxTree = class ScriptSyntaxTree
         if (!this._parsedSuccessfully)
             return;
 
-        this._recurse(this._syntaxTree, callback, this._defaultParserState());
+        this._recurse(this._syntaxTree, callback, this._defaultParserState(), null);
     }
 
     filter(predicate, startNode)
@@ -84,7 +84,7 @@ WI.ScriptSyntaxTree = class ScriptSyntaxTree
                 state.skipChildNodes = true;
         }
 
-        this._recurse(startNode, filter, this._defaultParserState());
+        this._recurse(startNode, filter, this._defaultParserState(), null);
 
         return nodes;
     }
@@ -308,7 +308,7 @@ WI.ScriptSyntaxTree = class ScriptSyntaxTree
         };
     }
 
-    _recurse(node, callback, state)
+    _recurse(node, callback, state, parent)
     {
         if (!node)
             return;
@@ -316,225 +316,225 @@ WI.ScriptSyntaxTree = class ScriptSyntaxTree
         if (state.shouldStopEarly || state.skipChildNodes)
             return;
 
-        callback(node, state);
+        callback(node, state, parent);
 
         switch (node.type) {
         case WI.ScriptSyntaxTree.NodeType.AssignmentExpression:
-            this._recurse(node.left, callback, state);
-            this._recurse(node.right, callback, state);
+            this._recurse(node.left, callback, state, node);
+            this._recurse(node.right, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ArrayExpression:
         case WI.ScriptSyntaxTree.NodeType.ArrayPattern:
-            this._recurseArray(node.elements, callback, state);
+            this._recurseArray(node.elements, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.AssignmentPattern:
-            this._recurse(node.left, callback, state);
-            this._recurse(node.right, callback, state);
+            this._recurse(node.left, callback, state, node);
+            this._recurse(node.right, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.AwaitExpression:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.BlockStatement:
         case WI.ScriptSyntaxTree.NodeType.StaticBlock:
-            this._recurseArray(node.body, callback, state);
+            this._recurseArray(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.BinaryExpression:
-            this._recurse(node.left, callback, state);
-            this._recurse(node.right, callback, state);
+            this._recurse(node.left, callback, state, node);
+            this._recurse(node.right, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.BreakStatement:
-            this._recurse(node.label, callback, state);
+            this._recurse(node.label, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.CatchClause:
-            this._recurse(node.param, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.param, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.CallExpression:
-            this._recurse(node.callee, callback, state);
-            this._recurseArray(node.arguments, callback, state);
+            this._recurse(node.callee, callback, state, node);
+            this._recurseArray(node.arguments, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ClassBody:
-            this._recurseArray(node.body, callback, state);
+            this._recurseArray(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ClassDeclaration:
         case WI.ScriptSyntaxTree.NodeType.ClassExpression:
-            this._recurse(node.id, callback, state);
-            this._recurse(node.superClass, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.id, callback, state, node);
+            this._recurse(node.superClass, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ContinueStatement:
-            this._recurse(node.label, callback, state);
+            this._recurse(node.label, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.DoWhileStatement:
-            this._recurse(node.body, callback, state);
-            this._recurse(node.test, callback, state);
+            this._recurse(node.body, callback, state, node);
+            this._recurse(node.test, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ChainExpression:
         case WI.ScriptSyntaxTree.NodeType.ExpressionStatement:
-            this._recurse(node.expression, callback, state);
+            this._recurse(node.expression, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ForStatement:
-            this._recurse(node.init, callback, state);
-            this._recurse(node.test, callback, state);
-            this._recurse(node.update, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.init, callback, state, node);
+            this._recurse(node.test, callback, state, node);
+            this._recurse(node.update, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ForInStatement:
         case WI.ScriptSyntaxTree.NodeType.ForOfStatement:
-            this._recurse(node.left, callback, state);
-            this._recurse(node.right, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.left, callback, state, node);
+            this._recurse(node.right, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.FunctionDeclaration:
         case WI.ScriptSyntaxTree.NodeType.FunctionExpression:
         case WI.ScriptSyntaxTree.NodeType.ArrowFunctionExpression:
-            this._recurse(node.id, callback, state);
-            this._recurseArray(node.params, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.id, callback, state, node);
+            this._recurseArray(node.params, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.IfStatement:
-            this._recurse(node.test, callback, state);
-            this._recurse(node.consequent, callback, state);
-            this._recurse(node.alternate, callback, state);
+            this._recurse(node.test, callback, state, node);
+            this._recurse(node.consequent, callback, state, node);
+            this._recurse(node.alternate, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.LabeledStatement:
-            this._recurse(node.label, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.label, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.LogicalExpression:
-            this._recurse(node.left, callback, state);
-            this._recurse(node.right, callback, state);
+            this._recurse(node.left, callback, state, node);
+            this._recurse(node.right, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.MemberExpression:
-            this._recurse(node.object, callback, state);
-            this._recurse(node.property, callback, state);
+            this._recurse(node.object, callback, state, node);
+            this._recurse(node.property, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.MethodDefinition:
-            this._recurse(node.key, callback, state);
-            this._recurse(node.value, callback, state);
+            this._recurse(node.key, callback, state, node);
+            this._recurse(node.value, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.NewExpression:
-            this._recurse(node.callee, callback, state);
-            this._recurseArray(node.arguments, callback, state);
+            this._recurse(node.callee, callback, state, node);
+            this._recurseArray(node.arguments, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ObjectExpression:
         case WI.ScriptSyntaxTree.NodeType.ObjectPattern:
-            this._recurseArray(node.properties, callback, state);
+            this._recurseArray(node.properties, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.Program:
-            this._recurseArray(node.body, callback, state);
+            this._recurseArray(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.Property:
-            this._recurse(node.key, callback, state);
-            this._recurse(node.value, callback, state);
+            this._recurse(node.key, callback, state, node);
+            this._recurse(node.value, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.RestElement:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ReturnStatement:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.SequenceExpression:
-            this._recurseArray(node.expressions, callback, state);
+            this._recurseArray(node.expressions, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.SpreadElement:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.SwitchStatement:
-            this._recurse(node.discriminant, callback, state);
-            this._recurseArray(node.cases, callback, state);
+            this._recurse(node.discriminant, callback, state, node);
+            this._recurseArray(node.cases, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.SwitchCase:
-            this._recurse(node.test, callback, state);
-            this._recurseArray(node.consequent, callback, state);
+            this._recurse(node.test, callback, state, node);
+            this._recurseArray(node.consequent, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ConditionalExpression:
-            this._recurse(node.test, callback, state);
-            this._recurse(node.consequent, callback, state);
-            this._recurse(node.alternate, callback, state);
+            this._recurse(node.test, callback, state, node);
+            this._recurse(node.consequent, callback, state, node);
+            this._recurse(node.alternate, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.TaggedTemplateExpression:
-            this._recurse(node.tag, callback, state);
-            this._recurse(node.quasi, callback, state);
+            this._recurse(node.tag, callback, state, node);
+            this._recurse(node.quasi, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.TemplateLiteral:
-            this._recurseArray(node.quasis, callback, state);
-            this._recurseArray(node.expressions, callback, state);
+            this._recurseArray(node.quasis, callback, state, node);
+            this._recurseArray(node.expressions, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ThrowStatement:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.TryStatement:
-            this._recurse(node.block, callback, state);
-            this._recurse(node.handler, callback, state);
-            this._recurse(node.finalizer, callback, state);
+            this._recurse(node.block, callback, state, node);
+            this._recurse(node.handler, callback, state, node);
+            this._recurse(node.finalizer, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.UnaryExpression:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.UpdateExpression:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.VariableDeclaration:
-            this._recurseArray(node.declarations, callback, state);
+            this._recurseArray(node.declarations, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.VariableDeclarator:
-            this._recurse(node.id, callback, state);
-            this._recurse(node.init, callback, state);
+            this._recurse(node.id, callback, state, node);
+            this._recurse(node.init, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.WhileStatement:
-            this._recurse(node.test, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.test, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.WithStatement:
-            this._recurse(node.object, callback, state);
-            this._recurse(node.body, callback, state);
+            this._recurse(node.object, callback, state, node);
+            this._recurse(node.body, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.YieldExpression:
-            this._recurse(node.argument, callback, state);
+            this._recurse(node.argument, callback, state, node);
             break;
 
         // Modules.
 
         case WI.ScriptSyntaxTree.NodeType.ExportAllDeclaration:
-            this._recurse(node.source, callback, state);
-            this._recurseArray(node.assertions, callback, state);
+            this._recurse(node.source, callback, state, node);
+            this._recurseArray(node.assertions, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ExportNamedDeclaration:
-            this._recurse(node.declaration, callback, state);
-            this._recurseArray(node.specifiers, callback, state);
-            this._recurse(node.source, callback, state);
-            this._recurseArray(node.assertions, callback, state);
+            this._recurse(node.declaration, callback, state, node);
+            this._recurseArray(node.specifiers, callback, state, node);
+            this._recurse(node.source, callback, state, node);
+            this._recurseArray(node.assertions, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ExportDefaultDeclaration:
-            this._recurse(node.declaration, callback, state);
+            this._recurse(node.declaration, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ExportSpecifier:
-            this._recurse(node.local, callback, state);
-            this._recurse(node.exported, callback, state);
+            this._recurse(node.local, callback, state, node);
+            this._recurse(node.exported, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ImportAttribute:
-            this._recurse(node.key, callback, state);
-            this._recurse(node.value, callback, state);
+            this._recurse(node.key, callback, state, node);
+            this._recurse(node.value, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ImportDeclaration:
-            this._recurseArray(node.specifiers, callback, state);
-            this._recurse(node.source, callback, state);
-            this._recurseArray(node.assertions, callback, state);
+            this._recurseArray(node.specifiers, callback, state, node);
+            this._recurse(node.source, callback, state, node);
+            this._recurseArray(node.assertions, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ImportDefaultSpecifier:
-            this._recurse(node.local, callback, state);
+            this._recurse(node.local, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ImportExpression:
-            this._recurse(node.source, callback, state);
-            this._recurse(node.attributes, callback, state);
+            this._recurse(node.source, callback, state, node);
+            this._recurse(node.attributes, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ImportNamespaceSpecifier:
-            this._recurse(node.local, callback, state);
+            this._recurse(node.local, callback, state, node);
             break;
         case WI.ScriptSyntaxTree.NodeType.ImportSpecifier:
-            this._recurse(node.imported, callback, state);
-            this._recurse(node.local, callback, state);
+            this._recurse(node.imported, callback, state, node);
+            this._recurse(node.local, callback, state, node);
             break;
 
         // All the leaf nodes go here.
@@ -552,10 +552,10 @@ WI.ScriptSyntaxTree = class ScriptSyntaxTree
         state.skipChildNodes = false;
     }
 
-    _recurseArray(array, callback, state)
+    _recurseArray(array, callback, state, parent)
     {
-        for (var node of array)
-            this._recurse(node, callback, state);
+        for (let node of array)
+            this._recurse(node, callback, state, parent);
     }
 
     // This function translates from esprima's Abstract Syntax Tree to ours.
@@ -863,6 +863,7 @@ WI.ScriptSyntaxTree = class ScriptSyntaxTree
                 value: this._createInternalSyntaxTree(node.value),
                 kind: node.kind,
                 method: node.method,
+                shorthand: node.shorthand,
                 computed: node.computed
             };
             if (result.kind === "get" || result.kind === "set" || result.method)

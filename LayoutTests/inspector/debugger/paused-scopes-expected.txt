@@ -25,7 +25,7 @@ CALLFRAME: firstPause
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -46,7 +46,7 @@ CALLFRAME: firstPause
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -63,7 +63,7 @@ CALLFRAME: firstPause
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -76,7 +76,7 @@ CALLFRAME: firstPause
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -89,7 +89,7 @@ CALLFRAME: entry
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -99,7 +99,7 @@ CALLFRAME: entry
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -114,7 +114,7 @@ CALLFRAME: secondPause
     - shoeLexicalVariable1
   SCOPE: Name (secondPause) - Type (Closure) - Hash (secondPause:<sourceID>:5:20)
     - arguments
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -124,7 +124,7 @@ CALLFRAME: secondPause
   SCOPE: Name (secondPause) - Type (Local) - Hash (secondPause:<sourceID>:5:20)
     - arguments
     - shoeLexicalVariable1
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -150,7 +150,7 @@ CALLFRAME: firstPause
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -171,7 +171,7 @@ CALLFRAME: firstPause
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -188,7 +188,7 @@ CALLFRAME: firstPause
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -201,7 +201,7 @@ CALLFRAME: firstPause
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -214,7 +214,7 @@ CALLFRAME: entry
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -224,7 +224,7 @@ CALLFRAME: entry
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -241,7 +241,7 @@ CALLFRAME:
     - closureVariableInsideThirdPause
   SCOPE: Name (thirdPause) - Type (Closure) - Hash (thirdPause:<sourceID>:33:19)
     - arguments
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -252,7 +252,7 @@ CALLFRAME:
   SCOPE: Name (thirdPause) - Type (Closure) - Hash (thirdPause:<sourceID>:33:19)
     - arguments
     - closureVariableInsideThirdPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -263,7 +263,7 @@ CALLFRAME: thirdPause
     - closureVariableInsideThirdPause
   SCOPE: Name (thirdPause) - Type (Closure) - Hash (thirdPause:<sourceID>:33:19)
     - arguments
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -271,7 +271,7 @@ CALLFRAME: thirdPause
   SCOPE: Name (thirdPause) - Type (Local) - Hash (thirdPause:<sourceID>:33:19)
     - arguments
     - closureVariableInsideThirdPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -297,7 +297,7 @@ CALLFRAME: firstPause
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -318,7 +318,7 @@ CALLFRAME: firstPause
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -335,7 +335,7 @@ CALLFRAME: firstPause
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -348,7 +348,7 @@ CALLFRAME: firstPause
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -361,7 +361,7 @@ CALLFRAME: entry
     - arguments
     - fooVarVariable1
     - firstPause
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -371,7 +371,7 @@ CALLFRAME: entry
     - fooVarVariable1
     - firstPause
     - fooLexicalVariable2
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -384,7 +384,7 @@ CALLFRAME: pause
   SCOPE: Name (pause) - Type (Local) - Hash (pause:<sourceID>:6:9)
     - arguments
   SCOPE: Name (<global>) - Type (Block) - Hash (<global>:<sourceID>:0:0)
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
@@ -392,19 +392,19 @@ CALLFRAME: pause
   SCOPE: Name (pause) - Type (Local) - Hash (pause:<sourceID>:6:9)
     - arguments
   SCOPE: Name (<global>) - Type (Block) - Hash (<global>:<sourceID>:0:0)
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
 CALLFRAME: Global Code
 
 ---- Scope Chain ----
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 
 ---- Merged Scope Chain ----
-  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash ()
+  SCOPE: Name () - Type (GlobalLexicalEnvironment) - Hash (:<sourceID>:0:0)
     - globalLet2
   SCOPE: Name () - Type (Global) - Hash ()
 

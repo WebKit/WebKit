@@ -109,6 +109,10 @@
     opacity: 1;
 }
 
+.object-tree-property .property-name > .minified-name {
+    opacity: 0.6;
+}
+
 .object-tree.hide-prototype .object-tree-property.prototype-property,
 .object-tree.hide-prototype .object-tree-property.prototype-property + .children {
     display: none;

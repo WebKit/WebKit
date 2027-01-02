@@ -114,7 +114,7 @@ WI.RuntimeManager = class RuntimeManager extends WI.Object
         this.dispatchEventToListeners(WI.RuntimeManager.Event.ActiveExecutionContextChanged);
     }
 
-    evaluateInInspectedWindow(expression, {objectGroup, includeCommandLineAPI, doNotPauseOnExceptionsAndMuteConsole, returnByValue, generatePreview, saveResult, emulateUserGesture, sourceURLAppender, disableAwaitConvenience}, callback)
+    evaluateInInspectedWindow(expression, {objectGroup, includeCommandLineAPI, doNotPauseOnExceptionsAndMuteConsole, returnByValue, generatePreview, saveResult, emulateUserGesture, sourceURLAppender, disableAwaitConvenience, resolveNames}, callback)
     {
         if (!this._activeExecutionContext) {
             callback(null, false);
@@ -128,14 +128,12 @@ WI.RuntimeManager = class RuntimeManager extends WI.Object
         saveResult = saveResult || false;
         emulateUserGesture = emulateUserGesture || false;
         sourceURLAppender = sourceURLAppender || appendWebInspectorSourceURL;
-
         console.assert(objectGroup, "RuntimeManager.evaluateInInspectedWindow should always be called with an objectGroup");
         console.assert(typeof sourceURLAppender === "function");
 
-        if (!expression) {
-            // There is no expression, so the completion should happen against global properties.
+        if (!expression)
             expression = "this";
-        } else {
+        else {
             let wrappedExpression = WI.RuntimeManager.wrapLiteralExpression(expression);
             if (wrappedExpression !== expression)
                 expression = wrappedExpression;
@@ -145,10 +143,9 @@ WI.RuntimeManager = class RuntimeManager extends WI.Object
             }
         }
 
-        expression = sourceURLAppender(expression);
-
         let activeCallFrame = this._useActiveCallFrame ? WI.debuggerManager.activeCallFrame : null;
         let target = activeCallFrame?.target || this._activeExecutionContext.target;
+        let executionContextId = activeCallFrame?.target.executionContext.id || this._activeExecutionContext.id;
 
         function evalCallback(error, result, wasThrown, savedResultIndex)
         {
@@ -166,32 +163,63 @@ WI.RuntimeManager = class RuntimeManager extends WI.Object
                 callback(WI.RemoteObject.fromPayload(result, target), wasThrown, savedResultIndex);
         }
 
-        if (activeCallFrame) {
-            target.DebuggerAgent.evaluateOnCallFrame.invoke({
-                callFrameId: activeCallFrame.id,
+        let finishEvaluation = (expression) => {
+            expression = sourceURLAppender(expression);
+
+            if (activeCallFrame) {
+                if (WI.debuggerManager.activeCallFrame !== activeCallFrame) {
+                    callback(null, false);
+                    return;
+                }
+
+                target.DebuggerAgent.evaluateOnCallFrame.invoke({
+                    callFrameId: activeCallFrame.id,
+                    expression,
+                    objectGroup,
+                    includeCommandLineAPI,
+                    doNotPauseOnExceptionsAndMuteConsole,
+                    returnByValue,
+                    generatePreview,
+                    saveResult,
+                    emulateUserGesture,
+                }, evalCallback.bind(this));
+                return;
+            }
+
+            target.RuntimeAgent.evaluate.invoke({
                 expression,
                 objectGroup,
                 includeCommandLineAPI,
                 doNotPauseOnExceptionsAndMuteConsole,
+                contextId: executionContextId,
                 returnByValue,
                 generatePreview,
                 saveResult,
-                emulateUserGesture, // COMPATIBILITY (iOS 13): "emulateUserGesture" did not exist yet.
+                emulateUserGesture,
             }, evalCallback.bind(this));
-            return;
-        }
+        };
 
-        target.RuntimeAgent.evaluate.invoke({
-            expression,
-            objectGroup,
-            includeCommandLineAPI,
-            doNotPauseOnExceptionsAndMuteConsole,
-            contextId: this._activeExecutionContext.id,
-            returnByValue,
-            generatePreview,
-            saveResult,
-            emulateUserGesture,
-        }, evalCallback.bind(this));
+        if (resolveNames && activeCallFrame)
+            this.rewriteExpressionUsingGeneratedNames(expression, activeCallFrame.sourceCodeLocation).then(finishEvaluation);
+        else
+            finishEvaluation(expression);
+    }
+
+    async rewriteExpressionUsingGeneratedNames(expression, sourceCodeLocation)
+    {
+        let sourceMap = sourceCodeLocation?.sourceCode?.sourceMaps.find((sourceMap) => sourceMap.hasNames);
+        if (!sourceMap)
+            return expression;
+
+        try {
+            let resolver = await sourceMap.nameResolver();
+            if (!resolver)
+                return expression;
+
+            return resolver.rewriteExpression(expression, sourceCodeLocation);
+        } catch {
+            return expression;
+        }
     }
 
     saveResult(remoteObject, callback)
