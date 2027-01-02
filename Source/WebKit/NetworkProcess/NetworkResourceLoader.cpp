@@ -401,6 +401,7 @@ void NetworkResourceLoader::retrieveCacheEntryInternal(std::unique_ptr<NetworkCa
     }
     if (entry->redirectRequest()) {
         LOADER_RELEASE_LOG("retrieveCacheEntryInternal: Cached entry is a redirect");
+        sendResourceLoadDidSendRequestIfNeeded(request);
         dispatchWillSendRequestForCacheEntry(WTF::move(request), WTF::move(entry));
         return;
     }
@@ -415,6 +416,7 @@ void NetworkResourceLoader::retrieveCacheEntryInternal(std::unique_ptr<NetworkCa
         return;
     }
     LOADER_RELEASE_LOG("retrieveCacheEntryInternal: Cached entry is directly usable");
+    sendResourceLoadDidSendRequestIfNeeded(request);
     didRetrieveCacheEntry(WTF::move(entry));
 }
 
@@ -1689,6 +1691,8 @@ void NetworkResourceLoader::continueDidReceiveResponseAfterLocalNetworkAccessChe
         auto response = sanitizeResponseIfPossible(ResourceResponse { m_response }, ResourceResponse::SanitizationType::CrossOriginSafe);
         if (isSynchronous()) {
             LOADER_RELEASE_LOG("didReceiveResponse: Using response for synchronous load");
+            if (shouldSendResourceLoadMessages())
+                protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidReceiveResponse(webPageProxyID(), resourceLoadInfo, response), 0);
             m_synchronousLoadData->response = WTF::move(response);
             return completionHandler(PolicyAction::Use);
         }
@@ -2769,9 +2773,15 @@ void NetworkResourceLoader::continueDidRetrieveCacheEntryAfterLocalNetworkAccess
     addPendingClientSettings(protect(connectionToWebProcess()), response);
 
     response = sanitizeResponseIfPossible(WTF::move(response), ResourceResponse::SanitizationType::CrossOriginSafe);
+    m_privateRelayed = entry->privateRelayed();
     if (isSynchronous()) {
+        m_response = response;
         m_synchronousLoadData->response = WTF::move(response);
+        if (shouldSendResourceLoadMessages())
+            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidReceiveResponse(webPageProxyID(), resourceLoadInfo(m_response), m_response), 0);
         sendReplyToSynchronousRequest(*m_synchronousLoadData, protect(entry->buffer()).get(), { });
+        if (shouldSendResourceLoadMessages())
+            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(m_response), m_response, { }), 0);
         cleanup(LoadResult::Success);
         return;
     }
@@ -2779,13 +2789,15 @@ void NetworkResourceLoader::continueDidRetrieveCacheEntryAfterLocalNetworkAccess
     bool needsContinueDidReceiveResponseMessage = isMainResource();
     LOADER_RELEASE_LOG("didRetrieveCacheEntry: Sending WebResourceLoader::DidReceiveResponse IPC (needsContinueDidReceiveResponseMessage=%d)", needsContinueDidReceiveResponseMessage);
     removeResolvedCNAMEChainIfNotNeeded(response);
-    sendDidReceiveResponseWithPotentialProcessSwap(response, entry->privateRelayed(), needsContinueDidReceiveResponseMessage);
+    m_response = WTF::move(response);
+    sendDidReceiveResponseWithPotentialProcessSwap(m_response, m_privateRelayed, needsContinueDidReceiveResponseMessage);
 
-    if (needsContinueDidReceiveResponseMessage) {
-        m_response = WTF::move(response);
-        m_privateRelayed = entry->privateRelayed();
+    if (shouldSendResourceLoadMessages())
+        protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidReceiveResponse(webPageProxyID(), resourceLoadInfo(m_response), m_response), 0);
+
+    if (needsContinueDidReceiveResponseMessage)
         m_cacheEntryWaitingForContinueDidReceiveResponse = WTF::move(entry);
-    } else {
+    else {
         sendResultForCacheEntry(WTF::move(entry));
         cleanup(LoadResult::Success);
     }
@@ -2840,6 +2852,8 @@ void NetworkResourceLoader::sendResultForCacheEntry(std::unique_ptr<NetworkCache
 #endif // USE(QUICK_LOOK) && ENABLE(BLOCKING_OF_WEBCONTENT_FILE_WRITE)
 
         send(Messages::WebResourceLoader::DidReceiveResource(WTF::move(*handle)));
+        if (shouldSendResourceLoadMessages())
+            protect(NetworkProcess::singleton())->parentProcessConnection()->send(Messages::NetworkProcessProxy::ResourceLoadDidCompleteWithError(webPageProxyID(), resourceLoadInfo(m_response), m_response, { }), 0);
         return;
     }
 #endif
