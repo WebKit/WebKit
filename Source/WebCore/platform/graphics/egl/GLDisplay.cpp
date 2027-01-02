@@ -261,18 +261,23 @@ static Vector<GLDisplay::BufferFormat> queryDMABufFormats(EGLDisplay eglDisplay,
             return std::nullopt;
 
         Vector<uint64_t, 1> dmabufModifiers = { DRM_FORMAT_MOD_INVALID };
+        Vector<uint64_t, 1> externalOnlyModifiers;
         if (supportModifiers && s_eglQueryDmaBufModifiersEXT) {
             EGLint modifiersCount;
             if (s_eglQueryDmaBufModifiersEXT(eglDisplay, format.value, 0, nullptr, nullptr, &modifiersCount) && modifiersCount) {
                 Vector<EGLuint64KHR> modifiers(modifiersCount);
-                if (s_eglQueryDmaBufModifiersEXT(eglDisplay, format.value, modifiersCount, reinterpret_cast<EGLuint64KHR*>(modifiers.mutableSpan().data()), nullptr, &modifiersCount)) {
+                Vector<EGLBoolean> externalOnly(modifiersCount);
+                if (s_eglQueryDmaBufModifiersEXT(eglDisplay, format.value, modifiersCount, reinterpret_cast<EGLuint64KHR*>(modifiers.mutableSpan().data()), externalOnly.mutableSpan().data(), &modifiersCount)) {
                     dmabufModifiers.grow(modifiersCount);
-                    for (int i = 0; i < modifiersCount; ++i)
+                    for (int i = 0; i < modifiersCount; ++i) {
                         dmabufModifiers[i] = modifiers[i];
+                        if (externalOnly[i])
+                            externalOnlyModifiers.append(modifiers[i]);
+                    }
                 }
             }
         }
-        return GLDisplay::BufferFormat { format, WTF::move(dmabufModifiers) };
+        return GLDisplay::BufferFormat { format, WTF::move(dmabufModifiers), WTF::move(externalOnlyModifiers) };
     });
 }
 
