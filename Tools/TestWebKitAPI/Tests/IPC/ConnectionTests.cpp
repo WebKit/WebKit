@@ -252,6 +252,35 @@ public:
     void deleteClient() { deleteB(); }
 };
 
+TEST_F(ConnectionTest, InvalidateBeforeSyncMessageDispatchReleasesConnection)
+{
+    ASSERT_TRUE(openBoth());
+
+    // Queue sync messages without waiting for replies. The ordinary message behind them
+    // tells us that the receive queue has scheduled the sync dispatch on this run loop.
+    for (uint64_t i = 0; i < 2; ++i) {
+        auto encoder = client()->createSyncMessageEncoder(MockTestSyncMessage::name(), i).first;
+        EXPECT_EQ(client()->sendMessage(WTF::move(encoder), IPC::SendOption::DispatchMessageEvenWhenWaitingForSyncReply), IPC::Error::NoError);
+    }
+    EXPECT_EQ(client()->send(MockTestMessage1 { }, 2), IPC::Error::NoError);
+    ASSERT_TRUE(waitForIncomingMessageCount(*server(), 1, kDefaultWaitForTimeout));
+
+    // Keep the dispatcher's SyncMessageState alive even after the peer observes the close.
+    ConnectionTestBase other;
+    other.setupBase();
+    ASSERT_TRUE(other.openBoth());
+
+    ThreadSafeWeakPtr<IPC::Connection> weakServer { server() };
+    server()->invalidate();
+    deleteServer();
+    EXPECT_TRUE(Util::waitFor([&] {
+        return !weakServer.get();
+    }));
+    EXPECT_EQ(other.a()->send(MockTestMessage1 { }, 3), IPC::Error::NoError);
+    EXPECT_EQ(other.bClient().waitForMessage(kDefaultWaitForTimeout).destinationID, 3u);
+    other.teardownBase();
+}
+
 // Explicit version of AInvalidateDeliversBDidClose that was flaky on Cocoa in scenario to
 //  1. Both connections open
 //  2. Client sends the initialization message with the mach port to use as server's send port

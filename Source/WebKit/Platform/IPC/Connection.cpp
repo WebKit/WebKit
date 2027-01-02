@@ -238,8 +238,11 @@ bool Connection::SyncMessageState::processIncomingMessage(Connection& connection
     }
 
     if (shouldDispatch) {
-        connection.dispatchIncomingMessageWork([protectedConnection = Ref { connection }] mutable {
-            protectedConnection->dispatchSyncStateMessages();
+        // Connection::invalidate() can clear m_syncState before this runs. If another
+        // connection still uses this state, we must remove the scheduled connection from it.
+        connection.dispatchIncomingMessageWork([weakState = ThreadSafeWeakPtr { *this }, protectedConnection = Ref { connection }] {
+            if (auto state = weakState.get())
+                state->dispatchMessagesAndResetDidScheduleDispatchMessagesForConnection(protectedConnection);
         });
     }
 
@@ -1877,14 +1880,6 @@ void Connection::dispatchOneIncomingMessage()
     }
 
     dispatchMessage(makeUniqueRefFromNonNullUniquePtr(WTF::move(message)));
-}
-
-void Connection::dispatchSyncStateMessages()
-{
-    if (RefPtr syncState = m_syncState) {
-        assertIsOnDispatcher();
-        syncState->dispatchMessagesAndResetDidScheduleDispatchMessagesForConnection(*this);
-    }
 }
 
 void Connection::dispatchIncomingMessages()
