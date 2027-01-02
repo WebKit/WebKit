@@ -1,0 +1,3 @@
+
+PASS Removing documentElement while a view transition is animating finishes transition.finished
+

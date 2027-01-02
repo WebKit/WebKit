@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>View transitions: removing documentElement while animating finishes the transition</title>
+<link rel="help" href="https://drafts.csswg.org/css-view-transitions-1/#handle-transition-frame-algorithm">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+    animation-duration: 30s;
+}
+</style>
+</head>
+<body>
+<script>
+function waitFrames(count) {
+    return new Promise((resolve) => {
+        function step() {
+            if (--count <= 0)
+                resolve("stalled");
+            else
+                requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+    });
+}
+
+promise_test(async (t) => {
+    const iframe = document.createElement("iframe");
+    document.body.appendChild(iframe);
+    t.add_cleanup(() => iframe.remove());
+
+    const doc = iframe.contentDocument;
+    const style = doc.createElement("style");
+    style.textContent = "::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 30s; }";
+    doc.head.appendChild(style);
+
+    const transition = doc.startViewTransition();
+    await transition.ready;
+
+    assert_greater_than(doc.getAnimations().length, 0, "transition must have active animations before removing root");
+    doc.documentElement.remove();
+
+    const outcome = await Promise.race([
+        transition.finished.then(() => "finished"),
+        waitFrames(20),
+    ]);
+    assert_equals(outcome, "finished", "removing documentElement during animation must finish the transition");
+}, "Removing documentElement while a view transition is animating finishes transition.finished");
+</script>
+</body>
+</html>
