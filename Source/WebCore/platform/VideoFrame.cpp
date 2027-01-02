@@ -142,7 +142,7 @@ bool VideoFrame::copyToPlanarYUV(std::span<uint8_t> destination, VideoPixelForma
         return false;
     // VideoFrame::copyTo on Cocoa calls back before returning.
     bool succeeded = false;
-    copyTo(destination, format, ColorSpace::SRGB(), WTF::move(layouts), [&](std::optional<Vector<PlaneLayout>>&& planeLayouts) {
+    copyTo(destination, format, ColorSpace::SRGB(), ShouldConvertColors::No, WTF::move(layouts), [&](std::optional<Vector<PlaneLayout>>&& planeLayouts) {
         succeeded = planeLayouts && !planeLayouts->isEmpty();
     });
     return succeeded;
@@ -325,7 +325,7 @@ RefPtr<VideoFrame> VideoFrame::createPlanarYUV(VideoPixelFormat, std::span<const
     return nullptr;
 }
 
-void VideoFrame::copyTo(std::span<uint8_t>, VideoPixelFormat, ColorSpace, Vector<ComputedPlaneLayout>&&, CopyCallback&& callback)
+void VideoFrame::copyTo(std::span<uint8_t>, VideoPixelFormat, ColorSpace, ShouldConvertColors, Vector<ComputedPlaneLayout>&&, CopyCallback&& callback)
 {
     // FIXME: Add support.
     callback({ });

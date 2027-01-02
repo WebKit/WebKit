@@ -129,7 +129,8 @@ public:
     Ref<VideoFrame> updateShouldIgnoreAlpha(bool, ShouldClone);
 
     using CopyCallback = CompletionHandler<void(std::optional<Vector<PlaneLayout>>&&)>;
-    void copyTo(std::span<uint8_t>, VideoPixelFormat, ColorSpace, Vector<ComputedPlaneLayout>&&, CopyCallback&&);
+    enum class ShouldConvertColors : bool { No, Yes };
+    void copyTo(std::span<uint8_t>, VideoPixelFormat, ColorSpace, ShouldConvertColors, Vector<ComputedPlaneLayout>&&, CopyCallback&&);
 
     // The formats of planarYUVFormatLayout() and I420A, tightly packed: Y, U, V, then alpha for I420A.
     WEBCORE_EXPORT static Vector<ComputedPlaneLayout> planarBufferLayout(IntSize, VideoPixelFormat);
