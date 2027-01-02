@@ -54,6 +54,7 @@ class Events(service.BuildbotService):
 
     EVENT_SERVER_ENDPOINT = load_password('EVENT_SERVER_ENDPOINT', default=f'https://ews.webkit{custom_suffix}.org/results/')
     MAX_GITHUB_DESCRIPTION = 140
+    BUILD_RETRY_MSG = 'retrying build'
     EWS_REQUEST_TIMEOUT = 60
     EWS_RETRY_DELAYS = [5, 30, 120, 600, 1800]
     STEPS_TO_REPORT = [
@@ -215,18 +216,24 @@ class Events(service.BuildbotService):
             print('Not reporting build result to GitHub')
             return
 
+        results = build.get('results')
+        if results == FAILURE and self.BUILD_RETRY_MSG in (build.get('state_string') or '').lower():
+            state = 'pending'
+        else:
+            state = {
+                SUCCESS: 'success',
+                WARNINGS: 'success',
+                SKIPPED: 'success',
+                RETRY: 'pending',
+                FAILURE: 'failure',
+            }.get(results, 'error')
+
         data_to_send = dict(
             owner=(self.extractProperty(build, 'owners') or [None])[0],
             repo=(self.extractProperty(build, 'github.head.repo.full_name') or '').split('/')[-1],
             sha=sha,
             target_url='{}#/builders/{}/builds/{}'.format(self.master.config.buildbotURL, build.get('builderid'), build.get('number')),
-            state={
-                SUCCESS: 'success',
-                WARNINGS: 'success',
-                SKIPPED: 'success',
-                RETRY: 'pending',
-                FAILURE: 'failure'
-            }.get(build.get('results'), 'error'),
+            state=state,
             description=build.get('state_string'),
             context=build['description'] + custom_suffix,
         )

@@ -27,6 +27,7 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
+from buildbot.process.results import EXCEPTION, FAILURE, RETRY
 from twisted.internet import defer, task
 from twisted.python import log
 
@@ -254,6 +255,74 @@ class TestSendDataToEWS(unittest.TestCase):
             ('ews-step', 'started', False),
             ('ews-step', 'finished', False),
         ])
+
+
+class TestBuildFinishedGitHub(unittest.TestCase):
+    SHA = 'cd' * 20
+    REPO = 'https://github.com/WebKit/WebKit'
+
+    def setUp(self):
+        self.events = Events('ews-build.webkit.org', type_prefix='ews')
+        self.master = Mock()
+        self.master.config.buildbotURL = 'https://ews-build.webkit.org/'
+        self.posted = []
+        for patcher in (
+            patch.object(Events, 'master', self.master),
+            patch.object(Events, 'sendDataToGitHub', lambda _, repository, sha, data, user=None: self.posted.append((repository, sha, data, user))),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def build(self, results, state_string):
+        return dict(
+            builderid=326, number=10090, results=results, state_string=state_string,
+            description='ios-cmake-wk2-wpt',
+            properties={
+                'github.head.sha': [self.SHA, 'Change'],
+                'repository': [self.REPO, 'Build'],
+                'owners': [['smfr'], 'Build'],
+                'github.head.repo.full_name': ['smfr/WebKit', 'Change'],
+                'buildername': ['iOS-27-Simulator-WPT-WK2-Tests-EWS', 'Builder'],
+            },
+        )
+
+    def test_retrying_failure_posts_pending_github_status(self):
+        message = 'Unable to confirm if test failures are introduced by change, retrying build'
+        self.events.buildFinishedGitHub(self.build(FAILURE, message))
+        self.assertEqual(len(self.posted), 1)
+        _, _, data, _ = self.posted[0]
+        self.assertEqual(data['state'], 'pending')
+        self.assertEqual(data['description'], message)
+        self.assertEqual(data['context'], 'ios-cmake-wk2-wpt')
+
+    def test_capitalized_retrying_failure_posts_pending_github_status(self):
+        message = 'Unexpected infrastructure issue: run exited with error\nRetrying build [retry count is 0 of 3]'
+        self.events.buildFinishedGitHub(self.build(FAILURE, message))
+        self.assertEqual(self.posted[0][2]['state'], 'pending')
+
+    def test_ordinary_failure_posts_failure_github_status(self):
+        message = 'Found 2 new test failures'
+        self.events.buildFinishedGitHub(self.build(FAILURE, message))
+        self.assertEqual(len(self.posted), 1)
+        _, _, data, _ = self.posted[0]
+        self.assertEqual(data['state'], 'failure')
+        self.assertEqual(data['description'], message)
+
+    def test_failure_with_none_state_string_posts_failure_github_status(self):
+        self.events.buildFinishedGitHub(self.build(FAILURE, None))
+        self.assertEqual(self.posted[0][2]['state'], 'failure')
+
+    def test_exception_with_retry_text_still_posts_error_github_status(self):
+        self.events.buildFinishedGitHub(self.build(EXCEPTION, 'Retrying build'))
+        self.assertEqual(self.posted[0][2]['state'], 'error')
+
+    def test_retry_result_posts_pending_github_status(self):
+        message = 'Git issue, retrying build'
+        self.events.buildFinishedGitHub(self.build(RETRY, message))
+        self.assertEqual(len(self.posted), 1)
+        _, _, data, _ = self.posted[0]
+        self.assertEqual(data['state'], 'pending')
+        self.assertEqual(data['description'], message)
 
 
 class TestRedactChange(unittest.TestCase):

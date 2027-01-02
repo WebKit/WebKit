@@ -34,6 +34,7 @@ from ews.config import SUCCESS
 from ews.models.build import Build
 from ews.models.buildbotinstance import BuildbotInstance
 from ews.models.change import Change
+from ews.models.step import Step
 from ews.views.status import Status
 from ews.views.statusbubble import StatusBubble
 import ews.config as config
@@ -82,10 +83,10 @@ class BuildUpdateTest(TestCase):
         self.assertEqual(build.state_string, 'build successful')
 
 
-def save_queue_build(queue, build_id, result, builder_id=None, state_string='state'):
+def save_queue_build(queue, build_id, result, builder_id=None, state_string='state', started_at=1700000000, complete_at=1700000060, number=1):
     return Build.save_build(change_id=CHANGE_ID, hostname=HOSTNAME, build_id=build_id, builder_id=builder_id or build_id, builder_name=queue.title() + '-EWS',
-                            builder_display_name=queue, number=1, result=result, state_string=state_string, started_at=1700000000,
-                            complete_at=1700000060, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
+                            builder_display_name=queue, number=number, result=result, state_string=state_string, started_at=started_at,
+                            complete_at=complete_at, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
 
 
 class StatusViewTest(TestCase):
@@ -299,3 +300,114 @@ class AppleInternalBuildsTest(TestCase):
     def test_included_when_feature_branch_message_is_not_a_skip(self):
         save_queue_build('mac', 1, Buildbot.FAILURE, state_string=f"Skipping as PR {PR_NUMBER} targets the 'swift-adoption-experiments' feature branch")
         self.assertTrue(self.should_include())
+
+
+class RetryingBuildStatusTest(TestCase):
+    RETRY_MESSAGE = 'Unable to confirm if test failures are introduced by change, retrying build'
+
+    def setUp(self):
+        Change.save_change(CHANGE_ID, pr_number=PR_NUMBER, pr_project=PR_PROJECT)
+        for patcher in [
+            mock.patch.dict(Buildbot.QUEUE_TRIGGERS, {'ios-cmake-wk2-wpt': 'ios-sim-cmake', 'gtk-wk2': 'gtk'}),
+            mock.patch.dict(Buildbot.icons_for_queues_mapping, {'ios-sim-cmake': 'buildOnly', 'ios-cmake-wk2-wpt': 'testOnly', 'gtk': 'buildOnly', 'gtk-wk2': 'testOnly'}),
+        ]:
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def change(self):
+        return Change.get_change(CHANGE_ID)
+
+    def status(self):
+        return json.loads(Status().get(RequestFactory().get('/status/'), CHANGE_ID).content)
+
+    def test_retrying_failure_step_shows_ongoing_with_failures_on_github_and_retry_in_status(self):
+        save_queue_build('ios-cmake-wk2-wpt', 1, Buildbot.FAILURE, builder_id=326, state_string='layout-tests failed')
+        Step.save_step(hostname=HOSTNAME, step_id=10, build_id=1, result=Buildbot.FAILURE, state_string='Exiting early after 50 failures', started_at=1700000010, complete_at=1700000020)
+        Step.save_step(hostname=HOSTNAME, step_id=11, build_id=1, result=Buildbot.SUCCESS, state_string=self.RETRY_MESSAGE, started_at=1700000020, complete_at=1700000030)
+
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_ONGOING_WITH_FAILURES} {StatusBubble.TESTER_ICON} ios-cmake-wk2-wpt]', cell)
+        self.assertIn(self.RETRY_MESSAGE, cell)
+        self.assertNotIn(GitHubEWS.ICON_BUILD_FAIL, cell)
+
+        bubble = StatusBubble()._build_bubble(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertEqual(bubble['state'], 'provisional-fail')
+        self.assertIn(self.RETRY_MESSAGE, bubble['details_message'])
+
+        self.assertEqual(self.status()['ios-cmake-wk2-wpt']['state'], Buildbot.RETRY)
+
+    def test_retrying_failure_state_string_without_steps_shows_ongoing_with_failures(self):
+        save_queue_build('ios-cmake-wk2-wpt', 1, Buildbot.FAILURE, builder_id=326, state_string=self.RETRY_MESSAGE)
+
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_ONGOING_WITH_FAILURES} {StatusBubble.TESTER_ICON} ios-cmake-wk2-wpt]', cell)
+        self.assertIn(self.RETRY_MESSAGE, cell)
+
+        bubble = StatusBubble()._build_bubble(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertEqual(bubble['state'], 'provisional-fail')
+        self.assertIn(self.RETRY_MESSAGE, bubble['details_message'])
+
+        self.assertEqual(self.status()['ios-cmake-wk2-wpt']['state'], Buildbot.RETRY)
+
+    def test_ordinary_failure_shows_fail_on_github_and_failure_in_status(self):
+        failure_message = 'Found 2 new test failures'
+        save_queue_build('ios-cmake-wk2-wpt', 1, Buildbot.FAILURE, builder_id=326, state_string=failure_message)
+        Step.save_step(hostname=HOSTNAME, step_id=10, build_id=1, result=Buildbot.FAILURE, state_string=failure_message, started_at=1700000010, complete_at=1700000020)
+
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_FAIL} {StatusBubble.TESTER_ICON} ios-cmake-wk2-wpt]', cell)
+        self.assertIn(failure_message, cell)
+
+        bubble = StatusBubble()._build_bubble(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertEqual(bubble['state'], 'fail')
+        self.assertEqual(self.status()['ios-cmake-wk2-wpt']['state'], Buildbot.FAILURE)
+
+    def test_capitalized_red_tree_retry_message_shows_retrying(self):
+        retry_message = 'Unexpected infrastructure issue: exited early\nRetrying build [retry count is 1 of 3]'
+        save_queue_build('gtk-wk2', 1, Buildbot.FAILURE, builder_id=1, state_string=retry_message)
+        Step.save_step(hostname=HOSTNAME, step_id=9, build_id=1, result=Buildbot.FAILURE, state_string='layout-tests failed', started_at=1700000010, complete_at=1700000020)
+        Step.save_step(hostname=HOSTNAME, step_id=10, build_id=1, result=Buildbot.SUCCESS, state_string=retry_message, started_at=1700000020, complete_at=1700000030)
+
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'gtk-wk2')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_ONGOING_WITH_FAILURES} {StatusBubble.TESTER_ICON} gtk-wk2]', cell)
+        self.assertIn('Retrying build', cell)
+        self.assertEqual(self.status()['gtk-wk2']['state'], Buildbot.RETRY)
+
+    def test_build_state_string_retry_overrides_earlier_failed_step_text(self):
+        save_queue_build('ios-cmake-wk2-wpt', 1, Buildbot.FAILURE, builder_id=326, state_string=self.RETRY_MESSAGE)
+        Step.save_step(hostname=HOSTNAME, step_id=10, build_id=1, result=Buildbot.FAILURE, state_string='Exiting early after 60 failures', started_at=1700000010, complete_at=1700000020)
+
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_ONGOING_WITH_FAILURES} {StatusBubble.TESTER_ICON} ios-cmake-wk2-wpt]', cell)
+        self.assertIn(self.RETRY_MESSAGE, cell)
+        self.assertNotIn('Exiting early after 60 failures', cell)
+
+        bubble = StatusBubble()._build_bubble(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertEqual(bubble['state'], 'provisional-fail')
+        self.assertIn(self.RETRY_MESSAGE, bubble['details_message'])
+
+    def test_failure_step_after_retry_step_is_not_treated_as_retrying(self):
+        save_queue_build('ios-cmake-wk2-wpt', 1, Buildbot.FAILURE, builder_id=326, state_string='Trigger step failed')
+        Step.save_step(hostname=HOSTNAME, step_id=10, build_id=1, result=Buildbot.SUCCESS, state_string=self.RETRY_MESSAGE, started_at=1700000010, complete_at=1700000020)
+        Step.save_step(hostname=HOSTNAME, step_id=11, build_id=1, result=Buildbot.FAILURE, state_string='Trigger failed', started_at=1700000025, complete_at=1700000030)
+
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_FAIL} {StatusBubble.TESTER_ICON} ios-cmake-wk2-wpt]', cell)
+        self.assertEqual(self.status()['ios-cmake-wk2-wpt']['state'], Buildbot.FAILURE)
+
+    def test_retrying_tester_stops_reporting_retry_if_parent_rebuild_fails(self):
+        save_queue_build('ios-sim-cmake', 1, Buildbot.SUCCESS, builder_id=324, started_at=1700000000, complete_at=1700000100, number=10)
+        save_queue_build('ios-cmake-wk2-wpt', 2, Buildbot.FAILURE, builder_id=326, state_string=self.RETRY_MESSAGE, started_at=1700000150, complete_at=1700000200, number=20)
+        self.assertEqual(self.status()['ios-cmake-wk2-wpt']['state'], Buildbot.RETRY)
+
+        # Parent rebuild starts (still retrying).
+        save_queue_build('ios-sim-cmake', 3, None, builder_id=324, state_string='building', started_at=1700000210, complete_at=None, number=11)
+        self.assertEqual(self.status()['ios-cmake-wk2-wpt']['state'], Buildbot.RETRY)
+
+        # Parent rebuild fails: tester will never run again, so it must stop reporting RETRY.
+        save_queue_build('ios-sim-cmake', 3, Buildbot.FAILURE, builder_id=324, state_string='does not build', started_at=1700000210, complete_at=1700000300, number=11)
+        self.assertEqual(self.status()['ios-cmake-wk2-wpt']['state'], Buildbot.FAILURE)
+        cell = GitHubEWS().github_status_for_buildbot_queue(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertIn(f'[{GitHubEWS.ICON_BUILD_FAIL} {StatusBubble.TESTER_ICON} ios-cmake-wk2-wpt]', cell)
+        bubble = StatusBubble()._build_bubble(self.change(), 'ios-cmake-wk2-wpt')
+        self.assertEqual(bubble['state'], 'fail')

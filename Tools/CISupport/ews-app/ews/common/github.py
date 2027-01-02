@@ -1,4 +1,4 @@
-# Copyright (C) 2022-2025 Apple Inc. All rights reserved.
+# Copyright (C) 2022-2026 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -392,8 +392,13 @@ class GitHubEWS(GitHub):
         elif build.result == Buildbot.WARNINGS:
             icon = GitHubEWS.ICON_BUILD_PASS
         elif build.result == Buildbot.FAILURE:
-            icon = GitHubEWS.ICON_BUILD_FAIL
             hover_over_text = self._most_recent_failure_message(build)
+            if StatusBubble.is_retrying_failure(build, change=change, queue=queue, failure_message=hover_over_text):
+                icon = GitHubEWS.ICON_BUILD_ONGOING_WITH_FAILURES
+                if not StatusBubble.has_retry_message(hover_over_text) and StatusBubble.has_retry_message(build.state_string):
+                    hover_over_text = build.state_string
+            else:
+                icon = GitHubEWS.ICON_BUILD_FAIL
         elif build.result == Buildbot.CANCELLED:
             icon = GitHubEWS.ICON_EMPTY_SPACE
             name = u'~~{}~~'.format(name)
@@ -484,12 +489,7 @@ class GitHubEWS(GitHub):
         return False
 
     def _most_recent_failure_message(self, build):
-        for step in build.step_set.all().order_by('-uid'):
-            if step.result == Buildbot.SUCCESS and 'retrying build' in step.state_string:
-                return step.state_string
-            if step.result == Buildbot.FAILURE:
-                return step.state_string
-        return ''
+        return StatusBubble.most_recent_failure_message(build)
 
     def _most_recent_exception_message(self, build):
         for step in build.step_set.all().order_by('-uid'):
