@@ -21,6 +21,7 @@
 #pragma once
 
 #include <algorithm>
+#include <type_traits>
 #include <utility>
 #include <wtf/RawPtrTraits.h>
 #include <wtf/Ref.h>
@@ -29,6 +30,13 @@
 namespace WTF {
 
 template<typename T, typename PtrTraits, typename RefDerefTraits> class RefPtr;
+
+// Other headers can let RefPtr<T> convert implicitly from a type by overloading implicitRefPtrConversion().
+template<typename T, typename U> concept HasImplicitRefPtrConversion = requires(U&& value)
+{
+    implicitRefPtrConversion(std::type_identity<T> { }, std::forward<U>(value));
+};
+
 template<typename T, typename PtrTraits = RawPtrTraits<T>, typename RefDerefTraits = DefaultRefDerefTraits<T>> SWIFT_UNSAFE RefPtr<T, PtrTraits, RefDerefTraits> adoptRef(T*);
 
 /**
@@ -94,6 +102,11 @@ public:
     ALWAYS_INLINE constexpr RefPtr() : m_ptr(nullptr) { }
     ALWAYS_INLINE constexpr RefPtr(std::nullptr_t) : m_ptr(nullptr) { }
     ALWAYS_INLINE RefPtr(T* ptr) : m_ptr(RefDerefTraits::refIfNotNull(ptr)) { }
+    template<typename U> requires (!std::is_convertible_v<U, T*> && HasImplicitRefPtrConversion<T, U>)
+    RefPtr(U&& value)
+        : RefPtr(implicitRefPtrConversion(std::type_identity<T> { }, std::forward<U>(value)))
+    {
+    }
     ALWAYS_INLINE RefPtr(T& ptr) : m_ptr(&RefDerefTraits::ref(ptr)) { }
     // FIXME: Remove this suppression once rdar://190192936 is fixed.
     SUPPRESS_FORWARD_DECL_ARG ALWAYS_INLINE RefPtr(const RefPtr& o) : m_ptr(RefDerefTraits::refIfNotNull(PtrTraits::unwrap(o.m_ptr))) { }

@@ -240,12 +240,18 @@ public:
 
 #if USE(CF)
     WTF_EXPORT_PRIVATE String(CFStringRef);
+    // String(RetainPtr<CFStringRef>) would otherwise be ambiguous.
+    WTF_EXPORT_PRIVATE String(const RetainPtr<CFStringRef>&);
     WTF_EXPORT_PRIVATE RetainPtr<CFStringRef> createCFString() const;
 #endif
 
 #if USE(FOUNDATION) && defined(__OBJC__)
     String(NSString *string)
         : String((__bridge CFStringRef)string) { }
+
+    // String(RetainPtr<NSString>) would otherwise be ambiguous.
+    String(const RetainPtr<NSString>& string)
+        : String(string.get()) { }
 
     // This conversion converts the null string to an empty NSString rather than to nil.
     // Given Cocoa idioms, this is a more useful default. Clients that need to preserve the

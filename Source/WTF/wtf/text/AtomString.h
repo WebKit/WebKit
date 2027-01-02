@@ -110,10 +110,16 @@ public:
 
 #if USE(CF)
     AtomString(CFStringRef);
+    // AtomString(RetainPtr<CFStringRef>) would otherwise be ambiguous.
+    template<typename T> requires std::same_as<T, CFStringRef> AtomString(const RetainPtr<T>& string)
+        : AtomString(string.get()) { }
 #endif
 
 #if USE(FOUNDATION) && defined(__OBJC__)
     AtomString(NSString *);
+    // AtomString(RetainPtr<NSString>) would otherwise be ambiguous.
+    AtomString(const RetainPtr<NSString>& string)
+        : AtomString(string.get()) { }
     RetainPtr<NSString> createNSString() const { return m_string.createNSString(); }
 #endif
 

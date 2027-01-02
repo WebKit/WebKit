@@ -1662,6 +1662,20 @@ inline RefPtr<StringImpl> StringImpl::fromLatin1(std::span<const char> character
 inline RefPtr<StringImpl> HashTraits<RefPtr<StringImpl>>::peek(const RefPtr<StringImpl>& value) { return value; }
 inline RefPtr<StringImpl> HashTraits<RefPtr<StringImpl>>::peek(StringImpl* value) { return value; }
 
+#if USE(CF)
+inline RefPtr<StringImpl> implicitRefPtrConversion(std::type_identity<StringImpl>, CFStringRef string)
+{
+    return StringImpl::create(string);
+}
+#endif
+
+#ifdef __OBJC__
+inline RefPtr<StringImpl> implicitRefPtrConversion(std::type_identity<StringImpl>, NSString *string)
+{
+    return StringImpl::create(string);
+}
+#endif
+
 inline ASCIILiteral::operator RefPtr<StringImpl>() const
 {
     if (isNull())

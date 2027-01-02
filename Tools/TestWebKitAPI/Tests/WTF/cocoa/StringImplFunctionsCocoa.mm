@@ -87,4 +87,58 @@ TEST(WTF_StringImplFunctions, CreateFromNSString)
     EXPECT_TRUE(StringImpl::create(@"ASCII")->is8Bit());
 }
 
+static bool takesStringImpl(RefPtr<StringImpl>&& string)
+{
+    return string && equal(string, "parameter"_s);
+}
+
+TEST(WTF_StringImplFunctions, ImplicitConversionFromNSStringAndCFString)
+{
+    RefPtr<StringImpl> fromNSString = @"NSString";
+    EXPECT_TRUE(equal(fromNSString, "NSString"_s));
+
+    RefPtr<StringImpl> fromCFString = CFSTR("CFString");
+    EXPECT_TRUE(equal(fromCFString, "CFString"_s));
+
+    RetainPtr<NSString> retained = @"RetainPtr";
+    RefPtr<StringImpl> fromRetainPtr = retained;
+    EXPECT_TRUE(equal(fromRetainPtr, "RetainPtr"_s));
+
+    RetainPtr<CFStringRef> retainedCFString = CFSTR("RetainPtr<CFStringRef>");
+    RefPtr<StringImpl> fromRetainedCFString = retainedCFString;
+    EXPECT_TRUE(equal(fromRetainedCFString, "RetainPtr<CFStringRef>"_s));
+
+    // String and AtomString have constructors for RetainPtrs, so that converting one to them is not ambiguous.
+    EXPECT_EQ(String(retained), "RetainPtr"_s);
+    EXPECT_EQ(String(retainedCFString), "RetainPtr<CFStringRef>"_s);
+    EXPECT_EQ(AtomString(retained), "RetainPtr"_s);
+    EXPECT_EQ(AtomString(retainedCFString), "RetainPtr<CFStringRef>"_s);
+
+    RetainPtr<NSMutableString> mutableString = adoptNS([[NSMutableString alloc] initWithString:@"mutable"]);
+    RefPtr<StringImpl> fromMutableString = mutableString.get();
+    [mutableString appendString:@" and changed"];
+    EXPECT_TRUE(equal(fromMutableString, "mutable"_s));
+
+    NSString *nilString = nil;
+    RefPtr<StringImpl> fromNil = nilString;
+    EXPECT_FALSE(fromNil);
+
+    CFStringRef nullCFString = nullptr;
+    RefPtr<StringImpl> fromNullCFString = nullCFString;
+    EXPECT_FALSE(fromNullCFString);
+
+    EXPECT_TRUE(takesStringImpl(@"parameter"));
+    EXPECT_TRUE(takesStringImpl(CFSTR("parameter")));
+
+    RefPtr<StringImpl> assigned;
+    assigned = @"assigned";
+    EXPECT_TRUE(equal(assigned, "assigned"_s));
+
+    // Other RefPtr constructions are unaffected.
+    RefPtr<StringImpl> fromNull = nullptr;
+    EXPECT_FALSE(fromNull);
+    RefPtr<StringImpl> fromLiteral = "literal"_s;
+    EXPECT_TRUE(equal(fromLiteral, "literal"_s));
+}
+
 } // namespace TestWebKitAPI

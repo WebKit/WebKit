@@ -34,6 +34,11 @@ String::String(CFStringRef str)
 {
 }
 
+String::String(const RetainPtr<CFStringRef>& string)
+    : String(string.get())
+{
+}
+
 RetainPtr<CFStringRef> String::createCFString() const
 {
     if (RefPtr impl = m_impl)
