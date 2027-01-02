@@ -137,7 +137,7 @@ private:
         // Even on integer operands, div and mod can produce fractions, NaN, and -0, so truncation
         // alone does not make an unchecked result correct.
         NodeFlags flags = m_node->arithNodeFlags();
-        if ((isInt52Operation || bytecodeCanTruncateInteger(flags)) && bytecodeCanIgnoreNaNAndInfinity(flags) && bytecodeCanIgnoreNegativeZero(flags)) {
+        if ((isInt52Operation || m_node->op() == ArithMod || bytecodeCanTruncateInteger(flags)) && bytecodeCanIgnoreNaNAndInfinity(flags) && bytecodeCanIgnoreNegativeZero(flags)) {
             if (relaxArithMode(Arith::Unchecked))
                 m_node->clearFlags(NodeMustGenerate);
         } else if (bytecodeCanIgnoreNegativeZero(flags))
