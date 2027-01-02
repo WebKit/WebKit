@@ -33,7 +33,7 @@
 ] interface CanvasElementGeometryUpdateEvent : Event {
   constructor([AtomString] DOMString type, optional CanvasElementGeometryUpdateEventInit eventInitDict = {});
 
-  readonly attribute FrozenArray<Element> elements;
+  [CachedAttribute, SameObject] readonly attribute FrozenArray<Element> elements;
 };
 
 dictionary CanvasElementGeometryUpdateEventInit : EventInit {

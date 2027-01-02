@@ -36,6 +36,7 @@ struct UpdateElementGeometryOptions {
     std::optional<DOMRectInit> clip;
     std::optional<DOMMatrixInit> canvasTransform;
 
+    ExceptionOr<std::optional<TransformationMatrix>> canvasTransformationMatrix() const;
     Ref<JSON::Object> toJSON() const;
 };
 

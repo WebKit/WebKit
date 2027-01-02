@@ -30,6 +30,17 @@
 
 namespace WebCore {
 
+ExceptionOr<std::optional<TransformationMatrix>> UpdateElementGeometryOptions::canvasTransformationMatrix() const
+{
+    if (!canvasTransform)
+        return std::optional<TransformationMatrix> { };
+
+    auto matrix = DOMMatrixReadOnly::fromMatrix(DOMMatrixInit { *canvasTransform });
+    if (matrix.hasException())
+        return matrix.releaseException();
+    return std::optional<TransformationMatrix> { matrix.returnValue()->transformationMatrix() };
+}
+
 Ref<JSON::Object> UpdateElementGeometryOptions::toJSON() const
 {
     Ref json = JSON::Object::create();

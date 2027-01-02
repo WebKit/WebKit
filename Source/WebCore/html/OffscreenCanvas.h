@@ -30,7 +30,6 @@
 #include <WebCore/ActiveDOMObject.h>
 #include <WebCore/AffineTransform.h>
 #include <WebCore/CanvasBase.h>
-#include <WebCore/CanvasElementImage.h>
 #include <WebCore/ContextDestructionObserver.h>
 #include <WebCore/EventTarget.h>
 #include <WebCore/EventTargetInterfaces.h>
@@ -38,6 +37,7 @@
 #include <WebCore/ImageBuffer.h>
 #include <WebCore/IntSize.h>
 #include <WebCore/ScriptWrappable.h>
+#include <WebCore/TransformationMatrix.h>
 #include <WebCore/WritingMode.h>
 #include <wtf/Forward.h>
 #include <wtf/RefCounted.h>
@@ -145,7 +145,7 @@ public:
     void setHeight(unsigned);
     void setSizeForControllingContext(IntSize) final;
 
-    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, std::optional<UpdateElementGeometryOptions>);
+    ExceptionOr<void> updateElementGeometry(const CanvasElementImageSource&, const UpdateElementGeometryOptions&);
     ExceptionOr<void> clearElementGeometry(const CanvasElementImageSource&);
 
     CanvasRenderingContext* renderingContext() const LIFETIME_BOUND final { return m_context.get(); }
@@ -192,6 +192,17 @@ private:
     ScriptExecutionContext* scriptExecutionContext() const final;
     ScriptExecutionContext* canvasBaseScriptExecutionContext() const final;
 
+    struct PendingUpdateElementGeometryOptions {
+        std::optional<TransformationMatrix> canvasTransform;
+        bool preserveHitTestOrder { false };
+    };
+
+    ExceptionOr<CanvasElementSnapshot> drawableSourceSnapshot(const CanvasElementImageSource&) const final;
+    ExceptionOr<void> updateDrawableSourceGeometry(CanvasElementImageSource&&, const std::optional<TransformationMatrix>& canvasTransform, bool preserveHitTestOrder) final;
+
+    void appendPendingUpdateElementGeometry(NodeIdentifier, std::optional<PendingUpdateElementGeometryOptions>&&);
+    ExceptionOr<void> appendPendingUpdateElementGeometry(const CanvasElementImageSource&, std::optional<PendingUpdateElementGeometryOptions>&&);
+
     enum EventTargetInterfaceType eventTargetInterface() const final { return EventTargetInterfaceType::OffscreenCanvas; }
     void refEventTarget() final { RefCounted::ref(); }
     void derefEventTarget() final { RefCounted::deref(); }
@@ -202,6 +213,8 @@ private:
 
     std::unique_ptr<CanvasRenderingContext> m_context;
     RefPtr<PlaceholderRenderingContextSource> m_placeholderSource;
+    std::optional<NodeIdentifier> m_placeholderCanvasIdentifier;
+    Vector<std::pair<NodeIdentifier, std::optional<PendingUpdateElementGeometryOptions>>> m_pendingUpdateElementGeometryList;
     AtomString m_inheritedLanguage;
     TextDirection m_inheritedDirection { TextDirection::LTR };
     bool m_detached { false };
