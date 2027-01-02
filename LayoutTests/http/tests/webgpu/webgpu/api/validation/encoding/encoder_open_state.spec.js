@@ -278,16 +278,15 @@ desc(
     Test that functions of GPURenderPassEncoder generate a validation error if the encoder or the
     pass is already finished.
 
-    TODO(https://github.com/gpuweb/gpuweb/issues/5207): Resolve whether the error condition
-    \`finishBeforeCommand !== 'no'\` is correct, or should be changed to
-    \`finishBeforeCommand === 'encoder'\`.
+    - If only the pass has ended, the error is deferred until the command encoder is finished.
+    - If the command encoder is finished, the error is immediate, even if the pass was never ended.
   `
 ).
 params((u) =>
 u.
 combine('command', kRenderPassEncoderCommands).
 beginSubcases().
-combine('finishBeforeCommand', ['no', 'pass', 'encoder'])
+combine('finishBeforeCommand', ['no', 'pass', 'encoder', 'encoder_with_open_pass'])
 ).
 beforeAllSubcases((t) => {
   // MAINTENANCE_TODO: Remove when setImmediates is added to spec.
@@ -317,11 +316,15 @@ fn((t) => {
 
   const bindGroup = t.createBindGroupForTest();
 
-  if (finishBeforeCommand !== 'no') {
+  if (finishBeforeCommand === 'pass' || finishBeforeCommand === 'encoder') {
     renderPass.end();
   }
-  if (finishBeforeCommand === 'encoder') {
-    encoder.finish();
+  const encoderFinished = finishBeforeCommand.startsWith('encoder');
+  if (encoderFinished) {
+    // Finishing is itself an error if the pass is still open.
+    t.expectValidationError(() => {
+      encoder.finish();
+    }, finishBeforeCommand === 'encoder_with_open_pass');
   }
 
   t.expectValidationError(() => {
@@ -439,7 +442,13 @@ fn((t) => {
       default:
         unreachable();
     }
-  }, finishBeforeCommand !== 'no');
+  }, encoderFinished);
+
+  if (finishBeforeCommand === 'pass') {
+    t.expectValidationError(() => {
+      encoder.finish();
+    });
+  }
 });
 
 g.test('render_bundle_commands').
@@ -562,16 +571,15 @@ desc(
     Test that functions of GPUComputePassEncoder generate a validation error if the encoder or the
     pass is already finished.
 
-    TODO(https://github.com/gpuweb/gpuweb/issues/5207): Resolve whether the error condition
-    \`finishBeforeCommand !== 'no'\` is correct, or should be changed to
-    \`finishBeforeCommand === 'encoder'\`.
+    - If only the pass has ended, the error is deferred until the command encoder is finished.
+    - If the command encoder is finished, the error is immediate, even if the pass was never ended.
   `
 ).
 params((u) =>
 u.
 combine('command', kComputePassEncoderCommands).
 beginSubcases().
-combine('finishBeforeCommand', ['no', 'pass', 'encoder'])
+combine('finishBeforeCommand', ['no', 'pass', 'encoder', 'encoder_with_open_pass'])
 ).
 beforeAllSubcases((t) => {
   // MAINTENANCE_TODO: Remove when setImmediates is added to spec.
@@ -595,11 +603,15 @@ fn((t) => {
 
   const bindGroup = t.createBindGroupForTest();
 
-  if (finishBeforeCommand !== 'no') {
+  if (finishBeforeCommand === 'pass' || finishBeforeCommand === 'encoder') {
     computePass.end();
   }
-  if (finishBeforeCommand === 'encoder') {
-    encoder.finish();
+  const encoderFinished = finishBeforeCommand.startsWith('encoder');
+  if (encoderFinished) {
+    // Finishing is itself an error if the pass is still open.
+    t.expectValidationError(() => {
+      encoder.finish();
+    }, finishBeforeCommand === 'encoder_with_open_pass');
   }
 
   t.expectValidationError(() => {
@@ -647,5 +659,11 @@ fn((t) => {
       default:
         unreachable();
     }
-  }, finishBeforeCommand !== 'no');
+  }, encoderFinished);
+
+  if (finishBeforeCommand === 'pass') {
+    t.expectValidationError(() => {
+      encoder.finish();
+    });
+  }
 });

@@ -49,7 +49,7 @@ g.test('pass_end_invalid_order').
 desc(
   `
   Test that beginning a {compute,render} pass before ending the previous {compute,render} pass
-  causes an error.
+  causes an error. The error is deferred until the command encoder is finished.
   `
 ).
 params((u) =>
@@ -77,13 +77,13 @@ fn((t) => {
 
   const passes = [firstPass, secondPass];
   for (const index of endPasses) {
-    const validEnd = index === 0 && !firstPassEnd || index === 1 && firstPassEnd;
     t.expectValidationError(() => {
       passes[index].end();
-    }, !validEnd);
+    }, false);
   }
 
-  const validFinish = firstPassEnd && endPasses.includes(1);
+  // Each pass must be ended exactly once, before the next one begins.
+  const validFinish = firstPassEnd && endPasses.length === 1 && endPasses[0] === 1;
   t.expectValidationError(() => {
     encoder.finish();
   }, !validFinish);
@@ -211,12 +211,12 @@ fn((t) => {
 
 g.test('pass_end_twice,basic').
 desc(
-  'Test that ending a {compute,render} pass twice generates a validation error. The parent encoder (command encoder) can be either locked or open.'
+  'Test that ending a {compute,render} pass twice generates a validation error when the parent encoder (command encoder) is finished. At the second end, the parent encoder can be either locked or open.'
 ).
 paramsSubcasesOnly((u) =>
 u //
 .combine('passType', ['compute', 'render'])
-// Simply end twice, the parent encoder is open at that time. If the second pass end is in the middle of another pass, the parent encoder is locked. It should generate a validation error in either situation.
+// Simply end twice, the parent encoder is open at that time. If the second pass end is in the middle of another pass, the parent encoder is locked. It should invalidate the parent encoder in either situation.
 .combine('endTwice', [false, true]).
 combine('secondEndInAnotherPass', [false, 'compute', 'render']).
 filter((p) => p.endTwice || !p.secondEndInAnotherPass)
@@ -240,23 +240,25 @@ fn((t) => {
 
     t.expectValidationError(() => {
       pass.end();
-    });
+    }, false);
 
     pass1.end();
   } else {
     if (endTwice) {
       t.expectValidationError(() => {
         pass.end();
-      });
+      }, false);
     }
   }
 
-  encoder.finish();
+  t.expectValidationError(() => {
+    encoder.finish();
+  }, endTwice);
 });
 
 g.test('pass_end_twice,render_pass_invalid').
 desc(
-  'Test that ending a render pass twice generates a validation error even if the pass is invalid.'
+  'Test that ending an invalid render pass, once or twice, only generates a validation error when the command encoder is finished.'
 ).
 paramsSubcasesOnly((u) => u.combine('endTwice', [false, true])).
 fn((t) => {
@@ -273,11 +275,43 @@ fn((t) => {
   if (endTwice) {
     t.expectValidationError(() => {
       pass.end();
-    });
+    }, false);
   }
 
   t.expectValidationError(() => {
     encoder.finish();
+  });
+});
+
+g.test('pass_end_after_finish').
+desc(
+  `
+  Test that ending a {compute,render} pass after its command encoder is finished generates a
+  validation error immediately, whether or not the pass was already ended.
+  `
+).
+paramsSubcasesOnly((u) =>
+u.combine('passType', ['compute', 'render']).combine('endBeforeFinish', [false, true])
+).
+fn((t) => {
+  const { passType, endBeforeFinish } = t.params;
+
+  const view = t.createAttachmentTextureView();
+  const encoder = t.device.createCommandEncoder();
+
+  const pass =
+  passType === 'compute' ? encoder.beginComputePass() : t.beginRenderPass(encoder, view);
+
+  if (endBeforeFinish) {
+    pass.end();
+  }
+
+  t.expectValidationError(() => {
+    encoder.finish();
+  }, !endBeforeFinish);
+
+  t.expectValidationError(() => {
+    pass.end();
   });
 });
 

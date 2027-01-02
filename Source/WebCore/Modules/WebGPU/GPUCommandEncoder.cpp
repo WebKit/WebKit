@@ -208,7 +208,28 @@ ExceptionOr<Ref<GPUCommandBuffer>> GPUCommandEncoder::finish(const std::optional
         m_overrideLabel = label();
         m_backing = device->invalidCommandEncoder();
     }
+    m_isFinished = true;
+    for (Ref pass : std::exchange(m_endedComputePasses, { }))
+        pass->releaseBacking();
+    for (Ref pass : std::exchange(m_endedRenderPasses, { }))
+        pass->releaseBacking();
     return result;
+}
+
+void GPUCommandEncoder::releaseBackingWhenFinished(GPUComputePassEncoder& pass)
+{
+    if (m_isFinished)
+        pass.releaseBacking();
+    else
+        m_endedComputePasses.add(pass);
+}
+
+void GPUCommandEncoder::releaseBackingWhenFinished(GPURenderPassEncoder& pass)
+{
+    if (m_isFinished)
+        pass.releaseBacking();
+    else
+        m_endedRenderPasses.add(pass);
 }
 
 void GPUCommandEncoder::setBacking(WebGPU::CommandEncoder& newBacking)

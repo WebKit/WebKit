@@ -64,12 +64,6 @@ public:
     {
         return adoptRef(*new ComputePassEncoder(parentEncoder, device, errorString));
     }
-    static Ref<ComputePassEncoder> createInvalidWithEncoderStateNotOpen(CommandEncoder& parentEncoder, Device& device, NSString* errorString)
-    {
-        Ref computePassEncoder = createInvalid(parentEncoder, device, errorString);
-        computePassEncoder->markEncoderStateWasNotOpen();
-        return computePassEncoder;
-    }
 
     ~ComputePassEncoder();
 
@@ -97,10 +91,6 @@ public:
 
     NODELETE bool isValid() const final;
     NODELETE id<MTLComputeCommandEncoder> computeCommandEncoder() const;
-
-    // A pass begun while its command encoder was not open never took the encoder over, so it can
-    // never be ended. https://gpuweb.github.io/gpuweb/#dom-gpucomputepassencoder-end
-    void markEncoderStateWasNotOpen() { m_encoderStateWasNotOpen = true; }
 
 private:
     struct DeferredState;
@@ -134,7 +124,6 @@ private:
     std::unique_ptr<DeferredState> m_deferredState;
     NSString *m_lastErrorString { nil };
     bool m_passEnded { false };
-    bool m_encoderStateWasNotOpen { false };
     bool m_canDeferEncoding { false };
     bool m_isDeferringEncoding { false };
     bool m_hasEncodedToMetalEncoder { false };

@@ -11,6 +11,7 @@ PASS :call_after_successful_finish:callCmd="insertDebugMarker"
 PASS :pass_end_none:
 PASS :pass_end_twice,basic:
 PASS :pass_end_twice,render_pass_invalid:
+PASS :pass_end_after_finish:
 PASS :pass_begin_invalid_encoder:pass0Type="compute";pass1Type="compute"
 PASS :pass_begin_invalid_encoder:pass0Type="compute";pass1Type="render"
 PASS :pass_begin_invalid_encoder:pass0Type="render";pass1Type="compute"

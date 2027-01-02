@@ -1033,10 +1033,7 @@ extension WebGPU.Metal.CommandEncoder {
 
         guard prepareTheEncoderState() else {
             self.generateInvalidEncoderStateError()
-            // https://gpuweb.github.io/gpuweb/#dom-gpurenderpassencoder-end
-            // A pass begun while the command encoder was already locked by another pass never took
-            // the encoder over. Ending it is a validation error the page can catch, not a no-op.
-            return WebGPU.Metal.RenderPassEncoder.createInvalidWithEncoderStateNotOpen(self, m_device.ptr(), "encoder state is not valid")
+            return WebGPU.Metal.RenderPassEncoder.createInvalid(self, m_device.ptr(), "encoder state is not valid")
         }
 
         if let error = errorValidatingRenderPassDescriptor(descriptor: descriptor) {
@@ -2665,10 +2662,7 @@ extension WebGPU.Metal.CommandEncoder {
 
         guard prepareTheEncoderState() else {
             self.generateInvalidEncoderStateError()
-            // https://gpuweb.github.io/gpuweb/#dom-gpucomputepassencoder-end
-            // A pass begun while the command encoder was already locked by another pass never took
-            // the encoder over. Ending it is a validation error the page can catch, not a no-op.
-            return WebGPU.Metal.ComputePassEncoder.createInvalidWithEncoderStateNotOpen(self, m_device.ptr(), "encoder state is invalid")
+            return WebGPU.Metal.ComputePassEncoder.createInvalid(self, m_device.ptr(), "encoder state is invalid")
         }
 
         if let error = self.errorValidatingComputePassDescriptor(descriptor: descriptor) {

@@ -73,12 +73,6 @@ public:
     {
         return adoptRef(*new RenderPassEncoder(parentEncoder, device, errorString));
     }
-    static Ref<RenderPassEncoder> createInvalidWithEncoderStateNotOpen(CommandEncoder& parentEncoder, Device& device, NSString* errorString)
-    {
-        Ref renderPassEncoder = createInvalid(parentEncoder, device, errorString);
-        renderPassEncoder->markEncoderStateWasNotOpen();
-        return renderPassEncoder;
-    }
 
     ~RenderPassEncoder();
 
@@ -119,9 +113,6 @@ public:
     Device& device() const { return m_device; }
 
     bool isValid() const final { return m_renderCommandEncoder || m_deferredDescriptor; }
-    // A pass begun while its command encoder was not open never took the encoder over, so it can
-    // never be ended. https://gpuweb.github.io/gpuweb/#dom-gpurenderpassencoder-end
-    void markEncoderStateWasNotOpen() { m_encoderStateWasNotOpen = true; }
     NSString* errorValidatingColorDepthStencilTargets(const RenderPipeline&) const;
     id<MTLRenderCommandEncoder> renderCommandEncoder() const;
 
@@ -271,7 +262,6 @@ private:
     bool m_clearStencilAttachment { false };
     bool m_occlusionQueryActive { false };
     bool m_passEnded { false };
-    bool m_encoderStateWasNotOpen { false };
     bool m_ignoreBufferCache { false };
     bool m_canDeferEncoding { false };
     bool m_isDeferringEncoding { false };
