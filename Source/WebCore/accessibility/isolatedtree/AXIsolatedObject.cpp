@@ -1026,6 +1026,19 @@ std::optional<T> AXIsolatedObject::optionalAttributeValue(AXProperty property) c
     );
 }
 
+bool AXIsolatedObject::supportsSetSize() const
+{
+    return boolAttributeValue(AXProperty::SupportsSetSize) || implicitSetPosition();
+}
+
+bool AXIsolatedObject::supportsPosInSet() const
+{
+    if (boolAttributeValue(AXProperty::SupportsPosInSet))
+        return true;
+    auto position = implicitSetPosition();
+    return position && position->position;
+}
+
 int AXIsolatedObject::setSize() const
 {
     if (auto setSize = optionalAttributeValue<int>(AXProperty::SetSize))

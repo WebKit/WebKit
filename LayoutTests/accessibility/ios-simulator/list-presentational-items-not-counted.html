@@ -1,0 +1,46 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ runSingly=true AccessibilityTextStitchingEnabled=false ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<ul role="list">
+    <li role="presentation">Cities (2)</li>
+    <li><a href="#cork">Cork</a></li>
+    <li><a href="#dublin">Dublin</a></li>
+    <li role="none">Countries (1)</li>
+    <li><a href="#ireland">Ireland</a></li>
+</ul>
+
+<script>
+var output = "This test ensures that presentational list items don't count toward the row range of list items.\n\n";
+
+var webArea;
+var current;
+function moveToNextAndExpect(description, rowRange) {
+    do {
+        current = webArea.uiElementForSearchPredicate(current, true, "AXAnyTypeSearchKey", "", false);
+        if (!current)
+            return;
+    } while (current.description === "AXLabel: \u2022");
+    output += expect("current.description", `"AXLabel: ${description}"`);
+    output += expect("current.rowIndexRange()", `"${rowRange}"`);
+}
+
+const notFoundRange = "{9223372036854775807, 0}";
+if (window.accessibilityController) {
+    webArea = accessibilityController.rootElement.childAtIndex(0);
+    current = webArea;
+
+    moveToNextAndExpect("Cities (2)", notFoundRange);
+    moveToNextAndExpect("Cork", "{0, 3}");
+    moveToNextAndExpect("Dublin", "{1, 3}");
+    moveToNextAndExpect("Countries (1)", notFoundRange);
+    moveToNextAndExpect("Ireland", "{2, 3}");
+    debug(output);
+}
+</script>
+</body>
+</html>
