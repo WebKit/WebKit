@@ -69,8 +69,14 @@ public:
     void markInAsyncResponsePolicyCheck() { m_inAsyncResponsePolicyCheck = true; }
     void didReceiveResponsePolicy();
 
+    bool isLoadingMultipartContent() const { return m_loadingMultipartContent; }
     void clearRequestCountTracker() { m_requestCountTracker = std::nullopt; }
-    void resetRequestCountTracker(CachedResourceLoader& loader, const CachedResource& resource) { m_requestCountTracker = RequestCountTracker { loader, resource }; }
+    void resetRequestCountTracker(CachedResourceLoader& loader, const CachedResource& resource)
+    {
+        if (m_loadingMultipartContent)
+            return;
+        m_requestCountTracker = RequestCountTracker { loader, resource };
+    }
 
     void willSendRequestInternal(ResourceRequest&&, const ResourceResponse& redirectResponse, CompletionHandler<void(ResourceRequest&&)>&&) final;
     void didSendData(unsigned long long bytesSent, unsigned long long totalBytesToBeSent) final;
