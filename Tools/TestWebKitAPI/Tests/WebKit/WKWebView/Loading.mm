@@ -29,6 +29,8 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <wtf/HexNumber.h>
+#import <wtf/darwin/DispatchExtras.h>
 #import <wtf/text/MakeString.h>
 
 @interface LoadingMessageHandler : NSObject <WKScriptMessageHandler>
@@ -216,6 +218,169 @@ TEST(WebKit, NavigateToInFlightPrefetchWithErrorResponse)
         EXPECT_EQ(static_cast<NSHTTPURLResponse *>(response).statusCode, 200);
         EXPECT_WK_STREQ(@"text/html", response.MIMEType);
     }
+}
+
+static String makeHTTPChunk(const std::string& body)
+{
+    return makeString(WTF::hex(body.size()), "\r\n"_s, String::fromLatin1(body.c_str()), "\r\n"_s);
+}
+
+TEST(WebKit, NavigateToStreamingPrefetchWithDelayedResponsePolicy)
+{
+    static constexpr auto main =
+        "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/product\"]}]}</script>"
+        "<a id='link' href='/product'>link</a>"_s;
+
+    std::optional<Connection> prefetchConnection;
+    bool prefetchHeadersSent = false;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/product"_s) {
+                if (contains(request.span(), "Sec-Purpose: prefetch"_span)) {
+                    std::string chunk1 = "<html><head><link rel='stylesheet' href='/style.css'></head><body>CHUNK1<!--" + std::string(20000, 'a') + "-->";
+                    co_await connection.awaitableSend(makeString(
+                        "HTTP/1.1 200 OK\r\n"
+                        "Content-Type: text/html; charset=utf-8\r\n"
+                        "Vary: Accept-Encoding, Accept\r\n"
+                        "Transfer-Encoding: chunked\r\n"
+                        "Connection: close\r\n\r\n"_s,
+                        makeHTTPChunk(chunk1)));
+                    prefetchConnection = connection;
+                    prefetchHeadersSent = true;
+                    co_return;
+                }
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s } }, "<html><body>FALLBACK</body></html>"_s).serialize());
+                continue;
+            }
+            if (path == "/style.css"_s) {
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/css"_s } }, "body { color: green; }"_s).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    }, HTTPServer::Protocol::Https);
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    [webView loadRequest:server.request()];
+    [delegate waitForDidFinishNavigation];
+    while (!prefetchHeadersSent)
+        TestWebKitAPI::Util::spinRunLoop();
+    TestWebKitAPI::Util::runFor(0.1_s);
+
+    __block bool policyReplied = false;
+    __block bool committedBeforePolicyReply = false;
+    __block bool finished = false;
+    delegate.get().decidePolicyForNavigationResponse = ^(WKNavigationResponse *navigationResponse, void (^completionHandler)(WKNavigationResponsePolicy)) {
+        if ([navigationResponse.response.URL.path isEqualToString:@"/product"]) {
+            void (^copiedHandler)(WKNavigationResponsePolicy) = Block_copy(completionHandler);
+            prefetchConnection->send(makeString(makeHTTPChunk("<p>CHUNK2_END</p></body></html>"), "0\r\n\r\n"_s));
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(100 * NSEC_PER_MSEC)), mainDispatchQueueSingleton(), ^{
+                policyReplied = true;
+                copiedHandler(WKNavigationResponsePolicyAllow);
+                Block_release(copiedHandler);
+            });
+            return;
+        }
+        completionHandler(WKNavigationResponsePolicyAllow);
+    };
+    delegate.get().didCommitNavigation = ^(WKWebView *, WKNavigation *) {
+        if (!policyReplied)
+            committedBeforePolicyReply = true;
+    };
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+
+    [webView evaluateJavaScript:@"document.getElementById('link').click()" completionHandler:nil];
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&finished, 3_s));
+    EXPECT_TRUE(policyReplied);
+    EXPECT_FALSE(committedBeforePolicyReply);
+    EXPECT_FALSE([webView isLoading]);
+    EXPECT_WK_STREQ(@"/product", [webView URL].path);
+    EXPECT_WK_STREQ(@"complete", [webView stringByEvaluatingJavaScript:@"document.readyState"]);
+    EXPECT_WK_STREQ(@"CHUNK1\n\nCHUNK2_END", [webView stringByEvaluatingJavaScript:@"document.body.innerText"]);
+    EXPECT_WK_STREQ(@"1", [webView stringByEvaluatingJavaScript:@"String(document.styleSheets.length)"]);
+}
+
+TEST(WebKit, NavigateToInFlightPrefetchBeforeHeadersWithDelayedResponsePolicy)
+{
+    static constexpr auto main =
+        "<script type='speculationrules'>{\"prefetch\":[{\"source\":\"list\",\"urls\":[\"/product\"]}]}</script>"
+        "<a id='link' href='/product'>ORIGINAL_PAGE</a>"_s;
+
+    std::optional<Connection> prefetchConnection;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/product"_s) {
+                if (contains(request.span(), "Sec-Purpose: prefetch"_span)) {
+                    prefetchConnection = connection;
+                    co_return;
+                }
+                co_await connection.awaitableSend(HTTPResponse({ { "Content-Type"_s, "text/html"_s } }, "<html><body>FALLBACK</body></html>"_s).serialize());
+                continue;
+            }
+            co_await connection.awaitableSend(HTTPResponse(main).serialize());
+        }
+    }, HTTPServer::Protocol::Https);
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [delegate allowAnyTLSCertificate];
+    [webView setNavigationDelegate:delegate.get()];
+
+    [webView loadRequest:server.request()];
+    [delegate waitForDidFinishNavigation];
+    while (!prefetchConnection)
+        TestWebKitAPI::Util::spinRunLoop();
+
+    __block bool policyReplied = false;
+    __block bool committedBeforePolicyReply = false;
+    __block bool finished = false;
+    delegate.get().decidePolicyForNavigationResponse = ^(WKNavigationResponse *navigationResponse, void (^completionHandler)(WKNavigationResponsePolicy)) {
+        if ([navigationResponse.response.URL.path isEqualToString:@"/product"]) {
+            void (^copiedHandler)(WKNavigationResponsePolicy) = Block_copy(completionHandler);
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(100 * NSEC_PER_MSEC)), mainDispatchQueueSingleton(), ^{
+                policyReplied = true;
+                copiedHandler(WKNavigationResponsePolicyAllow);
+                Block_release(copiedHandler);
+            });
+            return;
+        }
+        completionHandler(WKNavigationResponsePolicyAllow);
+    };
+    delegate.get().didCommitNavigation = ^(WKWebView *, WKNavigation *) {
+        if (!policyReplied)
+            committedBeforePolicyReply = true;
+    };
+    delegate.get().didFinishNavigation = ^(WKWebView *, WKNavigation *) {
+        finished = true;
+    };
+
+    [webView evaluateJavaScript:@"document.getElementById('link').click()" completionHandler:nil];
+    [delegate waitForDidStartProvisionalNavigation];
+
+    prefetchConnection->send(
+        "HTTP/1.1 200 OK\r\n"
+        "Content-Type: text/html; charset=utf-8\r\n"
+        "Vary: Accept-Encoding, Accept\r\n"
+        "Content-Length: 38\r\n"
+        "Connection: close\r\n\r\n"
+        "<html><body>PRODUCT_BODY</body></html>"_s);
+
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&finished, 3_s));
+    EXPECT_TRUE(policyReplied);
+    EXPECT_FALSE(committedBeforePolicyReply);
+    EXPECT_FALSE([webView isLoading]);
+    EXPECT_WK_STREQ(@"/product", [webView URL].path);
+    EXPECT_WK_STREQ(@"PRODUCT_BODY", [webView stringByEvaluatingJavaScript:@"document.body.innerText"]);
 }
 
 } // namespace TestWebKitAPI
