@@ -1,0 +1,21 @@
+
+RUN(video.disableRemotePlayback = true)
+RUN(video.src = URL.createObjectURL(source))
+EVENT(sourceopen)
+RUN(sourceBuffer = source.addSourceBuffer('video/mp4; codecs="avc1.4d401e"'))
+RUN(sourceBuffer.appendBuffer(MP4.concat(init, makeSegment(1, 0))))
+EVENT(updateend)
+RUN(video.play())
+EVENT(playing)
+RUN(video.volume = 0.5)
+RUN(video.currentTime = 100.5)
+RUN(video.pause())
+EVENT(seeking)
+EXPECTED (video.seeking == 'true') OK
+EXPECTED (seekedCount == '0') OK
+EXPECTED (video.currentTime == '100.5') OK
+RUN(sourceBuffer.appendBuffer(makeSegment(2, 100000)))
+EXPECTED (video.seeking == 'false') OK
+EXPECTED (seekedCount == '1') OK
+END OF TEST
+

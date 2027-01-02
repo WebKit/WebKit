@@ -369,17 +369,8 @@ bool MediaPlayerPrivateGStreamerMSE::doSeek(const SeekTarget& target, float rate
                 // that HTML element attributes (like HTMLmedia.seeking) are not reseted
                 // before app receives "seeking" event
                 player->queueTaskOnEventLoop([this, weakThis = ThreadSafeWeakPtr { *this }] {
-                    RefPtr self = weakThis.get();
-                    if (!self)
-                        return;
-                    bool mustPreventPositionReset = m_isWaitingForPreroll && m_isSeeking;
-                    if (mustPreventPositionReset)
-                        m_cachedPosition = currentTime();
-                    didPreroll();
-                    if (mustPreventPositionReset) {
-                        propagateReadyStateToPlayer();
-                        invalidateCachedPosition();
-                    }
+                    if (RefPtr self = weakThis)
+                        didPreroll();
                 });
             }
         }
@@ -472,7 +463,7 @@ void MediaPlayerPrivateGStreamerMSE::didPreroll()
 
     if (m_isSeeking) {
         m_isSeeking = false;
-        m_canFallBackToLastFinishedSeekPosition = true;
+        m_cachedPosition = m_seekTarget.time;
         invalidateCachedPosition();
         GST_DEBUG("Seek complete because of preroll. currentMediaTime = %s", currentTime().toString());
         if (auto seekPromise = std::exchange(m_seekPromise, std::nullopt))

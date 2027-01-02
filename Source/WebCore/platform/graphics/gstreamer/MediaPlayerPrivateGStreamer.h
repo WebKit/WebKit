@@ -411,7 +411,6 @@ protected:
     mutable MediaTime m_cachedPosition;
     mutable bool m_isCachedPositionValid { false };
     mutable MediaTime m_cachedDuration;
-    bool m_canFallBackToLastFinishedSeekPosition { false };
     bool m_isChangingRate { false };
     bool m_didDownloadFinish { false };
     bool m_didErrorOccur { false };
