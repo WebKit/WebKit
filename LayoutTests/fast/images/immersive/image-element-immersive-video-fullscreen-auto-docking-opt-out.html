@@ -1,0 +1,82 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ ModelElementImmersiveEnabled=true ImageElementImmersiveEnabled=true shouldAcceptImmersiveEnvironmentRequests=true VideoFullscreenRequiresElementFullscreen=false immersiveEnvironmentSupportsAutoDocking=false ] -->
+<meta charset="utf-8">
+<title>&lt;img> immersive: video fullscreen auto-docking opt-out</title>
+<script src="../../../imported/w3c/web-platform-tests/resources/testdriver.js"></script>
+<script src="../../../resources/testdriver-vendor.js"></script>
+<script src="../../../resources/testharness.js"></script>
+<script src="../../../resources/testharnessreport.js"></script>
+<script src="../../../resources/ui-helper.js"></script>
+<script src="../../../media/media-file.js"></script>
+<body>
+<script>
+
+async function createImage(t)
+{
+    const image = document.createElement("img");
+    image.src = "resources/panorama.png";
+    document.body.appendChild(image);
+    t.add_cleanup(() => image.remove());
+    await image.decode();
+    return image;
+}
+
+async function createVideo(t)
+{
+    internals.settings.setFullScreenEnabled(false);
+    internals.setMockVideoPresentationModeEnabled(true);
+
+    const video = document.createElement("video");
+    document.body.appendChild(video);
+    t.add_cleanup(() => video.remove());
+
+    const loaded = new Promise(resolve => video.addEventListener("loadedmetadata", resolve, { once: true }));
+    video.src = findMediaFile("video", "../../../media/content/test");
+    await loaded;
+    return video;
+}
+
+async function enterAndExitVideoFullscreen(t, video)
+{
+    await test_driver.bless("fullscreen", () => video.webkitEnterFullscreen());
+    await t.step_wait(() => video.webkitDisplayingFullscreen && !internals.isChangingPresentationMode(video), "Waiting to enter video fullscreen");
+
+    const supportsAutoDocking = await UIHelper.lastVideoPresentationSupportsAutoDocking();
+
+    video.webkitExitFullscreen();
+    await t.step_wait(() => !video.webkitDisplayingFullscreen && !internals.isChangingPresentationMode(video), "Waiting to exit video fullscreen");
+
+    return supportsAutoDocking;
+}
+
+promise_test(async t => {
+    const video = await createVideo(t);
+    assert_true(await enterAndExitVideoFullscreen(t, video), "Video should auto-dock without an immersive environment");
+}, "Video fullscreen auto-docks when no immersive environment is presented");
+
+promise_test(async t => {
+    const video = await createVideo(t);
+    const image = await createImage(t);
+
+    await test_driver.bless("immersive");
+    await image.requestImmersive();
+    assert_equals(document.immersiveElement, image, "Image should be immersive");
+
+    assert_false(await enterAndExitVideoFullscreen(t, video), "Video should not auto-dock while the environment is presented");
+
+    await document.exitImmersive();
+}, "Video fullscreen does not auto-dock while an opted-out immersive image environment is presented");
+
+promise_test(async t => {
+    const video = await createVideo(t);
+    const image = await createImage(t);
+
+    await test_driver.bless("immersive");
+    await image.requestImmersive();
+    await document.exitImmersive();
+    assert_equals(document.immersiveElement, null, "No immersive element after exit");
+
+    assert_true(await enterAndExitVideoFullscreen(t, video), "Video should auto-dock after the environment is dismissed");
+}, "Video fullscreen auto-docks again after the opted-out immersive image environment is dismissed");
+
+</script>
+</body>

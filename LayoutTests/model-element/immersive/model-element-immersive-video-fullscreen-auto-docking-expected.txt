@@ -1,0 +1,3 @@
+
+PASS Video fullscreen auto-docks while an immersive environment with default settings is presented
+

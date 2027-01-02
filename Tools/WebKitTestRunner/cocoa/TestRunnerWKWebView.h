@@ -107,6 +107,7 @@
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 @property (nonatomic, assign) BOOL shouldAcceptImmersiveEnvironmentRequests;
+@property (nonatomic, assign) BOOL immersiveEnvironmentSupportsAutoDocking;
 #endif
 
 // Drives this view's fake _WKTranslationDelegate. One of "immediate", "async", "reverse", "fail",

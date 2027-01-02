@@ -30,6 +30,7 @@
 
 #include <WebCore/VideoPresentationInterfaceIOS.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/TypeCasts.h>
 
 OBJC_CLASS AVPlayerViewController;
 OBJC_CLASS WebAVPlayerController;
@@ -61,6 +62,7 @@ public:
     WEBCORE_EXPORT void setPlayerIdentifier(std::optional<MediaPlayerIdentifier>) final;
     WEBCORE_EXPORT bool mayAutomaticallyShowVideoPictureInPicture() const;
     bool isPlayingVideoInPictureInPicture() const;
+    Type type() const final { return Type::AVKitLegacy; }
     bool allowsPictureInPicturePlayback() const { return m_allowsPictureInPicturePlayback; }
     void presentFullscreen(bool animated, Function<void(BOOL, NSError *)>&&) final;
     void dismissFullscreen(bool animated, Function<void(BOOL, NSError *)>&&) final;
@@ -102,5 +104,9 @@ private:
 };
 
 } // namespace WebCore
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::VideoPresentationInterfaceAVKitLegacy)
+    static bool isType(const WebCore::VideoPresentationInterfaceCocoa& interface) { return interface.type() == WebCore::VideoPresentationInterfaceCocoa::Type::AVKitLegacy; }
+SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // PLATFORM(IOS_FAMILY) && HAVE(AVKIT)

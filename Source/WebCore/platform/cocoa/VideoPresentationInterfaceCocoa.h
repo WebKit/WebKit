@@ -104,6 +104,15 @@ public:
     virtual void applicationDidBecomeActive() { }
     virtual void swapFullscreenModesWith(VideoPresentationInterfaceCocoa&) { }
 
+    enum class Type : uint8_t {
+        AVKit,
+        AVKitLegacy,
+        LinearMediaKit,
+        Mac,
+        TVOS,
+    };
+    virtual Type type() const = 0;
+
     // Each of these is called by only one platform's manager. The defaults let the other platform's subclasses ignore them.
     virtual void setInlineRect(const FloatRect&, bool /* visible */) { } // iOS
     virtual void setHasVideoContentLayer(bool) { } // iOS

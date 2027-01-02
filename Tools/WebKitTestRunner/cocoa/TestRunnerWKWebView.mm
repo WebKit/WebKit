@@ -46,6 +46,7 @@
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
 #import <WebKit/WKImmersiveEnvironment.h>
 #import <WebKit/WKImmersiveEnvironmentDelegate.h>
+#import <WebKit/WKImmersiveEnvironmentPrivate.h>
 #endif
 
 #if PLATFORM(MAC)
@@ -251,6 +252,7 @@ IGNORE_WARNINGS_END
 #endif
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
         self.immersiveEnvironmentDelegate = self;
+        self.immersiveEnvironmentSupportsAutoDocking = YES;
 #endif
         self._translationDelegate = self;
     }
@@ -909,6 +911,8 @@ static bool isQuickboardViewController(UIViewController *viewController)
 
 - (void)webView:(WKWebView *)webView presentImmersiveEnvironment:(WKImmersiveEnvironment *)environment completionHandler:(void (^)(NSError * _Nullable))completionHandler
 {
+    if (!self.immersiveEnvironmentSupportsAutoDocking)
+        environment._supportsAutoDocking = NO;
     completionHandler(nil);
 }
 

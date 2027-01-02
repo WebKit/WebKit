@@ -29,6 +29,7 @@
 
 #include <WebCore/VideoPresentationInterfaceIOS.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/TypeCasts.h>
 
 OBJC_CLASS WKCaptionLayerLayoutManager;
 OBJC_CLASS WKSLinearMediaPlayer;
@@ -51,6 +52,7 @@ public:
     ~VideoPresentationInterfaceLMK();
 
     void captionsLayerBoundsChanged(const WebCore::FloatRect&);
+    void setSupportsAutoDocking(bool);
 
 private:
     VideoPresentationInterfaceLMK(WebCore::PlaybackSessionInterfaceCocoa&);
@@ -58,6 +60,7 @@ private:
     bool pictureInPictureWasStartedWhenEnteringBackground() const final { return false; }
     bool mayAutomaticallyShowVideoPictureInPicture() const final { return false; }
     bool isPlayingVideoInPictureInPicture() const final { return false; }
+    Type type() const final { return Type::LinearMediaKit; }
     void setupFullscreen(const WebCore::FloatRect&, const WebCore::FloatSize&, UIView*, WebCore::HTMLMediaElementEnums::VideoFullscreenMode, bool, bool, bool) final;
     void hasVideoChanged(bool) final { }
     void finalizeSetup() final;
@@ -98,8 +101,13 @@ private:
 #endif
 
     CompletionHandler<void(bool)> m_exitExternalPlaybackHandler;
+    bool m_supportsAutoDocking { true };
 };
 
 } // namespace WebKit
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebKit::VideoPresentationInterfaceLMK)
+    static bool isType(const WebCore::VideoPresentationInterfaceCocoa& interface) { return interface.type() == WebCore::VideoPresentationInterfaceCocoa::Type::LinearMediaKit; }
+SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // ENABLE(LINEAR_MEDIA_PLAYER)

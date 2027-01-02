@@ -29,6 +29,7 @@
 
 #include <WebCore/VideoPresentationInterfaceIOS.h>
 #include <wtf/TZoneMalloc.h>
+#include <wtf/TypeCasts.h>
 
 OBJC_CLASS WKSExperienceController;
 OBJC_CLASS WKExperienceControllerDelegate;
@@ -58,6 +59,7 @@ private:
     bool pictureInPictureWasStartedWhenEnteringBackground() const final { return false; }
     bool mayAutomaticallyShowVideoPictureInPicture() const final { return false; }
     bool isPlayingVideoInPictureInPicture() const final { return false; }
+    Type type() const final { return Type::AVKit; }
     void setupFullscreen(const WebCore::FloatRect&, const WebCore::FloatSize&, UIView*, WebCore::HTMLMediaElementEnums::VideoFullscreenMode, bool, bool, bool) final;
     void hasVideoChanged(bool) final { }
     void finalizeSetup() final;
@@ -90,5 +92,9 @@ private:
 };
 
 } // namespace WebKit
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebKit::VideoPresentationInterfaceAVKit)
+    static bool isType(const WebCore::VideoPresentationInterfaceCocoa& interface) { return interface.type() == WebCore::VideoPresentationInterfaceCocoa::Type::AVKit; }
+SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // HAVE(AVEXPERIENCECONTROLLER)

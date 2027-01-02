@@ -75,6 +75,7 @@ public:
     bool runInCrossOriginFrame() const { return boolTestRunnerFeatureValue("runInCrossOriginFrame"); }
     bool shouldHandleRunOpenPanel() const { return boolTestRunnerFeatureValue("shouldHandleRunOpenPanel"); }
     bool shouldAcceptImmersiveEnvironmentRequests() const { return boolTestRunnerFeatureValue("shouldAcceptImmersiveEnvironmentRequests"); }
+    bool immersiveEnvironmentSupportsAutoDocking() const { return boolTestRunnerFeatureValue("immersiveEnvironmentSupportsAutoDocking"); }
     bool shouldPresentPopovers() const { return boolTestRunnerFeatureValue("shouldPresentPopovers"); }
     bool shouldShowSpellCheckingDots() const { return boolTestRunnerFeatureValue("spellCheckingDots"); }
     bool shouldShowTouches() const { return boolTestRunnerFeatureValue("shouldShowTouches"); }

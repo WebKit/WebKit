@@ -41,6 +41,7 @@
 #include <wtf/RetainPtr.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/ThreadSafeWeakPtr.h>
+#include <wtf/TypeCasts.h>
 #include <wtf/text/WTFString.h>
 
 OBJC_CLASS NSWindow;
@@ -97,6 +98,7 @@ public:
     WEBCORE_EXPORT void clearMode(HTMLMediaElementEnums::VideoFullscreenMode, VideoPresentationModel::ShouldNotifyMediaElement) final;
 
     WEBCORE_EXPORT bool isPlayingVideoInPictureInPicture() const final;
+    Type type() const final { return Type::Mac; }
 
     bool mayAutomaticallyShowVideoPictureInPicture() const final { return false; }
     void applicationDidBecomeActive() final { }
@@ -133,5 +135,9 @@ private:
 };
 
 } // namespace WebCore
+
+SPECIALIZE_TYPE_TRAITS_BEGIN(WebCore::VideoPresentationInterfaceMac)
+    static bool isType(const WebCore::VideoPresentationInterfaceCocoa& interface) { return interface.type() == WebCore::VideoPresentationInterfaceCocoa::Type::Mac; }
+SPECIALIZE_TYPE_TRAITS_END()
 
 #endif // PLATFORM(MAC) && ENABLE(VIDEO_PRESENTATION_MODE)

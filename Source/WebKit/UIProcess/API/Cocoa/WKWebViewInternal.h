@@ -628,6 +628,7 @@ struct LiveResizeSnapshotState {
 - (void)_presentImmersiveImageElement:(CGImageRef)image focalLengthIn35mm:(NSNumber *)focalLengthIn35mm frameInfo:(WKFrameInfo *)frameInfo completion:(CompletionHandler<void(bool)>&&)completion;
 #endif
 - (void)_dismissImmersiveElement:(CompletionHandler<void()>&&)completion;
+- (void)_immersiveEnvironmentDidChangeSupportsAutoDocking:(WKImmersiveEnvironment *)environment;
 #endif
 
 #if ENABLE(ATTACHMENT_ELEMENT)

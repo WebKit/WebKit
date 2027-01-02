@@ -194,7 +194,9 @@ public:
     bool isVisible() const;
 
     void setMockVideoPresentationModeEnabled(bool enabled) { m_mockVideoPresentationModeEnabled = enabled; }
+    void setSupportsAutoDocking(bool);
     WebCore::FloatRect lastSetupFullscreenRectForTesting() const { return m_lastSetupFullscreenRectForTesting; }
+    bool lastSetupFullscreenSupportsAutoDockingForTesting() const { return m_lastSetupFullscreenSupportsAutoDockingForTesting; }
     RetainPtr<NSDictionary> projectionStateForTesting() const;
     bool setSpatialCameraForTesting(double yaw, double pitch, double fieldOfView);
 
@@ -370,6 +372,8 @@ private:
     bool m_mockVideoPresentationModeEnabled { false };
     WebCore::FloatSize m_mockPictureInPictureWindowSize { DefaultMockPictureInPictureWindowWidth, DefaultMockPictureInPictureWindowHeight };
     WebCore::FloatRect m_lastSetupFullscreenRectForTesting;
+    bool m_supportsAutoDocking { true };
+    bool m_lastSetupFullscreenSupportsAutoDockingForTesting { true };
     HashMap<PlaybackSessionContextIdentifier, WebCore::PlatformLayerIdentifier> m_projectionLayerIDs;
     HashMap<PlaybackSessionContextIdentifier, WebCore::PlatformLayerIdentifier> m_projectionAdoptedLayerIDs;
     HashMap<PlaybackSessionContextIdentifier, ProjectionLayerTakeover> m_projectionLayerTakeovers;

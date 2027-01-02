@@ -451,6 +451,7 @@ bool TestController::platformResetStateToConsistentValues(const TestOptions& opt
 
 #if ENABLE(MODEL_ELEMENT_IMMERSIVE)
         webView.shouldAcceptImmersiveEnvironmentRequests = options.shouldAcceptImmersiveEnvironmentRequests();
+        webView.immersiveEnvironmentSupportsAutoDocking = options.immersiveEnvironmentSupportsAutoDocking();
 #endif
 
         UIScrollView *scrollView = webView.scrollView;

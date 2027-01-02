@@ -374,6 +374,10 @@ public:
     virtual bool isShowingPopover() const { notImplemented(); return false; }
     virtual bool isPresentingModally() const { notImplemented(); return false; }
 
+    // Video Presentation
+
+    virtual bool lastVideoPresentationSupportsAutoDocking() const { notImplemented(); return true; }
+
     // Context Menus
 
     virtual bool isDismissingMenu() const { notImplemented(); return false; }

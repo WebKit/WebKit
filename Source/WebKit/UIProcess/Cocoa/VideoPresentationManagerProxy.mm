@@ -912,6 +912,17 @@ void VideoPresentationManagerProxy::requestHideAndExitFullscreen()
         interface->requestHideAndExitFullscreen();
 }
 
+void VideoPresentationManagerProxy::setSupportsAutoDocking(bool supportsAutoDocking)
+{
+    m_supportsAutoDocking = supportsAutoDocking;
+#if ENABLE(LINEAR_MEDIA_PLAYER)
+    for (auto& [model, interface] : borrow(m_contextMap).values()) {
+        if (RefPtr lmkInterface = dynamicDowncast<VideoPresentationInterfaceLMK>(interface))
+            lmkInterface->setSupportsAutoDocking(supportsAutoDocking);
+    }
+#endif
+}
+
 bool VideoPresentationManagerProxy::hasMode(HTMLMediaElementEnums::VideoFullscreenMode mode) const
 {
     for (auto& [model, interface] : borrow(m_contextMap).values()) {
@@ -998,6 +1009,11 @@ VideoPresentationManagerProxy::ModelInterfacePair VideoPresentationManagerProxy:
     Ref model = VideoPresentationModelContext::create(*this, playbackSessionModel, contextId);
     Ref playbackSessionInterface = playbackSessionManagerProxy->ensureInterface(contextId);
     Ref interface = videoPresentationInterface(page.get(), playbackSessionInterface.get());
+
+#if ENABLE(LINEAR_MEDIA_PLAYER)
+    if (RefPtr lmkInterface = dynamicDowncast<VideoPresentationInterfaceLMK>(interface))
+        lmkInterface->setSupportsAutoDocking(m_supportsAutoDocking);
+#endif
 
 #if HAVE(PIP_SKIP_PREROLL)
     interface->setPlaybackStateEnabled(page->preferences().pictureInPicturePlaybackStateEnabled());
@@ -1830,6 +1846,8 @@ void VideoPresentationManagerProxy::setupFullscreenWithID(IPC::Connection& conne
         return;
 
     m_lastSetupFullscreenRectForTesting = screenRect;
+
+    m_lastSetupFullscreenSupportsAutoDockingForTesting = m_supportsAutoDocking;
 
     auto contextId = contextIdForConnection(connection, identifier);
 
