@@ -27,6 +27,7 @@
 #define PAS_EXPENDABLE_MEMORY_H
 
 #include "pas_heap_kind.h"
+#include "pas_memory_flavor.h"
 
 PAS_BEGIN_EXTERN_C;
 
@@ -52,6 +53,10 @@ struct pas_expendable_memory {
 };
 
 #define PAS_EXPENDABLE_MEMORY_PAGE_SIZE 16384llu
+
+/* The flavor of all expendable memory: compact expendable memory comes from the compact bootstrap free heap, inside
+   the compact heap reservation, and large expendable memory comes from the plain bootstrap free heap. */
+#define PAS_EXPENDABLE_MEMORY_FLAVOR pas_memory_flavor_plain
 
 PAS_API extern pas_expendable_memory_state_version pas_expendable_memory_version_counter;
 

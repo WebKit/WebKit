@@ -56,11 +56,16 @@ enum pas_memory_flavor {
        FIXME: allocate JIT memory as a reservation from within libpas
        Currently, it's mapped outside of the library and donated to us. */
     pas_memory_flavor_rwx,
+
+    /* Anonymous RW memory for metadata that needs more protection than plain memory, starting with
+       the root bootstrap heap's (and so the congregation's) data structures. It is never used for
+       heap payloads. For now it is mapped exactly like _plain. */
+    pas_memory_flavor_protected,
 };
 
 typedef enum pas_memory_flavor pas_memory_flavor;
 
-#define PAS_NUM_MEMORY_FLAVORS 3u
+#define PAS_NUM_MEMORY_FLAVORS 4u
 /* pas_large_sharing_node stores the flavor in a bitfield of this many bits. */
 #define PAS_MEMORY_FLAVOR_NUM_BITS 2u
 #if PAS_COMPILER(CLANG)
@@ -77,6 +82,7 @@ static PAS_ALWAYS_INLINE bool pas_memory_flavor_libpas_can_map(pas_memory_flavor
     switch (flavor) {
     case pas_memory_flavor_plain:
     case pas_memory_flavor_mte:
+    case pas_memory_flavor_protected:
         return true;
     case pas_memory_flavor_rwx:
         return false;
@@ -92,6 +98,7 @@ static PAS_ALWAYS_INLINE bool pas_memory_flavor_client_owns_permissions(pas_memo
     switch (flavor) {
     case pas_memory_flavor_plain:
     case pas_memory_flavor_mte:
+    case pas_memory_flavor_protected:
         return false;
     case pas_memory_flavor_rwx:
         return true;
@@ -105,6 +112,7 @@ static PAS_ALWAYS_INLINE bool pas_memory_flavor_is_executable(pas_memory_flavor 
     switch (flavor) {
     case pas_memory_flavor_plain:
     case pas_memory_flavor_mte:
+    case pas_memory_flavor_protected:
         return false;
     case pas_memory_flavor_rwx:
         return true;
@@ -132,6 +140,8 @@ static inline const char* pas_memory_flavor_get_string(pas_memory_flavor flavor)
         return "mte";
     case pas_memory_flavor_rwx:
         return "rwx";
+    case pas_memory_flavor_protected:
+        return "protected";
     }
     PAS_ASSERT_NOT_REACHED();
     return NULL;

@@ -36,8 +36,21 @@
 #define PAS_LARGE_FREE_HEAP_NAME pas_large_utility_free_heap
 #define PAS_LARGE_FREE_HEAP_ID(suffix) pas_large_utility_free_heap ## suffix
 #define PAS_LARGE_FREE_HEAP_MEMORY_SOURCE pas_bootstrap_free_heap_try_allocate_with_alignment
+#define PAS_LARGE_FREE_HEAP_MEMORY_FLAVOR pas_memory_flavor_plain
 #include "pas_large_free_heap_definitions.def"
 #undef PAS_LARGE_FREE_HEAP_NAME
 #undef PAS_LARGE_FREE_HEAP_ID
+#undef PAS_LARGE_FREE_HEAP_MEMORY_SOURCE
+#undef PAS_LARGE_FREE_HEAP_MEMORY_FLAVOR
+
+#define PAS_LARGE_FREE_HEAP_NAME pas_protected_large_utility_free_heap
+#define PAS_LARGE_FREE_HEAP_ID(suffix) pas_protected_large_utility_free_heap ## suffix
+#define PAS_LARGE_FREE_HEAP_MEMORY_SOURCE pas_root_bootstrap_free_heap_try_allocate_with_alignment
+#define PAS_LARGE_FREE_HEAP_MEMORY_FLAVOR pas_memory_flavor_protected
+#include "pas_large_free_heap_definitions.def"
+#undef PAS_LARGE_FREE_HEAP_NAME
+#undef PAS_LARGE_FREE_HEAP_ID
+#undef PAS_LARGE_FREE_HEAP_MEMORY_SOURCE
+#undef PAS_LARGE_FREE_HEAP_MEMORY_FLAVOR
 
 #endif /* LIBPAS_ENABLED */

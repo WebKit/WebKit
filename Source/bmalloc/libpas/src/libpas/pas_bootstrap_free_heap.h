@@ -36,9 +36,20 @@ PAS_BEGIN_EXTERN_C;
 
 #define PAS_BOOTSTRAP_FREE_LIST_MINIMUM_SIZE 4u
 
-/* There is one bootstrap free heap per memory flavor that libpas can map itself. They must stay
-   separate so that memory of different flavors is never coalesced. pas_bootstrap_free_heap is the
-   plain one, which is what all of libpas's internal data structures use. */
+/* pas_root_bootstrap_free_heap is the one that sets libpas up: it is the only bootstrap free heap
+   that holds its own free list (overflowing into a small static array while that list grows), and
+   it holds the free lists of all the other ones, as well as the congregation's dynamically allocated
+   metadata. It hands out protected memory (pas_memory_flavor_protected).
+
+   Beyond it, there is one bootstrap free heap per memory flavor that libpas can map itself. They
+   must stay separate so that memory of different flavors is never coalesced. pas_bootstrap_free_heap
+   is the plain one, which is what all of libpas's internal data structures use. */
+
+#define PAS_SIMPLE_FREE_HEAP_NAME pas_root_bootstrap_free_heap
+#define PAS_SIMPLE_FREE_HEAP_ID(suffix) pas_root_bootstrap_free_heap ## suffix
+#include "pas_simple_free_heap_declarations.def"
+#undef PAS_SIMPLE_FREE_HEAP_NAME
+#undef PAS_SIMPLE_FREE_HEAP_ID
 
 #define PAS_SIMPLE_FREE_HEAP_NAME pas_bootstrap_free_heap
 #define PAS_SIMPLE_FREE_HEAP_ID(suffix) pas_bootstrap_free_heap ## suffix

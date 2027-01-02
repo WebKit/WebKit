@@ -33,8 +33,16 @@
 
 PAS_BEGIN_EXTERN_C;
 
+/* Draws plain memory from pas_bootstrap_free_heap. */
 #define PAS_LARGE_FREE_HEAP_NAME pas_large_utility_free_heap
 #define PAS_LARGE_FREE_HEAP_ID(suffix) pas_large_utility_free_heap ## suffix
+#include "pas_large_free_heap_declarations.def"
+#undef PAS_LARGE_FREE_HEAP_NAME
+#undef PAS_LARGE_FREE_HEAP_ID
+
+/* Draws protected memory (pas_memory_flavor_protected) from pas_root_bootstrap_free_heap. */
+#define PAS_LARGE_FREE_HEAP_NAME pas_protected_large_utility_free_heap
+#define PAS_LARGE_FREE_HEAP_ID(suffix) pas_protected_large_utility_free_heap ## suffix
 #include "pas_large_free_heap_declarations.def"
 #undef PAS_LARGE_FREE_HEAP_NAME
 #undef PAS_LARGE_FREE_HEAP_ID

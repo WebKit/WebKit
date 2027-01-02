@@ -357,7 +357,7 @@ static void update_min_heap(pas_large_sharing_node* node)
     if (verbose)
         pas_log("belongs!\n");
     
-    pas_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
+    pas_root_bootstrap_free_heap_allocation_config_construct(&allocation_config, pas_lock_is_held);
     
     pas_large_sharing_min_heap_add(
         &pas_large_sharing_pool_instance.min_heap, node, &allocation_config);

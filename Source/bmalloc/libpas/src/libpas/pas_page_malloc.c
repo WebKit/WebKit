@@ -234,34 +234,85 @@ PAS_NEVER_INLINE size_t pas_page_malloc_alignment_shift_slow(void)
 }
 
 #if PAS_ENABLE_MTE && PAS_OS(DARWIN)
+/* Maps memory with MTE tag storage, either anywhere (address == NULL) or in place over the existing pages at address.
+   Remapping memory with mmap or mach_vm_map clears its tagged status unless tag storage is asked for again, so memory
+   that has tag storage must always be (re)mapped this way. Returns NULL if the mapping fails.
+   FIXME: zero memory in place with mach_vm_behavior_set instead of remapping it rdar://160813532 */
 /* The logging is unreachable in builds where PAS_MTE_FEATURE_LOG_PAGE_ALLOC can't be enabled. */
 PAS_IGNORE_WARNINGS_BEGIN("unreachable-code")
-static void* try_map_pages_with_mte_tag_storage(size_t size)
+static void* map_pages_with_mte_tag_storage(void* address, size_t size)
 {
     const vm_inherit_t child_process_inheritance = VM_INHERIT_DEFAULT;
     const bool copy = false;
     const vm_prot_t protections = VM_PROT_WRITE | VM_PROT_READ;
-    mach_vm_address_t result = 0;
+    mach_vm_address_t result = (mach_vm_address_t)address;
     kern_return_t vm_map_result;
 
     vm_map_result = mach_vm_map(
-        mach_task_self(), &result, size, pas_page_malloc_alignment() - 1,
-        VM_FLAGS_ANYWHERE | PAS_VM_MTE | PAS_VM_TAG, MEMORY_OBJECT_NULL, 0, copy,
-        protections, protections, child_process_inheritance);
+        mach_task_self(), &result, size, address ? 0 : pas_page_malloc_alignment() - 1,
+        (address ? VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE : VM_FLAGS_ANYWHERE) | PAS_VM_MTE | PAS_VM_TAG,
+        MEMORY_OBJECT_NULL, 0, copy, protections, protections, child_process_inheritance);
     if (vm_map_result != KERN_SUCCESS) {
-        errno = 0; /* See the comment in pas_page_malloc_try_map_pages. */
+        errno = 0; /* See the comment in map_pages. */
         if (PAS_MTE_FEATURE_ENABLED(PAS_MTE_FEATURE_LOG_PAGE_ALLOC))
             printf("[MTE]\tFailed to map %zu bytes with VM_FLAGS_MTE.\n", size);
         return NULL;
     }
 
-    PAS_RECORD_STAT(page_alloc_counts, size, true);
     if (PAS_MTE_FEATURE_ENABLED(PAS_MTE_FEATURE_LOG_PAGE_ALLOC))
         printf("[MTE]\tMapped %zu bytes from %p to %p with VM_FLAGS_MTE.\n", size, (void*)result, (void*)(result + size));
     return (void*)result;
 }
 PAS_IGNORE_WARNINGS_END
 #endif /* PAS_ENABLE_MTE && PAS_OS(DARWIN) */
+
+#if !PAS_OS(WINDOWS)
+/* Whether memory of this flavor is mapped with MTE tag storage. */
+static bool uses_mte_tag_storage(pas_memory_flavor flavor)
+{
+#if PAS_ENABLE_MTE && PAS_OS(DARWIN)
+    return pas_mte_is_mte_enabled() && pas_memory_flavor_needs_mte_tag_storage(flavor);
+#else
+    PAS_UNUSED_PARAM(flavor);
+    return false;
+#endif
+}
+
+/* The base protection of memory of a flavor that libpas maps: what it is mapped with, and what commit restores after
+   decommit's PROT_NONE. (Dynamic protections like that one aren't part of the flavor.) */
+static int base_protection_for_flavor(pas_memory_flavor flavor)
+{
+    PAS_ASSERT(pas_memory_flavor_libpas_can_map(flavor), flavor);
+    return PROT_READ | PROT_WRITE;
+}
+
+/* Maps size bytes of memory of the given flavor, either anywhere (address == NULL) or in place over the existing
+   pages at address, which replaces them with fresh zero pages. This is the one place that knows how memory of each
+   flavor that libpas maps is mapped, so that remapping memory in place to zero-fill it never changes its flavor.
+   Returns NULL if the mapping fails. */
+static void* map_pages(void* address, size_t size, pas_memory_flavor flavor)
+{
+    void* result;
+
+    PAS_ASSERT(pas_memory_flavor_libpas_can_map(flavor), flavor);
+
+#if PAS_ENABLE_MTE && PAS_OS(DARWIN)
+    if (uses_mte_tag_storage(flavor))
+        return map_pages_with_mte_tag_storage(address, size);
+#endif
+
+    result = mmap(address, size, base_protection_for_flavor(flavor),
+                  MAP_PRIVATE | MAP_ANON | PAS_NORESERVE | (address ? MAP_FIXED : 0), PAS_VM_TAG, 0);
+    if (result == MAP_FAILED) {
+        errno = 0; /* Clear the error so that we don't leak errno in those
+                      cases where we handle the allocation failure
+                      internally. If we want to set errno for clients then we
+                      do that explicitly. */
+        return NULL;
+    }
+    return result;
+}
+#endif /* !PAS_OS(WINDOWS) */
 
 static void*
 pas_page_malloc_try_map_pages(size_t size, pas_memory_flavor flavor)
@@ -280,22 +331,12 @@ pas_page_malloc_try_map_pages(size_t size, pas_memory_flavor flavor)
 
     return virtual_alloc_with_retry(NULL, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 #else
-    void* mmap_result = NULL;
+    void* mmap_result;
 
-#if PAS_ENABLE_MTE && PAS_OS(DARWIN)
-    if (pas_mte_is_mte_enabled() && pas_memory_flavor_needs_mte_tag_storage(flavor))
-        return try_map_pages_with_mte_tag_storage(size);
-#endif
-
-    mmap_result = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON | PAS_NORESERVE, PAS_VM_TAG, 0);
-    if (mmap_result == MAP_FAILED) {
-        errno = 0; /* Clear the error so that we don't leak errno in those
-                      cases where we handle the allocation failure
-                      internally. If we want to set errno for clients then we
-                      do that explicitly. */
+    mmap_result = map_pages(NULL, size, flavor);
+    if (!mmap_result)
         return NULL;
-    } else
-        PAS_RECORD_STAT(page_alloc_counts, size, false);
+    PAS_RECORD_STAT(page_alloc_counts, size, uses_mte_tag_storage(flavor));
 
 #if PAS_OS(LINUX)
     prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, mmap_result, size, PAS_VM_TAG_NAME);
@@ -429,28 +470,6 @@ static void pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported(void)
 }
 #endif
 
-#if PAS_ENABLE_MTE && PAS_OS(DARWIN)
-/* Remapping memory with mmap or mach_vm_map clears its tagged status unless we ask for tag storage
-   again, so memory that has MTE tag storage must be remapped with PAS_VM_MTE.
-   FIXME: use mach_vm_behavior_set instead rdar://160813532 */
-static void zero_fill_pages_with_mte_tag_storage(void* base, size_t size)
-{
-    const vm_inherit_t child_process_inheritance = VM_INHERIT_DEFAULT;
-    const bool copy = false;
-    mach_vm_address_t address = (mach_vm_address_t)base;
-    kern_return_t vm_map_result;
-
-    vm_map_result = mach_vm_map(
-        mach_task_self(), &address, size, 0,
-        VM_FLAGS_FIXED | VM_FLAGS_OVERWRITE | PAS_VM_MTE | PAS_VM_TAG, MEMORY_OBJECT_NULL, 0, copy,
-        VM_PROT_DEFAULT, VM_PROT_ALL, child_process_inheritance);
-    if (vm_map_result != KERN_SUCCESS)
-        errno = 0;
-    PAS_ASSERT(vm_map_result == KERN_SUCCESS, vm_map_result);
-    PAS_ASSERT(address == (mach_vm_address_t)base, (uintptr_t)address, (uintptr_t)base);
-}
-#endif /* PAS_ENABLE_MTE && PAS_OS(DARWIN) */
-
 void pas_page_malloc_zero_fill(void* base, size_t size, pas_memory_flavor flavor)
 {
     PAS_ASSERT(!pas_memory_flavor_client_owns_permissions(flavor), flavor);
@@ -490,20 +509,27 @@ void pas_page_malloc_zero_fill(void* base, size_t size, pas_memory_flavor flavor
     PAS_UNUSED_PARAM(result);
 
     PAS_PROFILE(ZERO_FILL_PAGE, base, size, flags, tag);
-#if PAS_ENABLE_MTE && PAS_OS(DARWIN)
-    if (PAS_USE_MTE && pas_memory_flavor_needs_mte_tag_storage(flavor)) {
-        zero_fill_pages_with_mte_tag_storage(base, size);
-        return;
-    }
-#endif
 #if PAS_OS(LINUX)
+    /* MADV_DONTNEED zeroes anonymous memory in place, keeping its mapping. */
     result = madvise(base, size, MADV_DONTNEED);
     PAS_ASSERT(!result);
 #else
-    result_ptr = mmap(base, size, PROT_READ | PROT_WRITE, flags, tag, 0);
+    /* Replace the pages with fresh zero pages, mapped just as memory of this flavor is mapped to begin with. */
+    result_ptr = map_pages(base, size, flavor);
     PAS_ASSERT(result_ptr == base, (uintptr_t)result_ptr, (uintptr_t)base);
 #endif
 #endif /* PAS_OS(WINDOWS) */
+}
+
+void pas_page_malloc_set_madv_zero_supported_for_testing(bool supported)
+{
+#if PAS_USE_MADV_ZERO
+    pthread_once(&pas_syscall_support_data_instance.madv_zero_once_control,
+                 pas_page_malloc_zero_fill_latch_if_madv_zero_is_supported);
+    pas_syscall_support_data_instance.madv_zero_supported = supported;
+#else
+    PAS_UNUSED_PARAM(supported);
+#endif
 }
 
 static void commit_impl(void* ptr, size_t size, bool do_mprotect, bool is_symmetric, pas_memory_flavor flavor)
@@ -527,7 +553,7 @@ static void commit_impl(void* ptr, size_t size, bool do_mprotect, bool is_symmet
 #if PAS_OS(WINDOWS)
         PAS_ASSERT(virtual_alloc_with_retry(ptr, size, MEM_COMMIT, PAGE_READWRITE));
 #else
-        PAS_SYSCALL(mprotect((void*)base_as_int, end_as_int - base_as_int, PROT_READ | PROT_WRITE));
+        PAS_SYSCALL(mprotect((void*)base_as_int, end_as_int - base_as_int, base_protection_for_flavor(flavor)));
 #endif
     }
 

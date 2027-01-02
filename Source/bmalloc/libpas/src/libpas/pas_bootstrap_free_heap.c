@@ -63,6 +63,17 @@ static void initialize_config(pas_large_free_heap_config* config, pas_memory_fla
     config->deallocator_arg = NULL;
 }
 
+static void pas_root_bootstrap_free_heap_initialize_config(pas_large_free_heap_config* config)
+{
+    initialize_config(config, pas_memory_flavor_protected);
+}
+
+#define PAS_SIMPLE_FREE_HEAP_NAME pas_root_bootstrap_free_heap
+#define PAS_SIMPLE_FREE_HEAP_ID(suffix) pas_root_bootstrap_free_heap ## suffix
+#include "pas_simple_free_heap_definitions.def"
+#undef PAS_SIMPLE_FREE_HEAP_NAME
+#undef PAS_SIMPLE_FREE_HEAP_ID
+
 static void pas_bootstrap_free_heap_initialize_config(pas_large_free_heap_config* config)
 {
     initialize_config(config, pas_memory_flavor_plain);

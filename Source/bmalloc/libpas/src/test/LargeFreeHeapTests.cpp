@@ -24,6 +24,7 @@
  */
 
 #include "TestHarness.h"
+#include <algorithm>
 #include <functional>
 #include <memory>
 #include "pas_bootstrap_free_heap.h"
@@ -32,6 +33,8 @@
 #include "pas_large_free.h"
 #include "pas_large_free_heap_config.h"
 #include "pas_large_free_heap_helpers.h"
+#include "pas_large_sharing_pool.h"
+#include "pas_large_utility_free_heap.h"
 #include "pas_page_malloc.h"
 #include "pas_page_sharing_pool.h"
 #include "pas_simple_large_free_heap.h"
@@ -445,8 +448,9 @@ void testBootstrapHeap(const vector<Action>& actions,
     for (const Free& free : frees)
         newFrees.insert(Free(free.begin + slab, free.end + slab));
     
+    /* The root bootstrap free heap is the one that holds its own free list. */
     testLargeFreeHeapImpl(
-        &pas_bootstrap_free_heap, newActions, newFrees, typeSize,
+        &pas_root_bootstrap_free_heap, newActions, newFrees, typeSize,
         pas_simple_large_free_heap_try_allocate,
         pas_simple_large_free_heap_deallocate,
         pas_simple_large_free_heap_for_each_free);
@@ -475,7 +479,7 @@ void testGiveBackGuardOnAllocationFailure(bool talksToLargeSharingPool)
 
     pas_heap_lock_lock();
     void* result = pas_large_free_heap_helpers_try_allocate_with_alignment(
-        &heap, failingMemorySource, &numAllocatedObjectBytes, &numAllocatedObjectBytesPeak,
+        &heap, failingMemorySource, pas_memory_flavor_plain, &numAllocatedObjectBytes, &numAllocatedObjectBytesPeak,
         100, alignSimple(1), "test-give-back-guard");
     pas_heap_lock_unlock();
 
@@ -660,6 +664,55 @@ void testZeroSizeAllocationIsAllZero(bool useFastHeap)
         testFastLargeFreeHeap(actions, frees, 1);
     else
         testSimpleLargeFreeHeap(actions, frees, 1);
+}
+
+} // anonymous namespace
+
+namespace {
+
+// The protected large utility free heap gets its memory from the root bootstrap heap, and tells the large sharing pool
+// that the memory is protected.
+struct FlavorCheckData {
+    uintptr_t begin;
+    uintptr_t end;
+    size_t numBytesSeen { 0 };
+    bool allProtected { true };
+};
+
+bool checkFlavorVisitor(pas_large_sharing_node* node, void* arg)
+{
+    FlavorCheckData* data = static_cast<FlavorCheckData*>(arg);
+    if (node->range.end <= data->begin || node->range.begin >= data->end)
+        return true;
+    data->numBytesSeen += std::min(node->range.end, data->end) - std::max(node->range.begin, data->begin);
+    if (node->memory_flavor != pas_memory_flavor_protected)
+        data->allProtected = false;
+    return true;
+}
+
+void testProtectedLargeUtilityFreeHeapUsesRootBootstrapHeap()
+{
+    static constexpr size_t size = static_cast<size_t>(4) << 20;
+
+    pas_heap_lock_lock();
+
+    size_t rootMappedBefore = pas_root_bootstrap_free_heap.num_mapped_bytes;
+    size_t allocatedBefore = pas_protected_large_utility_free_heap_num_allocated_object_bytes;
+
+    void* ptr = pas_protected_large_utility_free_heap_allocate(size, "test");
+    CHECK(ptr);
+    CHECK_EQUAL(pas_protected_large_utility_free_heap_num_allocated_object_bytes, allocatedBefore + size);
+    CHECK_GREATER_EQUAL(pas_root_bootstrap_free_heap.num_mapped_bytes, rootMappedBefore + size);
+
+    FlavorCheckData data { reinterpret_cast<uintptr_t>(ptr), reinterpret_cast<uintptr_t>(ptr) + size };
+    pas_large_sharing_pool_for_each(checkFlavorVisitor, &data, pas_lock_is_held);
+    CHECK_EQUAL(data.numBytesSeen, size);
+    CHECK(data.allProtected);
+
+    pas_protected_large_utility_free_heap_deallocate(ptr, size);
+    CHECK_EQUAL(pas_protected_large_utility_free_heap_num_allocated_object_bytes, allocatedBefore);
+
+    pas_heap_lock_unlock();
 }
 
 } // anonymous namespace
@@ -1540,5 +1593,7 @@ void addLargeFreeHeapTests()
     // A zero-size allocation returns is_all_zero.
     for (bool useFastHeap : { false, true })
         ADD_TEST(testZeroSizeAllocationIsAllZero(useFastHeap));
+
+    ADD_TEST(testProtectedLargeUtilityFreeHeapUsesRootBootstrapHeap());
 }
 

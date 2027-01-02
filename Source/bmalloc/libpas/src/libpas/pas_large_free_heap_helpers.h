@@ -32,6 +32,8 @@
 #include "pas_heap_summary.h"
 #include "pas_utils.h"
 
+#include "pas_memory_flavor.h"
+
 PAS_BEGIN_EXTERN_C;
 
 struct pas_fast_large_free_heap;
@@ -45,9 +47,11 @@ typedef pas_allocation_result (*pas_large_free_heap_helpers_memory_source)(
     const char* name,
     pas_allocation_kind allocation_kind);
 
+/* memory_flavor is the flavor of the memory that memory_source returns; it's what the large sharing pool is told. */
 PAS_API void* pas_large_free_heap_helpers_try_allocate_with_alignment(
     pas_fast_large_free_heap* heap,
     pas_large_free_heap_helpers_memory_source memory_source,
+    pas_memory_flavor memory_flavor,
     size_t* num_allocated_object_bytes_ptr,
     size_t* num_allocated_object_bytes_peak_ptr,
     size_t size,
@@ -57,6 +61,7 @@ PAS_API void* pas_large_free_heap_helpers_try_allocate_with_alignment(
 PAS_API void pas_large_free_heap_helpers_deallocate(
     pas_fast_large_free_heap* heap,
     pas_large_free_heap_helpers_memory_source memory_source,
+    pas_memory_flavor memory_flavor,
     size_t* num_allocated_object_bytes_ptr,
     void* ptr,
     size_t size);
