@@ -465,7 +465,6 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
     if (scalingFactor != 1) {
         width *= scalingFactor;
         decorationOrigin.scale(scalingFactor);
-        context.scale(1 / scalingFactor);
     }
 
     decorationOrigin.move(0, -scaledFontMetrics->ascent() + positionOffsetForDecoration(decoration, scaledFontMetrics, thickness));
@@ -476,6 +475,8 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
     if (decorationRenderer.pageSettings().layerBasedSVGEngineEnabled) {
         SVGPaintServerHandling paintServerHandling { context };
         if (acquirePaintingResource(paintServerHandling, scalingFactor, decorationRenderer, decorationStyle)) {
+            if (scalingFactor != 1)
+                context.scale(1 / scalingFactor);
             adjustPaintServerForTextScale(context, scalingFactor);
 
             if (paintingResourceMode().contains(RenderSVGResourceMode::ApplyToFill))
@@ -487,6 +488,9 @@ void SVGTextBoxPainter::paintDecorationWithStyle(Style::TextDecorationLine decor
         }
         return;
     }
+
+    if (scalingFactor != 1)
+        context.scale(1 / scalingFactor);
 
     GraphicsContext* usedContext = &context;
     if (acquireLegacyPaintingResource(usedContext, scalingFactor, const_cast<RenderBoxModelObject&>(decorationRenderer), decorationStyle)) {
