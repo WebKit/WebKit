@@ -55,19 +55,35 @@ MutationObserverRegistration::MutationObserverRegistration(MutationObserver& obs
     , m_attributeFilter(attributeFilter)
 {
     m_observer->observationStarted(*this);
+    setCountedDocument(protect(node.document()).ptr());
 }
 
 MutationObserverRegistration::~MutationObserverRegistration()
 {
     takeTransientRegistrations();
+    setCountedDocument(nullptr);
     m_observer->observationEnded(*this);
 }
 
 void MutationObserverRegistration::resetObservation(MutationObserverOptions options, const MemoryCompactLookupOnlyRobinHoodHashSet<AtomString>& attributeFilter)
 {
     takeTransientRegistrations();
+    setCountedDocument(nullptr);
     m_options = options;
     m_attributeFilter = attributeFilter;
+    setCountedDocument(protect(m_node->document()).ptr());
+}
+
+void MutationObserverRegistration::setCountedDocument(Document* document)
+{
+    if (m_countedDocument == document)
+        return;
+    // Not a RefPtr, because this can run from the old document's destructor.
+    if (auto* countedDocument = m_countedDocument.get())
+        countedDocument->removeMutationObserverTypes(mutationTypes());
+    m_countedDocument = document;
+    if (document)
+        document->addMutationObserverTypes(mutationTypes());
 }
 
 void MutationObserverRegistration::observedSubtreeNodeWillDetach(Node& node)

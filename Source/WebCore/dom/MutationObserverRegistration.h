@@ -46,6 +46,7 @@ class AbstractSlotVisitor;
 
 namespace WebCore {
 
+class Document;
 class QualifiedName;
 
 class MutationObserverRegistration final : public RefCountedAndCanMakeWeakPtr<MutationObserverRegistration> {
@@ -66,6 +67,7 @@ public:
     Node& node() { return m_node; }
     MutationRecordDeliveryOptions deliveryOptions() const { return m_options & MutationObserver::AllDeliveryFlags; }
     MutationObserverOptions mutationTypes() const { return m_options & MutationObserver::AllMutationTypes; }
+    void setCountedDocument(Document*);
 
     bool isReachableFromOpaqueRoots(JSC::AbstractSlotVisitor&) const;
 
@@ -74,6 +76,7 @@ private:
 
     const Ref<MutationObserver> m_observer;
     WeakRef<Node, WeakPtrImplWithEventTargetData> m_node;
+    WeakPtr<Document, WeakPtrImplWithEventTargetData> m_countedDocument;
     RefPtr<Node> m_nodeKeptAlive;
     HashSet<GCReachableRef<Node>> m_transientRegistrationNodes;
     MutationObserverOptions m_options;

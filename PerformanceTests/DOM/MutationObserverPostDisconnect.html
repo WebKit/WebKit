@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>DOM attribute mutations after disconnecting a MutationObserver</title>
+</head>
+<body>
+<div id="root"></div>
+<script src="../resources/runner.js"></script>
+<script>
+let node = document.getElementById('root');
+for (let i = 0; i < 25; ++i) {
+    const child = document.createElement('div');
+    node.appendChild(child);
+    node = child;
+}
+
+const observer = new MutationObserver(() => {});
+observer.observe(document.getElementById('root'), { attributes: true, childList: true, subtree: true });
+observer.disconnect();
+
+PerfTestRunner.measureTime({
+    description: "Deep DOM attribute mutations after a one-shot MutationObserver disconnects. Tests that Document::m_mutationObserverTypes clears.",
+    run: function() {
+        for (let i = 0; i < 100000; ++i)
+            node.setAttribute('data-v', i & 1 ? 'a' : 'b');
+    }
+});
+</script>
+</body>
+</html>
