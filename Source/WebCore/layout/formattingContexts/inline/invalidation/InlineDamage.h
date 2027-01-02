@@ -73,6 +73,9 @@ public:
     // The number of display boxes on the lines before the layout start position, for partial layout to estimate the size of its result.
     void setPrecedingDisplayBoxCount(size_t precedingDisplayBoxCount) { m_precedingDisplayBoxCount = precedingDisplayBoxCount; }
     size_t precedingDisplayBoxCount() const { return m_precedingDisplayBoxCount; }
+    // The number of lines in a row that end with a hyphen right before the layout start position, for hyphenate-limit-lines.
+    void setPrecedingHyphenatedLineCount(size_t precedingHyphenatedLineCount) { m_precedingHyphenatedLineCount = precedingHyphenatedLineCount; }
+    size_t precedingHyphenatedLineCount() const { return m_precedingHyphenatedLineCount; }
 
 private:
     friend class InlineInvalidation;
@@ -89,6 +92,7 @@ private:
     std::optional<LayoutPosition> m_layoutStartPosition;
     TrailingDisplayBoxList m_trailingDisplayBoxes;
     size_t m_precedingDisplayBoxCount { 0 };
+    size_t m_precedingHyphenatedLineCount { 0 };
     FloatRect m_truncatedContentInkOverflow;
 };
 
@@ -123,6 +127,7 @@ inline void InlineDamage::resetLayoutPosition()
     m_layoutStartPosition = { };
     m_trailingDisplayBoxes.clear();
     m_precedingDisplayBoxCount = 0;
+    m_precedingHyphenatedLineCount = 0;
     // Never reset m_hasTruncatedDisplayContent. The display content stays truncated until the next layout.
 }
 
