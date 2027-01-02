@@ -585,6 +585,147 @@ struct WKWebExtensionAPIDeclarativeNetRequestTests {
         try await manager.run()
     }
 
+    // The rulesets are named `enabled1`, `enabled2`, `disabled1` and so on, after their default state.
+    private func loadAndRunWithStaticRulesets(enabledCount: Int, disabledCount: Int, backgroundScript: String) async throws {
+        let enabledRulesets: [[String: Any]] = (0..<enabledCount)
+            .map {
+                ["id": "enabled\($0 + 1)", "enabled": true, "path": "rules.json"]
+            }
+
+        let disabledRulesets: [[String: Any]] = (0..<disabledCount)
+            .map {
+                ["id": "disabled\($0 + 1)", "enabled": false, "path": "rules.json"]
+            }
+
+        let declarativeNetRequestManifest: [String: Any] = [
+            "manifest_version": 3,
+            "permissions": ["declarativeNetRequest"],
+            "background": [
+                "scripts": ["background.js"],
+                "type": "module",
+                "persistent": false,
+            ],
+            "declarative_net_request": [
+                "rule_resources": enabledRulesets + disabledRulesets
+            ],
+        ]
+
+        let rules =
+            "[ { \"id\" : 1, \"priority\": 1, \"action\" : { \"type\" : \"block\" }, \"condition\" : { \"urlFilter\" : \"frame\" } } ]"
+
+        let manager = try loadWebExtension(
+            manifest: declarativeNetRequestManifest,
+            resources: ["background.js": backgroundScript, "rules.json": rules]
+        )
+        let context = try #require(manager.context)
+
+        // Grant the declarativeNetRequest permission.
+        context.setPermissionStatus(.grantedExplicitly, for: WKWebExtension.Permission.declarativeNetRequest)
+
+        try await manager.run()
+    }
+
+    @Test
+    func disablingDisabledRulesetsSucceeds() async throws {
+        let backgroundScript = """
+            await browser.test.assertSafeResolve(() => browser.declarativeNetRequest.updateEnabledRulesets({ disableRulesetIds: ['disabled1', 'disabled2'] }))
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertDeepEq(enabledRulesets, ['enabled1'], 'enabled1 should still be enabled')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithStaticRulesets(enabledCount: 1, disabledCount: 2, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func disablingDisabledRulesetWithNothingEnabledSucceeds() async throws {
+        let backgroundScript = """
+            await browser.test.assertSafeResolve(() => browser.declarativeNetRequest.updateEnabledRulesets({ disableRulesetIds: ['disabled1'] }))
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertDeepEq(enabledRulesets, [], 'No rulesets should be enabled')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithStaticRulesets(enabledCount: 0, disabledCount: 1, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func disablingEveryRulesetTwiceSucceeds() async throws {
+        let backgroundScript = """
+            await browser.declarativeNetRequest.updateEnabledRulesets({ disableRulesetIds: ['enabled1'] })
+            await browser.test.assertSafeResolve(() => browser.declarativeNetRequest.updateEnabledRulesets({ disableRulesetIds: ['enabled1'] }))
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertDeepEq(enabledRulesets, [], 'No rulesets should be enabled')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithStaticRulesets(enabledCount: 1, disabledCount: 0, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func enablingEnabledRulesetAtTheLimitSucceeds() async throws {
+        let backgroundScript = """
+            await browser.test.assertSafeResolve(() => browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['enabled1'] }))
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertEq(enabledRulesets.length, browser.declarativeNetRequest.MAX_NUMBER_OF_ENABLED_STATIC_RULESETS, 'The limit should be reached, not exceeded')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithStaticRulesets(enabledCount: 50, disabledCount: 0, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func repeatedRulesetIdentifiersCountOnceTowardTheLimit() async throws {
+        let backgroundScript = """
+            await browser.test.assertSafeResolve(() => browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['disabled1', 'disabled1'] }))
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertEq(enabledRulesets.length, browser.declarativeNetRequest.MAX_NUMBER_OF_ENABLED_STATIC_RULESETS, 'The limit should be reached, not exceeded')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithStaticRulesets(enabledCount: 49, disabledCount: 1, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func disablingDisabledRulesetDoesNotMakeRoomUnderTheLimit() async throws {
+        let backgroundScript = """
+            await browser.test.assertRejects(browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['disabled1'], disableRulesetIds: ['disabled2'] }), /exceeds the limit/i)
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertEq(enabledRulesets.length, browser.declarativeNetRequest.MAX_NUMBER_OF_ENABLED_STATIC_RULESETS, 'No more rulesets should be enabled')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithStaticRulesets(enabledCount: 50, disabledCount: 2, backgroundScript: backgroundScript)
+    }
+
+    @Test
+    func replacingRulesetAtTheLimitSucceeds() async throws {
+        let backgroundScript = """
+            await browser.test.assertRejects(browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['disabled1'] }), /exceeds the limit/i)
+            await browser.test.assertSafeResolve(() => browser.declarativeNetRequest.updateEnabledRulesets({ enableRulesetIds: ['disabled1'], disableRulesetIds: ['enabled1'] }))
+
+            const enabledRulesets = await browser.declarativeNetRequest.getEnabledRulesets()
+            browser.test.assertTrue(enabledRulesets.includes('disabled1'), 'disabled1 should be enabled')
+            browser.test.assertFalse(enabledRulesets.includes('enabled1'), 'enabled1 should be disabled')
+
+            browser.test.notifyPass()
+            """
+
+        try await loadAndRunWithStaticRulesets(enabledCount: 50, disabledCount: 1, backgroundScript: backgroundScript)
+    }
+
     @Test
     func updatedEnabledRulesetsPersistWithDefaultEnabledRulesets() async throws {
         let backgroundScript = """
