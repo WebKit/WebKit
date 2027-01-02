@@ -3923,6 +3923,9 @@ void RenderLayer::paintLayerContents(GraphicsContext& context, const LayerPainti
     if (context.detectingContentfulPaint() && context.contentfulPaintDetected())
         return;
 
+    if (m_svgData && isSVGRenderingDisabled()) [[unlikely]]
+        return;
+
     auto localPaintFlags = paintFlags - PaintLayerFlag::AppliedTransform;
 
     bool haveTransparency = localPaintFlags.contains(PaintLayerFlag::HaveTransparency);
