@@ -1,0 +1,8 @@
+
+PASS .flex-item 1
+PASS .flex-item 2
+PASS .flex-item 3
+PASS .flex-item 4
+PASS .flex-item 5
+PASS .flex-item 6
+

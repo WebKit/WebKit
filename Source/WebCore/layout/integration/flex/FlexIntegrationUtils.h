@@ -121,11 +121,12 @@ private:
 class ScopedFlexBasisAsFlexItemMainSize {
 public:
     ScopedFlexBasisAsFlexItemMainSize(const FlexLayoutItem&, Style::PreferredSize&&);
-    NODELETE ~ScopedFlexBasisAsFlexItemMainSize();
+    ~ScopedFlexBasisAsFlexItemMainSize();
 
 private:
     const CheckedRef<RenderBox> m_flexItem;
     bool m_mainAxisIsInlineAxis { false };
+    bool m_flexBasisIsIntrinsic { false };
 };
 
 // RAII for measuring a flex item before it is stretched. When the item is going to be stretched to a definite cross
