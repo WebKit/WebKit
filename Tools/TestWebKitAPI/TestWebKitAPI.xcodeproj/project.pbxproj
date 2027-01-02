@@ -945,6 +945,7 @@
 				WebCore/ComplexTextBuilder.cpp,
 				WebCore/ContentExtensions.cpp,
 				WebCore/ContextMenuAction.cpp,
+				WebCore/Cookie.cpp,
 				WebCore/CookieJar.cpp,
 				WebCore/CredentialStorage.cpp,
 				WebCore/CryptoDigest.cpp,
