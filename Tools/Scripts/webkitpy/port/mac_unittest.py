@@ -54,6 +54,51 @@ class MacTest(darwin_testcase.DarwinTest):
     FUTURE_VERSION = Version.from_iterable(MacPort.CURRENT_VERSION)
     FUTURE_VERSION.major += 2
 
+    def test_sharding_groups_api_tests_names_groups(self):
+        port = self.make_port()
+        self.assertEqual(['keychain-auth', 'media', 'ui-focus', 'web-inspector', 'webpushd'], sorted(port.sharding_groups(suite='api-tests').keys()))
+        self.assertEqual(['media'], sorted(port.sharding_groups().keys()))
+
+    def test_sharding_groups_api_tests_individual_tests(self):
+        port = self.make_port()
+        expectations = {
+            'media': ['TestWebKitAPI.WebKit.ManagedMSEBasic', 'TestWebKitAPI.MediaSession.Foo', 'TestWebKitAPI.WebKit.CaptureMuteState'],
+            'webpushd': [
+                'TestWebKitAPI.WebPushDTest.Foo', 'TestWebKitAPI.WebPushDBuiltInTest.Foo',
+                'TestWebKitAPI.WebPushDBuiltInTest.PushNotificationCloseImmediatelyAfterShowShouldFail',
+                'TestWebKitAPI.WebPushDBuiltInWebCentersTest.Foo',
+            ],
+            'web-inspector': [
+                'TestWebKitAPI.WKInspectorAttachment.Foo', 'TestWebKitAPI.WKInspectorDelegate.Foo', 'TestWebKitAPI.WKWebExtensionAPIDevToolsTests.Foo',
+                'TestWebKitAPI.ProcessSwapWebInspectorTests.Foo', 'TestWebKitAPI.WebViewInspectorAttachmentTests.Foo',
+                'TestWebKitAPI.SiteIsolationElementsFindTests.Foo',
+            ],
+            'keychain-auth': [
+                'TestWebKitAPI.WebAuthenticationPanel.Foo', 'TestWebKitAPI.WebAuthn.Foo', 'TestWebKitAPI.SerializedCryptoKeyWrapTest.Foo',
+                'TestWebKitAPI.SOAuthorization.Foo',
+            ],
+            'ui-focus': [
+                'TestWebKitAPI.ContextMenuTests.Foo', 'TestWebKitAPI.WKWebExtensionAPIMenusTests.Foo', 'TestWebKitAPI.DragAndDropTests.Foo',
+                'TestWebKitAPI.FocusWebView.Foo', 'TestWebKitAPI.MouseEventTests.Foo', 'TestWebKitAPI.PointerLockTests.Foo',
+                'TestWebKitAPI.ImageServicesMenuTests.Foo', 'TestWebKitAPI.Fullscreen.Foo', 'TestWebKitAPI.PictureInPicture.Foo',
+                'TestWebKitAPI.WebKit.ExitFullscreenOnEnterPiP', 'TestWebKitAPI.ObscuredContentInsets.Foo', 'TestWebKitAPI.ScreenTime.Foo',
+                'TestWebKitAPI.WritingTools.Foo', 'TestWebKitAPI.MacTouchSupportTests.RefreshControl.Foo',
+            ],
+        }
+        for group, tests in expectations.items():
+            for test in tests:
+                self.assertEqual(group, port.group_for_shard(test, suite='api-tests'), test)
+        for test in ['TestWebKitAPI.WebKit.OtherTest', 'TestWebKitAPI.WebKit.ItemSelection', 'TestWebKitAPI.WebKit', 'TestWebKitAPI.SiteIsolation.Foo']:
+            self.assertEqual(None, port.group_for_shard(test, suite='api-tests'), test)
+
+    def test_sharding_groups_api_tests_false_positives(self):
+        port = self.make_port()
+        for test in ['TestIPC.ConnectionRunLoopTest.RunLoopWaitForAndDispatchImmediately', 'TestWebKitAPI.SiteIsolation.ImmediateActionOverText',
+                     'TestWebKitAPI.SiteIsolation.MouseCaptureOutsideSubframeDuringDrag', 'TestWebKitAPI.CSSParser.ParseMediaAndStyleRulesFoo']:
+            self.assertEqual(None, port.group_for_shard(test, suite='api-tests'), test)
+
+    def test_sharding_groups_layout_tests_unchanged(self):
+        self.assertEqual(['media'], sorted(self.make_port().sharding_groups().keys()))
 
     def test_version(self):
         port = self.make_port()
