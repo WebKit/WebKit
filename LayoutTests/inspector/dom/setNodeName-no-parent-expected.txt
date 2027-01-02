@@ -1,0 +1,21 @@
+Tests that DOM.setNodeName handles elements without a parent node, or whose parent changes while renaming.
+
+Before host
+Move target
+
+== Running test suite: DOM.setNodeName.NoParent
+-- Running test case: DOM.setNodeName.NoParent.DetachedElement
+PASS: DOM.setNodeName should fail for an element without a parent.
+PASS: Detached element should keep its child.
+
+-- Running test case: DOM.setNodeName.NoParent.PseudoElement
+PASS: DOM.setNodeName should fail for an element without a parent.
+
+-- Running test case: DOM.setNodeName.NoParent.MovedByConstructor
+PASS: Replacement should be in the new parent with the original children.
+PASS: Old parent should be empty.
+
+-- Running test case: DOM.setNodeName.NoParent.DetachedByConstructor
+PASS: DOM.setNodeName should fail for an element without a parent.
+PASS: Replacement should not be inserted.
+
