@@ -1,0 +1,6 @@
+
+PASS: reached the user-agent shadow root
+PASS: an in-band cue is displayed
+PASS: the unload handler ran inside the cue walk
+PASS: did not crash
+

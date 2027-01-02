@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html>
+<body>
+<video id="video" width="320" height="240" muted></video>
+<pre id="log"></pre>
+<script>
+const video = document.getElementById("video");
+const sleep = milliseconds => new Promise(resolve => setTimeout(resolve, milliseconds));
+
+function log(message)
+{
+    document.getElementById("log").textContent += message + "\n";
+}
+
+function finish(message)
+{
+    log(message);
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+if (window.testRunner) {
+    testRunner.waitUntilDone();
+    testRunner.dumpAsText();
+}
+
+window.userAgentRoot = null;
+
+function makeGenericCueFragment()
+{
+    const fragment = document.createDocumentFragment();
+    const background = document.createElement("div");
+    background.setAttribute("cuebackground", "");
+    background.setAttribute("style", "animation: -ua-view-transition-fade-in 1ms;");
+    background.setAttribute("onanimationstart", "window.userAgentRoot = this.getRootNode();");
+    const cue = document.createElement("div");
+    cue.setAttribute("cue", "");
+    cue.textContent = "generic";
+    background.appendChild(cue);
+    fragment.appendChild(background);
+    return fragment;
+}
+
+function displayedCueBoxCount()
+{
+    const container = window.userAgentRoot.querySelector('[useragentpart="-webkit-media-text-track-container"]');
+    if (!container)
+        return 0;
+    return Array.from(container.children).filter(box => box.getAttribute("useragentpart") !== "-webkit-generic-cue-root").length;
+}
+
+let unloadHandlerRan = false;
+
+function removeInBandTrack()
+{
+    if (unloadHandlerRan)
+        return;
+    unloadHandlerRan = true;
+
+    // Reloading drops the in-band track without a removetrack event; the GC then frees the track
+    // and its cues.
+    video.load();
+
+    // Also make the media controls drop the in-band track from their cached menu, which would
+    // otherwise keep it alive.
+    video.textTracks.dispatchEvent(new Event("removetrack"));
+    if (window.GCController)
+        GCController.collect();
+}
+
+(async () => {
+    const canPlayThrough = new Promise(resolve => video.addEventListener("canplaythrough", resolve, { once: true }));
+    video.src = "../../../media/content/counting-captioned.mov";
+    await canPlayThrough;
+
+    for (let i = 0; i < video.textTracks.length; ++i)
+        video.textTracks[i].mode = "showing";
+
+    const leverTrack = video.addTextTrack("subtitles", "lever", "en");
+    leverTrack.mode = "showing";
+    leverTrack.addCue(new TextTrackCue(0, 1e9, makeGenericCueFragment()));
+    for (let i = 0; i < 40 && !window.userAgentRoot; ++i)
+        await sleep(50);
+    if (!window.userAgentRoot) {
+        finish("FAIL: did not reach the user-agent shadow root");
+        return;
+    }
+    log("PASS: reached the user-agent shadow root");
+
+    video.play();
+    while (video.currentTime < 8.3)
+        await sleep(20);
+    video.pause();
+    await sleep(300);
+    if (!displayedCueBoxCount()) {
+        finish("FAIL: no in-band cue is displayed");
+        return;
+    }
+    log("PASS: an in-band cue is displayed");
+
+    leverTrack.addCue(new VTTCue(0, 1e9, "LEVER"));
+    await sleep(500);
+    const highlightBox = Array.from(window.userAgentRoot.querySelectorAll('span[useragentpart="-internal-cue-background"]')).find(span => span.textContent === "LEVER");
+    if (!highlightBox) {
+        finish("FAIL: did not find the lever cue's highlight box");
+        return;
+    }
+    const iframe = document.createElement("iframe");
+    highlightBox.appendChild(iframe);
+    iframe.contentWindow.addEventListener("unload", removeInBandTrack);
+
+    // Adding a cue forces a synchronous caption update.
+    leverTrack.addCue(new VTTCue(5e8, 6e8, "trigger"));
+    if (!unloadHandlerRan) {
+        finish("FAIL: the unload handler did not run inside the cue walk");
+        return;
+    }
+    log("PASS: the unload handler ran inside the cue walk");
+
+    // Let the caption updates queued by the track removal run.
+    await sleep(500);
+    finish("PASS: did not crash");
+})();
+</script>
+</body>
+</html>

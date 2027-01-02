@@ -141,6 +141,11 @@ void MediaControlTextTrackContainerElement::updateDisplay()
     // track's list of cues that have their text track cue active flag set.
     CueList activeCues = currentlyActiveCues();
 
+    Vector<Ref<TextTrackCue>> protectedActiveCues;
+    protectedActiveCues.reserveInitialCapacity(activeCues.size());
+    for (auto& cueInterval : activeCues)
+        protectedActiveCues.append(*cueInterval.data());
+
     // 9. Let regions be an empty list of WebVTT regions.
 
     // 10. For each track track in tracks, append to regions all the regions with an
@@ -187,7 +192,11 @@ void MediaControlTextTrackContainerElement::updateDisplay()
         for (auto& interval : activeCues) {
             Ref cue = *interval.data();
 
-            if (cue->track()->isSpoken())
+            RefPtr track = cue->track();
+            if (!cue->isActive() || !cue->isRenderable() || !track || !track->isRendered() || track->mode() == TextTrack::Mode::Disabled)
+                continue;
+
+            if (track->isSpoken())
                 continue;
 
             if (RefPtr vttCue = dynamicDowncast<VTTCue>(cue))
