@@ -33,6 +33,7 @@
 #include "RenderSVGInlineText.h"
 #include "RenderSVGText.h"
 #include "SVGTextFragment.h"
+#include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
 
 namespace WebCore {
@@ -93,7 +94,7 @@ SVGTextQuery::SVGTextQuery(const RenderElement& renderer)
 void SVGTextQuery::appendTypographicCharacters(const InlineIterator::SVGTextBox& textBox)
 {
     CheckedRef textRenderer = textBox.renderer();
-    auto& metrics = textRenderer->textMetrics();
+    Borrow metrics { textRenderer->textMetrics() };
 
     // The characters of all text boxes are numbered together in logical order. m_numberOfCharacters counts the characters of
     // the previous text boxes, and offset is a position in the text of the renderer, where this text box starts at textBox.start().
@@ -104,7 +105,7 @@ void SVGTextQuery::appendTypographicCharacters(const InlineIterator::SVGTextBox&
     unsigned offset = 0;
     unsigned metricsIndex = 0;
     auto appendHiddenCharacters = [&](unsigned endOffset) {
-        for (; offset < endOffset && metricsIndex < metrics.size(); ++metricsIndex) {
+        for (; offset < endOffset && metricsIndex < metrics->size(); ++metricsIndex) {
             if (offset >= textBox.start())
                 m_typographicCharacters.append({ .firstCharacterIndex = characterIndexAt(offset), .characterCount = metrics[metricsIndex].length });
             offset += metrics[metricsIndex].length;
@@ -114,7 +115,7 @@ void SVGTextQuery::appendTypographicCharacters(const InlineIterator::SVGTextBox&
     auto ascent = textRenderer->scaledFont().metricsOfPrimaryFont().ascent() / textRenderer->scalingFactor();
     auto isVertical = textRenderer->writingMode().isVertical();
     auto isInlineFlipped = textBox.isInlineFlipped();
-    for (auto& fragment : textBox.textFragments()) {
+    for (auto& fragment : borrow(textBox.textFragments())) {
         appendHiddenCharacters(fragment.characterOffset);
         ASSERT(metricsIndex == fragment.metricsListOffset);
 
@@ -143,7 +144,7 @@ void SVGTextQuery::appendTypographicCharacters(const InlineIterator::SVGTextBox&
         auto fragmentEnd = fragment.characterOffset + fragment.length;
         auto firstTypographicCharacterIndex = m_typographicCharacters.size();
         auto inlineOffset = 0.f;
-        for (; offset < fragmentEnd && metricsIndex < metrics.size(); ++metricsIndex) {
+        for (; offset < fragmentEnd && metricsIndex < metrics->size(); ++metricsIndex) {
             auto& entry = metrics[metricsIndex];
             auto advance = isVertical && !isSideways ? entry.height : entry.width;
             auto cellStart = isInlineFlipped ? inlineLength - inlineOffset - advance : inlineOffset;
@@ -200,8 +201,10 @@ const SVGTextQuery::Fragment* SVGTextQuery::fragmentContaining(size_t typographi
     size_t next = std::ranges::upper_bound(m_fragments, typographicCharacterIndex, { }, &Fragment::firstTypographicCharacterIndex) - m_fragments.begin();
     if (!next)
         return nullptr;
-    auto& fragment = m_fragments[next - 1];
-    return typographicCharacterIndex < fragment.firstTypographicCharacterIndex + fragment.typographicCharacterCount ? &fragment : nullptr;
+    size_t index = next - 1;
+    if (typographicCharacterIndex >= m_fragments[index].firstTypographicCharacterIndex + m_fragments[index].typographicCharacterCount)
+        return nullptr;
+    return &m_fragments[index];
 }
 
 // Spec: "Let length be the value that would be returned if the getSubStringLength method were called on this element,

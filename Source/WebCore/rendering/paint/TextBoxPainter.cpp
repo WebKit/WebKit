@@ -64,6 +64,7 @@
 #include "TextUtil.h"
 #include <numeric>
 #include <ranges>
+#include <wtf/Borrow.h>
 
 #if ENABLE(WRITING_TOOLS)
 #include "GraphicsContextCG.h"
@@ -360,14 +361,14 @@ void TextBoxPainter::paintCompositionForeground(const StyledMarkedText& markedTe
     highlightsWithForeground.append({ textBox().start(), highlights[0].startOffset, { }, { } });
 
     for (size_t i = 0; i < highlights.size(); ++i) {
-        highlightsWithForeground.append(highlights[i]);
+        highlightsWithForeground.append(borrow(highlights)[i]);
         if (i != highlights.size() - 1)
             highlightsWithForeground.append({ highlights[i].endOffset, highlights[i + 1].startOffset, { }, { } });
     }
 
     highlightsWithForeground.append({ highlights.last().endOffset, textBox().end(), { }, { } });
 
-    for (auto& highlight : highlightsWithForeground) {
+    for (auto& highlight : borrow(highlightsWithForeground)) {
         auto style = StyledMarkedText::computeStyleForUnmarkedMarkedText(m_renderer, m_style, m_isFirstLine, m_paintInfo);
 
         if (highlight.endOffset <= textBox().start())
@@ -518,7 +519,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
         // Coalesce styles of adjacent marked texts to minimize the number of drawing commands.
         auto coalescedStyledMarkedTexts = StyledMarkedText::coalesceAdjacentWithEqualDecorations(styledMarkedTexts);
 
-        for (auto& markedText : coalescedStyledMarkedTexts) {
+        for (auto& markedText : borrow(coalescedStyledMarkedTexts)) {
             unsigned startOffset = markedText.startOffset;
             unsigned endOffset = markedText.endOffset;
             if (startOffset < endOffset) {
@@ -543,7 +544,7 @@ void TextBoxPainter::paintForegroundAndDecorations()
         if (coalescedStyledMarkedTexts.isEmpty())
             return;
 
-        for (auto& markedText : coalescedStyledMarkedTexts)
+        for (auto& markedText : borrow(coalescedStyledMarkedTexts))
             paintCompositionForeground(markedText);
     }
 }
@@ -589,7 +590,7 @@ void TextBoxPainter::paintBackgroundFill()
 
     // Coalesce styles of adjacent marked texts to minimize the number of drawing commands.
     auto coalescedStyledMarkedTexts = StyledMarkedText::coalesceAdjacentWithEqualBackground(styledMarkedTexts);
-    for (auto& markedText : coalescedStyledMarkedTexts)
+    for (auto& markedText : borrow(coalescedStyledMarkedTexts))
         paintBackgroundFillForRange(markedText.startOffset, markedText.endOffset, contentLogicalTop, contentLogicalBottom, markedText.style.backgroundColor, BackgroundStyle::Normal);
 
 #if ENABLE(TEXT_SELECTION)
@@ -1174,7 +1175,7 @@ void TextBoxPainter::paintBackgroundDecorations(TextDecorationPainter& decoratio
     auto decoratingBoxList = DecoratingBoxList { };
     collectDecoratingBoxesForBackgroundPainting(decoratingBoxList, textBox, textBoxPaintRect, markedText.style.textDecorationStyles);
 
-    for (auto& decoratingBox : decoratingBoxList | std::views::reverse) {
+    for (auto& decoratingBox : borrow(decoratingBoxList).get() | std::views::reverse) {
         auto computedTextDecorationType = Paint::computedTextDecorationType(decoratingBox.style.get(), decoratingBox.textDecorationStyles);
         auto computedBackgroundDecorationGeometry = [&] {
             // text-decoration-thickness is set on the originating box and applies to every line that box paints,
@@ -1284,7 +1285,7 @@ void TextBoxPainter::paintForegroundDecorations(TextDecorationPainter& decoratio
         m_paintInfo.context().concatCTM(rotation(m_paintRect, RotationDirection::Clockwise));
 
     auto deviceScaleFactor = m_renderer->documentState().deviceScaleFactor;
-    for (auto& decoratingBox : decoratingBoxList | std::views::reverse) {
+    for (auto& decoratingBox : borrow(decoratingBoxList).get() | std::views::reverse) {
         if (!Paint::computedTextDecorationType(decoratingBox.style.get(), decoratingBox.textDecorationStyles).hasLineThrough())
             continue;
 
@@ -1491,8 +1492,9 @@ void TextBoxPainter::paintCompositionUnderlines()
             markedTextEndOffset = underline.endOffset;
     }
 
+    Borrow borrowedUnderlines { underlines };
     for (size_t i = 0; i < underlineCount; ++i) {
-        auto& underline = underlines[i];
+        auto& underline = borrowedUnderlines[i];
         if (underline.endOffset <= textBox().start()) {
             // Underline is completely before this run. This might be an underline that sits
             // before the first run we draw, or underlines that were within runs we skipped

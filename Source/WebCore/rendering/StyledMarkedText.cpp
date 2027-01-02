@@ -39,6 +39,7 @@
 #include "RenderedDocumentMarker.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <algorithm>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -221,43 +222,47 @@ static Paint::TextDecorationPainter::Styles computeStylesForTextDecorations(cons
 static Vector<StyledMarkedText> coalesceAdjacentWithSameRanges(Vector<StyledMarkedText>&& styledTexts)
 {
     ASSERT(!styledTexts.isEmpty());
+    Borrow borrowedStyledTexts { styledTexts };
     Vector<StyledMarkedText> frontmostMarkedTexts;
-    frontmostMarkedTexts.append(styledTexts[0]);
-    for (size_t i = 1; i < styledTexts.size(); ++i) {
-        auto& text = styledTexts[i];
-        auto& previousStyledMarkedText = frontmostMarkedTexts.last();
-        // StyledMarkedTexts completely cover each other.
-        if (previousStyledMarkedText.startOffset == text.startOffset && previousStyledMarkedText.endOffset == text.endOffset) {
-            // If either background for two different custom highlight StyledMarkedTexts are not opaque, blend colors together.
-            if (previousStyledMarkedText.highlightName != text.highlightName
-                && (!previousStyledMarkedText.style.backgroundColor.isOpaque()
-                    || !text.style.backgroundColor.isOpaque()
-                    || (text.highlightName.isNull() && text.style.backgroundColor.isVisible())))
-                        previousStyledMarkedText.style.backgroundColor = blendSourceOver(previousStyledMarkedText.style.backgroundColor, text.style.backgroundColor);
-            // Take text color of StyledMarkedText, maintaining insertion and priority order.
-            if (text.type != MarkedText::Type::Unmarked && text.style.textStyles.hasExplicitlySetFillColor)
-                previousStyledMarkedText.style.textStyles.fillColor = text.style.textStyles.fillColor;
-            // Take the text-shadow and stroke of the frontmost highlight.
-            if (!text.highlightName.isNull()) {
-                previousStyledMarkedText.style.textShadow = text.style.textShadow;
-                previousStyledMarkedText.style.textStyles.strokeColor = text.style.textStyles.strokeColor;
-                previousStyledMarkedText.style.textStyles.strokeWidth = text.style.textStyles.strokeWidth;
-            }
-            // Take the highlightName of the latest StyledMarkedText, regardless of priority.
-            if (!text.highlightName.isNull())
-                previousStyledMarkedText.highlightName = text.highlightName;
+    frontmostMarkedTexts.append(borrowedStyledTexts[0]);
+    for (size_t i = 1; i < borrowedStyledTexts->size(); ++i) {
+        auto& text = borrowedStyledTexts[i];
+        {
+            Borrow borrowedFrontmostMarkedTexts { frontmostMarkedTexts };
+            auto& previousStyledMarkedText = borrowedFrontmostMarkedTexts->last();
+            // StyledMarkedTexts completely cover each other.
+            if (previousStyledMarkedText.startOffset == text.startOffset && previousStyledMarkedText.endOffset == text.endOffset) {
+                // If either background for two different custom highlight StyledMarkedTexts are not opaque, blend colors together.
+                if (previousStyledMarkedText.highlightName != text.highlightName
+                    && (!previousStyledMarkedText.style.backgroundColor.isOpaque()
+                        || !text.style.backgroundColor.isOpaque()
+                        || (text.highlightName.isNull() && text.style.backgroundColor.isVisible())))
+                            previousStyledMarkedText.style.backgroundColor = blendSourceOver(previousStyledMarkedText.style.backgroundColor, text.style.backgroundColor);
+                // Take text color of StyledMarkedText, maintaining insertion and priority order.
+                if (text.type != MarkedText::Type::Unmarked && text.style.textStyles.hasExplicitlySetFillColor)
+                    previousStyledMarkedText.style.textStyles.fillColor = text.style.textStyles.fillColor;
+                // Take the text-shadow and stroke of the frontmost highlight.
+                if (!text.highlightName.isNull()) {
+                    previousStyledMarkedText.style.textShadow = text.style.textShadow;
+                    previousStyledMarkedText.style.textStyles.strokeColor = text.style.textStyles.strokeColor;
+                    previousStyledMarkedText.style.textStyles.strokeWidth = text.style.textStyles.strokeWidth;
+                }
+                // Take the highlightName of the latest StyledMarkedText, regardless of priority.
+                if (!text.highlightName.isNull())
+                    previousStyledMarkedText.highlightName = text.highlightName;
 
-            if (previousStyledMarkedText.priority <= text.priority) {
-                previousStyledMarkedText.priority = text.priority;
-                // If highlight or selection, combine textDecorationStyles accordingly.
-                // FIXME: Check for taking textDecorationStyles needs to accommodate other MarkedText type.
-                if (!text.highlightName.isNull() || text.type == MarkedText::Type::Selection)
-                    previousStyledMarkedText.style.textDecorationStyles = computeStylesForTextDecorations(previousStyledMarkedText.style.textDecorationStyles, text.style.textDecorationStyles);
-                // If higher or same priority and opaque, override background color.
-                if (text.style.backgroundColor.isOpaque())
-                    previousStyledMarkedText.style.backgroundColor = text.style.backgroundColor;
+                if (previousStyledMarkedText.priority <= text.priority) {
+                    previousStyledMarkedText.priority = text.priority;
+                    // If highlight or selection, combine textDecorationStyles accordingly.
+                    // FIXME: Check for taking textDecorationStyles needs to accommodate other MarkedText type.
+                    if (!text.highlightName.isNull() || text.type == MarkedText::Type::Selection)
+                        previousStyledMarkedText.style.textDecorationStyles = computeStylesForTextDecorations(previousStyledMarkedText.style.textDecorationStyles, text.style.textDecorationStyles);
+                    // If higher or same priority and opaque, override background color.
+                    if (text.style.backgroundColor.isOpaque())
+                        previousStyledMarkedText.style.backgroundColor = text.style.backgroundColor;
+                }
+                continue;
             }
-            continue;
         }
         frontmostMarkedTexts.append(WTF::move(text));
     }
@@ -298,7 +303,7 @@ Vector<StyledMarkedText> StyledMarkedText::subdivideAndResolve(const Vector<Mark
 
     // Keep track of original order of highlights.
     OrderedHashSet<AtomString> markedTextsNames;
-    for (auto& markedText : textsToSubdivide) {
+    for (auto& markedText : borrow(textsToSubdivide)) {
         if (!markedText.highlightName.isNull())
             markedTextsNames.add(markedText.highlightName);
     }
@@ -339,14 +344,18 @@ Vector<StyledMarkedText> StyledMarkedText::subdivideAndResolve(const Vector<Mark
 
     // Compute frontmost overlapping styled marked texts.
     Vector<StyledMarkedText> frontmostMarkedTexts(ReserveCapacityTag { }, markedTexts.size());
-    frontmostMarkedTexts.append(resolveStyleForMarkedText(markedTexts[0], baseStyle, renderer, lineStyle, viewportSize, paintInfo));
-    for (size_t i = 1; i < markedTexts.size(); ++i) {
-        auto& text = markedTexts[i];
-        auto& previousStyledMarkedText = frontmostMarkedTexts.last();
-        // Marked texts completely cover each other.
-        if (previousStyledMarkedText.startOffset == text.startOffset && previousStyledMarkedText.endOffset == text.endOffset) {
-            previousStyledMarkedText = resolveStyleForMarkedText(text, previousStyledMarkedText.style, renderer, lineStyle, viewportSize, paintInfo);
-            continue;
+    Borrow borrowedMarkedTexts { markedTexts };
+    frontmostMarkedTexts.append(resolveStyleForMarkedText(borrowedMarkedTexts[0], baseStyle, renderer, lineStyle, viewportSize, paintInfo));
+    for (size_t i = 1; i < borrowedMarkedTexts->size(); ++i) {
+        auto& text = borrowedMarkedTexts[i];
+        {
+            Borrow borrowedFrontmostMarkedTexts { frontmostMarkedTexts };
+            auto& previousStyledMarkedText = borrowedFrontmostMarkedTexts->last();
+            // Marked texts completely cover each other.
+            if (previousStyledMarkedText.startOffset == text.startOffset && previousStyledMarkedText.endOffset == text.endOffset) {
+                previousStyledMarkedText = resolveStyleForMarkedText(text, previousStyledMarkedText.style, renderer, lineStyle, viewportSize, paintInfo);
+                continue;
+            }
         }
         frontmostMarkedTexts.append(resolveStyleForMarkedText(text, baseStyle, renderer, lineStyle, viewportSize, paintInfo));
     }
@@ -365,13 +374,17 @@ static Vector<StyledMarkedText> coalesceAdjacent(const Vector<StyledMarkedText>&
     };
 
     Vector<StyledMarkedText> styledMarkedTexts(ReserveCapacityTag { }, textsToCoalesce.size());
-    styledMarkedTexts.append(textsToCoalesce[0]);
-    for (size_t i = 1; i < textsToCoalesce.size(); ++i) {
-        auto& text = textsToCoalesce[i];
-        auto& previousStyledMarkedText = styledMarkedTexts.last();
-        if (areAdjacentMarkedTextsWithSameStyle(previousStyledMarkedText, text)) {
-            previousStyledMarkedText.endOffset = text.endOffset;
-            continue;
+    Borrow borrowedTextsToCoalesce { textsToCoalesce };
+    styledMarkedTexts.append(borrowedTextsToCoalesce[0]);
+    for (size_t i = 1; i < borrowedTextsToCoalesce->size(); ++i) {
+        auto& text = borrowedTextsToCoalesce[i];
+        {
+            Borrow borrowedStyledMarkedTexts { styledMarkedTexts };
+            auto& previousStyledMarkedText = borrowedStyledMarkedTexts->last();
+            if (areAdjacentMarkedTextsWithSameStyle(previousStyledMarkedText, text)) {
+                previousStyledMarkedText.endOffset = text.endOffset;
+                continue;
+            }
         }
         styledMarkedTexts.append(text);
     }

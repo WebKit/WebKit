@@ -29,6 +29,7 @@
 #include "GridArea.h"
 #include "RenderGrid.h"
 #include "StyleGridTrackSizingDirection.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -52,13 +53,13 @@ void Grid::ensureGridSize(unsigned maximumRowSize, unsigned maximumColumnSize)
     // Just grow the first row for now so that we know the requested size,
     // and we'll lazily allocate the others when they get used.
     if (maximumColumnSize > oldColumnSize && maximumRowSize) {
-        m_grid[0].grow(maximumColumnSize);
+        borrow(m_grid)[0].grow(maximumColumnSize);
     }
 }
 
 void Grid::ensureStorageForRow(unsigned row)
 {
-    m_grid[row].grow(m_grid[0].size());
+    borrow(m_grid)[row].grow(m_grid[0].size());
 }
 
 GridArea Grid::insert(RenderBox& gridItem, const GridArea& area)
@@ -75,7 +76,7 @@ GridArea Grid::insert(RenderBox& gridItem, const GridArea& area)
     for (auto row : clampedArea.rows) {
         ensureStorageForRow(row);
         for (auto column : clampedArea.columns)
-            m_grid[row][column].append(gridItem);
+            borrow(m_grid)[row][column].append(gridItem);
     }
 
     setGridItemArea(gridItem, clampedArea);

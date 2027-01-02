@@ -180,6 +180,7 @@
 #include "WheelEventTestMonitor.h"
 #include <ranges>
 #include <stdio.h>
+#include <wtf/Borrow.h>
 #include <wtf/HexNumber.h>
 #include <wtf/MonotonicTime.h>
 #include <wtf/StdLibExtras.h>
@@ -4475,7 +4476,7 @@ void RenderLayer::collectFragments(LayerFragments& fragments, const RenderLayer*
         if (ancestorFragments.isEmpty())
             return;
         
-        for (auto& ancestorFragment : ancestorFragments) {
+        for (auto& ancestorFragment : borrow(ancestorFragments)) {
             // Shift the dirty rect into flow thread coordinates.
             LayoutRect dirtyRectInFragmentedFlow(dirtyRect);
             dirtyRectInFragmentedFlow.move(-offsetWithinParentPaginatedLayer - ancestorFragment.paginationOffset);
@@ -4561,7 +4562,7 @@ void RenderLayer::collectFragments(LayerFragments& fragments, const RenderLayer*
 void RenderLayer::updatePaintingInfoForFragments(LayerFragments& fragments, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintLayerFlag> localPaintFlags,
     bool shouldPaintContent, const LayoutSize& offsetFromRoot)
 {
-    for (auto& fragment : fragments) {
+    for (auto& fragment : borrow(fragments)) {
         fragment.shouldPaintContent = shouldPaintContent;
         if (this != localPaintingInfo.rootLayer || !(localPaintFlags & PaintLayerFlag::PaintingOverflowContents)) {
             LayoutSize newOffsetFromRoot = offsetFromRoot + fragment.paginationOffset;
@@ -4585,7 +4586,7 @@ void RenderLayer::paintTransformedLayerIntoFragments(GraphicsContext& context, c
     CheckedPtr rootLayer = paintingInfo.rootLayer;
     paginatedLayer->collectFragments(enclosingPaginationFragments, rootLayer, paintingInfo.paintDirtyRect, ExcludeCompositedPaginatedLayers, PaintingClipRects, clipRectOptions, offsetOfPaginationLayerFromRoot, &transformedExtent);
 
-    for (const auto& fragment : enclosingPaginationFragments) {
+    for (const auto& fragment : borrow(enclosingPaginationFragments)) {
         // Apply the page/column clip for this fragment, as well as any clips established by layers in between us and
         // the enclosing pagination layer.
         LayoutRect clipRect = fragment.dirtyBackgroundRect().rect();
@@ -4638,7 +4639,7 @@ void RenderLayer::paintBackgroundForFragments(const LayerFragments& layerFragmen
     const LayoutRect& transparencyPaintDirtyRect, bool haveTransparency, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintBehavior> paintBehavior,
     RenderObject* subtreePaintRootForRenderer)
 {
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         if (!fragment.shouldPaintContent)
             continue;
 
@@ -4666,7 +4667,7 @@ void RenderLayer::paintForegroundForFragments(const LayerFragments& layerFragmen
 {
     // Begin transparency if we have something to paint.
     if (haveTransparency) {
-        for (const auto& fragment : layerFragments) {
+        for (const auto& fragment : borrow(layerFragments)) {
             if (fragment.shouldPaintContent && !fragment.dirtyForegroundRect().isEmpty()) {
                 beginTransparencyLayers(contextForTransparencyLayer, localPaintingInfo, transparencyPaintDirtyRect);
                 break;
@@ -4732,7 +4733,7 @@ void RenderLayer::paintForegroundForFragmentsWithPhase(PaintPhase phase, const L
 {
     bool shouldClip = layerFragments.size() > 1;
 
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         if (!fragment.shouldPaintContent || fragment.dirtyForegroundRect().isEmpty())
             continue;
 
@@ -4753,7 +4754,7 @@ void RenderLayer::paintForegroundForFragmentsWithPhase(PaintPhase phase, const L
 void RenderLayer::paintOutlineForFragments(const LayerFragments& layerFragments, GraphicsContext& context, const LayerPaintingInfo& localPaintingInfo,
     OptionSet<PaintBehavior> paintBehavior, RenderObject* subtreePaintRootForRenderer)
 {
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         if (fragment.dirtyBackgroundRect().isEmpty())
             continue;
 
@@ -4771,7 +4772,7 @@ void RenderLayer::paintOutlineForFragments(const LayerFragments& layerFragments,
 void RenderLayer::paintMaskForFragments(const LayerFragments& layerFragments, GraphicsContext& context, const LayerPaintingInfo& localPaintingInfo,
     OptionSet<PaintBehavior> paintBehavior, RenderObject* subtreePaintRootForRenderer)
 {
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         if (!fragment.shouldPaintContent)
             continue;
 
@@ -4795,7 +4796,7 @@ void RenderLayer::paintMaskForFragments(const LayerFragments& layerFragments, Gr
 
 void RenderLayer::paintChildClippingMaskForFragments(const LayerFragments& layerFragments, GraphicsContext& context, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintBehavior> paintBehavior, RenderObject* subtreePaintRootForRenderer)
 {
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         if (!fragment.shouldPaintContent)
             continue;
 
@@ -4814,7 +4815,7 @@ void RenderLayer::paintOverflowControlsForFragments(const LayerFragments& layerF
 {
     ASSERT(m_scrollableArea);
 
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         if (fragment.dirtyBackgroundRect().isEmpty())
             continue;
 
@@ -4829,7 +4830,7 @@ void RenderLayer::paintOverflowControlsForFragments(const LayerFragments& layerF
 void RenderLayer::collectEventRegionForFragments(const LayerFragments& layerFragments, GraphicsContext& context, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintBehavior> paintBehavior)
 {
     ASSERT(is<EventRegionContext>(localPaintingInfo.regionContext));
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         PaintInfo paintInfo(context, fragment.dirtyForegroundRect().rect(), PaintPhase::EventRegion, paintBehavior);
         paintInfo.regionContext = localPaintingInfo.regionContext;
         protect(paintInfo.regionContext)->pushClip(enclosingIntRect(fragment.dirtyBackgroundRect().rect()));
@@ -4842,7 +4843,7 @@ void RenderLayer::collectEventRegionForFragments(const LayerFragments& layerFrag
 void RenderLayer::collectAccessibilityRegionsForFragments(const LayerFragments& layerFragments, GraphicsContext& context, const LayerPaintingInfo& localPaintingInfo, OptionSet<PaintBehavior> paintBehavior)
 {
     ASSERT(is<AccessibilityRegionContext>(localPaintingInfo.regionContext));
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         PaintInfo paintInfo(context, fragment.dirtyForegroundRect().rect(), PaintPhase::Accessibility, paintBehavior);
         paintInfo.regionContext = localPaintingInfo.regionContext;
         paintContentForRenderer(paintInfo, fragment, localPaintingInfo);
@@ -5417,7 +5418,7 @@ bool RenderLayer::hitTestContentsForFragments(const LayerFragments& layerFragmen
     if (layerFragments.isEmpty())
         return false;
 
-    for (auto& fragment : std::views::reverse(layerFragments)) {
+    for (auto& fragment : std::views::reverse(borrow(layerFragments).get())) {
         if ((hitTestFilter == HitTestFilter::Self && !fragment.dirtyBackgroundRect().intersects(hitTestLocation))
             || (hitTestFilter == HitTestFilter::Descendants && !fragment.dirtyForegroundRect().intersects(hitTestLocation)))
             continue;
@@ -5439,7 +5440,7 @@ RenderLayer::HitLayer RenderLayer::hitTestTransformedLayerInFragments(RenderLaye
     paginatedLayer->collectFragments(enclosingPaginationFragments, rootLayer, hitTestRect, IncludeCompositedPaginatedLayers,
         RootRelativeClipRects, { ClipRectsOption::RespectOverflowClip }, offsetOfPaginationLayerFromRoot, &transformedExtent);
 
-    for (auto& fragment : std::views::reverse(enclosingPaginationFragments)) {
+    for (auto& fragment : std::views::reverse(borrow(enclosingPaginationFragments).get())) {
         
         // Apply the page/column clip for this fragment, as well as any clips established by layers in between us and
         // the enclosing pagination layer.
@@ -5621,7 +5622,8 @@ RenderLayer::HitLayer RenderLayer::hitTestList(LayerList layerIterator, RenderLa
     double unflattenedZOffset = 0;
     // Walk a snapshot; see snapshotLayerList().
     auto layers = snapshotLayerList(layerIterator);
-    for (auto iter = layers.rbegin(); iter != layers.rend(); ++iter) {
+    Borrow borrowedLayers { layers };
+    for (auto iter = borrowedLayers->rbegin(); iter != borrowedLayers->rend(); ++iter) {
         CheckedPtr childLayer = iter->get();
         if (!childLayer)
             continue;

@@ -45,6 +45,7 @@
 #include "SVGTextPositioningElement.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include <unicode/ubrk.h>
+#include <wtf/Borrow.h>
 #include <wtf/text/TextBreakIterator.h>
 
 namespace WebCore {
@@ -314,8 +315,9 @@ void SVGTextLayoutAlgorithm::collectTextContent()
     collect(collect, m_root);
 
     m_characters.resize(contentLength);
+    Borrow characters { m_characters };
 
-    for (auto& textContent : m_textContents) {
+    for (auto& textContent : borrow(m_textContents)) {
         auto& content = textContent.inlineTextBox->content();
         // "Set middle to true if the character at index i is the second or later character that corresponds to a typographic character."
         // https://w3c.github.io/svgwg/svg2-draft/text.html#TermTypographicCharacterUnit
@@ -330,7 +332,7 @@ void SVGTextLayoutAlgorithm::collectTextContent()
         };
         unsigned position = 0;
         for (unsigned metricsIndex = 0; position < content.length(); ++metricsIndex) {
-            auto& character = m_characters[textContent.start + position];
+            auto& character = characters[textContent.start + position];
             character.metricsIndex = metricsIndex;
             character.isClusterStart = isClusterStart(position);
             position += metricsLengthAt(content, position);
@@ -364,7 +366,9 @@ void SVGTextLayoutAlgorithm::collectTextBoxes()
 
     // Returns the index past the content of the inline box at inlineBoxIndex.
     auto collect = [&](auto& collect, size_t inlineBoxIndex, unsigned textPathIndex) -> size_t {
-        CheckedRef inlineBox = m_displayBoxes[inlineBoxIndex].layoutBox();
+        Borrow displayBoxes { m_displayBoxes };
+        Borrow characters { m_characters };
+        CheckedRef inlineBox = displayBoxes[inlineBoxIndex].layoutBox();
         auto isWithinInlineBox = [&](const InlineDisplay::Box& displayBox) {
             for (auto* ancestor = &displayBox.layoutBox().parent();; ancestor = &ancestor->parent()) {
                 if (ancestor == inlineBox.ptr())
@@ -376,7 +380,7 @@ void SVGTextLayoutAlgorithm::collectTextBoxes()
 
         auto index = inlineBoxIndex + 1;
         while (index < m_displayBoxes.size() && isWithinInlineBox(m_displayBoxes[index])) {
-            auto& displayBox = m_displayBoxes[index];
+            auto& displayBox = displayBoxes[index];
             CheckedRef layoutBox = displayBox.layoutBox();
 
             if (displayBox.isText()) {
@@ -396,7 +400,7 @@ void SVGTextLayoutAlgorithm::collectTextBoxes()
                     auto textBoxIndex = m_textBoxes.size();
                     m_textBoxes.append({ index, textContent.inlineTextBox, textContent.start, start, length, baselineShift, textPathIndex });
                     for (auto position = start; position < start + length; ++position) {
-                        auto& character = m_characters[position];
+                        auto& character = characters[position];
                         character.textBoxIndex = textBoxIndex;
                         character.isAddressable = true;
                         character.isOnPath = textPathIndex != notFound32;
@@ -427,14 +431,15 @@ void SVGTextLayoutAlgorithm::collectTextBoxes()
 // Glyphs advance from 0 in display order. The display boxes come from the line layout, which never wraps SVG text.
 void SVGTextLayoutAlgorithm::computeCSSPositions()
 {
+    Borrow characters { m_characters };
     auto position = 0.f;
-    for (auto& textBox : m_textBoxes) {
+    for (auto& textBox : borrow(m_textBoxes)) {
         CheckedRef style = textBox.inlineTextBox->style();
         auto& content = textBox.inlineTextBox->content();
         auto baselineLayout = SVGTextLayoutEngineBaseline { style->fontCascade() };
 
         for (auto index = textBox.start; index < textBox.start + textBox.length; ++index) {
-            auto& character = m_characters[index];
+            auto& character = characters[index];
             if (m_isVertical)
                 character.y = position;
             else
@@ -461,6 +466,7 @@ void SVGTextLayoutAlgorithm::computeCSSPositions()
 // https://w3c.github.io/svgwg/svg2-draft/text.html#ResolveGlyphPositioning
 void SVGTextLayoutAlgorithm::resolveCharacterPositioning()
 {
+    Borrow characters { m_characters };
     auto isInTextPath = [&](const TextContentElement& element) {
         for (auto& textPath : m_textPaths) {
             auto& textPathElement = m_elements[textPath.elementIndex];
@@ -471,7 +477,7 @@ void SVGTextLayoutAlgorithm::resolveCharacterPositioning()
     };
     auto isReordered = !std::ranges::is_sorted(m_displayOrder);
 
-    for (auto& element : m_elements) {
+    for (auto& element : borrow(m_elements)) {
         if (element.isTextPath) {
             // "A 'textPath' element always creates an anchored chunk."
             for (auto index = element.start; index < element.end; ++index) {
@@ -532,7 +538,7 @@ void SVGTextLayoutAlgorithm::resolveCharacterPositioning()
         unsigned listIndex = 0;
         auto lastRotate = 0.f;
         for (auto index : characterIndexes) {
-            auto& character = m_characters[index];
+            auto& character = characters[index];
             // "For the purposes of mapping text positioning attributes, the index is measured in Unicode code points"
             // https://w3c.github.io/svgwg/svg2-draft/text.html#TermAddressableCharacter
             if (!character.isAddressable || !character.hasMetrics())
@@ -564,16 +570,17 @@ void SVGTextLayoutAlgorithm::resolveCharacterPositioning()
 
 void SVGTextLayoutAlgorithm::computeShapingRunStarts()
 {
+    Borrow characters { m_characters };
     // Spec: "Ligature formation should not be enabled when characters are in different DOM text nodes"
     // https://w3c.github.io/svgwg/svg2-draft/text.html#FontsGlyphs
-    for (auto& textBox : m_textBoxes) {
+    for (auto& textBox : borrow(m_textBoxes)) {
         CheckedRef style = textBox.inlineTextBox->style();
         auto& content = textBox.inlineTextBox->content();
         auto spacingLayout = SVGTextLayoutEngineSpacing { style->fontCascade() };
         auto previousHasSpacing = false;
 
         for (auto index = textBox.start; index < textBox.start + textBox.length; ++index) {
-            auto& character = m_characters[index];
+            auto& character = characters[index];
             if (!character.hasMetrics())
                 continue;
 
@@ -603,7 +610,8 @@ void SVGTextLayoutAlgorithm::computeShapingRunStarts()
 
 void SVGTextLayoutAlgorithm::measureText()
 {
-    for (auto& textContent : m_textContents) {
+    Borrow characters { m_characters };
+    for (auto& textContent : borrow(m_textContents)) {
         CheckedRef text = *svgInlineText(textContent.inlineTextBox);
         auto length = textContent.inlineTextBox->content().length();
         ASSERT(text->text().length() == length);
@@ -618,7 +626,7 @@ void SVGTextLayoutAlgorithm::measureText()
 
         auto runs = SVGTextShapingRuns { { 0, runDirection(0) } };
         for (unsigned offset = 1; offset < length; ++offset) {
-            auto& character = m_characters[textContent.start + offset];
+            auto& character = characters[textContent.start + offset];
             if (!character.hasMetrics())
                 continue;
             if (character.startsShapingRun || character.textBoxIndex != m_characters[textContent.start + offset - 1].textBoxIndex)
@@ -716,8 +724,9 @@ std::pair<float, float> SVGTextLayoutAlgorithm::extent(std::span<const unsigned>
 // FIXME: A resolved descendant node should count as a single typographic character.
 void SVGTextLayoutAlgorithm::applyTextLength()
 {
+    Borrow elements { m_elements };
     for (auto elementIndex : m_elementsInPostOrder) {
-        auto& element = m_elements[elementIndex];
+        auto& element = elements[elementIndex];
         // Text paths apply textLength along the path.
         if (element.isTextPath || element.start == element.end)
             continue;
@@ -861,8 +870,12 @@ static float computeTextPathStartOffset(const RenderSVGTextPath& textPath, float
 // https://w3c.github.io/svgwg/svg2-draft/text.html#TextpathLayoutRules
 void SVGTextLayoutAlgorithm::positionOnPaths()
 {
+    Borrow textPaths { m_textPaths };
+    Borrow displayOrder { m_displayOrder };
+    Borrow textBoxes { m_textBoxes };
+    Borrow characters { m_characters };
     for (unsigned textPathIndex = 0; textPathIndex < m_textPaths.size(); ++textPathIndex) {
-        auto& textPath = m_textPaths[textPathIndex];
+        auto& textPath = textPaths[textPathIndex];
 
         auto isOnTextPath = [&](unsigned charIndex) {
             return m_textBoxes[m_characters[charIndex].textBoxIndex].textPathIndex == textPathIndex;
@@ -883,7 +896,7 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
         }
         if (rangeStart == notFound)
             continue;
-        auto range = m_displayOrder.subspan(rangeStart, rangeEnd - rangeStart);
+        auto range = displayOrder->subspan(rangeStart, rangeEnd - rangeStart);
 
         CheckedRef textPathRenderer = *svgTextPath(textPath.elementBox);
         auto path = textPathRenderer->layoutPath();
@@ -938,11 +951,11 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
         auto linePositionAfterPath = std::optional<FloatPoint> { };
 
         for (auto index : range) {
-            auto& character = m_characters[index];
+            auto& character = characters[index];
             if (!character.hasMetrics())
                 continue;
 
-            auto& textBox = m_textBoxes[character.textBoxIndex];
+            auto& textBox = textBoxes[character.textBoxIndex];
             auto inlinePosition = valueAt(m_isVertical ? m_resolvedY : m_resolvedX, index);
             auto inlineShift = valueAt(m_isVertical ? m_resolvedDY : m_resolvedDX, index);
             auto blockShift = valueAt(m_isVertical ? m_resolvedDX : m_resolvedDY, index);
@@ -1026,11 +1039,13 @@ void SVGTextLayoutAlgorithm::positionOnPaths()
 
 void SVGTextLayoutAlgorithm::buildFragments()
 {
-    for (auto& textBox : m_textBoxes) {
-        auto& fragments = m_fragmentsForBoxes[textBox.displayBoxIndex];
+    Borrow fragmentsForBoxes { m_fragmentsForBoxes };
+    Borrow characters { m_characters };
+    for (auto& textBox : borrow(m_textBoxes)) {
+        auto& fragments = fragmentsForBoxes[textBox.displayBoxIndex];
         ASSERT(fragments.isEmpty());
 
-        auto& metrics = textMetrics(textBox.inlineTextBox);
+        Borrow metrics { textMetrics(textBox.inlineTextBox) };
         auto isOnPath = textBox.textPathIndex != notFound32;
         auto pathScaling = isOnPath ? m_textPaths[textBox.textPathIndex].scaling : 1.f;
 
@@ -1048,7 +1063,7 @@ void SVGTextLayoutAlgorithm::buildFragments()
             fragment->length = endIndex - textBox.contentStart - fragment->characterOffset;
             auto inlineLength = 0.f;
             auto metricsEnd = fragment->metricsListOffset;
-            for (unsigned offset = 0; offset < fragment->length && metricsEnd < metrics.size(); ++metricsEnd) {
+            for (unsigned offset = 0; offset < fragment->length && metricsEnd < metrics->size(); ++metricsEnd) {
                 inlineLength += m_isVertical ? metrics[metricsEnd].height : metrics[metricsEnd].width;
                 offset += metrics[metricsEnd].length;
             }
@@ -1061,7 +1076,7 @@ void SVGTextLayoutAlgorithm::buildFragments()
         };
 
         for (auto index = textBox.start; index < textBox.start + textBox.length; ++index) {
-            auto& character = m_characters[index];
+            auto& character = characters[index];
             if (character.isHidden) {
                 closeFragment(index);
                 continue;

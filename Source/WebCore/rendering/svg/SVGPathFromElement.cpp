@@ -39,6 +39,7 @@
 #include "SVGRectElement.h"
 #include "SVGUseElement.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/HashMap.h>
 
 namespace WebCore {
@@ -120,12 +121,13 @@ static Path pathFromPolygonElement(const SVGPolygonElement& element)
     if (points.isEmpty())
         return { };
 
+    Borrow borrowedPoints { points };
     Path path;
-    path.moveTo(points.first()->value());
+    path.moveTo(borrowedPoints->first()->value());
 
-    unsigned size = points.size();
+    unsigned size = borrowedPoints->size();
     for (unsigned i = 1; i < size; ++i)
-        path.addLineTo(points.at(i)->value());
+        path.addLineTo(borrowedPoints->at(i)->value());
 
     path.closeSubpath();
     return Path::createNonTransient(path.segments());
@@ -137,12 +139,13 @@ static Path pathFromPolylineElement(const SVGPolylineElement& element)
     if (points.isEmpty())
         return { };
 
+    Borrow borrowedPoints { points };
     Path path;
-    path.moveTo(points.first()->value());
+    path.moveTo(borrowedPoints->first()->value());
 
-    unsigned size = points.size();
+    unsigned size = borrowedPoints->size();
     for (unsigned i = 1; i < size; ++i)
-        path.addLineTo(points.at(i)->value());
+        path.addLineTo(borrowedPoints->at(i)->value());
     return Path::createNonTransient(path.segments());
 }
 

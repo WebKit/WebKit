@@ -37,6 +37,7 @@
 #include "SourceGraphic.h"
 #include "StyleFilter.h"
 #include "StylePrimitiveNumericTypes+Logging.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -220,7 +221,7 @@ FilterEffectVector CSSFilterRenderer::effectsOfType(FilterFunction::Type filterT
 {
     FilterEffectVector effects;
 
-    for (auto& function : m_functions) {
+    for (auto& function : borrow(m_functions)) {
         if (function->filterType() == filterType) {
             effects.append({ downcast<FilterEffect>(function.get()) });
             continue;
@@ -267,7 +268,7 @@ void CSSFilterRenderer::expandFilterRegionForSVGReferences()
     auto expandedRegion = FloatRect();
     auto minScale = filterScale();
 
-    for (auto& function : m_functions) {
+    for (auto& function : borrow(m_functions)) {
         RefPtr svgFilter = dynamicDowncast<SVGFilterRenderer>(function);
         if (!svgFilter) {
             // SourceGraphic is the input of the chain, not a function that paints on its own.
@@ -349,7 +350,7 @@ FilterStyleVector CSSFilterRenderer::createFilterStyles(GraphicsContext& context
         if (result.isEmpty())
             return { };
 
-        lastStyle = result.last();
+        lastStyle = borrow(result)->last();
         styles.appendVector(WTF::move(result));
     }
 
@@ -437,7 +438,8 @@ TextStream& CSSFilterRenderer::externalRepresentation(TextStream& ts, FilterRepr
 {
     unsigned level = 0;
 
-    for (auto it = m_functions.rbegin(), end = m_functions.rend(); it != end; ++it) {
+    Borrow functions { m_functions };
+    for (auto it = functions->rbegin(), end = functions->rend(); it != end; ++it) {
         auto& function = *it;
 
         // SourceAlpha is a built-in effect. No need to say SourceGraphic is its input.

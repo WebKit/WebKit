@@ -44,6 +44,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleTextShadow.h"
 #include "TextPainter.h"
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -115,7 +116,7 @@ void SVGTextBoxPainter::paintSelectionBackground()
     unsigned fragmentStartPosition = 0;
     unsigned fragmentEndPosition = 0;
     AffineTransform fragmentTransform;
-    for (auto& fragment : textBoxIterator()->textFragments()) {
+    for (auto& fragment : borrow(textBoxIterator()->textFragments())) {
         ASSERT(!m_legacyPaintingResource);
 
         fragmentStartPosition = startPosition;
@@ -179,7 +180,7 @@ void SVGTextBoxPainter::paint()
     }
 
     AffineTransform fragmentTransform;
-    for (auto& fragment : textBoxIterator()->textFragments()) {
+    for (auto& fragment : borrow(textBoxIterator()->textFragments())) {
         ASSERT(!m_legacyPaintingResource);
 
         GraphicsContextStateSaver stateSaver(m_paintInfo.context());

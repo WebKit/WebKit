@@ -71,6 +71,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleDocumentScope.h"
 #include "TransformState.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -872,7 +873,7 @@ void RenderView::resumePausedImageAnimationsIfNeeded(const IntRect& visibleRect)
         if (renderer->repaintForPausedImageAnimationsIfNeeded(visibleRect))
             toRemove.append(renderer.get());
     }
-    for (auto& renderer : toRemove)
+    for (auto& renderer : borrow(toRemove))
         removeRendererWithPausedImageAnimations(protect(*renderer));
 
     m_SVGSVGElementsWithPausedImageAnimation.removeIf([&](auto& svgSvgElement) {

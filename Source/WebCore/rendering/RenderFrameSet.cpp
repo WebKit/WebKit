@@ -46,6 +46,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderView.h"
 #include "Settings.h"
+#include <wtf/Borrow.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -83,7 +84,8 @@ void RenderFrameSet::layOutAxis(GridAxis& axis, std::span<const HTMLDimensionsLi
 {
     availableLen = std::max(availableLen, 0);
 
-    auto gridLayout = axis.m_sizes.mutableSpan();
+    Borrow sizes { axis.m_sizes };
+    auto gridLayout = sizes->mutableSpan();
 
     if (grid.empty()) {
         gridLayout[0] = availableLen;
@@ -256,7 +258,8 @@ void RenderFrameSet::layOutAxis(GridAxis& axis, std::span<const HTMLDimensionsLi
 
     // now we have the final layout, distribute the delta over it
     bool worked = true;
-    auto gridDelta = axis.m_deltas.mutableSpan();
+    Borrow deltas { axis.m_deltas };
+    auto gridDelta = deltas->mutableSpan();
     for (int i = 0; i < gridLen; ++i) {
         if (gridLayout[i] && gridLayout[i] + gridDelta[i] <= 0)
             worked = false;

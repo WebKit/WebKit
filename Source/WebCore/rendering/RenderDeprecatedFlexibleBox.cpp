@@ -42,6 +42,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
 #include <ranges>
+#include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -284,6 +285,7 @@ static void appendChildLayoutDeltas(RenderDeprecatedFlexibleBox* box, ChildLayou
 
 static void repaintChildrenDuringLayoutIfMoved(RenderDeprecatedFlexibleBox* box, const ChildBorderBoxRects& oldChildRects)
 {
+    Borrow borrowedOldChildRects { oldChildRects };
     size_t childIndex = 0;
     FlexBoxIterator iterator(box);
     for (CheckedPtr child = iterator.first(); child; child = iterator.next()) {
@@ -294,7 +296,7 @@ static void repaintChildrenDuringLayoutIfMoved(RenderDeprecatedFlexibleBox* box,
         // descendants. An exception is if we need a layout. In this case, we know we're going to
         // repaint ourselves (and the child) anyway.
         if (!box->selfNeedsLayout() && child->checkForRepaintDuringLayout())
-            child->repaintDuringLayoutIfMoved(oldChildRects[childIndex]);
+            child->repaintDuringLayoutIfMoved(borrowedOldChildRects[childIndex]);
         
         ++childIndex;
     }
@@ -464,6 +466,7 @@ void RenderDeprecatedFlexibleBox::layoutHorizontalBox(RelayoutChildren relayoutC
 
     ChildLayoutDeltas childLayoutDeltas;
     appendChildLayoutDeltas(this, childLayoutDeltas);
+    Borrow borrowedChildLayoutDeltas { childLayoutDeltas };
 
     // We do 2 passes.  The first pass is simply to lay everyone out at
     // their preferred widths. The subsequent passes handle flexing the children.
@@ -487,7 +490,7 @@ void RenderDeprecatedFlexibleBox::layoutHorizontalBox(RelayoutChildren relayoutC
             if (child->isOutOfFlowPositioned())
                 continue;
             
-            LayoutSize& childLayoutDelta = childLayoutDeltas[childIndex++];
+            LayoutSize& childLayoutDelta = borrowedChildLayoutDeltas[childIndex++];
             
             // Compute the child's vertical margins.
             child->computeAndSetBlockDirectionMargins(*this);
@@ -545,7 +548,7 @@ void RenderDeprecatedFlexibleBox::layoutHorizontalBox(RelayoutChildren relayoutC
                 continue;
             }
             
-            LayoutSize& childLayoutDelta = childLayoutDeltas[childIndex++];
+            LayoutSize& childLayoutDelta = borrowedChildLayoutDeltas[childIndex++];
 
             // We need to see if this child's height has changed, since we make block elements
             // fill the height of a containing box by default.

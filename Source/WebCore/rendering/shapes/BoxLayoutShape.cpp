@@ -34,6 +34,7 @@
 #include "PolygonLayoutShape.h"
 #include "RenderBoxInlines.h"
 #include "RenderElementInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/MathExtras.h>
 
 namespace WebCore {
@@ -190,7 +191,7 @@ LineSegment BoxLayoutShape::getExcludedInterval(LayoutUnit logicalTop, LayoutUni
             // The infinitely thin arm still needs to be taken into account.
             if (!shapeMargin() && vertex.y() >= y1 && vertex.y() <= y2)
                 excludedInterval.unite({ vertex.x(), vertex.x() });
-            uniteEdgeExcludedInterval(excludedInterval, vertex, m_contour[(index + 1) % m_contour.size()], y1, y2, shapeMargin());
+            uniteEdgeExcludedInterval(excludedInterval, vertex, borrow(m_contour)[(index + 1) % m_contour.size()], y1, y2, shapeMargin());
         }
 
         if (excludedInterval.isUndefined())

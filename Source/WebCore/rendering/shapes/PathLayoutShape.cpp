@@ -28,6 +28,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <wtf/Borrow.h>
 
 namespace WebCore {
 
@@ -124,9 +125,10 @@ void PathLayoutShape::buildDisplayPaths(DisplayPaths& paths) const
     for (auto& polyline : m_polylines) {
         if (polyline.isEmpty())
             continue;
-        paths.shape.moveTo(polyline.first());
-        for (size_t index = 1; index < polyline.size(); ++index)
-            paths.shape.addLineTo(polyline[index]);
+        Borrow borrowedPolyline { polyline };
+        paths.shape.moveTo(borrowedPolyline->first());
+        for (size_t index = 1; index < borrowedPolyline->size(); ++index)
+            paths.shape.addLineTo(borrowedPolyline[index]);
         paths.shape.closeSubpath();
     }
 }

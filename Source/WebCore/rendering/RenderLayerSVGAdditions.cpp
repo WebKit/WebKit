@@ -56,6 +56,7 @@
 #include "Settings.h"
 #include "StyleTransformResolver.h"
 #include "TransformationMatrix.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -441,7 +442,7 @@ void RenderLayer::collectChildrenInDOMOrderForSVG()
     // Sort by z-index; for equal z-index, stable_sort preserves DOM order.
     // Skip entirely when no child uses z-index — collection order already matches DOM order.
     if (anyNonZeroZIndex) {
-        std::stable_sort(m_svgData->childrenInDOMOrder.begin(), m_svgData->childrenInDOMOrder.end(),
+        std::ranges::stable_sort(borrow(m_svgData->childrenInDOMOrder).get(),
             [](const SVGPaintOrderLayerItem& a, const SVGPaintOrderLayerItem& b) {
                 return a.zIndex < b.zIndex;
             });
@@ -569,7 +570,7 @@ void RenderLayer::paintNonLayerChildForFragmentsForSVG(RenderElement& childRende
     // Like collectEventRegionForFragments(), event-region collection runs even for fragments
     // with no visible content (shouldPaintContent false, empty foreground rect).
     bool collectingEventRegion = phase == PaintPhase::EventRegion;
-    for (const auto& fragment : layerFragments) {
+    for (const auto& fragment : borrow(layerFragments)) {
         if (!collectingEventRegion && (!fragment.shouldPaintContent || fragment.dirtyForegroundRect().isEmpty()))
             continue;
 
@@ -622,8 +623,8 @@ void RenderLayer::paintChildrenInDOMOrderForSVG(GraphicsContext& context, const 
     const LayerFragments& layerFragments, OptionSet<PaintBehavior> paintBehavior, RenderObject* subtreePaintRootForRenderer, std::optional<WTF::Range<unsigned>> svgPaintOrderItemRange, LayoutSize svgFilterChildLayerCorrection)
 {
     ASSERT(m_svgData);
-    auto& allChildren = childrenInDOMOrderForSVG();
-    if (allChildren.isEmpty())
+    Borrow allChildren { childrenInDOMOrderForSVG() };
+    if (allChildren->isEmpty())
         return;
 
     bool isSVGRoot = is<RenderSVGRoot>(renderer());
@@ -643,11 +644,11 @@ void RenderLayer::paintChildrenInDOMOrderForSVG(GraphicsContext& context, const 
     // rootLayer == this check keeps the range tied to this layer: a child layer paints through its own
     // paintLayer call, which carries no range, so it cannot leak into the child's flat list.
     size_t beginIndex = 0;
-    size_t endIndex = allChildren.size();
+    size_t endIndex = allChildren->size();
     if (svgPaintOrderItemRange && paintingInfo.rootLayer == this) {
-        ASSERT(svgPaintOrderItemRange->end() <= allChildren.size());
+        ASSERT(svgPaintOrderItemRange->end() <= allChildren->size());
         beginIndex = svgPaintOrderItemRange->begin();
-        endIndex = std::min<size_t>(svgPaintOrderItemRange->end(), allChildren.size());
+        endIndex = std::min<size_t>(svgPaintOrderItemRange->end(), allChildren->size());
     }
 
     // Every non-layer child clips the context to the same fragment dirty-foreground rect, one
@@ -655,7 +656,7 @@ void RenderLayer::paintChildrenInDOMOrderForSVG(GraphicsContext& context, const 
     // child owning a layer, apply that clip once and share it across all children. Skip resource
     // layers (marker/mask/pattern), whose content paints in its own coordinate system where this
     // fragment rect is the wrong clip.
-    bool hasChildLayers = beginIndex < endIndex && std::ranges::any_of(allChildren.subspan(beginIndex, endIndex - beginIndex), [](auto& child) {
+    bool hasChildLayers = beginIndex < endIndex && std::ranges::any_of(allChildren->subspan(beginIndex, endIndex - beginIndex), [](auto& child) {
         return !!child.layer.get();
     });
     std::optional<GraphicsContextStateSaver> sharedClipSaver;
@@ -708,7 +709,7 @@ void RenderLayer::paintChildrenInDOMOrderForSVG(GraphicsContext& context, const 
             if (this == paintingInfo.rootLayer && !isPaintingResourceLayerForSVG() && renderer().isSVGLayerAwareRenderer() && !renderer().isRenderSVGRoot())
                 nominalCorrection = toLayoutSize(renderer().nominalSVGLayoutLocation());
 
-            for (const auto& fragment : layerFragments) {
+            for (const auto& fragment : borrow(layerFragments)) {
                 if (!fragment.shouldPaintContent || fragment.dirtyForegroundRect().isEmpty())
                     continue;
 
@@ -736,7 +737,7 @@ void RenderLayer::paintChildrenInDOMOrderForSVG(GraphicsContext& context, const 
         std::optional<SVGNonLayerClippingAndMaskingScope> clippingAndMaskingScope;
         if (childRenderer->hasClipPath() || childRenderer->hasMask()) {
             std::optional<LayoutSize> offsetFromRoot;
-            for (const auto& fragment : layerFragments) {
+            for (const auto& fragment : borrow(layerFragments)) {
                 if (!fragment.shouldPaintContent || fragment.dirtyForegroundRect().isEmpty())
                     continue;
                 auto childPaintOffset = paintOffsetForRenderer(fragment, paintingInfo) + containerBaseOffset;
@@ -919,12 +920,12 @@ void RenderLayer::paintSubtreeWithinTransformScopeForSVG(GraphicsContext& contex
         sortedChildren.append(SVGPaintOrderLayerItem::makeAtomic(child.get(), { }));
     }
 
-    std::stable_sort(sortedChildren.begin(), sortedChildren.end(),
+    std::ranges::stable_sort(borrow(sortedChildren).get(),
         [](const SVGPaintOrderLayerItem& a, const SVGPaintOrderLayerItem& b) {
             return a.zIndex < b.zIndex;
         });
 
-    for (auto& entry : sortedChildren) {
+    for (auto& entry : borrow(sortedChildren)) {
         CheckedRef child = *entry.renderer;
 
         if (child->isTransformed()) {
@@ -983,8 +984,8 @@ RenderLayer::HitLayer RenderLayer::hitTestChildrenInDOMOrderForSVG(RenderLayer* 
     const LayoutRect& hitTestRect, const HitTestLocation& hitTestLocation, const HitTestingTransformState* transformState, double* zOffsetForDescendants)
 {
     ASSERT(m_svgData);
-    auto& allChildren = childrenInDOMOrderForSVG();
-    if (allChildren.isEmpty())
+    Borrow allChildren { childrenInDOMOrderForSVG() };
+    if (allChildren->isEmpty())
         return { };
 
     LayoutSize svgOffset;
@@ -998,7 +999,7 @@ RenderLayer::HitLayer RenderLayer::hitTestChildrenInDOMOrderForSVG(RenderLayer* 
     auto userSpaceRect = hitTestRect;
     userSpaceRect.move(userSpaceShift);
 
-    for (int i = allChildren.size() - 1; i >= 0; --i) {
+    for (int i = allChildren->size() - 1; i >= 0; --i) {
         auto& childToPaint = allChildren[i];
 
         if (CheckedPtr childLayer = childToPaint.layer.get()) {

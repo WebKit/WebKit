@@ -38,6 +38,7 @@
 #include "StyleComputedStyle+SettersInlines.h"
 #include "StyleTreeResolver.h"
 #include "ViewTransition.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -138,7 +139,7 @@ void RenderTreeUpdater::ViewTransition::updatePseudoElementTree(RenderElement* d
         }
     }
 
-    for (auto& descendant : descendantsToDelete) {
+    for (auto& descendant : borrow(descendantsToDelete)) {
         if (descendant)
             // The renderer is destroyed by this call, so it cannot be protected.
             SUPPRESS_UNCHECKED_ARG m_updater.destroyAndCancelAnimationsForSubtree(*descendant);

@@ -52,6 +52,7 @@
 #include "StyleComputedStyle.h"
 #include "StyleFilterReference.h"
 #include "StyleImage.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -274,7 +275,7 @@ void ReferencedSVGResources::updateReferencedResources(TreeScope& treeScope, con
     for (auto& key : m_elementClients.keys())
         oldKeys.add(key);
 
-    for (auto& [targetID, tagNames] : referencedResources) {
+    for (auto& [targetID, tagNames] : borrow(referencedResources)) {
         RefPtr element = elementForResourceIDs(treeScope, targetID, tagNames);
         if (!element) {
             // The resource may be parsed or inserted later. Mark the reference as pending, so this renderer becomes its client.

@@ -91,6 +91,7 @@
 #include "ScrollingCoordinator.h"
 #include "ShadowRoot.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/MakeString.h>
@@ -1760,8 +1761,9 @@ bool RenderLayerScrollableArea::hitTestResizerInFragments(const LayerFragments& 
         return IntRect { fragmentBounds.maxXMaxYCorner() - offsetFromBottomRight - resizerRect.size(), resizerRect.size() };
     };
 
-    for (int i = layerFragments.size() - 1; i >= 0; --i) {
-        const LayerFragment& fragment = layerFragments.at(i);
+    Borrow borrowedLayerFragments { layerFragments };
+    for (int i = borrowedLayerFragments->size() - 1; i >= 0; --i) {
+        const LayerFragment& fragment = borrowedLayerFragments->at(i);
         auto resizerRectInFragment = cornerRectInFragment(snappedIntRect(fragment.layerBounds()), rects.resizer);
         if (fragment.dirtyBackgroundRect().intersects(hitTestLocation) && resizerRectInFragment.contains(hitTestLocation.roundedPoint())) {
             pointInFragment = toLayoutPoint(hitTestLocation.point() - fragment.layerBounds().location());

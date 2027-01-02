@@ -94,6 +94,7 @@
 #import <pal/spi/cf/CoreTextSPI.h>
 #import <pal/spi/ios/UIKitSPI.h>
 #import <pal/system/ios/UserInterfaceIdiom.h>
+#import <wtf/Borrow.h>
 #import <wtf/MathExtras.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/ObjCRuntimeExtras.h>
@@ -1183,7 +1184,7 @@ static std::optional<Color> systemColorFromCSSValueID(CSSValueID cssValueID, boo
 {
     LocalCurrentTraitCollection localTraitCollection(useDarkAppearance, useElevatedUserInterfaceLevel);
 
-    for (auto& cssValueSystemColorInformation : cssValueSystemColorInformationList()) {
+    for (auto& cssValueSystemColorInformation : borrow(cssValueSystemColorInformationList())) {
         if (cssValueSystemColorInformation.cssValueID == cssValueID)
             return systemColorFromCSSValueSystemColorInformation(cssValueSystemColorInformation, useDarkAppearance);
     }
@@ -1205,7 +1206,7 @@ const RenderThemeIOS::CSSValueToSystemColorMap& RenderThemeIOS::cssValueToSystem
         for (bool useDarkAppearance : { false, true }) {
             for (bool useElevatedUserInterfaceLevel : { false, true }) {
                 LocalCurrentTraitCollection localTraitCollection(useDarkAppearance, useElevatedUserInterfaceLevel);
-                for (auto& cssValueSystemColorInformation : cssValueSystemColorInformationList()) {
+                for (auto& cssValueSystemColorInformation : borrow(cssValueSystemColorInformationList())) {
                     if (auto color = systemColorFromCSSValueSystemColorInformation(cssValueSystemColorInformation, useDarkAppearance))
                         map.add(CSSValueKey { cssValueSystemColorInformation.cssValueID, useDarkAppearance, useElevatedUserInterfaceLevel }, WTF::move(*color));
                 }

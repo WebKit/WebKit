@@ -41,6 +41,7 @@
 #include "SVGSubpathData.h"
 #include "SVGVisitedRendererTracking.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/TZoneMallocInlines.h>
 
 namespace WebCore {
@@ -174,7 +175,7 @@ void RenderSVGPath::strokeZeroLengthSubpaths(GraphicsContext& context) const
 
     float strokeWidth = this->strokeWidth();
     bool isSquareCap = style().capStyle() == LineCap::Square;
-    for (auto& linecapLocation : m_zeroLengthLinecapLocations) {
+    for (auto& linecapLocation : borrow(m_zeroLengthLinecapLocations)) {
         // The linecap location is path geometry, not stroke geometry. So when
         // vector-effect: non-scaling-stroke is in effect, the transform must be
         // applied to the position where the cap is drawn -- not to the generated
@@ -230,7 +231,7 @@ void RenderSVGPath::drawMarkers(PaintInfo& paintInfo)
         return;
 
     float strokeWidth = this->strokeWidthForMarkerUnits();
-    for (auto& markerPosition : m_markerPositions) {
+    for (auto& markerPosition : borrow(m_markerPositions)) {
         if (CheckedPtr marker = markerForType(markerPosition.type, markerStart.get(), markerMid.get(), markerEnd.get()); marker && marker->hasLayer()) {
             auto& context = paintInfo.context();
             GraphicsContextStateSaver stateSaver(context);
@@ -263,7 +264,7 @@ FloatRect RenderSVGPath::computeMarkerBoundingBox(const SVGBoundingBoxComputatio
 
     auto strokeWidth = strokeWidthForMarkerUnits();
     FloatRect boundaries;
-    for (auto& markerPosition : m_markerPositions) {
+    for (auto& markerPosition : borrow(m_markerPositions)) {
         if (CheckedPtr marker = markerForType(markerPosition.type, markerStart.get(), markerMid.get(), markerEnd.get()))
             boundaries.unite(marker->computeMarkerBoundingBox(options, marker->computeMarkerTransform(markerPosition.origin, markerPosition.angle, strokeWidth)));
     }

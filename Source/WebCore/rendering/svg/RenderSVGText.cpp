@@ -72,6 +72,7 @@
 #include "StyleTransformResolver.h"
 #include "TransformState.h"
 #include "VisiblePosition.h"
+#include <wtf/Borrow.h>
 #include <wtf/StackStats.h>
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/ParsingUtilities.h>
@@ -401,7 +402,7 @@ bool RenderSVGText::hitTestInlineChildren(const HitTestRequest& request, HitTest
             float baseline = renderer->scaledFont().metricsOfPrimaryFont().ascent() / scalingFactor;
 
             AffineTransform fragmentTransform;
-            for (auto& fragment : textBox.textFragments()) {
+            for (auto& fragment : borrow(textBox.textFragments())) {
                 FloatQuad fragmentQuad(FloatRect(fragment.x, fragment.y - baseline, fragment.width, fragment.height));
                 fragment.buildFragmentTransform(fragmentTransform);
                 if (!fragmentTransform.isIdentity())

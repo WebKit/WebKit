@@ -51,6 +51,7 @@
 #include "UsedStyle.h"
 #include <ranges>
 #include <wtf/BitVector.h>
+#include <wtf/Borrow.h>
 #include <wtf/Range.h>
 #include <wtf/Scope.h>
 #include <wtf/SetForScope.h>
@@ -1032,7 +1033,7 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
 
     auto usedZoomForLength = style().usedZoomForLength();
     LayoutUnit autoRepeatTracksSize;
-    for (auto& autoTrackSize : autoRepeatTracks) {
+    for (auto& autoTrackSize : borrow(autoRepeatTracks)) {
         ASSERT(autoTrackSize.minTrackBreadth().isLength());
         ASSERT(!autoTrackSize.minTrackBreadth().isFlex());
 
@@ -1056,7 +1057,7 @@ unsigned RenderGrid::computeAutoRepeatTracksCount(Style::GridTrackSizingDirectio
     LayoutUnit tracksSize = autoRepeatTracksSize;
     auto& trackSizes = tracks.sizes;
 
-    for (const auto& track : trackSizes) {
+    for (const auto& track : borrow(trackSizes)) {
         bool hasDefiniteMaxTrackBreadth = track.maxTrackBreadth().isLength() && !track.maxTrackBreadth().isContentSized();
         ASSERT(hasDefiniteMaxTrackBreadth || (track.minTrackBreadth().isLength() && !track.minTrackBreadth().isContentSized()));
         tracksSize += Style::evaluate<LayoutUnit>(hasDefiniteMaxTrackBreadth ? track.maxTrackBreadth().length() : track.minTrackBreadth().length(), availableSize.value(), usedZoomForLength);
@@ -1432,7 +1433,7 @@ void RenderGrid::placeSpecifiedMajorAxisItemsOnGrid(const Vector<RenderBox*>& au
     // See https://drafts.csswg.org/css-grid-2/#auto-placement-algo
     HashMap<unsigned, unsigned> minorAxisCursors;
 
-    for (auto& autoGridItem : autoGridItems) {
+    for (auto& autoGridItem : borrow(autoGridItems)) {
         GridSpan majorAxisPositions = currentGrid().gridItemSpan(*autoGridItem, autoPlacementMajorAxisDirection());
         ASSERT(majorAxisPositions.isTranslatedDefinite());
         ASSERT(currentGrid().gridItemSpan(*autoGridItem, autoPlacementMinorAxisDirection()).isIndefinite());
@@ -1456,7 +1457,7 @@ void RenderGrid::placeAutoMajorAxisItemsOnGrid(const Vector<RenderBox*>& autoGri
     AutoPlacementCursor autoPlacementCursor = {0, 0};
     bool isGridAutoFlowDense = style().gridAutoFlow().isDense();
 
-    for (auto& autoGridItem : autoGridItems) {
+    for (auto& autoGridItem : borrow(autoGridItems)) {
         placeAutoMajorAxisItemOnGrid(*autoGridItem, autoPlacementCursor);
 
         if (isGridAutoFlowDense) {
@@ -1665,7 +1666,7 @@ void RenderGrid::updateGridAreaForAspectRatioItems(const Vector<RenderBox*>& aut
     populateGridPositionsForDirection(m_trackSizingAlgorithm, Style::GridTrackSizingDirection::Columns, gridLanesResult);
     populateGridPositionsForDirection(m_trackSizingAlgorithm, Style::GridTrackSizingDirection::Rows, gridLanesResult);
 
-    for (auto& autoGridItem : autoGridItems) {
+    for (auto& autoGridItem : borrow(autoGridItems)) {
         updateGridAreaIncludingAlignment(*autoGridItem);
         // For an item with aspect-ratio, if it has stretch alignment that stretches to the definite row, we also need to transfer the size before laying out the grid item.
         if (autoGridItem->hasStretchedLogicalHeight())
@@ -2106,7 +2107,7 @@ const RenderBox* RenderGrid::baselineGridItem(ItemPosition alignment) const
     for (size_t column = 0; column < numColumns; column++) {
         auto cell = currentGrid().cell(rowIndexDeterminingBaseline, alignment == ItemPosition::Baseline ? column : numColumns - column - 1);
 
-        for (auto& weakGridItem : cell) {
+        for (auto& weakGridItem : borrow(cell)) {
             ASSERT(weakGridItem.get());
             CheckedRef gridItem = *weakGridItem;
             // If an item participates in baseline alignment, we select such item.

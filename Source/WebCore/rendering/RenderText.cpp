@@ -65,6 +65,7 @@
 #include "TextUtil.h"
 #include "VisiblePosition.h"
 #include <wtf/BitSet.h>
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 #include <wtf/SortedArrayMap.h>
 #include <wtf/TZoneMallocInlines.h>
@@ -229,7 +230,8 @@ static size_t capitalizeWordWithLocale(StringView textContent, unsigned startOff
     Vector<char16_t, 32> wordBuffer;
     if (textContent.is8Bit()) {
         wordBuffer.resize(wordLength);
-        auto wordSpan = wordBuffer.mutableSpan();
+        Borrow borrowedWordBuffer { wordBuffer };
+        auto wordSpan = borrowedWordBuffer->mutableSpan();
         for (unsigned i = 0; i < wordLength; ++i)
             wordSpan[i] = textContent[startOffset + i];
         wordData = wordSpan.data();
@@ -238,13 +240,13 @@ static size_t capitalizeWordWithLocale(StringView textContent, unsigned startOff
 
     Vector<char16_t, 32> titlecased(wordLength + 4);
     UErrorCode status = U_ZERO_ERROR;
-    auto realLength = uStrToTitle(titlecased.mutableSpan().data(), titlecased.size(), wordData, wordLength, nullptr, localeUTF8, &status);
+    auto realLength = uStrToTitle(borrow(titlecased)->mutableSpan().data(), titlecased.size(), wordData, wordLength, nullptr, localeUTF8, &status);
     if (U_FAILURE(status)) {
         if (status != U_BUFFER_OVERFLOW_ERROR)
             return 0;
         titlecased.grow(realLength);
         status = U_ZERO_ERROR;
-        uStrToTitle(titlecased.mutableSpan().data(), titlecased.size(), wordData, wordLength, nullptr, localeUTF8, &status);
+        uStrToTitle(borrow(titlecased)->mutableSpan().data(), titlecased.size(), wordData, wordLength, nullptr, localeUTF8, &status);
         if (U_FAILURE(status))
             return 0;
     }
@@ -299,7 +301,8 @@ String capitalize(const String& string, char32_t previousCharacter, const AtomSt
     for (int32_t i = previousCharacterLength; i < length + previousCharacterLength; ++i)
         stringWithPrevious[i] = convertNoBreakSpaceToSpace(stringImpl.get()[i - previousCharacterLength]);
 
-    auto* breakIterator = WTF::wordBreakIterator(stringWithPrevious.span());
+    Borrow borrowedStringWithPrevious { stringWithPrevious };
+    auto* breakIterator = WTF::wordBreakIterator(borrowedStringWithPrevious->span());
     if (!breakIterator)
         return string;
 
@@ -788,7 +791,7 @@ Vector<FloatQuad> RenderText::absoluteQuadsForRange(unsigned start, unsigned end
                 }
             }
 
-            for (auto& rect : rects) {
+            for (auto& rect : borrow(rects)) {
                 if (FloatRect localRect { rect }; !localRect.isZero())
                     quads.append(localToAbsoluteQuad(localRect, MapCoordinatesMode::UseTransforms, wasFixed));
             }
@@ -1034,7 +1037,7 @@ Vector<std::pair<unsigned, unsigned>> RenderText::contentRangesBetweenOffsetsFor
         return { };
 
     Vector<std::pair<unsigned, unsigned>> contentRanges;
-    for (auto& marker : markers) {
+    for (auto& marker : borrow(markers)) {
         unsigned markerStart = std::max(marker->startOffset(), startOffset);
         unsigned markerEnd = std::min(marker->endOffset(), endOffset);
         if (markerStart >= markerEnd || markerStart > endOffset || markerEnd < startOffset)

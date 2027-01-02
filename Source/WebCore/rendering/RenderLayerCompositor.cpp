@@ -88,6 +88,7 @@
 #include "TransformState.h"
 #include "TranslateTransformOperation.h"
 #include "ViewTransition.h"
+#include <wtf/Borrow.h>
 #include <wtf/HexNumber.h>
 #include <wtf/InlineWeakPtr.h>
 #include <wtf/MemoryPressureHandler.h>
@@ -413,7 +414,7 @@ void RenderLayerCompositor::BackingSharingState::endBackingSharingSequence(Rende
 
     auto candidates = std::exchange(m_backingProviderCandidates, { });
 
-    for (auto& candidate : candidates) {
+    for (auto& candidate : borrow(candidates)) {
         candidate.sharingLayers.remove(endLayer);
         candidate.providerLayer->backing()->setBackingSharingLayers(WTF::move(candidate.sharingLayers));
     }
@@ -454,7 +455,8 @@ auto RenderLayerCompositor::BackingSharingState::backingProviderCandidateForLaye
     if (candidateIndex == notFound)
         return nullptr;
 
-    auto& candidate = m_backingProviderCandidates[candidateIndex];
+    Borrow backingProviderCandidates { m_backingProviderCandidates };
+    auto& candidate = backingProviderCandidates[candidateIndex];
 
     // Only allow adding to providers that clip their descendants, unless there's only a single provider.
     // Unclipped providers in-front are tracked for overlap testing only.
@@ -464,7 +466,7 @@ auto RenderLayerCompositor::BackingSharingState::backingProviderCandidateForLaye
 
     if (candidateIndex == m_backingProviderCandidates.size() - 1) {
         // No other provider is in front of the candidate, so no need to check for overlap.
-        return &candidate;
+        return &m_backingProviderCandidates[candidateIndex];
     }
 
     CheckedRef providerLayer = *candidate.providerLayer;
@@ -496,7 +498,7 @@ auto RenderLayerCompositor::BackingSharingState::backingProviderCandidateForLaye
         }
     }
 
-    return &candidate;
+    return &m_backingProviderCandidates[candidateIndex];
 }
 
 auto RenderLayerCompositor::BackingSharingState::existingBackingProviderCandidateForLayer(const RenderLayer& layer) -> Provider*
@@ -1797,7 +1799,7 @@ static Vector<Ref<GraphicsLayer>> updateClipEscapingPortals(const Vector<Ref<Gra
 
     // The scroller's children are in paint order, so its topmost children are at the end.
     HashSet<RefPtr<GraphicsLayer>> topmostEscapingChildren;
-    for (auto& child : scrollerChildren | std::views::reverse) {
+    for (auto& child : borrow(scrollerChildren).get() | std::views::reverse) {
         if (!escapingChildren.contains(child.ptr()))
             break;
         topmostEscapingChildren.add(child.ptr());
@@ -2862,7 +2864,8 @@ LayoutRect RenderLayerCompositor::computeClippedOverlapBounds(LayerOverlapMap& o
     LayoutRect clipRect;
     if (layer.hasCompositedScrollingAncestor()) {
         // Compute a clip up to the composited scrolling ancestor, then convert it to absolute coordinates.
-        auto& scrollingScope = extent.clippingScopes.last();
+        Borrow clippingScopes { extent.clippingScopes };
+        auto& scrollingScope = clippingScopes->last();
         auto& scopeLayer = scrollingScope.layer;
         clipRect = layer.backgroundClipRect(RenderLayer::ClipRectsContext(scopeLayer.ptr(), PaintingClipRects, { RenderLayer::ClipRectsOption::Temporary })).rect();
         if (!clipRect.isInfinite())
@@ -6093,7 +6096,7 @@ void RenderLayerCompositor::detachScrollCoordinatedLayerWithRole(RenderLayer& la
             return;
         
         auto& stack = clippingStack->stack();
-        for (auto& entry : stack) {
+        for (auto& entry : borrow(stack)) {
             if (entry.overflowScrollProxyNodeID)
                 unregisterNode(*entry.overflowScrollProxyNodeID);
         }

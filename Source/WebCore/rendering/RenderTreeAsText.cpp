@@ -83,6 +83,7 @@
 #include "StylePropertiesInlines.h"
 #include "StyleKeyword+Logging.h"
 #include "StylePrimitiveNumericTypes+Logging.h"
+#include <wtf/Borrow.h>
 #include <wtf/HexNumber.h>
 #include <wtf/Vector.h>
 #include <wtf/text/StringBuilder.h>
@@ -751,8 +752,9 @@ static void writeLayers(RenderTreeTextWriter& writer, const RenderLayer& rootLay
 
             if (layerFragments.size() > 1) {
                 TextStream::IndentScope indentScope(ts, 2);
-                for (unsigned i = 0; i < layerFragments.size(); ++i) {
-                    const auto& fragment = layerFragments[i];
+                Borrow borrowedLayerFragments { layerFragments };
+                for (unsigned i = 0; i < borrowedLayerFragments->size(); ++i) {
+                    const auto& fragment = borrowedLayerFragments[i];
                     ts << indent << " fragment "_s << i << ": bounds in layer "_s << fragment.layerBounds() << " fragment bounds "_s << fragment.boundingBox() << '\n';
                 }
             }

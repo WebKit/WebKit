@@ -26,6 +26,7 @@
 #include "RenderObjectInlines.h"
 #include "RenderSVGBlock.h"
 #include "RenderSVGModelObject.h"
+#include <wtf/Borrow.h>
 #include <wtf/text/MakeString.h>
 
 namespace WebCore {
@@ -62,10 +63,10 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
             return layer && layer->paintsInlineInSVGContainer();
         };
 
-        auto& items = protect(*m_owningLayer)->childrenInDOMOrderForSVG();
+        Borrow items { protect(*m_owningLayer)->childrenInDOMOrderForSVG() };
         unsigned segBegin = 0;
         CheckedPtr<RenderLayer> precedingCompositedChild;
-        for (unsigned i = 0; i < items.size(); ++i) {
+        for (unsigned i = 0; i < items->size(); ++i) {
             if (!isCompositedChild(items[i]))
                 continue;
             // The primary segment (the primary layer) is always emitted, covering any non-composited
@@ -80,8 +81,8 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
             segBegin = i + 1;
         }
         // Trailing segment after the last composited child, dropped when it is the last item.
-        if (!segments.isEmpty() && segBegin < items.size())
-            segments.append({ { segBegin, static_cast<unsigned>(items.size()) }, precedingCompositedChild.get(), nullptr, { } });
+        if (!segments.isEmpty() && segBegin < items->size())
+            segments.append({ { segBegin, static_cast<unsigned>(items->size()) }, precedingCompositedChild.get(), nullptr, { } });
         return segments;
     };
 
@@ -104,7 +105,7 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
     // (null graphicsLayer), while every later segment needs its own "(svg segment N)" layer. Reuse existing
     // overlays by position so their backing stores survive a recompute (same as updateForegroundLayer).
     Vector<RefPtr<GraphicsLayer>> reusableLayers;
-    for (auto& segment : m_svgPaintOrderSegments) {
+    for (auto& segment : borrow(m_svgPaintOrderSegments)) {
         if (segment.graphicsLayer)
             reusableLayers.append(WTF::move(segment.graphicsLayer));
     }
@@ -114,7 +115,7 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
     for (size_t i = 1; i < newSegments.size(); ++i) {
         RefPtr<GraphicsLayer> layer;
         if (nextReusable < reusableLayers.size())
-            layer = WTF::move(reusableLayers[nextReusable++]);
+            layer = WTF::move(borrow(reusableLayers)[nextReusable++]);
         else {
             layer = createGraphicsLayer(makeString(protect(*m_owningLayer)->name(), " (svg segment "_s, i, ')'));
             layer->setDrawsContent(true);
@@ -146,7 +147,7 @@ bool RenderLayerBacking::updateSVGSegmentLayers()
 
 void RenderLayerBacking::clearSVGSegmentLayers()
 {
-    for (auto& segment : m_svgPaintOrderSegments) {
+    for (auto& segment : borrow(m_svgPaintOrderSegments)) {
         if (segment.graphicsLayer) {
             willDestroyLayer(protect(segment.graphicsLayer).get());
             GraphicsLayer::unparentAndClear(segment.graphicsLayer);
@@ -238,7 +239,7 @@ void RenderLayerBacking::updateSVGSegmentLayerGeometry(FloatSize foregroundLikeS
     bool canCrop = !m_scrolledContentsLayer && !hasClippingLayer() && !m_owningLayer->isTransformed();
     FloatPoint contentOrigin = FloatRect(compositedBounds()).location();
 
-    for (auto& segment : m_svgPaintOrderSegments) {
+    for (auto& segment : borrow(m_svgPaintOrderSegments)) {
         segment.segmentBoundsInLayerSpace = { };
         RefPtr graphicsLayer = segment.graphicsLayer;
         if (!graphicsLayer)
@@ -289,7 +290,7 @@ bool RenderLayerBacking::svgSegmentHasInlineContent(const SVGPaintOrderSegment& 
 void RenderLayerBacking::updateSVGSegmentLayersDrawsContent(bool hasPaintedContent)
 {
     // Gate each overlay here so it never allocates a backing store for content it does not paint.
-    for (auto& segment : m_svgPaintOrderSegments) {
+    for (auto& segment : borrow(m_svgPaintOrderSegments)) {
         if (RefPtr graphicsLayer = segment.graphicsLayer)
             graphicsLayer->setDrawsContent(hasPaintedContent && svgSegmentHasInlineContent(segment));
     }
@@ -303,7 +304,7 @@ void RenderLayerBacking::setSVGSegmentLayersNeedDisplayInRect(const FloatRect& p
     // bounds (for example the overlay was not cropped), so just repaint it.
     FloatRect foregroundLocalDirtyRect = pixelSnappedRectForPainting;
     foregroundLocalDirtyRect.move(-m_graphicsLayer->offsetFromRenderer() - m_subpixelOffsetFromRenderer);
-    for (auto& segment : m_svgPaintOrderSegments) {
+    for (auto& segment : borrow(m_svgPaintOrderSegments)) {
         if (!segment.graphicsLayer || !segment.graphicsLayer->drawsContent())
             continue;
         if (!segment.segmentBoundsInLayerSpace.isEmpty() && !segment.segmentBoundsInLayerSpace.intersects(foregroundLocalDirtyRect))

@@ -37,6 +37,7 @@
 #include "RenderTreeBuilderBlock.h"
 #include "RenderView.h"
 #include "StyleComputedStyle+GettersInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/SetForScope.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -366,7 +367,7 @@ void RenderTreeBuilder::MultiColumn::destroyFragmentedFlow(RenderBlockFlow& flow
     multiColumnFlow = nullptr;
     // destroy() deletes the renderer, so it cannot be protected.
     SUPPRESS_UNCHECKED_ARG m_builder.destroy(*multiColumnFlowToDestroy);
-    for (auto& parentAndSpanner : parentAndSpannerList)
+    for (auto& parentAndSpanner : borrow(parentAndSpannerList))
         m_builder.attach(*protect(parentAndSpanner.first), WTF::move(parentAndSpanner.second));
 }
 

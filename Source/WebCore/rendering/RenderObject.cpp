@@ -98,6 +98,7 @@
 #include "VisibleRectContext.h"
 #include <algorithm>
 #include <stdio.h>
+#include <wtf/Borrow.h>
 #include <wtf/HexNumber.h>
 #include <wtf/ScopedLambda.h>
 #include <wtf/Seconds.h>
@@ -851,7 +852,7 @@ void RenderObject::collectSelectionGeometries(Vector<SelectionGeometry>& geometr
             child->absoluteQuads(quads);
     }
 
-    for (auto& quad : quads)
+    for (auto& quad : borrow(quads))
         geometries.append(SelectionGeometry(quad, HTMLElement::selectionRenderingBehavior(protect(node()).get(), quad), isHorizontalWritingMode(), view().pageNumberForBlockProgressionOffset(quad.enclosingBoundingBox().x())));
 }
 
@@ -2956,7 +2957,7 @@ auto RenderObject::collectSelectionGeometriesInternal(const SimpleRange& range) 
             int beginSelectionOffset = isStartNode ? range.start.offset : 0;
             int endSelectionOffset = isEndNode ? range.end.offset : std::numeric_limits<int>::max();
             renderer->collectSelectionGeometries(newGeometries, beginSelectionOffset, endSelectionOffset);
-            for (auto& selectionGeometry : newGeometries) {
+            for (auto& selectionGeometry : borrow(newGeometries)) {
                 if (separateFromPreviousLine) {
                     selectionGeometry.setSeparateFromPreviousLine(true);
                     separateFromPreviousLine = false;
@@ -3159,19 +3160,20 @@ static bool canCoalesceGeometries(const SimpleRange& range, const SelectionGeome
 auto RenderObject::collectSelectionGeometries(const SimpleRange& range) -> SelectionGeometries
 {
     auto [geometries, maxLineNumber, hasBidirectionalText, intersectingLayerIDs] = RenderObject::collectSelectionGeometriesInternal(range);
-    auto numberOfGeometries = geometries.size();
+    Borrow borrowedGeometries { geometries };
+    auto numberOfGeometries = borrowedGeometries->size();
 
     // Union all the rectangles on interior lines (i.e. not first or last).
     // On first and last lines, just avoid having overlaps by merging intersecting rectangles.
     Vector<SelectionGeometry> coalescedGeometries;
     IntRect interiorUnionRect;
     for (size_t i = 0; i < numberOfGeometries; ++i) {
-        auto& currentGeometry = geometries[i];
+        auto& currentGeometry = borrowedGeometries[i];
         if (currentGeometry.behavior() == SelectionRenderingBehavior::UseIndividualQuads) {
             if (currentGeometry.quad().isEmpty())
                 continue;
 
-            if (coalescedGeometries.isEmpty() || !coalesceSelectionGeometryWithAdjacentQuadsIfPossible(coalescedGeometries.last(), currentGeometry))
+            if (coalescedGeometries.isEmpty() || !coalesceSelectionGeometryWithAdjacentQuadsIfPossible(borrow(coalescedGeometries)->last(), currentGeometry))
                 coalescedGeometries.append(currentGeometry);
             continue;
         }
@@ -3179,7 +3181,8 @@ auto RenderObject::collectSelectionGeometries(const SimpleRange& range) -> Selec
         if (currentGeometry.lineNumber() == 1) {
             ASSERT(interiorUnionRect.isEmpty());
             if (!coalescedGeometries.isEmpty()) {
-                auto& previousGeometry = coalescedGeometries.last();
+                Borrow borrowedCoalescedGeometries { coalescedGeometries };
+                auto& previousGeometry = borrowedCoalescedGeometries->last();
                 if (canCoalesceGeometries(range, previousGeometry, currentGeometry)) {
                     previousGeometry = coalesceSelectionGeometries(currentGeometry, previousGeometry);
                     continue;
@@ -3212,11 +3215,14 @@ auto RenderObject::collectSelectionGeometries(const SimpleRange& range) -> Selec
             }
 
             ASSERT(!coalescedGeometries.isEmpty());
-            auto& previousGeometry = coalescedGeometries.last();
-            if (previousGeometry.logicalTop() == currentGeometry.logicalTop() && canCoalesceGeometries(range, previousGeometry, currentGeometry)) {
-                // previousRect is also on the last line, and intersects the current one.
-                previousGeometry = coalesceSelectionGeometries(currentGeometry, previousGeometry);
-                continue;
+            {
+                Borrow borrowedCoalescedGeometries { coalescedGeometries };
+                auto& previousGeometry = borrowedCoalescedGeometries->last();
+                if (previousGeometry.logicalTop() == currentGeometry.logicalTop() && canCoalesceGeometries(range, previousGeometry, currentGeometry)) {
+                    // previousRect is also on the last line, and intersects the current one.
+                    previousGeometry = coalesceSelectionGeometries(currentGeometry, previousGeometry);
+                    continue;
+                }
             }
             // Couldn't merge with previous rect, so just appending.
             coalescedGeometries.append(currentGeometry);
