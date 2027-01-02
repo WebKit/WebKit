@@ -118,6 +118,7 @@ public:
     NODELETE bool wasDuringLoad() const { return m_wasDuringLoad; }
     NODELETE bool isLocationChange() const { return m_isLocationChange; }
     NODELETE UserGestureToken* userGestureToForward() const { return m_userGestureToForward.get(); }
+    NODELETE GestureScope userGestureScopeToForward() const { return m_userGestureScopeToForward; }
 
 protected:
     void clearUserGesture() { m_userGestureToForward = nullptr; }
@@ -131,6 +132,7 @@ private:
     bool m_wasDuringLoad;
     bool m_isLocationChange;
     RefPtr<UserGestureToken> m_userGestureToForward;
+    GestureScope m_userGestureScopeToForward { UserGestureIndicator::currentScope() };
     ShouldOpenExternalURLsPolicy m_shouldOpenExternalURLsPolicy { ShouldOpenExternalURLsPolicy::ShouldNotAllow };
     InitiatedByMainFrame m_initiatedByMainFrame { InitiatedByMainFrame::Unknown };
 };
@@ -152,7 +154,7 @@ protected:
             return;
         m_haveToldClient = true;
 
-        UserGestureIndicator gestureIndicator(userGestureToForward());
+        UserGestureIndicator gestureIndicator(userGestureToForward(), userGestureScopeToForward());
         Ref protectedFrame { frame };
 
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
@@ -219,7 +221,7 @@ public:
             }
         }
 
-        UserGestureIndicator gestureIndicator { userGestureToForward() };
+        UserGestureIndicator gestureIndicator { userGestureToForward(), userGestureScopeToForward() };
 
         // A refresh whose target only adds or changes the fragment identifier is a same-document
         // navigation, not a reload: forcing ReloadIgnoringCacheData would turn it into a full network
@@ -269,7 +271,7 @@ public:
 
     void fire(Frame& frame) override
     {
-        UserGestureIndicator gestureIndicator { userGestureToForward() };
+        UserGestureIndicator gestureIndicator { userGestureToForward(), userGestureScopeToForward() };
 
         ResourceRequest resourceRequest { URL { url() }, String { referrer() }, ResourceRequestCachePolicy::UseProtocolCachePolicy };
         FrameLoadRequest frameLoadRequest { initiatingDocument(), *securityOrigin(), WTF::move(resourceRequest), selfTargetFrameName(), initiatedByMainFrame() };
@@ -304,7 +306,7 @@ public:
 
     void fire(Frame& frame) override
     {
-        UserGestureIndicator gestureIndicator { userGestureToForward() };
+        UserGestureIndicator gestureIndicator { userGestureToForward(), userGestureScopeToForward() };
 
         ResourceRequest resourceRequest { URL { url() }, String { referrer() }, ResourceRequestCachePolicy::ReloadIgnoringCacheData };
         FrameLoadRequest frameLoadRequest { initiatingDocument(), *securityOrigin(), WTF::move(resourceRequest), selfTargetFrameName(), initiatedByMainFrame() };
@@ -334,7 +336,7 @@ public:
         if (!page)
             return;
 
-        UserGestureIndicator gestureIndicator(userGestureToForward());
+        UserGestureIndicator gestureIndicator(userGestureToForward(), userGestureScopeToForward());
 
         // history.go(0) is a reload, not a back-forward navigation.
         if (!m_steps) {
@@ -489,7 +491,7 @@ public:
             return;
         }
 
-        UserGestureIndicator gestureIndicator(userGestureToForward());
+        UserGestureIndicator gestureIndicator(userGestureToForward(), userGestureScopeToForward());
 
         if (RefPtr currentItem = protect(page->backForward())->currentItem(); currentItem && currentItem->itemID() == (*historyItem)->itemID()) {
             if (RefPtr localFrame = dynamicDowncast<LocalFrame>(frame))
@@ -543,7 +545,7 @@ public:
         if (m_submission->wasCancelled())
             return;
 
-        UserGestureIndicator gestureIndicator(userGestureToForward());
+        UserGestureIndicator gestureIndicator(userGestureToForward(), userGestureScopeToForward());
 
         // The submitForm function will find a target frame before using the redirection timer.
         // Now that the timer has fired, we need to repeat the security check which normally is done when
@@ -581,7 +583,7 @@ public:
             return;
         m_haveToldClient = true;
 
-        UserGestureIndicator gestureIndicator(userGestureToForward());
+        UserGestureIndicator gestureIndicator(userGestureToForward(), userGestureScopeToForward());
         localFrame->loader().clientRedirected(m_submission->requestURL(), delay(), WallTime::now() + timer.nextFireInterval(), lockBackForwardList());
     }
 
@@ -629,7 +631,7 @@ public:
         RefPtr localFrame = dynamicDowncast<LocalFrame>(frame);
         if (!localFrame)
             return;
-        UserGestureIndicator gestureIndicator { userGestureToForward() };
+        UserGestureIndicator gestureIndicator { userGestureToForward(), userGestureScopeToForward() };
 
         Ref originDocument = m_originDocument.get();
         ResourceResponse replacementResponse { URL { originDocument->url() }, String { textPlainContentTypeAtom() }, 0, "UTF-8"_s };

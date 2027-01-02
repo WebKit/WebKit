@@ -111,8 +111,9 @@ public:
 
     NavigationType type() const { return m_type; }
 
-    bool processingUserGesture() const { return m_userGestureToken && m_userGestureToken->processingUserGesture(); }
+    bool processingUserGesture() const { return m_userGestureToken && m_userGestureToken->processingUserGesture() && m_userGestureScope == GestureScope::All; }
     RefPtr<UserGestureToken> userGestureToken() const { return m_userGestureToken; }
+    GestureScope userGestureScope() const { return m_userGestureScope; }
 
     bool hasOpenedFrames() const { return m_hasOpenedFrames; }
     void setHasOpenedFrames(bool value) { m_hasOpenedFrames = value; }
@@ -181,6 +182,7 @@ private:
     std::optional<UIEventWithKeyStateData> m_keyStateEventData;
     std::optional<MouseEventData> m_mouseEventData;
     RefPtr<UserGestureToken> m_userGestureToken { UserGestureIndicator::currentUserGesture() };
+    GestureScope m_userGestureScope { UserGestureIndicator::currentScope() };
     std::optional<BackForwardItemIdentifier> m_sourceBackForwardItemIdentifier;
     std::optional<PrivateClickMeasurement> m_privateClickMeasurement;
 

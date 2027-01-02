@@ -158,6 +158,11 @@ ExceptionOr<void> RemoteDOMWindow::postMessage(JSC::JSGlobalObject& lexicalGloba
     auto sourceOrigin = sourceDocument->securityOrigin().data();
 
     RefPtr userGestureToForward = UserGestureIndicator::currentUserGesture();
+    std::optional<UserGestureTokenData> userGestureDataToForward;
+    if (userGestureToForward) {
+        userGestureDataToForward = userGestureToForward->data();
+        userGestureDataToForward->scope = UserGestureIndicator::currentScope();
+    }
 
     MessageWithMessagePorts messageWithPorts { messageData.releaseReturnValue(), disentangledPorts.releaseReturnValue() };
 
@@ -165,7 +170,7 @@ ExceptionOr<void> RemoteDOMWindow::postMessage(JSC::JSGlobalObject& lexicalGloba
     InspectorInstrumentation::captureRemotePostMessageStackTrace(*sourceFrame, lexicalGlobalObject, senderStackTrace);
 
     if (RefPtr remoteFrame = frame())
-        remoteFrame->client().postMessageToRemote(sourceFrame->frameID(), sourceOrigin, remoteFrame->frameID(), target, messageWithPorts, userGestureToForward ? std::optional(userGestureToForward->data()) : std::nullopt, WTF::move(senderStackTrace));
+        remoteFrame->client().postMessageToRemote(sourceFrame->frameID(), sourceOrigin, remoteFrame->frameID(), target, messageWithPorts, userGestureDataToForward, WTF::move(senderStackTrace));
     return { };
 }
 

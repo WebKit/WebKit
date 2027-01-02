@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("A media-only user gesture forwarded to a Response body promise must stay media-only in the promise reaction.");
+jsTestIsAsync = true;
+
+if (!window.internals) {
+    testFailed("This test requires window.internals.");
+    finishJSTest();
+} else {
+    internals.setMaximumIntervalForUserGestureForwardingForFetch(10);
+    internals.withUserGesture(() => {
+        fetch("/xmlhttprequest/resources/download-with-delay.py?iteration=1&delay=200", { cache: "no-cache" }).then(response => {
+            debug("fetch() resolved: isProcessingUserGesture = " + internals.isProcessingUserGesture());
+            return response.text();
+        }).then(() => {
+            shouldBeFalse("internals.isProcessingUserGesture()");
+            finishJSTest();
+        }, () => {
+            testFailed("fetch failed.");
+            finishJSTest();
+        });
+    });
+}
+</script>
+</body>
+</html>

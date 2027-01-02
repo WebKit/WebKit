@@ -167,6 +167,7 @@ private:
 
     MonotonicTime m_creationTime;
     const RefPtr<UserGestureToken> m_userGestureToken;
+    const GestureScope m_userGestureScope;
 
     // https://w3c.github.io/trusted-types/dist/spec/#slots-with-trusted-values
     String m_trustedScriptText { emptyString() };

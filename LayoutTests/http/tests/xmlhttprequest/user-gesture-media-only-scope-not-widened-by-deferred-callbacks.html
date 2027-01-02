@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<body>
+<script src="/js-test-resources/js-test.js"></script>
+<script>
+description("A media-only user gesture forwarded to an XHR load event must stay media-only when it is forwarded again to a timer or an animation frame callback.");
+jsTestIsAsync = true;
+
+let timerGesture;
+let timerPopup;
+let animationFrameGesture;
+let animationFramePopup;
+
+function openPopup()
+{
+    const popup = window.open("about:blank");
+    if (popup)
+        popup.close();
+    return popup;
+}
+
+function checkResults()
+{
+    shouldBeFalse("timerGesture");
+    shouldBeNull("timerPopup");
+    shouldBeFalse("animationFrameGesture");
+    shouldBeNull("animationFramePopup");
+    finishJSTest();
+}
+
+if (!window.internals) {
+    testFailed("This test requires window.internals.");
+    finishJSTest();
+} else {
+    internals.settings.setJavaScriptCanOpenWindowsAutomatically(false);
+    internals.setMaximumIntervalForUserGestureForwardingForFetch(10);
+    internals.withUserGesture(() => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("GET", "/resources/dummy.js");
+        xhr.onload = () => {
+            let pendingCallbacks = 2;
+            setTimeout(() => {
+                timerGesture = internals.isProcessingUserGesture();
+                timerPopup = openPopup();
+                if (!--pendingCallbacks)
+                    checkResults();
+            }, 0);
+            requestAnimationFrame(() => {
+                animationFrameGesture = internals.isProcessingUserGesture();
+                animationFramePopup = openPopup();
+                if (!--pendingCallbacks)
+                    checkResults();
+            });
+        };
+        xhr.onerror = () => {
+            testFailed("XHR failed.");
+            finishJSTest();
+        };
+        xhr.send();
+    });
+}
+</script>
+</body>
+</html>

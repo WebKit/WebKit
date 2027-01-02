@@ -37,6 +37,8 @@ class ImminentlyScheduledWorkScope;
 class ScheduledAction;
 class UserGestureToken;
 
+enum class GestureScope : bool;
+
 class DOMTimer final : public RefCounted<DOMTimer>, public ActiveDOMObject {
     WTF_MAKE_NONCOPYABLE(DOMTimer);
     WTF_MAKE_TZONE_ALLOCATED(DOMTimer);
@@ -88,6 +90,7 @@ private:
     bool m_hasReachedMaxNestingLevel;
     Seconds m_currentTimerInterval;
     RefPtr<UserGestureToken> m_userGestureTokenToForward;
+    GestureScope m_userGestureScopeToForward;
     RefPtr<ImminentlyScheduledWorkScope> m_imminentlyScheduledWorkScope;
 };
 

@@ -11,12 +11,12 @@ sending XHR, delay = 100
 EVENT(load): readyState = 4
 EXPECTED (window.open("about:blank") == 'null') OK
 
-** gesture -> timeout -> XHR -> timeout -> window.open: should succeed
+** gesture -> timeout -> XHR -> timeout -> window.open: should fail because XHR only propagates user gesture for media
 setting timeout, delay = 100
 sending XHR, delay = 100
 EVENT(load): readyState = 4
 setting timeout, delay = 100
-EXPECTED (window.open("about:blank") != 'null') OK
+EXPECTED (window.open("about:blank") == 'null') OK
 
 ** gesture -> timeout -> XHR -> timeout -> video playback: should succeed
 EVENT(canplaythrough)

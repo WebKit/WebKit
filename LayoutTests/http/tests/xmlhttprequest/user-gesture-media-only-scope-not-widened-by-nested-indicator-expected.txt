@@ -1,0 +1,11 @@
+A media-only user gesture forwarded to an XHR load event must not be widened to a full gesture by a nested UserGestureIndicator that installs no token.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS internals.isProcessingUserGesture() is false
+PASS internals.isProcessingUserGesture() is false
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

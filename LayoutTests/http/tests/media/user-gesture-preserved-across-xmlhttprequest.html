@@ -171,8 +171,8 @@
             { title : 'gesture -> XHR -> timeout -> XHR -> window.open: should fail because XHR only propagates user gesture for media',
                 action : 'popup', withkey : true,  success : false,  sequence : ['100 XHR', '100 timeout', '100 xhr'] },
 
-            { title : 'gesture -> timeout -> XHR -> timeout -> window.open: should succeed',
-                action : 'popup', withkey : true,  success : true,  sequence : ['100 timeout', '100 xhr', '100 timeout'] },
+            { title : 'gesture -> timeout -> XHR -> timeout -> window.open: should fail because XHR only propagates user gesture for media',
+                action : 'popup', withkey : true,  success : false,  sequence : ['100 timeout', '100 xhr', '100 timeout'] },
 
             { title : 'gesture -> timeout -> XHR -> timeout -> video playback: should succeed',
                 action : 'play',  withkey : true,  success : true,  sequence : ['100 timeout', '100 XHR', '100 timeout'] },

@@ -1,0 +1,13 @@
+A media-only user gesture forwarded to an XHR load event must stay media-only when it is forwarded again to a timer or an animation frame callback.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS timerGesture is false
+PASS timerPopup is null
+PASS animationFrameGesture is false
+PASS animationFramePopup is null
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
