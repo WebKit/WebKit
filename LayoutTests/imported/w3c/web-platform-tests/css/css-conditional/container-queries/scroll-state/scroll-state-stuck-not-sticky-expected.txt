@@ -1,0 +1,4 @@
+
+PASS A container that is not sticky positioned matches no stuck value, not even none
+PASS A container that is not sticky positioned matches negated none
+
