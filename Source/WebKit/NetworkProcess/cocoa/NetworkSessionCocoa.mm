@@ -2064,6 +2064,17 @@ void NetworkSessionCocoa::forEachSessionWrapper(NOESCAPE const Function<void(Uni
     }
 }
 
+#if PLATFORM(MAC)
+void NetworkSessionCocoa::systemProxySettingsChanged()
+{
+    // Data stores with explicit proxies do not follow the system proxy settings.
+    if (!m_proxyConfigData.isEmpty() || m_defaultSessionSet->sessionWithCredentialStorage->session.get().configuration.connectionProxyDictionary)
+        return;
+
+    replaceSessionsWithUpdatedProxyConfigurations();
+}
+#endif
+
 void NetworkSessionCocoa::clearProxyConfigData()
 {
     setProxyConfigData({ });

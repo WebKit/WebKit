@@ -504,6 +504,56 @@ static void waitForNetworkProcessToHandleEarlierMessages(WKWebsiteDataStore *dat
     Util::run(&done);
 }
 
+#if PLATFORM(MAC)
+
+enum class ProxySource : bool { System, Explicit };
+
+static void testSystemProxyChange(ProxySource source)
+{
+    // Identify the connection that served each page.
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [source, connectionNumber = 0u](Connection connection) mutable -> ConnectionTask {
+        auto body = makeString("<script>alert('"_s, ++connectionNumber, "')</script>"_s);
+        if (source == ProxySource::Explicit && !co_await acceptSOCKS5Connection(connection))
+            co_return;
+        while (co_await receiveHTTPRequestUnlessClosed(connection))
+            co_await connection.awaitableSend(HTTPResponse(body).serialize());
+    });
+
+    // A speculative connection could serve the second request before the proxy change.
+    RetainPtr storeConfiguration = adoptNS([[_WKWebsiteDataStoreConfiguration alloc] initNonPersistentConfiguration]);
+    [storeConfiguration setAllowsServerPreconnect:NO];
+    RetainPtr dataStore = adoptNS([[WKWebsiteDataStore alloc] _initWithConfiguration:storeConfiguration.get()]);
+    if (source == ProxySource::Explicit)
+        dataStore.get().proxyConfigurations = @[ socks5ProxyConfiguration(server).get() ];
+    RetainPtr webView = webViewWithDataStore(dataStore.get());
+    RetainPtr origin = source == ProxySource::Explicit ? retainPtr(@"http://example.com") : server.origin().createNSString();
+    auto load = [&](NSString *path) {
+        return loadAndWaitForNavigation(webView.get(), [origin stringByAppendingString:path]).alert;
+    };
+
+    RetainPtr first = load(@"/first");
+    ASSERT_TRUE(first.get());
+    EXPECT_TRUE([first isEqualToString:load(@"/second").get()]);
+
+    [dataStore _simulateSystemProxyChangeForTesting];
+    waitForNetworkProcessToHandleEarlierMessages(dataStore.get());
+    RetainPtr third = load(@"/third");
+    ASSERT_TRUE(third.get());
+    EXPECT_EQ([first isEqualToString:third.get()], source == ProxySource::Explicit);
+}
+
+TEST(WebKit, SystemProxyChangeReplacesPooledConnections)
+{
+    testSystemProxyChange(ProxySource::System);
+}
+
+TEST(WebKit, SystemProxyChangePreservesExplicitProxyConnections)
+{
+    testSystemProxyChange(ProxySource::Explicit);
+}
+
+#endif // PLATFORM(MAC)
+
 TEST(WebKit, SOCKS5ProxyChangeAppliesToConnectedHost)
 {
     auto proxyA = socks5ProxyServer("proxy A"_s);

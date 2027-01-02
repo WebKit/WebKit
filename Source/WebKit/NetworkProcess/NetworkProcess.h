@@ -236,6 +236,7 @@ public:
     void logDiagnosticMessageWithResult(WebPageProxyIdentifier, const String& message, const String& description, WebCore::DiagnosticLoggingResultType, WebCore::ShouldSample);
     void logDiagnosticMessageWithValue(WebPageProxyIdentifier, const String& message, const String& description, double value, unsigned significantFigures, WebCore::ShouldSample);
 #if PLATFORM(MAC)
+    void systemProxySettingsChanged();
     void systemDidWake();
 #endif
 #if PLATFORM(COCOA)

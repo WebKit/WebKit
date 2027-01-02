@@ -210,6 +210,12 @@ NetworkProcess::NetworkProcess()
         for (Ref webProcessConnection : borrow(weakThis->m_webProcessConnections).values())
             webProcessConnection->setOnLineState(isOnLine);
     });
+#if PLATFORM(MAC)
+    NetworkStateNotifier::singleton().setProxyChangeListener([weakThis = WeakPtr { *this }] {
+        if (RefPtr protectedThis = weakThis)
+            protectedThis->systemProxySettingsChanged();
+    });
+#endif
 }
 
 NetworkProcess::~NetworkProcess() = default;
@@ -3071,6 +3077,13 @@ void NetworkProcess::processDidResume(bool forForegroundActivity)
 }
 
 #if PLATFORM(MAC)
+void NetworkProcess::systemProxySettingsChanged()
+{
+    forEachNetworkSession([](NetworkSession& session) {
+        downcast<NetworkSessionCocoa>(session).systemProxySettingsChanged();
+    });
+}
+
 void NetworkProcess::systemDidWake()
 {
     forEachNetworkSession([](auto& session) {

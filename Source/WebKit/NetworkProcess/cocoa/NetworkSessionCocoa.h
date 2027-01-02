@@ -180,6 +180,9 @@ public:
 
     void clearProxyConfigData() final;
     void setProxyConfigData(const Vector<std::pair<Vector<uint8_t>, std::optional<WTF::UUID>>>&) final;
+#if PLATFORM(MAC)
+    void systemProxySettingsChanged();
+#endif
 
     void applyProxyConfigurationToSessionConfiguration(NSURLSessionConfiguration *);
     void replacedSessionDidBecomeInvalid(NSURLSession *);

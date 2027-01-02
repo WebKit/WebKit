@@ -27,6 +27,7 @@
 
 #include <WebCore/Timer.h>
 #include <wtf/Forward.h>
+#include <wtf/Function.h>
 #include <wtf/Platform.h>
 #include <wtf/RetainPtr.h>
 
@@ -52,6 +53,9 @@ public:
 
     WEBCORE_EXPORT bool onLine();
     WEBCORE_EXPORT void addListener(Function<void(bool isOnLine)>&&);
+#if PLATFORM(MAC)
+    void setProxyChangeListener(Function<void()>&& listener) { m_proxyChangeListener = WTF::move(listener); }
+#endif
 
 private:
     friend NeverDestroyed<NetworkStateNotifier>;
@@ -82,6 +86,8 @@ private:
 
 #if PLATFORM(MAC)
     const RetainPtr<SCDynamicStoreRef> m_store;
+    const RetainPtr<CFStringRef> m_proxiesKey;
+    Function<void()> m_proxyChangeListener;
 #endif
 
 #if PLATFORM(WIN)

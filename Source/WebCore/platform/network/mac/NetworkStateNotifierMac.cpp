@@ -83,9 +83,18 @@ void NetworkStateNotifier::updateStateWithoutNotifying()
 void NetworkStateNotifier::startObserving()
 {
     SCDynamicStoreContext context = { 0, this, 0, 0, 0 };
-    lazyInitialize(m_store, adoptCF(SCDynamicStoreCreate(0, CFSTR("com.apple.WebCore"), [] (SCDynamicStoreRef, CFArrayRef, void*) {
+    lazyInitialize(m_store, adoptCF(SCDynamicStoreCreate(0, CFSTR("com.apple.WebCore"), [](SCDynamicStoreRef, CFArrayRef changedKeys, void*) {
+        auto& notifier = singleton();
+        // A proxy change can leave us online. Handle it before the next load can reuse the old route.
+        if (notifier.m_proxiesKey && CFArrayContainsValue(changedKeys, CFRangeMake(0, CFArrayGetCount(changedKeys)), notifier.m_proxiesKey.get())) {
+            if (notifier.m_proxyChangeListener)
+                notifier.m_proxyChangeListener();
+            if (CFArrayGetCount(changedKeys) == 1)
+                return;
+        }
+
         // Calling updateState() could be expensive so we coalesce calls with a timer.
-        singleton().updateStateSoon();
+        notifier.updateStateSoon();
     }, &context)));
     if (!m_store)
         return;
@@ -100,6 +109,9 @@ void NetworkStateNotifier::startObserving()
     CFArrayAppendValue(keys.get(), adoptCF(SCDynamicStoreKeyCreateNetworkGlobalEntity(0, kSCDynamicStoreDomainState, kSCEntNetIPv4)).get());
     CFArrayAppendValue(keys.get(), adoptCF(SCDynamicStoreKeyCreateNetworkGlobalEntity(0, kSCDynamicStoreDomainState, kSCEntNetIPv6)).get());
     CFArrayAppendValue(keys.get(), adoptCF(SCDynamicStoreKeyCreateNetworkGlobalEntity(0, kSCDynamicStoreDomainState, kSCEntNetDNS)).get());
+    lazyInitialize(m_proxiesKey, adoptCF(SCDynamicStoreKeyCreateProxies(nullptr)));
+    if (m_proxiesKey)
+        CFArrayAppendValue(keys.get(), m_proxiesKey.get());
 
     auto patterns = adoptCF(CFArrayCreateMutable(0, 0, &kCFTypeArrayCallBacks));
     CFArrayAppendValue(patterns.get(), adoptCF(SCDynamicStoreKeyCreateNetworkInterfaceEntity(0, kSCDynamicStoreDomainState, kSCCompAnyRegex, kSCEntNetIPv4)).get());
