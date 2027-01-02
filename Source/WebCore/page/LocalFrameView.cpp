@@ -3363,8 +3363,12 @@ bool LocalFrameView::scrollToTextFragment(IsRetry isRetry)
     if (commonAncestor && !is<Element>(commonAncestor))
         commonAncestor = commonAncestor->parentElement();
     if (commonAncestor) {
-        document->setCSSTarget(downcast<Element>(commonAncestor.get()));
-        revealClosedDetailsAndHiddenUntilFoundAncestors(*commonAncestor);
+        Ref targetElement = downcast<Element>(*commonAncestor);
+        document->setCSSTarget(targetElement.ptr());
+        revealClosedDetailsAndHiddenUntilFoundAncestors(targetElement);
+        document->setFocusNavigationStartingNode(targetElement.ptr());
+        if (CheckedPtr cache = document->existingAXObjectCache())
+            cache->onFragmentNavigation(targetElement);
     }
 
     // FIXME: <http://webkit.org/b/245262> (Scroll To Text Fragment should use DelegateMainFrameScroll)
@@ -3435,6 +3439,8 @@ bool LocalFrameView::scrollToAnchorFragment(StringView fragmentIdentifier)
         else {
             document->setFocusedElement(nullptr);
             document->setFocusNavigationStartingNode(anchorElement.get());
+            if (CheckedPtr cache = document->existingAXObjectCache())
+                cache->onFragmentNavigation(*anchorElement);
         }
     }
     
