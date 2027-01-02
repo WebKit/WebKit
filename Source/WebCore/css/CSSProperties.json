@@ -3738,7 +3738,7 @@
                         "type": "Style::BorderRadiusValue"
                     }
                 },
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-backgrounds",
@@ -3772,7 +3772,7 @@
                         "type": "Style::BorderRadiusValue"
                     }
                 },
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-backgrounds",
@@ -3915,7 +3915,7 @@
                     "skip": true
                 },
                 "disables-native-appearance": true,
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-logical-props",
@@ -3934,7 +3934,7 @@
                     "skip": true
                 },
                 "disables-native-appearance": true,
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-logical-props",
@@ -4800,7 +4800,7 @@
                     "skip": true
                 },
                 "disables-native-appearance": true,
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-logical-props",
@@ -4819,7 +4819,7 @@
                     "skip": true
                 },
                 "disables-native-appearance": true,
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-logical-props",
@@ -4949,7 +4949,7 @@
                         "type": "Style::BorderRadiusValue"
                     }
                 },
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-backgrounds",
@@ -5001,7 +5001,7 @@
                         "type": "Style::BorderRadiusValue"
                     }
                 },
-                "parser": "<length-percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "<length-percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-backgrounds",
@@ -9412,7 +9412,7 @@
                         "type": "Style::OffsetRotate"
                     }
                 },
-                "parser": "[ [ auto | reverse ] || <angle> ]@(type=CSSOffsetRotateValue)"
+                "parser": "[ [ auto | reverse ] || <angle> ]@(legacy-type=CSSOffsetRotateValue)"
             },
             "specification": {
                 "category": "css-motion-path",
@@ -12376,7 +12376,7 @@
                     }
                 },
                 "parser": {
-                    "grammar": "[ auto? [ none | <length [0,inf]> ] ]@(type=CSSValuePair)",
+                    "grammar": "[ auto? [ none | <length [0,inf]> ] ]@(legacy-type=CSSValuePair)",
                     "exported": true
                 }
             },
@@ -12405,7 +12405,7 @@
                     }
                 },
                 "parser": {
-                    "grammar": "[ auto? [ none | <length [0,inf]> ] ]@(type=CSSValuePair)",
+                    "grammar": "[ auto? [ none | <length [0,inf]> ] ]@(legacy-type=CSSValuePair)",
                     "exported": true
                 }
              },
@@ -12429,7 +12429,7 @@
                 "builder": {
                     "skip": true
                 },
-                "parser": "[ auto? [ none | <length [0,inf]> ] ]@(type=CSSValuePair)"
+                "parser": "[ auto? [ none | <length [0,inf]> ] ]@(legacy-type=CSSValuePair)"
             },
             "specification": {
                 "category": "css-sizing",
@@ -12451,7 +12451,7 @@
                 "builder": {
                     "skip": true
                 },
-                "parser": "[ auto? [ none | <length [0,inf]> ] ]@(type=CSSValuePair)"
+                "parser": "[ auto? [ none | <length [0,inf]> ] ]@(legacy-type=CSSValuePair)"
             },
             "specification": {
                 "category": "css-sizing",
@@ -12532,7 +12532,7 @@
                         "type": "Style::ContainerType"
                     }
                 },
-                "parser": "normal | [ [ size | inline-size ] || scroll-state@(settings-flag=cssScrollStateContainerQueriesEnabled) ]@(type=CSSValuePair)"
+                "parser": "normal | [ [ size | inline-size ] || scroll-state@(settings-flag=cssScrollStateContainerQueriesEnabled) ]@(legacy-type=CSSValuePair)"
             },
             "specification": {
                 "category": "css-contain",
@@ -13872,7 +13872,7 @@
                         "type": "Style::FlexWrap"
                     }
                 },
-                "parser": "nowrap | [ [ wrap | wrap-reverse ] || balance@(settings-flag=cssFlexWrapBalanceEnabled) ]@(type=CSSFlexWrapValue)"
+                "parser": "nowrap | [ [ wrap | wrap-reverse ] || balance@(settings-flag=cssFlexWrapBalanceEnabled) ]@(legacy-type=CSSFlexWrapValue)"
             },
             "specification": {
                 "category": "css-flexbox-2",
@@ -14644,7 +14644,7 @@
                     }
                 },
                 "parser": {
-                    "grammar": "normal | <number [0,inf]>{1,2}@(type=CSSValuePair default=previous)",
+                    "grammar": "normal | <number [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)",
                     "grammar-comment": "Spec does not match our implementation. Spec is 'normal | [ <number [1,inf]> <integer [1,inf]> ] | [ <number [1,inf]> && [ drop | raise ]? ]'"
                 }
             },
@@ -15638,7 +15638,7 @@
                         "type": "Style::TextDecorationInset"
                     }
                 },
-                "parser": "auto | <length-percentage>{1,2}@(type=CSSValuePair default=previous)",
+                "parser": "auto | <length-percentage>{1,2}@(legacy-type=CSSValuePair default=previous)",
                 "applies-to-highlight-pseudo-elements": "yes"
             },
             "specification": {
@@ -16829,7 +16829,7 @@
                         "type": "Style::ScrollSnapAlign"
                     }
                 },
-                "parser": "[ none | start | end | center ]{1,2}@(type=CSSValuePair default=previous)"
+                "parser": "[ none | start | end | center ]{1,2}@(legacy-type=CSSValuePair default=previous)"
             },
             "specification": {
                 "category": "css-scroll-snap",
@@ -17017,7 +17017,7 @@
                         "type": "Style::ScrollbarGutter"
                     }
                 },
-                "parser": "auto | [ stable && both-edges? ]@(type=CSSValuePair)"
+                "parser": "auto | [ stable && both-edges? ]@(legacy-type=CSSValuePair)"
             },
             "specification": {
                 "category": "css-overflow",
@@ -18276,7 +18276,7 @@
                     "parser": [
                         {
                             "enable-if": "ENABLE_VARIATION_FONTS",
-                            "grammar": "<font-width-absolute> | <percentage [0,inf]>{1,2}@(type=CSSValuePair default=previous)",
+                            "grammar": "<font-width-absolute> | <percentage [0,inf]>{1,2}@(legacy-type=CSSValuePair default=previous)",
                             "grammar-comment": "Current spec grammar is 'auto | <'font-width'>{1,2}'",
                             "exported": true
                         },
@@ -18336,7 +18336,7 @@
                     "parser": [
                         {
                             "enable-if": "ENABLE_VARIATION_FONTS",
-                            "grammar": "normal | bold | <number [1,1000]>{1,2}@(type=CSSValuePair default=previous)",
+                            "grammar": "normal | bold | <number [1,1000]>{1,2}@(legacy-type=CSSValuePair default=previous)",
                             "grammar-comment": "Current spec grammar is 'auto | <font-weight-absolute>{1,2}'",
                             "exported": true
                         },
@@ -18450,7 +18450,7 @@
             },
             "override-colors": {
                 "codegen-properties": {
-                    "parser": "[ <integer [0,inf]> <color allowed-types=absolute> ]@(type=CSSValuePair)#@(no-single-item-opt)"
+                    "parser": "[ <integer [0,inf]> <color allowed-types=absolute> ]@(legacy-type=CSSValuePair)#@(no-single-item-opt)"
                 },
                 "specification": {
                     "category": "css-fonts-4",
@@ -18476,7 +18476,7 @@
             },
             "page-size": {
                 "codegen-properties": {
-                    "parser": "<length [0,inf]>{1,2}@(type=CSSValuePair) | auto | [ <page-size> || [ portrait | landscape ] ]@(type=CSSValuePair)"
+                    "parser": "<length [0,inf]>{1,2}@(legacy-type=CSSValuePair) | auto | [ <page-size> || [ portrait | landscape ] ]@(legacy-type=CSSValuePair)"
                 },
                 "specification": {
                     "category": "css-page",
@@ -19224,7 +19224,7 @@
             }
         },
         "<single-background-clip>": {
-            "grammar": "<visual-box> | [ border-area || text ]@(type=CSSValuePair) | -webkit-text",
+            "grammar": "<visual-box> | [ border-area || text ]@(legacy-type=CSSValuePair) | -webkit-text",
             "exported": true,
             "specification": {
                 "category": "css-backgrounds",
@@ -19633,7 +19633,7 @@
             }
         },
         "<transform-list>": {
-            "grammar": "<transform-function>+@(type=CSSTransformListValue no-single-item-opt)",
+            "grammar": "<transform-function>+@(legacy-type=CSSTransformListValue no-single-item-opt)",
             "exported": true,
             "specification": {
                 "category": "css-transforms",

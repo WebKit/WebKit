@@ -400,7 +400,7 @@ static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesSingleItemOpt(CSSP
 
 static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesWithType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // <number>{1,2}@(type=CSSValuePair)
+    // <number>{1,2}@(legacy-type=CSSValuePair)
     auto consumeBoundedRepetition = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeRepeatedTerm = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -423,7 +423,7 @@ static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesWithType(CSSParser
 
 static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesWithTypeNoSingleItemOpt(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // <number>{1,2}@(type=CSSValuePair no-single-item-opt)
+    // <number>{1,2}@(legacy-type=CSSValuePair no-single-item-opt)
     auto consumeBoundedRepetition = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeRepeatedTerm = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -446,7 +446,7 @@ static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesWithTypeNoSingleIt
 
 static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesWithTypeWithDefaultPrevious(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // <number>{1,2}@(type=CSSValuePair default=previous)
+    // <number>{1,2}@(legacy-type=CSSValuePair default=previous)
     auto consumeBoundedRepetition = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeRepeatedTerm = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -470,7 +470,7 @@ static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesWithTypeWithDefaul
 
 static RefPtr<CSSValue> consumeTestBoundedRepetitionWithSpacesWithTypeWithDefaultPreviousTwo(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // <number>{1,4}@(type=CSSValuePair default=previous)
+    // <number>{1,4}@(legacy-type=CSSValuePair default=previous)
     auto consumeBoundedRepetition = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeRepeatedTerm = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -1094,7 +1094,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrder(CSSParserTokenRange& range, 
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident> && <length> ]@(type=CSSCustomType)
+    // [ <number> && <custom-ident> && <length> ]@(legacy-type=CSSCustomType)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         RefPtr<CSSValue> value0; // <number>
         auto tryConsumeTerm0 = [&value0](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> bool {
@@ -1205,7 +1205,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptional(CSSParserTokenRa
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident>? && <length>? ]@(type=CSSCustomType)
+    // [ <number> && <custom-ident>? && <length>? ]@(legacy-type=CSSCustomType)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         RefPtr<CSSValue> value0; // <number>
         auto tryConsumeTerm0 = [&value0](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> bool {
@@ -1265,7 +1265,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndCustomType(CSS
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequiredAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident> && <length>? ]@(type=CSSCustomType)
+    // [ <number> && <custom-ident> && <length>? ]@(legacy-type=CSSCustomType)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         RefPtr<CSSValue> value0; // <number>
         auto tryConsumeTerm0 = [&value0](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> bool {
@@ -1325,7 +1325,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequir
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequiredAndCustomTypeNoSingleItemOpt(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident> && <length>? ]@(type=CSSCustomType no-single-item-opt)
+    // [ <number> && <custom-ident> && <length>? ]@(legacy-type=CSSCustomType no-single-item-opt)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         RefPtr<CSSValue> value0; // <number>
         auto tryConsumeTerm0 = [&value0](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> bool {
@@ -1385,7 +1385,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequir
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequiredAndPreserveOrderAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident> && <length>? ]@(preserve-order type=CSSCustomType)
+    // [ <number> && <custom-ident> && <length>? ]@(preserve-order legacy-type=CSSCustomType)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         CSSValueListBuilder list;
         bool consumedValue0 = false; // <number>
@@ -1451,7 +1451,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequir
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequiredAndPreserveOrderAndCustomTypeNoSingleItemOpt(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident> && <length>? ]@(preserve-order type=CSSCustomType no-single-item-opt)
+    // [ <number> && <custom-ident> && <length>? ]@(preserve-order legacy-type=CSSCustomType no-single-item-opt)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         CSSValueListBuilder list;
         bool consumedValue0 = false; // <number>
@@ -1517,7 +1517,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndMultipleRequir
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithOptionalAndPreserveOrderAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident>? && <length>? ]@(preserve-order type=CSSCustomType)
+    // [ <number> && <custom-ident>? && <length>? ]@(preserve-order legacy-type=CSSCustomType)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         CSSValueListBuilder list;
         bool consumedValue0 = false; // <number>
@@ -1889,7 +1889,7 @@ static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithPreserveOrder(CSSParserTo
 
 static RefPtr<CSSValue> consumeTestMatchAllAnyOrderWithPreserveOrderAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> && <custom-ident> && <length> ]@(preserve-order type=CSSCustomType)
+    // [ <number> && <custom-ident> && <length> ]@(preserve-order legacy-type=CSSCustomType)
     auto consumeMatchAllAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         CSSValueListBuilder list;
         bool consumedValue0 = false; // <number>
@@ -2054,7 +2054,7 @@ static RefPtr<CSSValue> consumeTestMatchAllOrdered(CSSParserTokenRange& range, C
 
 static RefPtr<CSSValue> consumeTestMatchAllOrderedWithCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> <custom-ident> <length> ]@(type=CSSCustomType)
+    // [ <number> <custom-ident> <length> ]@(legacy-type=CSSCustomType)
     auto consumeMatchAllOrdered = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeTerm0 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -2125,7 +2125,7 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptional(CSSParserTokenRan
 
 static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> <custom-ident>? <length>? ]@(type=CSSCustomType)
+    // [ <number> <custom-ident>? <length>? ]@(legacy-type=CSSCustomType)
     auto consumeMatchAllOrdered = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeTerm0 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -2165,7 +2165,7 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndCustomType(CSSP
 
 static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndCustomTypeAndNoSingleItemOpt(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> <custom-ident>? <length>? ]@(type=CSSCustomType no-single-item-opt)
+    // [ <number> <custom-ident>? <length>? ]@(legacy-type=CSSCustomType no-single-item-opt)
     auto consumeMatchAllOrdered = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeTerm0 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -2243,7 +2243,7 @@ static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndMultipleRequire
 
 static RefPtr<CSSValue> consumeTestMatchAllOrderedWithOptionalAndMultipleRequiredAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> <custom-ident> <length>? ]@(type=CSSCustomType)
+    // [ <number> <custom-ident> <length>? ]@(legacy-type=CSSCustomType)
     auto consumeMatchAllOrdered = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         auto consumeTerm0 = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
             // <number>
@@ -2483,7 +2483,7 @@ static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderNoSingleItemOpt(CSSPars
 
 static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderWithCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> || <custom-ident> || <length> ]@(type=CSSCustomType)
+    // [ <number> || <custom-ident> || <length> ]@(legacy-type=CSSCustomType)
     auto consumeMatchOneOrMoreAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         RefPtr<CSSValue> value0; // <number>
         auto tryConsumeTerm0 = [&value0](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> bool {
@@ -2543,7 +2543,7 @@ static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderWithCustomType(CSSParse
 
 static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderWithCustomTypeNoSingleItemOpt(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> || <custom-ident> || <length> ]@(type=CSSCustomType no-single-item-opt)
+    // [ <number> || <custom-ident> || <length> ]@(legacy-type=CSSCustomType no-single-item-opt)
     auto consumeMatchOneOrMoreAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         RefPtr<CSSValue> value0; // <number>
         auto tryConsumeTerm0 = [&value0](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> bool {
@@ -2667,7 +2667,7 @@ static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderWithPreserveOrder(CSSPa
 
 static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderWithPreserveOrderAndCustomType(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> || <custom-ident> || <length> ]@(preserve-order type=CSSCustomType)
+    // [ <number> || <custom-ident> || <length> ]@(preserve-order legacy-type=CSSCustomType)
     auto consumeMatchOneOrMoreAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         CSSValueListBuilder list;
         bool consumedValue0 = false; // <number>
@@ -2733,7 +2733,7 @@ static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderWithPreserveOrderAndCus
 
 static RefPtr<CSSValue> consumeTestMatchOneOrMoreAnyOrderWithPreserveOrderAndCustomTypeNoSingleItemOpt(CSSParserTokenRange& range, CSS::PropertyParserState& state)
 {
-    // [ <number> || <custom-ident> || <length> ]@(preserve-order type=CSSCustomType no-single-item-opt)
+    // [ <number> || <custom-ident> || <length> ]@(preserve-order legacy-type=CSSCustomType no-single-item-opt)
     auto consumeMatchOneOrMoreAnyOrder = [](CSSParserTokenRange& range, CSS::PropertyParserState& state) -> RefPtr<CSSValue> {
         CSSValueListBuilder list;
         bool consumedValue0 = false; // <number>

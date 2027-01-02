@@ -2820,7 +2820,7 @@ class MatchOneOrMoreAnyOrderTerm:
         self.kind = kind
         self.annotation = annotation
 
-        self.type = "CSSValueList"
+        self.legacy_type = "CSSValueList"
         self.preserve_order = False
         self.single_value_optimization = True
         self.settings_flag = None
@@ -2846,8 +2846,8 @@ class MatchOneOrMoreAnyOrderTerm:
         if not annotation:
             return
         for directive in annotation.directives:
-            if directive.name == 'type':
-                self.type = directive.value[0]
+            if directive.name == 'legacy-type':
+                self.legacy_type = directive.value[0]
             elif directive.name == 'preserve-order':
                 self.preserve_order = True
             elif directive.name == 'no-single-item-opt':
@@ -2901,7 +2901,7 @@ class MatchAllOrderedTerm:
         self.kind = kind
         self.annotation = annotation
 
-        self.type = "CSSValueList"
+        self.legacy_type = "CSSValueList"
         self.single_value_optimization = True
         self.settings_flag = None
         self._process_annotation(annotation)
@@ -2926,8 +2926,8 @@ class MatchAllOrderedTerm:
         if not annotation:
             return
         for directive in annotation.directives:
-            if directive.name == 'type':
-                self.type = directive.value[0]
+            if directive.name == 'legacy-type':
+                self.legacy_type = directive.value[0]
             elif directive.name == 'no-single-item-opt':
                 self.single_value_optimization = False
             elif directive.name == 'settings-flag':
@@ -2979,7 +2979,7 @@ class MatchAllAnyOrderTerm:
         self.kind = kind
         self.annotation = annotation
 
-        self.type = "CSSValueList"
+        self.legacy_type = "CSSValueList"
         self.preserve_order = False
         self.single_value_optimization = True
         self.settings_flag = None
@@ -3005,8 +3005,8 @@ class MatchAllAnyOrderTerm:
         if not annotation:
             return
         for directive in annotation.directives:
-            if directive.name == 'type':
-                self.type = directive.value[0]
+            if directive.name == 'legacy-type':
+                self.legacy_type = directive.value[0]
             elif directive.name == 'preserve-order':
                 self.preserve_order = True
             elif directive.name == 'no-single-item-opt':
@@ -3113,7 +3113,7 @@ class UnboundedRepetitionTerm:
         self.min = min
         self.annotation = annotation
 
-        self.type = "CSSValueList"
+        self.legacy_type = "CSSValueList"
         self.single_value_optimization = True
         self.settings_flag = None
         self._process_annotation(annotation)
@@ -3150,8 +3150,8 @@ class UnboundedRepetitionTerm:
         if not annotation:
             return
         for directive in annotation.directives:
-            if directive.name == 'type':
-                self.type = directive.value[0]
+            if directive.name == 'legacy-type':
+                self.legacy_type = directive.value[0]
             elif directive.name == 'no-single-item-opt':
                 self.single_value_optimization = False
             elif directive.name == 'settings-flag':
@@ -3198,7 +3198,7 @@ class BoundedRepetitionTerm:
         self.max = max
         self.annotation = annotation
 
-        self.type = "CSSValueList"
+        self.legacy_type = "CSSValueList"
         self.single_value_optimization = True
         self.default = None
         self.settings_flag = None
@@ -3232,8 +3232,8 @@ class BoundedRepetitionTerm:
         if not annotation:
             return
         for directive in annotation.directives:
-            if directive.name == 'type':
-                self.type = directive.value[0]
+            if directive.name == 'legacy-type':
+                self.legacy_type = directive.value[0]
             elif directive.name == 'no-single-item-opt':
                 self.single_value_optimization = False
             elif directive.name == 'default':
@@ -9669,7 +9669,7 @@ class TermGeneratorUnboundedRepetitionTerm(TermGenerator):
             else:
                 optimization = 'None'
 
-            to.write(f"return consumeListSeparatedBy<'{self.term.separator}', ListBounds::minimumOf({self.term.min}), ListOptimization::{optimization}, {self.term.type}>({', '.join(parameters)});")
+            to.write(f"return consumeListSeparatedBy<'{self.term.separator}', ListBounds::minimumOf({self.term.min}), ListOptimization::{optimization}, {self.term.legacy_type}>({', '.join(parameters)});")
         to.write(f"}};")
 
     def _generate_lambda_into_builder(self, *, to):
@@ -9753,7 +9753,7 @@ class TermGeneratorBoundedRepetitionTerm(TermGenerator):
 
             self._generate_consume_repeated_term_lambda(to=to)
 
-            if self.term.type != 'CSSValueList':
+            if self.term.legacy_type != 'CSSValueList':
                 inner_lambda_declaration_calling_parameters = ["rangeCopy"]
                 if self.repeated_term_generator.requires_state:
                     inner_lambda_declaration_calling_parameters += ["state"]
@@ -9781,17 +9781,17 @@ class TermGeneratorBoundedRepetitionTerm(TermGenerator):
                                 raise Exception(f"Unknown default value pragma {self.term.default}")
 
                             to.write(f"range = rangeCopy;")
-                            to.write(f"return {self.term.type}::create({', '.join(terms_to_return)});")
+                            to.write(f"return {self.term.legacy_type}::create({', '.join(terms_to_return)});")
                         else:
                             to.write(f"range = rangeCopy;")
                             if i - 1 == 0 and self.term.single_value_optimization:
                                 to.write(f"return term{i - 1}.releaseNonNull(); // single item optimization")
                             else:
-                                to.write(f"return {self.term.type}::create({', '.join(terms_to_return[:-1])});")
+                                to.write(f"return {self.term.legacy_type}::create({', '.join(terms_to_return[:-1])});")
                     to.write(f"}}")
 
                 to.write(f"range = rangeCopy;")
-                to.write(f"return {self.term.type}::create({', '.join(terms_to_return)});")
+                to.write(f"return {self.term.legacy_type}::create({', '.join(terms_to_return)});")
             else:
                 consumeListParameters = ["range", "consumeRepeatedTerm"]
                 if self.repeated_term_generator.requires_state:
@@ -9995,10 +9995,10 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
 
             self._generate_consume_subterm_lambdas(to=to)
 
-            if self.term.type == 'CSSValueList':
+            if self.term.legacy_type == 'CSSValueList':
                 return_type_create = "CSSValueList::createSpaceSeparated"
             else:
-                return_type_create = f"{self.term.type}::create"
+                return_type_create = f"{self.term.legacy_type}::create"
 
             if self.number_of_optional_terms > 0:
                 to.write(f"CSSValueListBuilder list;")
@@ -10019,7 +10019,7 @@ class TermGeneratorMatchAllOrderedTerm(TermGenerator):
                         with to.indent():
                             to.write(f"return {{ }};")
 
-                if self.term.type == 'CSSValueList':
+                if self.term.legacy_type == 'CSSValueList':
                     if self.number_of_terms - self.number_of_optional_terms <= 1 and self.term.single_value_optimization:
                         # Only attempt the single item optimization if there are enough optional terms that it
                         # can kick in and it hasn't been explicitly disabled via @(no-single-item-opt).
@@ -10232,7 +10232,7 @@ class TermGeneratorMatchAllAnyOrderTerm(TermGenerator):
                             with to.indent():
                                 to.write(f"return {{ }};")
 
-                if self.term.type == 'CSSValueList':
+                if self.term.legacy_type == 'CSSValueList':
                     if self.number_of_terms - self.number_of_optional_terms <= 1 and self.term.single_value_optimization:
                         # Only attempt the single item optimization if there are enough optional terms that it
                         # can kick in and it hasn't been explicitly disabled via @(no-single-item-opt).
@@ -10241,7 +10241,7 @@ class TermGeneratorMatchAllAnyOrderTerm(TermGenerator):
                             to.write(f"return WTF::move(list[0]); // single item optimization")
                     to.write(f"return CSSValueList::createSpaceSeparated(WTF::move(list));")
                 else:
-                    return_type_create = f"{self.term.type}::create"
+                    return_type_create = f"{self.term.legacy_type}::create"
 
                     min_values = self.number_of_terms - self.number_of_optional_terms
                     max_values = self.number_of_terms
@@ -10263,10 +10263,10 @@ class TermGeneratorMatchAllAnyOrderTerm(TermGenerator):
                     list_value_strings.append(f"WTF::move(list[{max_values - 1}])")
                     to.write(f"return {return_type_create}({', '.join(list_value_strings)});")
             else:
-                if self.term.type == 'CSSValueList':
+                if self.term.legacy_type == 'CSSValueList':
                     return_type_create = "CSSValueList::createSpaceSeparated"
                 else:
-                    return_type_create = f"{self.term.type}::create"
+                    return_type_create = f"{self.term.legacy_type}::create"
 
                 return_value_strings = []
 
@@ -10435,14 +10435,14 @@ class TermGeneratorMatchOneOrMoreAnyOrderTerm(TermGenerator):
             with to.indent():
                 to.write(f"return {{ }};")
 
-            if self.term.type == 'CSSValueList':
+            if self.term.legacy_type == 'CSSValueList':
                 if self.term.single_value_optimization:
                     to.write(f"if (list.size() == 1)")
                     with to.indent():
                         to.write(f"return WTF::move(list[0]); // single item optimization")
                 to.write(f"return CSSValueList::createSpaceSeparated(WTF::move(list));")
             else:
-                return_type_create = f"{self.term.type}::create"
+                return_type_create = f"{self.term.legacy_type}::create"
 
                 min_values = 1
                 max_values = len(self.subterm_generators)
@@ -11472,7 +11472,7 @@ class BNFNodeMultiplier:
                 BNFNodeMultiplier.Kind.COMMA_SEPARATED_AT_LEAST,
                 BNFNodeMultiplier.Kind.COMMA_SEPARATED_BETWEEN,
             },
-            'type': {
+            'legacy-type': {
                 BNFNodeMultiplier.Kind.SPACE_SEPARATED_ZERO_OR_MORE,
                 BNFNodeMultiplier.Kind.SPACE_SEPARATED_ONE_OR_MORE,
                 BNFNodeMultiplier.Kind.SPACE_SEPARATED_BETWEEN,
@@ -11547,7 +11547,7 @@ class BNFGroupingNode:
                 BNFGroupingNode.Kind.MATCH_ALL_ANY_ORDER,
                 BNFGroupingNode.Kind.MATCH_ONE_OR_MORE_ANY_ORDER,
             },
-            'type': {
+            'legacy-type': {
                 BNFGroupingNode.Kind.MATCH_ALL_ORDERED,
                 BNFGroupingNode.Kind.MATCH_ALL_ANY_ORDER,
                 BNFGroupingNode.Kind.MATCH_ONE_OR_MORE_ANY_ORDER,
