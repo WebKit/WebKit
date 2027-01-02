@@ -37,6 +37,8 @@
 #include "WebPageProxyMessages.h"
 #include "WebProcess.h"
 #include "WebProcessExtensionManager.h"
+#include <WebCore/CompositionHighlight.h>
+#include <WebCore/CompositionUnderline.h>
 #include <WebCore/DocumentView.h>
 #include <WebCore/Editor.h>
 #include <WebCore/FocusController.h>
@@ -174,6 +176,11 @@ void WebPage::deleteSurrounding(int64_t offset, unsigned characterCount)
     RefPtr targetFrame = targetFrameForEditing(*this);
     if (!targetFrame)
         return;
+
+    // Setting an empty composition deletes the composition text and leaves the caret where it started. The input
+    // method counts the offset from there, because text-input-v3 removes the preedit before deleting.
+    if (targetFrame->editor().hasComposition())
+        protect(targetFrame->editor())->setComposition(emptyString(), { }, { }, { }, 0, 0);
 
     auto& selection = targetFrame->selection().selection();
     if (selection.isNone())
