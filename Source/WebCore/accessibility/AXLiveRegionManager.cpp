@@ -321,11 +321,13 @@ LiveRegionSnapshot AXLiveRegionManager::buildLiveRegionSnapshot(AccessibilityObj
                 ++objectsVisited;
 
                 descendants.add(descendant.objectID());
-                for (auto& child : descendant.unignoredChildren())
+                auto childrenCopy = descendant.unignoredChildren();
+                for (auto& child : childrenCopy)
                     collectDescendants(downcast<AccessibilityObject>(child.get()));
             };
 
-            for (auto& child : object.unignoredChildren())
+            auto childrenCopy = object.unignoredChildren();
+            for (auto& child : childrenCopy)
                 collectDescendants(downcast<AccessibilityObject>(child.get()));
 
             String text = object.announcementText();
@@ -340,7 +342,8 @@ LiveRegionSnapshot AXLiveRegionManager::buildLiveRegionSnapshot(AccessibilityObj
             snapshot.hasAnyText |= !text.isEmpty();
             snapshot.objects.append({ object.objectID(), WTF::move(text), object.languageIncludingAncestors(), { }, object.isStaticText() });
         } else {
-            for (auto& child : object.unignoredChildren())
+            auto childrenCopy = object.unignoredChildren();
+            for (auto& child : childrenCopy)
                 buildObjectList(downcast<AccessibilityObject>(child.get()));
         }
     };
