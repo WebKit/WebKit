@@ -144,6 +144,15 @@ AXCustomColorModeEnabled:
   condition: ENABLE(ADAPTIVE_DARK_MODE)
   defaultValue: false
 
+AcceleratedClipPathAnimationEnabled:
+  type: bool
+  status: testable
+  category: animation
+  humanReadableName: "Accelerated clip-path animation"
+  humanReadableDescription: "Enable accelerated clip-path animations"
+  condition: PLATFORM(IOS_FAMILY) || PLATFORM(MAC)
+  defaultValue: false
+
 AcceleratedCompositingEnabled:
   type: bool
   status: embedder

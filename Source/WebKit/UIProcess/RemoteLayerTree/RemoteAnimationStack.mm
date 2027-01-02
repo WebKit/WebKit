@@ -33,6 +33,7 @@
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/Borrow.h>
 #import <wtf/TZoneMallocInlines.h>
+#import <wtf/cocoa/TypeCastsCocoa.h>
 
 namespace WebKit {
 
@@ -51,6 +52,7 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
     bool affectsFilter = false;
     bool affectsOpacity = false;
     bool affectsTransform = false;
+    bool affectsClipPath = false;
 
     for (auto& animation : m_animations) {
         auto& properties = animation->animatedProperties();
@@ -59,14 +61,15 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
         affectsOpacity = affectsOpacity || properties.contains(WebCore::AcceleratedEffectProperty::Opacity);
         auto animationAffectsTransform = properties.containsAny(WebCore::transformRelatedAcceleratedProperties);
         affectsTransform = affectsTransform || animationAffectsTransform;
+        affectsClipPath = affectsClipPath || properties.contains(WebCore::AcceleratedEffectProperty::ClipPath);
         m_hasProgressBasedAnimations = m_hasProgressBasedAnimations || animation->timeline().isProgressBased();
         m_hasTimeBasedAnimations = m_hasTimeBasedAnimations || animation->timeline().isMonotonic();
         m_hasTimeBasedTransformAnimations = m_hasTimeBasedTransformAnimations || (animationAffectsTransform && animation->timeline().isMonotonic());
-        if (affectsFilter && affectsOpacity && affectsTransform && m_hasProgressBasedAnimations && m_hasTimeBasedAnimations && m_hasTimeBasedTransformAnimations)
+        if (affectsFilter && affectsOpacity && affectsTransform && affectsClipPath && m_hasProgressBasedAnimations && m_hasTimeBasedAnimations && m_hasTimeBasedTransformAnimations)
             break;
     }
 
-    ASSERT(affectsFilter || affectsOpacity || affectsTransform);
+    ASSERT(affectsFilter || affectsOpacity || affectsTransform || affectsClipPath);
 
 #if ASSERT_ENABLED
     if (affectsFilter) {
@@ -89,6 +92,8 @@ RemoteAnimationStack::RemoteAnimationStack(RemoteAnimations&& animations, WebCor
         m_affectedLayerProperties.add(LayerProperty::Opacity);
     if (affectsTransform)
         m_affectedLayerProperties.add(LayerProperty::Transform);
+    if (affectsClipPath)
+        m_affectedLayerProperties.add(LayerProperty::ClipPath);
 }
 
 #if PLATFORM(MAC)
@@ -162,6 +167,8 @@ void RemoteAnimationStack::initEffectsFromMainThread(PlatformLayer *layer)
             count++;
         if (m_affectedLayerProperties.contains(LayerProperty::Transform))
             count++;
+        if (m_affectedLayerProperties.contains(LayerProperty::ClipPath))
+            count++;
         return count;
     }();
 
@@ -199,7 +206,7 @@ void RemoteAnimationStack::initEffectsFromMainThread(PlatformLayer *layer)
     [m_presentationModifierGroup flushWithTransaction];
 }
 
-auto RemoteAnimationStack::applyEffects() -> ValuesChanged
+auto RemoteAnimationStack::applyEffects(PlatformLayer *layer) -> ValuesChanged
 {
     auto changed = ValuesChanged::No;
     if (!m_presentationModifierGroup)
@@ -238,6 +245,16 @@ auto RemoteAnimationStack::applyEffects() -> ValuesChanged
         }
     }
 
+    // FIXME: replace with presentation modifier once (http://wkbug/326497) is fixed.
+    if (m_affectedLayerProperties.contains(LayerProperty::ClipPath)) {
+        if (auto path = tryPath(computedValues.clipPath, *computedValues.transformOperationData)) {
+            if (auto mask = dynamic_objc_cast<CAShapeLayer>(layer.mask)) {
+                mask.path = protect(path->platformPath()).get();
+                changed = ValuesChanged::Yes;
+            }
+        }
+    }
+
     if (changed == ValuesChanged::Yes)
         [m_presentationModifierGroup flushWithTransaction];
 
@@ -261,6 +278,13 @@ void RemoteAnimationStack::applyEffectsFromMainThread(PlatformLayer *layer, bool
         CATransform3D computedTransform = computedValues.computedTransformationMatrix(m_bounds);
         if (!CATransform3DEqualToTransform([layer transform], computedTransform))
             [layer setTransform:computedTransform];
+    }
+
+    if (computedValues.transformOperationData) {
+        if (auto path = tryPath(computedValues.clipPath, *computedValues.transformOperationData)) {
+            if (auto mask = dynamic_objc_cast<CAShapeLayer>(layer.mask))
+                mask.path = protect(path->platformPath()).get();
+        }
     }
 }
 

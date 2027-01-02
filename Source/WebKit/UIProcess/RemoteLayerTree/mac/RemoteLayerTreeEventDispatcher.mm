@@ -877,7 +877,7 @@ bool RemoteLayerTreeEventDispatcher::updateAnimatedContentVisibilityIfNeeded(App
     if (applyEffectsToAnimationsThatBecameVisible == ApplyEffectsToAnimationsThatBecameVisible::Yes && !animatedLayersThatBecameVisible.isEmpty() && m_monotonicTimelineRegistry) {
         for (auto& animatedLayer : borrow(animatedLayersThatBecameVisible)) {
             Ref animationStack = const_cast<RemoteAnimationStack&>(animatedLayer.animationStack.get());
-            animationStack->applyEffects();
+            animationStack->applyEffects(animatedLayer.node->layer());
         }
     }
 
@@ -954,7 +954,8 @@ bool RemoteLayerTreeEventDispatcher::updateAnimations(AnimationStacksToUpdate an
         bool shouldApplyEffects = animationStack->hasProgressBasedAnimations()
             || (animationStacksToUpdate == AnimationStacksToUpdate::All && m_animationVisibility.mayBeVisible(layerID));
         if (shouldApplyEffects) {
-            if (animationStack->applyEffects() == RemoteAnimationStack::ValuesChanged::Yes)
+            RetainPtr layer = m_animatedLayers.get(layerID);
+            if (animationStack->applyEffects(layer) == RemoteAnimationStack::ValuesChanged::Yes)
                 appliedEffects = true;
         }
 

@@ -61,7 +61,7 @@ public:
     void initEffectsFromMainThread(PlatformLayer*);
     // Returns whether any animated value changed since the last time effects were applied.
     enum class ValuesChanged : bool { No, Yes };
-    ValuesChanged applyEffects();
+    ValuesChanged applyEffects(PlatformLayer *);
 #endif
 
     void applyEffectsFromMainThread(PlatformLayer*, bool backdropRootIsOpaque) const;
@@ -99,7 +99,8 @@ private:
     enum class LayerProperty : uint8_t {
         Opacity = 1 << 1,
         Transform = 1 << 2,
-        Filter = 1 << 3
+        Filter = 1 << 3,
+        ClipPath = 1 << 4
     };
 
     OptionSet<LayerProperty> m_affectedLayerProperties;
