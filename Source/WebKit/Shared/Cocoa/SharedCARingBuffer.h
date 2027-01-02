@@ -31,6 +31,8 @@
 #include <WebCore/CAAudioStreamDescription.h>
 #include <WebCore/CARingBuffer.h>
 #include <WebCore/SharedMemory.h>
+#include <bit>
+#include <limits>
 #include <wtf/Atomics.h>
 #include <wtf/Function.h>
 #include <wtf/StdLibExtras.h>
@@ -49,6 +51,8 @@ protected:
 };
 
 struct ConsumerSharedCARingBufferHandle {
+    static constexpr uint64_t maximumFrameCount = std::bit_floor(std::numeric_limits<uint32_t>::max());
+
     WebCore::SharedMemory::Handle memory;
     uint64_t frameCount { 0 };
 
