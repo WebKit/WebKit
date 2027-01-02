@@ -199,7 +199,7 @@ RefPtr<WebExtensionLocalization> WebExtensionContextProxy::parseLocalization(Ref
 
     if (RefPtr value = JSON::Value::parseJSON(String::fromUTF8(json->span()))) {
         if (RefPtr object = value->asObject())
-            return WebExtensionLocalization::create(object, baseURL.host().toString());
+            return WebExtensionLocalization::create(object, baseURL.host().toStringImpl());
     }
 
     return nullptr;

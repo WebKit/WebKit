@@ -35,7 +35,7 @@
 
 namespace WebKit {
 
-static RefPtr<JSON::Object> localizationJSONForWebExtension(WebExtension& webExtension, const String& locale)
+static RefPtr<JSON::Object> localizationJSONForWebExtension(WebExtension& webExtension, StringImpl* locale)
 {
     StringBuilder pathBuilder;
     pathBuilder.append("_locales/"_s);
@@ -56,42 +56,41 @@ static RefPtr<JSON::Object> localizationJSONForWebExtension(WebExtension& webExt
 
 Ref<WebExtensionLocalization> makeWebExtensionLocalization(WebExtension& webExtension)
 {
-    auto defaultLocaleString = webExtension.defaultLocale();
-    if (defaultLocaleString.isEmpty()) {
+    RefPtr defaultLocaleString = webExtension.defaultLocale();
+    if (isEmpty(defaultLocaleString)) {
         RELEASE_LOG_DEBUG(Extensions, "No default locale provided");
-        return WebExtensionLocalization::create(nullptr, nullptr, nullptr, emptyString(), emptyString());
+        return WebExtensionLocalization::create(nullptr, nullptr, nullptr, StringImpl::emptySingleton(), StringImpl::emptySingleton());
     }
 
     RefPtr defaultLocaleJSON = localizationJSONForWebExtension(webExtension, defaultLocaleString);
     if (!defaultLocaleJSON) {
         RELEASE_LOG_DEBUG(Extensions, "No localization found for default locale %s", defaultLocaleString);
-        return WebExtensionLocalization::create(nullptr, nullptr, nullptr, emptyString(), emptyString());
+        return WebExtensionLocalization::create(nullptr, nullptr, nullptr, StringImpl::emptySingleton(), StringImpl::emptySingleton());
     }
 
     RELEASE_LOG_DEBUG(Extensions, "Loaded default locale %s", defaultLocaleString);
 
     auto bestLocaleString = webExtension.bestMatchLocale();
-    auto defaultLocaleComponents = parseLocale(defaultLocaleString.impl());
-    auto bestLocaleComponents = parseLocale(bestLocaleString.impl());
-    String bestLocaleLanguageOnlyString = bestLocaleComponents.languageCode.get();
+    auto bestLocaleComponents = parseLocale(bestLocaleString);
+    RefPtr bestLocaleLanguageOnlyString = WTF::move(bestLocaleComponents.languageCode);
 
     RELEASE_LOG_DEBUG(Extensions, "Best locale is %s", bestLocaleString);
 
     RefPtr<JSON::Object> languageJSON;
-    if (!bestLocaleLanguageOnlyString.isEmpty() && bestLocaleLanguageOnlyString != defaultLocaleString) {
+    if (!isEmpty(bestLocaleLanguageOnlyString) && !equal(bestLocaleLanguageOnlyString, defaultLocaleString)) {
         languageJSON = localizationJSONForWebExtension(webExtension, bestLocaleLanguageOnlyString);
         if (languageJSON)
             RELEASE_LOG_DEBUG(Extensions, "Loaded language-only locale %s", bestLocaleLanguageOnlyString);
     }
 
     RefPtr<JSON::Object> regionalJSON;
-    if (bestLocaleString != bestLocaleLanguageOnlyString && bestLocaleString != defaultLocaleString) {
+    if (!equal(bestLocaleString, bestLocaleLanguageOnlyString) && !equal(bestLocaleString, defaultLocaleString)) {
         regionalJSON = localizationJSONForWebExtension(webExtension, bestLocaleString);
         if (regionalJSON)
             RELEASE_LOG_DEBUG(Extensions, "Loaded regional locale %s", bestLocaleString);
     }
 
-    return WebExtensionLocalization::create(regionalJSON, languageJSON, defaultLocaleJSON, bestLocaleString, String { });
+    return WebExtensionLocalization::create(regionalJSON, languageJSON, defaultLocaleJSON, WTF::move(bestLocaleString), nullptr);
 }
 
 } // namespace WebKit

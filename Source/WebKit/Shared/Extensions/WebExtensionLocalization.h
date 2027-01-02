@@ -47,28 +47,28 @@ public:
         return adoptRef(*new WebExtensionLocalization(std::forward<Args>(args)...));
     }
 
-    const String& uniqueIdentifier() LIFETIME_BOUND { return m_uniqueIdentifier; };
+    StringImpl* uniqueIdentifier() LIFETIME_BOUND { return m_uniqueIdentifier.get(); };
     RefPtr<JSON::Object> localizationJSON() { return m_localizationJSON; };
 
     RefPtr<JSON::Object> localizedJSONforJSON(RefPtr<JSON::Object>);
-    String localizedStringForKey(const String& key, const Vector<String>& placeholders = { });
-    String localizedStringForString(const String&);
+    RefPtr<StringImpl> localizedStringForKey(StringImpl* key, const Vector<RefPtr<StringImpl>>& placeholders = { });
+    RefPtr<StringImpl> localizedStringForString(RefPtr<StringImpl>&&);
 
 private:
-    explicit WebExtensionLocalization(RefPtr<JSON::Object> localizedJSON, const String& uniqueIdentifier);
-    explicit WebExtensionLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, const String& withBestLocale, const String& uniqueIdentifier);
+    explicit WebExtensionLocalization(RefPtr<JSON::Object> localizedJSON, RefPtr<StringImpl>&& uniqueIdentifier);
+    explicit WebExtensionLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, RefPtr<StringImpl>&& withBestLocale, RefPtr<StringImpl>&& uniqueIdentifier);
 
-    void loadRegionalLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, const String& withBestLocale = { }, const String& uniqueIdentifier = { });
+    void loadRegionalLocalization(RefPtr<JSON::Object> regionalLocalization, RefPtr<JSON::Object> languageLocalization, RefPtr<JSON::Object> defaultLocalization, RefPtr<StringImpl>&& withBestLocale = { }, RefPtr<StringImpl>&& uniqueIdentifier = { });
 
     RefPtr<JSON::Array> localizedArrayForArray(RefPtr<JSON::Array>);
     Ref<JSON::Object> predefinedMessages();
 
-    String stringByReplacingNamedPlaceholdersInString(String&& sourceString, RefPtr<JSON::Object> placeholders);
-    String stringByReplacingPositionalPlaceholdersInString(String&& sourceString, const Vector<String>& placeholders = { });
+    RefPtr<StringImpl> stringByReplacingNamedPlaceholdersInString(RefPtr<StringImpl>&& sourceString, RefPtr<JSON::Object> placeholders);
+    RefPtr<StringImpl> stringByReplacingPositionalPlaceholdersInString(RefPtr<StringImpl>&& sourceString, const Vector<RefPtr<StringImpl>>& placeholders = { });
 
     std::unique_ptr<WebCore::Locale> m_locale;
-    String m_localeString;
-    String m_uniqueIdentifier;
+    RefPtr<StringImpl> m_localeString;
+    RefPtr<StringImpl> m_uniqueIdentifier;
     RefPtr<JSON::Object> m_localizationJSON;
 };
 

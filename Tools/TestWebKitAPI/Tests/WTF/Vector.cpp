@@ -740,6 +740,59 @@ TEST(WTF_Vector, MoveOnly_UncheckedAppend)
         EXPECT_EQ(i, vector[i].value());
 }
 
+TEST(WTF_Vector, AppendIfNotContainsMoveOnly)
+{
+    Vector<MoveOnly> vector;
+
+    MoveOnly one(1);
+    EXPECT_TRUE(vector.appendIfNotContains(WTF::move(one)));
+    SUPPRESS_USE_AFTER_MOVE EXPECT_EQ(0U, one.value());
+
+    // A value that is already in the vector is not moved from.
+    MoveOnly duplicate(1);
+    EXPECT_FALSE(vector.appendIfNotContains(WTF::move(duplicate)));
+    SUPPRESS_USE_AFTER_MOVE EXPECT_EQ(1U, duplicate.value());
+
+    EXPECT_TRUE(vector.appendIfNotContains(MoveOnly(2)));
+    EXPECT_FALSE(vector.appendIfNotContains(MoveOnly(2)));
+
+    ASSERT_EQ(2U, vector.size());
+    EXPECT_EQ(1U, vector[0].value());
+    EXPECT_EQ(2U, vector[1].value());
+}
+
+TEST(WTF_Vector, AppendIfNotContainsRefPtr)
+{
+    Vector<RefPtr<StringImpl>> vector;
+
+    // An rvalue is moved in, without taking another ref.
+    RefPtr<StringImpl> a = StringImpl::create("a"_span8);
+    StringImpl* aImpl = a.get();
+    EXPECT_TRUE(vector.appendIfNotContains(WTF::move(a)));
+    SUPPRESS_USE_AFTER_MOVE EXPECT_FALSE(a);
+    EXPECT_EQ(aImpl, vector[0].get());
+    EXPECT_TRUE(vector[0]->hasOneRef());
+
+    // Strings compare by content, so an equal string is not appended or moved from.
+    RefPtr<StringImpl> otherA = StringImpl::create("a"_span8);
+    EXPECT_FALSE(vector.appendIfNotContains(WTF::move(otherA)));
+    SUPPRESS_USE_AFTER_MOVE EXPECT_TRUE(otherA);
+    EXPECT_TRUE(otherA->hasOneRef());
+
+    // An lvalue is copied.
+    RefPtr<StringImpl> b = StringImpl::create("b"_span8);
+    EXPECT_TRUE(vector.appendIfNotContains(b));
+    EXPECT_EQ(b.get(), vector[1].get());
+    EXPECT_FALSE(b->hasOneRef());
+
+    const RefPtr<StringImpl> c = StringImpl::create("c"_span8);
+    EXPECT_TRUE(vector.appendIfNotContains(c));
+    EXPECT_EQ(c.get(), vector[2].get());
+    EXPECT_FALSE(vector.appendIfNotContains(c));
+
+    EXPECT_EQ(3U, vector.size());
+}
+
 TEST(WTF_Vector, MoveOnly_Append)
 {
     Vector<MoveOnly> vector;

@@ -235,7 +235,7 @@ WebExtensionContext::WebExtensionContext(Ref<WebExtension>&& extension)
     : WebExtensionContext()
 {
     m_extension = extension.ptr();
-    m_baseURL = URL { makeString("webkit-extension://"_s, uniqueIdentifier(), '/').releaseImpl() };
+    m_baseURL = URL { makeStringImpl("webkit-extension://"_s, uniqueIdentifier(), '/') };
     lazyInitialize(m_delegate, adoptNS([[_WKWebExtensionContextDelegate alloc] initWithWebExtensionContext:*this]));
     lazyInitialize(m_tabDelegateToIdentifierMap, retainPtr([NSMapTable weakToStrongObjectsMapTable]));
 }
@@ -299,7 +299,7 @@ std::expected<bool, RefPtr<API::Error>> WebExtensionContext::load(WebExtensionCo
     auto lastSeenBaseURL = URL { StringImpl::create(objectForKey<NSString>(m_state, lastSeenBaseURLStateKey)) };
     [m_state setObject:createNSString(m_baseURL.string()).get() forKey:lastSeenBaseURLStateKey];
 
-    if (RetainPtr displayName = protect(m_extension)->displayName().createNSString())
+    if (RetainPtr displayName = createNSString(protect(m_extension)->displayName()))
         [m_state setObject:displayName.get() forKey:lastSeenDisplayNameStateKey];
 
     loadStorageAccessLevelsFromStorage();
@@ -2404,7 +2404,7 @@ CocoaMenuItem *WebExtensionContext::singleMenuItemOrExtensionItemWithSubmenu(con
         return menuItems.firstObject;
     }
 
-    auto *extensionItem = [[_WKWebExtensionMenuItem alloc] initWithTitle:protect(extension())->displayShortName().createNSString().get() handler:^(id) { }];
+    auto *extensionItem = [[_WKWebExtensionMenuItem alloc] initWithTitle:createNSString(protect(extension())->displayShortName()).get() handler:^(id) { }];
     auto *extensionSubmenu = [[NSMenu alloc] init];
     extensionSubmenu.itemArray = menuItems;
     extensionItem.submenu = extensionSubmenu;
@@ -2418,7 +2418,7 @@ CocoaMenuItem *WebExtensionContext::singleMenuItemOrExtensionItemWithSubmenu(con
     if (menuItems.count == 1)
         return menuItems.firstObject;
 
-    return [UIMenu menuWithTitle:protect(extension())->displayShortName().createNSString().get() children:menuItems];
+    return [UIMenu menuWithTitle:createNSString(protect(extension())->displayShortName()).get() children:menuItems];
 #endif
 }
 
@@ -3129,11 +3129,11 @@ void WebExtensionContext::determineInstallReasonDuringLoad()
     ASSERT(isLoaded());
 
     RefPtr extension = m_extension;
-    String currentVersion = extension->version();
+    RefPtr currentVersion = extension->version();
     m_previousVersion = objectForKey<NSString>(m_state, lastSeenVersionStateKey);
-    m_state.get()[lastSeenVersionStateKey] = currentVersion.createNSString().get();
+    m_state.get()[lastSeenVersionStateKey] = createNSString(currentVersion).get();
 
-    bool extensionVersionDidChange = !m_previousVersion.isEmpty() && m_previousVersion != currentVersion;
+    bool extensionVersionDidChange = !m_previousVersion.isEmpty() && !equal(m_previousVersion.impl(), currentVersion);
 
     auto *lastSeenBundleHash = objectForKey<NSData>(m_state, lastSeenBundleHashStateKey);
     auto *currentBundleHash = extension->bundleHash();
