@@ -38,9 +38,12 @@ namespace WebCore::Style {
 //   - a `FunctionNotation` of one of those numeric types, such as stretch(<length-percentage>).
 //   - `UnevaluatedCalcSize`, for calc-size(). Use `SizeOrKeyword` for this, which also converts and blends it.
 //   - a keyword.
+//   - `TracksQuirkyEm`, which is not an alternative, but enables `hasQuirk()`.
 // Types only pay for the alternatives they list.
 // Prefer it over `ValueOrKeyword<>` for a composite type like <length-percentage>, or for more than one alternative besides the keywords.
 // `ValueOrKeyword<>` can be smaller for any other single numeric type.
+
+struct TracksQuirkyEm { };
 
 namespace Detail {
 
@@ -50,6 +53,9 @@ template<typename T> struct StoredTypes {
 };
 template<DimensionPercentageNumeric T> struct StoredTypes<T> {
     using type = brigand::list<typename T::Dimension, typename T::Percentage, typename T::Calc>;
+};
+template<> struct StoredTypes<TracksQuirkyEm> {
+    using type = brigand::list<>;
 };
 template<CSSValueID Name, typename List> struct StoredFunctionTypes;
 template<CSSValueID Name, typename... Ts> struct StoredFunctionTypes<Name, brigand::list<Ts...>> {
@@ -137,7 +143,7 @@ public:
     using Base = PrimitiveNumericOrKeyword<Ts...>;
 
     using Keywords = WebCore::CSS::KeywordsIn<Ts...>;
-    using AlternativesWithoutKeywords = WebCore::CSS::NonKeywordsIn<Ts...>;
+    using AlternativesWithoutKeywords = brigand::remove<WebCore::CSS::NonKeywordsIn<Ts...>, TracksQuirkyEm>;
 
     using StoredTypesWithoutKeywords = brigand::append<std::conditional_t<WebCore::CSS::SpecificKeyword<Ts>, brigand::list<>, typename Detail::StoredTypes<Ts>::type>...>;
     static_assert(brigand::is_set<Ts...>::value, "each alternative can only be listed once");
@@ -151,6 +157,9 @@ public:
     static_assert(!hasCalcSize || Detail::ListContains<LengthPercentage<UnevaluatedCalcSize::range, float>, AlternativesWithoutKeywords>, "calc-size() clamps to the range of the <length-percentage>");
 
     static constexpr bool hasDimensionPercentage = (DimensionPercentageNumeric<Ts> || ...);
+
+    static constexpr bool tracksQuirkyEm = (std::same_as<Ts, TracksQuirkyEm> || ...);
+    static_assert(!tracksQuirkyEm || (IsLengthPercentage<Ts> || ...), "only a <length-percentage> can be quirky");
 
     template<WebCore::CSS::ValidKeywordForList<Keywords> Keyword>
     PrimitiveNumericOrKeyword(Keyword)
@@ -166,9 +175,9 @@ public:
     }
 
     template<auto R, typename V>
-        requires (Detail::ListContains<Length<R, V>, StoredTypesWithoutKeywords>)
+        requires (tracksQuirkyEm && Detail::ListContains<Length<R, V>, StoredTypesWithoutKeywords>)
     PrimitiveNumericOrKeyword(Length<R, V> length, bool hasQuirk)
-        : m_value(indexForType<Length<R, V>>(), length.unresolvedValue(), hasQuirk)
+        : m_value(hasQuirk ? indexForQuirkyDimension : indexForType<Length<R, V>>(), length.unresolvedValue())
     {
     }
 
@@ -222,7 +231,7 @@ public:
     {
     }
 
-    bool hasQuirk() const { return m_value.hasQuirk(); }
+    bool hasQuirk() const requires (tracksQuirkyEm) { return m_value.type() == indexForQuirkyDimension; }
 
     ALWAYS_INLINE bool isDimension() const requires (hasDimensionPercentage) { return holdsAlternative<typename Base::Dimension>(); }
     ALWAYS_INLINE bool isPercentage() const requires (hasDimensionPercentage) { return holdsAlternative<typename Base::Percentage>(); }
@@ -251,7 +260,8 @@ public:
     {
         // The types an alternative is stored as follow each other.
         using StoredTypes = typename Detail::StoredTypes<T>::type;
-        return m_value.type() >= indexForType<brigand::front<StoredTypes>>() && m_value.type() <= indexForType<brigand::back<StoredTypes>>();
+        auto opaqueType = type();
+        return opaqueType >= indexForType<brigand::front<StoredTypes>>() && opaqueType <= indexForType<brigand::back<StoredTypes>>();
     }
 
     template<typename Visitor> static decltype(auto) visitCalcSizeBasisKeyword(CSSValueID basisKeyword, NOESCAPE const Visitor& visitor) requires (Keywords::count > 0)
@@ -267,7 +277,7 @@ public:
     {
         auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
 
-        auto opaqueType = m_value.type();
+        auto opaqueType = type();
 
         if constexpr (hasKeywords) {
             if (isKeyword(opaqueType))
@@ -282,7 +292,7 @@ public:
     //   - any other arrives as an UnevaluatedCalcSize.
     template<typename... F> decltype(auto) switchOnWithCalcSizeAsKeyword(NOESCAPE F&&... f) const requires (hasCalcSize && Keywords::count > 0)
     {
-        if (m_value.type() == indexForType<UnevaluatedCalcSize>()) {
+        if (type() == indexForType<UnevaluatedCalcSize>()) {
             SUPPRESS_FORWARD_DECL_ARG auto basisKeyword = calcSizeBasisKeyword(m_value.calcSizeValue());
             if (basisKeyword != CSSValueID::Invalid)
                 return visitCalcSizeBasisKeyword(basisKeyword, WTF::makeVisitor(std::forward<F>(f)...));
@@ -291,12 +301,12 @@ public:
     }
 
     // Unlike switchOn(), hands a composite type like <length-percentage> over as one LengthPercentage, and a function
-    // wrapping one as a FunctionNotation of LengthPercentage. It is copied whole, so its quirk bit comes along.
+    // wrapping one as a FunctionNotation of LengthPercentage. Whether it has a quirk is lost.
     template<typename... F> decltype(auto) switchOnUsingNumeric(NOESCAPE F&&... f) const
     {
         auto visitor = WTF::makeVisitor(std::forward<F>(f)...);
 
-        auto opaqueType = m_value.type();
+        auto opaqueType = type();
 
         if constexpr (hasKeywords) {
             if (isKeyword(opaqueType))
@@ -321,7 +331,7 @@ public:
 
     bool hasSameType(const PrimitiveNumericOrKeyword& other) const
     {
-        return m_value.type() == other.m_value.type();
+        return type() == other.type();
     }
 
     bool operator==(const PrimitiveNumericOrKeyword& other) const { return m_value == other.m_value; }
@@ -343,7 +353,7 @@ protected:
     PrimitiveDataEvaluationKind evaluationKind() const
     {
         if constexpr (hasKeywords) {
-            if (isKeyword(m_value.type()))
+            if (isKeyword(type()))
                 return PrimitiveDataEvaluationKind::Flag;
         }
 
@@ -362,9 +372,21 @@ private:
     static constexpr uint8_t indexForFirstKeyword = brigand::size<StoredTypesWithoutKeywords>::value;
     static constexpr uint8_t indexForLastKeyword = hasKeywords ? indexForFirstKeyword + Keywords::count - 1 : 0;
 
+    static constexpr uint8_t indexForQuirkyDimension = indexForFirstKeyword + Keywords::count;
+
+    uint8_t type() const
+    {
+        auto type = m_value.type();
+        if constexpr (tracksQuirkyEm) {
+            if (type == indexForQuirkyDimension)
+                return indexForType<typename Base::Dimension>();
+        }
+        return type;
+    }
+
     template<typename T> static consteval bool isValidAlternative()
     {
-        if constexpr (WebCore::CSS::SpecificKeyword<T> || std::same_as<T, UnevaluatedCalcSize>)
+        if constexpr (WebCore::CSS::SpecificKeyword<T> || std::same_as<T, UnevaluatedCalcSize> || std::same_as<T, TracksQuirkyEm>)
             return true;
         else if constexpr (IsFunctionNotation<T>)
             return Detail::ListContains<decltype(T::parameters), AlternativesWithoutKeywords>;
@@ -428,12 +450,12 @@ private:
     }
 
     // The types a composite type is stored as follow each other, in the order it uses itself. So its Representation can be
-    // copied, quirk bit included, by offsetting the type index by that of the dimension.
+    // copied by offsetting the type index by that of the dimension.
 
     template<DimensionPercentageNumeric T> T getUncheckedDimensionPercentage(uint8_t indexForDimension) const
     {
         static_assert(hasSameOrderAsStoredTypes<T>());
-        return T { typename T::Representation(m_value.type() - indexForDimension, m_value) };
+        return T { typename T::Representation(type() - indexForDimension, m_value) };
     }
 
     template<DimensionPercentageNumeric T> static Representation toRepresentation(const T& dimensionPercentage, uint8_t indexForDimension)
@@ -474,7 +496,7 @@ private:
 
     template<typename T, typename... Rest> PrimitiveDataEvaluationKind evaluationKindForStoredTypes(brigand::list<T, Rest...>) const
     {
-        if (m_value.type() == indexForType<T>())
+        if (type() == indexForType<T>())
             return evaluationKindForStoredType<T>();
         if constexpr (sizeof...(Rest) > 0)
             return evaluationKindForStoredTypes(brigand::list<Rest...> { });
