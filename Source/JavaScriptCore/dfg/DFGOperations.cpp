@@ -4025,6 +4025,16 @@ JSC_DEFINE_JIT_OPERATION(operationStringTrimEnd, JSString*, (JSGlobalObject* glo
     OPERATION_RETURN(scope, stringTrim<TrimKind::TrimEnd>(globalObject, string));
 }
 
+JSC_DEFINE_JIT_OPERATION(operationStringRepeat, JSString*, (JSGlobalObject* globalObject, JSString* string, int32_t count))
+{
+    VM& vm = globalObject->vm();
+    CallFrame* callFrame = DECLARE_CALL_FRAME(vm);
+    JITOperationPrologueCallFrameTracer tracer(vm, callFrame);
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    OPERATION_RETURN(scope, stringRepeat(globalObject, string, count));
+}
+
 JSC_DEFINE_JIT_OPERATION(operationStringLocaleCompare, UCPUStrictInt32, (JSGlobalObject* globalObject, JSString* base, JSString* argument))
 {
     VM& vm = globalObject->vm();

@@ -1234,6 +1234,7 @@ private:
         case ToUpperCase:
         case ToLowerCase:
         case StringTrim:
+        case StringRepeat:
         case ArrayJoin:
             setPrediction(SpecString);
             break;

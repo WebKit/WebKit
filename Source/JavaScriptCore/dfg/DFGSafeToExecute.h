@@ -849,6 +849,7 @@ bool safeToExecute(AbstractStateType& state, Graph& graph, Node* node, bool igno
     case DateNow:
     case ArithIMul:
     case StringLocaleCompare:
+    case StringRepeat:
     case FunctionBind:
     case DateSetTime:
     case ArraySplice:

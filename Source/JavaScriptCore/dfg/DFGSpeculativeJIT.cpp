@@ -1876,6 +1876,54 @@ void SpeculativeJIT::compileStringTrim(Node* node)
     cellResult(resultGPR, node);
 }
 
+void SpeculativeJIT::compileStringRepeat(Node* node)
+{
+    ASSERT(node->op() == StringRepeat);
+    SpeculateCellOperand string(this, node->child1());
+    SpeculateStrictInt32Operand count(this, node->child2());
+    GPRTemporary result(this);
+
+    GPRReg stringGPR = string.gpr();
+    GPRReg countGPR = count.gpr();
+    GPRReg resultGPR = result.gpr();
+    speculateString(node->child1(), stringGPR);
+
+    std::optional<Latin1Character> constantLatin1Char;
+    if (RefPtr impl = node->child1()->tryGetString(1); impl && impl->length() == 1 && impl->is8Bit())
+        constantLatin1Char = impl->span8()[0];
+
+    JumpList done;
+
+    Jump notOne = branch32(NotEqual, countGPR, TrustedImm32(1));
+    move(stringGPR, resultGPR);
+    done.append(jump());
+
+    notOne.link(this);
+    Jump notZero = branchTest32(NonZero, countGPR);
+    loadLinkableConstant(LinkableConstant(*this, jsEmptyString(vm())), resultGPR);
+
+    Jump slowPath;
+    if (constantLatin1Char) {
+        done.append(jump());
+
+        notZero.link(this);
+        Jump notTwo = branch32(NotEqual, countGPR, TrustedImm32(2));
+        std::array<Latin1Character, 2> chars2 { *constantLatin1Char, *constantLatin1Char };
+        LazyJSValue::newString(m_graph, StringImpl::create(std::span { chars2 }).ptr()).emit(*this, resultGPR, m_graph.m_plan);
+        done.append(jump());
+
+        notTwo.link(this);
+        slowPath = branch32(NotEqual, countGPR, TrustedImm32(4));
+        std::array<Latin1Character, 4> chars4 { *constantLatin1Char, *constantLatin1Char, *constantLatin1Char, *constantLatin1Char };
+        LazyJSValue::newString(m_graph, StringImpl::create(std::span { chars4 }).ptr()).emit(*this, resultGPR, m_graph.m_plan);
+    } else
+        slowPath = notZero;
+
+    addSlowPathGenerator(slowPathCall(slowPath, this, operationStringRepeat, resultGPR, LinkableConstant::globalObject(*this, node), stringGPR, countGPR));
+    done.link(this);
+    cellResult(resultGPR, node);
+}
+
 void SpeculativeJIT::compileStringCodePointAt(Node* node)
 {
     SpeculateCellOperand string(this, node->child1());

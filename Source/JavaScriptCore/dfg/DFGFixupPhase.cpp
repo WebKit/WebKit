@@ -3404,6 +3404,12 @@ private:
             break;
         }
 
+        case StringRepeat: {
+            fixEdge<StringUse>(node->child1());
+            fixEdge<Int32Use>(node->child2());
+            break;
+        }
+
         case NumberToStringWithValidRadixConstant:
         case NumberToStringWithRadix: {
             if (node->child1()->shouldSpeculateInt32())

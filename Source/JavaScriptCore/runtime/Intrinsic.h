@@ -150,6 +150,7 @@ namespace JSC {
     macro(StringPrototypeTrimIntrinsic) \
     macro(StringPrototypeTrimStartIntrinsic) \
     macro(StringPrototypeTrimEndIntrinsic) \
+    macro(StringPrototypeRepeatIntrinsic) \
     macro(SymbolPrototypeToStringIntrinsic) \
     macro(NumberPrototypeToStringIntrinsic) \
     macro(NumberIsFiniteIntrinsic) \

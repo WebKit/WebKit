@@ -125,7 +125,7 @@ const ClassInfo StringPrototype::s_info = { "String"_s, &StringObject::s_info, &
     lastIndexOf       stringProtoFuncLastIndexOf       DontEnum|Function 1 StringPrototypeLastIndexOfIntrinsic
     replace           stringProtoFuncReplace           DontEnum|Function 2 StringPrototypeReplaceIntrinsic
     replaceAll        stringProtoFuncReplaceAll        DontEnum|Function 2 StringPrototypeReplaceAllIntrinsic
-    repeat            stringProtoFuncRepeat            DontEnum|Function 1
+    repeat            stringProtoFuncRepeat            DontEnum|Function 1 StringPrototypeRepeatIntrinsic
     padStart          stringProtoFuncPadStart          DontEnum|Function 1
     padEnd            stringProtoFuncPadEnd            DontEnum|Function 1
     slice             stringProtoFuncSlice             DontEnum|Function 2 StringPrototypeSliceIntrinsic
@@ -2594,6 +2594,53 @@ static JSString* repeatRope(JSGlobalObject* globalObject, JSString* thisString, 
     return ropeBuilder.release();
 }
 
+JSString* stringRepeat(JSGlobalObject* globalObject, JSString* thisString, int32_t repeatCount)
+{
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (repeatCount < 0) [[unlikely]] {
+        throwRangeError(globalObject, scope, "String.prototype.repeat argument must be greater than or equal to 0 and not be Infinity"_s);
+        return nullptr;
+    }
+
+    unsigned stringLength = thisString->length();
+    if (!stringLength || !repeatCount)
+        return jsEmptyString(vm);
+
+    if (repeatCount == 1)
+        return thisString;
+
+    auto checkedResultLength = checkedProduct<unsigned>(stringLength, static_cast<unsigned>(repeatCount));
+    if (checkedResultLength.hasOverflowed() || static_cast<unsigned>(checkedResultLength) > JSString::MaxLength) [[unlikely]] {
+        throwOutOfMemoryError(globalObject, scope);
+        return nullptr;
+    }
+    unsigned resultLength = checkedResultLength;
+
+    if (stringLength <= maxPatternLengthForFlatRepeat) {
+        auto view = thisString->view(globalObject);
+        RETURN_IF_EXCEPTION(scope, nullptr);
+
+        if (stringLength == 1) {
+            char16_t character = view[0];
+            scope.release();
+            if (isLatin1(character))
+                return repeatCharacter(globalObject, static_cast<Latin1Character>(character), repeatCount);
+            return repeatCharacter(globalObject, character, repeatCount);
+        }
+
+        if (resultLength <= maxResultLengthForFlatRepeat) {
+            scope.release();
+            if (view->is8Bit())
+                return repeatString<Latin1Character>(globalObject, view, repeatCount);
+            return repeatString<char16_t>(globalObject, view, repeatCount);
+        }
+    }
+
+    RELEASE_AND_RETURN(scope, repeatRope(globalObject, thisString, repeatCount));
+}
+
 JSC_DEFINE_HOST_FUNCTION(stringProtoFuncRepeat, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
     VM& vm = globalObject->vm();
@@ -2605,64 +2652,24 @@ JSC_DEFINE_HOST_FUNCTION(stringProtoFuncRepeat, (JSGlobalObject* globalObject, C
 
     JSString* thisString = thisValue.toString(globalObject);
     RETURN_IF_EXCEPTION(scope, { });
-    unsigned stringLength = thisString->length();
 
     JSValue repeatCountValue = callFrame->argument(0);
     int32_t repeatCount = 0;
-    if (repeatCountValue.isInt32()) {
+    if (repeatCountValue.isInt32())
         repeatCount = repeatCountValue.asInt32();
-        if (repeatCount < 0) [[unlikely]]
-            return throwVMRangeError(globalObject, scope, "String.prototype.repeat argument must be greater than or equal to 0 and not be Infinity"_s);
-        if (!stringLength)
-            return JSValue::encode(jsEmptyString(vm));
-    } else {
+    else {
         double repeatCountDouble = repeatCountValue.toIntegerOrInfinity(globalObject);
         RETURN_IF_EXCEPTION(scope, { });
         if (repeatCountDouble < 0 || !std::isfinite(repeatCountDouble)) [[unlikely]]
             return throwVMRangeError(globalObject, scope, "String.prototype.repeat argument must be greater than or equal to 0 and not be Infinity"_s);
-        if (!stringLength)
+        if (!thisString->length())
             return JSValue::encode(jsEmptyString(vm));
         if (repeatCountDouble > JSString::MaxLength) [[unlikely]]
             return JSValue::encode(throwOutOfMemoryError(globalObject, scope));
         repeatCount = repeatCountDouble;
     }
 
-    if (!repeatCount)
-        return JSValue::encode(jsEmptyString(vm));
-
-    if (repeatCount == 1)
-        return JSValue::encode(thisString);
-
-    auto checkedResultLength = checkedProduct<unsigned>(stringLength, static_cast<unsigned>(repeatCount));
-    if (checkedResultLength.hasOverflowed() || static_cast<unsigned>(checkedResultLength) > JSString::MaxLength) [[unlikely]]
-        return JSValue::encode(throwOutOfMemoryError(globalObject, scope));
-    unsigned resultLength = checkedResultLength;
-
-    if (stringLength <= maxPatternLengthForFlatRepeat) {
-        auto view = thisString->view(globalObject);
-        RETURN_IF_EXCEPTION(scope, { });
-
-        if (stringLength == 1) {
-            // For a string which length is single, instead of creating ropes,
-            // allocating a sequential buffer and fill with the repeated string for efficiency.
-            char16_t character = view[0];
-            scope.release();
-            if (isLatin1(character))
-                return JSValue::encode(repeatCharacter(globalObject, static_cast<Latin1Character>(character), repeatCount));
-            return JSValue::encode(repeatCharacter(globalObject, character, repeatCount));
-        }
-
-        // Even if the string length is not single, if the resulting string length is small,
-        // allocating a sequential buffer and fill with the repeated string for efficiency.
-        if (resultLength <= maxResultLengthForFlatRepeat) {
-            scope.release();
-            if (view->is8Bit())
-                return JSValue::encode(repeatString<Latin1Character>(globalObject, view, repeatCount));
-            return JSValue::encode(repeatString<char16_t>(globalObject, view, repeatCount));
-        }
-    }
-
-    RELEASE_AND_RETURN(scope, JSValue::encode(repeatRope(globalObject, thisString, repeatCount)));
+    RELEASE_AND_RETURN(scope, JSValue::encode(stringRepeat(globalObject, thisString, repeatCount)));
 }
 
 static void appendEscapeAttributeValue(StringBuilder& builder, StringView value)

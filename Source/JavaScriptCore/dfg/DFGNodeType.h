@@ -645,6 +645,7 @@ namespace JSC::DFG {
     macro(ToLowerCase, NodeResultJS) \
     macro(ToUpperCase, NodeResultJS) \
     macro(StringTrim, NodeResultJS) \
+    macro(StringRepeat, NodeResultJS | NodeMustGenerate) \
     /* Nodes for DOM JIT */\
     macro(CallDOMGetter, NodeResultJS | NodeMustGenerate) \
     macro(CallDOM, NodeResultJS | NodeMustGenerate) \

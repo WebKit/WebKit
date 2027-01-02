@@ -1962,6 +1962,9 @@ private:
         case StringTrim:
             compileStringTrim();
             break;
+        case StringRepeat:
+            compileStringRepeat();
+            break;
         case NumberToStringWithRadix:
             compileNumberToStringWithRadix();
             break;
@@ -22374,6 +22377,75 @@ IGNORE_CLANG_WARNINGS_END
             RELEASE_ASSERT_NOT_REACHED();
             break;
         }
+    }
+
+    void compileStringRepeat()
+    {
+        JSGlobalObject* globalObject = m_graph.globalObjectFor(m_origin.semantic);
+        LValue string = lowString(m_node->child1());
+        LValue count = lowInt32(m_node->child2());
+
+        auto emitLazyString = [&](Ref<StringImpl>&& repeated) -> LValue {
+            PatchpointValue* patchpoint = m_out.patchpoint(pointerType());
+            LazyJSValue lazyValue = LazyJSValue::newString(m_graph, repeated.ptr());
+            State* state = &m_ftlState;
+            patchpoint->setGenerator([=](CCallHelpers& jit, const StackmapGenerationParams& params) {
+                lazyValue.emit(jit, params[0].gpr(), state->graph.m_plan);
+            });
+            patchpoint->effects = Effects::none();
+            return patchpoint;
+        };
+
+        std::optional<Latin1Character> constantLatin1Char;
+        if (RefPtr impl = m_node->child1()->tryGetString(1); impl && impl->length() == 1 && impl->is8Bit())
+            constantLatin1Char = impl->span8()[0];
+
+        LBasicBlock notOneCase = m_out.newBlock();
+        LBasicBlock zeroCase = m_out.newBlock();
+        LBasicBlock notZeroCase = constantLatin1Char ? m_out.newBlock() : nullptr;
+        LBasicBlock slowCase = m_out.newBlock();
+        LBasicBlock continuation = m_out.newBlock();
+        LBasicBlock notZeroTarget = notZeroCase ? notZeroCase : slowCase;
+
+        Vector<ValueFromBlock, 5> results;
+        results.append(m_out.anchor(string));
+        m_out.branch(m_out.equal(count, m_out.int32One), unsure(continuation), unsure(notOneCase));
+
+        LBasicBlock lastNext = m_out.appendTo(notOneCase, zeroCase);
+        m_out.branch(m_out.isZero32(count), unsure(zeroCase), unsure(notZeroTarget));
+
+        m_out.appendTo(zeroCase, notZeroTarget);
+        results.append(m_out.anchor(weakPointer(jsEmptyString(vm()))));
+        m_out.jump(continuation);
+
+        if (constantLatin1Char) {
+            m_out.appendTo(notZeroCase, slowCase);
+            LBasicBlock twoCase = m_out.newBlock();
+            LBasicBlock notTwoCase = m_out.newBlock();
+            LBasicBlock fourCase = m_out.newBlock();
+
+            m_out.branch(m_out.equal(count, m_out.constInt32(2)), unsure(twoCase), unsure(notTwoCase));
+
+            m_out.appendTo(twoCase, notTwoCase);
+            std::array<Latin1Character, 2> chars2 { *constantLatin1Char, *constantLatin1Char };
+            results.append(m_out.anchor(emitLazyString(StringImpl::create(std::span { chars2 }))));
+            m_out.jump(continuation);
+
+            m_out.appendTo(notTwoCase, fourCase);
+            m_out.branch(m_out.equal(count, m_out.constInt32(4)), unsure(fourCase), rarely(slowCase));
+
+            m_out.appendTo(fourCase, slowCase);
+            std::array<Latin1Character, 4> chars4 { *constantLatin1Char, *constantLatin1Char, *constantLatin1Char, *constantLatin1Char };
+            results.append(m_out.anchor(emitLazyString(StringImpl::create(std::span { chars4 }))));
+            m_out.jump(continuation);
+        }
+
+        m_out.appendTo(slowCase, continuation);
+        results.append(m_out.anchor(vmCall(pointerType(), operationStringRepeat, weakPointer(globalObject), string, count)));
+        m_out.jump(continuation);
+
+        m_out.appendTo(continuation, lastNext);
+        setJSValue(m_out.phi(pointerType(), results));
     }
 
     void compileNumberToStringWithRadix()
