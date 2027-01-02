@@ -44,6 +44,7 @@
 #include "WebsiteDataFetchOption.h"
 #include "WebsiteDataRecord.h"
 #include "WebsiteDataStore.h"
+#include "WebsiteDataStoreClient.h"
 #include "WebsiteDataType.h"
 #include <WebCore/ClientOrigin.h>
 #include <WebCore/IPAddressSpace.h>
@@ -850,6 +851,28 @@ void WKWebsiteDataStoreClearLocalNetworkAccessPermissionsForTesting(WKWebsiteDat
     Ref store = *WebKit::toImpl(dataStoreRef);
     store->clearLocalNetworkAccessPermissionsForTesting();
     completionHandler(context);
+}
+
+class BackgroundFetchPermissionClient final : public WebKit::WebsiteDataStoreClient {
+    WTF_MAKE_TZONE_ALLOCATED_INLINE(BackgroundFetchPermissionClient);
+public:
+    explicit BackgroundFetchPermissionClient(bool allowed)
+        : m_allowed(allowed)
+    {
+    }
+
+private:
+    void requestBackgroundFetchPermission(const WebCore::SecurityOriginData&, const WebCore::SecurityOriginData&, CompletionHandler<void(bool)>&& completionHandler) final
+    {
+        completionHandler(m_allowed);
+    }
+
+    const bool m_allowed;
+};
+
+void WKWebsiteDataStoreSetBackgroundFetchPermissionForTesting(WKWebsiteDataStoreRef dataStoreRef, bool allowed)
+{
+    protect(WebKit::toImpl(dataStoreRef))->setClient(makeUniqueRef<BackgroundFetchPermissionClient>(allowed));
 }
 
 void WKWebsiteDataStoreFlushNetworkProcessIPC(WKWebsiteDataStoreRef dataStore, void* context, WKWebsiteDataStoreFlushNetworkProcessIPCCallback callback)

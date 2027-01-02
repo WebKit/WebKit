@@ -291,9 +291,14 @@ webkit.org/b/172056 fast/text/multiglyph-characters.html [ Pass ]
 
 imported/w3c/web-platform-tests/css/css-break/change-inline-color.html [ Pass ]
 
-# WTR should allow background-fetch permission.
-http/wpt/background-fetch [ Skip ]
-imported/w3c/web-platform-tests/background-fetch [ Pass Failure ]
+# WTR cannot look up, abort, pause, resume or click background fetches yet.
+http/wpt/background-fetch/background-fetch-abort.window.html [ Skip ]
+http/wpt/background-fetch/background-fetch-click.window.html [ Skip ]
+http/wpt/background-fetch/background-fetch-pause-resume.window.html [ Skip ]
+
+# These are skipped or marked as failing for all ports, but have a stable result on GLib.
+imported/w3c/web-platform-tests/background-fetch/abort.https.window.html [ Pass ]
+imported/w3c/web-platform-tests/background-fetch/match.https.window.html [ Pass ]
 
 # ReadableStream upload is not supported.
 imported/w3c/web-platform-tests/fetch/api/basic/request-upload.h2.any.html [ Skip ]
@@ -4586,7 +4591,6 @@ webkit.org/b/321706 imported/w3c/web-platform-tests/web-locks/acquire.https.any.
 webkit.org/b/319045 [ Debug ] accessibility/button-in-deep-dom.html [ Pass Timeout ]
 webkit.org/b/319049 http/tests/cache/cancel-multiple-post-xhrs.html [ Pass Failure ]
 webkit.org/b/319050 [ Debug ] imported/w3c/web-platform-tests/fetch/local-network-access/iframe.tentative.https.window.html [ Failure ]
-webkit.org/b/295047 imported/w3c/web-platform-tests/fetch/local-network-access/service-worker-background-fetch.tentative.https.html [ Failure ]
 webkit.org/b/319008 imported/w3c/web-platform-tests/fetch/local-network-access/webtransport.tentative.https.html [ Failure ]
 webkit.org/b/319051 imported/w3c/web-platform-tests/uievents/mouse/mouse_boundary_events_after_removing_last_over_element.html [ Failure Pass ]
 webkit.org/b/319053 [ Debug ] media/video-playback-restriction-play-before-load.html [ Failure Pass ]

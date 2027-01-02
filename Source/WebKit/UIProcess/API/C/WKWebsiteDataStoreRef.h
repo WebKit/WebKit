@@ -239,6 +239,8 @@ WK_EXPORT void WKWebsiteDataStoreRevokeLocalNetworkAccessPermissionsForTesting(W
 typedef void (*WKWebsiteDataStoreClearLocalNetworkAccessPermissionsForTestingFunction)(void* functionContext);
 WK_EXPORT void WKWebsiteDataStoreClearLocalNetworkAccessPermissionsForTesting(WKWebsiteDataStoreRef dataStoreRef, void* context, WKWebsiteDataStoreClearLocalNetworkAccessPermissionsForTestingFunction completionHandler);
 
+WK_EXPORT void WKWebsiteDataStoreSetBackgroundFetchPermissionForTesting(WKWebsiteDataStoreRef dataStoreRef, bool allowed);
+
 typedef void (*WKWebsiteDataStoreFlushNetworkProcessIPCCallback)(void* context);
 WK_EXPORT void WKWebsiteDataStoreFlushNetworkProcessIPC(WKWebsiteDataStoreRef dataStore, void* context, WKWebsiteDataStoreFlushNetworkProcessIPCCallback callback);
 

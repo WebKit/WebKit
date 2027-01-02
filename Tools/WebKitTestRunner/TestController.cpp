@@ -2222,9 +2222,9 @@ void TestController::setAllowsAnySSLCertificate(bool allows)
     m_allowsAnySSLCertificate = allows;
 }
 
-void TestController::setBackgroundFetchPermission(bool)
+void TestController::setBackgroundFetchPermission(bool allowed)
 {
-    // FIXME: Add support.
+    WKWebsiteDataStoreSetBackgroundFetchPermissionForTesting(websiteDataStore(), allowed);
 }
 
 WKRetainPtr<WKStringRef> TestController::lastAddedBackgroundFetchIdentifier() const
