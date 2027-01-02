@@ -1,0 +1,176 @@
+Test that DOM breakpoints work on template contents, nested templates, and templates inside nested same-process frames.
+
+
+
+== Running test suite: SiteIsolation.DOMDebugger.DOMBreakpoint.Template
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Template.Setup
+PASS: Should find the cross-origin frame target.
+PASS: Frame document should be spliced under the iframe element.
+PASS: Should find the nested frame's target.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Template.AttributeModified
+PASS: Template content node should belong to the cross-origin frame target.
+PASS: Template content node should support DOM breakpoints.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyTemplateAttribute".
+PASS: Pause data should lead to the breakpoint.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "setTemplateAttributeByMethod".
+PASS: Pause data should lead to the breakpoint.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyTemplateStyle".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Template.SubtreeModified
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "subtree-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should be for an insertion.
+PASS: Top call frame should be "addChildInTemplate".
+PASS: Pause data should lead to the breakpoint.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "subtree-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause targetNodeId should be the removed node.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "removeChildInTemplate".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Template.SubtreeModifiedOnTemplateAndAncestor
+Adding "subtree-modified" DOM Breakpoint on #template...
+PASS: Subtree query on template element should include template content breakpoints.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "subtree-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should be for an insertion.
+PASS: Top call frame should be "addChildInTemplate".
+PASS: Pause data should lead to the breakpoint.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "subtree-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should be for an insertion.
+PASS: Top call frame should be "addChildToTemplateContent".
+PASS: Pause data should lead to the breakpoint.
+Adding "subtree-modified" DOM Breakpoint on #template-wrapper...
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "subtree-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should be for an insertion.
+PASS: Top call frame should be "addChildInRemovableTemplate".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Template.NodeRemoved
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "node-removed".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "removeTemplateNode".
+PASS: Pause data should lead to the breakpoint.
+PASS: Breakpoint on removed template content node should be removed.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "node-removed".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause targetNodeId should be the removed node.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "removeRemovableTemplate".
+PASS: Pause data should lead to the breakpoint.
+PASS: Breakpoint inside removed template element should be removed.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Template.NestedTemplate
+PASS: Nested template node should belong to the cross-origin frame target.
+PASS: Nested template node should support DOM breakpoints.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyNestedTemplateAttribute".
+PASS: Pause data should lead to the breakpoint.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "subtree-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should be for an insertion.
+PASS: Top call frame should be "addChildInNestedTemplate".
+PASS: Pause data should lead to the breakpoint.
+PASS: Should pause exactly once.
+PASS: Should pause in the cross-origin frame target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "node-removed".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "removeNestedTemplateNode".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+
+-- Running test case: SiteIsolation.DOMDebugger.DOMBreakpoint.Template.InNestedFrame
+PASS: Nested frame template node should belong to the nested frame target.
+PASS: Nested frame template node should support DOM breakpoints.
+PASS: Should pause exactly once.
+PASS: Should pause in the nested frame's target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "attribute-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should not be for an insertion.
+PASS: Top call frame should be "modifyNestedFrameTemplateAttribute".
+PASS: Pause data should lead to the breakpoint.
+Adding "subtree-modified" DOM Breakpoint on #nested-frame-wrapper...
+PASS: Should pause exactly once.
+PASS: Should pause in the nested frame's target.
+PASS: Pause reason should be DOM.
+PASS: Pause type should be "subtree-modified".
+PASS: Pause nodeId should be the breakpoint node, in the frame target's id space.
+PASS: Pause should have no targetNodeId.
+PASS: Pause should be for an insertion.
+PASS: Top call frame should be "addChildInNestedFrameTemplate".
+PASS: Pause data should lead to the breakpoint.
+-- Running test teardown.
+

@@ -122,6 +122,7 @@
 #include "StyleResolver.h"
 #include "StyleSheetList.h"
 #include "Styleable.h"
+#include "TemplateContentDocumentFragment.h"
 #include "Text.h"
 #include "TextNodeTraversal.h"
 #include "Timer.h"
@@ -382,6 +383,10 @@ void InspectorDOMAgent::unbind(Node& node)
             unbind(*beforeElement);
         if (RefPtr afterElement = element->afterPseudoElement())
             unbind(*afterElement);
+        if (RefPtr templateElement = dynamicDowncast<HTMLTemplateElement>(*element)) {
+            if (RefPtr content = templateElement->contentIfAvailable())
+                unbind(*content);
+        }
     }
 
     if (CheckedPtr cssAgent = Ref { m_instrumentingAgents.get() }->enabledCSSAgent())
@@ -2557,6 +2562,8 @@ Node* InspectorDOMAgent::innerParentNode(Node* node)
         return shadowRoot->host();
     if (auto* pseudoElement = dynamicDowncast<PseudoElement>(*node))
         return pseudoElement->hostElement();
+    if (auto* templateContent = dynamicDowncast<TemplateContentDocumentFragment>(*node))
+        return const_cast<HTMLTemplateElement*>(templateContent->host());
     return node->parentNode();
 }
 

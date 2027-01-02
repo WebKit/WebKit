@@ -1,5 +1,10 @@
 <!DOCTYPE html>
 <script>
+let detachedDocument = document.implementation.createHTMLDocument("detached");
+let detachedElement = detachedDocument.createElement("div");
+detachedDocument.body.appendChild(detachedElement);
+
+function detachedNode() { return detachedElement; }
 function modifyAttribute() { let node = document.getElementById("attribute-target"); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
 function setAttributeByMethod() { let node = document.getElementById("attribute-target"); node.setAttribute("data-method", Number(node.getAttribute("data-method") || 0) + 1); return true; }
 function modifyStyle() { let node = document.getElementById("attribute-target"); node.style.order = Number(node.style.order || 0) + 1; return true; }
@@ -12,6 +17,25 @@ function removePrecedenceAncestor() { document.getElementById("precedence-ancest
 function nestedNode() { return document.getElementById("nested-frame").contentDocument.getElementById("nested-target"); }
 function modifyNestedAttribute() { let node = nestedNode(); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
 function setNestedAttributeByMethod() { let node = nestedNode(); node.setAttribute("data-method", Number(node.getAttribute("data-method") || 0) + 1); return true; }
+function modifyNestedStyle() { let node = nestedNode(); node.style.order = Number(node.style.order || 0) + 1; return true; }
+function addChildToNestedTarget() { nestedNode().appendChild(document.getElementById("nested-frame").contentDocument.createElement("span")); return true; }
+function removeNestedFrame() { document.getElementById("nested-frame").remove(); return true; }
+function reloadNestedFrame() { let iframe = document.getElementById("nested-frame"); iframe.srcdoc = iframe.srcdoc + "<!-- reload -->"; return true; }
+function templateTarget() { return document.getElementById("template").content.getElementById("template-target"); }
+function modifyTemplateAttribute() { let node = templateTarget(); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
+function setTemplateAttributeByMethod() { let node = templateTarget(); node.setAttribute("data-method", Number(node.getAttribute("data-method") || 0) + 1); return true; }
+function modifyTemplateStyle() { let node = templateTarget(); node.style.order = Number(node.style.order || 0) + 1; return true; }
+function addChildInTemplate() { templateTarget().appendChild(document.createElement("span")); return true; }
+function removeChildInTemplate() { document.getElementById("template").content.getElementById("template-child").remove(); return true; }
+function addChildToTemplateContent() { document.getElementById("template").content.appendChild(document.createElement("span")); return true; }
+function removeTemplateNode() { document.getElementById("template").content.getElementById("template-removal").remove(); return true; }
+function nestedTemplateTarget() { return document.getElementById("template").content.getElementById("nested-template").content.getElementById("nested-template-target"); }
+function modifyNestedTemplateAttribute() { let node = nestedTemplateTarget(); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
+function addChildInNestedTemplate() { nestedTemplateTarget().appendChild(document.createElement("span")); return true; }
+function removeNestedTemplateNode() { nestedTemplateTarget().remove(); return true; }
+function removableTemplateTarget() { return document.getElementById("removable-template").content.getElementById("removable-template-target"); }
+function addChildInRemovableTemplate() { removableTemplateTarget().appendChild(document.createElement("span")); return true; }
+function removeRemovableTemplate() { document.getElementById("removable-template").remove(); return true; }
 </script>
 <body>
 <div id="attribute-target"></div>
@@ -19,12 +43,20 @@ function setNestedAttributeByMethod() { let node = nestedNode(); node.setAttribu
 <div id="removal-target"></div>
 <div id="removal-ancestor"><div id="removal-descendant"></div></div>
 <div id="precedence-ancestor"><div id="precedence-descendant"></div></div>
-<iframe id="nested-frame" srcdoc="<div id='nested-target'></div><script>
+<div id="nested-frame-wrapper"><iframe id="nested-frame" srcdoc="<div id='nested-target'><span id='nested-child'></span></div><template id='nested-frame-template'><div id='nested-frame-template-target'></div></template><script>
 function modifyOwnAttribute() { let node = document.getElementById('nested-target'); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
 function setOwnAttributeByMethod() { let node = document.getElementById('nested-target'); node.setAttribute('data-method', Number(node.getAttribute('data-method') || 0) + 1); return true; }
-function modifyParentAttribute() { let node = parent.document.getElementById('attribute-target'); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
-function setParentAttributeByMethod() { let node = parent.document.getElementById('attribute-target'); node.setAttribute('data-method', Number(node.getAttribute('data-method') || 0) + 1); return true; }
+function modifyOwnStyle() { let node = document.getElementById('nested-target'); node.style.order = Number(node.style.order || 0) + 1; return true; }
+function addOwnChild() { document.getElementById('nested-target').appendChild(document.createElement('span')); return true; }
+function removeOwnChild() { document.getElementById('nested-child').remove(); return true; }
+function modifyNestedFrameTemplateAttribute() { let node = document.getElementById('nested-frame-template').content.getElementById('nested-frame-template-target'); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
+function addChildInNestedFrameTemplate() { document.getElementById('nested-frame-template').content.getElementById('nested-frame-template-target').appendChild(document.createElement('span')); return true; }
+function parentNode() { return parent.document.getElementById('attribute-target'); }
+function modifyParentAttribute() { let node = parentNode(); node.dataset.count = Number(node.dataset.count || 0) + 1; return true; }
+function setParentAttributeByMethod() { let node = parentNode(); node.setAttribute('data-method', Number(node.getAttribute('data-method') || 0) + 1); return true; }
+function modifyParentStyle() { let node = parentNode(); node.style.order = Number(node.style.order || 0) + 1; return true; }
 function callParentFunction() { return parent.modifyAttribute(); }
-</script>"></iframe>
-<template id="template"><div id="template-target"></div></template>
+</script>"></iframe></div>
+<template id="template"><div id="template-target"><span id="template-child"></span></div><div id="template-removal"></div><template id="nested-template"><div id="nested-template-target"></div></template></template>
+<div id="template-wrapper"><template id="removable-template"><div id="removable-template-target"></div></template></div>
 </body>
