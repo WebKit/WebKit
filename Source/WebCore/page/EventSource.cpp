@@ -119,8 +119,8 @@ void EventSource::connect()
     request.setHTTPHeaderField(HTTPHeaderName::Accept, "text/event-stream"_s);
     request.setHTTPHeaderField(HTTPHeaderName::CacheControl, "no-cache"_s);
     if (!m_lastEventId.isEmpty()) {
-#if PLATFORM(COCOA)
-        // CFNetwork sends header values as Latin-1 bytes, so pass the UTF-8 bytes as Latin-1 characters.
+#if PLATFORM(COCOA) || USE(SOUP)
+        // CFNetwork and libsoup send header values as Latin-1 bytes, so pass the UTF-8 bytes as Latin-1 characters.
         // Other network backends UTF-8 encode header values themselves.
         request.setHTTPHeaderField(HTTPHeaderName::LastEventID, String(byteCast<Latin1Character>(makeUTF8CString(m_lastEventId).span())));
 #else

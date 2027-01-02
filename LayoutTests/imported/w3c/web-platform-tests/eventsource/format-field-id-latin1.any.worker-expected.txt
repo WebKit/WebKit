@@ -1,0 +1,3 @@
+
+PASS EventSource: Last-Event-ID is sent as UTF-8
+

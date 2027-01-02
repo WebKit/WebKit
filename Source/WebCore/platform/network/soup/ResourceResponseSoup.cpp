@@ -30,6 +30,7 @@
 #include "HTTPParsers.h"
 #include "IPAddressSpace.h"
 #include "MIMETypeRegistry.h"
+#include "SoupHeadersUtilities.h"
 #include "URLSoup.h"
 #include <unicode/uset.h>
 #include <wtf/text/CString.h>
@@ -96,7 +97,7 @@ ResourceResponse::ResourceResponse(SoupMessage* soupMessage, const UTF8CString& 
 void ResourceResponse::updateSoupMessageHeaders(SoupMessageHeaders* soupHeaders) const
 {
     for (const auto& header : httpHeaderFields())
-        soup_message_headers_append(soupHeaders, makeUTF8CString(header.key).legacyCStringPointer(), makeUTF8CString(header.value).legacyCStringPointer());
+        appendSoupMessageHeader(soupHeaders, header.key, header.value);
 }
 
 void ResourceResponse::updateFromSoupMessageHeaders(SoupMessageHeaders* soupHeaders)
