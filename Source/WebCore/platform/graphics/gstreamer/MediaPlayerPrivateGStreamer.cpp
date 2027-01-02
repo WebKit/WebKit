@@ -4579,7 +4579,7 @@ void MediaPlayerPrivateGStreamer::managePlayerSuspend()
         gst_element_get_state(m_pipeline.get(), &currentState, &pendingState, 0);
         GstState actualState = pendingState != GST_STATE_VOID_PENDING ? pendingState : currentState;
         m_isSuspended = true;
-        auto targetState = suspendTargetState();
+        auto targetState = m_readyState < MediaPlayer::ReadyState::HaveCurrentData ? GST_STATE_PAUSED : suspendTargetState();
         // Suspending must never raise the state: an MSE pipeline still in GST_STATE_NULL has no URI yet,
         // so setting it to GST_STATE_PAUSED fails and breaks the later preroll.
         if (actualState <= targetState) {
