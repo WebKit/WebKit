@@ -507,6 +507,12 @@ void ThreadedCompositor::renderLayerTree()
         // not called for this composition: call it here to leave the InProgress state.
         flushCompositingState();
         scheduleDidCompositeRenderingUpdateIfNeeded();
+        if (renderingUpdateID) {
+            RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, renderingUpdateID = *renderingUpdateID] {
+                if (m_layerTreeHost)
+                    m_layerTreeHost->dispatchPresentationCallbacks(renderingUpdateID);
+            });
+        }
         frameComplete();
         return;
     }
@@ -535,9 +541,9 @@ void ThreadedCompositor::renderLayerTree()
     m_surface->didRenderFrame(targetContents);
     m_surface->sendFrame();
 
-    RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }] {
+    RunLoop::mainSingleton().dispatch([this, protectedThis = Ref { *this }, renderingUpdateID] {
         if (m_layerTreeHost)
-            m_layerTreeHost->didRenderFrame();
+            m_layerTreeHost->didRenderFrame(renderingUpdateID);
     });
 }
 

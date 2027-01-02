@@ -27,6 +27,7 @@
 
 #if USE(COORDINATED_GRAPHICS)
 #include "AcceleratedSurface.h"
+#include "AsyncReplyID.h"
 #include "FrameRenderer.h"
 
 namespace WebCore {
@@ -50,6 +51,7 @@ private:
     void resetFrameDamage();
     void addDirtyRect(const WebCore::IntRect&);
     void finishRenderingUpdate();
+    void dispatchPresentationCallbacks();
     void frameComplete();
 
     // FrameRenderer
@@ -80,6 +82,7 @@ private:
     const WeakRef<WebPage> m_webPage;
     const Ref<AcceleratedSurface> m_surface;
     std::unique_ptr<WebCore::GLContext> m_context;
+    Vector<IPC::AsyncReplyID> m_presentationCallbackIDs;
     bool m_pendingNotifyFrame { false };
     bool m_isWaitingForFrameComplete { false };
     bool m_shouldRenderFollowupFrame { false };

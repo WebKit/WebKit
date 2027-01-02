@@ -73,6 +73,7 @@ public:
     void deref() const final { RefCounted::deref(); }
 
     void updateSurfaceID(uint64_t);
+    bool hasPendingFrame() const { return m_hasPendingFrame; }
 
     std::expected<Ref<ViewSnapshot>, String> takeSnapshot(std::optional<WebCore::IntRect>&&);
 
@@ -109,6 +110,7 @@ private:
     GRefPtr<WPEBuffer> m_pendingBuffer;
     GRefPtr<WPEBuffer> m_committedBuffer;
     Rects m_pendingDamageRects;
+    bool m_hasPendingFrame { false };
     HashMap<RendererBufferIdentifier, GRefPtr<WPEBuffer>> m_buffers;
     HashMap<WPEBuffer*, RendererBufferIdentifier> m_bufferIDs;
     std::optional<unsigned> m_targetBufferCount;

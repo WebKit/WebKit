@@ -84,6 +84,7 @@ public:
 #endif
     void realize();
     void unrealize();
+    bool hasPendingFrame() const { return !!m_pendingBuffer; }
     RendererBufferDescription bufferDescription() const;
     RefPtr<WebCore::NativeImage> bufferAsNativeImageForTesting() const;
 

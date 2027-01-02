@@ -183,7 +183,8 @@ public:
 #endif
 
 #if USE(ACCELERATED_SURFACE)
-    virtual void dispatchPendingCallbacksAfterEnsuringDrawing() = 0;
+    virtual Vector<IPC::AsyncReplyID> takePendingPresentationCallbacks() = 0;
+    virtual void dispatchPresentationCallbacks(Vector<IPC::AsyncReplyID>&&) = 0;
 #endif
 
 #if ENABLE(DAMAGE_TESTING)
