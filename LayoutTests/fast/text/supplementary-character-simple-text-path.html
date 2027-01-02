@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face {
+    font-family: "WebFont";
+    src: url("resources/Ahem-multi-code-unit.ttf") format("truetype");
+}
+
+#target {
+    width: 220px;
+    height: 100px;
+    background-color: white;
+    color: black;
+    font: 100px "WebFont";
+    line-height: 100px;
+    font-kerning: none;
+    text-rendering: optimizeSpeed;
+    -webkit-font-smoothing: none;
+}
+</style>
+<script src="../../resources/js-test.js"></script>
+<script>
+window.jsTestIsAsync = true;
+description("The simple text path should not paint a stray .notdef glyph after a supplementary character.");
+</script>
+</head>
+<body>
+<div id="target">&#x2000B;</div>
+<script>
+// The Ahem glyph for U+2000B is 1em wide, so at 100px it spans x = 0..100.
+// The .notdef box starts at 112.5px if the zero-advance placeholder glyph
+// is mistakenly painted after the character.
+const FONT_SIZE = 100;
+const PLACEHOLDER_SEARCH_START = FONT_SIZE * 1.05;
+
+function isDarkPixel(imageData, x, y)
+{
+    const offset = (y * imageData.width + x) * 4;
+    const alpha = imageData.data[offset + 3];
+    const red = imageData.data[offset];
+    const green = imageData.data[offset + 1];
+    const blue = imageData.data[offset + 2];
+    return alpha > 0 && red < 128 && green < 128 && blue < 128;
+}
+
+function countDarkPixels(imageData, startX, endX)
+{
+    const firstX = Math.max(0, Math.floor(startX));
+    const lastX = Math.min(imageData.width, Math.ceil(endX));
+    let count = 0;
+    for (let y = 0; y < imageData.height; ++y) {
+        for (let x = firstX; x < lastX; ++x) {
+            if (isDarkPixel(imageData, x, y))
+                ++count;
+        }
+    }
+    return count;
+}
+
+window.addEventListener("load", () => {
+    document.fonts.ready.then(() => {
+        if (!window.internals) {
+            testFailed("window.internals is not available");
+            finishJSTest();
+            return;
+        }
+
+        const target = document.getElementById("target");
+        const imageData = internals.snapshotNode(target);
+        if (!imageData) {
+            testFailed("snapshotNode returned null");
+            finishJSTest();
+            return;
+        }
+
+        const scale = imageData.width / target.getBoundingClientRect().width;
+        window.glyphInkPixels = countDarkPixels(imageData, 0, FONT_SIZE * scale);
+        window.inkPixelsPastGlyph = countDarkPixels(imageData, PLACEHOLDER_SEARCH_START * scale, imageData.width);
+        target.remove();
+
+        shouldBeGreaterThan("glyphInkPixels", "0");
+        shouldBe("inkPixelsPastGlyph", "0");
+        finishJSTest();
+    });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+The simple text path should not paint a stray .notdef glyph after a supplementary character.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS glyphInkPixels is > 0
+PASS inkPixelsPastGlyph is 0
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
