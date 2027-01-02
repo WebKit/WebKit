@@ -100,6 +100,38 @@ CombinedLiveness::CombinedLiveness(Graph& graph)
     }
 }
 
+LazyCombinedLiveness::LazyCombinedLiveness(Graph& graph)
+    : m_graph(graph)
+    , m_liveAtHead(graph.numBlocks())
+    , m_liveAtTerminal(graph.numBlocks())
+{
+}
+
+bool LazyCombinedLiveness::isLiveAtTail(BasicBlock* block, Node* node)
+{
+    bool result = false;
+
+    if (!block->numSuccessors()) {
+        auto& live = m_liveAtTerminal[block];
+        if (!live)
+            live = bytecodeLivenessAtTerminal(m_graph, block);
+        result = live->contains(node);
+    }
+
+    for (BasicBlock* successor : block->successors()) {
+        auto& live = m_liveAtHead[successor];
+        if (!live)
+            live = liveNodesAtHead(m_graph, successor);
+        if (live->contains(node)) {
+            result = true;
+            break;
+        }
+    }
+
+    ASSERT(result == m_eagerLiveness.liveAtTail[block].contains(node));
+    return result;
+}
+
 } // namespace JSC::DFG
 
 #endif // ENABLE(DFG_JIT)
