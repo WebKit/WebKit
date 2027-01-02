@@ -338,6 +338,8 @@ class TestGitHub(unittest.TestCase):
     def test_rerun_ews_label_is_tracked(self):
         self.assertEqual(GitHub.RERUN_EWS_LABEL, 'rerun-ews')
         self.assertIn(GitHub.RERUN_EWS_LABEL, GitHub.LABELS)
+        self.assertEqual(GitHub.RERUN_FAILED_EWS_LABEL, 'rerun-failed-ews')
+        self.assertIn(GitHub.RERUN_FAILED_EWS_LABEL, GitHub.LABELS)
 
     def credentials_env(self, **properties):
         step = Mock()
