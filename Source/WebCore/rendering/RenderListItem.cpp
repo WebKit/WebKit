@@ -42,6 +42,7 @@
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
 #include "RenderChildIterator.h"
+#include "RenderCounter.h"
 #include "RenderDescendantIterator.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderListMarkerImage.h"
@@ -670,7 +671,7 @@ String RenderListItem::markerText(ListMarkerIncludeSuffix includeSuffix) const
     // css-lists-3 §3.3: with a non-normal `content` the marker says whatever its content renderers hold, unless the
     // author gave it alternative text (css-content-3 §1.2).
     if (listMarkerUsesContentProperty(marker->style(), pageSettings())) {
-        if (auto altText = marker->style().content().altText(); !altText.isNull())
+        if (auto altText = RenderCounter::altText(*marker); !altText.isNull())
             return altText;
         StringBuilder text;
         for (CheckedRef textRenderer : descendantsOfType<RenderText>(*marker))

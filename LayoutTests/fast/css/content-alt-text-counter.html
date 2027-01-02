@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style>
+#target { counter-reset: c 4; }
+#target::before {
+    counter-increment: c;
+    content: "" / "Item " counter(c) ", step " counter(c, upper-roman) " of " counters(c, ".");
+}
+</style>
+<div id="target"></div>
+<script>
+  const valid = [
+    ['"" / counter(c)', '"" / counter(c)'],
+    ['"x" / "a" counter(c, upper-roman) "b"', '"x" / "a" counter(c, upper-roman) "b"'],
+    ['"x" / counters(c, ".")', '"x" / counters(c, ".")'],
+    ['"x" / counters(c, ".", lower-alpha) counter(d)', '"x" / counters(c, ".", lower-alpha) counter(d)'],
+  ];
+  for (const [value, serialized] of valid) {
+    test(function() {
+      assert_true(CSS.supports('content', value));
+      const style = document.createElement('div').style;
+      style.content = value;
+      assert_equals(style.content, serialized);
+    }, `content: ${value} is valid`);
+  }
+
+  for (const value of ['"x" / counter()', '"x" / counters(c)', '"x" / counter(c) url(a.png)', '"x" / open-quote']) {
+    test(function() {
+      assert_false(CSS.supports('content', value));
+    }, `content: ${value} is invalid`);
+  }
+
+  test(function() {
+    assert_equals(getComputedStyle(target, '::before').content, '"" / "Item " counter(c) ", step " counter(c, upper-roman) " of " counters(c, ".")');
+  }, 'Counters in the alternative text compute to themselves.');
+</script>

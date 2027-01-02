@@ -1,0 +1,17 @@
+This tests that counters in the alternative text of CSS generated content are part of the accessible name.
+
+PASS: accessibilityController.accessibleElementById('first').title === 'AXTitle: Step 3: Open'
+PASS: accessibilityController.accessibleElementById('second').title === 'AXTitle: Step 4: Save'
+PASS: accessibilityController.accessibleElementById('implicit').title === 'AXTitle: 0 Implicit'
+#nested-item text: AXValue: 1.1
+
+Changing the counter-reset value.
+PASS: accessibilityController.accessibleElementById('second').title === 'AXTitle: Step 12: Save'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Open  Save
+One
+One point one
+Implicit

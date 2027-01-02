@@ -1,0 +1,11 @@
+
+PASS content: "" / counter(c) is valid
+PASS content: "x" / "a" counter(c, upper-roman) "b" is valid
+PASS content: "x" / counters(c, ".") is valid
+PASS content: "x" / counters(c, ".", lower-alpha) counter(d) is valid
+PASS content: "x" / counter() is invalid
+PASS content: "x" / counters(c) is invalid
+PASS content: "x" / counter(c) url(a.png) is invalid
+PASS content: "x" / open-quote is invalid
+PASS Counters in the alternative text compute to themselves.
+

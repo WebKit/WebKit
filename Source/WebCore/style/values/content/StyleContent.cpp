@@ -35,11 +35,24 @@
 
 namespace WebCore::Style {
 
+const Content::AltContentList* Content::tryAltContent() const
+{
+    auto* contentData = tryData();
+    return contentData && contentData->alt ? &*contentData->alt : nullptr;
+}
+
 WTF::String Content::altText() const
 {
-    if (auto* contentData = tryData())
-        return contentData->alt.value_or(String { nullString() }).value;
-    return { };
+    auto* altContent = tryAltContent();
+    if (!altContent)
+        return { };
+
+    StringBuilder builder;
+    for (auto& item : *altContent) {
+        if (auto* text = std::get_if<Text>(&item))
+            builder.append(text->text.value);
+    }
+    return builder.toString();
 }
 
 Style::Image* Content::tryReplacementImage() const
@@ -58,6 +71,43 @@ Style::Image* Content::tryReplacementImage() const
 template<> struct ToCSS<Content::Data> { auto operator()(const Content::Data&, const Style::ComputedStyle&) -> CSS::Content::Data; };
 template<> struct ToStyle<CSS::Content::Data> { auto operator()(const CSS::Content::Data&, const BuilderState&) -> Content::Data; };
 
+template<typename ListItem> static ListItem counterToCSS(const Content::Counter& counter, const Style::ComputedStyle& style)
+{
+    if (counter.separator.value.isEmpty()) {
+        return CSS::Content::CounterFunction {
+            .parameters = {
+                toCSS(counter.identifier, style),
+                toCSS(counter.style, style),
+            }
+        };
+    }
+    return CSS::Content::CountersFunction {
+        .parameters = {
+            toCSS(counter.identifier, style),
+            toCSS(counter.separator, style),
+            toCSS(counter.style, style),
+        }
+    };
+}
+
+static Content::Counter counterToStyle(const CSS::Content::CounterFunction& counterFunction, const BuilderState& state)
+{
+    return {
+        toStyle(counterFunction->identifier, state),
+        String { nullString() },
+        toStyle(counterFunction->style, state),
+    };
+}
+
+static Content::Counter counterToStyle(const CSS::Content::CountersFunction& countersFunction, const BuilderState& state)
+{
+    return {
+        toStyle(countersFunction->identifier, state),
+        toStyle(countersFunction->separator, state),
+        toStyle(countersFunction->style, state),
+    };
+}
+
 auto ToCSS<Content::Data>::operator()(const Content::Data& value, const Style::ComputedStyle& style) -> CSS::Content::Data
 {
     auto computeVisibleContentList = [&] -> CSS::Content::VisibleContentList {
@@ -70,22 +120,7 @@ auto ToCSS<Content::Data>::operator()(const Content::Data& value, const Style::C
                     return CSS::Content::Image { toCSS(image.image, style) };
                 },
                 [&](const Content::Counter& counter) -> CSS::Content::VisibleContentListItem {
-                    if (counter.separator.value.isEmpty()) {
-                        return CSS::Content::CounterFunction {
-                            .parameters = {
-                                toCSS(counter.identifier, style),
-                                toCSS(counter.style, style),
-                            }
-                        };
-                    } else {
-                        return CSS::Content::CountersFunction {
-                            .parameters = {
-                                toCSS(counter.identifier, style),
-                                toCSS(counter.separator, style),
-                                toCSS(counter.style, style),
-                            }
-                        };
-                    }
+                    return counterToCSS<CSS::Content::VisibleContentListItem>(counter, style);
                 },
                 [&](const Content::Quote& quote) -> CSS::Content::VisibleContentListItem {
                     switch (quote.quote) {
@@ -117,9 +152,16 @@ auto ToCSS<Content::Data>::operator()(const Content::Data& value, const Style::C
         if (!value.alt)
             return { };
 
-        return CSS::Content::AltContentList {
-            CSS::Content::Text { toCSS(*value.alt, style) }
-        };
+        return CSS::Content::AltContentList::map(*value.alt, [&](const auto& item) -> CSS::Content::AltContentListItem {
+            return WTF::switchOn(item,
+                [&](const Content::Text& text) -> CSS::Content::AltContentListItem {
+                    return CSS::Content::Text { toCSS(text.text, style) };
+                },
+                [&](const Content::Counter& counter) -> CSS::Content::AltContentListItem {
+                    return counterToCSS<CSS::Content::AltContentListItem>(counter, style);
+                }
+            );
+        });
     };
 
     return {
@@ -140,18 +182,10 @@ auto ToStyle<CSS::Content::Data>::operator()(const CSS::Content::Data& value, co
                     return Content::Image { toStyle(image.image, state) };
                 },
                 [&](const CSS::Content::CounterFunction& counterFunction) -> Content::VisibleContentListItem {
-                    return Content::Counter {
-                        toStyle(counterFunction->identifier, state),
-                        String { nullString() },
-                        toStyle(counterFunction->style, state),
-                    };
+                    return counterToStyle(counterFunction, state);
                 },
                 [&](const CSS::Content::CountersFunction& countersFunction) -> Content::VisibleContentListItem {
-                    return Content::Counter {
-                        toStyle(countersFunction->identifier, state),
-                        toStyle(countersFunction->separator, state),
-                        toStyle(countersFunction->style, state),
-                    };
+                    return counterToStyle(countersFunction, state);
                 },
                 [&](const CSS::Content::Quote& quote) -> Content::VisibleContentListItem {
                     return WTF::switchOn(quote,
@@ -171,24 +205,28 @@ auto ToStyle<CSS::Content::Data>::operator()(const CSS::Content::Data& value, co
         });
     };
 
-    auto computeAltText = [&] -> std::optional<String> {
+    auto computeAltContentList = [&] -> std::optional<Content::AltContentList> {
         if (!value.alt)
             return { };
 
-        StringBuilder altTextBuilder;
-        for (auto& item : *value.alt) {
-            WTF::switchOn(item,
-                [&](const CSS::Content::Text& text) {
-                    altTextBuilder.append(toStyle(text.text, state).value);
+        return Content::AltContentList::map(*value.alt, [&](const auto& item) -> Content::AltContentListItem {
+            return WTF::switchOn(item,
+                [&](const CSS::Content::Text& text) -> Content::AltContentListItem {
+                    return Content::Text { toStyle(text.text, state) };
+                },
+                [&](const CSS::Content::CounterFunction& counterFunction) -> Content::AltContentListItem {
+                    return counterToStyle(counterFunction, state);
+                },
+                [&](const CSS::Content::CountersFunction& countersFunction) -> Content::AltContentListItem {
+                    return counterToStyle(countersFunction, state);
                 }
             );
-        }
-        return String { altTextBuilder.toString() };
+        });
     };
 
     return {
         .visible = computeVisibleContentList(),
-        .alt = computeAltText(),
+        .alt = computeAltContentList(),
     };
 }
 

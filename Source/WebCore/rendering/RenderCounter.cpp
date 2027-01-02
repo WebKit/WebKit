@@ -39,6 +39,7 @@
 #include <wtf/Borrow.h>
 #include <wtf/StdLibExtras.h>
 #include <wtf/TZoneMallocInlines.h>
+#include <wtf/text/StringBuilder.h>
 
 #if ENABLE(TREE_DEBUGGING)
 #include <stdio.h>
@@ -437,28 +438,82 @@ ASCIILiteral RenderCounter::renderName() const
     return "RenderCounter"_s;
 }
 
+// The text of a counter whose innermost value is `value`. For counters(), `scope` is the reset node of
+// the counter that value is in, and the values of the counters enclosing it are prepended.
+static String counterText(int value, RefPtr<CounterNode> scope, const Style::Content::Counter& counter, CSSRegisteredCounterStyle& counterStyle, WritingMode writingMode)
+{
+    String text = counterStyle.text(value, writingMode);
+    if (counter.separator.value.isNull())
+        return text;
+
+    while (scope) {
+        RefPtr parent = scope->parent();
+        if (!parent)
+            break;
+        text = makeString(counterStyle.text(scope->countInParent(), writingMode), counter.separator.value, text);
+        scope = WTF::move(parent);
+    }
+    return text;
+}
+
 String RenderCounter::originalText() const
 {
     if (!m_counterNode)
         return emptyString();
 
     RefPtr counterNode = m_counterNode.get();
-    int value = counterNode->actsAsReset() ? counterNode->value() : counterNode->countInParent();
+    bool actsAsReset = counterNode->actsAsReset();
+    int value = actsAsReset ? counterNode->value() : counterNode->countInParent();
+    return counterText(value, actsAsReset ? counterNode : RefPtr { counterNode->parent() }, m_counter, counterStyle(), writingMode());
+}
 
-    auto counterText = [&](int value) -> String {
-        return counterStyle()->text(value, writingMode());
-    };
-    auto text = counterText(value);
-    if (!m_counter.separator.value.isNull()) {
-        if (!counterNode->actsAsReset())
-            counterNode = counterNode->parent();
-        while (RefPtr parent = counterNode->parent()) {
-            text = makeString(counterText(counterNode->countInParent()), m_counter.separator.value, text);
-            counterNode = parent;
-        }
+static String altTextForCounter(RenderElement& owner, const Style::Content::Counter& counter)
+{
+    Ref counterStyle = owner.document().counterStyleRegistry().resolvedCounterStyle(counter.style);
+    auto& identifier = counter.identifier.value;
+
+    RefPtr<CounterNode> counterNode;
+    if (owner.hasCounterNodeMap())
+        counterNode = counterMaps().find(owner)->value->get(identifier);
+    if (counterNode) {
+        bool actsAsReset = counterNode->actsAsReset();
+        int value = actsAsReset ? counterNode->value() : counterNode->countInParent();
+        return counterText(value, actsAsReset ? counterNode : RefPtr { counterNode->parent() }, counter, counterStyle, owner.writingMode());
     }
 
-    return text;
+    // Read the value a counter() on this renderer would have, without adding a node to the counter tree.
+    auto plan = planCounter(owner, identifier);
+    OptionSet<CounterNode::Type> type = plan ? plan->type : OptionSet<CounterNode::Type> { };
+    int planValue = plan ? plan->value : 0;
+    auto place = findPlaceForCounter(owner, identifier, type);
+    int value;
+    if (type.contains(CounterNode::Type::Set) || type.contains(CounterNode::Type::Reset) || !place.parent)
+        value = planValue;
+    else if (place.previousSibling)
+        value = saturatingSum<int>(place.previousSibling->countInParent(), planValue);
+    else
+        value = saturatingSum<int>(place.parent->value(), planValue);
+    return counterText(value, place.parent, counter, counterStyle, owner.writingMode());
+}
+
+String RenderCounter::altText(const RenderElement& renderer)
+{
+    auto* altContent = renderer.style().content().tryAltContent();
+    if (!altContent)
+        return nullString();
+
+    StringBuilder builder;
+    for (auto& item : *altContent) {
+        WTF::switchOn(item,
+            [&](const Style::Content::Text& text) {
+                builder.append(text.text.value);
+            },
+            [&](const Style::Content::Counter& counter) {
+                builder.append(altTextForCounter(const_cast<RenderElement&>(renderer), counter));
+            }
+        );
+    }
+    return builder.toString();
 }
 
 void RenderCounter::updateCounter()

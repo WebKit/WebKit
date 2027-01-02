@@ -4057,6 +4057,11 @@ static bool shouldPrependSpace(AccessibilityObject& object, AccessibilityObject*
         || (previousObject && previousObject->isControl());
 }
 
+static bool hasAltTextFromStyle(const AccessibilityObject* object)
+{
+    return object && !object->altTextFromStyle().isNull();
+}
+
 // Whitespace at the edge of a text node is not rendered where a line wraps, but it still separates words.
 static std::pair<bool, bool> whitespaceDroppedFromTextEdges(const AccessibilityObject& object, const String& renderedText)
 {
@@ -4169,7 +4174,8 @@ String AccessibilityNodeObject::textUnderElement(TextUnderElementMode mode) cons
         auto childText = object.textUnderElement(mode);
         if (childText.length()) {
             auto [droppedLeadingSpace, droppedTrailingSpace] = whitespaceDroppedFromTextEdges(object, childText);
-            appendNameToStringBuilder(builder, WTF::move(childText), previousRequiresSpace || droppedLeadingSpace || shouldPrependSpace(object, previous.get()), shouldPrependNewline(previous.get()));
+            bool separatedFromAltText = (hasAltTextFromStyle(&object) || hasAltTextFromStyle(previous.get())) && builder.length() && !isASCIIWhitespace(builder[builder.length() - 1]) && !isASCIIWhitespace(childText[0]);
+            appendNameToStringBuilder(builder, WTF::move(childText), previousRequiresSpace || droppedLeadingSpace || separatedFromAltText || shouldPrependSpace(object, previous.get()), shouldPrependNewline(previous.get()));
             previousRequiresSpace = false;
             if (droppedTrailingSpace)
                 builder.append(' ');

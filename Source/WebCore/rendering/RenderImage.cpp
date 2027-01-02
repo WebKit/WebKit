@@ -65,6 +65,7 @@
 #include "RenderBlockInlines.h"
 #include "RenderBoxInlines.h"
 #include "RenderBoxModelObjectInlines.h"
+#include "RenderCounter.h"
 #include "RenderElementInlines.h"
 #include "RenderElementStyleInlines.h"
 #include "RenderFragmentedFlow.h"
@@ -1214,7 +1215,7 @@ String RenderImage::altText() const
 
     for (CheckedPtr<const RenderElement> ancestor = this; ancestor; ancestor = ancestor->parent()) {
         if (ancestor->style().pseudoElementType())
-            return ancestor->style().content().altText();
+            return RenderCounter::altText(*ancestor);
         if (!ancestor->isAnonymous())
             break;
     }
