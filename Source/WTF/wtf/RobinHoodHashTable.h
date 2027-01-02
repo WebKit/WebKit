@@ -112,32 +112,6 @@ public:
         addIterator(static_cast<const HashTableType*>(0), this);
     }
 
-    // default copy, assignment and destructor are OK if CHECK_HASHTABLE_ITERATORS is 0
-
-#if CHECK_HASHTABLE_ITERATORS
-    ~RobinHoodHashTableConstIterator()
-    {
-        removeIterator(this);
-    }
-
-    RobinHoodHashTableConstIterator(const const_iterator& other)
-        : m_position(other.m_position), m_endPosition(other.m_endPosition)
-    {
-        addIterator(other.m_table, this);
-    }
-
-    const_iterator& operator=(const const_iterator& other)
-    {
-        m_position = other.m_position;
-        m_endPosition = other.m_endPosition;
-
-        removeIterator(this);
-        addIterator(other.m_table, this);
-
-        return *this;
-    }
-#endif
-
     PointerType get() const
     {
         checkValidity();
@@ -175,16 +149,17 @@ private:
     void checkValidity() const
     {
 #if CHECK_HASHTABLE_ITERATORS
-        ASSERT(m_table);
+        ASSERT(m_validityToken);
+        ASSERT(m_generation == m_validityToken->generation.load(std::memory_order_relaxed));
 #endif
     }
 
 #if CHECK_HASHTABLE_ITERATORS
     void checkValidity(const const_iterator& other) const
     {
-        ASSERT(m_table);
-        ASSERT_UNUSED(other, other.m_table);
-        ASSERT(m_table == other.m_table);
+        checkValidity();
+        other.checkValidity();
+        ASSERT(m_validityToken == other.m_validityToken);
     }
 #else
     void checkValidity(const const_iterator&) const { }
@@ -195,11 +170,8 @@ private:
 
 #if CHECK_HASHTABLE_ITERATORS
 public:
-    // Any modifications of the m_next or m_previous of an iterator that is in a linked list of a HashTable::m_iterator,
-    // should be guarded with m_table->m_mutex.
-    mutable const HashTableType* m_table;
-    mutable const_iterator* m_next;
-    mutable const_iterator* m_previous;
+    HashTableIteratorValidityToken* m_validityToken { nullptr };
+    uint64_t m_generation { 0 };
 #endif
 };
 
@@ -320,6 +292,9 @@ public:
     {
         crashIfBorrowed();
         invalidateIterators(this);
+#if CHECK_HASHTABLE_ITERATORS
+        releaseHashTableIteratorValidityToken(m_iteratorValidityToken);
+#endif
         if (m_table)
             deallocateTable(m_table, tableSize());
     }
@@ -551,10 +526,7 @@ private:
 
 #if CHECK_HASHTABLE_ITERATORS
 public:
-    // All access to m_iterators should be guarded with m_mutex.
-    mutable const_iterator* m_iterators { nullptr };
-    // Use std::unique_ptr so HashTable can still be memmove'd or memcpy'ed.
-    mutable std::unique_ptr<Lock> m_mutex { makeUnique<Lock>() };
+    HashTableIteratorValidityToken* const m_iteratorValidityToken { acquireHashTableIteratorValidityToken() };
 #endif
 };
 

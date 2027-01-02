@@ -1798,6 +1798,41 @@ TEST(WTF_HashMapBorrowDeathTest, AddFromDestructorDuringShrinkCrashes)
     ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
 }
 
+#if CHECK_HASHTABLE_ITERATORS
+TEST(WTF_HashMapDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(IteratorUsedAfterAddCrashes))
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 } };
+        auto it = map.find(1);
+        map.add(2, 20);
+        [[maybe_unused]] int value = it->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(IteratorUsedAfterRemoveCrashes))
+{
+    auto shouldCrash = [] {
+        HashMap<int, int> map { { 1, 10 }, { 2, 20 } };
+        auto it = map.find(1);
+        map.remove(2);
+        [[maybe_unused]] int value = it->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+
+TEST(WTF_HashMapDeathTest, MAYBE_ASSERT_ENABLED_DEATH_TEST(IteratorUsedAfterDestructionCrashes))
+{
+    auto shouldCrash = [] {
+        auto* map = new HashMap<int, int> { { 1, 10 } };
+        auto it = map->find(1);
+        delete map;
+        [[maybe_unused]] int value = it->value;
+    };
+    ASSERT_DEATH_IF_SUPPORTED(shouldCrash(), "");
+}
+#endif
+
 TEST(WTF_HashMapBorrow, DestructorSeesEntryRemovedDuringRemove)
 {
     HashMap<int, ValueWithDestructorCallback> map;
