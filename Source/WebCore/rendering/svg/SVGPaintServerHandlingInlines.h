@@ -27,6 +27,7 @@
 #include "RenderView.h"
 #include "SVGPaintServerHandling.h"
 #include "SVGRenderSupport.h"
+#include "StyleColorResolver.h"
 #include "StyleComputedStyle+GettersInlines.h"
 #include "StyleComputedStyle+InitialInlines.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
@@ -177,7 +178,7 @@ inline Color SVGPaintServerHandling::resolveColorFromStyle(const Style::Computed
     Style::ColorResolver colorResolver { style };
 
     auto color = colorResolver.colorResolvingCurrentColor(paint.colorDisregardingType());
-    if (style.insideLink() == InsideLink::InsideVisited) {
+    if (style.insideLink() == InsideLink::InsideVisited && !Style::VisitedLinkColorSuppressionScope::isActive()) {
         // FIXME: This code doesn't support the uri component of the visited link paint, https://bugs.webkit.org/show_bug.cgi?id=70006
         if (auto visitedLinkPaintColor = visitedLinkPaint.tryColor()) {
             if (visitedLinkPaintColor->isCurrentColor())

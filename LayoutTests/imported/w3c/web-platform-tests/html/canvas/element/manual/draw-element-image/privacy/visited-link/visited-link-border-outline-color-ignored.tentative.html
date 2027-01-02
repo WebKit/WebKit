@@ -1,0 +1,86 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+  <title>drawElementImage does not reveal visited link colors in borders, outlines, and other decorations</title>
+  <script src='/resources/testharness.js'></script>
+  <script src='/resources/testharnessreport.js'></script>
+  <script src="/html/canvas/resources/wait-for-canvas-paint.js"></script>
+  <style>
+    a {
+      display: block;
+      box-sizing: border-box;
+      width: 100px;
+      height: 100px;
+      color: green;
+      font: 20px/50px monospace;
+    }
+    #border {
+      border: 20px solid green;
+    }
+    #border:visited {
+      border-color: red;
+    }
+    #outline {
+      outline: 20px solid green;
+      outline-offset: -20px;
+    }
+    #outline:visited {
+      outline-color: red;
+    }
+    #columnRule {
+      columns: 2;
+      column-gap: 20px;
+      column-rule: 20px solid green;
+    }
+    #columnRule:visited {
+      column-rule-color: red;
+    }
+    #textEmphasis {
+      text-emphasis: filled circle green;
+    }
+    #textEmphasis:visited {
+      text-emphasis-color: red;
+    }
+    #textStroke {
+      -webkit-text-stroke: 2px green;
+    }
+    #textStroke:visited {
+      -webkit-text-stroke-color: red;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" width="100" height="100" content=drawable>
+    <a drawable id="border" href=""></a>
+    <a drawable id="outline" href=""></a>
+    <a drawable id="columnRule" href=""><div style="height: 200px"></div></a>
+    <a drawable id="textEmphasis" href="">XXXX</a>
+    <a drawable id="textStroke" href="">XXXX</a>
+  </canvas>
+
+  <script>
+    window.onload = () => {
+      promise_test(async t => {
+        t.add_cleanup(() => canvas.remove());
+        await waitForCanvasPaint(canvas);
+
+        const context = canvas.getContext("2d");
+        for (const link of canvas.querySelectorAll("a")) {
+          context.clearRect(0, 0, 100, 100);
+          context.drawElementImage(link, 0, 0);
+
+          const pixels = context.getImageData(0, 0, 100, 100).data;
+          let sawRed = false;
+          let sawGreen = false;
+          for (let i = 0; i < pixels.length; i += 4) {
+            sawRed ||= pixels[i] > 0;
+            sawGreen ||= pixels[i + 1] > 0;
+          }
+          assert_false(sawRed, `${link.id} must not paint the visited color`);
+          assert_true(sawGreen, `${link.id} paints the unvisited color`);
+        }
+      }, "drawElementImage does not reveal visited link colors in borders, outlines, and other decorations");
+    };
+  </script>
+</body>
+</html>

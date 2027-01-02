@@ -30,8 +30,22 @@
 #include <WebCore/StyleAppleColorFilter.h>
 #include <WebCore/StyleComputedStyle.h>
 #include <WebCore/StyleResolvedColors.h>
+#include <wtf/Noncopyable.h>
 
 namespace WebCore::Style {
+
+// While one of these is alive, no :visited color is used. Use it to paint content that script can read back.
+class VisitedLinkColorSuppressionScope {
+    WTF_MAKE_NONCOPYABLE(VisitedLinkColorSuppressionScope);
+public:
+    VisitedLinkColorSuppressionScope() { ++s_scopeCount; }
+    ~VisitedLinkColorSuppressionScope() { --s_scopeCount; }
+
+    static bool isActive() { return s_scopeCount; }
+
+private:
+    static inline unsigned s_scopeCount { 0 };
+};
 
 template<typename T> concept ImplementsVisitedLinkColor = requires {
     { T::visitedLinkColor(std::declval<const ComputedStyleProperties&>()) } -> std::same_as<const Color&>;
