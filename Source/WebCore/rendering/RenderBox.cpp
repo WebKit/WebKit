@@ -3483,7 +3483,9 @@ bool RenderBox::skipContainingBlockForPercentHeightCalculation(const RenderBox& 
             return false;
         if (!containingBlock.style().logicalHeight().isAuto())
             return false;
-        if (containingBlock.isFlexItem() && downcast<RenderFlexibleBox>(protect(containingBlock.parent()))->canUseFlexItemForPercentageResolution(containingBlock))
+        if (CheckedPtr parent = containingBlock.parent(); parent && parent->isRenderSliderContainer())
+            return true;
+        if (containingBlock.isFlexItem() || containingBlock.isGridItem())
             return false;
         return true;
     };
