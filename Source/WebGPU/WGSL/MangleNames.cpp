@@ -62,7 +62,7 @@ struct MangledName {
             "function"_s,
             "field"_s,
         });
-        return makeString(prefixes[std::to_underlying(kind)], String::number(index)).releaseImpl();
+        return makeStringImpl(prefixes[std::to_underlying(kind)], index);
     }
 };
 

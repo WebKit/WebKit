@@ -153,7 +153,7 @@ void BoundsCheckVisitor::visit(AST::IndexAccessExpression& access)
             auto index = evaluate(shaderModule, indexExpression, constantValues);
 
             if (index && (index->integerValue() < 0 || index->integerValue() >= size)) [[unlikely]]
-                return Error(makeString("index "_s, index->integerValue(), " out of bounds[0.."_s, size - 1, "]"_s).releaseImpl(), access.span());
+                return Error(makeStringImpl("index "_s, index->integerValue(), " out of bounds[0.."_s, size - 1, "]"_s), access.span());
 
             return std::nullopt;
         });
@@ -231,8 +231,8 @@ void BoundsCheckVisitor::visit(AST::IndexAccessExpression& access)
                 return Error("array count must be greater than 0"_s, access.span());
 
             if (index && (index->integerValue() < 0 || (size && index->integerValue() >= *size))) [[unlikely]] {
-                RefPtr<StringImpl> bounds = size ?  makeString(" [0.."_s, *size - 1, "]"_s).releaseImpl() : ""_si;
-                return Error(makeString("index "_s, index->integerValue(), " out of bounds"_s, bounds).releaseImpl(), access.span());
+                RefPtr<StringImpl> bounds = size ?  makeStringImpl(" [0.."_s, *size - 1, "]"_s) : ""_si;
+                return Error(makeStringImpl("index "_s, index->integerValue(), " out of bounds"_s, bounds), access.span());
             }
 
             if ((sizeExpression || sizeConstant) && (!index || !size)) {

@@ -512,7 +512,7 @@ void IOValidator::validateInterpolationIO(const SourceSpan& span, ShaderStage st
 
     if (!interpolation || interpolation->type != InterpolationType::Flat) [[unlikely]] {
         auto location = stage == ShaderStage::Vertex ? "vertex output"_s : "fragment input"_s;
-        error(span, makeString("integral user-defined "_s, location, " must have a @interpolate(flat) attribute"_s));
+        error(span, "integral user-defined "_s, location, " must have a @interpolate(flat) attribute"_s);
     }
 }
 
@@ -569,7 +569,7 @@ void IOValidator::validateStructIO(ShaderStage stage, const Types::Struct& struc
 template<typename... Arguments>
 void IOValidator::error(const SourceSpan& span, Arguments&&... arguments)
 {
-    setError({ makeString(std::forward<Arguments>(arguments)...).releaseImpl(), span });
+    setError({ makeStringImpl(std::forward<Arguments>(arguments)...), span });
 }
 
 std::optional<FailedCheck> validateIO(ShaderModule& shaderModule)

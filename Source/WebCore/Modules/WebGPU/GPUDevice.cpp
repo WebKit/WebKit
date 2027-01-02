@@ -1059,11 +1059,11 @@ NODELETE static OptionSet<::WebGPU::ColorWrite> convertToAPI(uint32_t writeMask)
 static ::WebGPU::ProgrammableStage convertToAPI(const WebGPUProgrammableStage& stage, Vector<::WebGPU::ConstantEntry>& constantsStorage)
 {
     constantsStorage = stage.constants.map([](auto& constant) {
-        return ::WebGPU::ConstantEntry { .key = constant.key, .value = constant.value };
+        return ::WebGPU::ConstantEntry { .key = constant.key.impl(), .value = constant.value };
     });
     return {
         .module = stage.module,
-        .entryPoint = stage.entryPoint,
+        .entryPoint = stage.entryPoint.impl(),
         .constants = constantsStorage.span(),
     };
 }
@@ -1073,11 +1073,11 @@ template<typename Function>
 static decltype(auto) withAPIDescriptor(const WebGPUShaderModuleDescriptor& descriptor, NOESCAPE Function&& function)
 {
     auto hints = descriptor.hints.map([](auto& hint) {
-        return ::WebGPU::ShaderModuleCompilationHint { .entryPoint = hint.key, .layout = hint.value.pipelineLayout };
+        return ::WebGPU::ShaderModuleCompilationHint { .entryPoint = hint.key.impl(), .layout = hint.value.pipelineLayout };
     });
     return function(::WebGPU::ShaderModuleDescriptor {
         .label = descriptor.label.impl(),
-        .code = descriptor.code,
+        .code = descriptor.code.impl(),
         .hints = hints.span(),
     });
 }

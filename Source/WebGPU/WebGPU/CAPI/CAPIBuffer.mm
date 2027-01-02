@@ -109,7 +109,7 @@ void wgpuBufferUnmap(WGPUBuffer buffer)
 void wgpuBufferSetLabel(WGPUBuffer buffer, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(buffer))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
+        protect(WebGPU::CAPI::fromAPI(buffer))->setLabel(WebGPU::CAPI::fromAPI(label));
     }
 }
 

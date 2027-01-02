@@ -73,14 +73,14 @@ void wgpuRenderBundleEncoderDrawIndirect(WGPURenderBundleEncoder renderBundleEnc
 WGPURenderBundle wgpuRenderBundleEncoderFinish(WGPURenderBundleEncoder renderBundleEncoder, const WGPURenderBundleDescriptor* descriptor)
 {
     @autoreleasepool {
-        return WebGPU::CAPI::releaseToAPI(protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->finish({ .label = descriptor ? WebGPU::CAPI::fromAPI(descriptor->label).releaseImpl() : nullptr }));
+        return WebGPU::CAPI::releaseToAPI(protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->finish({ .label = descriptor ? WebGPU::CAPI::fromAPI(descriptor->label) : nullptr }));
     }
 }
 
 void wgpuRenderBundleEncoderInsertDebugMarker(WGPURenderBundleEncoder renderBundleEncoder, WGPUStringView markerLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel).releaseImpl());
+        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->insertDebugMarker(WebGPU::CAPI::fromAPI(markerLabel));
     }
 }
 
@@ -94,7 +94,7 @@ void wgpuRenderBundleEncoderPopDebugGroup(WGPURenderBundleEncoder renderBundleEn
 void wgpuRenderBundleEncoderPushDebugGroup(WGPURenderBundleEncoder renderBundleEncoder, WGPUStringView groupLabel)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel).releaseImpl());
+        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->pushDebugGroup(WebGPU::CAPI::fromAPI(groupLabel));
     }
 }
 
@@ -133,6 +133,6 @@ void wgpuRenderBundleEncoderSetVertexBuffer(WGPURenderBundleEncoder renderBundle
 void wgpuRenderBundleEncoderSetLabel(WGPURenderBundleEncoder renderBundleEncoder, WGPUStringView label)
 {
     @autoreleasepool {
-        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->setLabel(WebGPU::CAPI::fromAPI(label).releaseImpl());
+        protect(WebGPU::CAPI::fromAPI(renderBundleEncoder))->setLabel(WebGPU::CAPI::fromAPI(label));
     }
 }

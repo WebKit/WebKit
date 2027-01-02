@@ -107,15 +107,15 @@ static String uniqueValue()
     return makeString(cryptographicallyRandomNumber<uint32_t>(), "u + "_s, ++counter, 'u');
 }
 
-static String computeShader()
+static RefPtr<StringImpl> computeShader()
 {
-    return makeString("@group(0) @binding(0) var<storage, read_write> output: u32;\n"
+    return makeStringImpl("@group(0) @binding(0) var<storage, read_write> output: u32;\n"
         "@compute @workgroup_size(1) fn main() { output = "_s, uniqueValue(), "; }\n"_s);
 }
 
-static String renderShader()
+static RefPtr<StringImpl> renderShader()
 {
-    return makeString("@vertex fn vs() -> @builtin(position) vec4f { return vec4f(0, 0, 0, 1); }\n"
+    return makeStringImpl("@vertex fn vs() -> @builtin(position) vec4f { return vec4f(0, 0, 0, 1); }\n"
         "@fragment fn fs() -> @location(0) vec4f { return vec4f(f32("_s, uniqueValue(), "), 0, 0, 1); }\n"_s);
 }
 
@@ -214,8 +214,8 @@ TEST_F(WebGPUInstanceDestroy, WaitsForPendingRenderPipelineCompiles)
         RefPtr module = m_device->createShaderModule({ .code = renderShader() });
         ASSERT_TRUE(module);
         m_device->createRenderPipelineAsync({
-            .vertex = { .stage = { .module = *module, .entryPoint = "vs"_s } },
-            .fragment = WebGPU::FragmentState { .stage = { .module = *module, .entryPoint = "fs"_s }, .targets = targets },
+            .vertex = { .stage = { .module = *module, .entryPoint = "vs"_si } },
+            .fragment = WebGPU::FragmentState { .stage = { .module = *module, .entryPoint = "fs"_si }, .targets = targets },
         }, [&](auto&& result) {
             EXPECT_TRUE(result.has_value());
             ++completed;
@@ -241,8 +241,8 @@ TEST_F(WebGPUInstanceDestroy, WaitsForPendingCompilesOfADestroyedDevice)
     ASSERT_TRUE(renderModule);
     std::array<std::optional<WebGPU::ColorTargetState>, 1> targets { WebGPU::ColorTargetState { .format = WebGPU::TextureFormat::Rgba8unorm } };
     m_device->createRenderPipelineAsync({
-        .vertex = { .stage = { .module = *renderModule, .entryPoint = "vs"_s } },
-        .fragment = WebGPU::FragmentState { .stage = { .module = *renderModule, .entryPoint = "fs"_s }, .targets = targets },
+        .vertex = { .stage = { .module = *renderModule, .entryPoint = "vs"_si } },
+        .fragment = WebGPU::FragmentState { .stage = { .module = *renderModule, .entryPoint = "fs"_si }, .targets = targets },
     }, [&](auto&&) {
         renderCompleted = true;
     });
@@ -302,8 +302,8 @@ TEST_F(WebGPUInstanceDestroy, WaitsForPendingCompilesAndSubmittedWork)
     ASSERT_TRUE(renderModule);
     std::array<std::optional<WebGPU::ColorTargetState>, 1> targets { WebGPU::ColorTargetState { .format = WebGPU::TextureFormat::Rgba8unorm } };
     m_device->createRenderPipelineAsync({
-        .vertex = { .stage = { .module = *renderModule, .entryPoint = "vs"_s } },
-        .fragment = WebGPU::FragmentState { .stage = { .module = *renderModule, .entryPoint = "fs"_s }, .targets = targets },
+        .vertex = { .stage = { .module = *renderModule, .entryPoint = "vs"_si } },
+        .fragment = WebGPU::FragmentState { .stage = { .module = *renderModule, .entryPoint = "fs"_si }, .targets = targets },
     }, [&](auto&& result) {
         EXPECT_TRUE(result.has_value());
         ++completed;
@@ -371,8 +371,8 @@ TEST_F(WebGPUInstanceDestroy, ReleasesTheInstanceOnTheThreadThatDestroysIt)
     ASSERT_TRUE(renderModule);
     std::array<std::optional<WebGPU::ColorTargetState>, 1> targets { WebGPU::ColorTargetState { .format = WebGPU::TextureFormat::Rgba8unorm } };
     m_device->createRenderPipelineAsync({
-        .vertex = { .stage = { .module = *renderModule, .entryPoint = "vs"_s } },
-        .fragment = WebGPU::FragmentState { .stage = { .module = *renderModule, .entryPoint = "fs"_s }, .targets = targets },
+        .vertex = { .stage = { .module = *renderModule, .entryPoint = "vs"_si } },
+        .fragment = WebGPU::FragmentState { .stage = { .module = *renderModule, .entryPoint = "fs"_si }, .targets = targets },
     }, [&](auto&& result) {
         EXPECT_TRUE(result.has_value());
         ++completed;

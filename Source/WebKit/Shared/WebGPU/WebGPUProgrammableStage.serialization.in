@@ -23,7 +23,7 @@
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 [AdditionalEncoder=StreamConnectionEncoder] struct WebKit::WebGPU::ProgrammableStage {
     WebKit::WebGPUShaderModuleIdentifier module
-    String entryPoint
-    Vector<KeyValuePair<String, double>> constants
+    RefPtr<WTF::StringImpl> entryPoint
+    Vector<KeyValuePair<RefPtr<WTF::StringImpl>, double>> constants
 }
 #endif

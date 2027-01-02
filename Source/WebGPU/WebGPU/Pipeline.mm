@@ -93,13 +93,13 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
 
     for (const auto& entry : constants) {
         auto& keyEntry = entry.key;
-        auto indexIterator = entryPointInformation.specializationConstants.find(keyEntry.impl());
+        auto indexIterator = entryPointInformation.specializationConstants.find(keyEntry);
         if (indexIterator == entryPointInformation.specializationConstants.end()) {
             // Per WebGPU spec: providing a value for an override declared in the
             // shader module but not statically used by this entry point is valid
             // and the value is ignored. Returning an invalid pipeline only when
             // the identifier does not refer to any override in the module.
-            if (ast->containsOverride(keyEntry.impl()))
+            if (ast->containsOverride(protect(keyEntry)))
                 continue;
             return { };
         }
@@ -108,28 +108,28 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
         switch (specializationConstant.type) {
         case WGSL::Reflection::SpecializationConstantType::Boolean: {
             bool value = entry.value;
-            wgslConstantValues.set(keyEntry.impl(), value);
+            wgslConstantValues.set(keyEntry, value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Float: {
             if (entry.value < std::numeric_limits<float>::lowest() || entry.value > std::numeric_limits<float>::max())
                 return std::nullopt;
             float value = entry.value;
-            wgslConstantValues.set(keyEntry.impl(), value);
+            wgslConstantValues.set(keyEntry, value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Int: {
             if (entry.value < std::numeric_limits<int32_t>::min() || entry.value > std::numeric_limits<int32_t>::max())
                 return std::nullopt;
             int value = entry.value;
-            wgslConstantValues.set(keyEntry.impl(), value);
+            wgslConstantValues.set(keyEntry, value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Unsigned: {
             if (entry.value < 0 || entry.value > std::numeric_limits<uint32_t>::max())
                 return std::nullopt;
             unsigned value = entry.value;
-            wgslConstantValues.set(keyEntry.impl(), value);
+            wgslConstantValues.set(keyEntry, value);
             break;
         }
         case WGSL::Reflection::SpecializationConstantType::Half: {
@@ -138,7 +138,7 @@ std::optional<PreparedLibrary> prepareLibrary(const ShaderModule& shaderModule, 
             if (entry.value < halfLowest || entry.value > halfMax)
                 return std::nullopt;
             WGSL::half value = entry.value;
-            wgslConstantValues.set(keyEntry.impl(), value);
+            wgslConstantValues.set(keyEntry, value);
             break;
         }
         }
@@ -196,9 +196,12 @@ struct LibraryCacheKey {
     uintptr_t devicePtr { 0 };
     uint32_t appleGPUFamily { 0 };
     uint8_t flags { 0 };
-    String msl { };
+    RefPtr<StringImpl> msl { };
 
-    friend bool operator==(const LibraryCacheKey&, const LibraryCacheKey&) = default;
+    friend bool operator==(const LibraryCacheKey& a, const LibraryCacheKey& b)
+    {
+        return a.devicePtr == b.devicePtr && a.appleGPUFamily == b.appleGPUFamily && a.flags == b.flags && equal(a.msl, b.msl);
+    }
 };
 
 struct LibraryCacheKeyHash {
@@ -224,9 +227,12 @@ struct ComputePSOCacheKey {
     uintptr_t libraryPtr { 0 };
     uint32_t bindGroupCount { 0 };
     uint32_t validationState { 0 };
-    String mangledName { };
+    RefPtr<StringImpl> mangledName { };
 
-    friend bool operator==(const ComputePSOCacheKey&, const ComputePSOCacheKey&) = default;
+    friend bool operator==(const ComputePSOCacheKey& a, const ComputePSOCacheKey& b)
+    {
+        return a.libraryPtr == b.libraryPtr && a.bindGroupCount == b.bindGroupCount && a.validationState == b.validationState && equal(a.mangledName, b.mangledName);
+    }
 };
 
 struct ComputePSOCacheKeyHash {
@@ -256,11 +262,15 @@ struct ComputePSOCacheEntry {
 struct RenderPSOCacheKey {
     uintptr_t vertexLibraryPtr { 0 };
     uintptr_t fragmentLibraryPtr { 0 };
-    String vertexMangledName { };
-    String fragmentMangledName { };
+    RefPtr<StringImpl> vertexMangledName { };
+    RefPtr<StringImpl> fragmentMangledName { };
     RenderPSODescriptorSignature signature { };
 
-    friend bool operator==(const RenderPSOCacheKey&, const RenderPSOCacheKey&) = default;
+    friend bool operator==(const RenderPSOCacheKey& a, const RenderPSOCacheKey& b)
+    {
+        return a.vertexLibraryPtr == b.vertexLibraryPtr && a.fragmentLibraryPtr == b.fragmentLibraryPtr && equal(a.vertexMangledName, b.vertexMangledName)
+            && equal(a.fragmentMangledName, b.fragmentMangledName) && a.signature == b.signature;
+    }
 };
 
 struct RenderPSOCacheKeyHash {
@@ -268,7 +278,7 @@ struct RenderPSOCacheKeyHash {
     {
         unsigned h = WTF::pairIntHash(WTF::intHash(static_cast<uint64_t>(key.vertexLibraryPtr)), WTF::intHash(static_cast<uint64_t>(key.fragmentLibraryPtr)));
         h = WTF::pairIntHash(h, StringHash::hash(key.vertexMangledName));
-        if (!key.fragmentMangledName.isEmpty())
+        if (!isEmpty(key.fragmentMangledName))
             h = WTF::pairIntHash(h, StringHash::hash(key.fragmentMangledName));
         for (uint64_t w : key.signature.words)
             h = WTF::pairIntHash(h, WTF::intHash(w));
@@ -1100,7 +1110,7 @@ static Vector<void (*)(int)>& existingSigabortHandlers()
     return handlers;
 }
 
-static String psoPreamble()
+static ASCIILiteral psoPreamble()
 {
     return R"(
     // Compile and run with:
@@ -1131,7 +1141,7 @@ static String psoPreamble()
 static void printPsoOnProgramExit(int sig)
 {
     if (psoReproStringBuilder().length())
-        /* NOLINT */ SAFE_WTFLOGALWAYS("// ------------------------------------------------------------------------\n// Dumping Metal repro case:\n// ------------------------------------------------------------------------\n%s\n// ------------------------------------------------------------------------\n// End of repro case\n// ------------------------------------------------------------------------", psoReproStringBuilder().toString());
+        /* NOLINT */ SAFE_WTFLOGALWAYS("// ------------------------------------------------------------------------\n// Dumping Metal repro case:\n// ------------------------------------------------------------------------\n%s\n// ------------------------------------------------------------------------\n// End of repro case\n// ------------------------------------------------------------------------", StringView { psoReproStringBuilder() });
 
     if (existingSigabortHandlers()[sig])
         existingSigabortHandlers()[sig](sig);
@@ -1301,29 +1311,29 @@ bool dumpMetalReproCaseRenderPSO(RefPtr<StringImpl>&& vertexShaderSource, RefPtr
     mtlRenderPipelineDescriptor.fragmentFunction = functionFS;
 
     mtlRenderPipelineDescriptor.rasterSampleCount = )"_s); /* NOLINT */
-    sb.append(makeString(descriptor.rasterSampleCount));
+    sb.append(descriptor.rasterSampleCount);
     sb.append(";\n mtlRenderPipelineDescriptor.alphaToCoverageEnabled = "_s);
-    sb.append(makeString(descriptor.alphaToCoverageEnabled));
+    sb.append(descriptor.alphaToCoverageEnabled);
     sb.append(";\n mtlRenderPipelineDescriptor.alphaToOneEnabled = "_s);
-    sb.append(makeString((int)descriptor.alphaToOneEnabled));
+    sb.append((int)descriptor.alphaToOneEnabled);
     sb.append(";\n mtlRenderPipelineDescriptor.rasterizationEnabled = "_s);
-    sb.append(makeString((int)descriptor.rasterizationEnabled));
+    sb.append((int)descriptor.rasterizationEnabled);
     sb.append(";\n mtlRenderPipelineDescriptor.maxVertexAmplificationCount = "_s);
-    sb.append(makeString((unsigned)descriptor.maxVertexAmplificationCount));
+    sb.append((unsigned)descriptor.maxVertexAmplificationCount);
     sb.append(";\n mtlRenderPipelineDescriptor.depthAttachmentPixelFormat = (MTLPixelFormat)"_s);
-    sb.append(makeString((unsigned)descriptor.depthAttachmentPixelFormat));
+    sb.append((unsigned)descriptor.depthAttachmentPixelFormat);
     sb.append(";\n mtlRenderPipelineDescriptor.stencilAttachmentPixelFormat = (MTLPixelFormat)"_s);
-    sb.append(makeString((unsigned)descriptor.stencilAttachmentPixelFormat));
+    sb.append((unsigned)descriptor.stencilAttachmentPixelFormat);
     sb.append(";\n mtlRenderPipelineDescriptor.inputPrimitiveTopology = (MTLPrimitiveTopologyClass)"_s);
-    sb.append(makeString((unsigned)descriptor.inputPrimitiveTopology));
+    sb.append((unsigned)descriptor.inputPrimitiveTopology);
     sb.append(";\n mtlRenderPipelineDescriptor.supportIndirectCommandBuffers = YES;\n MTLVertexDescriptor *vertexDescriptor = [MTLVertexDescriptor new];"_s);
 
     for (size_t i = 0; i < maxVertexBuffers; ++i) {
         if (MTLVertexBufferLayoutDescriptor* d = descriptor.vertexDescriptor.layouts[i]) {
             sb.append("{uint32_t location = "_s);
-            sb.append(makeString(i));
+            sb.append(i);
             sb.append("; vertexDescriptor.layouts[location].stride = "_s);
-            sb.append(makeString(d.stride));
+            sb.append(d.stride);
             sb.append("; vertexDescriptor.layouts[location].stepFunction = (MTLVertexStepFunction)"_s);
             sb.append(d.stepFunction);
             sb.append("; vertexDescriptor.layouts[location].stepRate = "_s);
@@ -1335,13 +1345,13 @@ bool dumpMetalReproCaseRenderPSO(RefPtr<StringImpl>&& vertexShaderSource, RefPtr
     for (auto shaderLocation : shaderLocations.keys()) {
         if (MTLVertexAttributeDescriptor* a = descriptor.vertexDescriptor.attributes[shaderLocation]) {
             sb.append("{uint32_t shaderLocation = "_s);
-            sb.append(makeString(shaderLocation));
+            sb.append(shaderLocation);
             sb.append("; vertexDescriptor.attributes[shaderLocation].format = (MTLVertexFormat)"_s);
-            sb.append(makeString((unsigned)a.format));
+            sb.append((unsigned)a.format);
             sb.append("; vertexDescriptor.attributes[shaderLocation].bufferIndex = "_s);
-            sb.append(makeString(a.bufferIndex));
+            sb.append(a.bufferIndex);
             sb.append("; vertexDescriptor.attributes[shaderLocation].offset = "_s);
-            sb.append(makeString(a.offset));
+            sb.append(a.offset);
             sb.append(";}\n"_s);
         }
     }
@@ -1349,25 +1359,25 @@ bool dumpMetalReproCaseRenderPSO(RefPtr<StringImpl>&& vertexShaderSource, RefPtr
     for (size_t i = 0; i < 8; ++i) {
         if (MTLRenderPipelineColorAttachmentDescriptor* c = descriptor.colorAttachments[i]) {
             sb.append("{uint32_t i = "_s);
-            sb.append(makeString(i));
+            sb.append(i);
             sb.append("; MTLRenderPipelineColorAttachmentDescriptor* c = mtlRenderPipelineDescriptor.colorAttachments[i]; c.pixelFormat = (MTLPixelFormat)"_s);
-            sb.append(makeString((unsigned)c.pixelFormat));
+            sb.append((unsigned)c.pixelFormat);
             sb.append("; c.blendingEnabled = (BOOL)"_s);
-            sb.append(makeString(c.blendingEnabled));
+            sb.append(c.blendingEnabled);
             sb.append("; c.sourceRGBBlendFactor = (MTLBlendFactor)"_s);
-            sb.append(makeString(c.sourceRGBBlendFactor));
+            sb.append(c.sourceRGBBlendFactor);
             sb.append("; c.destinationRGBBlendFactor = (MTLBlendFactor)"_s);
-            sb.append(makeString(c.destinationRGBBlendFactor));
+            sb.append(c.destinationRGBBlendFactor);
             sb.append("; c.rgbBlendOperation = (MTLBlendOperation)"_s);
-            sb.append(makeString(c.rgbBlendOperation));
+            sb.append(c.rgbBlendOperation);
             sb.append("; c.sourceAlphaBlendFactor = (MTLBlendFactor)"_s);
-            sb.append(makeString(c.sourceAlphaBlendFactor));
+            sb.append(c.sourceAlphaBlendFactor);
             sb.append("; c.destinationAlphaBlendFactor = (MTLBlendFactor)"_s);
-            sb.append(makeString(c.destinationAlphaBlendFactor));
+            sb.append(c.destinationAlphaBlendFactor);
             sb.append("; c.alphaBlendOperation = (MTLBlendOperation)"_s);
-            sb.append(makeString(c.alphaBlendOperation));
+            sb.append(c.alphaBlendOperation);
             sb.append("; c.writeMask = (MTLColorWriteMask)"_s);
-            sb.append(makeString(c.writeMask));
+            sb.append(c.writeMask);
             sb.append(";}\n"_s);
         }
     }

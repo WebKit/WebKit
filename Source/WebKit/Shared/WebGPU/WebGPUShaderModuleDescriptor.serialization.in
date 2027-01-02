@@ -22,7 +22,7 @@
 
 #if ENABLE(GPU_PROCESS) && ENABLE(WEBGPU)
 [AdditionalEncoder=StreamConnectionEncoder] struct WebKit::WebGPU::ShaderModuleDescriptor : WebKit::WebGPU::ObjectDescriptorBase {
-    String code;
-    Vector<KeyValuePair<String, WebKit::WebGPU::ShaderModuleCompilationHint>> hints;
+    RefPtr<WTF::StringImpl> code;
+    Vector<KeyValuePair<RefPtr<WTF::StringImpl>, WebKit::WebGPU::ShaderModuleCompilationHint>> hints;
 };
 #endif

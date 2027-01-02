@@ -68,10 +68,10 @@ WGPUStatus wgpuAdapterGetInfo(WGPUAdapter adapter, WGPUAdapterInfo* info)
     @autoreleasepool {
         auto apiInfo = protect(WebGPU::CAPI::fromAPI(adapter))->info();
         // FIXME: What should the vendorID and deviceID be?
-        info->vendor = WebGPU::CAPI::toAPIAllocated(emptyString());
-        info->architecture = WebGPU::CAPI::toAPIAllocated(emptyString());
+        info->vendor = WebGPU::CAPI::toAPIAllocated(StringImpl::emptySingleton());
+        info->architecture = WebGPU::CAPI::toAPIAllocated(StringImpl::emptySingleton());
         info->device = WebGPU::CAPI::toAPIAllocated(apiInfo.name);
-        info->description = WebGPU::CAPI::toAPIAllocated(emptyString());
+        info->description = WebGPU::CAPI::toAPIAllocated(StringImpl::emptySingleton());
         info->backendType = WGPUBackendType_Metal;
         info->adapterType = apiInfo.hasUnifiedMemory ? WGPUAdapterType_IntegratedGPU : WGPUAdapterType_DiscreteGPU;
         info->vendorID = 0;

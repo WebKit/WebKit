@@ -86,26 +86,26 @@ void ConstantValue::dump(PrintStream& out) const
 {
     WTF::switchOn(*this,
         [&](double d) {
-            out.print(String::number(d));
+            out.print(StringImpl::fromNumber(d));
         },
         [&](float f) {
-            out.print(String::number(f));
+            out.print(StringImpl::fromNumber(f));
             if (std::isfinite(f))
                 out.print("f");
         },
         [&](half h) {
-            out.print(String::number(h));
+            out.print(StringImpl::fromNumber(h));
             if (std::isfinite(static_cast<double>(h)))
                 out.print("h");
         },
         [&](int64_t i) {
-            out.print(String::number(i));
+            out.print(i);
         },
         [&](int32_t i) {
-            out.print(String::number(i), "i");
+            out.print(i, "i");
         },
         [&](uint32_t u) {
-            out.print(String::number(u), "u");
+            out.print(u, "u");
         },
         [&](bool b) {
             out.print(b ? "true" : "false");

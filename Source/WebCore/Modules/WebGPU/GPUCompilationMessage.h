@@ -50,15 +50,23 @@ public:
     NODELETE uint64_t offset() const;
     NODELETE uint64_t length() const;
 
-    const ::WebGPU::CompilationMessage& backing() const LIFETIME_BOUND { return m_backing; }
-
 private:
     GPUCompilationMessage(const ::WebGPU::CompilationMessage& backing)
-        : m_backing(backing)
+        : m_message(backing.message.get())
+        , m_type(backing.type)
+        , m_lineNum(backing.lineNum)
+        , m_linePos(backing.linePos)
+        , m_offset(backing.offset)
+        , m_length(backing.length)
     {
     }
 
-    const ::WebGPU::CompilationMessage m_backing;
+    const String m_message;
+    const ::WebGPU::CompilationMessageType m_type;
+    const uint64_t m_lineNum;
+    const uint64_t m_linePos;
+    const uint64_t m_offset;
+    const uint64_t m_length;
 };
 
 }

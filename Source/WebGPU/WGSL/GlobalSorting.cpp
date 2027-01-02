@@ -242,7 +242,7 @@ void GraphBuilder::visit(AST::Expression& expression)
 {
     SetForScope expressionDepthScope(m_expressionDepth, m_expressionDepth + 1);
     if (m_expressionDepth > s_maxExpressionDepth) [[unlikely]] {
-        setError({ makeString("reached maximum expression depth of "_s, String::number(s_maxExpressionDepth)).releaseImpl(), expression.span() });
+        setError({ makeStringImpl("reached maximum expression depth of "_s, s_maxExpressionDepth), expression.span() });
         return;
     }
 
@@ -295,7 +295,7 @@ static std::optional<FailedCheck> reorder(AST::Declaration::List& list)
             // variables with the same name), while the type checker will also identify
             // redeclarations of different types (e.g. a variable and a struct with the
             // same name)
-            return FailedCheck { Vector<Error> { Error(makeString("redeclaration of '"_s, node.name(), '\'').releaseImpl(), node.span()) }, { } };
+            return FailedCheck { Vector<Error> { Error(makeStringImpl("redeclaration of '"_s, node.name(), '\''), node.span()) }, { } };
         }
         graphNodeList.append(graphNode);
     }

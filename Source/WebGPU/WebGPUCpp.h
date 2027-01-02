@@ -805,14 +805,14 @@ struct TextureViewDescriptor {
 
 // https://gpuweb.github.io/gpuweb/#dictdef-gpushadermodulecompilationhint
 struct ShaderModuleCompilationHint {
-    String entryPoint;
+    RefPtr<StringImpl> entryPoint;
     Ref<PipelineLayout> layout;
 };
 
 // https://gpuweb.github.io/gpuweb/#dictdef-gpushadermoduledescriptor
 struct ShaderModuleDescriptor {
     RefPtr<StringImpl> label;
-    String code; // WGSL.
+    RefPtr<StringImpl> code; // WGSL.
     std::span<const ShaderModuleCompilationHint> hints; // Borrowed for the duration of the call.
 } SWIFT_VIEW;
 
@@ -917,7 +917,7 @@ struct RequestAdapterOptions {
 
 // https://gpuweb.github.io/gpuweb/#gpuadapterinfo
 struct AdapterInfo {
-    String name;
+    RefPtr<StringImpl> name;
     bool isFallbackAdapter { false };
     uint32_t subgroupMinSize { 0 };
     uint32_t subgroupMaxSize { 0 };
@@ -1048,14 +1048,14 @@ struct TexelCopyTextureInfo {
 
 // https://gpuweb.github.io/gpuweb/#dom-gpuprogrammablestage-constants
 struct ConstantEntry {
-    String key;
+    RefPtr<StringImpl> key;
     double value { 0 };
 };
 
 // https://gpuweb.github.io/gpuweb/#dictdef-gpuprogrammablestage
 struct ProgrammableStage {
     Ref<ShaderModule> module;
-    String entryPoint; // A null string: the only entry point of the module for the stage.
+    RefPtr<StringImpl> entryPoint; // Null: the only entry point of the module for the stage.
     std::span<const ConstantEntry> constants; // Borrowed for the duration of the call.
 } SWIFT_VIEW;
 
@@ -1171,7 +1171,7 @@ struct PipelineError {
 
 // https://gpuweb.github.io/gpuweb/#gpucompilationmessage
 struct CompilationMessage {
-    String message;
+    RefPtr<StringImpl> message;
     CompilationMessageType type { CompilationMessageType::Error };
     uint64_t lineNum { 0 };
     uint64_t linePos { 0 }; // One-based, as in GPUCompilationMessage.

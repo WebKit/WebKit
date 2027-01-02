@@ -107,7 +107,7 @@ void Device::createComputePipeline(const WebGPU::ComputePipelineDescriptor& desc
 
     auto& deviceLimits = limits();
     auto label = createNSString(descriptor.label);
-    RefPtr entryPointName = descriptor.compute.entryPoint.isNull() ? shaderModule->defaultComputeEntryPoint() : descriptor.compute.entryPoint.impl();
+    RefPtr entryPointName = !descriptor.compute.entryPoint ? shaderModule->defaultComputeEntryPoint() : descriptor.compute.entryPoint.get();
     NSError *error;
     BufferBindingSizesForPipeline minimumBufferSizes;
     auto preparedLibrary = prepareLibrary(shaderModule.get(), pipelineLayout.get(), entryPointName.get(), label.get(), descriptor.compute.constants, minimumBufferSizes, &error);

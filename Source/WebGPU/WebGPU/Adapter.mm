@@ -90,7 +90,7 @@ static uint32_t subgroupSize(id<MTLDevice> device)
 WebGPU::AdapterInfo Adapter::info()
 {
     WebGPU::AdapterInfo info {
-        .name = m_device.name,
+        .name = StringImpl::create(m_device.name),
         // A Metal device is never a fallback (software) adapter.
         .isFallbackAdapter = false,
         .hasUnifiedMemory = static_cast<bool>(m_device.hasUnifiedMemory),

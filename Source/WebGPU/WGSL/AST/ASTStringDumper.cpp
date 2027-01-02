@@ -36,7 +36,7 @@ namespace WGSL::AST {
 
 struct Indent {
     Indent(StringDumper& dumper)
-        : scope(dumper.m_indent, makeString(dumper.m_indent, "    "_s).releaseImpl())
+        : scope(dumper.m_indent, makeStringImpl(dumper.m_indent, "    "_s))
     { }
     SetForScope<RefPtr<StringImpl>> scope;
 };
@@ -256,7 +256,7 @@ void StringDumper::visit(Float32Literal& literal)
 
 void StringDumper::visit(Float16Literal& literal)
 {
-    m_out.print(makeString(static_cast<float>(literal.value())), "h");
+    m_out.print(StringImpl::fromNumber(static_cast<float>(literal.value())), "h");
 }
 
 void StringDumper::visit(IdentifierExpression& identifier)

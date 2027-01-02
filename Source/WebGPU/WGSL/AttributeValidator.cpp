@@ -428,7 +428,7 @@ void AttributeValidator::validateAlignment(const SourceSpan& span, const Type* t
 {
     if (auto* arrayType = std::get_if<Types::Array>(type)) {
         if (arrayType->stride() % arrayType->element->alignment()) [[unlikely]] {
-            error(span, "array must have a stride multiple of "_s, String::number(arrayType->element->alignment()), " bytes, but has a stride of "_s, String::number(arrayType->stride()), " bytes"_s);
+            error(span, "array must have a stride multiple of "_s, arrayType->element->alignment(), " bytes, but has a stride of "_s, arrayType->stride(), " bytes"_s);
             return;
         }
 
@@ -449,7 +449,7 @@ void AttributeValidator::validateAlignment(const SourceSpan& span, const Type* t
                 return;
 
             if (member.offset() % type->alignment()) [[unlikely]] {
-                error(member.span(), "offset of struct member "_s, structure.name(), "::"_s, member.name(), " must be a multiple of "_s, String::number(type->alignment()), " bytes, but its offset is "_s, String::number(member.offset()), " bytes"_s);
+                error(member.span(), "offset of struct member "_s, structure.name(), "::"_s, member.name(), " must be a multiple of "_s, type->alignment(), " bytes, but its offset is "_s, member.offset(), " bytes"_s);
                 return;
             }
         }
@@ -1140,7 +1140,7 @@ void AttributeValidator::validateInterpolation(const SourceSpan& span, const std
             error(span, "flat interpolation attribute must have a sampling parameter of `first` or `either`"_s);
     } else {
         if (sampling != InterpolationSampling::Center && sampling != InterpolationSampling::Centroid && sampling != InterpolationSampling::Sample) [[unlikely]]
-            error(span, makeString(toString(type), " interpolation attribute must have a sampling parameter of `center`, `centroid` or `sample`"_s));
+            error(span, toString(type), " interpolation attribute must have a sampling parameter of `center`, `centroid` or `sample`"_s);
     }
 }
 
@@ -1175,7 +1175,7 @@ void AttributeValidator::set(const SourceSpan& span, bool& destination)
 template<typename... Arguments>
 void AttributeValidator::error(const SourceSpan& span, Arguments&&... arguments)
 {
-    setError({ makeString(std::forward<Arguments>(arguments)...).releaseImpl(), span });
+    setError({ makeStringImpl(std::forward<Arguments>(arguments)...), span });
 }
 
 std::optional<FailedCheck> validateAttributes(ShaderModule& shaderModule)

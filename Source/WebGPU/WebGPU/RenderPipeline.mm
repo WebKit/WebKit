@@ -1058,7 +1058,7 @@ static std::pair<Ref<RenderPipeline>, NSString*> returnInvalidRenderPipeline(Web
     return std::make_pair(RenderPipeline::createInvalid(object), error);
 }
 
-static std::pair<Ref<RenderPipeline>, NSString*> returnInvalidRenderPipeline(WebGPU::Metal::Device &object, bool isAsync, String&& error)
+static std::pair<Ref<RenderPipeline>, NSString*> returnInvalidRenderPipeline(WebGPU::Metal::Device &object, bool isAsync, ASCIILiteral error)
 {
     return returnInvalidRenderPipeline(object, isAsync, error.createNSString().get());
 }
@@ -1401,7 +1401,7 @@ static NSString* errorValidatingInterstageShaderInterfaces(WebGPU::Metal::Device
             unsignedValue -= componentsPerVariable;
             return true;
         };
-        RefPtr fragmentEntryPoint = (fragmentDescriptor && !fragmentDescriptor->stage.entryPoint.isNull()) ? fragmentDescriptor->stage.entryPoint.impl() : fragmentModule->defaultFragmentEntryPoint();
+        RefPtr fragmentEntryPoint = (fragmentDescriptor && fragmentDescriptor->stage.entryPoint) ? fragmentDescriptor->stage.entryPoint.get() : fragmentModule->defaultFragmentEntryPoint();
         if (fragmentModule->usesFrontFacingInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
             return @"maxFragmentShaderInputComponents is less than zero due to front facing";
         if (fragmentModule->usesSampleIndexInInput(fragmentEntryPoint.get()) && !decrementByVariable(maxFragmentShaderInputComponents))
@@ -1534,7 +1534,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         if (&vertexModule->device() != this)
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Vertex module was created with a different device"_s));
 
-        RefPtr vertexEntryPoint = descriptor.vertex.stage.entryPoint.isNull() ? vertexModule->defaultVertexEntryPoint() : descriptor.vertex.stage.entryPoint.impl();
+        RefPtr vertexEntryPoint = !descriptor.vertex.stage.entryPoint ? vertexModule->defaultVertexEntryPoint() : descriptor.vertex.stage.entryPoint.get();
         vertexStageIn = vertexModule->stageInTypesForEntryPoint(vertexEntryPoint.get());
         if (NSString* error = errorValidatingVertexStageIn(vertexStageIn, *this))
             return callback(returnInvalidRenderPipeline(*this, isAsync, error));
@@ -1576,7 +1576,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         if (&fragmentModule->device() != this)
             return callback(returnInvalidRenderPipeline(*this, isAsync, "Fragment module was created with a different device"_s));
 
-        RefPtr fragmentEntryPoint = fragmentDescriptor.stage.entryPoint.isNull() ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint.impl();
+        RefPtr fragmentEntryPoint = !fragmentDescriptor.stage.entryPoint ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint.get();
         usesFragDepth = fragmentModule->usesFragDepth(fragmentEntryPoint.get());
         usesSampleMask = fragmentModule->usesSampleMaskInOutput(fragmentEntryPoint.get());
         usesDualSourceBlending = fragmentModule->usesDualSourceBlending(fragmentEntryPoint.get());
@@ -1669,7 +1669,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
             return callback(returnInvalidRenderPipeline(*this, isAsync, [NSString stringWithFormat:@"Bytes per sample(%u) exceeded maximum allowed limit(%u)", bytesPerSample, deviceLimits.maxColorAttachmentBytesPerSample]));
 
         NSError *error = nil;
-        RefPtr fragmentEntryPoint = fragmentDescriptor.stage.entryPoint.isNull() ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint.impl();
+        RefPtr fragmentEntryPoint = !fragmentDescriptor.stage.entryPoint ? fragmentModule->defaultFragmentEntryPoint() : fragmentDescriptor.stage.entryPoint.get();
         preparedFragmentLibrary = prepareLibrary(*fragmentModule, pipelineLayout.get(), fragmentEntryPoint.get(), label.get(), fragmentDescriptor.stage.constants, minimumBufferSizes, &error, needsSampleMask ? ApplySampleMask::Yes : ApplySampleMask::No);
         if (!preparedFragmentLibrary)
             return callback(returnInvalidRenderPipeline(*this, isAsync, error.localizedDescription ?: @"Fragment library could not be created"));
@@ -1866,7 +1866,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
         fragmentMangledName = "__wgslSampleMaskFragment"_si;
         fragmentCompileRequest = LibraryCompileRequest {
             nil,
-            makeString(
+            makeStringImpl(
                 "#include <metal_stdlib>\n"
                 "using namespace metal;\n"
                 "struct __wgslSampleMaskFragmentOutput {\n"
@@ -1877,7 +1877,7 @@ void Device::createRenderPipeline(const WebGPU::RenderPipelineDescriptor& descri
                 ")]])\n"
                 "{\n"
                 "    return __wgslSampleMaskFragmentOutput { __DynamicOffsets[2] };\n"
-                "}\n"_s).releaseImpl(),
+                "}\n"_s),
             label ? StringImpl::create(label.get()) : nullptr,
             WGSL::DeviceState {
                 .appleGPUFamily = appleGPUFamily(),
