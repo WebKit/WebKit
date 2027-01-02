@@ -193,6 +193,35 @@ function test()
         },
     });
 
+    suite.addTestCase({
+        name: "Timeline.MainThreadProcessRecords.LongRecordOfOneProcess",
+        description: "Check that a long record of one process counts while the other process' records end before the range.",
+        async test() {
+            let recording = new WI.TimelineRecording("timeline-main-thread-process-records-test", "Test");
+            addCPUSample(recording, mainTarget, 10);
+            addCPUSample(recording, frameTargetInOtherProcess, 10.5);
+
+            let scriptTimeline = WI.Timeline.create(WI.TimelineRecord.Type.Script);
+            let longRecord = new WI.ScriptTimelineRecord(mainTarget, WI.ScriptTimelineRecord.EventType.ScriptEvaluated, 1, 10);
+            let otherRecords = [
+                new WI.ScriptTimelineRecord(frameTargetInOtherProcess, WI.ScriptTimelineRecord.EventType.ScriptEvaluated, 2, 3),
+                new WI.ScriptTimelineRecord(frameTargetInOtherProcess, WI.ScriptTimelineRecord.EventType.ScriptEvaluated, 4, 5),
+                new WI.ScriptTimelineRecord(frameTargetInOtherProcess, WI.ScriptTimelineRecord.EventType.ScriptEvaluated, 11, 12),
+            ];
+
+            // Each record is added when it ends.
+            for (let record of [otherRecords[0], otherRecords[1], longRecord, otherRecords[2]])
+                scriptTimeline.addRecord(record);
+            InspectorTest.expectThat(longRecord.startTime < 6 && longRecord.endTime > 6, "The long record should run at the start of the range.");
+
+            let mainThreadRecords = scriptTimeline.mainThreadRecordsInTimeRange(6, 12, {includeRecordBeforeStart: true, processKey: "A"}, recording);
+            InspectorTest.expectShallowEqual(mainThreadRecords, [longRecord], "The main process should keep its long record.");
+
+            mainThreadRecords = scriptTimeline.mainThreadRecordsInTimeRange(6, 12, {includeRecordBeforeStart: true}, recording);
+            InspectorTest.expectShallowEqual(mainThreadRecords, [longRecord, otherRecords[2]], "Every process should count its records in the range, and not the records that ended before it.");
+        },
+    });
+
     suite.runTestCasesAndFinish();
 }
 </script>
