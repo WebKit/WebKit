@@ -100,7 +100,7 @@ void SharedWorkerScriptLoader::notifyFinished(std::optional<ScriptExecutionConte
     if (fetchResult.referrerPolicy.isNull() && scriptExecutionContext)
         fetchResult.referrerPolicy = referrerPolicyToString(scriptExecutionContext->referrerPolicy());
     m_completionHandler(WTF::move(fetchResult), WorkerInitializationData {
-        m_loader->takeServiceWorkerData(),
+        m_loader->failed() ? std::nullopt : m_loader->takeServiceWorkerData(),
         m_loader->clientIdentifier(),
         m_loader->advancedPrivacyProtections(),
         m_loader->userAgentForSharedWorker(),
