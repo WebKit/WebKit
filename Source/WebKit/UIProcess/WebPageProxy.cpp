@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2010-2026 Apple Inc. All rights reserved.
+ * Copyright (C) 2010-2027 Apple Inc. All rights reserved.
  * Copyright (C) 2012 Intel Corporation. All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -11821,7 +11821,7 @@ void WebPageProxy::didCommitLoadForFrame(IPC::Connection& connection, FrameIdent
         responseSandboxFlags.add(SandboxFlag::Origin);
         provisionalURLIsRejected = ProvisionalURLIsRejected::Yes;
     }
-    frame->didCommitLoad(mimeType, containsPluginDocument, WTF::move(documentSecurityPolicy), WTF::move(cspOriginsThatUpgradeInsecureNavigations), WTF::move(webArchiveMainFrameOrigin), WTF::move(reportedOpaqueOriginIdentifier), responseSandboxFlags);
+    frame->didCommitLoad(mimeType, containsPluginDocument, WTF::move(documentSecurityPolicy), WTF::move(cspOriginsThatUpgradeInsecureNavigations), WTF::move(webArchiveMainFrameOrigin), WTF::move(reportedOpaqueOriginIdentifier), responseSandboxFlags, frameInfo.documentID);
 
     if (frame->isMainFrame()) {
         protectedPageLoadState->didCommitLoad(transaction, frame->certificateInfo(), markPageInsecure, usedLegacyTLS, wasPrivateRelayed, WTF::move(proxyName), source, frame->documentSecurityOriginData(), provisionalURLIsRejected);
@@ -12216,6 +12216,7 @@ NODELETE static bool frameTreePropertyCanBeBroadcastByWebProcess(WebCore::FrameT
     case WebCore::FrameTreeSyncDataType::FrameSubresourceCachePolicy:
         return true;
     case WebCore::FrameTreeSyncDataType::FrameCanCreatePaymentSession:
+    case WebCore::FrameTreeSyncDataType::FrameDocumentIdentifier:
     case WebCore::FrameTreeSyncDataType::FrameDocumentSecurityOrigin:
     case WebCore::FrameTreeSyncDataType::FrameDocumentSecurityPolicy:
     case WebCore::FrameTreeSyncDataType::FrameInsecureNavigationRequestsToUpgrade:
@@ -12724,6 +12725,7 @@ void WebPageProxy::didFailLoadForFrame(IPC::Connection& connection, FrameIdentif
 
         Ref frameTreeSyncData = FrameTreeSyncData::create();
         frameTreeSyncData->frameRectAndZoom.ownerZoom = frame->frameOwnerZoom();
+        frameTreeSyncData->frameDocumentIdentifier = frame->documentIdentifierForOtherProcesses();
         frame->broadcastFrameTreeSyncData(WTF::move(frameTreeSyncData));
     }
 }

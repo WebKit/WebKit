@@ -1,4 +1,4 @@
-// Copyright (C) 2022-2026 Apple Inc. All rights reserved.
+// Copyright (C) 2022-2027 Apple Inc. All rights reserved.
 //
 // Redistribution and use in source and binary forms, with or without
 // modification, are permitted provided that the following conditions
@@ -885,22 +885,22 @@ struct WKWebExtensionAPIRuntimeTests {
             browser.test.notifyPass()
             """
 
-        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "reportOwnFrameId()")
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "await reportOwnIdentifiers()")
     }
 
     @Test
     func getFrameIdForCrossSiteChildMatchesItsOwnFrameId() async throws {
         let mainFrameScript = """
             const frame = await createCrossSiteFrame()
-            const { childFrameId } = await queryBackground()
+            const { childReport } = await queryBackground()
 
-            browser.test.assertTrue(childFrameId > 0, 'The cross-site child should report a positive non-zero frameId for itself')
-            browser.test.assertEq(browser.runtime.getFrameId(frame), childFrameId, 'The parent should get the same frameId for the child element as the child gets for its own window')
-            browser.test.assertEq(browser.runtime.getFrameId(frame.contentWindow), childFrameId, 'The parent should get the same frameId for the child window as the child gets for its own window')
+            browser.test.assertTrue(childReport.frameId > 0, 'The cross-site child should report a positive non-zero frameId for itself')
+            browser.test.assertEq(browser.runtime.getFrameId(frame), childReport.frameId, 'The parent should get the same frameId for the child element as the child gets for its own window')
+            browser.test.assertEq(browser.runtime.getFrameId(frame.contentWindow), childReport.frameId, 'The parent should get the same frameId for the child window as the child gets for its own window')
             browser.test.notifyPass()
             """
 
-        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "reportOwnFrameId()")
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "await reportOwnIdentifiers()")
     }
 
     @Test
@@ -915,6 +915,117 @@ struct WKWebExtensionAPIRuntimeTests {
             """
 
         try await runWithCrossSiteChildFrame(mainFrameScript: "await createCrossSiteFrame()", childFrameScript: childFrameScript)
+    }
+
+    @Test
+    func getDocumentIdForCrossSiteChildFromParent() async throws {
+        let mainFrameScript = """
+            const frame = await createCrossSiteFrame()
+
+            const elementDocumentId = browser.runtime.getDocumentId(frame)
+            browser.test.assertEq(elementDocumentId?.length, 36, 'A cross-site child frame element should have a documentId')
+            browser.test.assertEq(browser.runtime.getDocumentId(frame.contentWindow), elementDocumentId, 'A cross-site child should have the same documentId from its window and element')
+            browser.test.assertTrue(browser.runtime.getDocumentId(window) !== elementDocumentId, 'The parent and the cross-site child should have different documentIds')
+            browser.test.notifyPass()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "")
+    }
+
+    @Test
+    func getDocumentIdForCrossSiteChildMatchesItsOwnDocumentId() async throws {
+        let mainFrameScript = """
+            const frame = await createCrossSiteFrame()
+            const { childReport, frames } = await queryBackground()
+
+            const documentId = browser.runtime.getDocumentId(frame)
+            browser.test.assertEq(documentId, childReport.documentId, 'The parent should get the same documentId for the child as the child gets for its own window')
+            browser.test.assertEq(frames.find(details => details.frameId === childReport.frameId)?.documentId, documentId, 'webNavigation.getAllFrames() should report the same documentId')
+            browser.test.notifyPass()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "await reportOwnIdentifiers()")
+    }
+
+    @Test
+    func getDocumentIdForParentAndTopFromCrossSiteChild() async throws {
+        let mainFrameScript = """
+            await createCrossSiteFrame()
+            const { childReport } = await queryBackground()
+
+            const documentId = browser.runtime.getDocumentId(window)
+            browser.test.assertEq(childReport.parentDocumentId, documentId, 'The child should get the documentId of its cross-site parent window')
+            browser.test.assertEq(childReport.topDocumentId, documentId, 'The child should get the documentId of its cross-site top window')
+            browser.test.notifyPass()
+            """
+
+        let childFrameScript = """
+            await reportOwnIdentifiers({ parentDocumentId: browser.runtime.getDocumentId(window.parent), topDocumentId: browser.runtime.getDocumentId(window.top) })
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: childFrameScript)
+    }
+
+    @Test
+    func getDocumentIdForCrossSiteChildAfterItNavigates() async throws {
+        let mainFrameScript = """
+            const frame = await createCrossSiteFrame()
+            const firstDocumentId = browser.runtime.getDocumentId(frame)
+
+            const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }))
+            frame.src = `http://127.0.0.1:${location.port}/second-subframe`
+            await loaded
+
+            const { childReport } = await queryBackground(2)
+            const secondDocumentId = browser.runtime.getDocumentId(frame)
+
+            browser.test.assertTrue(secondDocumentId !== firstDocumentId, 'A new document in the child should have a new documentId')
+            browser.test.assertEq(secondDocumentId, childReport.documentId, 'The parent should get the documentId of the new document')
+            browser.test.notifyPass()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: "await reportOwnIdentifiers()")
+    }
+
+    @Test
+    func getDocumentIdForCrossSiteChildAfterItStopsLoading() async throws {
+        let mainFrameScript = """
+            const frame = document.createElement('iframe')
+            frame.src = `http://127.0.0.1:${location.port}/stalled-subframe`
+            document.body.append(frame)
+
+            const { childReport } = await queryBackground()
+
+            browser.test.assertEq(browser.runtime.getDocumentId(frame), childReport.documentId, 'A child that stopped loading should keep its documentId')
+            browser.test.notifyPass()
+            """
+
+        let childFrameScript = """
+            window.stop()
+            await reportOwnIdentifiers()
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: childFrameScript)
+    }
+
+    @Test
+    func getDocumentIdForCrossSiteGrandchild() async throws {
+        let mainFrameScript = """
+            const frame = await createCrossSiteFrame()
+            const { childReport } = await queryBackground()
+
+            browser.test.assertEq(browser.runtime.getDocumentId(frame.contentWindow[0]), childReport.grandchildDocumentId, 'The parent should get the documentId of a frame inside the cross-site child')
+            browser.test.notifyPass()
+            """
+
+        let childFrameScript = """
+            const grandchild = document.createElement('iframe')
+            document.body.append(grandchild)
+
+            await reportOwnIdentifiers({ grandchildDocumentId: browser.runtime.getDocumentId(grandchild) })
+            """
+
+        try await runWithCrossSiteChildFrame(mainFrameScript: mainFrameScript, childFrameScript: childFrameScript)
     }
 
     // The main frame is on localhost and the child on 127.0.0.1, so with site isolation the child gets its own web content process.
@@ -954,20 +1065,34 @@ struct WKWebExtensionAPIRuntimeTests {
             Route("/subframe", headerFields: ["Content-Type": "text/html"]) {
                 "<body>Subframe Content</body>"
             }
+            Route("/second-subframe", headerFields: ["Content-Type": "text/html"]) {
+                "<body>Second Subframe Content</body>"
+            }
+            Route("/stalled-subframe", headerFields: ["Content-Type": "text/html"]) {
+                "<body><img src='/stalled-image'></body>"
+            }
+            Route("/stalled-image")
+                .responseBehavior(.neverSendResponse)
         }
 
         let backgroundScript = """
-            let reportChildFrameId
-            const childFrameIdPromise = new Promise(resolve => reportChildFrameId = resolve)
+            const childReports = []
+            const waitingQueries = []
 
             browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
-              if (message.kind === 'childFrameId') {
-                reportChildFrameId(message.frameId)
+              if (message.kind === 'childReport') {
+                childReports.push(message)
+                waitingQueries.splice(0).forEach(resume => resume())
                 return
               }
 
-              Promise.all([childFrameIdPromise, browser.webNavigation.getAllFrames({ tabId: sender.tab.id })])
-                .then(([childFrameId, frames]) => sendResponse({ childFrameId, frames }))
+              (async () => {
+                while (childReports.length < message.reportCount)
+                  await new Promise(resolve => waitingQueries.push(resolve))
+
+                const frames = await browser.webNavigation.getAllFrames({ tabId: sender.tab.id })
+                sendResponse({ childReport: childReports.at(-1), frames })
+              })()
 
               return true
             })
@@ -986,22 +1111,26 @@ struct WKWebExtensionAPIRuntimeTests {
               return frame
             }
 
-            function queryBackground() {
-              return browser.runtime.sendMessage({ kind: 'query' })
+            function queryBackground(reportCount = 1) {
+              return browser.runtime.sendMessage({ kind: 'query', reportCount })
             }
 
-            function reportOwnFrameId() {
-              browser.runtime.sendMessage({ kind: 'childFrameId', frameId: browser.runtime.getFrameId(window) })
+            function reportOwnIdentifiers(details) {
+              return browser.runtime.sendMessage({ kind: 'childReport', frameId: browser.runtime.getFrameId(window), documentId: browser.runtime.getDocumentId(window), ...details })
             }
 
             async function runMainFrame() {
               \(mainFrameScript)
             }
 
+            async function runChildFrame() {
+              \(childFrameScript)
+            }
+
             if (window.top === window) {
               runMainFrame().catch(error => browser.test.notifyFail(`The main frame script threw: ${error}`))
             } else {
-              \(childFrameScript)
+              runChildFrame().catch(error => browser.test.notifyFail(`The child frame script threw: ${error}`))
             }
             """
 

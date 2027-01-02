@@ -1,4 +1,4 @@
-# Copyright (C) 2024 Apple Inc. All rights reserved.
+# Copyright (C) 2024, 2027 Apple Inc. All rights reserved.
 #
 # Redistribution and use in source and binary forms, with or without
 # modification, are permitted provided that the following conditions
@@ -27,6 +27,7 @@
 # See DocumentSyncData.in for a full description of the format.
 
 FrameCanCreatePaymentSession : bool
+FrameDocumentIdentifier : std::optional<WTF::UUID> [Headers=<wtf/UUID.h>]
 FrameDocumentSecurityOrigin : RefPtr<WebCore::SecurityOrigin> [Headers=<WebCore/SecurityOrigin.h>]
 FrameDocumentSecurityPolicy : std::optional<WebCore::DocumentSecurityPolicy> [Headers=<WebCore/DocumentSecurityPolicy.h>]
 FrameInsecureNavigationRequestsToUpgrade : HashSet<WebCore::SecurityOriginData> [Headers=<WebCore/SecurityOriginData.h>,<wtf/HashSet.h>]
