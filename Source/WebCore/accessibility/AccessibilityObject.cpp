@@ -1939,9 +1939,10 @@ unsigned AccessibilityObject::computedHeadingLevel() const
 
 String AccessibilityObject::language() const
 {
-    const auto& lang = getAttribute(langAttr);
-    if (!lang.isEmpty())
-        return lang;
+    if (RefPtr element = this->element()) {
+        if (const auto& lang = element->langFromAttribute(); !lang.isEmpty())
+            return lang;
+    }
 
     if (isScrollArea() && !parentObject()) {
         // If this is the root, use the content language specified in the meta tag.
