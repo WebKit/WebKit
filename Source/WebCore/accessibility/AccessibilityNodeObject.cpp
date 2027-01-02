@@ -3570,6 +3570,12 @@ void AccessibilityNodeObject::alternativeText(Vector<AccessibilityText>& textOrd
             textOrder.append(AccessibilityText(accessibleNameForNode(*object->node()), AccessibilityTextSource::Alternative));
     }
 
+    // The label of an optgroup that is exposed as an item of a list box is its value instead.
+    if (RefPtr optGroup = dynamicDowncast<HTMLOptGroupElement>(*node); optGroup && !isListBoxOption()) {
+        if (String groupLabel = optGroup->groupLabelText(); !groupLabel.isEmpty())
+            textOrder.append(AccessibilityText(WTF::move(groupLabel), AccessibilityTextSource::Alternative));
+    }
+
     if (RefPtr image = dynamicDowncast<HTMLImageElement>(*node)) {
         // https://github.com/w3c/aria/pull/2224
         // Per html-aam, <img> elements that are unlabeled (e.g., alt attribute, ARIA, title) derive accname
@@ -3646,7 +3652,8 @@ void AccessibilityNodeObject::visibleText(Vector<AccessibilityText>& textOrder) 
         return;
 
     if (RefPtr input = dynamicDowncast<HTMLInputElement>(*node); input && input->isTextButton()) {
-        textOrder.append(AccessibilityText(input->valueWithDefault(), AccessibilityTextSource::Visible));
+        if (String value = input->valueWithDefault(); !value.isEmpty())
+            textOrder.append(AccessibilityText(WTF::move(value), AccessibilityTextSource::Visible));
         return;
     }
 
