@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>CSS Ruby Test: inline margins of an annotation narrower than its base</title>
+<link rel="help" href="https://drafts.csswg.org/css-ruby-1/#interlinear-inline">
+<link rel="match" href="ruby-annotation-inline-margins-001-ref.html">
+<meta name="assert" content="Each ruby annotation is sized to exactly span its column, so the inline margins of an annotation narrower than its base change the size of its border box within the column.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+body { margin: 0; font: 40px/1 Ahem; }
+div { margin-bottom: 20px; }
+ruby { color: transparent; }
+rt { font-size: 20px; color: green; }
+</style>
+<div><ruby>XXXXX<rt style="margin-inline: -40px">X</rt></ruby></div>
+<div><ruby>XXXXX<rt style="margin-inline-start: -40px">X</rt></ruby></div>
+<div><ruby>XXXXX<rt style="margin-inline: 20px; background: green">X</rt></ruby></div>
