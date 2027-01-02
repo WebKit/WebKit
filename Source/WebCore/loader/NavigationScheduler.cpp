@@ -613,7 +613,8 @@ public:
 private:
     const Ref<FormSubmission> m_submission;
     bool m_haveToldClient { false };
-    NavigationHistoryBehavior m_navigationHistoryBehavior { NavigationHistoryBehavior::Push };
+    // Auto: FrameLoader::loadURL replaces when the address is the document's own, and pushes otherwise.
+    NavigationHistoryBehavior m_navigationHistoryBehavior { NavigationHistoryBehavior::Auto };
 };
 
 class ScheduledPageBlock final : public ScheduledNavigation {
@@ -771,7 +772,10 @@ void NavigationScheduler::scheduleLocationChange(Document& initiatingDocument, S
         if (document && document->settings().navigationAPIEnabled() && protect(document->securityOrigin())->isSameOriginAs(securityOrigin)) {
             if (RefPtr window = document->window()) {
                 if (RefPtr navigation = window->navigation()) {
-                    auto navigationType = (historyHandling == NavigationHistoryBehavior::Replace) ? NavigationNavigationType::Replace : NavigationNavigationType::Push;
+                    // A navigation to the document's own address replaces (HTML's "navigate-convert-to-replace").
+                    bool replaces = historyHandling == NavigationHistoryBehavior::Replace
+                        || (historyHandling == NavigationHistoryBehavior::Auto && document->url() == url);
+                    auto navigationType = replaces ? NavigationNavigationType::Replace : NavigationNavigationType::Push;
                     bool isSameDocument = false;
                     FormState* formState = nullptr;
 
