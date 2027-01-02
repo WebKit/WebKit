@@ -64,6 +64,42 @@ static std::optional<std::pair<RTCNetwork::InterfaceAddress, RTCNetwork::IPAddre
     return std::make_pair(RTCNetwork::InterfaceAddress { address, webrtc::IPV6_ADDRESS_FLAG_NONE }, mask);
 }
 
+// Skip the IPv6 addresses that libwebrtc's BasicNetworkManager ignores. libwebrtc drops the scope ID when it binds a
+// socket to a network's best IP, so a link-local address never binds and ICE gathering on its network never completes.
+// A MAC-based address would expose the hardware address in host candidates.
+static bool isIgnoredIPv6Address(const struct sockaddr& address)
+{
+    auto* ipv6Address = dynamicCastToIPV6SocketAddress(address);
+    if (!ipv6Address)
+        return false;
+
+    auto bytes = asByteSpan(ipv6Address->sin6_addr);
+    bool isLinkLocal = bytes[0] == 0xFE && (bytes[1] & 0xC0) == 0x80;
+    bool isMACBased = (bytes[8] & 0x02) && bytes[11] == 0xFF && bytes[12] == 0xFE;
+    return isLinkLocal || isMACBased;
+}
+
+// Computes the network prefix like webrtc::TruncateIP(), which libwebrtc does not export.
+static RTCNetwork::IPAddress networkPrefix(const RTCNetwork::IPAddress& address, const RTCNetwork::IPAddress& mask)
+{
+    return WTF::switchOn(address.value, [](RTCNetwork::IPAddress::UnspecifiedFamily) {
+        return RTCNetwork::IPAddress { };
+    }, [&](uint32_t ipv4) {
+        if (auto* ipv4Mask = std::get_if<uint32_t>(&mask.value))
+            return RTCNetwork::IPAddress { ipv4 & *ipv4Mask };
+        return address;
+    }, [&](const std::array<uint32_t, 4>& ipv6) {
+        auto* ipv6Mask = std::get_if<std::array<uint32_t, 4>>(&mask.value);
+        if (!ipv6Mask)
+            return address;
+
+        std::array<uint32_t, 4> prefix { };
+        for (size_t index = 0; index < prefix.size(); ++index)
+            prefix[index] = ipv6[index] & (*ipv6Mask)[index];
+        return RTCNetwork::IPAddress { prefix };
+    });
+}
+
 HashMap<String, RTCNetwork> NetworkRTCMonitor::gatherNetworkMap()
 {
     struct ifaddrs* interfaces;
@@ -84,6 +120,9 @@ HashMap<String, RTCNetwork> NetworkRTCMonitor::gatherNetworkMap()
         if (!(iterator->ifa_flags & IFF_RUNNING))
             continue;
 
+        if (isIgnoredIPv6Address(*iterator->ifa_addr))
+            continue;
+
         auto address = addressFromInterface(*iterator);
         if (!address)
             continue;
@@ -93,14 +132,15 @@ HashMap<String, RTCNetwork> NetworkRTCMonitor::gatherNetworkMap()
             scopeID = address->sin6_scope_id;
 
         auto prefixLength = webrtc::CountIPMaskBits(address->second.rtcAddress());
+        auto prefix = networkPrefix(address->first.address, address->second);
 
         auto name = unsafeSpan(iterator->ifa_name);
-        auto prefixString = address->second.rtcAddress().ToString();
+        auto prefixString = prefix.rtcAddress().ToString();
         auto networkKey = makeString(name, "-"_s, prefixLength, "-"_s, std::span { prefixString });
 
         networkMap.ensure(networkKey, [&] {
             auto interfaceType = NetworkRTCSharedMonitor::singleton().adapterTypeFromInterfaceName(iterator->ifa_name);
-            return RTCNetwork { String::fromLatin1(name), String { networkKey }, address->second, prefixLength, interfaceType, 0, 0, true, false, scopeID, { } };
+            return RTCNetwork { String::fromLatin1(name), String { networkKey }, prefix, prefixLength, interfaceType, 0, 0, true, false, scopeID, { } };
         }).iterator->value.ips.append(address->first);
     }
 
