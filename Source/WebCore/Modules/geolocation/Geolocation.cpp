@@ -184,9 +184,6 @@ void Geolocation::suspend(ReasonForSuspension reason)
 
 void Geolocation::resume()
 {
-#if USE(WEB_THREAD)
-    ASSERT(WebThreadIsLockedOrDisabled());
-#endif
     ActiveDOMObject::resume();
 
     if (!m_resumeTimer.isActive())

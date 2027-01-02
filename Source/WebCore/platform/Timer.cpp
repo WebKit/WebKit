@@ -278,12 +278,7 @@ struct SameSizeAsDeferrableOneShotTimer : public SameSizeAsTimer {
 
 static_assert(sizeof(DeferrableOneShotTimer) == sizeof(SameSizeAsDeferrableOneShotTimer), "DeferrableOneShotTimer should stay small");
 
-TimerBase::TimerBase()
-{
-#if USE(WEB_THREAD)
-    RELEASE_ASSERT(WebThreadIsLockedOrDisabledInMainOrWebThread());
-#endif
-}
+TimerBase::TimerBase() = default;
 
 TimerBase::~TimerBase()
 {
@@ -501,9 +496,6 @@ void TimerBase::updateHeapIfNeeded(MonotonicTime oldTime)
 
 void TimerBase::setNextFireTime(MonotonicTime newTime)
 {
-#if USE(WEB_THREAD)
-    RELEASE_ASSERT(WebThreadIsLockedOrDisabledInMainOrWebThread());
-#endif
     ASSERT_WITH_SECURITY_IMPLICATION(canCurrentThreadIDAccessThreadLocalData(m_creationThreadID));
     bool timerHasBeenDeleted = m_unalignedNextFireTime.isNaN();
     RELEASE_ASSERT_WITH_SECURITY_IMPLICATION(!timerHasBeenDeleted);

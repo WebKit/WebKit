@@ -123,10 +123,6 @@
 #define USE_UIKIT_EDITING 1
 #endif
 
-#if PLATFORM(IOS_FAMILY)
-#define USE_WEB_THREAD 1
-#endif
-
 #if OS(UNIX)
 #define USE_PTHREADS 1
 #endif

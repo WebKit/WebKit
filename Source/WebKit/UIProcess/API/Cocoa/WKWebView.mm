@@ -1119,7 +1119,7 @@ static void addBrowsingContextControllerMethodStubsIfNeeded()
 
 - (WKNavigation *)loadRequest:(NSURLRequest *)request
 {
-    if (!isUIThread())
+    if (!isMainRunLoop())
         RELEASE_LOG_FAULT(Loading, "WKWebView APIs must be called from the main thread");
 
     THROW_IF_SUSPENDED;

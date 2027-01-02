@@ -639,7 +639,6 @@ platform/ios/wak/WKGraphics.mm @nonARC
 platform/ios/wak/WKView.mm @nonARC
 platform/ios/wak/WebCoreThread.mm @nonARC
 platform/ios/wak/WebCoreThreadRun.cpp
-platform/ios/wak/WebCoreThreadSystemInterface.cpp
 platform/mac/CursorMac.mm @nonARC @no-unify-when(bundle<=8)
 platform/mac/DataDetectorHighlight.mm @nonARC
 platform/mac/HIDDevice.cpp

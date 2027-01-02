@@ -21,11 +21,6 @@ module wtf [system] {
         export *
     }
 
-    explicit module WebCoreThread {
-        header "ios/WebCoreThread.h"
-        export *
-    }
-
     explicit module Platform {
         header "Platform.h"
         private textual header "PlatformCallingConventions.h"

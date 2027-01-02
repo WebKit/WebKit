@@ -34,14 +34,14 @@ static std::optional<ProcessIdentifier> globalIdentifier;
 
 ProcessIdentifier generateIdentifier()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     static uint64_t nextIdentifier { 1 };
     return ProcessIdentifier(nextIdentifier++);
 }
 
 void setIdentifier(ProcessIdentifier processIdentifier)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     globalIdentifier = processIdentifier;
 }
 

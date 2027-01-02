@@ -46,6 +46,7 @@
 #import <pal/spi/cocoa/QuartzCoreSPI.h>
 #import <wtf/CheckedRef.h>
 #import <wtf/CrossThreadCopier.h>
+#import <wtf/RunLoop.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/WorkQueue.h>
 
@@ -251,7 +252,7 @@ VideoFullscreenControllerContext::~VideoFullscreenControllerContext()
         while (!protectedThis->m_playbackClients.isEmpty())
             protect(*protectedThis->m_playbackClients.begin())->modelDestroyed();
     };
-    if (isUIThread()) {
+    if (isMainThread()) {
         WebThreadLock();
         notifyClientsModelWasDestroyed();
         m_playbackModel = nullptr;
@@ -265,7 +266,7 @@ VideoFullscreenControllerContext::~VideoFullscreenControllerContext()
 void VideoFullscreenControllerContext::requestUpdateInlineRect()
 {
 #if PLATFORM(IOS_FAMILY)
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] () mutable {
         IntRect clientRect = elementRectInWindow(m_videoElement.get());
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), this, clientRect] {
@@ -280,7 +281,7 @@ void VideoFullscreenControllerContext::requestUpdateInlineRect()
 void VideoFullscreenControllerContext::requestVideoContentLayer()
 {
 #if PLATFORM(IOS_FAMILY)
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, videoFullscreenLayer = retainPtr([m_videoFullscreenView layer])] () mutable {
         [videoFullscreenLayer setBackgroundColor:cachedCGColor(WebCore::Color::transparentBlack).get()];
         protect(m_presentationModel)->setVideoFullscreenLayer(videoFullscreenLayer.get(), [protectedThis = WTF::move(protectedThis), this] () mutable {
@@ -300,7 +301,7 @@ void VideoFullscreenControllerContext::requestVideoContentLayer()
 void VideoFullscreenControllerContext::returnVideoContentLayer()
 {
 #if PLATFORM(IOS_FAMILY)
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, videoFullscreenLayer = retainPtr([m_videoFullscreenView layer])] () mutable {
         [videoFullscreenLayer setBackgroundColor:cachedCGColor(WebCore::Color::transparentBlack).get()];
         protect(m_presentationModel)->setVideoFullscreenLayer(nil, [protectedThis = WTF::move(protectedThis), this] () mutable {
@@ -319,7 +320,7 @@ void VideoFullscreenControllerContext::returnVideoContentLayer()
 
 void VideoFullscreenControllerContext::didSetupFullscreen()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, this] {
         protect(m_interface)->enterFullscreen();
     });
@@ -328,7 +329,7 @@ void VideoFullscreenControllerContext::didSetupFullscreen()
 void VideoFullscreenControllerContext::willExitFullscreen()
 {
 #if PLATFORM(WATCHOS)
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] () mutable {
         m_presentationModel->willExitFullscreen();
     });
@@ -337,7 +338,7 @@ void VideoFullscreenControllerContext::willExitFullscreen()
 
 void VideoFullscreenControllerContext::didExitFullscreen()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, this] {
         protect(m_interface)->cleanupFullscreen();
     });
@@ -345,7 +346,7 @@ void VideoFullscreenControllerContext::didExitFullscreen()
 
 void VideoFullscreenControllerContext::didCleanupFullscreen()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     protect(m_interface)->setVideoPresentationModel(nullptr);
     m_interface = nullptr;
     m_videoFullscreenView = nil;
@@ -366,7 +367,7 @@ void VideoFullscreenControllerContext::didCleanupFullscreen()
 
 void VideoFullscreenControllerContext::fullscreenMayReturnToInline()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] () mutable {
         IntRect clientRect = elementRectInWindow(m_videoElement.get());
         RunLoop::mainSingleton().dispatch([protectedThis = WTF::move(protectedThis), this, clientRect] {
@@ -563,21 +564,21 @@ void VideoFullscreenControllerContext::volumeChanged(double volume)
 
 void VideoFullscreenControllerContext::addClient(VideoPresentationModelClient& client)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     ASSERT(!m_presentationClients.contains(&client));
     m_presentationClients.add(&client);
 }
 
 void VideoFullscreenControllerContext::removeClient(VideoPresentationModelClient& client)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     ASSERT(m_presentationClients.contains(&client));
     m_presentationClients.remove(&client);
 }
 
 void VideoFullscreenControllerContext::requestFullscreenMode(HTMLMediaElementEnums::VideoFullscreenMode mode, bool finishedWithMedia)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, mode, finishedWithMedia] {
         if (m_presentationModel)
             protect(m_presentationModel)->requestFullscreenMode(mode, finishedWithMedia);
@@ -586,11 +587,11 @@ void VideoFullscreenControllerContext::requestFullscreenMode(HTMLMediaElementEnu
 
 void VideoFullscreenControllerContext::setVideoLayerFrame(FloatRect frame)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     RetainPtr<CALayer> videoFullscreenLayer = [m_videoFullscreenView layer];
     [videoFullscreenLayer setSublayerTransform:[videoFullscreenLayer transform]];
 
-    dispatchAsyncOnMainThreadWithWebThreadLockIfNeeded([protectedThis = Ref { *this }, this, frame, videoFullscreenLayer = WTF::move(videoFullscreenLayer)] {
+    RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, this, frame, videoFullscreenLayer = WTF::move(videoFullscreenLayer)] {
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
         [CATransaction setAnimationDuration:0];
@@ -605,7 +606,7 @@ void VideoFullscreenControllerContext::setVideoLayerFrame(FloatRect frame)
 
 void VideoFullscreenControllerContext::setVideoLayerGravity(MediaPlayerEnums::VideoGravity videoGravity)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, videoGravity] {
         if (m_presentationModel)
             protect(m_presentationModel)->setVideoLayerGravity(videoGravity);
@@ -614,7 +615,7 @@ void VideoFullscreenControllerContext::setVideoLayerGravity(MediaPlayerEnums::Vi
 
 void VideoFullscreenControllerContext::fullscreenModeChanged(HTMLMediaElementEnums::VideoFullscreenMode mode, ShouldNotifyMediaElement shouldNotifyMediaElement)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     if (shouldNotifyMediaElement == ShouldNotifyMediaElement::No)
         return;
 
@@ -626,78 +627,78 @@ void VideoFullscreenControllerContext::fullscreenModeChanged(HTMLMediaElementEnu
 
 bool VideoFullscreenControllerContext::hasVideo() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_presentationModel ? protect(m_presentationModel)->hasVideo() : false;
 }
 
 bool VideoFullscreenControllerContext::isChildOfElementFullscreen() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_presentationModel ? protect(m_presentationModel)->isChildOfElementFullscreen() : false;
 }
 
 bool VideoFullscreenControllerContext::isMuted() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->isMuted() : false;
 }
 
 double VideoFullscreenControllerContext::volume() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->volume() : 0;
 }
 
 bool VideoFullscreenControllerContext::isPictureInPictureActive() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->isPictureInPictureActive() : false;
 }
 
 bool VideoFullscreenControllerContext::isPictureInPictureSupported() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->isPictureInPictureSupported() : false;
 }
 
 void VideoFullscreenControllerContext::willEnterPictureInPicture()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     for (auto& client : m_presentationClients)
         client->willEnterPictureInPicture();
 }
 
 void VideoFullscreenControllerContext::didEnterPictureInPicture()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     for (auto& client : m_presentationClients)
         client->didEnterPictureInPicture();
 }
 
 void VideoFullscreenControllerContext::failedToEnterPictureInPicture()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     for (auto& client : m_presentationClients)
         client->failedToEnterPictureInPicture();
 }
 
 void VideoFullscreenControllerContext::willExitPictureInPicture()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     for (auto& client : m_presentationClients)
         client->willExitPictureInPicture();
 }
 
 void VideoFullscreenControllerContext::didExitPictureInPicture()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     for (auto& client : m_presentationClients)
         client->didExitPictureInPicture();
 }
 
 FloatSize VideoFullscreenControllerContext::videoDimensions() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_presentationModel ? protect(m_presentationModel)->videoDimensions() : FloatSize();
 }
 
@@ -717,7 +718,7 @@ void VideoFullscreenControllerContext::removeClient(PlaybackSessionModelClient& 
 
 void VideoFullscreenControllerContext::play()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->play();
@@ -726,7 +727,7 @@ void VideoFullscreenControllerContext::play()
 
 void VideoFullscreenControllerContext::pause()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->pause();
@@ -735,7 +736,7 @@ void VideoFullscreenControllerContext::pause()
 
 void VideoFullscreenControllerContext::togglePlayState()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->togglePlayState();
@@ -744,7 +745,7 @@ void VideoFullscreenControllerContext::togglePlayState()
 
 void VideoFullscreenControllerContext::toggleMuted()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->toggleMuted();
@@ -753,7 +754,7 @@ void VideoFullscreenControllerContext::toggleMuted()
 
 void VideoFullscreenControllerContext::setMuted(bool muted)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, muted] {
         if (m_playbackModel)
             protect(m_playbackModel)->setMuted(muted);
@@ -762,7 +763,7 @@ void VideoFullscreenControllerContext::setMuted(bool muted)
 
 void VideoFullscreenControllerContext::setVolume(double volume)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, volume] {
         if (m_playbackModel)
             protect(m_playbackModel)->setVolume(volume);
@@ -771,7 +772,7 @@ void VideoFullscreenControllerContext::setVolume(double volume)
 
 void VideoFullscreenControllerContext::setPlayingOnSecondScreen(bool value)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, value] {
         if (m_playbackModel)
             protect(m_playbackModel)->setPlayingOnSecondScreen(value);
@@ -780,7 +781,7 @@ void VideoFullscreenControllerContext::setPlayingOnSecondScreen(bool value)
 
 void VideoFullscreenControllerContext::beginScrubbing()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->beginScrubbing();
@@ -789,7 +790,7 @@ void VideoFullscreenControllerContext::beginScrubbing()
 
 void VideoFullscreenControllerContext::endScrubbing()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->endScrubbing();
@@ -798,7 +799,7 @@ void VideoFullscreenControllerContext::endScrubbing()
 
 void VideoFullscreenControllerContext::seekToTime(double time, double toleranceBefore, double toleranceAfter)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, time, toleranceBefore, toleranceAfter] {
         if (m_playbackModel)
             protect(m_playbackModel)->seekToTime(time, toleranceBefore, toleranceAfter);
@@ -807,7 +808,7 @@ void VideoFullscreenControllerContext::seekToTime(double time, double toleranceB
 
 void VideoFullscreenControllerContext::fastSeek(double time)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, time] {
         if (m_playbackModel)
             protect(m_playbackModel)->fastSeek(time);
@@ -816,7 +817,7 @@ void VideoFullscreenControllerContext::fastSeek(double time)
 
 void VideoFullscreenControllerContext::beginScanningForward()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->beginScanningForward();
@@ -825,7 +826,7 @@ void VideoFullscreenControllerContext::beginScanningForward()
 
 void VideoFullscreenControllerContext::beginScanningBackward()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->beginScanningBackward();
@@ -834,7 +835,7 @@ void VideoFullscreenControllerContext::beginScanningBackward()
 
 void VideoFullscreenControllerContext::endScanning()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this] {
         if (m_playbackModel)
             protect(m_playbackModel)->endScanning();
@@ -843,7 +844,7 @@ void VideoFullscreenControllerContext::endScanning()
 
 void VideoFullscreenControllerContext::setDefaultPlaybackRate(double defaultPlaybackRate)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, defaultPlaybackRate] {
         if (m_playbackModel)
             protect(m_playbackModel)->setDefaultPlaybackRate(defaultPlaybackRate);
@@ -852,7 +853,7 @@ void VideoFullscreenControllerContext::setDefaultPlaybackRate(double defaultPlay
 
 void VideoFullscreenControllerContext::setPlaybackRate(double playbackRate)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, playbackRate] {
         if (m_playbackModel)
             protect(m_playbackModel)->setPlaybackRate(playbackRate);
@@ -861,7 +862,7 @@ void VideoFullscreenControllerContext::setPlaybackRate(double playbackRate)
 
 void VideoFullscreenControllerContext::selectAudioMediaOption(uint64_t index)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, index] {
         if (m_playbackModel)
             protect(m_playbackModel)->selectAudioMediaOption(index);
@@ -870,7 +871,7 @@ void VideoFullscreenControllerContext::selectAudioMediaOption(uint64_t index)
 
 void VideoFullscreenControllerContext::selectLegibleMediaOption(uint64_t index)
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     WebThreadRun([protectedThis = Ref { *this }, this, index] {
         if (m_playbackModel)
             protect(m_playbackModel)->selectLegibleMediaOption(index);
@@ -879,25 +880,25 @@ void VideoFullscreenControllerContext::selectLegibleMediaOption(uint64_t index)
 
 double VideoFullscreenControllerContext::duration() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->duration() : 0;
 }
 
 double VideoFullscreenControllerContext::currentTime() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->currentTime() : 0;
 }
 
 double VideoFullscreenControllerContext::bufferedTime() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->bufferedTime() : 0;
 }
 
 auto VideoFullscreenControllerContext::playbackState() const -> OptionSet<PlaybackState>
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     if (m_playbackModel)
         return protect(m_playbackModel)->playbackState();
     return { };
@@ -905,55 +906,55 @@ auto VideoFullscreenControllerContext::playbackState() const -> OptionSet<Playba
 
 bool VideoFullscreenControllerContext::isPlaying() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->isPlaying() : false;
 }
 
 bool VideoFullscreenControllerContext::isStalled() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->isStalled() : false;
 }
 
 double VideoFullscreenControllerContext::defaultPlaybackRate() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->defaultPlaybackRate() : 0;
 }
 
 double VideoFullscreenControllerContext::playbackRate() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->playbackRate() : 0;
 }
 
 PlatformTimeRanges VideoFullscreenControllerContext::seekableRanges() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->seekableRanges() : PlatformTimeRanges::emptyRanges();
 }
 
 double VideoFullscreenControllerContext::seekableTimeRangesLastModifiedTime() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->seekableTimeRangesLastModifiedTime() : 0;
 }
 
 double VideoFullscreenControllerContext::liveUpdateInterval() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->liveUpdateInterval() : 0;
 }
 
 bool VideoFullscreenControllerContext::canPlayFastReverse() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->canPlayFastReverse() : false;
 }
 
 Vector<MediaSelectionOption> VideoFullscreenControllerContext::audioMediaSelectionOptions() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     if (m_playbackModel)
         return protect(m_playbackModel)->audioMediaSelectionOptions();
     return { };
@@ -961,13 +962,13 @@ Vector<MediaSelectionOption> VideoFullscreenControllerContext::audioMediaSelecti
 
 uint64_t VideoFullscreenControllerContext::audioMediaSelectedIndex() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->audioMediaSelectedIndex() : -1;
 }
 
 Vector<MediaSelectionOption> VideoFullscreenControllerContext::legibleMediaSelectionOptions() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     if (m_playbackModel)
         return protect(m_playbackModel)->legibleMediaSelectionOptions();
     return { };
@@ -975,37 +976,37 @@ Vector<MediaSelectionOption> VideoFullscreenControllerContext::legibleMediaSelec
 
 uint64_t VideoFullscreenControllerContext::legibleMediaSelectedIndex() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->legibleMediaSelectedIndex() : -1;
 }
 
 bool VideoFullscreenControllerContext::externalPlaybackEnabled() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->externalPlaybackEnabled() : false;
 }
 
 PlaybackSessionModel::ExternalPlaybackTargetType VideoFullscreenControllerContext::externalPlaybackTargetType() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->externalPlaybackTargetType() : ExternalPlaybackTargetType::TargetTypeNone;
 }
 
 String VideoFullscreenControllerContext::externalPlaybackLocalizedDeviceName() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->externalPlaybackLocalizedDeviceName() : String();
 }
 
 String VideoFullscreenControllerContext::externalPlaybackLocalizedRouteName() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->externalPlaybackLocalizedRouteName() : String();
 }
 
 bool VideoFullscreenControllerContext::wirelessVideoPlaybackDisabled() const
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     return m_playbackModel ? protect(m_playbackModel)->wirelessVideoPlaybackDisabled() : true;
 }
 
@@ -1033,7 +1034,7 @@ void VideoFullscreenControllerContext::setUpFullscreen(HTMLVideoElement& videoEl
     FloatSize videoDimensions = { (float)videoElement.videoWidth(), (float)videoElement.videoHeight() };
 
     RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, this, videoElementClientRect, videoDimensions, viewRef, mode, allowsPictureInPicture] {
-        ASSERT(isUIThread());
+        ASSERT(isMainThread());
         WebThreadLock();
         Ref<PlaybackSessionInterfaceCocoa> sessionInterface = PlaybackSessionInterfaceAVKitLegacy::create(*this);
         m_interface = VideoPresentationInterfaceAVKitLegacy::create(sessionInterface.get());
@@ -1050,14 +1051,14 @@ void VideoFullscreenControllerContext::exitFullscreen()
     ASSERT(WebThreadIsCurrent() || isMainThread());
     IntRect clientRect = elementRectInWindow(m_videoElement.get());
     RunLoop::mainSingleton().dispatch([protectedThis = Ref { *this }, this, clientRect] {
-        ASSERT(isUIThread());
+        ASSERT(isMainThread());
         protect(m_interface)->exitFullscreen(clientRect);
     });
 }
 
 void VideoFullscreenControllerContext::requestHideAndExitFullscreen()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     protect(m_interface)->requestHideAndExitFullscreen();
 }
 
@@ -1100,7 +1101,7 @@ void VideoFullscreenControllerContext::requestHideAndExitFullscreen()
 
 - (void)requestHideAndExitFullscreen
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
     if (_context)
         protect(_context)->requestHideAndExitFullscreen();
 }

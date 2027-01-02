@@ -93,8 +93,6 @@ list(APPEND WTF_PUBLIC_HEADERS
     darwin/WebKitReasonCode.h
     darwin/XPCExtras.h
 
-    ios/WebCoreThread.h
-
     posix/SocketPOSIX.h
 
     spi/cf/CFBundleSPI.h
@@ -168,14 +166,6 @@ else ()
     find_library(UIKIT_LIBRARY UIKit)
     list(APPEND WTF_LIBRARIES
         ${UIKIT_LIBRARY}
-    )
-
-    list(APPEND WTF_SOURCES
-        ios/WebCoreThread.cpp
-    )
-
-    list(APPEND WTF_PUBLIC_HEADERS
-        ios/WebCoreThread.h
     )
 endif ()
 

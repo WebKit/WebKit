@@ -53,10 +53,6 @@ private:
     const UniqueRef<ICUConverterWrapper> m_cachedConverterICU;
 };
 
-#if USE(WEB_THREAD)
-PAL_EXPORT ThreadGlobalData& threadGlobalDataSingleton();
-#else
 PAL_EXPORT ThreadGlobalData& threadGlobalDataSingleton() PURE_FUNCTION;
-#endif
 
 } // namespace PAL

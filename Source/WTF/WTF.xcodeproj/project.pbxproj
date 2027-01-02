@@ -102,7 +102,6 @@
 		1CA85CA9241B0B260071C2F5 /* RuntimeApplicationChecksCocoa.mm in Sources */ = {isa = PBXBuildFile; fileRef = 1CA85CA8241B0B260071C2F5 /* RuntimeApplicationChecksCocoa.mm */; };
 		1CF18F3B26BB579E004B1722 /* LogChannels.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1CF18F3926BB579E004B1722 /* LogChannels.cpp */; };
 		1CFD5D3D2851AB3E00A0E30B /* EnumeratedArray.h in Headers */ = {isa = PBXBuildFile; fileRef = 1CFD5D3B2851AB3E00A0E30B /* EnumeratedArray.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		1FA47C8A152502DA00568D1B /* WebCoreThread.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 1FA47C88152502DA00568D1B /* WebCoreThread.cpp */; };
 		2276E2C82FAFDAC700BD7879 /* NSTypeTraits.h in Headers */ = {isa = PBXBuildFile; fileRef = 2276E2C72FAFDAC700BD7879 /* NSTypeTraits.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		231829062EF0B0D00078588C /* MemoryDump.h in Headers */ = {isa = PBXBuildFile; fileRef = 231829052EF0B0D00078588C /* MemoryDump.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		23626E7D2F42D7330007FAB7 /* InlineMap.h in Headers */ = {isa = PBXBuildFile; fileRef = 23626E7C2F42D7330007FAB7 /* InlineMap.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -678,7 +677,6 @@
 		DDF3071327C086CC006A526F /* CFURLExtras.h in Headers */ = {isa = PBXBuildFile; fileRef = 5C1F05922164356B0039302C /* CFURLExtras.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF3072227C086CC006A526F /* RuntimeApplicationChecksCocoa.h in Headers */ = {isa = PBXBuildFile; fileRef = 1CA85CA7241B0B110071C2F5 /* RuntimeApplicationChecksCocoa.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF3073827C086CD006A526F /* TollFreeBridging.h in Headers */ = {isa = PBXBuildFile; fileRef = 4434F91B27948A65007E3E8A /* TollFreeBridging.h */; settings = {ATTRIBUTES = (Private, ); }; };
-		DDF3073B27C086CD006A526F /* WebCoreThread.h in Headers */ = {isa = PBXBuildFile; fileRef = 1FA47C89152502DA00568D1B /* WebCoreThread.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF3073E27C086CD006A526F /* strtod.h in Headers */ = {isa = PBXBuildFile; fileRef = A8A47295151A825A004123FF /* strtod.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF3074E27C086CD006A526F /* PersistentDecoder.h in Headers */ = {isa = PBXBuildFile; fileRef = 51F175281F3D486000C74950 /* PersistentDecoder.h */; settings = {ATTRIBUTES = (Private, ); }; };
 		DDF3076327C086CD006A526F /* Entitlements.h in Headers */ = {isa = PBXBuildFile; fileRef = 143DDE9720C8BE99007F76FA /* Entitlements.h */; settings = {ATTRIBUTES = (Private, ); }; };
@@ -1373,8 +1371,6 @@
 		1CF18F3926BB579E004B1722 /* LogChannels.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = LogChannels.cpp; sourceTree = "<group>"; };
 		1CF18F3A26BB579E004B1722 /* LogChannels.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LogChannels.h; sourceTree = "<group>"; };
 		1CFD5D3B2851AB3E00A0E30B /* EnumeratedArray.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = EnumeratedArray.h; sourceTree = "<group>"; };
-		1FA47C88152502DA00568D1B /* WebCoreThread.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = WebCoreThread.cpp; sourceTree = "<group>"; };
-		1FA47C89152502DA00568D1B /* WebCoreThread.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = WebCoreThread.h; sourceTree = "<group>"; };
 		2276E2C72FAFDAC700BD7879 /* NSTypeTraits.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = NSTypeTraits.h; sourceTree = "<group>"; };
 		231829052EF0B0D00078588C /* MemoryDump.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = MemoryDump.h; sourceTree = "<group>"; };
 		23626E7C2F42D7330007FAB7 /* InlineMap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = InlineMap.h; sourceTree = "<group>"; };
@@ -2276,15 +2272,6 @@
 			path = icu;
 			sourceTree = "<group>";
 		};
-		1FA47C87152502DA00568D1B /* ios */ = {
-			isa = PBXGroup;
-			children = (
-				1FA47C88152502DA00568D1B /* WebCoreThread.cpp */,
-				1FA47C89152502DA00568D1B /* WebCoreThread.h */,
-			);
-			path = ios;
-			sourceTree = "<group>";
-		};
 		2B1B1C8D2E3A879A00D7D9ED /* SaferCPPExpectations */ = {
 			isa = PBXGroup;
 			children = (
@@ -2440,7 +2427,6 @@
 				37C7CC281EA40A54007BD956 /* darwin */,
 				A8A47281151A825A004123FF /* dtoa */,
 				E361DB56289115D000B2A2B8 /* fast_float */,
-				1FA47C87152502DA00568D1B /* ios */,
 				A8A472C4151A825A004123FF /* mac */,
 				E43A46851E228B5700276B05 /* persistence */,
 				A331D96321F24A2E009F02AA /* posix */,
@@ -4182,7 +4168,6 @@
 				DD3DC91927A4BF8E007E5B61 /* WeakRandom.h in Headers */,
 				DD3DC88A27A4BF8E007E5B61 /* WeakRandomNumber.h in Headers */,
 				4606FEE72B1E901800D704F1 /* WeakRef.h in Headers */,
-				DDF3073B27C086CD006A526F /* WebCoreThread.h in Headers */,
 				260A79A260060345C45191CE /* WebKitReasonCode.h in Headers */,
 				DD4901EA27B4748A00D7E50D /* WindowsExtras.h in Headers */,
 				DD3DC8AE27A4BF8E007E5B61 /* WordLock.h in Headers */,
@@ -4866,7 +4851,6 @@
 				0F66B2921DC97BAB004A1D3F /* WallTime.cpp in Sources */,
 				0F0C03D8299820EB0064230A /* WeakPtr.cpp in Sources */,
 				A8A47414151A825B004123FF /* WeakRandomNumber.cpp in Sources */,
-				1FA47C8A152502DA00568D1B /* WebCoreThread.cpp in Sources */,
 				0FE4479C1B7AAA03009498EB /* WordLock.cpp in Sources */,
 				E388886F20C9095100E632BC /* WorkerPool.cpp in Sources */,
 				E4A0AD391A96245500536DF6 /* WorkQueue.cpp in Sources */,

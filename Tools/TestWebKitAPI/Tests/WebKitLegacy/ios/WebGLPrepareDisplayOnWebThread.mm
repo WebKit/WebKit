@@ -28,8 +28,7 @@
 #if HAVE(UIWEBVIEW)
 
 #import "Helpers/PlatformUtilities.h"
-#import <JavaScriptCore/JSVirtualMachine.h>
-#import <JavaScriptCore/JSVirtualMachineInternal.h>
+#import <JavaScriptCore/JSContext.h>
 #import <UIKit/UIKit.h>
 #import <WebCore/WebCoreThread.h>
 #import <stdlib.h>
@@ -99,9 +98,6 @@ TEST(WebKitLegacy, WebGLPrepareDisplayOnWebThread)
     RetainPtr<JSContext> jsContext = [uiWebView valueForKeyPath:@"documentView.webView.mainFrame.javaScriptContext"];
 
     EXPECT_TRUE(!!jsContext.get());
-
-    RetainPtr<JSVirtualMachine> jsVM = [jsContext virtualMachine];
-    EXPECT_TRUE(!WebThreadIsEnabled() || [jsVM isWebThreadAware]);
 
     // Release WebThread lock.
     Util::spinRunLoop(1);

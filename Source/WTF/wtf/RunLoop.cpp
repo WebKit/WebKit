@@ -36,9 +36,6 @@
 namespace WTF {
 
 SUPPRESS_UNCOUNTED_LOCAL static RunLoop* s_mainRunLoop;
-#if USE(WEB_THREAD)
-SUPPRESS_UNCOUNTED_LOCAL static RunLoop* s_webRunLoop;
-#endif
 
 // Helper class for ThreadSpecificData.
 class RunLoop::Holder {
@@ -85,25 +82,6 @@ RunLoop& RunLoop::mainSingleton()
     ASSERT(s_mainRunLoop);
     return *s_mainRunLoop;
 }
-
-#if USE(WEB_THREAD)
-void RunLoop::initializeWeb()
-{
-    RELEASE_ASSERT(!s_webRunLoop);
-    s_webRunLoop = &RunLoop::currentSingleton();
-}
-
-RunLoop& RunLoop::webSingleton()
-{
-    ASSERT(s_webRunLoop);
-    return *s_webRunLoop;
-}
-
-RunLoop* RunLoop::webIfExists()
-{
-    return s_webRunLoop;
-}
-#endif
 
 Ref<RunLoop> RunLoop::create(ASCIILiteral threadName, ThreadType threadType, ThreadQOS qos)
 {

@@ -62,8 +62,6 @@ static WorkQueue& maintenanceQueueSingleton()
 
 static void releaseLayerContents()
 {
-    if (isWebThread())
-        return;
     if (!RunLoop::isMain()) {
         RunLoop::mainSingleton().dispatch(releaseLayerContents);
         return;

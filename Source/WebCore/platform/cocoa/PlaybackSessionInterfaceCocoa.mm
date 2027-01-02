@@ -55,7 +55,7 @@ PlaybackSessionInterfaceCocoa::PlaybackSessionInterfaceCocoa(PlaybackSessionMode
 
 PlaybackSessionInterfaceCocoa::~PlaybackSessionInterfaceCocoa()
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
 }
 
 void PlaybackSessionInterfaceCocoa::initialize()
@@ -94,7 +94,7 @@ PlaybackSessionModel* PlaybackSessionInterfaceCocoa::playbackSessionModel() cons
 
 void PlaybackSessionInterfaceCocoa::modelDestroyed()
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainThread());
     invalidate();
     ASSERT(!m_playbackSessionModel);
 }

@@ -521,11 +521,6 @@ bool Heap::currentThreadAcquiredAccess() const
 {
     if (!hasAccess())
         return false;
-    if (vm().apiLock().isWebThreadAware()) {
-        // In iOS's legacy WebKit, the UI thread and WebThread share heap access: one of them acquired it, and whichever
-        // holds the web lock uses it. isMainThread() is true only on the thread holding that lock.
-        return isMainThread();
-    }
     return m_accessHolderThreadUID.loadRelaxed() == Thread::currentSingleton().uid();
 }
 #endif

@@ -301,12 +301,6 @@ JSContextGroupRef getGroupFromVirtualMachine(JSVirtualMachine *virtualMachine)
     return m_group;
 }
 
-- (BOOL)isWebThreadAware
-{
-    JSC::VM* vm = toJS(m_group);
-    return vm->apiLock().isWebThreadAware();
-}
-
 + (void)setCrashOnVMCreation:(BOOL)shouldCrash
 {
     JSC::VM::setCrashOnVMCreation(shouldCrash);

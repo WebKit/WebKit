@@ -156,7 +156,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (void)displayLinkFired:(CADisplayLink *)sender
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainRunLoop());
 
     _lastDisplayLinkFireTime = MonotonicTime::now();
 
@@ -186,7 +186,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 
 - (void)_forcedRefreshTimerFired
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainRunLoop());
 
     if (MonotonicTime::now() >= _forcedRefreshStateWhileDisplayIsNotUpdating.deadline) {
         [self _stopForcedDisplayRefresh];
@@ -216,7 +216,7 @@ ALLOW_DEPRECATED_DECLARATIONS_END
 #if ENABLE(TIMER_DRIVEN_DISPLAY_REFRESH_FOR_TESTING)
 - (void)timerFired
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainRunLoop());
     _lastDisplayLinkFireTime = MonotonicTime::now();
     if (RefPtr drawingArea = _drawingAreaProxy)
         drawingArea->didRefreshDisplay();

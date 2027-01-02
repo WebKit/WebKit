@@ -58,14 +58,14 @@ PlaybackSessionInterfaceAVKitLegacy::PlaybackSessionInterfaceAVKitLegacy(Playbac
     : PlaybackSessionInterfaceCocoa(model)
     , m_playerController(createWebAVPlayerController())
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainThread());
     [m_playerController setPlaybackSessionInterface:this];
     [m_playerController setDelegate:&model];
 }
 
 PlaybackSessionInterfaceAVKitLegacy::~PlaybackSessionInterfaceAVKitLegacy()
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainThread());
     invalidate();
 }
 

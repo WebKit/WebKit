@@ -7224,7 +7224,7 @@ static RetainPtr<NSString> insertedTextForKeyEvent(::WebEvent *event)
 
 - (void)_internalHandleKeyWebEvent:(::WebEvent *)event withCompletionHandler:(void (^)(::WebEvent *event, BOOL wasHandled))completionHandler
 {
-    if (!isUIThread()) {
+    if (!isMainRunLoop()) {
         RELEASE_LOG_FAULT(KeyHandling, "%s was invoked on a background thread.", __PRETTY_FUNCTION__);
         completionHandler(event, NO);
         return;

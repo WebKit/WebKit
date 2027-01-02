@@ -61,43 +61,6 @@ void ThreadGlobalData::destroy()
     m_destroyed = true;
 }
 
-#if USE(WEB_THREAD)
-static ThreadGlobalData* sharedMainThreadStaticData { nullptr };
-
-void ThreadGlobalData::setWebCoreThreadData()
-{
-    ASSERT(isWebThread());
-    ASSERT(&threadGlobalDataSingleton() != sharedMainThreadStaticData);
-
-    // Set WebThread's ThreadGlobalData object to be the same as the main UI thread.
-    Thread::currentSingleton().m_clientData = adoptRef(sharedMainThreadStaticData);
-
-    ASSERT(&threadGlobalDataSingleton() == sharedMainThreadStaticData);
-}
-
-ThreadGlobalData& threadGlobalDataSlow()
-{
-    auto& thread = Thread::currentSingleton();
-
-    // No need to ref the clientData as we're simply returning it right away.
-    SUPPRESS_UNCOUNTED_LOCAL if (auto* clientData = thread.m_clientData.get()) [[unlikely]]
-        return *static_cast<ThreadGlobalData*>(clientData);
-
-    Ref data = adoptRef(*new ThreadGlobalData);
-    if (pthread_main_np()) {
-        sharedMainThreadStaticData = data.ptr();
-        data->ref();
-    }
-
-
-    // No need to ref clientData here as we've just constructed it.
-    SUPPRESS_UNCOUNTED_LOCAL auto* clientData = data.ptr();
-    thread.m_clientData = WTF::move(data);
-    return *clientData;
-}
-
-#else
-
 ThreadGlobalData& threadGlobalDataSlow()
 {
     auto& thread = Thread::currentSingleton();
@@ -111,8 +74,6 @@ ThreadGlobalData& threadGlobalDataSlow()
     thread.m_clientData = WTF::move(data);
     return *clientData;
 }
-
-#endif
 
 void ThreadGlobalData::initializeQualifiedNameCache()
 {

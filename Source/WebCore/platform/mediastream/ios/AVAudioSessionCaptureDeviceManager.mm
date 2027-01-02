@@ -37,8 +37,8 @@
 #import <pal/spi/cocoa/AVFoundationSPI.h>
 #import <ranges>
 #import <wtf/Assertions.h>
-#import <wtf/BlockPtr.h>
 #import <wtf/MainThread.h>
+#import <wtf/RunLoop.h>
 #import <wtf/Vector.h>
 
 #if USE(APPLE_INTERNAL_SDK)
@@ -78,7 +78,7 @@
     if (!_callback)
         return;
 
-    callOnWebThreadOrDispatchAsyncOnMainThread([protectedSelf = retainPtr(self)]() mutable {
+    RunLoop::mainSingleton().dispatch([protectedSelf = retainPtr(self)] mutable {
         if (auto* callback = protectedSelf->_callback)
             callback->scheduleUpdateCaptureDevices();
     });
@@ -89,7 +89,7 @@
     if (!_callback)
         return;
 
-    callOnWebThreadOrDispatchAsyncOnMainThread([protectedSelf = retainPtr(self)]() mutable {
+    RunLoop::mainSingleton().dispatch([protectedSelf = retainPtr(self)] mutable {
         if (auto* callback = protectedSelf->_callback)
             callback->scheduleMediaServicesWereReset();
     });
@@ -257,10 +257,10 @@ void AVAudioSessionCaptureDeviceManager::computeCaptureDevices(CompletionHandler
 {
     m_dispatchQueue->dispatch([this, completion = WTF::move(completion)] () mutable {
         auto newAudioDevices = retrieveAudioSessionCaptureDevices();
-        callOnWebThreadOrDispatchAsyncOnMainThread(makeBlockPtr([this, completion = WTF::move(completion), newAudioDevices = WTF::move(newAudioDevices)] mutable {
+        RunLoop::mainSingleton().dispatch([this, completion = WTF::move(completion), newAudioDevices = WTF::move(newAudioDevices)] mutable {
             setAudioCaptureDevices(WTF::move(newAudioDevices));
             completion();
-        }).get());
+        });
     });
 }
 
@@ -270,11 +270,11 @@ Vector<AVAudioSessionCaptureDevice> AVAudioSessionCaptureDeviceManager::retrieve
     if (currentInput) {
         if (currentInput != m_lastDefaultMicrophone.get()) {
             auto device = AVAudioSessionCaptureDevice::createInput(currentInput, currentInput);
-            callOnWebThreadOrDispatchAsyncOnMainThread(makeBlockPtr([device = WTF::move(device)] mutable {
+            RunLoop::mainSingleton().dispatch([device = WTF::move(device)] mutable {
                 CoreAudioCaptureUnit::forEach([&device](auto& unit) {
                     unit.handleNewCurrentMicrophoneDevice(device);
                 });
-            }).get());
+            });
         }
         m_lastDefaultMicrophone = currentInput;
     }

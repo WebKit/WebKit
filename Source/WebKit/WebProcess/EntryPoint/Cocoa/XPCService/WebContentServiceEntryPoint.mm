@@ -35,7 +35,6 @@
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-#import <WebCore/WebCoreThreadSystemInterface.h>
 #import <pal/spi/ios/GraphicsServicesSPI.h>
 #endif
 
@@ -54,7 +53,6 @@ void WEBCONTENT_SERVICE_INITIALIZER(xpc_connection_t connection, xpc_object_t in
 
 #if PLATFORM(IOS_FAMILY)
     GSInitialize();
-    InitWebCoreThreadSystemInterface();
 #endif // PLATFORM(IOS_FAMILY)
 
     WebKit::XPCServiceInitializer<WebKit::WebProcess, WebKit::XPCServiceInitializerDelegate, true>(connection, initializerMessage);

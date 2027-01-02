@@ -42,7 +42,7 @@ Ref<PlaybackSessionInterfaceTVOS> PlaybackSessionInterfaceTVOS::create(PlaybackS
 PlaybackSessionInterfaceTVOS::PlaybackSessionInterfaceTVOS(PlaybackSessionModel& model)
     : PlaybackSessionInterfaceCocoa { model }
 {
-    ASSERT(isUIThread());
+    ASSERT(isMainThread());
 }
 
 } // namespace WebCore

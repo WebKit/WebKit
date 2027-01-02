@@ -33,14 +33,12 @@
 #import "LayerHostingContext.h"
 #import "SandboxInitializationParameters.h"
 #import <WebCore/NotImplemented.h>
-#import <WebCore/WebCoreThreadSystemInterface.h>
 
 namespace WebKit {
 using namespace WebCore;
 
 void GPUProcess::initializeProcess(const AuxiliaryProcessInitializationParameters&)
 {
-    InitWebCoreThreadSystemInterface();
 }
 
 void GPUProcess::initializeProcessName(const AuxiliaryProcessInitializationParameters&)

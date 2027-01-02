@@ -34,10 +34,6 @@
 #import <wtf/RefPtr.h>
 #import <wtf/darwin/DispatchExtras.h>
 
-#if USE(WEB_THREAD)
-#import "WebCoreThreadRun.h"
-#endif
-
 namespace WebCore {
 
 // The maximum number of seconds we'll try to wait for a resource to be disk cached before we forget the request.
@@ -74,15 +70,7 @@ DiskCacheMonitor::DiskCacheMonitor(const ResourceRequest& request, PAL::SessionI
         rawMonitor = nullptr;
     };
 
-#if USE(WEB_THREAD)
-    auto cancelMonitorBlockToRun = ^{
-        WebThreadRun(cancelMonitorBlock);
-    };
-#else
-    auto cancelMonitorBlockToRun = cancelMonitorBlock;
-#endif
-
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC * diskCacheMonitorTimeout), mainDispatchQueueSingleton(), cancelMonitorBlockToRun);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC * diskCacheMonitorTimeout), mainDispatchQueueSingleton(), cancelMonitorBlock);
 
     // Set up the disk caching callback to create the ShareableResource and send it to the WebProcess.
     auto block = ^(CFCachedURLResponseRef cachedResponse) {
@@ -101,17 +89,7 @@ DiskCacheMonitor::DiskCacheMonitor(const ResourceRequest& request, PAL::SessionI
         monitor->resourceBecameFileBacked(*fileBackedBuffer);
     };
 
-#if USE(WEB_THREAD)
-    auto blockToRun = ^(CFCachedURLResponseRef response) {
-        auto strongResponse = retainPtr(response);
-        WebThreadRun(^{
-            block(strongResponse.get());
-        });
-    };
-#else
-    auto blockToRun = block;
-#endif
-    _CFCachedURLResponseSetBecameFileBackedCallBackBlock(cachedResponse, blockToRun, mainDispatchQueueSingleton());
+    _CFCachedURLResponseSetBecameFileBackedCallBackBlock(cachedResponse, block, mainDispatchQueueSingleton());
 }
 
 void DiskCacheMonitor::resourceBecameFileBacked(SharedBuffer& fileBackedBuffer)

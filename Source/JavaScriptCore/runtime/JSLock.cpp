@@ -32,10 +32,6 @@
 #include <wtf/Threading.h>
 #include <wtf/threads/Signals.h>
 
-#if USE(WEB_THREAD)
-#include <wtf/ios/WebCoreThread.h>
-#endif
-
 #if PLATFORM(COCOA)
 #include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #endif
@@ -90,12 +86,6 @@ void JSLock::lock()
 void JSLock::lock(intptr_t lockCount) WTF_IGNORES_THREAD_SAFETY_ANALYSIS
 {
     ASSERT(lockCount > 0);
-#if USE(WEB_THREAD)
-    if (m_isWebThreadAware) {
-        ASSERT(WebCoreWebThreadIsEnabled && WebCoreWebThreadIsEnabled());
-        WebCoreWebThreadLock();
-    }
-#endif
 
     bool success = m_lock.tryLock();
     if (!success) [[unlikely]] {

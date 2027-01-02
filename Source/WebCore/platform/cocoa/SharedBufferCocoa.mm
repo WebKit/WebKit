@@ -49,11 +49,11 @@
 
 + (void)initialize
 {
-#if !USE(WEB_THREAD)
+#if !PLATFORM(IOS_FAMILY)
     JSC::initialize();
     WTF::initializeMainThread();
     WebCore::populateJITOperations();
-#endif // !USE(WEB_THREAD)
+#endif
 }
 
 - (void)dealloc

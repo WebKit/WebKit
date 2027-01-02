@@ -28,26 +28,13 @@
 
 #include <wtf/NeverDestroyed.h>
 
-#if USE(WEB_THREAD)
-#include "WebCoreThread.h"
-#endif
-
 namespace WebCore {
 
 static const Seconds updateStateSoonInterval { 2_s };
 
-NODELETE SUPPRESS_NODELETE static bool shouldSuppressThreadSafetyCheck()
-{
-#if USE(WEB_THREAD)
-    return WebThreadIsEnabled();
-#else
-    return false;
-#endif
-}
-
 NetworkStateNotifier& NetworkStateNotifier::singleton()
 {
-    RELEASE_ASSERT(shouldSuppressThreadSafetyCheck() || isMainThread());
+    RELEASE_ASSERT(isMainThread());
     static NeverDestroyed<NetworkStateNotifier> networkStateNotifier;
     return networkStateNotifier;
 }

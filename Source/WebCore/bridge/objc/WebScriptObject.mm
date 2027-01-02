@@ -170,7 +170,7 @@ void disconnectWindowWrapper(WebScriptObject *windowWrapper)
 
 + (void)initialize
 {
-#if !USE(WEB_THREAD)
+#if !PLATFORM(IOS_FAMILY)
     JSC::initialize();
     WTF::initializeMainThread();
     WebCore::populateJITOperations();

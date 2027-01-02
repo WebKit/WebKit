@@ -35,7 +35,6 @@
 #import <UIKit/UIKit.h>
 #import <WebCore/CertificateInfo.h>
 #import <WebCore/NotImplemented.h>
-#import <WebCore/WebCoreThreadSystemInterface.h>
 #import <pal/spi/cf/CFNetworkSPI.h>
 #import <wtf/cocoa/Entitlements.h>
 
@@ -45,7 +44,6 @@ namespace WebKit {
 
 void NetworkProcess::initializeProcess(const AuxiliaryProcessInitializationParameters&)
 {
-    InitWebCoreThreadSystemInterface();
 }
 
 void NetworkProcess::initializeProcessName(const AuxiliaryProcessInitializationParameters&)
