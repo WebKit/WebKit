@@ -440,6 +440,7 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/mediasession/MediaSessionActionHandler.h
     Modules/mediasession/MediaSessionActionHandlerOptions.h
     Modules/mediasession/MediaSessionArtworkSizing.h
+    Modules/mediasession/MediaSessionCaptionTrack.h
     Modules/mediasession/MediaSessionCoordinator.h
     Modules/mediasession/MediaSessionCoordinatorPrivate.h
     Modules/mediasession/MediaSessionCoordinatorState.h
@@ -594,8 +595,10 @@ set(WebCore_PRIVATE_FRAMEWORK_HEADERS
     Modules/url-pattern/URLPatternComponent.h
     Modules/url-pattern/URLPatternInit.h
     Modules/url-pattern/URLPatternOptions.h
+    Modules/url-pattern/URLPatternParser.h
     Modules/url-pattern/URLPatternPartListMatcher.h
     Modules/url-pattern/URLPatternResult.h
+    Modules/url-pattern/URLPatternTokenizer.h
 
     Modules/web-locks/WebLock.h
     Modules/web-locks/WebLockIdentifier.h

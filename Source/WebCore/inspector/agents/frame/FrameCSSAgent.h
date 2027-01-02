@@ -137,10 +137,10 @@ private:
     RefPtr<Inspector::Protocol::CSS::CSSRule> buildObjectForRule(CSSRule*);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::RuleMatch>> buildArrayForMatchedRuleList(const Vector<Style::MatchedStyleRule>&, Style::Resolver&, Element&);
     Ref<JSON::ArrayOf<Inspector::Protocol::CSS::CSSRule>> buildArrayForKeyframes(Element&, const Style::ComputedStyle&);
-    void collectAllStyleSheets(Vector<InspectorStyleSheet*>&);
-    void collectAllDocumentStyleSheets(Document&, Vector<CSSStyleSheet*>&);
-    void collectStyleSheets(CSSStyleSheet*, Vector<CSSStyleSheet*>&);
-    void setActiveStyleSheetsForDocument(Document&, Vector<CSSStyleSheet*>&);
+    void collectAllStyleSheets(Vector<Ref<InspectorStyleSheet>>&);
+    void collectAllDocumentStyleSheets(Document&, Vector<Ref<CSSStyleSheet>>&);
+    void collectStyleSheets(CSSStyleSheet*, Vector<Ref<CSSStyleSheet>>&);
+    void setActiveStyleSheetsForDocument(Document&, Vector<Ref<CSSStyleSheet>>&);
     InspectorStyleSheet* createInspectorStyleSheetForDocument(Document&);
     NODELETE Inspector::Protocol::CSS::StyleSheetOrigin detectOrigin(CSSStyleSheet*, Document*);
     void nodeHasLayoutFlagsChange(Node&);

@@ -152,7 +152,7 @@ void AutoTableLayout::recalcColumn(unsigned effCol)
                     columnLayout.minLogicalWidth = std::max(columnLayout.minLogicalWidth, cell->maxLogicalWidthForColumnSizing() ? 1.f : 0.f);
 
                     // This spanning cell originates in this column. Add the cell to the spanning cells list.
-                    m_spanCells.append(cell.get());
+                    m_spanCells.append(*cell);
                 }
             }
         }

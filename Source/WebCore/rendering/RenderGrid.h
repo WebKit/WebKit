@@ -219,8 +219,8 @@ private:
     void populateExplicitGridAndOrderIterator();
     GridArea createEmptyGridAreaAtSpecifiedPositionsOutsideGrid(const RenderBox&, Style::GridTrackSizingDirection, const GridSpan&) const;
     bool isPlacedWithinExtrinsicallySizedExplicitTracks(const RenderBox&) const;
-    void placeSpecifiedMajorAxisItemsOnGrid(const Vector<RenderBox*>&);
-    void placeAutoMajorAxisItemsOnGrid(const Vector<RenderBox*>&);
+    void placeSpecifiedMajorAxisItemsOnGrid(const Vector<CheckedPtr<RenderBox>>&);
+    void placeAutoMajorAxisItemsOnGrid(const Vector<CheckedPtr<RenderBox>>&);
     typedef std::pair<unsigned, unsigned> AutoPlacementCursor;
     void placeAutoMajorAxisItemOnGrid(RenderBox&, AutoPlacementCursor&);
     NODELETE Style::GridTrackSizingDirection autoPlacementMajorAxisDirection() const;
@@ -235,7 +235,7 @@ private:
 
     void repeatTracksSizingIfNeeded(LayoutUnit availableSpaceForColumns, LayoutUnit availableSpaceForRows, RenderGridLayoutState&);
 
-    void updateGridAreaForAspectRatioItems(const Vector<RenderBox*>&, RenderGridLayoutState&, GridLanesResultRef);
+    void updateGridAreaForAspectRatioItems(const Vector<CheckedPtr<RenderBox>>&, RenderGridLayoutState&, GridLanesResultRef);
 
     void layoutGridItems(RenderGridLayoutState&, GridLanesResultRef);
     void layoutGridLanesItems(RenderGridLayoutState&, const GridLanesResult&);
@@ -280,7 +280,7 @@ private:
 
     bool aspectRatioPrefersInline(const RenderBox& gridItem, bool blockFlowIsColumnAxis);
 
-    Vector<RenderBox*> computeAspectRatioDependentAndBaselineItems(RenderGridLayoutState&);
+    Vector<CheckedPtr<RenderBox>> computeAspectRatioDependentAndBaselineItems(RenderGridLayoutState&);
 
     GridSpan gridSpanForOutOfFlowGridItem(const RenderBox&, Style::GridTrackSizingDirection) const;
 

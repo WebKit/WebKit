@@ -288,8 +288,8 @@ unsigned ScrollingTreeFrameScrollingNodeMac::exposedUnfilledArea() const
 {
     Region paintedVisibleTiles;
 
-    Deque<CALayer*> layerQueue;
-    layerQueue.append(scrolledContentsLayer());
+    Deque<RetainPtr<CALayer>> layerQueue;
+    layerQueue.append(static_cast<CALayer*>(scrolledContentsLayer()));
     PlatformLayerList tiles;
 
     while (!layerQueue.isEmpty() && tiles.isEmpty()) {

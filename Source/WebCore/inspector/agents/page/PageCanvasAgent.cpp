@@ -172,19 +172,19 @@ void PageCanvasAgent::frameNavigated(LocalFrame& frame)
         return;
     }
 
-    Vector<InspectorCanvas*> inspectorCanvases;
+    Vector<Ref<InspectorCanvas>> inspectorCanvases;
     for (auto& inspectorCanvas : borrow(m_identifierToInspectorCanvas).values()) {
         if (!inspectorCanvas->canvasContext())
             continue;
         for (Ref canvasElement : protect(inspectorCanvas)->canvasElements()) {
             if (canvasElement->document().frame() == &frame) {
-                inspectorCanvases.append(inspectorCanvas.ptr());
+                inspectorCanvases.append(inspectorCanvas);
                 break;
             }
         }
     }
-    for (RefPtr inspectorCanvas : inspectorCanvases)
-        unbindCanvas(*inspectorCanvas);
+    for (auto& inspectorCanvas : borrow(inspectorCanvases))
+        unbindCanvas(inspectorCanvas.get());
 }
 
 #if ENABLE(WEBGPU)

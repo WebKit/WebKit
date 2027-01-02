@@ -25,7 +25,7 @@
 
 #pragma once
 
-#include "URLPatternTokenizer.h"
+#include <WebCore/URLPatternTokenizer.h>
 #include <wtf/text/StringBuilder.h>
 #include <wtf/text/WTFString.h>
 

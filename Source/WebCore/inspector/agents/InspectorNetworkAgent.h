@@ -32,6 +32,7 @@
 #pragma once
 
 #include "InspectorInstrumentation.h"
+#include "InspectorNetworkIntercept.h"
 #include "InspectorPageAgent.h"
 #include "InspectorWebAgentBase.h"
 #include "NetworkAgentInstrumentation.h"

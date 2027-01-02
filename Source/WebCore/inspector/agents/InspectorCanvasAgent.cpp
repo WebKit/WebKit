@@ -1132,13 +1132,13 @@ void InspectorCanvasAgent::unbindCanvas(InspectorCanvas& inspectorCanvas)
     if (RefPtr context = inspectorCanvas.canvasContext())
         protect(context->canvasBase())->removeObserver(*this);
 
-    Vector<InspectorShaderProgram*> programsToRemove;
+    Vector<Ref<InspectorShaderProgram>> programsToRemove;
     for (auto& inspectorProgram : m_identifierToInspectorProgram.values()) {
         if (&inspectorProgram->canvas() == &inspectorCanvas)
-            programsToRemove.append(inspectorProgram.ptr());
+            programsToRemove.append(inspectorProgram);
     }
-    for (RefPtr inspectorProgram : programsToRemove)
-        unbindProgram(*inspectorProgram);
+    for (auto& inspectorProgram : borrow(programsToRemove))
+        unbindProgram(inspectorProgram.get());
 
     String identifier = inspectorCanvas.identifier();
     m_identifierToInspectorCanvas.remove(identifier.impl());

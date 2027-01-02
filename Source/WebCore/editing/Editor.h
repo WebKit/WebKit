@@ -25,6 +25,7 @@
 
 #pragma once
 
+#include <WebCore/CompositionHighlight.h>
 #include <WebCore/CompositionUnderline.h>
 #include <WebCore/EditAction.h>
 #include <WebCore/EditingBehavior.h>
@@ -97,7 +98,6 @@ class CachedMatchFinder;
 class WritingSuggestionData;
 
 struct BlockPresentationIntent;
-struct CompositionHighlight;
 struct DictationAlternative;
 struct FontAttributes;
 struct PasteboardPlainText;

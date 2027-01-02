@@ -405,7 +405,7 @@ void MediaSourcePrivate::updateBufferedRanges()
     const bool ended = m_readyState.load() == MediaSourceReadyState::Ended;
     Vector<PlatformTimeRanges> activeRanges(m_activeSourceBuffers.size(), [&](size_t index) {
         assertIsCurrent(m_dispatcher.get());
-        auto it = m_bufferedRanges.find(m_activeSourceBuffers[index]);
+        auto it = m_bufferedRanges.find(m_activeSourceBuffers[index].get());
         return it == m_bufferedRanges.end()
             ? PlatformTimeRanges { }
             : SourceBufferPrivate::computeBufferedRanges(it->value, ended);

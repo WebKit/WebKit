@@ -167,9 +167,9 @@ bool sharedBufferContent(RefPtr<FragmentedSharedBuffer>&& bufferMoveIn, const St
     return dataContent(buffer ? buffer->makeContiguous()->span() : std::span<const uint8_t> { }, textEncodingName, withBase64Encode, result);
 }
 
-Vector<CachedResource*> cachedResourcesForFrame(LocalFrame* frame)
+Vector<Ref<CachedResource>> cachedResourcesForFrame(LocalFrame* frame)
 {
-    Vector<CachedResource*> result;
+    Vector<Ref<CachedResource>> result;
 
     for (auto& cachedResourceHandle : protect(frame->document())->cachedResourceLoader().allCachedResources().values()) {
         RefPtr cachedResource = cachedResourceHandle;
@@ -190,7 +190,7 @@ Vector<CachedResource*> cachedResourcesForFrame(LocalFrame* frame)
             break;
         }
 
-        result.append(cachedResource);
+        result.append(cachedResource.releaseNonNull());
     }
 
     return result;
@@ -202,7 +202,7 @@ static Vector<URL> allResourcesURLsForFrame(LocalFrame& frame)
 
     result.append(protect(frame.loader().documentLoader())->url());
 
-    for (RefPtr cachedResource : cachedResourcesForFrame(&frame))
+    for (auto& cachedResource : cachedResourcesForFrame(&frame))
         result.append(cachedResource->url());
 
     return result;
@@ -279,16 +279,16 @@ Vector<Inspector::FrameResource> buildResourceDataForFrame(LocalFrame& frame)
 {
     Vector<Inspector::FrameResource> resources;
     Ref cachedResourceLoader = protect(frame.document())->cachedResourceLoader();
-    for (RefPtr cachedResource : cachedResourcesForFrame(&frame)) {
+    for (auto& cachedResource : cachedResourcesForFrame(&frame)) {
         Inspector::FrameResource resource;
-        resource.url = cachedResourceLoader->urlWithRequestedFragmentIdentifier(*cachedResource).string();
-        resource.type = inspectorResourceType(*cachedResource);
+        resource.url = cachedResourceLoader->urlWithRequestedFragmentIdentifier(cachedResource.get()).string();
+        resource.type = inspectorResourceType(cachedResource.get());
         resource.mimeType = cachedResource->response().mimeType();
         if (cachedResource->wasCanceled())
             resource.canceled = true;
         else if (cachedResource->status() == CachedResource::LoadError || cachedResource->status() == CachedResource::DecodeError)
             resource.failed = true;
-        resource.sourceMapURL = sourceMapURLForResource(cachedResource.get());
+        resource.sourceMapURL = sourceMapURLForResource(cachedResource.ptr());
         resource.targetId = cachedResource->resourceRequest().initiatorIdentifier();
         resources.append(WTF::move(resource));
     }

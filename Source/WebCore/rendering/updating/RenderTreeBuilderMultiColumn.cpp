@@ -196,14 +196,16 @@ RenderObject* RenderTreeBuilder::MultiColumn::resolveMovedChild(RenderFragmented
 void RenderTreeBuilder::MultiColumn::restoreColumnSpannersForContainer(RenderMultiColumnFlow& multiColumnFlow, const RenderElement& container)
 {
     auto& spanners = multiColumnFlow.spannerMap();
-    Vector<RenderMultiColumnSpannerPlaceholder*> placeholdersToRestore;
+    Vector<SingleThreadWeakPtr<RenderMultiColumnSpannerPlaceholder>> placeholdersToRestore;
     for (auto spannerAndPlaceholder : spanners) {
         auto& placeholder = spannerAndPlaceholder.value;
         if (!placeholder || !placeholder->isDescendantOf(&container))
             continue;
-        placeholdersToRestore.append(placeholder.get());
+        placeholdersToRestore.append(placeholder);
     }
     for (CheckedPtr placeholder : placeholdersToRestore) {
+        if (!placeholder)
+            continue;
         CheckedPtr spanner = placeholder->spanner();
         if (!spanner) {
             ASSERT_NOT_REACHED();
@@ -330,11 +332,13 @@ void RenderTreeBuilder::MultiColumn::destroyFragmentedFlow(RenderBlockFlow& flow
 
     // Move spanners back to their original DOM position in the tree, and destroy the placeholders.
     auto& spanners = multiColumnFlow->spannerMap();
-    Vector<RenderMultiColumnSpannerPlaceholder*> placeholdersToDelete;
+    Vector<SingleThreadWeakPtr<RenderMultiColumnSpannerPlaceholder>> placeholdersToDelete;
     for (auto spannerAndPlaceholder : spanners)
-        placeholdersToDelete.append(spannerAndPlaceholder.value.get());
+        placeholdersToDelete.append(spannerAndPlaceholder.value);
     Vector<std::pair<RenderElement*, RenderPtr<RenderObject>>> parentAndSpannerList;
     for (CheckedPtr placeholder : placeholdersToDelete) {
+        if (!placeholder)
+            continue;
         CheckedPtr spannerOriginalParent = placeholder->parent();
         if (spannerOriginalParent == multiColumnFlow)
             spannerOriginalParent = &flow;

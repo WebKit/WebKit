@@ -75,7 +75,7 @@ private:
     void checkForSpanner();
 
     CheckedPtr<RenderObject> m_current;
-    Vector<RenderMultiColumnSpannerPlaceholder*> m_spannerStack;
+    Vector<CheckedPtr<RenderMultiColumnSpannerPlaceholder>> m_spannerStack;
 };
 
 class RenderHighlight {

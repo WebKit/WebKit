@@ -76,7 +76,7 @@ HIDDevice::HIDDevice(IOHIDDeviceRef device)
 Vector<HIDElement> HIDDevice::uniqueInputElementsInDeviceTreeOrder() const
 {
     HashSet<IOHIDElementCookie> encounteredCookies;
-    Deque<IOHIDElementRef> elementQueue;
+    Deque<RetainPtr<IOHIDElementRef>> elementQueue;
 
     RetainPtr<CFArrayRef> elements = adoptCF(IOHIDDeviceCopyMatchingElements(m_rawDevice.get(), NULL, kIOHIDOptionsTypeNone));
     CFIndex count = elements ? CFArrayGetCount(elements.get()) : 0;

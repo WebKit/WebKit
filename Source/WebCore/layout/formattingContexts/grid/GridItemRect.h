@@ -26,6 +26,10 @@
 #pragma once
 
 #include "GridAreaLines.h"
+#include "LayoutElementBox.h"
+#include "LayoutRect.h"
+#include "RectEdges.h"
+#include <wtf/CheckedRef.h>
 
 namespace WebCore::Layout {
 

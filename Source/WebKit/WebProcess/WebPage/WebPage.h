@@ -75,6 +75,7 @@
 #include <WebCore/ShareableBitmap.h>
 #include <WebCore/SimpleRange.h>
 #include <WebCore/SubstituteData.h>
+#include <WebCore/TextExtractionTypes.h>
 #include <WebCore/URLKeepingBlobAlive.h>
 #include <WebCore/UserContentTypes.h>
 #include <WebCore/UserGestureTokenIdentifier.h>
@@ -432,7 +433,6 @@ using UserMediaRequestIdentifier = ObjectIdentifier<UserMediaRequestIdentifierTy
 
 namespace TextExtraction {
 struct FilterRuleData;
-struct FilterRule;
 }
 
 namespace WritingTools {

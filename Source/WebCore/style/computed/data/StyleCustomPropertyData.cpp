@@ -131,10 +131,10 @@ bool CustomPropertyData::operator==(const CustomPropertyData& other) const
 template<typename Callback>
 void CustomPropertyData::forEachInternal(NOESCAPE const Callback& callback) const
 {
-    Vector<const CustomPropertyData*, maximumAncestorCount> descendants;
+    Vector<Ref<const CustomPropertyData>, maximumAncestorCount> descendants;
 
     auto isOverridenByDescendants = [&](auto& key) {
-        for (RefPtr descendant : descendants) {
+        for (auto& descendant : descendants) {
             if (descendant->m_ownValues.contains(key))
                 return true;
         }
@@ -152,7 +152,7 @@ void CustomPropertyData::forEachInternal(NOESCAPE const Callback& callback) cons
         }
         if (!propertyData->m_parentValues)
             return;
-        descendants.append(propertyData.get());
+        descendants.append(*propertyData);
         propertyData = propertyData->m_parentValues;
     }
 }

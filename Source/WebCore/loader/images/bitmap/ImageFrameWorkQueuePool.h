@@ -26,6 +26,7 @@
 #pragma once
 
 #include "ImageFrameWorkQueue.h"
+#include <wtf/CheckedPtr.h>
 #include <wtf/HashMap.h>
 #include <wtf/PriorityQueue.h>
 #include <wtf/text/TextStream.h>
@@ -71,7 +72,7 @@ private:
     Vector<Ref<ImageFrameWorkQueue>> m_idleWorkQueues;
 
     HashMap<const BitmapImageSource*, Ref<ImageFrameWorkQueue>> m_mapper;
-    HashMap<Ref<ImageFrameWorkQueue>, Vector<const BitmapImageSource*>> m_reverseMapper;
+    HashMap<Ref<ImageFrameWorkQueue>, Vector<CheckedPtr<const BitmapImageSource>>> m_reverseMapper;
 };
 
 inline ImageFrameWorkQueuePool& sharedWorkQueuePool()

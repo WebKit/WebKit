@@ -177,7 +177,7 @@ struct RequestExtras {
 namespace ResourceUtilities {
 
 WEBCORE_EXPORT bool sharedBufferContent(RefPtr<WebCore::FragmentedSharedBuffer>&&, const String& textEncodingName, bool withBase64Encode, String* result);
-WEBCORE_EXPORT Vector<WebCore::CachedResource*> cachedResourcesForFrame(WebCore::LocalFrame*);
+WEBCORE_EXPORT Vector<Ref<WebCore::CachedResource>> cachedResourcesForFrame(WebCore::LocalFrame*);
 // Adds the cookies the frame's document would send to its own URL and to each of its cached subresources' URLs.
 // FrameSiteOnly skips URLs on a site other than the frame's, which a Site Isolation process may not look up.
 enum class SubresourceSites : bool { All, FrameSiteOnly };

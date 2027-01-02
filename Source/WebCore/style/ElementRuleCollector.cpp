@@ -931,8 +931,8 @@ std::pair<bool, std::optional<Vector<ElementRuleCollector::ScopingRootWithDistan
             };
 
             // Each client might act as a scoping root.
-            for (const auto& client : styleSheetContents->clients())
-                appendImplicitScopingRoot(client);
+            for (auto& client : styleSheetContents->clients())
+                appendImplicitScopingRoot(client.ptr());
         }
 
         const auto& scopeEnd = rule->scopeEnd();

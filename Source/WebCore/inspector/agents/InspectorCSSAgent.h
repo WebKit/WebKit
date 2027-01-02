@@ -183,10 +183,10 @@ private:
     RefPtr<Element> elementForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
     RefPtr<Node> nodeForId(Inspector::Protocol::ErrorString&, Inspector::Protocol::DOM::NodeId);
 
-    void collectAllStyleSheets(Vector<InspectorStyleSheet*>&);
-    void collectAllDocumentStyleSheets(Document&, Vector<CSSStyleSheet*>&);
-    void collectStyleSheets(CSSStyleSheet*, Vector<CSSStyleSheet*>&);
-    void setActiveStyleSheetsForDocument(Document&, Vector<CSSStyleSheet*>& activeStyleSheets);
+    void collectAllStyleSheets(Vector<Ref<InspectorStyleSheet>>&);
+    void collectAllDocumentStyleSheets(Document&, Vector<Ref<CSSStyleSheet>>&);
+    void collectStyleSheets(CSSStyleSheet*, Vector<Ref<CSSStyleSheet>>&);
+    void setActiveStyleSheetsForDocument(Document&, Vector<Ref<CSSStyleSheet>>& activeStyleSheets);
 
     String unbindStyleSheet(InspectorStyleSheet*);
     InspectorStyleSheet& bindStyleSheet(CSSStyleSheet*);

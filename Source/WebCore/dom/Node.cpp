@@ -1085,10 +1085,10 @@ inline bool Document::shouldInvalidateNodeListAndCollectionCachesForAttribute(co
 template <typename InvalidationFunction>
 void Document::invalidateNodeListAndCollectionCaches(InvalidationFunction invalidate)
 {
-    for (RefPtr list : copyToVectorSpecialization<Vector<LiveNodeList*, 8>>(m_listsInvalidatedAtDocument))
+    for (auto& list : copyToVectorSpecialization<Vector<RefPtr<LiveNodeList>, 8>>(m_listsInvalidatedAtDocument))
         invalidate(*list);
 
-    for (RefPtr collection : copyToVectorSpecialization<Vector<HTMLCollection*, 8>>(m_collectionsInvalidatedAtDocument.values()))
+    for (auto& collection : copyToVectorSpecialization<Vector<RefPtr<HTMLCollection>, 8>>(m_collectionsInvalidatedAtDocument.values()))
         invalidate(*collection);
 }
 
@@ -1325,13 +1325,13 @@ static bool isClosedShadowHiddenUsingSpecDefinition(const Node& A, const Node& B
 bool Node::isClosedShadowHidden(const Node& otherNode) const
 {
     // Use Vector instead of HashSet since we expect the number of ancestor tree scopes to be small.
-    Vector<TreeScope*, 8> ancestorScopesOfThisNode;
+    Vector<RefPtr<TreeScope>, 8> ancestorScopesOfThisNode;
 
     for (RefPtr scope = &treeScope(); scope; scope = scope->parentTreeScope())
         ancestorScopesOfThisNode.append(scope);
 
     for (auto* treeScopeThatCanAccessOtherNode = &otherNode.treeScope(); treeScopeThatCanAccessOtherNode; treeScopeThatCanAccessOtherNode = treeScopeThatCanAccessOtherNode->parentTreeScope()) {
-        for (auto* scope : ancestorScopesOfThisNode) {
+        for (auto& scope : ancestorScopesOfThisNode) {
             if (scope == treeScopeThatCanAccessOtherNode) {
                 ASSERT(!isClosedShadowHiddenUsingSpecDefinition(otherNode, *this));
                 return false; // treeScopeThatCanAccessOtherNode is a shadow-including inclusive ancestor of this node.

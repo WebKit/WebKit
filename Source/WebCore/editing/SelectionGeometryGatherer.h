@@ -27,6 +27,7 @@
 
 #if ENABLE(SERVICE_CONTROLS)
 
+#include <WebCore/FloatQuad.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/TZoneMalloc.h>
@@ -35,7 +36,6 @@
 
 namespace WebCore {
 
-class FloatQuad;
 class LayoutRect;
 class RenderLayerModelObject;
 class RenderView;

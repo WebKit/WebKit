@@ -70,8 +70,9 @@ auto LegacyCDMPrivateAVFObjC::parseKeySystem(const String& keySystem) -> std::op
 
 LegacyCDMPrivateAVFObjC::~LegacyCDMPrivateAVFObjC()
 {
-    for (auto& session : m_sessions)
-        session->invalidateCDM();
+    m_sessions.forEach([](auto& session) {
+        session.invalidateCDM();
+    });
 }
 
 static bool queryDecoderAvailability()
@@ -152,15 +153,14 @@ RefPtr<LegacyCDMSession> LegacyCDMPrivateAVFObjC::createSession(LegacyCDMSession
 
     RefPtr session = CDMSessionAVContentKeySession::create(WTF::move(parameters.value().protocols), parameters.value().version, *this, client);
 
-    m_sessions.append(session.get());
+    m_sessions.add(*session);
     return WTF::move(session);
 }
 
 void LegacyCDMPrivateAVFObjC::invalidateSession(CDMSessionAVContentKeySession* session)
 {
     RELEASE_ASSERT(isMainThread());
-    ASSERT(m_sessions.contains(session));
-    m_sessions.removeAll(session);
+    m_sessions.remove(*session);
 }
 
 void LegacyCDMPrivateAVFObjC::ref() const

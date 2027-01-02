@@ -27,6 +27,7 @@
 
 #include "ExplicitGridTrackSizes.h"
 #include "GridContainerBaselines.h"
+#include "GridItemRect.h"
 #include "GridTypeAliases.h"
 #include "LogicalGridItem.h"
 #include "TrackPositions.h"
