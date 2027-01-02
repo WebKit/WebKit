@@ -1,0 +1,13 @@
+This test ensures the value and character count of an email or URL field include whitespace that value sanitization strips, so they match the selection.
+
+PASS: field.stringValue === 'AXValue: AB '
+PASS: field.numberOfCharacters === 3
+PASS: field.selectedTextRange === '{3, 0}'
+PASS: field.stringValue === 'AXValue: AB '
+PASS: field.numberOfCharacters === 3
+PASS: field.selectedTextRange === '{3, 0}'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

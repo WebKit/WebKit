@@ -1,0 +1,38 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<input id="email" type="email">
+<input id="url" type="url">
+
+<script>
+var field;
+async function typeIntoField(id) {
+    document.getElementById(id).focus();
+    eventSender.keyDown("A");
+    eventSender.keyDown("B");
+    eventSender.keyDown(" ");
+    field = accessibilityController.accessibleElementById(id);
+    let result = await expectAsync("field.stringValue", "'AXValue: AB '");
+    result += await expectAsync("field.numberOfCharacters", "3");
+    result += await expectAsync("field.selectedTextRange", "'{3, 0}'");
+    return result;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    let output = "This test ensures the value and character count of an email or URL field include whitespace that value sanitization strips, so they match the selection.\n\n";
+    setTimeout(async function() {
+        output += await typeIntoField("email");
+        output += await typeIntoField("url");
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
