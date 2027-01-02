@@ -40,6 +40,7 @@
 #include "HTMLTreeBuilder.h"
 #include "HTMLUnknownElement.h"
 #include "JSCustomElementInterface.h"
+#include "JSExecState.h"
 #include "LinkLoader.h"
 #include "LocalFrame.h"
 #include "Microtasks.h"
@@ -243,12 +244,12 @@ void HTMLDocumentParser::runScriptsForPausedTreeBuilder()
             RefPtr document = this->document();
             ThrowOnDynamicMarkupInsertionCountIncrementer incrementer(*document);
 
-            document->performMicrotaskCheckpoint();
+            if (JSExecState::isExecutionContextStackEmpty())
+                document->performMicrotaskCheckpoint();
 
             CustomElementReactionStack reactionStack(document->globalObject());
             Ref elementInterface = constructionData->elementInterface.get();
-            auto newElement = elementInterface->constructElementWithFallback(*document, constructionData->registry, constructionData->name,
-                m_scriptRunner && !m_scriptRunner->isExecutingScript() ? ParserConstructElementWithEmptyStack::Yes : ParserConstructElementWithEmptyStack::No);
+            auto newElement = elementInterface->constructElementWithFallback(*document, constructionData->registry, constructionData->name);
             m_treeBuilder->didCreateCustomOrFallbackElement(WTF::move(newElement), *constructionData);
         }
         return;

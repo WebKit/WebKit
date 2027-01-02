@@ -27,6 +27,7 @@
 #pragma once
 
 #include <JavaScriptCore/Completion.h>
+#include <JavaScriptCore/ConstructData.h>
 #include <JavaScriptCore/Exception.h>
 #include <JavaScriptCore/JSMicrotask.h>
 #include <JavaScriptCore/JSPromise.h>
@@ -52,7 +53,10 @@ public:
     {
         return threadGlobalDataSingleton().currentState();
     }
-    
+
+    // https://html.spec.whatwg.org/multipage/webappapis.html#javascript-execution-context-stack
+    static bool isExecutionContextStackEmpty() { return !currentState(); }
+
     static JSC::JSValue call(JSC::JSGlobalObject* lexicalGlobalObject, JSC::JSValue functionObject, const JSC::CallData& callData, JSC::JSValue thisValue, const JSC::ArgList& args, NakedPtr<JSC::Exception>& returnedException)
     {
         JSC::VM& vm = JSC::getVM(lexicalGlobalObject);
@@ -61,6 +65,24 @@ public:
         {
             JSExecState currentState(lexicalGlobalObject);
             returnValue = JSC::call(lexicalGlobalObject, functionObject, callData, thisValue, args, returnedException);
+        }
+        scope.assertNoExceptionExceptTermination();
+        return returnValue;
+    }
+
+    static JSC::JSObject* construct(JSC::JSGlobalObject* lexicalGlobalObject, JSC::JSValue constructor, const JSC::CallData& constructData, const JSC::ArgList& args, NakedPtr<JSC::Exception>& returnedException)
+    {
+        JSC::VM& vm = JSC::getVM(lexicalGlobalObject);
+        auto scope = DECLARE_TOP_EXCEPTION_SCOPE(vm);
+        JSC::JSObject* returnValue;
+        {
+            JSExecState currentState(lexicalGlobalObject);
+            returnValue = JSC::construct(lexicalGlobalObject, constructor, constructData, args);
+            if (scope.exception()) [[unlikely]] {
+                returnedException = scope.exception();
+                scope.clearException();
+                returnValue = nullptr;
+            }
         }
         scope.assertNoExceptionExceptTermination();
         return returnValue;

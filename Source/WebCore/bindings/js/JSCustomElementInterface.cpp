@@ -66,11 +66,11 @@ JSCustomElementInterface::JSCustomElementInterface(const QualifiedName& name, JS
 
 JSCustomElementInterface::~JSCustomElementInterface() = default;
 
-static RefPtr<Element> constructCustomElementSynchronously(Document&, VM&, JSGlobalObject&, JSObject* constructor, const AtomString& localName, ParserConstructElementWithEmptyStack);
+static RefPtr<Element> constructCustomElementSynchronously(Document&, VM&, JSGlobalObject&, JSObject* constructor, const AtomString& localName);
 
-Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& document, CustomElementRegistry& registry, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
+Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& document, CustomElementRegistry& registry, const AtomString& localName)
 {
-    if (auto element = tryToConstructCustomElement(document, registry, localName, parserConstructElementWithEmptyStack))
+    if (auto element = tryToConstructCustomElement(document, registry, localName))
         return element.releaseNonNull();
 
     auto element = HTMLUnknownElement::create(QualifiedName(nullAtom(), localName, HTMLNames::xhtmlNamespaceURI), document);
@@ -84,7 +84,7 @@ Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& do
 
 Ref<Element> JSCustomElementInterface::constructElementWithFallback(Document& document, CustomElementRegistry& registry, const QualifiedName& name)
 {
-    if (auto element = tryToConstructCustomElement(document, registry, name.localName(), ParserConstructElementWithEmptyStack::No)) {
+    if (auto element = tryToConstructCustomElement(document, registry, name.localName())) {
         if (!name.prefix().isEmpty())
             element->setPrefixForCustomElementUpgrade(name.prefix());
         return element.releaseNonNull();
@@ -110,7 +110,7 @@ Ref<HTMLElement> JSCustomElementInterface::createElement(Document& document)
     return HTMLElement::create(m_name, document);
 }
 
-RefPtr<Element> JSCustomElementInterface::tryToConstructCustomElement(Document& document, CustomElementRegistry& registry, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
+RefPtr<Element> JSCustomElementInterface::tryToConstructCustomElement(Document& document, CustomElementRegistry& registry, const AtomString& localName)
 {
     if (!canInvokeCallback())
         return nullptr;
@@ -131,7 +131,7 @@ RefPtr<Element> JSCustomElementInterface::tryToConstructCustomElement(Document& 
     auto* constructor = m_constructor.get();
     RefPtr previousRegistry = CustomElementRegistry::activeCustomElementConstructorRegistry(constructor);
     CustomElementRegistry::addToActiveCustomElementConstructorMap(constructor, registry);
-    RefPtr element = constructCustomElementSynchronously(document, vm, *lexicalGlobalObject, constructor, localName, parserConstructElementWithEmptyStack);
+    RefPtr element = constructCustomElementSynchronously(document, vm, *lexicalGlobalObject, constructor, localName);
     if (previousRegistry)
         CustomElementRegistry::addToActiveCustomElementConstructorMap(constructor, *previousRegistry);
     else
@@ -149,7 +149,7 @@ RefPtr<Element> JSCustomElementInterface::tryToConstructCustomElement(Document& 
 
 // https://dom.spec.whatwg.org/#concept-create-element
 // 6. 1. If the synchronous custom elements flag is set
-static RefPtr<Element> constructCustomElementSynchronously(Document& document, VM& vm, JSGlobalObject& lexicalGlobalObject, JSObject* constructor, const AtomString& localName, ParserConstructElementWithEmptyStack parserConstructElementWithEmptyStack)
+static RefPtr<Element> constructCustomElementSynchronously(Document& document, VM& vm, JSGlobalObject& lexicalGlobalObject, JSObject* constructor, const AtomString& localName)
 {
     auto scope = DECLARE_THROW_SCOPE(vm);
     auto constructData = JSC::getConstructData(constructor);
@@ -161,12 +161,13 @@ static RefPtr<Element> constructCustomElementSynchronously(Document& document, V
     JSExecState::instrumentFunction(&document, constructData);
     MarkedArgumentBuffer args;
     ASSERT(!args.hasOverflowed());
-    JSValue newElement = construct(&lexicalGlobalObject, constructor, constructData, args);
+    NakedPtr<JSC::Exception> exception;
+    JSValue newElement = JSExecState::construct(&lexicalGlobalObject, constructor, constructData, args, exception);
     InspectorInstrumentation::didCallFunction(&document);
-    RETURN_IF_EXCEPTION(scope, nullptr);
-
-    if (parserConstructElementWithEmptyStack == ParserConstructElementWithEmptyStack::Yes)
-        document.performMicrotaskCheckpoint();
+    if (exception) [[unlikely]] {
+        throwException(&lexicalGlobalObject, scope, exception.get());
+        return nullptr;
+    }
 
     ASSERT(!newElement.isEmpty());
     RefPtr wrappedElement = JSHTMLElement::toWrapped(vm, newElement);

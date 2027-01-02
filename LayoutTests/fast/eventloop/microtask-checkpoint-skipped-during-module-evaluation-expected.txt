@@ -1,0 +1,4 @@
+PASS: microtask did not run inside document.close()
+PASS: re-import did not resolve inside document.close()
+PASS: module was evaluated only once
+

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<pre id="out"></pre>
+<script>
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const out = document.getElementById("out");
+window.check = (condition, description) => out.textContent += (condition ? "PASS" : "FAIL") + ": " + description + "\n";
+window.outElement = out;
+
+const dependencySource = `
+    window.runs = (window.runs || 0) + 1;
+    if (window.runs === 1) {
+        document.open();
+        Promise.resolve().then(() => {
+            check(!window.inDocClose, "microtask did not run inside document.close()");
+        });
+        import(import.meta.url).then(() => {
+            check(!window.inDocClose, "re-import did not resolve inside document.close()");
+            check(window.runs === 1, "module was evaluated only once");
+            window.testRunner?.notifyDone();
+        });
+        window.inDocClose = true;
+        document.close();
+        window.inDocClose = false;
+        document.body.appendChild(window.outElement);
+    }
+`;
+
+const dependencyURL = URL.createObjectURL(new Blob([dependencySource], { type: "text/javascript" }));
+const rootURL = URL.createObjectURL(new Blob([`import "${dependencyURL}";`], { type: "text/javascript" }));
+
+window.addEventListener("load", () => {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.async = true;
+    script.src = rootURL;
+    document.body.appendChild(script);
+});
+</script>
