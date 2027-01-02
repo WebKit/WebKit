@@ -88,6 +88,9 @@ inline bool RenderLayer::hasNonOpacityTransparency() const
     if (!renderer().pageSettings().layerBasedSVGEngineEnabled)
         return false;
 
+    if (is<RenderSVGResourceClipper>(renderer()))
+        return false;
+
     // SVG clip-paths may use clipping masks, if so, flag this layer as transparent.
     if (CheckedPtr svgClipper = renderer().svgClipperResourceFromStyle(); svgClipper && !svgClipper->shouldApplyPathClipping())
         return true;

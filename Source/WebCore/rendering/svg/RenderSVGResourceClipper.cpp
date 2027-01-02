@@ -188,7 +188,8 @@ void RenderSVGResourceClipper::applyMaskClipping(PaintInfo& paintInfo, const Ren
     auto& context = paintInfo.context();
     GraphicsContextStateSaver stateSaver(context);
 
-    if (CheckedPtr referencedClipperRenderer = svgClipperResourceFromStyle())
+    CheckedPtr referencedClipperRenderer = svgClipperResourceFromStyle();
+    if (referencedClipperRenderer)
         referencedClipperRenderer->applyMaskClipping(paintInfo, targetRenderer, objectBoundingBox);
 
     AffineTransform contentTransform;
@@ -216,7 +217,7 @@ void RenderSVGResourceClipper::applyMaskClipping(PaintInfo& paintInfo, const Ren
     auto oldBehavior = frameView->paintBehavior();
     frameView->setPaintBehavior(oldBehavior | PaintBehavior::RenderingSVGClipOrMask);
 
-    if (!compositedMask || flattenCompositingLayers) {
+    if (!compositedMask || flattenCompositingLayers || referencedClipperRenderer) {
         pushTransparencyLayer = true;
 
         context.setCompositeOperation(CompositeOperator::DestinationIn);

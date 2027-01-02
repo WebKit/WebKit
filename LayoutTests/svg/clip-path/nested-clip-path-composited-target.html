@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<style>
+body { margin: 0; }
+</style>
+<svg width="400" height="200">
+    <clipPath id="inner">
+        <rect width="150" height="150"/>
+    </clipPath>
+    <clipPath id="outer" clip-path="url(#inner)">
+        <rect x="50" y="50" width="150" height="150"/>
+    </clipPath>
+    <rect width="200" height="200" fill="green" style="transform: translateZ(0)" clip-path="url(#outer)"/>
+</svg>
+<div style="position: absolute; left: 200px; top: 0; width: 200px; height: 200px; background-color: green; will-change: transform; clip-path: url(#outer)"></div>
