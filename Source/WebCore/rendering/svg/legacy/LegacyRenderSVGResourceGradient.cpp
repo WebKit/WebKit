@@ -49,6 +49,7 @@ LegacyRenderSVGResourceGradient::~LegacyRenderSVGResourceGradient() = default;
 void LegacyRenderSVGResourceGradient::removeAllClientsFromCache()
 {
     m_gradientMap.clear();
+    m_gradient = nullptr;
     m_shouldCollectGradientAttributes = true;
 }
 
@@ -74,6 +75,15 @@ GradientData::Inputs LegacyRenderSVGResourceGradient::computeInputs(RenderElemen
         textPaintingScale = computeTextPaintingScale(renderer);
 
     return { objectBoundingBox, textPaintingScale };
+}
+
+Ref<const Gradient> LegacyRenderSVGResourceGradient::gradientForStyle(const Style::ComputedStyle& style)
+{
+    if (!m_gradient || m_gradientColorFilter != style.appleColorFilter()) {
+        m_gradient = buildGradient(style);
+        m_gradientColorFilter = style.appleColorFilter();
+    }
+    return *m_gradient;
 }
 
 GradientData* LegacyRenderSVGResourceGradient::gradientDataForRenderer(RenderElement& renderer, const Style::ComputedStyle& style, OptionSet<RenderSVGResourceMode> resourceMode)
@@ -104,7 +114,7 @@ GradientData* LegacyRenderSVGResourceGradient::gradientDataForRenderer(RenderEle
         return nullptr;
 
     if (protect(gradientData)->invalidate(inputs)) {
-        protect(gradientData)->setGradient(buildGradient(style));
+        protect(gradientData)->setGradient(gradientForStyle(style));
         ASSERT(gradientData->userspaceTransform().isIdentity());
 
         auto userspaceTransform = gradientData->userspaceTransform();

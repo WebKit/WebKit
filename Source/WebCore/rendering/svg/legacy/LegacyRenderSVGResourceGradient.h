@@ -25,6 +25,7 @@
 #include "ImageBuffer.h"
 #include "LegacyRenderSVGResourceContainer.h"
 #include "SVGGradientElement.h"
+#include "StyleAppleColorFilter.h"
 #include <memory>
 #include <wtf/HashMap.h>
 
@@ -107,6 +108,7 @@ private:
 
     GradientData::Inputs computeInputs(RenderElement&, OptionSet<RenderSVGResourceMode>);
     GradientData* gradientDataForRenderer(RenderElement&, const Style::ComputedStyle&, OptionSet<RenderSVGResourceMode>);
+    Ref<const Gradient> gradientForStyle(const Style::ComputedStyle&);
 
     virtual SVGUnitTypes::SVGUnitType gradientUnits() const = 0;
     virtual AffineTransform gradientTransform() const = 0;
@@ -114,6 +116,8 @@ private:
     virtual Ref<const Gradient> buildGradient(const Style::ComputedStyle&) const = 0;
 
     HashMap<SingleThreadWeakRef<RenderElement>, Ref<GradientData>> m_gradientMap;
+    RefPtr<const Gradient> m_gradient;
+    Style::AppleColorFilter m_gradientColorFilter { CSS::Keyword::None { } };
 
     std::unique_ptr<GradientApplier> m_gradientApplier;
     bool m_shouldCollectGradientAttributes { true };
