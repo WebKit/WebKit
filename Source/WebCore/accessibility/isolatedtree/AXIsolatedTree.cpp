@@ -2830,7 +2830,7 @@ IsolatedObjectData createIsolatedObjectData(const Ref<AccessibilityObject>& axOb
             setProperty(AXProperty::CanBeMultilineTextField, canBeMultilineTextField(object));
         }
 
-        if (object.isHeading() || isExposedTableRow || isTreeItem)
+        if (object.isHeading() || isExposedTableRow || isTreeItem || object.isListItem())
             setProperty(AXProperty::ARIALevel, object.ariaLevel());
 
         if (object.isHeading())

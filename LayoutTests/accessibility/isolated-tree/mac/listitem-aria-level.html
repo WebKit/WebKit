@@ -1,0 +1,34 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+<ul>
+    <li id="item1" aria-level="1">One</li>
+    <li id="item2" aria-level="3">Two</li>
+    <li id="item3">Three</li>
+</ul>
+<div role="list">
+    <div id="item4" role="listitem" aria-level="2">Four</div>
+</div>
+<script>
+var output = "This test ensures aria-level on a list item is exposed as its disclosure level.\n\n";
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    output += expect("accessibilityController.accessibleElementById('item1').hierarchicalLevel", "0");
+    output += expect("accessibilityController.accessibleElementById('item2').hierarchicalLevel", "2");
+    output += expect("accessibilityController.accessibleElementById('item3').hierarchicalLevel", "0");
+    output += expect("accessibilityController.accessibleElementById('item4').hierarchicalLevel", "1");
+
+    document.getElementById("item3").setAttribute("aria-level", "4");
+    setTimeout(async function() {
+        output += await expectAsync("accessibilityController.accessibleElementById('item3').hierarchicalLevel", "3");
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
