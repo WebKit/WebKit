@@ -2687,6 +2687,15 @@ void Page::updateRendering()
             document.flushAutofocusCandidates();
     });
 
+    auto scrollToFocusedElementsIfNeeded = [&] {
+        forEachRenderableDocument([](Document& document) {
+            if (RefPtr view = document.view())
+                view->scrollToFocusedElementImmediatelyIfNeeded();
+        });
+    };
+
+    scrollToFocusedElementsIfNeeded();
+
     runProcessingStep(RenderingUpdateStep::Resize, [] (Document& document) {
         document.runResizeSteps();
     });
@@ -2738,6 +2747,8 @@ void Page::updateRendering()
     runProcessingStep(RenderingUpdateStep::ResizeObservations, [&] (Document& document) {
         document.updateResizeObservations(*this);
     });
+
+    scrollToFocusedElementsIfNeeded();
 
     // https://drafts.csswg.org/scroll-animations-1/#event-loop
     forEachDocument([] (Document& document) {
