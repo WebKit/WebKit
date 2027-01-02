@@ -89,7 +89,7 @@ void multiplyComplex(std::span<const float> realVector1, std::span<const float> 
 {
     RELEASE_ASSERT(realVector1.size() == imagVector1.size());
     RELEASE_ASSERT(realVector1.size() == realVector2.size());
-    RELEASE_ASSERT(imagVector1.size() == imagVector1.size());
+    RELEASE_ASSERT(imagVector1.size() == imagVector2.size());
     RELEASE_ASSERT(realOutputVector.size() >= realVector1.size());
     RELEASE_ASSERT(imagOutputVector.size() >= imagVector1.size());
 
@@ -713,7 +713,7 @@ void multiplyComplex(std::span<const float> realSpan1, std::span<const float> im
 {
     RELEASE_ASSERT(realSpan1.size() == imagSpan1.size());
     RELEASE_ASSERT(realSpan1.size() == realSpan2.size());
-    RELEASE_ASSERT(imagSpan1.size() == imagSpan1.size());
+    RELEASE_ASSERT(imagSpan1.size() == imagSpan2.size());
     RELEASE_ASSERT(realOutputSpan.size() >= realSpan1.size());
     RELEASE_ASSERT(imagOutputSpan.size() >= imagSpan1.size());
 
