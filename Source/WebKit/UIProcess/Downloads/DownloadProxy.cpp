@@ -43,6 +43,7 @@
 #include <WebCore/ResourceResponseBase.h>
 #include <wtf/Borrow.h>
 #include <wtf/FileSystem.h>
+#include <wtf/URLEscapeSequences.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/WTFString.h>
 
@@ -172,6 +173,15 @@ enum class FilenameSource : uint8_t {
     UserAgent, // UA fallback
 };
 
+static constexpr auto fallbackFilename = "Unknown"_s;
+
+static String suggestedFilenameFromURL(const URL& url)
+{
+    if (url.hasOpaquePath())
+        return { };
+    return ResourceResponseBase::sanitizeSuggestedFilename(decodeURLEscapeSequences(url.lastPathComponent()));
+}
+
 void DownloadProxy::decideDestinationWithSuggestedFilename(const WebCore::ResourceResponse& response, String&& suggestedFilename, DecideDestinationCallback&& completionHandler)
 {
     RELEASE_LOG_INFO_IF(!response.expectedContentLength(), Network, "DownloadProxy::decideDestinationWithSuggestedFilename expectedContentLength is null");
@@ -187,6 +197,16 @@ void DownloadProxy::decideDestinationWithSuggestedFilename(const WebCore::Resour
         filenameSource = FilenameSource::DownloadAttribute;
     } else if (suggestedFilename.isEmpty())
         suggestedFilename = response.suggestedFilename();
+
+    if (suggestedFilename.isEmpty()) {
+        suggestedFilename = suggestedFilenameFromURL(response.url());
+        filenameSource = FilenameSource::URLDerived;
+    }
+
+    if (suggestedFilename.isEmpty()) {
+        suggestedFilename = fallbackFilename;
+        filenameSource = FilenameSource::UserAgent;
+    }
 
     // Correct the file extension to match the Content-Type for URL-derived filenames (rdar://147183354),
     // or append an extension if the filename doesn't have one.

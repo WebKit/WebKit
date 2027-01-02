@@ -176,6 +176,7 @@ private:
     GRefPtr<GFile> m_downloadIntermediateFile;
     GRefPtr<GOutputStream> m_downloadOutputStream;
     bool m_allowOverwriteDownload { false };
+    uint64_t m_downloadBytesWritten { 0 };
     WebCore::NetworkLoadMetrics m_networkLoadMetrics;
     bool m_isBlockingCookies { false };
     const RefPtr<WebCore::SecurityOrigin> m_sourceOrigin;

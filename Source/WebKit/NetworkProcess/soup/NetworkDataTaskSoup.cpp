@@ -1368,7 +1368,9 @@ void NetworkDataTaskSoup::didWriteDownload(gsize bytesWritten)
     ASSERT(bytesWritten == m_readBuffer.size());
     auto* download = protect(NetworkProcess::singleton())->downloadManager().download(*m_pendingDownloadID);
     ASSERT(download);
-    download->didReceiveData(bytesWritten, 0, 0);
+    m_downloadBytesWritten += bytesWritten;
+    uint64_t expectedContentLength = std::max<long long>(m_response.expectedContentLength(), 0);
+    download->didReceiveData(bytesWritten, m_downloadBytesWritten, std::max(expectedContentLength, m_downloadBytesWritten));
     read();
 }
 

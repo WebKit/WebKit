@@ -1415,12 +1415,6 @@ webkit.org/b/322946 imported/w3c/web-platform-tests/css/css-anchor-position/tran
 # DOM-related bugs
 #////////////////////////////////////////////////////////////////////////////////////////
 
-webkit.org/b/219530 fast/dom/HTMLAnchorElement/anchor-download-user-triggered-synthetic-click.html [ Failure ]
-webkit.org/b/219530 fast/dom/HTMLAnchorElement/anchor-download.html [ Failure ]
-webkit.org/b/219530 fast/dom/HTMLAnchorElement/anchor-nodownload-set.html [ Failure ]
-
-webkit.org/b/185913 fast/dom/HTMLAnchorElement/anchor-file-blob-download-then-revoke.html [ Failure ]
-
 webkit.org/b/305744 imported/w3c/web-platform-tests/html/dom/idlharness.https.html?include=HTML.+ [ Failure ]
 webkit.org/b/305744 imported/w3c/web-platform-tests/html/dom/idlharness.https.html?exclude=(Document|Window|HTML.+) [ Failure Pass ]
 
@@ -1944,8 +1938,6 @@ http/tests/push-api [ Skip ]
 # <CR>same-origin<CR> seems to be parsed as same-origin instead of failing
 webkit.org/b/251345 imported/w3c/web-platform-tests/html/cross-origin-opener-policy/header-parsing-failures.https.html?1-4 [ Failure ]
 
-webkit.org/b/202750 http/tests/download/anchor-download-attribute-content-disposition-no-extension-text-plain.html [ Failure ]
-
 # There is no network load scheduling or prioritization with NetworkProcess.
 webkit.org/b/123431 http/tests/local/link-stylesheet-load-order-preload.html [ Failure ]
 webkit.org/b/123431 http/tests/local/link-stylesheet-load-order.html [ Failure ]
@@ -2235,8 +2227,6 @@ webkit.org/b/282428 imported/w3c/web-platform-tests/fetch/api/crashtests/ [ Skip
 webkit.org/b/201981 http/wpt/service-workers/server-trust-evaluation.https.html [ Failure ]
 webkit.org/b/201981 imported/w3c/web-platform-tests/service-workers/service-worker/fetch-canvas-tainting-image-cache.https.html [ Pass Failure Timeout ]
 webkit.org/b/304406 http/wpt/service-workers/service-worker-process-crashing-between-installed-and-activating.html [ Pass Failure ]
-http/wpt/service-workers/fetch-service-worker-preload-use-download-and-clone.https.html [ Failure ]
-http/wpt/service-workers/fetch-service-worker-preload-use-download.https.html [ Failure Timeout ]
 http/wpt/service-workers/media-range-request.html [ DumpJSConsoleLogInStdErr ]
 
 webkit.org/b/305747 http/wpt/service-workers/online.https.html [ Failure Pass ]
@@ -4423,7 +4413,7 @@ webkit.org/b/306463 imported/w3c/web-platform-tests/import-maps/data-url-specifi
 
 webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-cache.https.html [ Pass Failure ]
 webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-changing-request.https.html [ Pass Failure ]
-webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-download-through-direct-preload.https.html [ Pass Failure Timeout ]
+webkit.org/b/306468 http/wpt/service-workers/fetch-service-worker-preload-download-through-direct-preload.https.html [ Pass Timeout ]
 
 webkit.org/b/116277 [ Release ] media/video-buffered.html [ Pass Timeout ]
 
@@ -4511,7 +4501,6 @@ webkit.org/b/310740 imported/w3c/web-platform-tests/css/css-content/element-repl
 
 http/wpt/service-workers/fetch-service-worker-preload-download.https.html [ Pass Timeout ]
 webkit.org/b/337921 [ Debug ] http/tests/contentextensions/service-worker.https.html [ Pass Failure ]
-http/tests/workers/service/service-worker-download-octet-stream-nosniff.https.html [ Pass Failure ]
 
 # Resource timing tests are flaky due to redirect timing variability
 webkit.org/b/197473 imported/w3c/web-platform-tests/speculation-rules/prefetch/navigation-timing-requestStart-responseStart.https.html?include=waitingForRedirect [ Pass Failure ]

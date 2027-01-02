@@ -1,6 +1,6 @@
 Download started.
-Downloading URL with suggested filename "fetch-service-worker-preload-script.py"
-Download size: 0.
-Download expected size: 0.
+Downloading URL with suggested filename "fetch-service-worker-preload-script.vcard"
+Download size: 11.
+Download expected size: 11.
 Download completed.
 
