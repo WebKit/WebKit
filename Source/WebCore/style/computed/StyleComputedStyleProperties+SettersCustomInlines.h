@@ -171,7 +171,7 @@ inline void ComputedStyleProperties::setFontFamily(FontFamilies families)
 inline void ComputedStyleProperties::setFontFeatureSettings(FontFeatureSettings settings)
 {
     auto description = fontDescription();
-    description.setFeatureSettings(settings.takePlatform());
+    description.setFeatureSettings(WTF::move(settings));
     setFontDescription(WTF::move(description));
 }
 
@@ -180,7 +180,7 @@ inline void ComputedStyleProperties::setFontFeatureSettings(FontFeatureSettings 
 inline void ComputedStyleProperties::setFontVariationSettings(FontVariationSettings settings)
 {
     auto description = fontDescription();
-    description.setVariationSettings(settings.takePlatform());
+    description.setVariationSettings(WTF::move(settings));
     setFontDescription(WTF::move(description));
 }
 
