@@ -1,0 +1,11 @@
+Testing that the volume slider container is not transformed, so it lines up with the other top controls.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS !!volumeSliderContainer() became true
+PASS getComputedStyle(volumeSliderContainer()).transform is "none"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
