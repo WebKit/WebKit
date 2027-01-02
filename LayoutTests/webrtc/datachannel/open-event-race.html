@@ -1,0 +1,57 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Data channels created while the SCTP transport is getting connected</title>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// The channels of one round straddle the moment at which the SCTP transport gets connected. Whether one of them hits
+// the exact moment is up to chance, hence the number of rounds.
+const roundCount = 25;
+const channelCount = 40;
+
+function opened(channel)
+{
+    return new Promise(resolve => channel.onopen = resolve);
+}
+
+async function doRound(test)
+{
+    const pc1 = new RTCPeerConnection();
+    const pc2 = new RTCPeerConnection();
+    test.add_cleanup(() => { pc1.close(); pc2.close(); });
+    pc1.onicecandidate = event => event.candidate && pc2.addIceCandidate(event.candidate);
+    pc2.onicecandidate = event => event.candidate && pc1.addIceCandidate(event.candidate);
+
+    pc1.createDataChannel("first");
+    const connected = new Promise(resolve => {
+        pc2.onconnectionstatechange = () => pc2.connectionState === "connected" && resolve();
+    }).then(() => Array.from({ length: channelCount }, (_, index) => pc2.createDataChannel("channel " + index)).map(channel => {
+        return { channel, promise: opened(channel) };
+    }));
+
+    await pc1.setLocalDescription();
+    await pc2.setRemoteDescription(pc1.localDescription);
+    await pc2.setLocalDescription();
+    await pc1.setRemoteDescription(pc2.localDescription);
+
+    const channels = await connected;
+    await Promise.race([
+        Promise.all(channels.map(({ promise }) => promise)),
+        new Promise(resolve => test.step_timeout(resolve, 2000))
+    ]);
+    assert_equals(channels.filter(({ channel }) => channel.readyState !== "open").length, 0, "channels that did not open");
+    pc1.close();
+    pc2.close();
+}
+
+promise_test(async test => {
+    for (let i = 0; i < roundCount; ++i)
+        await doRound(test);
+}, "Every data channel created around the time the SCTP transport gets connected fires its open event");
+</script>
+</body>
+</html>

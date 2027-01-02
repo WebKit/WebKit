@@ -67,6 +67,7 @@ LibWebRTCDataChannelHandler::LibWebRTCDataChannelHandler(webrtc::scoped_refptr<w
 {
     checkState();
     m_channel->RegisterObserver(this);
+    checkState();
 }
 
 LibWebRTCDataChannelHandler::~LibWebRTCDataChannelHandler()
