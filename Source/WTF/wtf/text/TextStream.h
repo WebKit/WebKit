@@ -224,6 +224,7 @@ struct ValueOrNull {
 template<typename T>
 TextStream& operator<<(TextStream& ts, ValueOrNull<T> item)
 {
+    static_assert(!HasRefPtrMemberFunctions<T> && !HasCheckedPtrMemberFunctions<T>, "Stream a RefPtr or CheckedPtr instead");
     if (item.value)
         ts << *item.value;
     else
@@ -313,11 +314,17 @@ TextStream& operator<<(TextStream& ts, std::span<T, Extent> items)
 }
 
 template<typename T, typename Counter>
-TextStream& operator<<(TextStream& ts, const WeakPtr<T, Counter>& item)
+TextStream& operator<<(TextStream& ts, const WeakPtr<T, Counter>& weakItem)
 {
-    if (item)
-        return ts << *item;
-    
+    if constexpr (HasRefPtrMemberFunctions<T>) {
+        if (RefPtr item = weakItem)
+            return ts << *item;
+    } else if constexpr (HasCheckedPtrMemberFunctions<T>) {
+        if (CheckedPtr item = weakItem)
+            return ts << *item;
+    } else if (weakItem)
+        return ts << *weakItem;
+
     return ts << "null"_s;
 }
 

@@ -159,7 +159,7 @@ size_t ResizeObservation::targetElementDepth() const
 
 TextStream& operator<<(TextStream& ts, const ResizeObservation& observation)
 {
-    ts.dumpProperty("target"_s, ValueOrNull(observation.target()));
+    ts.dumpProperty("target"_s, protect(observation.target()));
 
     if (CheckedPtr box = observation.target()->renderBox())
         ts.dumpProperty("target box"_s, box);
