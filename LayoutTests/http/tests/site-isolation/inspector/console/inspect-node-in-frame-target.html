@@ -116,7 +116,7 @@ function test() {
 
                 if (expectUnsplicedBefore) {
                     let frameDocument = WI.domManager.frameTargetDocumentForTarget(getEvalTarget());
-                    InspectorTest.expectFalse(WI.domManager._isInPageTree(frameDocument), "The frame document should not be spliced before inspect().");
+                    InspectorTest.expectFalse(WI.domManager.isNodeInPageTree(frameDocument), "The frame document should not be spliced before inspect().");
                 }
 
                 let selectedElementAppended = new Promise((resolve) => { didAppendSelectedElement = resolve; });
@@ -148,7 +148,7 @@ function test() {
                         owner = owner.parentNode;
                     InspectorTest.expectEqual(owner?.getAttribute("id"), expectedOwnerId, "The node should sit below the frame's <iframe> element.");
                 }
-                InspectorTest.expectThat(WI.domManager._isInPageTree(node), "The node should be connected to the page document.");
+                InspectorTest.expectThat(WI.domManager.isNodeInPageTree(node), "The node should be connected to the page document.");
 
                 await expectObjectIdReleased(record.target, record.payload.objectId);
             }

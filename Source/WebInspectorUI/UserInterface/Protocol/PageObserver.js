@@ -29,6 +29,8 @@ WI.PageObserver = class PageObserver extends InspectorBackend.Dispatcher
 
     domContentEventFired(timestamp, frameId)
     {
+        WI.domDebuggerManager.frameDOMContentLoaded();
+
         let mainFrame = WI.networkManager.mainFrame;
         if (frameId && mainFrame && frameId !== mainFrame.id)
             return;

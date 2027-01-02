@@ -54,11 +54,11 @@ window.frameTargetForURLContaining = async function frameTargetForURLContaining(
     return null;
 };
 
-// Wait for a committed frame target whose document URL contains `substring`.
+// Wait for a committed frame target in which `expression` evaluates to true.
 // Polls because a same-process frame keeps its target when its URL changes, and skips provisional targets
 // whose replies are held until commit. Each target evaluation has a timeout, so a dead or stuck target
 // cannot hold the loop. Accepts either a timeout in milliseconds or `{timeout, excluding}`.
-window.waitForFrameTargetForURLContaining = async function waitForFrameTargetForURLContaining(substring, timeoutOrOptions = 5000) {
+window.waitForFrameTargetMatching = async function waitForFrameTargetMatching(expression, timeoutOrOptions = 5000) {
     let {timeout = 5000, excluding = null} = typeof timeoutOrOptions === "number" ? {timeout: timeoutOrOptions} : (timeoutOrOptions || {});
     let deadline = Date.now() + timeout;
     const attemptTimeout = 1000;
@@ -79,10 +79,10 @@ window.waitForFrameTargetForURLContaining = async function waitForFrameTargetFor
 
     do {
         let frameTargets = WI.targets.filter((t) => t.type === WI.TargetType.Frame && !t.isProvisional && t !== excluding);
-        let entries = await Promise.all(frameTargets.map(async (target) => {
+        let matchingTargets = await Promise.all(frameTargets.map(async (target) => {
             let timedOut = false;
             let evaluatePromise = target.RuntimeAgent.evaluate.invoke({
-                expression: "document.location.href",
+                expression,
                 objectGroup: "test",
                 returnByValue: true,
             }).catch((e) => {
@@ -94,11 +94,11 @@ window.waitForFrameTargetForURLContaining = async function waitForFrameTargetFor
                 timedOut = true;
                 return null;
             });
-            return typeof response?.result?.value === "string" ? [response.result.value, target] : null;
+            return response?.result?.value === true ? target : null;
         }));
 
-        for (let [url, target] of entries.filter(Boolean)) {
-            if (!url.includes(substring) || target.isProvisional || target.isDestroyed)
+        for (let target of matchingTargets.filter(Boolean)) {
+            if (target.isProvisional || target.isDestroyed)
                 continue;
             let hasContext = await raceWithTimeout(target.ensureTargetExecutionContext().then(() => true, () => false), () => false);
             if (hasContext && !target.isDestroyed)
@@ -107,6 +107,12 @@ window.waitForFrameTargetForURLContaining = async function waitForFrameTargetFor
         await new Promise((resolve) => setTimeout(resolve, 100));
     } while (Date.now() < deadline);
     return null;
+};
+
+// Wait for a committed frame target whose document URL contains `substring`. Takes the same options as
+// waitForFrameTargetMatching().
+window.waitForFrameTargetForURLContaining = function waitForFrameTargetForURLContaining(substring, timeoutOrOptions = 5000) {
+    return waitForFrameTargetMatching(`document.location.href.includes(${JSON.stringify(substring)})`, timeoutOrOptions);
 };
 
 });

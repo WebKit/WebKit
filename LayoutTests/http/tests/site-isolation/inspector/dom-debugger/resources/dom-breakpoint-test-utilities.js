@@ -65,6 +65,20 @@ window.removeDOMBreakpoint = function removeDOMBreakpoint(breakpoint) {
     breakpoint.remove();
 };
 
+// Resolves once the breakpoint has a node other than `oldNode`, such as after its frame reloads.
+window.waitForDOMBreakpointRestore = function waitForDOMBreakpointRestore(breakpoint, oldNode = null) {
+    if (breakpoint.domNode && breakpoint.domNode !== oldNode)
+        return Promise.resolve();
+    return new Promise((resolve) => {
+        let listener = breakpoint.addEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, () => {
+            if (breakpoint.domNode && breakpoint.domNode !== oldNode) {
+                breakpoint.removeEventListener(WI.DOMBreakpoint.Event.DOMNodeDidChange, listener);
+                resolve();
+            }
+        });
+    });
+};
+
 function evaluate(expression, {inPage, inNestedFrame} = {}) {
     if (inPage)
         return InspectorTest.evaluateInPage(expression);
