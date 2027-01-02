@@ -392,7 +392,7 @@ bool RenderGrid::intrinsicLogicalWidthsDependOnLogicalHeight() const
     // columns its items flow into.
     if (!style().gridAutoFlow().isColumn() || style().gridTemplateRows().autoRepeatSizes.isEmpty())
         return false;
-    return hasRelativeLogicalHeight() || ((isFlexItem() || isGridItem()) && hasStretchedLogicalHeight());
+    return hasRelativeLogicalHeight() || hasFullyConstrainedLogicalHeight() || ((isFlexItem() || isGridItem()) && hasStretchedLogicalHeight());
 }
 
 bool RenderGrid::shouldInvalidateContentWidths() const
