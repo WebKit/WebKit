@@ -3308,7 +3308,7 @@ ALLOW_DEPRECATED_IMPLEMENTATIONS_END
         AX_ASSERT(textMarkerRange);
         Accessibility::performFunctionOnMainThread([textMarkerRange = retainPtr(textMarkerRange), protectedSelf = retainPtr(self)] {
             if (RefPtr<AXCoreObject> backingObject = protectedSelf.get().axBackingObject)
-                backingObject->setSelectedVisiblePositionRange(AXTextMarkerRange { textMarkerRange.get() });
+                backingObject->setSelectedTextMarkerRange(AXTextMarkerRange { textMarkerRange.get() });
         });
     } else if ([attributeName isEqualToString: NSAccessibilityFocusedAttribute]) {
         backingObject->setFocused([number boolValue]);

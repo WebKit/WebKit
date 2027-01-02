@@ -698,7 +698,7 @@ public:
     static String stringForVisiblePositionRange(const VisiblePositionRange&);
     virtual IntRect boundsForVisiblePositionRange(const VisiblePositionRange&) const { return IntRect(); }
     IntRect boundsForRange(const SimpleRange&) const final;
-    void setSelectedVisiblePositionRange(const VisiblePositionRange&) const override { }
+    void setSelectedTextMarkerRange(const AXTextMarkerRange&) const override { }
 
     VisiblePosition visiblePositionForPoint(const IntPoint&) const final;
     VisiblePosition nextLineEndPosition(const VisiblePosition&) const final;

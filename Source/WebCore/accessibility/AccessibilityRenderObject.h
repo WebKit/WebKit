@@ -148,7 +148,7 @@ public:
     void addChildren() override;
 
     IntRect boundsForVisiblePositionRange(const VisiblePositionRange&) const final;
-    void setSelectedVisiblePositionRange(const VisiblePositionRange&) const final;
+    void setSelectedTextMarkerRange(const AXTextMarkerRange&) const final;
     bool isVisiblePositionRangeInDifferentDocument(const VisiblePositionRange&) const;
 
     VisiblePosition visiblePositionForIndex(unsigned indexValue, bool lastIndexOK) const final;

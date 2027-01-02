@@ -1309,7 +1309,7 @@ public:
 #endif
 
     virtual IntRect boundsForRange(const SimpleRange&) const = 0;
-    virtual void setSelectedVisiblePositionRange(const VisiblePositionRange&) const = 0;
+    virtual void setSelectedTextMarkerRange(const AXTextMarkerRange&) const = 0;
 
     virtual VisiblePosition visiblePositionForPoint(const IntPoint&) const = 0;
     virtual VisiblePosition visiblePositionForIndex(unsigned, bool /* lastIndexOK */) const = 0;

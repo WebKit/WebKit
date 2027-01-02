@@ -469,7 +469,7 @@ private:
     unsigned doAXLineForIndex(unsigned) final;
 
     VisibleSelection selection() const final;
-    void setSelectedVisiblePositionRange(const VisiblePositionRange&) const final;
+    void setSelectedTextMarkerRange(const AXTextMarkerRange&) const final;
 
     std::optional<SimpleRange> simpleRange() const final;
     VisiblePositionRange visiblePositionRange() const final;
