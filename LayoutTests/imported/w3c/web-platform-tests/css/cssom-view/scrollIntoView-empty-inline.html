@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<title>CSSOM View: scrollIntoView() and focus() on an empty inline box</title>
+<link rel="help" href="https://drafts.csswg.org/cssom-view/#scroll-a-target-into-view">
+<link rel="help" href="https://bugs.webkit.org/show_bug.cgi?id=274619">
+<meta name="assert" content="The target bounding border box of an empty inline box is its own box, not the box of the content around it.">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<style>
+body {
+  margin: 0;
+}
+.spacer {
+  height: 2000px;
+}
+.fixed {
+  position: fixed;
+  top: 0;
+  left: 0;
+}
+</style>
+<div class="spacer"></div>
+<div style="height: 100px"><span id="empty"></span></div>
+<div class="spacer"></div>
+<div class="fixed"><span id="emptyInFixed" tabindex="0"></span></div>
+<div class="spacer"></div>
+<div style="width: 3000px; padding-left: 1000px; font: 20px/1 monospace">xxxxxxxxxx<span id="emptyOnTwoLines"><br><br></span></div>
+<div class="spacer"></div>
+<script>
+const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+
+test(() => {
+  window.scrollTo(0, 0);
+  document.getElementById("empty").scrollIntoView({ block: "start" });
+  assert_equals(window.scrollY, 2000);
+}, "scrollIntoView() scrolls to the empty inline box, not to the content after it");
+
+promise_test(async () => {
+  window.scrollTo(0, 0);
+  document.getElementById("emptyInFixed").focus();
+  await nextFrame();
+  await nextFrame();
+  assert_equals(window.scrollY, 0);
+}, "focus() on an empty inline box inside a fixed positioned box does not scroll");
+
+test(() => {
+  window.scrollTo(0, 0);
+  const emptyOnTwoLines = document.getElementById("emptyOnTwoLines");
+  const expectedScrollX = emptyOnTwoLines.getBoundingClientRect().left;
+  emptyOnTwoLines.scrollIntoView({ block: "start", inline: "start" });
+  assert_equals(window.scrollX, expectedScrollX);
+}, "scrollIntoView() aligns to the bounding box of an empty inline box on two lines");
+</script>

@@ -1942,7 +1942,7 @@ auto RenderElement::leadingCornerForAnchorRect() const -> std::optional<AnchorRe
     const RenderObject* current = this;
     while (current) {
         CheckedPtr previous = current;
-        current = current->nextInPreOrder();
+        current = current->nextInPreOrder(this);
         if (!current)
             break;
 
@@ -1954,7 +1954,7 @@ auto RenderElement::leadingCornerForAnchorRect() const -> std::optional<AnchorRe
             continue;
 
         bool hasTextBoxes = !!InlineIterator::lineLeftmostTextBoxFor(*textRenderer);
-        // Skip unrendered whitespace that is a child or next sibling of the anchor.
+        // Skip unrendered whitespace that is the first child of the anchor.
         if (!hasTextBoxes && previous->node() && previous->node() == element())
             continue;
 
@@ -1965,12 +1965,13 @@ auto RenderElement::leadingCornerForAnchorRect() const -> std::optional<AnchorRe
         return absoluteCorner(*protect(textRenderer->parent()), position);
     }
 
-    // If the target doesn't have any children or siblings that could be used to calculate the scroll position, we must be
-    // at the end of the document. Scroll to the bottom. FIXME: who said anything about scrolling?
-    if (RefPtr view = document().view())
-        return AnchorRectCorner { FloatPoint(0, view->contentsHeight()) };
-
-    return { };
+    // CSSOM View: "Let target bounding border box be the box represented by the return value of invoking Element's getBoundingClientRect()"
+    Vector<FloatQuad> quads;
+    bool isInsideFixed = false;
+    absoluteQuads(quads, &isInsideFixed);
+    if (quads.isEmpty())
+        return { };
+    return AnchorRectCorner { unitedBoundingBoxes(quads).minXMinYCorner(), isInsideFixed };
 }
 
 std::optional<FloatPoint> RenderElement::trailingCornerForAnchorRect() const
@@ -1981,11 +1982,11 @@ std::optional<FloatPoint> RenderElement::trailingCornerForAnchorRect() const
     if (!isInline() || isBlockLevelReplacedOrAtomicInline())
         return localToAbsolute(LayoutPoint(downcast<RenderBox>(*this).borderBoxSize()), MapCoordinatesMode::UseTransforms);
 
-    // Pre-order traversal that visits children last to first.
-    auto nextLastChildFirst = [](const RenderObject& renderer) -> const RenderObject* {
+    // Pre-order traversal of this subtree that visits children last to first.
+    auto nextLastChildFirst = [&](const RenderObject& renderer) -> const RenderObject* {
         if (auto* lastChild = renderer.lastChildSlow())
             return lastChild;
-        for (const RenderObject* ancestorOrSelf = &renderer; ancestorOrSelf; ancestorOrSelf = ancestorOrSelf->parent()) {
+        for (const RenderObject* ancestorOrSelf = &renderer; ancestorOrSelf && ancestorOrSelf != this; ancestorOrSelf = ancestorOrSelf->parent()) {
             if (auto* previousSibling = ancestorOrSelf->previousSibling())
                 return previousSibling;
         }
@@ -2006,7 +2007,12 @@ std::optional<FloatPoint> RenderElement::trailingCornerForAnchorRect() const
             return current->localToAbsolute(LayoutPoint(downcast<RenderBox>(*current).borderBoxSize()), MapCoordinatesMode::UseTransforms);
         }
     }
-    return std::nullopt;
+
+    Vector<FloatQuad> quads;
+    absoluteQuads(quads);
+    if (quads.isEmpty())
+        return std::nullopt;
+    return unitedBoundingBoxes(quads).maxXMaxYCorner();
 }
 
 LayoutRect RenderElement::absoluteAnchorRect(bool* insideFixed) const
