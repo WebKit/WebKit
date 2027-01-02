@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<meta name="assert" content="Lines in a block that follows a float are laid out again when the content of the float is removed and the float no longer intrudes into them">
+<link rel="help" href="http://www.w3.org/TR/CSS21/visuren.html#floats">
+<link rel="match" href="float-stops-intruding-nested-block-lines-dynamic-ref.html">
+<style>
+.container { width: 300px; margin-bottom: 10px; }
+.float { float: right; }
+.float-content { width: 150px; height: 20px; }
+.inline-block { display: inline-block; width: 100px; height: 20px; background: green; }
+</style>
+<div class="container">
+  <div class="float"><div class="float-content"></div></div>
+  <div><div class="inline-block"></div><div class="inline-block"></div><div class="inline-block"></div></div>
+</div>
+<div class="container">
+  <div class="float"><div class="float-content"></div></div>
+  <div><div><div class="inline-block"></div><div class="inline-block"></div><div class="inline-block"></div></div></div>
+</div>
+<script src="/common/reftest-wait.js"></script>
+<script>
+requestAnimationFrame(() => requestAnimationFrame(() => {
+    for (const element of document.querySelectorAll(".float-content"))
+        element.remove();
+    takeScreenshot();
+}));
+</script>
+</html>
