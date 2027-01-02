@@ -1,14 +1,14 @@
-conhello tent inside
-This tests that ARIA removing an element from a live region sends the correct notification.
+This tests that an ARIA textbox posts AXSelectedTextChanged when the selection moves and AXValueChanged when text is inserted.
 
 On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
 
 
 PASS addedNotification is true
+Received AXSelectedTextChanged after moving forward 1 character(s)
+Received AXSelectedTextChanged after moving forward 2 character(s)
+Received AXSelectedTextChanged after moving forward 3 character(s)
+Received AXValueChanged after inserting text
 PASS successfullyParsed is true
 
 TEST COMPLETE
-Successfully received AXSelectedTextChanged
-Successfully received AXSelectedTextChanged
-Successfully received AXValueChanged
-
+conhello tent inside
