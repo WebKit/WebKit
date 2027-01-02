@@ -1,0 +1,53 @@
+This test ensures empty and partially filled date inputs, and their empty segments, report no value.
+
+date empty: AXValue:  | null
+    AXDescription: month | AXValue:  | AXValueDescription:
+    AXDescription: day | AXValue:  | AXValueDescription:
+    AXDescription: year | AXValue:  | AXValueDescription:
+date partial: AXValue:  | null
+    AXDescription: month | AXValue: 1 | AXValueDescription: 1
+    AXDescription: day | AXValue:  | AXValueDescription:
+    AXDescription: year | AXValue:  | AXValueDescription:
+date filled: AXValue: Dec 22, 2026 | AXDateValue: 2026-12-22 00:00:00 +0000
+    AXDescription: month | AXValue: 12 | AXValueDescription: 12
+    AXDescription: day | AXValue: 22 | AXValueDescription: 22
+    AXDescription: year | AXValue: 2026 | AXValueDescription: 2026
+date cleared: AXValue:  | null
+    AXDescription: month | AXValue:  | AXValueDescription:
+    AXDescription: day | AXValue:  | AXValueDescription:
+    AXDescription: year | AXValue:  | AXValueDescription:
+
+datetime-local empty: AXValue:  | null
+    AXDescription: month | AXValue:  | AXValueDescription:
+    AXDescription: day | AXValue:  | AXValueDescription:
+    AXDescription: year | AXValue:  | AXValueDescription:
+    AXDescription: hour | AXValue:  | AXValueDescription:
+    AXDescription: minutes | AXValue:  | AXValueDescription:
+    AXDescription:  | AXValue:  | AXValueDescription:
+datetime-local partial: AXValue:  | null
+    AXDescription: month | AXValue: 1 | AXValueDescription: 1
+    AXDescription: day | AXValue:  | AXValueDescription:
+    AXDescription: year | AXValue:  | AXValueDescription:
+    AXDescription: hour | AXValue:  | AXValueDescription:
+    AXDescription: minutes | AXValue:  | AXValueDescription:
+    AXDescription:  | AXValue:  | AXValueDescription:
+datetime-local filled: AXValue: Oct 21, 2024 at 3:45 PM | AXDateValue: 2024-10-21 15:45:00 +0000
+    AXDescription: month | AXValue: 10 | AXValueDescription: 10
+    AXDescription: day | AXValue: 21 | AXValueDescription: 21
+    AXDescription: year | AXValue: 2024 | AXValueDescription: 2024
+    AXDescription: hour | AXValue: 3 | AXValueDescription: 3
+    AXDescription: minutes | AXValue: 45 | AXValueDescription: 45
+    AXDescription:  | AXValue: 1 | AXValueDescription: PM
+datetime-local cleared: AXValue:  | null
+    AXDescription: month | AXValue:  | AXValueDescription:
+    AXDescription: day | AXValue:  | AXValueDescription:
+    AXDescription: year | AXValue:  | AXValueDescription:
+    AXDescription: hour | AXValue:  | AXValueDescription:
+    AXDescription: minutes | AXValue:  | AXValueDescription:
+    AXDescription:  | AXValue:  | AXValueDescription:
+
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

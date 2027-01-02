@@ -1,6 +1,6 @@
 This test ensures that increment and decrement simulate up and down keypresses for date input spinbuttons.
 
-Month spinbutton initial value: AXValue: 0
+Month spinbutton initial value: AXValue:
 PASS: monthSpinbutton.isIncrementActionSupported() === true
 PASS: monthSpinbutton.isDecrementActionSupported() === true
 

@@ -1843,6 +1843,9 @@ static RefPtr<Element> insertionOrDeletionAncestor(const Text& text, const Eleme
         if (!valueDescription.isEmpty())
             return valueDescription.createNSString().autorelease();
 
+        if (!backingObject->hasRangeValue())
+            return nil;
+
         return [NSString stringWithFormat:@"%.2f", backingObject->valueForRange()];
     }
 

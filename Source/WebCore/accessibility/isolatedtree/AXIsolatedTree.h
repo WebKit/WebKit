@@ -191,6 +191,7 @@ enum class AXProperty : uint16_t {
     TextColor,
     HasApplePDFAnnotationAttribute,
     HasExplicitGroupRole,
+    HasNoRangeValue,
     HasLinethrough,
     HasRemoteFrameChild,
     HeadingLevel,

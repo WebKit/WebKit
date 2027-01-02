@@ -167,6 +167,7 @@ public:
 
     String valueDescription() const override;
     float valueForRange() const override;
+    bool hasRangeValue() const final;
     float maxValueForRange() const override;
     float minValueForRange() const override;
     float stepValueForRange() const override;

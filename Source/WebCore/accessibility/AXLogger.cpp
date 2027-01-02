@@ -866,6 +866,9 @@ TextStream& operator<<(WTF::TextStream& stream, AXProperty property)
     case AXProperty::HasExplicitGroupRole:
         stream << "HasExplicitGroupRole";
         break;
+    case AXProperty::HasNoRangeValue:
+        stream << "HasNoRangeValue";
+        break;
     case AXProperty::InvalidStatus:
         stream << "InvalidStatus";
         break;

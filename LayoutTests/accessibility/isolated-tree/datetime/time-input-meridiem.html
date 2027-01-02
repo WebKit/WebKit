@@ -34,14 +34,15 @@ if (window.accessibilityController) {
     let elements = [accessibilityController.accessibleElementById("time")];
     while (elements.length) {
         const current = elements.pop();
-        if (current.role.toLowerCase().includes("incrementor") && isValidTextValue(current.valueDescription)) {
+        // Children are visited last first, so the first spinbutton found is the last one, the meridiem.
+        if (current.role.toLowerCase().includes("incrementor")) {
             axMeridiemSpinbutton = current;
             break;
         }
         elements.push(...current.children);
     }
     output += expect("axMeridiemSpinbutton.role", "'AXRole: AXIncrementor'");
-    output += expect("isValidTextValue(axMeridiemSpinbutton.valueDescription)", "true");
+    output += expect("axMeridiemSpinbutton.valueDescription", "'AXValueDescription: '");
 
     document.getElementById("time").focus();
     eventSender.keyDown("\t");

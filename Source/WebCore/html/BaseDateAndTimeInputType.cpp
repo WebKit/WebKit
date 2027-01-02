@@ -155,12 +155,8 @@ WallTime BaseDateAndTimeInputType::accessibilityValueAsDate() const
     double dateAsDouble = valueAsDouble();
     if (std::isnan(dateAsDouble) && m_dateTimeEditElement) {
         // The value for this element has not been set. Try to get a value from
-        // m_dateTimeEditElement if exists. That value may have been indirectly
-        // set as placeholder values for the field elements.
-        Ref dateTimeEditElement = *m_dateTimeEditElement;
-        String value = dateTimeEditElement->value();
-        if (value.isEmpty())
-            value = dateTimeEditElement->placeholderValue();
+        // m_dateTimeEditElement if exists. It's empty until every field has a value.
+        String value = protect(*m_dateTimeEditElement)->value();
         if (value.isEmpty())
             return { };
 
