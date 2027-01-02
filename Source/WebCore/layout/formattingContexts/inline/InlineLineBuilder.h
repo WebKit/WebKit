@@ -61,7 +61,7 @@ private:
         std::optional<InlineLayoutUnit> overflowLogicalWidth { };
     };
     enum MayOverConstrainLine : uint8_t { No, Yes, OnlyWhenFirstFloatOnLine };
-    bool tryPlacingFloatBox(const Box&, MayOverConstrainLine);
+    bool tryPlacingFloatBox(const Box&, MayOverConstrainLine, InlineLayoutUnit inlineBoxEndWidthAfterFloat);
     Result handleInlineContent(const InlineItemRange& needsLayoutRange, LineCandidate&);
     void handleBlockContent(const InlineItem& blockItem);
     Result processLineBreakingResult(LineCandidate&, const InlineItemRange& layoutRange, const InlineContentBreaker::Result&);
@@ -87,12 +87,13 @@ private:
     std::optional<InitialLetterOffsets> adjustLineRectForInitialLetterIfApplicable(const Box& floatBox);
     bool isLastLineWithInlineContent(const LineContent&, size_t needsLayoutEnd, const Line::RunList&) const;
     const InlineItem* nextContentfulInlineItem(size_t index, size_t needsLayoutEnd) const;
+    InlineLayoutUnit inlineBoxEndWidthAfterFloat(size_t floatItemIndex, size_t needsLayoutEnd) const;
     InlineContentBreaker::Result handleInlineContentWithClonedDecoration(const LineCandidate&, InlineContentBreaker::LineStatus);
     InlineLayoutUnit clonedDecorationAtBreakingPosition(const InlineContentBreaker::ContinuousContent::RunList&, const InlineContentBreaker::Result::PartialTrailingContent&) const;
     InlineLayoutUnit placedClonedDecorationWidth(const InlineContentBreaker::ContinuousContent::RunList&) const;
 
     bool isFloatLayoutSuspended() const { return !m_suspendedFloats.isEmpty(); }
-    bool shouldTryToPlaceFloatBox(const Box& floatBox, LayoutUnit floatBoxMarginBoxWidth, MayOverConstrainLine) const;
+    bool shouldTryToPlaceFloatBox(const Box& floatBox, LayoutUnit floatBoxMarginBoxWidth, InlineLayoutUnit inlineBoxEndWidthAfterFloat, MayOverConstrainLine) const;
 
     bool isLineConstrainedByFloat() const { return !m_lineIsConstrainedByFloat.isEmpty(); }
     const FloatingContext& floatingContext() const LIFETIME_BOUND { return m_floatingContext; }

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<title>CSS Test: A float does not fit on the line when the inline-end margin, border and padding of the inline boxes that end right after it do not fit</title>
+<link rel="help" href="https://www.w3.org/TR/CSS21/visuren.html#floats">
+<meta name="assert" content="If there is not enough horizontal room for the float, it is shifted downward until either it fits or there are no more floats present.">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/resources/check-layout-th.js"></script>
+<style>
+.container {
+  position: relative;
+  width: 300px;
+  font: 20px/20px Ahem;
+  margin-bottom: 20px;
+}
+.float {
+  float: right;
+  width: 50px;
+  height: 20px;
+}
+.rtl {
+  direction: rtl;
+}
+.rtl .float {
+  float: left;
+}
+</style>
+<body onload="checkLayout('.float')">
+<div class="container">
+  <span style="padding-right: 160px"><span style="padding-right: 100px">a <span class="float" data-offset-y="20"></span></span></span>
+</div>
+<div class="container">
+  <span style="padding-right: 260px">a <span class="float" data-offset-y="20"></span></span>
+</div>
+<div class="container">
+  <span style="border-right: 160px solid"><span style="border-right: 100px solid">a <span class="float" data-offset-y="20"></span></span></span>
+</div>
+<div class="container">
+  <span style="margin-right: 160px"><span style="margin-right: 100px">a <span class="float" data-offset-y="20"></span></span></span>
+</div>
+<div class="container">
+  <span style="padding-right: 260px">a <span class="float" data-offset-y="20"></span> </span>
+</div>
+<div class="container">
+  <span style="padding-right: 260px">a <span class="float" data-offset-y="20"></span></span> b
+</div>
+<div class="container rtl">
+  <span style="padding-left: 260px">a <span class="float" data-offset-y="20"></span></span>
+</div>
+<div class="container">
+  <span style="padding-right: 200px">a <span class="float" data-offset-y="0"></span></span>
+</div>
+<div class="container">
+  <span style="padding-right: 260px">a <span class="float" data-offset-y="0"></span>b</span>
+</div>
+</body>

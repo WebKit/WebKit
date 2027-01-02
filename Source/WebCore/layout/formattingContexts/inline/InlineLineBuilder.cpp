@@ -540,7 +540,7 @@ UniqueRef<LineContent> LineBuilder::placeInlineAndFloatContent(const InlineItemR
         // and the placed InlineItem range ends at the last inline item placed on the current line.
         for (size_t index = 0; index < m_previousLine->suspendedFloats.size(); ++index) {
             CheckedRef suspendedFloat = *m_previousLine->suspendedFloats[index];
-            auto isPlaced = tryPlacingFloatBox(suspendedFloat, !index ? MayOverConstrainLine::OnlyWhenFirstFloatOnLine : MayOverConstrainLine::No);
+            auto isPlaced = tryPlacingFloatBox(suspendedFloat, !index ? MayOverConstrainLine::OnlyWhenFirstFloatOnLine : MayOverConstrainLine::No, { });
             if (!isPlaced) {
                 // Can't place more floats here. We'll try to place these floats on subsequent lines.
                 for (; index < m_previousLine->suspendedFloats.size(); ++index)
@@ -578,7 +578,7 @@ UniqueRef<LineContent> LineBuilder::placeInlineAndFloatContent(const InlineItemR
             // Now check if we can put this content on the current line.
             if (auto* floatItem = lineCandidate->floatItem) {
                 ASSERT(lineCandidate->inlineContent.isEmpty());
-                if (!tryPlacingFloatBox(protect(floatItem->layoutBox()), m_line.runs().isEmpty() ? MayOverConstrainLine::Yes : MayOverConstrainLine::No)) {
+                if (!tryPlacingFloatBox(protect(floatItem->layoutBox()), m_line.runs().isEmpty() ? MayOverConstrainLine::Yes : MayOverConstrainLine::No, inlineBoxEndWidthAfterFloat(currentItemIndex, needsLayoutRange.endIndex()))) {
                     // This float overconstrains the line (it simply means shrinking the line box by the float would cause inline content overflow.)
                     // At this point we suspend float layout but continue with inline layout.
                     // Such suspended float will be placed at the next available vertical positon when this line "closes".
@@ -1353,7 +1353,7 @@ std::optional<LineBuilder::InitialLetterOffsets> LineBuilder::adjustLineRectForI
     return InitialLetterOffsets { initialLetterCapHeightOffset.value_or(0_lu), sunkenBelowFirstLineOffset };
 }
 
-bool LineBuilder::shouldTryToPlaceFloatBox(const Box& floatBox, LayoutUnit floatBoxMarginBoxWidth, MayOverConstrainLine mayOverConstrainLine) const
+bool LineBuilder::shouldTryToPlaceFloatBox(const Box& floatBox, LayoutUnit floatBoxMarginBoxWidth, InlineLayoutUnit inlineBoxEndWidthAfterFloat, MayOverConstrainLine mayOverConstrainLine) const
 {
     switch (mayOverConstrainLine) {
     case MayOverConstrainLine::Yes:
@@ -1373,6 +1373,8 @@ bool LineBuilder::shouldTryToPlaceFloatBox(const Box& floatBox, LayoutUnit float
         // while floats with clear needs post-processing to see if they overlap existing line content (and here we just check if they may fit at all).
         auto lineLogicalWidth = floatBox.hasFloatClear() ? m_lineInitialLogicalRect.width() : m_lineLogicalRect.width();
         auto availableWidthForFloat = lineLogicalWidth - m_line.contentLogicalRight() + m_line.trimmableTrailingWidth();
+        if (!floatBox.hasFloatClear())
+            availableWidthForFloat -= inlineBoxEndWidthAfterFloat;
         return availableWidthForFloat >= InlineLayoutUnit { floatBoxMarginBoxWidth };
     }
     default:
@@ -1393,7 +1395,7 @@ NODELETE static bool haveEnoughSpaceForFloatWithClear(const LayoutRect& floatBox
     return contentLogicalWidth <= availableSpaceForContentWithPlacedFloat;
 }
 
-bool LineBuilder::tryPlacingFloatBox(const Box& floatBox, MayOverConstrainLine mayOverConstrainLine)
+bool LineBuilder::tryPlacingFloatBox(const Box& floatBox, MayOverConstrainLine mayOverConstrainLine, InlineLayoutUnit inlineBoxEndWidthAfterFloat)
 {
     if (isFloatLayoutSuspended())
         return false;
@@ -1406,7 +1408,7 @@ bool LineBuilder::tryPlacingFloatBox(const Box& floatBox, MayOverConstrainLine m
     }
     auto& boxGeometry = formattingContext().geometryForBox(floatBox);
 
-    if (!shouldTryToPlaceFloatBox(floatBox, boxGeometry.marginBoxWidth(), mayOverConstrainLine))
+    if (!shouldTryToPlaceFloatBox(floatBox, boxGeometry.marginBoxWidth(), inlineBoxEndWidthAfterFloat, mayOverConstrainLine))
         return false;
 
     auto lineMarginBoxLeft = std::max(0.f, m_lineLogicalRect.left() - m_lineMarginStart);
@@ -1446,7 +1448,7 @@ bool LineBuilder::tryPlacingFloatBox(const Box& floatBox, MayOverConstrainLine m
             return true;
         // When floats with clear are placed under existing floats, we may find ourselves in an over-constrained state and
         // can't place this float here.
-        auto contentLogicalWidth = m_line.contentLogicalWidth() - m_line.trimmableTrailingWidth();
+        auto contentLogicalWidth = m_line.contentLogicalWidth() - m_line.trimmableTrailingWidth() + inlineBoxEndWidthAfterFloat;
         return haveEnoughSpaceForFloatWithClear(BoxGeometry::marginBoxRect(boxGeometry), floatingContext.isStartPositioned(floatBox), m_lineLogicalRect, contentLogicalWidth);
     };
     if (floatBox.hasFloatClear() && !willFloatBoxWithClearFit())
@@ -2069,6 +2071,33 @@ const InlineItem* LineBuilder::nextContentfulInlineItem(size_t index, size_t nee
             return &m_inlineItemList[i];
     }
     return nullptr;
+}
+
+InlineLayoutUnit LineBuilder::inlineBoxEndWidthAfterFloat(size_t floatItemIndex, size_t needsLayoutEnd) const
+{
+    // Inline boxes that end right after the float end on this line too, unless content follows them without a soft wrap opportunity
+    // in between (e.g. <span>text <float></span>more) and they wrap to the next line together.
+    auto& formattingUtils = formattingContext().formattingUtils();
+    auto width = InlineLayoutUnit { };
+    auto trailingInlineBoxEndWidth = InlineLayoutUnit { };
+    for (auto index = floatItemIndex + 1; index < needsLayoutEnd; ++index) {
+        auto& inlineItem = m_inlineItemList[index];
+        if (inlineItem.isInlineBoxEnd()) {
+            trailingInlineBoxEndWidth += formattingUtils.inlineItemWidth(inlineItem, { }, isFirstFormattedLineCandidate());
+            continue;
+        }
+        if (inlineItem.isFloat() || inlineItem.isOutOfFlow())
+            continue;
+        auto* inlineTextItem = dynamicDowncast<InlineTextItem>(inlineItem);
+        if (inlineTextItem && inlineTextItem->isFullyTrimmable()) {
+            width += std::exchange(trailingInlineBoxEndWidth, { });
+            continue;
+        }
+        if (inlineItem.isLineBreak())
+            width += trailingInlineBoxEndWidth;
+        return std::max(0.f, width);
+    }
+    return std::max(0.f, width + trailingInlineBoxEndWidth);
 }
 
 bool LineBuilder::isLastLineWithInlineContent(const LineContent& lineContent, size_t needsLayoutEnd, const Line::RunList& lineRuns) const
