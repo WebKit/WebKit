@@ -2161,15 +2161,28 @@ void AXObjectCache::handleRowspanChanged(AccessibilityNodeObject& axCell)
 
 const Vector<AXStitchGroup>* AXObjectCache::stitchGroupsOwnedBy(AccessibilityObject& object)
 {
-    CheckedPtr renderBlockFlow = dynamicDowncast<RenderBlockFlow>(object.renderer());
-    if (!renderBlockFlow || renderBlockFlow->beingDestroyed())
+    auto blockFlowFor = [](AccessibilityObject& object) -> CheckedPtr<RenderBlockFlow> {
+        CheckedPtr renderBlockFlow = dynamicDowncast<RenderBlockFlow>(object.renderer());
+        if (!renderBlockFlow || renderBlockFlow->beingDestroyed())
+            return nullptr;
+        return renderBlockFlow;
+    };
+
+    CheckedPtr renderBlockFlow = blockFlowFor(object);
+    if (!renderBlockFlow)
+        return nullptr;
+    if (auto iterator = m_stitchGroups.find(*renderBlockFlow); iterator != m_stitchGroups.end())
+        return iterator->value.isEmpty() ? nullptr : &iterator->value;
+
+    // Computing the groups can update style and destroy renderers, so don't hold on to the block flow across it.
+    renderBlockFlow = nullptr;
+    auto groups = object.stitchGroups();
+    renderBlockFlow = blockFlowFor(object);
+    if (!renderBlockFlow)
         return nullptr;
 
-    const auto& groups = m_stitchGroups.ensure(*renderBlockFlow, [&] {
-        return object.stitchGroups();
-    }).iterator->value;
-
-    return groups.isEmpty() ? nullptr : &groups;
+    const auto& storedGroups = m_stitchGroups.add(*renderBlockFlow, WTF::move(groups)).iterator->value;
+    return storedGroups.isEmpty() ? nullptr : &storedGroups;
 }
 
 void AXObjectCache::setDirtyStitchGroups(const RenderBlock& renderBlock)
