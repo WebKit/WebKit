@@ -285,7 +285,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
     GetContentsAsString() -> (String string)
     GetContentsOfAllFramesAsString() -> (HashMap<WebCore::FrameIdentifier, String> frameContents)
 #if PLATFORM(COCOA)
-    GetContentsAsAttributedString() -> (struct WebCore::AttributedString result)
+    GetContentsAsAttributedString(bool useTextKit1ListMarkerFormat) -> (struct WebCore::AttributedString result)
     GetSelectionAsAttributedStringForTesting() -> (struct WebCore::AttributedString result)
 #endif
 #if ENABLE(MHTML)
