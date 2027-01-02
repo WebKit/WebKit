@@ -349,6 +349,12 @@ public:
         if (!g_strcmp0(message.get(), "Ping")) {
             GRefPtr<JSCValue> reply = adoptGRef(jsc_value_new_string(jsc_value_get_context(jsValue), "Pong"));
             webkit_script_message_reply_return_value(scriptMessageReply, reply.get());
+        } else if (!g_strcmp0(message.get(), "PingOtherContext")) {
+            GRefPtr<JSCContext> context = adoptGRef(jsc_context_new());
+            GRefPtr<JSCValue> reply = adoptGRef(jsc_value_new_object(context.get(), nullptr, nullptr));
+            GRefPtr<JSCValue> property = adoptGRef(jsc_value_new_string(context.get(), "Pong"));
+            jsc_value_object_set_property(reply.get(), "text", property.get());
+            webkit_script_message_reply_return_value(scriptMessageReply, reply.get());
         } else if (!g_strcmp0(message.get(), "Fail"))
             webkit_script_message_reply_return_error_message(scriptMessageReply, "Failed");
         else
@@ -523,6 +529,15 @@ static void testUserContentManagerScriptMessageWithReplyReceived(UserScriptMessa
     g_assert_nonnull(value);
     g_assert_no_error(scriptError.get());
     valueString.reset(WebViewTest::javascriptResultToCString(value));
+    g_assert_cmpstr(valueString.get(), ==, "Pong");
+
+    // The reply can be a value from a context that is not the one of the message.
+    value = test->postMessageAndWaitForPromiseResolved("msg", "'PingOtherContext'", nullptr, scriptError);
+    g_assert_nonnull(value);
+    g_assert_no_error(scriptError.get());
+    g_assert_true(jsc_value_is_object(value));
+    GRefPtr<JSCValue> property = adoptGRef(jsc_value_object_get_property(value, "text"));
+    valueString.reset(WebViewTest::javascriptResultToCString(property.get()));
     g_assert_cmpstr(valueString.get(), ==, "Pong");
 
     value = test->postMessageAndWaitForPromiseResolved("msg", "'Fail'", nullptr, scriptError);

@@ -291,7 +291,7 @@ struct _WebKitScriptMessageReply {
 
     void sendValue(JSCValue* value)
     {
-        if (auto result = extractJavaScriptEvaluationResult(API::SerializedScriptValue::deserializationContext().get(), jscValueGetJSValue(value)))
+        if (auto result = extractJavaScriptEvaluationResult(jscContextGetJSContext(jsc_value_get_context(value)), jscValueGetJSValue(value)))
             return completionHandler(WTF::move(*result));
         completionHandler(makeUnexpected(String()));
     }
