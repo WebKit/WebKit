@@ -18,21 +18,22 @@
 #include "include/private/SkEnumBitMask.h"
 #include "src/core/SkSLTypeShared.h"
 #include "src/gpu/BufferWriter.h"
-#include "src/gpu/graphite/Attribute.h"
 #include "src/gpu/graphite/ContextUtils.h"
-#include "src/gpu/graphite/DrawOrder.h"
-#include "src/gpu/graphite/DrawParams.h"
 #include "src/gpu/graphite/DrawTypes.h"
-#include "src/gpu/graphite/DrawWriter.h"
-#include "src/gpu/graphite/PipelineData.h"
 #include "src/gpu/graphite/TextureProxy.h"
+#include "src/gpu/graphite/draw/DrawOrder.h"
+#include "src/gpu/graphite/draw/DrawParams.h"
+#include "src/gpu/graphite/draw/DrawWriter.h"
 #include "src/gpu/graphite/geom/CoverageMaskShape.h"
 #include "src/gpu/graphite/geom/Geometry.h"
 #include "src/gpu/graphite/geom/Rect.h"
 #include "src/gpu/graphite/geom/Transform.h"
+#include "src/gpu/graphite/layout/Attribute.h"
+#include "src/gpu/graphite/layout/PipelineData.h"
 #include "src/gpu/graphite/render/CommonDepthStencilSettings.h"
 
 #include <cstdint>
+#include <optional>
 
 namespace skgpu::graphite {
 
@@ -61,15 +62,16 @@ CoverageMaskRenderStep::CoverageMaskRenderStep(Layout layout)
                      RenderStepID::kCoverageMask,
                      // The mask will have AA outsets baked in, but the original bounds for clipping
                      // still require the outset for analytic coverage.
-                     Flags::kPerformsShading |
-                     Flags::kHasTextures |
-                     Flags::kEmitsCoverage |
-                     Flags::kOutsetBoundsForAA |
-                     Flags::kInverseFillsScissor |
-                     Flags::kAppendInstances,
+                     Flags::kPerformsShading | Flags::kHasTextures
+                                             | Flags::kEmitsCoverage
+                                             | Flags::kOutsetBoundsForAA
+                                             | Flags::kInverseFillsScissor
+                                             | Flags::kNoSelfIntersections
+                                             | Flags::kAppendInstances
+                                             | Flags::kFloat3LocalCoords,
                      /*uniforms=*/{{"maskToDeviceRemainder", SkSLType::kFloat3x3}},
                      PrimitiveType::kTriangleStrip,
-                     kDirectDepthLessPass,
+                     /*stencilSettings=*/{},
                      /*staticAttrs=*/ {},
                      /*appendAttrs=*/
                      // Draw bounds and mask bounds are in normalized relative to the mask texture,
@@ -83,7 +85,7 @@ CoverageMaskRenderStep::CoverageMaskRenderStep(Layout layout)
                       {"deviceOrigin", VertexAttribType::kFloat2, SkSLType::kFloat2},
                       {"depth"     , VertexAttribType::kFloat, SkSLType::kFloat},
                       {"ssboIndex", VertexAttribType::kUInt, SkSLType::kUInt},
-                      // localToDevice matrix for producing local coords for shader evaluation
+                      // deviceToLocal matrix for producing local coords for shader evaluation
                       {"mat0", VertexAttribType::kFloat3, SkSLType::kFloat3},
                       {"mat1", VertexAttribType::kFloat3, SkSLType::kFloat3},
                       {"mat2", VertexAttribType::kFloat3, SkSLType::kFloat3}}},
@@ -101,7 +103,7 @@ CoverageMaskRenderStep::CoverageMaskRenderStep(Layout layout)
 
 std::string CoverageMaskRenderStep::vertexSkSL(const RootNodesInfo&) const {
     // Returns the body of a vertex function, which must define a float4 devPosition variable and
-    // must write to an already-defined float2 stepLocalCoords variable.
+    // must write to an already-defined float3 stepLocalCoords variable.
     return "float4 devPosition = coverage_mask_vertex_fn("
                     "float2(sk_VertexID >> 1, sk_VertexID & 1), "
                     "maskToDeviceRemainder, drawBounds, maskBoundsIn, deviceOrigin, "
@@ -187,7 +189,8 @@ void CoverageMaskRenderStep::writeVertices(DrawWriter* dw,
 
     // Move 'drawBounds' and 'maskBounds' into the atlas coordinate space, then adjust the
     // device translation to undo the atlas origin automatically in the vertex shader.
-    skvx::float2 textureOrigin = skvx::cast<float>(coverageMask.textureOrigin());
+    skvx::float2 textureOrigin = skvx::cast<float>(skvx::int2{coverageMask.textureOrigin().x(),
+                                                              coverageMask.textureOrigin().y()});
     maskBounds += textureOrigin.xyxy();
     drawBounds += textureOrigin.xyxy();
     deviceOrigin -= textureOrigin;
@@ -205,12 +208,12 @@ void CoverageMaskRenderStep::writeVertices(DrawWriter* dw,
     SkASSERT(all((maskBounds >= 0.f) & (maskBounds <= 1.f)));
     maskBounds = 65535.f * maskBounds + 0.5f;
 
-    const SkM44& m = params.transform().matrix(); // local-to-device
+    SkMatrix invM = params.transform().inverseM33().value_or(SkMatrix::I()); // device-to-local
     instances.append(1) << drawBounds << skvx::cast<uint16_t>(maskBounds) << deviceOrigin
                         << params.order().depthAsFloat() << ssboIndex
-                        << m.rc(0,0) << m.rc(1,0) << m.rc(3,0)   // mat0
-                        << m.rc(0,1) << m.rc(1,1) << m.rc(3,1)   // mat1
-                        << m.rc(0,3) << m.rc(1,3) << m.rc(3,3);  // mat2
+                        << invM.rc(0,0) << invM.rc(1,0) << invM.rc(2,0)   // mat0
+                        << invM.rc(0,1) << invM.rc(1,1) << invM.rc(2,1)   // mat1
+                        << invM.rc(0,2) << invM.rc(1,2) << invM.rc(2,2);  // mat2
 }
 
 void CoverageMaskRenderStep::writeUniformsAndTextures(const DrawParams& params,

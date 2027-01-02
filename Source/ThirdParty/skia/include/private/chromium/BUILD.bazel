@@ -47,6 +47,7 @@ skia_filegroup(
     name = "core_hdrs",
     srcs = [
         "SkChromeRemoteGlyphCache.h",
+        "SkConvertPixelsWithColorMatrix.h",
         "SkDiscardableMemory.h",
         "SkPMColor.h",
         "Slug.h",
@@ -58,14 +59,6 @@ skia_filegroup(
     name = "codec_icc_chromium_hdrs",
     srcs = [
         "SkCodecsICCProfileChromium.h",
-    ],
-    visibility = ["//src/codec:__pkg__"],
-)
-
-skia_filegroup(
-    name = "codec_exif_chromium_hdrs",
-    srcs = [
-        "SkExifChromium.h",
     ],
     visibility = ["//src/codec:__pkg__"],
 )

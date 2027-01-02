@@ -17,17 +17,21 @@
 #include "include/private/SkDebug.h"
 #include "include/private/SkMalloc.h"
 #include "include/private/SkMath.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTDArray.h"
 #include "include/private/SkTFitsIn.h"
 #include "include/private/SkTo.h"
 #include "src/core/SkBlitter.h"
+#include "src/core/SkGeometry.h"
 #include "src/core/SkPathPriv.h"
 #include "src/core/SkRegionPriv.h"
 #include "src/core/SkSafeMath.h"
 #include "src/core/SkScan.h"
 #include "src/core/SkTSort.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
@@ -45,6 +49,8 @@ static bool sk_memeq32(const int32_t* SK_RESTRICT a, const int32_t* SK_RESTRICT 
 
 class SkRgnBuilder : public SkBlitter {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     SkRgnBuilder();
     ~SkRgnBuilder() override;
 
@@ -262,35 +268,43 @@ void SkRgnBuilder::copyToRgn(SkRegion::RunType runs[]) const {
 }
 
 static unsigned verb_to_initial_last_index(SkPathVerb verb) {
-    static const uint8_t gPathVerbToInitialLastIndex[] = {
+    static constexpr auto gPathVerbToInitialLastIndex = std::to_array<uint8_t>({
         0,  //  kMove_Verb
         1,  //  kLine_Verb
         2,  //  kQuad_Verb
         2,  //  kConic_Verb
         3,  //  kCubic_Verb
         0,  //  kClose_Verb
-    };
+    });
     const unsigned index = static_cast<unsigned>(verb);
     SkASSERT(index < std::size(gPathVerbToInitialLastIndex));
     return gPathVerbToInitialLastIndex[index];
 }
 
 static unsigned verb_to_max_edges(SkPathVerb verb) {
-    static const uint8_t gPathVerbToMaxEdges[] = {
+    static constexpr auto gPathVerbToMaxEdges = std::to_array<uint8_t>({
         0,  //  kMove_Verb
         1,  //  kLine_Verb
         2,  //  kQuad_VerbB
-        2,  //  kConic_VerbB
+        // While a true conic section crosses a horizontal scanline at most twice, SkEdgeBuilder/
+        // SkEdgeClipper approximate each conic by subdividing it into up to 2^kMaxConicToQuadPOW2
+        // quads, each of which can be chopped at its Y-extremum into up to 2 monotonic edges. When
+        // a non-monotonic conic is subdivided near a scanline center, floating-point rounding and
+        // the conic-to-quad approximation can cause the subdivided quads to oscillate above and
+        // below that scanline, producing up to 2 * 2^kMaxConicToQuadPOW2 active edges on a single
+        // scanline.
+        2 << SkConic::kMaxConicToQuadPOW2,  //  kConic_VerbB
         3,  //  kCubic_Verb
         0,  //  kClose_Verb
-    };
+    });
     const unsigned index = static_cast<unsigned>(verb);
     SkASSERT(index < std::size(gPathVerbToMaxEdges));
     return gPathVerbToMaxEdges[index];
 }
 
-// If returns 0, ignore itop and ibot
+// If returns <= 0, ignore itop and ibot
 static int count_path_runtype_values(const SkPath& path, int* itop, int* ibot) {
+    SkSafeMath safe;
     int maxEdges = 0;
     SkScalar    top = SkIntToScalar(SK_MaxS16);
     SkScalar    bot = SkIntToScalar(SK_MinS16);
@@ -300,7 +314,7 @@ static int count_path_runtype_values(const SkPath& path, int* itop, int* ibot) {
         const SkPathVerb verb = rec->fVerb;
         const SkSpan<const SkPoint> pts = rec->fPoints;
 
-        maxEdges += verb_to_max_edges(verb);
+        maxEdges = safe.addInt(maxEdges, verb_to_max_edges(verb));
 
         int lastIndex = verb_to_initial_last_index(verb);
         if (lastIndex > 0) {
@@ -318,6 +332,9 @@ static int count_path_runtype_values(const SkPath& path, int* itop, int* ibot) {
                 bot = pts[0].fY;
             }
         }
+    }
+    if (!safe) {
+        return -1;
     }
     if (0 == maxEdges) {
         return 0;   // we have only moves+closes
@@ -421,6 +438,9 @@ bool SkRegion::setPath(const SkPath& path, const SkRegion& clip) {
     //  compute worst-case rgn-size for the path
     int pathTop, pathBot;
     int pathTransitions = count_path_runtype_values(path, &pathTop, &pathBot);
+    if (pathTransitions < 0) {
+        return this->setEmpty();
+    }
     if (0 == pathTransitions) {
         return check_inverse_on_empty_return(this, path, clip);
     }
@@ -478,7 +498,8 @@ struct Edge {
     SkRegionPriv::RunType fX;
     SkRegionPriv::RunType fY0, fY1;
     uint8_t fFlags;
-    Edge*   fNext;
+    // RAW_PTR_EXCLUSION: AutoSTMalloc requires a trivially destructible type.
+    RAW_PTR_EXCLUSION Edge* fNext;
 
     void set(int x, int y0, int y1) {
         SkASSERT(y0 != y1);

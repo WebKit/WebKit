@@ -107,6 +107,14 @@ public:
         return &fTessellatedStrokes[static_cast<size_t>(inverseFill)];
     }
 
+    // Path rendering for the combined stroke-and-fill style
+    const Renderer* strokeAndFillTessellatedCurvesAndTris(SkPathFillType type) const {
+        return &fStrokeAndFillTessellatedCurves[static_cast<int>(type)];
+    }
+    const Renderer* strokeAndFillTessellatedWedges(SkPathFillType type) const {
+        return &fStrokeAndFillTessellatedWedges[static_cast<int>(type)];
+    }
+
     // Coverage mask rendering. Used by the atlas path rendering strategies and rendering mask
     // filter results.
     const Renderer* coverageMask() const { return &fCoverageMask; }
@@ -146,9 +154,7 @@ public:
     const Renderer* circularArc() const { return &fCircularArc; }
 
     const Renderer* analyticBlur() const { return &fAnalyticBlur; }
-
-    // TODO: May need to add support for inverse filled strokes (need to check SVG spec if this is a
-    // real thing).
+    const Renderer* analyticRRectBlur() const { return &fAnalyticRRectBlur; }
 
     // Iterate over all available Renderers to combine with specified paint combinations when
     // pre-compiling pipelines.
@@ -164,6 +170,12 @@ public:
     // Compute shader-based path renderer and compositor. Used with the kCompute related strategies
     // to coordinate the ComputeSteps that feed into the coverageMask() renderer.
     const VelloRenderer* velloRenderer() const { return fVelloRenderer.get(); }
+#endif
+
+#if defined(SK_ENABLE_SPARSE_STRIPS)
+    const Renderer* sparseStripsEndCap() const { return &fSparseStrips[0]; }
+    const Renderer* sparseStripsWideTile() const { return &fSparseStrips[1]; }
+    SkSpan<const Renderer> sparseStrips() const { return {fSparseStrips, 2}; }
 #endif
 
 private:
@@ -202,6 +214,11 @@ private:
     Renderer fConvexTessellatedWedges;
     Renderer fTessellatedStrokes[2]; // bool inverseFill;
 
+    // The stroke-and-fill renderers reuse the same RenderSteps as regular fill and stroke
+    // tessellated path rendering.
+    Renderer fStrokeAndFillTessellatedCurves[kPathTypeCount];
+    Renderer fStrokeAndFillTessellatedWedges[kPathTypeCount];
+
     Renderer fCoverageMask;
 
     Renderer fBitmapText[3];  // int variant
@@ -213,9 +230,14 @@ private:
     Renderer fCircularArc;
 
     Renderer fAnalyticBlur;
+    Renderer fAnalyticRRectBlur;
 
     Renderer fVertices[kVerticesCount];
     Renderer fMesh;
+
+#if defined(SK_ENABLE_SPARSE_STRIPS)
+    Renderer fSparseStrips[2]; // kEndCap, and kWideTile
+#endif
 
     // Aggregate of all enabled Renderers for convenient iteration when pre-compiling
     skia_private::TArray<const Renderer*> fRenderers;

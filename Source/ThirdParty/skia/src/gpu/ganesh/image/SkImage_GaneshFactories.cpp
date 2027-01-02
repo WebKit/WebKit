@@ -17,6 +17,7 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSamplingOptions.h"
 #include "include/core/SkSize.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkYUVAInfo.h"
 #include "include/core/SkYUVAPixmaps.h"
 #include "include/gpu/GpuTypes.h"
@@ -28,6 +29,7 @@
 #include "include/gpu/ganesh/GrTypes.h"
 #include "include/gpu/ganesh/GrYUVABackendTextures.h"
 #include "include/private/SkAssert.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/chromium/SkImageChromium.h"
 #include "include/private/gpu/ganesh/GrImageContext.h"
 #include "include/private/gpu/ganesh/GrTextureGenerator.h"
@@ -62,6 +64,7 @@
 #include "src/image/SkImage_Base.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <tuple>
 #include <utility>
@@ -86,7 +89,10 @@ bool MakeBackendTextureFromImage(GrDirectContext* direct,
     }
 
     // Flush any pending IO on the texture.
-    direct->priv().flushSurface(view.proxy());
+    GrDirectContext::FlushResult result = direct->priv().flushSurface(view.proxy());
+    if (!result.fSuccess) {
+        return false;
+    }
 
     GrTexture* texture = view.asTextureProxy()->peekTexture();
     if (!texture) {
@@ -422,7 +428,10 @@ sk_sp<SkImage> CrossContextTextureFromPixmap(GrDirectContext* dContext,
     sk_sp<GrTexture> texture = sk_ref_sp(view.proxy()->peekTexture());
 
     // Flush any writes or uploads
-    dContext->priv().flushSurface(view.proxy());
+    GrDirectContext::FlushResult result = dContext->priv().flushSurface(view.proxy());
+    if (!result.fSuccess) {
+        return nullptr;
+    }
     GrGpu* gpu = dContext->priv().getGpu();
 
     std::unique_ptr<GrSemaphore> sema = gpu->prepareTextureForCrossContextUsage(texture.get());
@@ -489,7 +498,7 @@ sk_sp<SkImage> TextureFromYUVATextures(GrRecordingContext* context,
 
     GrProxyProvider* proxyProvider = context->priv().proxyProvider();
     int numPlanes = yuvaTextures.yuvaInfo().numPlanes();
-    sk_sp<GrSurfaceProxy> proxies[SkYUVAInfo::kMaxPlanes];
+    std::array<sk_sp<GrSurfaceProxy>, SkYUVAInfo::kMaxPlanes> proxies;
     for (int plane = 0; plane < numPlanes; ++plane) {
         proxies[plane] = proxyProvider->wrapBackendTexture(yuvaTextures.texture(plane),
                                                            kBorrow_GrWrapOwnership,
@@ -567,8 +576,8 @@ sk_sp<SkImage> TextureFromYUVAPixmaps(GrRecordingContext* context,
     }
 
     // Convert to texture proxies.
-    GrSurfaceProxyView views[SkYUVAInfo::kMaxPlanes];
-    GrColorType pixmapColorTypes[SkYUVAInfo::kMaxPlanes];
+    std::array<GrSurfaceProxyView, SkYUVAInfo::kMaxPlanes> views;
+    std::array<GrColorType, SkYUVAInfo::kMaxPlanes> pixmapColorTypes;
     for (int i = 0; i < numPlanes; ++i) {
         // Turn the pixmap into a GrTextureProxy
         std::optional<GrMippedBitmap> bitmap = GrMippedBitmap::Make(pixmapsToUpload->plane(i));
@@ -596,20 +605,21 @@ sk_sp<SkImage> PromiseTextureFromYUVA(sk_sp<GrContextThreadSafeProxy> threadSafe
                                       sk_sp<SkColorSpace> imageColorSpace,
                                       PromiseImageTextureFulfillProc textureFulfillProc,
                                       PromiseImageTextureReleaseProc textureReleaseProc,
-                                      PromiseImageTextureContext textureContexts[]) {
+                                      SkSpan<const PromiseImageTextureContext> textureContexts) {
     if (!backendTextureInfo.isValid()) {
         return nullptr;
     }
 
     SkISize planeDimensions[SkYUVAInfo::kMaxPlanes];
     int n = backendTextureInfo.yuvaInfo().planeDimensions(planeDimensions);
+    SkSpan<const PromiseImageTextureContext> contexts = textureContexts.first(n);
 
     // Our contract is that we will always call the release proc even on failure.
     // We use the helper to convey the context, so we need to ensure make doesn't fail.
     textureReleaseProc = textureReleaseProc ? textureReleaseProc : [](void*) {};
-    sk_sp<skgpu::RefCntedCallback> releaseHelpers[4];
+    std::array<sk_sp<skgpu::RefCntedCallback>, 4> releaseHelpers;
     for (int i = 0; i < n; ++i) {
-        releaseHelpers[i] = skgpu::RefCntedCallback::Make(textureReleaseProc, textureContexts[i]);
+        releaseHelpers[i] = skgpu::RefCntedCallback::Make(textureReleaseProc, contexts[i]);
     }
 
     if (!threadSafeProxy) {
@@ -626,7 +636,7 @@ sk_sp<SkImage> PromiseTextureFromYUVA(sk_sp<GrContextThreadSafeProxy> threadSafe
     }
 
     // Make a lazy proxy for each plane
-    sk_sp<GrSurfaceProxy> proxies[4];
+    std::array<sk_sp<GrSurfaceProxy>, 4> proxies;
     for (int i = 0; i < n; ++i) {
         proxies[i] =
                 SkImage_GaneshBase::MakePromiseImageLazyProxy(threadSafeProxy.get(),
@@ -647,6 +657,30 @@ sk_sp<SkImage> PromiseTextureFromYUVA(sk_sp<GrContextThreadSafeProxy> threadSafe
                                           kNeedNewImageUniqueID,
                                           std::move(yuvaTextureProxies),
                                           std::move(imageColorSpace));
+}
+
+sk_sp<SkImage> PromiseTextureFromYUVA(sk_sp<GrContextThreadSafeProxy> threadSafeProxy,
+                                      const GrYUVABackendTextureInfo& backendTextureInfo,
+                                      sk_sp<SkColorSpace> imageColorSpace,
+                                      PromiseImageTextureFulfillProc textureFulfillProc,
+                                      PromiseImageTextureReleaseProc textureReleaseProc,
+                                      PromiseImageTextureContext textureContexts[]) {
+    // Checked before building the span so an invalid info with a null textureContexts still
+    // returns nullptr rather than tripping SkSpan's (nullptr, n>0) release-assert.
+    if (!backendTextureInfo.isValid()) {
+        return nullptr;
+    }
+    // TODO(crbug.com/582862856): Remove once clients migrate to the SkSpan overload. The caller
+    // guarantees (see PRECONDITIONS in SkImageChromium.h) that textureContexts points to at
+    // least numPlanes() elements.
+    SkSpan<const PromiseImageTextureContext> contexts =
+            SK_UNSAFE_TODO(SkSpan(textureContexts, size_t(backendTextureInfo.numPlanes())));
+    return PromiseTextureFromYUVA(std::move(threadSafeProxy),
+                                  backendTextureInfo,
+                                  std::move(imageColorSpace),
+                                  textureFulfillProc,
+                                  textureReleaseProc,
+                                  contexts);
 }
 
 }  // namespace SkImages

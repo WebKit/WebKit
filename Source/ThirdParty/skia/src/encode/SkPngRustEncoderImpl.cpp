@@ -25,6 +25,7 @@
 #include "src/core/SkSafeMath.h"
 #include "src/encode/SkImageEncoderFns.h"
 #include "src/encode/SkImageEncoderPriv.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "third_party/rust/cxx/v1/cxx.h"
 
 #ifdef __clang__
@@ -114,10 +115,17 @@ public:
     void flush() override { fStream->flush(); }
 
 private:
-    SkWStream* fStream = nullptr;  // Non-owning pointer.
+    raw_ptr<SkWStream> fStream;  // Non-owning pointer.
 };
 
-#ifdef SK_CODEC_USES_PNG_WITH_RUST_FOR_ANDROID
+#if defined(SK_CODEC_ENCODES_PNG_WITH_RUST_SBIT) || defined(SK_CODEC_ENCODES_PNG_WITH_RUST_GAINMAP)
+bool WriteChunk(rust_png::Writer& writer, std::array<uint8_t, 4> name, SkSpan<const uint8_t> data) {
+    auto slice = rust::Slice<const uint8_t>(data.data(), data.size());
+    return writer.write_chunk(name, slice) == rust_png::EncodingResult::Success;
+}
+#endif
+
+#if defined(SK_CODEC_ENCODES_PNG_WITH_RUST_SBIT)
 std::vector<uint8_t> GetSbitData(SkColorType colorType) {
     switch (colorType) {
         case kRGBA_F16Norm_SkColorType:
@@ -129,6 +137,7 @@ std::vector<uint8_t> GetSbitData(SkColorType colorType) {
         case kGray_8_SkColorType:
             return {8};
         case kRGB_888x_SkColorType:
+        case kBGR_888x_SkColorType:
             return {8, 8, 8};
         case kARGB_4444_SkColorType:
             return {4, 4, 4, 4};
@@ -169,11 +178,6 @@ size_t ExpectedSbitSize(rust_png::ColorType colorType) {
     return 0;
 }
 
-bool WriteChunk(rust_png::Writer& writer, std::array<uint8_t, 4> name, SkSpan<const uint8_t> data) {
-    auto slice = rust::Slice<const uint8_t>(data.data(), data.size());
-    return writer.write_chunk(name, slice) == rust_png::EncodingResult::Success;
-}
-
 bool WriteSbitChunk(rust_png::Writer& writer,
                     SkColorType colorType,
                     rust_png::ColorType rustEncoderColorType) {
@@ -197,7 +201,11 @@ bool WriteSbitChunk(rust_png::Writer& writer,
 
     return WriteChunk(writer, {'s', 'B', 'I', 'T'}, sbitData);
 }
+#else
+inline bool WriteSbitChunk(rust_png::Writer&, SkColorType, rust_png::ColorType) { return true; }
+#endif
 
+#if defined(SK_CODEC_ENCODES_PNG_WITH_RUST_GAINMAP)
 bool WriteGainmapChunks(rust_png::Writer& writer, const SkPngRustEncoder::Options& options) {
     if (!options.fGainmapInfo) {
         return true;
@@ -212,9 +220,11 @@ bool WriteGainmapChunks(rust_png::Writer& writer, const SkPngRustEncoder::Option
     // Encode gainmap pixels (options.fGainmapInfo is true, options.fGainmap is non-null)
 
     // When we encode the gainmap, we need to remove the gainmap from its
-    // own encoding options, so that we don't recurse.
+    // own encoding options, so that we don't recurse. Remove the HDR metadata
+    // because it isn't needed for the gainmap image.
     auto modifiedOptions = options;
     modifiedOptions.fGainmap = nullptr;
+    modifiedOptions.fHdrMetadata = nullptr;
 
     auto gainmapInfo = *(options.fGainmapInfo);
     auto gainmapPixels = *(options.fGainmap);
@@ -250,7 +260,6 @@ bool WriteGainmapChunks(rust_png::Writer& writer, const SkPngRustEncoder::Option
     return true;
 }
 #else
-inline bool WriteSbitChunk(rust_png::Writer&, SkColorType, rust_png::ColorType) { return true; }
 inline bool WriteGainmapChunks(rust_png::Writer&, const SkPngRustEncoder::Options&) { return true; }
 #endif
 
@@ -280,8 +289,9 @@ std::unique_ptr<SkEncoder> SkPngRustEncoderImpl::Make(SkWStream* dst,
 
     sk_sp<SkData> encodedProfile;
     rust::Slice<const uint8_t> encodedProfileSlice;
-    if (const SkColorSpace* colorSpace = src.colorSpace(); colorSpace && !colorSpace->isSRGB()) {
-        encodedProfile = icc_from_color_space(colorSpace);
+    if (const SkColorSpace* colorSpace = src.colorSpace();
+        colorSpace && (!colorSpace->isSRGB() || options.fHdrMetadata)) {
+        encodedProfile = SkWriteICCProfile(colorSpace, options.fHdrMetadata);
         if (encodedProfile) {
             encodedProfileSlice =
                     rust::Slice<const uint8_t>(encodedProfile->bytes(), encodedProfile->size());

@@ -73,11 +73,6 @@ load(
     "WIRE_SRCS",
 )
 
-config_setting(
-    name = "debug_build",
-    values = {"compilation_mode": "dbg"},
-)
-
 # These are hardcoded to avoid the complexity of linking in the gl xml inputs used by the generator.
 NATIVE_OPENGL_AUTOGEN_SRCS = [
     "src/dawn/native/opengl/OpenGLFunctionsBase_autogen.cpp",
@@ -88,7 +83,6 @@ NATIVE_OPENGL_AUTOGEN_SRCS = [
 # These are also easier to hardcode rather than running the generator.
 VERSION_AUTOGEN_HEADERS = [
     "include/dawn/dawn_version.h",
-    "src/dawn/common/Version_autogen.h",
 ]
 
 DAWN_PUBLIC_HDRS = HEADERS_WEBGPU_HDRS + DAWNCPP_HEADERS_WEBGPU_HDRS + PROC_HDRS
@@ -115,6 +109,7 @@ py_binary(
     name = "dawn_json_generator",
     srcs = [
         "generator/dawn_json_generator.py",
+        "generator/dawn_json_parsing.py",
         "generator/webgpu_docs_utility.py",
     ],
     deps = [":generator_lib"],
@@ -128,7 +123,10 @@ py_binary(
 
 py_binary(
     name = "dawn_version_generator",
-    srcs = ["generator/dawn_version_generator.py"],
+    srcs = [
+        "generator/dawn_json_parsing.py",
+        "generator/dawn_version_generator.py",
+    ],
     deps = [":generator_lib"],
 )
 
@@ -151,6 +149,7 @@ DAWN_GENERATOR_TEMPLATES = glob(
 DAWN_JSON_GENERATOR_SRCS = DAWN_GENERATOR_TEMPLATES + [
     "src/dawn/dawn.json",
     "src/dawn/dawn_wire.json",
+    "src/dawn/dawn_version.json",
 ] + glob(
     [
         "src/dawn/dawn_native.json",
@@ -166,6 +165,7 @@ DAWN_JSON_GENERATOR_CMD = (
         ["src/dawn/dawn_native.json"],
         allow_empty = True,
     ) else "") +
+    " --addin-jsons $(location src/dawn/dawn_version.json) " +
     DAWN_TEMPLATE_DIR_FLAG
 )
 
@@ -245,10 +245,14 @@ genrule(
 
 genrule(
     name = "generate_version",
-    srcs = DAWN_GENERATOR_TEMPLATES + ["src/dawn/dawn.json"],
+    srcs = DAWN_GENERATOR_TEMPLATES + [
+        "src/dawn/dawn.json",
+        "src/dawn/dawn_version.json",
+    ],
     outs = VERSION_AUTOGEN_HEADERS,
-    cmd = "$(location :dawn_version_generator) " +
+    cmd = "$(location :dawn_version_generator) gen " +
           DAWN_TEMPLATE_DIR_FLAG +
+          " --version-json $(location src/dawn/dawn_version.json)" +
           " --dawn-dir $$(dirname $$(dirname $$(dirname $(execpath src/dawn/dawn.json))))" +
           " --output-dir $(RULEDIR) 2> /dev/null",
     tools = [":dawn_version_generator"],
@@ -270,11 +274,6 @@ genrule(
 )
 
 #### Dawn and Tint Configuration
-
-DAWN_DEBUG_DEFINES = select({
-    ":debug_build": ["DAWN_ENABLE_ASSERTS"],
-    "//conditions:default": [],
-})
 
 TINT_WGSL_DEFINES = [
     "TINT_BUILD_WGSL_READER=1",
@@ -361,7 +360,6 @@ cc_library(
     srcs = COMMON_WIN32_SRCS,
     hdrs = COMMON_WIN32_PRIV_HDRS,
     copts = DAWN_COPTS,
-    defines = DAWN_DEBUG_DEFINES,
     deps = [
         ":dawn_common_headers",
     ],
@@ -371,7 +369,6 @@ cc_library(
     name = "dawn_common",
     srcs = COMMON_SRCS + GPU_INFO_AUTOGEN_SRCS,
     copts = DAWN_COPTS,
-    defines = DAWN_DEBUG_DEFINES,
     deps = [
         ":dawn_common_headers",
     ] + select({
@@ -386,7 +383,6 @@ objc_library(
     name = "dawn_common_objc",
     srcs = COMMON_APPLE_SRCS + COMMON_APPLE_PRIV_HDRS,
     copts = DAWN_COPTS,
-    defines = DAWN_DEBUG_DEFINES,
     sdk_frameworks = [
         "CoreFoundation",
         "IOKit",

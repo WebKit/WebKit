@@ -636,11 +636,9 @@ bool GrVkOpsRenderPass::inlineUpload(GrOpFlushState* state, GrDeferredTextureUpl
 
     // We pass in true here to signal that after the upload we need to set the upload textures
     // layout back to VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL.
-    state->doUpload(upload, /*shouldPrepareSurfaceForSampling=*/true);
-
+    bool result = state->doUpload(upload, /*shouldPrepareSurfaceForSampling=*/true);
     this->addAdditionalRenderPass(false);
-
-    return true;
+    return result;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -661,6 +659,9 @@ bool GrVkOpsRenderPass::onBindPipeline(const GrProgramInfo& programInfo, const S
     if (rtRect.intersect(drawBounds)) {
         rtRect.roundOut(&fCurrentPipelineBounds);
     } else {
+        fCurrentPipelineBounds.setEmpty();
+    }
+    if (!fCurrentPipelineBounds.intersect(programInfo.pipeline().dstReadBounds())) {
         fCurrentPipelineBounds.setEmpty();
     }
 
@@ -687,7 +688,7 @@ bool GrVkOpsRenderPass::onBindPipeline(const GrProgramInfo& programInfo, const S
     }
 
     if (!programInfo.pipeline().isScissorTestEnabled()) {
-        // "Disable" scissor by setting it to the full pipeline bounds.
+        // "Disable" scissor by setting it to the pipeline bounds.
         GrVkPipeline::SetDynamicScissorRectState(
                 fGpu, currentCB, colorAttachment->dimensions(), fOrigin,
                                                  fCurrentPipelineBounds);
@@ -871,10 +872,10 @@ void GrVkOpsRenderPass::onDrawIndexedIndirect(const GrBuffer* drawIndirectBuffer
 
 ////////////////////////////////////////////////////////////////////////////////
 
-void GrVkOpsRenderPass::onExecuteDrawable(std::unique_ptr<SkDrawable::GpuDrawHandler> drawable) {
+bool GrVkOpsRenderPass::onExecuteDrawable(std::unique_ptr<SkDrawable::GpuDrawHandler> drawable) {
     if (!fCurrentRenderPass) {
         SkASSERT(fGpu->isDeviceLost());
-        return;
+        return false;
     }
 
     VkRect2D bounds;
@@ -887,7 +888,7 @@ void GrVkOpsRenderPass::onExecuteDrawable(std::unique_ptr<SkDrawable::GpuDrawHan
         // We may have failed to start a new render pass
         if (!fCurrentRenderPass) {
             SkASSERT(fGpu->isDeviceLost());
-            return;
+            return false;
         }
     }
     SkASSERT(fCurrentSecondaryCommandBuffer);
@@ -912,4 +913,5 @@ void GrVkOpsRenderPass::onExecuteDrawable(std::unique_ptr<SkDrawable::GpuDrawHan
 
     drawable->draw(info);
     fGpu->addDrawable(std::move(drawable));
+    return true;
 }

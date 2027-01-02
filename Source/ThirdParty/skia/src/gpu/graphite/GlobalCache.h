@@ -17,8 +17,13 @@
 #include "src/gpu/ResourceKey.h"
 #include "src/gpu/graphite/GraphicsPipeline.h"
 #include "src/gpu/graphite/ResourceTypes.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <functional>
+
+#if defined(SK_ENABLE_SPARSE_STRIPS)
+#include "src/gpu/graphite/sparse_strips/MSAA_LUT.h"
+#endif
 
 namespace skgpu::graphite {
 
@@ -144,7 +149,7 @@ public:
 
 #if defined(SK_ENABLE_SPARSE_STRIPS)
     // Retrieve the static MSAA 8x mask lookup table.
-    const SkTDArray<uint8_t>& getMSAA8MaskLUT() const {
+    const SparseStripConfig::LUTArray& getLUTArray() const {
         return fMSAAMaskLUT;
     }
 #endif
@@ -215,12 +220,12 @@ private:
 
 #if defined(SK_ENABLE_SPARSE_STRIPS)
     // Static MSAA mask lookup table.
-    SkTDArray<uint8_t> fMSAAMaskLUT;
+    const SparseStripConfig::LUTArray fMSAAMaskLUT;
 #endif
 
 #if defined(GPU_TEST_UTILS)
     skia_private::TArray<StaticVertexCopyRanges> fStaticVertexInfo SK_GUARDED_BY(fSpinLock);
-    const Buffer* fStaticVertexBuffer SK_GUARDED_BY(fSpinLock);
+    raw_ptr<const Buffer> fStaticVertexBuffer SK_GUARDED_BY(fSpinLock);
 #endif
 };
 

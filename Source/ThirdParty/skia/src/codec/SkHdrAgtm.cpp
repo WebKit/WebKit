@@ -5,12 +5,23 @@
  * found in the LICENSE file.
  */
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include "include/core/SkBitmap.h"
 #include "include/core/SkColorFilter.h"
 #include "include/effects/SkRuntimeEffect.h"
 #include "include/private/SkHdrMetadata.h"
-#include "src/codec/SkCodecPriv.h"
 #include "src/codec/SkHdrAgtmPriv.h"
+
+// Defined locally to avoid pulling in SkCodecPriv.h and general decoder headers.
+#ifndef SkCodecPrintf
+#ifdef SK_PRINT_CODEC_MESSAGES
+    #define SkCodecPrintf SkDebugf
+#else
+    #define SkCodecPrintf(...)
+#endif
+#endif
 
 namespace {
 
@@ -21,9 +32,12 @@ static constexpr float kMaxHdrHeadroom = 6.f;
 // The maximum linear value is exp2(kMaxHdrHeadroom) =  64.
 static constexpr float kMaxLinearHdrHeadroom = 64.f;
 
-static bool in_unit_interval(float x) {
-  return x >= 0.f && x <= 1.f;
-}
+// Return true if `x` is in the closed interval [`min`, `max`]. Because all comparisons with NaN are
+// false, this returns false if `x` is NaN. It also returns false if `x` is infinite, as long as
+// `min` and `max` are finite.
+static bool in_interval(float x, float min, float max) { return x >= min && x <= max; }
+
+static bool in_unit_interval(float x) { return in_interval(x, 0.f, 1.f); }
 
 // AGTM tone mapping shader.
 static constexpr char gAgtmSKSL[] =
@@ -143,22 +157,46 @@ static sk_sp<SkRuntimeEffect> agtm_runtime_effect() {
 
 namespace skhdr {
 
+namespace {
+
+// Normalize the component mixing coefficients so that their sum equals 1.
+AdaptiveGlobalToneMap::ComponentMixingFunction NormalizeComponentMixing(
+        const AdaptiveGlobalToneMap::ComponentMixingFunction& mix) {
+    const float sum = mix.fRed + mix.fGreen + mix.fBlue + mix.fMax + mix.fMin + mix.fComponent;
+    if (sum <= 0.f) {
+        return mix;
+    }
+    const float invSum = 1.f / sum;
+    return {
+            .fRed = mix.fRed * invSum,
+            .fGreen = mix.fGreen * invSum,
+            .fBlue = mix.fBlue * invSum,
+            .fMax = mix.fMax * invSum,
+            .fMin = mix.fMin * invSum,
+            .fComponent = mix.fComponent * invSum,
+    };
+}
+
+}  // namespace
+
 SkColor4f AgtmHelpers::EvaluateComponentMixingFunction(
         const AdaptiveGlobalToneMap::ComponentMixingFunction& mix, const SkColor4f& c) {
+    const auto normMix = NormalizeComponentMixing(mix);
+
     // This implements that math in Formula (9).
-    float common = mix.fRed * c.fR + mix.fGreen * c.fG + mix.fBlue * c.fB  +
-                   mix.fMax * std::max(std::max(c.fR, c.fG), c.fB) +
-                   mix.fMin * std::min(std::max(c.fR, c.fG), c.fB);
+    float common = normMix.fRed * c.fR + normMix.fGreen * c.fG + normMix.fBlue * c.fB +
+                   normMix.fMax * std::max(std::max(c.fR, c.fG), c.fB) +
+                   normMix.fMin * std::min(std::min(c.fR, c.fG), c.fB);
 
     // Optimization for when all components are the same.
-    if (mix.fComponent == 0.f) {
+    if (normMix.fComponent == 0.f) {
         return {common, common, common, c.fA};
     }
 
     // Formula (10).
-    return {mix.fComponent * c.fR + common,
-            mix.fComponent * c.fG + common,
-            mix.fComponent * c.fB + common,
+    return {normMix.fComponent * c.fR + common,
+            normMix.fComponent * c.fG + common,
+            normMix.fComponent * c.fB + common,
             c.fA};
 }
 
@@ -269,7 +307,7 @@ void PopulateSlopeFromPCHIP(AdaptiveGlobalToneMap::GainCurve& gainCurve) {
     for (int i = 0; i < N; ++i) {
         if (i - 1 >= 0 && i + 1 < N && cp[i-1].fX < cp[i].fX && cp[i].fX < cp[i+1].fX) {
             // Interior point, formula (C.8).
-            if (std::signbit(s[i-1]) != std::signbit(s[i])) {
+            if (std::signbit(s[i-1]) != std::signbit(s[i]) || (s[i-1] == 0.f && s[i] == 0.f)) {
                 cp[i].fM = 0.f;
             } else {
                 const float num = 3 * (h[i-1] + h[i]) * s[i-1] * s[i];
@@ -401,6 +439,10 @@ void PopulateUsingRwtmo(AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap& hatm) {
 Weighting ComputeWeighting(const AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap& hatm,
                            float targetedHdrHeadroom) {
     Weighting result;
+    if (!std::isfinite(targetedHdrHeadroom)) {
+        return result;
+    }
+    targetedHdrHeadroom = std::clamp(targetedHdrHeadroom, kMinHdrHeadroom, kMaxHdrHeadroom);
 
     // Create the list of HDR headrooms including the baseline image and all alternate images, as
     // described Clause 6.2.5 Computation of the headroom-adaptive tone map.
@@ -409,11 +451,12 @@ Weighting ComputeWeighting(const AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap&
     size_t N = 0;
 
     // Let H be the sorted list of HDR headrooms.
-    float H[AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap::kMaxNumAlternateImages + 1];
+    std::array<float, AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap::kMaxNumAlternateImages + 1> H;
 
     // Let indices list the index of each entry of H in fAlternateHdrHeadroom. The index for
     // fBaselineHdrHeadroom is Weighting::kInvalidIndex.
-    size_t indices[AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap::kMaxNumAlternateImages + 1];
+    std::array<size_t, AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap::kMaxNumAlternateImages + 1>
+        indices;
     for (size_t i = 0; i < hatm.fAlternateImages.size(); ++i) {
         if (N == i && hatm.fBaselineHdrHeadroom < hatm.fAlternateImages[i].fHdrHeadroom) {
             // Insert the baseline HDR headroom before the indices as they are visited.
@@ -539,7 +582,7 @@ sk_sp<SkColorFilter> MakeColorFilter(
     SkRuntimeShaderBuilder builder(effect);
     builder.uniform("scale_factor") = scaleFactor;
     for (size_t a = 0; a < 2; ++a) {
-        const char* weight_str[2] = {"weight_i", "weight_j"};
+        std::array<const char *, 2> weight_str = {"weight_i", "weight_j"};
         builder.uniform(weight_str[a]) = weighting.fWeight[a];
 
         if (weighting.fWeight[a] == 0.f) {
@@ -547,27 +590,29 @@ sk_sp<SkColorFilter> MakeColorFilter(
         }
         const auto& gain = hatm.fAlternateImages[
             weighting.fAlternateImageIndex[a]].fColorGainFunction;
+        const auto mix = NormalizeComponentMixing(gain.fComponentMixing);
 
-        const char* mix_rgbx_str[2] = {"mix_rgbx_i", "mix_rgbx_j"};
+        std::array<const char *, 2> mix_rgbx_str = {"mix_rgbx_i", "mix_rgbx_j"};
         builder.uniform(mix_rgbx_str[a]) = SkColor4f({
-            gain.fComponentMixing.fRed,
-            gain.fComponentMixing.fGreen,
-            gain.fComponentMixing.fBlue,
-            0.f,
+                mix.fRed,
+                mix.fGreen,
+                mix.fBlue,
+                0.f,
         });
 
-        const char* mix_Mmcx_str[2] = {"mix_Mmcx_i", "mix_Mmcx_j"};
+        std::array<const char *, 2> mix_Mmcx_str = {"mix_Mmcx_i", "mix_Mmcx_j"};
         builder.uniform(mix_Mmcx_str[a]) = SkColor4f({
-            gain.fComponentMixing.fMax,
-            gain.fComponentMixing.fMin,
-            gain.fComponentMixing.fComponent,
-            0.f,
+                mix.fMax,
+                mix.fMin,
+                mix.fComponent,
+                0.f,
         });
 
-        const char* curve_texcoord_y_str[2] = {"curve_texcoord_y_i", "curve_texcoord_y_j"};
+        std::array<const char*, 2> curve_texcoord_y_str = {"curve_texcoord_y_i",
+                                                           "curve_texcoord_y_j"};
         builder.uniform(curve_texcoord_y_str[a]) = (weighting.fAlternateImageIndex[a] + 0.5f);
 
-        const char* curve_N_cp_str[2] = {"curve_N_cp_i", "curve_N_cp_j"};
+        std::array<const char *, 2> curve_N_cp_str = {"curve_N_cp_i", "curve_N_cp_j"};
         builder.uniform(curve_N_cp_str[a]) = static_cast<float>(
             gain.fGainCurve.fControlPoints.size());
     }
@@ -587,8 +632,8 @@ sk_sp<SkColorFilter> MakeColorFilter(
     return filter->makeWithWorkingColorSpace(gainApplicationColorSpace);
 }
 
-// Return the maximum luminance from CLLI, MDCV, or a default.
-static float get_max_luminance(const Metadata& metadata) {
+// Return the peak luminance from CLLI, MDCV, or a default.
+static float get_peak_luminance(const Metadata& metadata) {
     if (metadata.getContentLightLevelInformation(nullptr)) {
         ContentLightLevelInformation clli;
         if (metadata.getContentLightLevelInformation(&clli) && clli.fMaxCLL > 0.f) {
@@ -649,9 +694,14 @@ bool PopulateToneMapAgtmParams(const Metadata& metadata,
     // If no tone mapping was specified, then use RWTMO with the baseline HDR headroom computed
     // from the CLLI and MDCV metadata.
     if (!hatm.has_value()) {
+        const float peak_luminance = get_peak_luminance(metadata);
+        float baseline_hdr_headroom = 0.f;
+        if (agtm.fHdrReferenceWhite > 0.f && peak_luminance > agtm.fHdrReferenceWhite) {
+            baseline_hdr_headroom =
+                    std::min(std::log2(peak_luminance / agtm.fHdrReferenceWhite), kMaxHdrHeadroom);
+        }
         hatm = {{
-            .fBaselineHdrHeadroom = std::log2(
-                std::max(get_max_luminance(metadata) / agtm.fHdrReferenceWhite, 1.f))
+            .fBaselineHdrHeadroom = baseline_hdr_headroom,
         }};
         AgtmHelpers::PopulateUsingRwtmo(hatm.value());
     }
@@ -666,7 +716,8 @@ bool PopulateToneMapAgtmParams(const Metadata& metadata,
 }
 
 bool Validate(const AdaptiveGlobalToneMap& agtm) {
-    if (agtm.fHdrReferenceWhite < 0.f || agtm.fHdrReferenceWhite > 10000.f) {
+    // The value of L_white shall be in the interval (0, 10000].
+    if (!in_interval(agtm.fHdrReferenceWhite, 0.f, 10000.f) || agtm.fHdrReferenceWhite == 0.f) {
         SkCodecPrintf("Agtm validation failed: HdrReferenceWhite invalid\n");
         return false;
     }
@@ -682,8 +733,7 @@ bool Validate(const AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap& hatm) {
     // Enforce the constraints listed in Clause 6.2.2.
     {
         // The value of H_baseline shall be in the interval [0, 6].
-        if (hatm.fBaselineHdrHeadroom < kMinHdrHeadroom ||
-            hatm.fBaselineHdrHeadroom > kMaxHdrHeadroom) {
+        if (!in_interval(hatm.fBaselineHdrHeadroom, kMinHdrHeadroom, kMaxHdrHeadroom)) {
             SkCodecPrintf("Agtm validation failed: H_baseline invalid\n");
             return false;
         }
@@ -693,17 +743,21 @@ bool Validate(const AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap& hatm) {
             SkCodecPrintf("Agtm validation failed: NumAlternateImages invalid\n");
             return false;
         }
-        // H_alt,i shall not equal H_baseline.
-        for (const auto& alt : hatm.fAlternateImages) {
+        for (size_t a = 0; a < hatm.fAlternateImages.size(); ++a) {
+            const auto& alt = hatm.fAlternateImages[a];
+            // The value of H_alt,i shall be in the interval [0, 6]. This check comes first, so
+            // that the comparisons below never involve NaN.
+            if (!in_interval(alt.fHdrHeadroom, kMinHdrHeadroom, kMaxHdrHeadroom)) {
+                SkCodecPrintf("Agtm validation failed: H_alt invalid\n");
+                return false;
+            }
+            // H_alt,i shall not equal H_baseline.
             if (alt.fHdrHeadroom == hatm.fBaselineHdrHeadroom) {
                 SkCodecPrintf("Agtm validation failed: Alternate headroom equal to baseline\n");
                 return false;
             }
-        }
-        // H_{alt,i} shall be strictly less than H_{alt,i+1}
-        for (size_t a = 1; a < hatm.fAlternateImages.size(); ++a) {
-            if (hatm.fAlternateImages[a].fHdrHeadroom <=
-                hatm.fAlternateImages[a - 1].fHdrHeadroom) {
+            // H_{alt,i} shall be strictly less than H_{alt,i+1}
+            if (a > 0 && alt.fHdrHeadroom <= hatm.fAlternateImages[a - 1].fHdrHeadroom) {
                 SkCodecPrintf("Agtm validation failed: Alternate headrooms not ascending\n");
                 return false;
             }
@@ -754,11 +808,10 @@ bool Validate(const AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap& hatm) {
             SkCodecPrintf("Agtm validation failed: mix coefficients not in unit interval\n");
             return false;
         }
-        // The sum of all components shall equal 1. The coefficients are encoded in steps of
-        // 0.00001. Allow the sum to be at most one step away from 1.
+        // The sum of all components must be greater than 0.
         const float sum = mix.fRed + mix.fGreen + mix.fBlue + mix.fMax + mix.fMin + mix.fComponent;
-        if (sum < 0.99999f || sum > 1.00001f) {
-            SkCodecPrintf("Agtm validation failed: mix coefficients don't sum to 1\n");
+        if (sum <= 0.f) {
+            SkCodecPrintf("Agtm validation failed: mix coefficients sum to 0\n");
             return false;
         }
     }
@@ -774,15 +827,19 @@ bool Validate(const AdaptiveGlobalToneMap::HeadroomAdaptiveToneMap& hatm) {
         }
         for (size_t c = 0; c < curve.fControlPoints.size(); ++c) {
             // The value of x_i shall be in the interval [0, 64].
-            if (curve.fControlPoints[c].fX < 0.f ||
-                curve.fControlPoints[c].fX > kMaxLinearHdrHeadroom) {
+            if (!in_interval(curve.fControlPoints[c].fX, 0.f, kMaxLinearHdrHeadroom)) {
                 SkCodecPrintf("Agtm validation failed: invalid X value\n");
                 return false;
             }
             // The value of y_i shall be in the interval [-6, 6].
-            if (curve.fControlPoints[c].fY < -kMaxHdrHeadroom ||
-                curve.fControlPoints[c].fY > kMaxHdrHeadroom) {
+            if (!in_interval(curve.fControlPoints[c].fY, -kMaxHdrHeadroom, kMaxHdrHeadroom)) {
                 SkCodecPrintf("Agtm validation failed: invalid Y value\n");
+                return false;
+            }
+            // The value of m_i has no specified constraints, but must not be NaN or infinite.
+            // Note that std::isfinite() returns false for both NaN and +/-infinity.
+            if (!std::isfinite(curve.fControlPoints[c].fM)) {
+                SkCodecPrintf("Agtm validation failed: invalid M value\n");
                 return false;
             }
             if (c > 0) {

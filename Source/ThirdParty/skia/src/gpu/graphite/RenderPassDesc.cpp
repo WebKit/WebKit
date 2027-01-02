@@ -50,7 +50,7 @@ RenderPassDesc RenderPassDesc::Make(const Caps* caps,
     SkASSERT(storeOp == StoreOp::kStore);
 
     RenderPassDesc desc;
-    desc.fClearColor = clearColor;
+    desc.fClearColor = writeSwizzle.applyTo(clearColor);
     // Depth and stencil is currently always cleared to 1.f or 0 if it's used. Depth is 1.0 and
     // counts down as painter's order increases due to HW preference for historic OpenGL defaults
     // of a fast hi-z clear value of 1.0 with depth test of lesser.
@@ -100,10 +100,11 @@ RenderPassDesc RenderPassDesc::Make(const Caps* caps,
                                  targetInfo.sampleCount()};
     }
 
-    if (depthStencilFlags != DepthStencilFlags::kNone && !caps->avoidDepthMode()) {
+    if (depthStencilFlags != DepthStencilFlags::kNone) {
         // To reduce pipeline compiles and attachment creations, if we need multisampling and need
-        // a depth or stencil attachment, we always choose a depth-AND-stencil format.
-        if (desc.fColorAttachment.fSampleCount > SampleCount::k1) {
+        // a depth or stencil attachment, we always choose a depth-AND-stencil format (assuming
+        // we aren't avoiding depth entirely).
+        if (desc.fColorAttachment.fSampleCount > SampleCount::k1 && !caps->avoidDepthMode()) {
             depthStencilFlags = DepthStencilFlags::kDepthStencil;
         }
         TextureFormat dsFormat = caps->getDepthStencilFormat(depthStencilFlags);

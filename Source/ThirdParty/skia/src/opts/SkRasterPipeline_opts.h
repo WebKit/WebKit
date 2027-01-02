@@ -11,6 +11,7 @@
 #include "include/core/SkSpan.h"
 #include "include/core/SkTypes.h"
 #include "include/private/SkMalloc.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkTemplates.h"
 #include "modules/skcms/skcms.h"
 #include "src/core/SkRasterPipeline.h"
@@ -63,6 +64,7 @@ SI Dst widen_cast(const Src& src) {
 }
 
 struct Ctx {
+    SK_ONLY_STACK_ALLOCATABLE;
     SkRasterPipelineStage* fStage;
 
     template <typename T>
@@ -75,12 +77,14 @@ using NoCtx = const void*;
 
 #if defined(SKRP_CPU_SCALAR) || defined(SKRP_CPU_NEON) || defined(SKRP_CPU_AVX2) || \
         defined(SKRP_CPU_ML4) || defined(SKRP_CPU_AVX) || defined(SKRP_CPU_SSE41) || \
-        defined(SKRP_CPU_SSE2)
+        defined(SKRP_CPU_SSE2) || defined(SKRP_CPU_WASM)
     // Honor the existing setting
 #elif !defined(__clang__) && !defined(__GNUC__)
     #define SKRP_CPU_SCALAR
 #elif defined(SK_ARM_HAS_NEON)
     #define SKRP_CPU_NEON
+#elif defined(__wasm_simd128__)
+    #define SKRP_CPU_WASM
 #elif SK_CPU_X64_LEVEL >= SK_CPU_X64_LEVEL_ML4
     #define SKRP_CPU_ML4
 #elif SK_CPU_X64_LEVEL >= SK_CPU_X64_LEVEL_AVX2
@@ -108,6 +112,8 @@ using NoCtx = const void*;
     #include <lsxintrin.h>
 #elif defined(SKRP_CPU_LSX)
     #include <lsxintrin.h>
+#elif defined(SKRP_CPU_WASM)
+    #include <wasm_simd128.h>
 #else
     #include <immintrin.h>
 #endif
@@ -329,6 +335,100 @@ namespace SK_OPTS_NS {
     }
     SI void store4(float* ptr, F r, F g, F b, F a) {
         vst4q_f32(ptr, (float32x4x4_t{{r,g,b,a}}));
+    }
+
+#elif defined(SKRP_CPU_WASM)
+    // WebAssembly SIMD128: four lanes, like NEON, written with Clang's generic vector builtins,
+    // which lower to v128 instructions.
+    template <typename T> using V = Vec<4, T>;
+    using F   = V<float   >;
+    using I32 = V< int32_t>;
+    using U64 = V<uint64_t>;
+    using U32 = V<uint32_t>;
+    using U16 = V<uint16_t>;
+    using U8  = V<uint8_t >;
+
+    SI F   if_then_else(I32 c, F   t, F   e) { return (F)(((I32)t & c) | ((I32)e & ~c)); }
+    SI I32 if_then_else(I32 c, I32 t, I32 e) { return (t & c) | (e & ~c); }
+
+    // These match x86 minps/maxps (the second operand wins if either is NaN) and lower to
+    // f32x4.pmin/pmax.
+    SI F   min(F a, F b)     { return if_then_else(a < b, a, b); }
+    SI F   max(F a, F b)     { return if_then_else(a > b, a, b); }
+    SI I32 min(I32 a, I32 b) { return __builtin_elementwise_min(a, b); }
+    SI U32 min(U32 a, U32 b) { return __builtin_elementwise_min(a, b); }
+    SI I32 max(I32 a, I32 b) { return __builtin_elementwise_max(a, b); }
+    SI U32 max(U32 a, U32 b) { return __builtin_elementwise_max(a, b); }
+
+    SI F   mad(F f, F m, F a)   { return a + f*m; }
+    SI F   nmad(F f, F m, F a)  { return a - f*m; }
+    SI F   abs_  (F v)          { return __builtin_elementwise_abs(v); }
+    SI I32 abs_  (I32 v)        { return __builtin_elementwise_abs(v); }
+    SI F   floor_(F v)          { return __builtin_elementwise_floor(v); }
+    SI F    ceil_(F v)          { return __builtin_elementwise_ceil(v); }
+    SI F   sqrt_ (F v)          { return __builtin_elementwise_sqrt(v); }
+    // WebAssembly SIMD has no reciprocal or reciprocal-sqrt estimates.
+    SI F   rcp_approx(F v)      { return 1.0f / v; }  // use rcp_fast instead
+    SI F   rcp_precise(F v)     { return 1.0f / v; }
+    SI F   rsqrt_approx(F v)    { return 1.0f / sqrt_(v); }
+
+    SI I32 iround(F v) { return __builtin_convertvector(__builtin_elementwise_roundeven(v), I32); }
+    SI U32 round(F v)  { return __builtin_convertvector(__builtin_elementwise_roundeven(v), U32); }
+    SI U16 pack(U32 v) { return __builtin_convertvector(v, U16); }
+    SI U8  pack(U16 v) { return __builtin_convertvector(v,  U8); }
+
+    SI bool any(I32 c) { return wasm_v128_any_true((v128_t)c); }
+    SI bool all(I32 c) { return wasm_i32x4_all_true((v128_t)c); }
+
+    template <typename T>
+    SI V<T> gather(const T* ptr, U32 ix) {
+        return V<T>{ptr[ix[0]], ptr[ix[1]], ptr[ix[2]], ptr[ix[3]]};
+    }
+    template <typename T>
+    SI V<T> gather_unaligned(const T* ptr, U32 ix) { return gather<T>(ptr, ix); }
+
+    SI void scatter_masked(I32 src, int* dst, U32 ix, I32 mask) {
+        I32 after = if_then_else(mask, src, gather(dst, ix));
+        dst[ix[0]] = after[0];
+        dst[ix[1]] = after[1];
+        dst[ix[2]] = after[2];
+        dst[ix[3]] = after[3];
+    }
+
+    // Interleaved loads and stores: one unaligned vector load or store, plus shuffles.
+    SI void load2(const uint16_t* ptr, U16* r, U16* g) {
+        auto rg = sk_unaligned_load<Vec<8, uint16_t>>(ptr);
+        *r = __builtin_shufflevector(rg, rg, 0, 2, 4, 6);
+        *g = __builtin_shufflevector(rg, rg, 1, 3, 5, 7);
+    }
+    SI void store2(uint16_t* ptr, U16 r, U16 g) {
+        sk_unaligned_store(ptr, __builtin_shufflevector(r, g, 0, 4, 1, 5, 2, 6, 3, 7));
+    }
+    SI void load4(const uint16_t* ptr, U16* r, U16* g, U16* b, U16* a) {
+        auto rgba = sk_unaligned_load<Vec<16, uint16_t>>(ptr);
+        *r = __builtin_shufflevector(rgba, rgba, 0, 4,  8, 12);
+        *g = __builtin_shufflevector(rgba, rgba, 1, 5,  9, 13);
+        *b = __builtin_shufflevector(rgba, rgba, 2, 6, 10, 14);
+        *a = __builtin_shufflevector(rgba, rgba, 3, 7, 11, 15);
+    }
+    SI void store4(uint16_t* ptr, U16 r, U16 g, U16 b, U16 a) {
+        auto rg = __builtin_shufflevector(r, g, 0, 4, 1, 5, 2, 6, 3, 7),
+             ba = __builtin_shufflevector(b, a, 0, 4, 1, 5, 2, 6, 3, 7);
+        sk_unaligned_store(ptr, __builtin_shufflevector(rg, ba, 0, 1,  8,  9, 2, 3, 10, 11,
+                                                                4, 5, 12, 13, 6, 7, 14, 15));
+    }
+    SI void load4(const float* ptr, F* r, F* g, F* b, F* a) {
+        auto rgba = sk_unaligned_load<Vec<16, float>>(ptr);
+        *r = __builtin_shufflevector(rgba, rgba, 0, 4,  8, 12);
+        *g = __builtin_shufflevector(rgba, rgba, 1, 5,  9, 13);
+        *b = __builtin_shufflevector(rgba, rgba, 2, 6, 10, 14);
+        *a = __builtin_shufflevector(rgba, rgba, 3, 7, 11, 15);
+    }
+    SI void store4(float* ptr, F r, F g, F b, F a) {
+        auto rg = __builtin_shufflevector(r, g, 0, 4, 1, 5, 2, 6, 3, 7),
+             ba = __builtin_shufflevector(b, a, 0, 4, 1, 5, 2, 6, 3, 7);
+        sk_unaligned_store(ptr, __builtin_shufflevector(rg, ba, 0, 1,  8,  9, 2, 3, 10, 11,
+                                                                4, 5, 12, 13, 6, 7, 14, 15));
     }
 
 #elif defined(SKRP_CPU_ML4)
@@ -1761,8 +1861,10 @@ static constexpr size_t N = sizeof(F) / sizeof(float);
     // instead of {b,a} on the stack.  Narrow stages work best for __vectorcall.
     #define ABI __vectorcall
     #define SKRP_NARROW_STAGES 1
-#elif defined(__x86_64__) || defined(SK_CPU_ARM64) || defined(SK_CPU_LOONGARCH)
+#elif defined(__x86_64__) || defined(SK_CPU_ARM64) || defined(SK_CPU_LOONGARCH) || \
+        defined(SKRP_CPU_WASM)
     // These platforms are ideal for wider stages, and their default ABI is ideal.
+    // (WebAssembly has no register file to run out of: vectors are just arguments.)
     #define ABI
     #define SKRP_NARROW_STAGES 0
 #else
@@ -5386,6 +5488,10 @@ HIGHP_STAGE(bilerp_clamp_8888, const SkRasterPipelineContexts::GatherCtx* ctx) {
     bilerp_clamp_large(ctx, &r, &g, &b, &a);
 }
 
+HIGHP_STAGE(bilerp_clamp_8888_uniform_y, const SkRasterPipelineContexts::GatherCtx* ctx) {
+    bilerp_clamp_large(ctx, &r, &g, &b, &a);
+}
+
 // A specialized fused image shader for clamp-x, clamp-y, non-sRGB sampling.
 // This version exists to allow a shader to force high precision.
 HIGHP_STAGE(bilerp_clamp_8888_force_highp, const SkRasterPipelineContexts::GatherCtx* ctx) {
@@ -5735,6 +5841,13 @@ SI U16 lerp(U16 from, U16 to, U16 t) { return div255( from*inv(t) + to*t ); }
 
 template <typename D, typename S>
 SI D cast(S src) {
+#if defined(SKRP_CPU_WASM)
+    // wasm SIMD converts float only to 32-bit lanes; LLVM scalarizes a direct
+    // float -> 16-bit conversion lane by lane, so go through I32.
+    if constexpr (std::is_same_v<S, F> && sizeof(D) == sizeof(U16)) {
+        return __builtin_convertvector(__builtin_convertvector(src, I32), D);
+    }
+#endif
     return __builtin_convertvector(src, D);
 }
 
@@ -5878,8 +5991,35 @@ SI I32 min_intr(I32 x, I32 y) { return min(x, y); }
 SI U16 max_intr(U16 x, U16 y) { return max(x, y); }
 SI U16 min_intr(U16 x, U16 y) { return min(x, y); }
 #endif // defined(SKRP_CPU_SSE41) || defined(SKRP_CPU_AVX)
+#elif defined(SKRP_CPU_NEON)
+SI F max_intr(F x, F y) {
+    float32x4_t xl, xh, yl, yh;
+    split(x, &xl, &xh);
+    split(y, &yl, &yh);
+    return join<F>(vmaxq_f32(xl, yl), vmaxq_f32(xh, yh));
+}
+SI F min_intr(F x, F y) {
+    float32x4_t xl, xh, yl, yh;
+    split(x, &xl, &xh);
+    split(y, &yl, &yh);
+    return join<F>(vminq_f32(xl, yl), vminq_f32(xh, yh));
+}
+SI I32 max_intr(I32 x, I32 y) {
+    int32x4_t xl, xh, yl, yh;
+    split(x, &xl, &xh);
+    split(y, &yl, &yh);
+    return join<I32>(vmaxq_s32(xl, yl), vmaxq_s32(xh, yh));
+}
+SI I32 min_intr(I32 x, I32 y) {
+    int32x4_t xl, xh, yl, yh;
+    split(x, &xl, &xh);
+    split(y, &yl, &yh);
+    return join<I32>(vminq_s32(xl, yl), vminq_s32(xh, yh));
+}
+SI U16 max_intr(U16 x, U16 y) { return vmaxq_u16(x, y); }
+SI U16 min_intr(U16 x, U16 y) { return vminq_u16(x, y); }
 #else
-// TODO(kjlubick) make sure NEON and other architectures are handling this well
+// TODO(kjlubick) make sure other architectures are handling this well
 SI F   max_intr(F x, F y) { return max(x, y); }
 SI F   min_intr(F x, F y) { return min(x, y); }
 SI I32 max_intr(I32 x, I32 y) { return max(x, y); }
@@ -6031,6 +6171,17 @@ SI F floor_(F x) {
 #else
     F roundtrip = cast<F>(cast<I32>(x));
     return roundtrip - if_then_else(roundtrip > x, F_(1), F_(0));
+#endif
+}
+
+SI int32_t ifloor_(float x) {
+#if defined(SK_CPU_ARM64) || defined(SKRP_CPU_SSE41) || defined(SKRP_CPU_AVX) ||     \
+        defined(SKRP_CPU_AVX2) || defined(SKRP_CPU_ML4) || defined(SKRP_CPU_LASX) || \
+        defined(SKRP_CPU_LSX)
+    return (int32_t)floorf(x);
+#else
+    int32_t trunc = (int32_t)x;
+    return trunc - (trunc > x);
 #endif
 }
 
@@ -6318,21 +6469,6 @@ SI U32 ix_and_ptr(T** ptr, const SkRasterPipelineContexts::GatherCtx* ctx, F x, 
 
     *ptr = (const T*)ctx->pixels;
     return trunc_(y)*ctx->stride + trunc_(x);
-}
-
-template <typename T>
-SI U32 ix_and_ptr(T** ptr, const SkRasterPipelineContexts::GatherCtx* ctx, I32 x, I32 y) {
-    // This flag doesn't make sense when the coords are integers.
-    SkASSERT(ctx->roundDownAtInteger == 0);
-    // Exclusive -> inclusive.
-    const I32 w = I32_( ctx->width - 1),
-              h = I32_(ctx->height - 1);
-
-    U32 ax = cast<U32>(min_intr(max_intr(0, x), w)),
-        ay = cast<U32>(min_intr(max_intr(0, y), h));
-
-    *ptr = (const T*)ctx->pixels;
-    return ay * ctx->stride + ax;
 }
 
 template <typename V, typename T>
@@ -7005,6 +7141,35 @@ SI void gradient_lookup(const SkRasterPipelineContexts::GradientCtx* c,
         ba = join<F>((__m256)__lasx_xvperm_w(__lasx_xvld(c->biases[3], 0), lo),
                      (__m256)__lasx_xvperm_w(__lasx_xvld(c->biases[3], 0), hi));
     } else
+#elif defined(SKRP_CPU_WASM)
+    if (c->stopCount <= 8) {
+        // The tables hold at least 8 floats (see SkGradientBaseShader). i8x16.swizzle
+        // is a 16-byte table lookup that yields 0 for out-of-range indices, so two
+        // lookups OR'd together index an 8-float table without scalar gathers.
+        auto lookup = [&](const float* table) {
+            v128_t lo = wasm_v128_load(table),
+                   hi = wasm_v128_load(table + 4);
+            auto half = [&](v128_t ix) {
+                // Lane index k -> bytes {4k, 4k+1, 4k+2, 4k+3}.
+                v128_t bytes = wasm_i32x4_add(wasm_i32x4_mul(ix, wasm_i32x4_splat(0x04040404)),
+                                              wasm_i32x4_splat(0x03020100));
+                return (Vec<4, float>)wasm_v128_or(
+                        wasm_i8x16_swizzle(lo, bytes),
+                        wasm_i8x16_swizzle(hi, wasm_i8x16_sub(bytes, wasm_i8x16_splat(16))));
+            };
+            Vec<4, float> a = half((v128_t)__builtin_shufflevector(idx, idx, 0, 1, 2, 3)),
+                          b = half((v128_t)__builtin_shufflevector(idx, idx, 4, 5, 6, 7));
+            return (F)__builtin_shufflevector(a, b, 0, 1, 2, 3, 4, 5, 6, 7);
+        };
+        fr = lookup(c->factors[0]);
+        fg = lookup(c->factors[1]);
+        fb = lookup(c->factors[2]);
+        fa = lookup(c->factors[3]);
+        br = lookup(c->biases[0]);
+        bg = lookup(c->biases[1]);
+        bb = lookup(c->biases[2]);
+        ba = lookup(c->biases[3]);
+    } else
 #elif defined(SKRP_CPU_LSX)
     if (c->stopCount <= 4) {
         __m128i lo, hi;
@@ -7073,29 +7238,25 @@ LOWP_STAGE_GP(evenly_spaced_2_stop_gradient,
                    &r,&g,&b,&a);
 }
 
-LOWP_STAGE_GP(bilerp_clamp_8888, const SkRasterPipelineContexts::GatherCtx* ctx) {
+template <bool kUniformY>
+SI void bilerp_clamp_8888_impl(
+        const SkRasterPipelineContexts::GatherCtx* ctx, F x, F y, U16* r, U16* g, U16* b, U16* a) {
     // Quantize sample point and transform into lerp coordinates converting them to 16.16 fixed
     // point number.
 #if defined(SKRP_CPU_LSX)
-    __m128 _01, _23, _45, _67;
+    __m128 _01, _23;
     v4f32 v_tmp1 = {0.5f, 0.5f, 0.5f, 0.5f};
     v4f32 v_tmp2 = {65536.0f, 65536.0f, 65536.0f, 65536.0f};
-    split(x, &_01,&_23);
-    split(y, &_45,&_67);
+    split(x, &_01, &_23);
     __m128 val1 = __lsx_vfmadd_s((__m128)v_tmp2, _01, (__m128)v_tmp1);
     __m128 val2 = __lsx_vfmadd_s((__m128)v_tmp2, _23, (__m128)v_tmp1);
-    __m128 val3 = __lsx_vfmadd_s((__m128)v_tmp2, _45, (__m128)v_tmp1);
-    __m128 val4 = __lsx_vfmadd_s((__m128)v_tmp2, _67, (__m128)v_tmp1);
-    I32 qx = cast<I32>((join<F>(__lsx_vfrintrm_s(val1), __lsx_vfrintrm_s(val2)))) - 32768,
-    qy = cast<I32>((join<F>(__lsx_vfrintrm_s(val3), __lsx_vfrintrm_s(val4)))) - 32768;
+    I32 qx = cast<I32>((join<F>(__lsx_vfrintrm_s(val1), __lsx_vfrintrm_s(val2)))) - 32768;
 #else
-    I32 qx = cast<I32>(floor_(65536.0f * x + 0.5f)) - 32768,
-        qy = cast<I32>(floor_(65536.0f * y + 0.5f)) - 32768;
+    I32 qx = cast<I32>(floor_(65536.0f * x + 0.5f)) - 32768;
 #endif
 
-    // Calculate screen coordinates sx & sy by flooring qx and qy.
-    I32 sx = qx >> 16,
-        sy = qy >> 16;
+    // Calculate screen coordinate sx by flooring qx (sy is floored below).
+    I32 sx = qx >> 16;
 
     // We are going to perform a change of parameters for qx on [0, 1) to tx on [-1, 1).
     // This will put tx in Q15 format for use with q_mult.
@@ -7108,20 +7269,14 @@ LOWP_STAGE_GP(bilerp_clamp_8888, const SkRasterPipelineContexts::GatherCtx* ctx)
     // is handled by the ^ 0x8000, dividing by 2 is deferred and handled in lerpX and lerpY in
     // order to use the full 16-bit resolution.
 #if defined(SKRP_CPU_LSX)
-    __m128i qx_lo, qx_hi, qy_lo, qy_hi;
+    __m128i qx_lo, qx_hi;
     split(qx, &qx_lo, &qx_hi);
-    split(qy, &qy_lo, &qy_hi);
     __m128i temp = __lsx_vreplgr2vr_w(0x8000);
     qx_lo = __lsx_vxor_v(qx_lo, temp);
     qx_hi = __lsx_vxor_v(qx_hi, temp);
-    qy_lo = __lsx_vxor_v(qy_lo, temp);
-    qy_hi = __lsx_vxor_v(qy_hi, temp);
-
     I16 tx = __lsx_vpickev_h(qx_hi, qx_lo);
-    I16 ty = __lsx_vpickev_h(qy_hi, qy_lo);
 #else
-    I16 tx = cast<I16>(qx ^ 0x8000),
-        ty = cast<I16>(qy ^ 0x8000);
+    I16 tx = cast<I16>(qx ^ 0x8000);
 #endif
 
     // Substituting the {qx} by the equation for tx from above into the lerp equation where v is
@@ -7155,26 +7310,80 @@ LOWP_STAGE_GP(bilerp_clamp_8888, const SkRasterPipelineContexts::GatherCtx* ctx)
         return v2 >> 1;
     };
 
-    const uint32_t* ptr;
-    U32 ix = ix_and_ptr(&ptr, ctx, sx, sy);
+    // `roundDownAtInteger` is only used by nearest-neighbor (`gather_*`) stages.
+    SkASSERT(ctx->roundDownAtInteger == 0);
+
+    // We inline and split the coordinate clamping from `ix_and_ptr`:
+    // The top row `(sx, sy)`, `(sx + 1, sy)` and bottom row `(sx, sy + 1)`, `(sx + 1, sy + 1)`
+    // share the exact same clamped X indices (`ax0` and `ax1`), so we clamp `sx` and `sx + 1`
+    // once up front instead of repeating the X clamp for both rows.
+    const uint32_t* ptr = (const uint32_t*)ctx->pixels;
+    const I32 w = I32_(ctx->width - 1);
+    U32 ax0 = cast<U32>(min_intr(max_intr(0, sx), w)),
+        ax1 = cast<U32>(min_intr(max_intr(0, sx + 1), w));
+
+    I16 ty;
+    U32 tl, tr, bl, br;
+    if constexpr (kUniformY) {
+        // Specialized fast path for horizontal scanlines (e.g. axis-aligned scale/translate with
+        // no Y-skew or perspective): all N lanes share the same `y` (`y[0]`), so we quantize Y,
+        // clamp `sy` and `sy + 1`, and multiply by `stride` in scalar registers once per vector
+        // iteration to pre-offset `row0` and `row1`. Gathering `ax0` for both rows before `ax1`
+        // keeps only one 8-lane index set live in GPRs at a time on platforms without hardware
+        // gather.
+        int32_t qy0 = ifloor_(65536.0f * y[0] + 0.5f) - 32768;
+        int32_t sy0 = qy0 >> 16;
+        ty = (I16)U16_(qy0 ^ 0x8000);
+
+        int h = ctx->height - 1;
+        const uint32_t* row0 = ptr + std::min(std::max(0, sy0), h) * ctx->stride;
+        const uint32_t* row1 = ptr + std::min(std::max(0, sy0 + 1), h) * ctx->stride;
+
+        tl = gather_unaligned<U32>(row0, ax0);
+        bl = gather_unaligned<U32>(row1, ax0);
+        tr = gather_unaligned<U32>(row0, ax1);
+        br = gather_unaligned<U32>(row1, ax1);
+    } else {
+        // General path (rotation, skew, perspective, or non-linear shader coords): each lane may
+        // sample from a different Y row, so we quantize and clamp Y per lane as vectors.
+#if defined(SKRP_CPU_LSX)
+        __m128 _45, _67;
+        split(y, &_45, &_67);
+        __m128 val3 = __lsx_vfmadd_s((__m128)v_tmp2, _45, (__m128)v_tmp1);
+        __m128 val4 = __lsx_vfmadd_s((__m128)v_tmp2, _67, (__m128)v_tmp1);
+        I32 qy = cast<I32>((join<F>(__lsx_vfrintrm_s(val3), __lsx_vfrintrm_s(val4)))) - 32768;
+        __m128i qy_lo, qy_hi;
+        split(qy, &qy_lo, &qy_hi);
+        qy_lo = __lsx_vxor_v(qy_lo, temp);
+        qy_hi = __lsx_vxor_v(qy_hi, temp);
+        ty = __lsx_vpickev_h(qy_hi, qy_lo);
+#else
+        I32 qy = cast<I32>(floor_(65536.0f * y + 0.5f)) - 32768;
+        ty = cast<I16>(qy ^ 0x8000);
+#endif
+        I32 sy = qy >> 16;
+        const I32 h = I32_(ctx->height - 1);
+        U32 ay0 = cast<U32>(min_intr(max_intr(0, sy), h)) * ctx->stride,
+            ay1 = cast<U32>(min_intr(max_intr(0, sy + 1), h)) * ctx->stride;
+
+        tl = gather_unaligned<U32>(ptr, ay0 + ax0);
+        tr = gather_unaligned<U32>(ptr, ay0 + ax1);
+        bl = gather_unaligned<U32>(ptr, ay1 + ax0);
+        br = gather_unaligned<U32>(ptr, ay1 + ax1);
+    }
+
     U16 leftR, leftG, leftB, leftA;
-    from_8888(gather_unaligned<U32>(ptr, ix), &leftR,&leftG,&leftB,&leftA);
-
-    ix = ix_and_ptr(&ptr, ctx, sx+1, sy);
     U16 rightR, rightG, rightB, rightA;
-    from_8888(gather_unaligned<U32>(ptr, ix), &rightR,&rightG,&rightB,&rightA);
 
+    from_8888(tl, &leftR, &leftG, &leftB, &leftA);
+    from_8888(tr, &rightR, &rightG, &rightB, &rightA);
     U16 topR = lerpX(leftR, rightR),
         topG = lerpX(leftG, rightG),
         topB = lerpX(leftB, rightB),
         topA = lerpX(leftA, rightA);
 
-    ix = ix_and_ptr(&ptr, ctx, sx, sy+1);
-    from_8888(gather_unaligned<U32>(ptr, ix), &leftR,&leftG,&leftB,&leftA);
-
-    ix = ix_and_ptr(&ptr, ctx, sx+1, sy+1);
-    from_8888(gather_unaligned<U32>(ptr, ix), &rightR,&rightG,&rightB,&rightA);
-
+    from_8888(bl, &leftR, &leftG, &leftB, &leftA);
+    from_8888(br, &rightR, &rightG, &rightB, &rightA);
     U16 bottomR = lerpX(leftR, rightR),
         bottomG = lerpX(leftG, rightG),
         bottomB = lerpX(leftB, rightB),
@@ -7191,10 +7400,18 @@ LOWP_STAGE_GP(bilerp_clamp_8888, const SkRasterPipelineContexts::GatherCtx* ctx)
         return blend >> 8;
     };
 
-    r = lerpY(topR, bottomR);
-    g = lerpY(topG, bottomG);
-    b = lerpY(topB, bottomB);
-    a = lerpY(topA, bottomA);
+    *r = lerpY(topR, bottomR);
+    *g = lerpY(topG, bottomG);
+    *b = lerpY(topB, bottomB);
+    *a = lerpY(topA, bottomA);
+}
+
+LOWP_STAGE_GP(bilerp_clamp_8888, const SkRasterPipelineContexts::GatherCtx* ctx) {
+    bilerp_clamp_8888_impl</*kUniformY=*/false>(ctx, x, y, &r, &g, &b, &a);
+}
+
+LOWP_STAGE_GP(bilerp_clamp_8888_uniform_y, const SkRasterPipelineContexts::GatherCtx* ctx) {
+    bilerp_clamp_8888_impl</*kUniformY=*/true>(ctx, x, y, &r, &g, &b, &a);
 }
 
 LOWP_STAGE_GG(xy_to_unit_angle, NoCtx) {

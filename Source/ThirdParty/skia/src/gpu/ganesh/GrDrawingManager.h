@@ -10,6 +10,7 @@
 
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSpan.h"
+#include "include/gpu/ganesh/GrDirectContext.h"
 #include "include/private/SkDebug.h"
 #include "include/private/SkTArray.h"
 #include "src/gpu/ganesh/GrAtlasTypes.h"
@@ -20,6 +21,7 @@
 #include "src/gpu/ganesh/GrSurfaceProxy.h"
 #include "src/gpu/ganesh/PathRenderer.h"
 #include "src/gpu/ganesh/PathRendererChain.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -178,10 +180,10 @@ public:
 
     static bool ProgramUnitTest(GrDirectContext*, int maxStages, int maxLevels);
 
-    GrSemaphoresSubmitted flushSurfaces(SkSpan<GrSurfaceProxy*>,
-                                        SkSurfaces::BackendSurfaceAccess,
-                                        const GrFlushInfo&,
-                                        const skgpu::MutableTextureState* newState);
+    GrDirectContext::FlushResult flushSurfaces(SkSpan<GrSurfaceProxy*>,
+                                               SkSurfaces::BackendSurfaceAccess,
+                                               const GrFlushInfo&,
+                                               const skgpu::MutableTextureState* newState);
 
     void addOnFlushCallbackObject(GrOnFlushCallbackObject*);
 
@@ -202,10 +204,10 @@ public:
 
     // This is public so it can be called by an SkImage factory (in SkImages namespace).
     // It is not meant to be directly called in other situations.
-    bool flush(SkSpan<GrSurfaceProxy*> proxies,
-               SkSurfaces::BackendSurfaceAccess access,
-               const GrFlushInfo&,
-               const skgpu::MutableTextureState* newState);
+    GrDirectContext::FlushResult flush(SkSpan<GrSurfaceProxy*> proxies,
+                                       SkSurfaces::BackendSurfaceAccess access,
+                                       const GrFlushInfo&,
+                                       const skgpu::MutableTextureState* newState);
 
 private:
     GrDrawingManager(GrRecordingContext*,
@@ -216,8 +218,7 @@ private:
 
     void closeActiveOpsTask();
 
-    // return true if any GrRenderTasks were actually executed; false otherwise
-    bool executeRenderTasks(GrOpFlushState*);
+    GrRenderTask::ExecutionResult executeRenderTasks(GrOpFlushState*);
 
     void removeRenderTasks();
 
@@ -244,23 +245,23 @@ private:
     static const int kNumPixelGeometries = 5; // The different pixel geometries
     static const int kNumDFTOptions = 2;      // DFT or no DFT
 
-    GrRecordingContext*                        fContext;
+    raw_ptr<GrRecordingContext>                        fContext;
 
     // This cache is used by both the vertex and index pools. It reuses memory across multiple
     // flushes.
-    sk_sp<GrBufferAllocPool::CpuBufferCache>   fCpuBufferCache;
+    sk_sp<GrBufferAllocPool::CpuBufferCache>           fCpuBufferCache;
 
-    skia_private::TArray<sk_sp<GrRenderTask>>  fDAG;
-    std::vector<int>                           fReorderBlockerTaskIndices;
-    skgpu::ganesh::OpsTask*                    fActiveOpsTask = nullptr;
+    skia_private::TArray<sk_sp<GrRenderTask>>          fDAG;
+    std::vector<int>                                   fReorderBlockerTaskIndices;
+    raw_ptr<skgpu::ganesh::OpsTask, DanglingUntriaged> fActiveOpsTask;
 
-    PathRendererChain::Options                 fOptionsForPathRendererChain;
-    std::unique_ptr<PathRendererChain>         fPathRendererChain;
-    sk_sp<skgpu::ganesh::SoftwarePathRenderer> fSoftwarePathRenderer;
+    PathRendererChain::Options                         fOptionsForPathRendererChain;
+    std::unique_ptr<PathRendererChain>                 fPathRendererChain;
+    sk_sp<skgpu::ganesh::SoftwarePathRenderer>         fSoftwarePathRenderer;
 
-    skgpu::TokenTracker                        fTokenTracker;
-    bool                                       fFlushing = false;
-    const bool                                 fReduceOpsTaskSplitting;
+    skgpu::TokenTracker                                fTokenTracker;
+    bool                                               fFlushing = false;
+    const bool                                         fReduceOpsTaskSplitting;
 
     skia_private::TArray<GrOnFlushCallbackObject*> fOnFlushCBObjects;
 

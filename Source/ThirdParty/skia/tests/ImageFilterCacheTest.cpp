@@ -25,9 +25,11 @@
 #include "include/effects/SkImageFilters.h"
 #include "include/private/SkDebug.h"
 #include "include/private/gpu/ganesh/GrTypesPriv.h"
+#include "src/core/SkChecksum.h"
 #include "src/core/SkImageFilterCache.h"
 #include "src/core/SkImageFilterTypes.h"
 #include "src/core/SkSpecialImage.h"
+#include "src/core/SkUtils.h"
 #include "tests/CtsEnforcement.h"
 #include "tests/Test.h"
 
@@ -47,6 +49,7 @@
 #endif
 
 #include <cstddef>
+#include <cstdint>
 #include <tuple>
 #include <utility>
 
@@ -109,10 +112,12 @@ static void test_dont_find_if_diff_key(skiatest::Reporter* reporter,
     SkIRect clip2 = SkIRect::MakeWH(200, 200);
     SkImageFilterCacheKey key0(0, SkMatrix::I(), clip1, image->uniqueID(), image->subset());
     SkImageFilterCacheKey key1(1, SkMatrix::I(), clip1, image->uniqueID(), image->subset());
-    SkImageFilterCacheKey key2(0, SkMatrix::Translate(5, 5), clip1,
-                                   image->uniqueID(), image->subset());
-    SkImageFilterCacheKey key3(0, SkMatrix::I(), clip2, image->uniqueID(), image->subset());
-    SkImageFilterCacheKey key4(0, SkMatrix::I(), clip1, subset->uniqueID(), subset->subset());
+    SkImageFilterCacheKey key2(1ULL << 32, SkMatrix::I(), clip1,
+                               image->uniqueID(), image->subset());
+    SkImageFilterCacheKey key3(0, SkMatrix::Translate(5, 5), clip1,
+                               image->uniqueID(), image->subset());
+    SkImageFilterCacheKey key4(0, SkMatrix::I(), clip2, image->uniqueID(), image->subset());
+    SkImageFilterCacheKey key5(0, SkMatrix::I(), clip1, subset->uniqueID(), subset->subset());
 
     SkIPoint offset = SkIPoint::Make(3, 4);
     auto filter = make_filter();
@@ -123,6 +128,7 @@ static void test_dont_find_if_diff_key(skiatest::Reporter* reporter,
     REPORTER_ASSERT(reporter, !cache->get(key2, &foundImage));
     REPORTER_ASSERT(reporter, !cache->get(key3, &foundImage));
     REPORTER_ASSERT(reporter, !cache->get(key4, &foundImage));
+    REPORTER_ASSERT(reporter, !cache->get(key5, &foundImage));
 }
 
 // Test purging when the max cache size is exceeded
@@ -361,4 +367,125 @@ DEF_SERIAL_TEST(PurgeImageFilterCache, r) {
         cache = SkImageFilterCache::Get(SkImageFilterCache::CreateIfNecessary::kYes);
         REPORTER_ASSERT(r, cache);
     }
+}
+
+DEF_TEST(ImageFilterCache_64BitUniqueID, reporter) {
+    static const size_t kCacheSize = 1000000;
+    sk_sp<SkImageFilterCache> cache(SkImageFilterCache::Create(kCacheSize));
+
+    SkBitmap bm = create_bm();
+    const SkIRect full = SkIRect::MakeWH(kFullSize, kFullSize);
+    sk_sp<SkSpecialImage> img1(SkSpecialImages::MakeFromRaster(full, bm, SkSurfaceProps()));
+    sk_sp<SkSpecialImage> img2(SkSpecialImages::MakeFromRaster(full, bm, SkSurfaceProps()));
+
+    constexpr uint64_t kBaseId = 42;
+    constexpr uint64_t kUpperBitDiffId = kBaseId + (1ULL << 32);
+
+    SkIRect clip = SkIRect::MakeWH(100, 100);
+    SkImageFilterCacheKey key1(kBaseId, SkMatrix::I(), clip, img1->uniqueID(), img1->subset());
+    SkImageFilterCacheKey key2(
+            kUpperBitDiffId, SkMatrix::I(), clip, img1->uniqueID(), img1->subset());
+
+    REPORTER_ASSERT(reporter, key1 == key1);
+    REPORTER_ASSERT(reporter, key2 == key2);
+    REPORTER_ASSERT(reporter, !(key1 == key2));
+
+    auto filter1 = make_filter();
+    auto filter2 = make_filter();
+    SkIPoint offset1 = SkIPoint::Make(1, 2);
+    SkIPoint offset2 = SkIPoint::Make(5, 6);
+
+    cache->set(key1, filter1.get(), skif::FilterResult(img1, skif::LayerSpace<SkIPoint>(offset1)));
+
+    skif::FilterResult found;
+    REPORTER_ASSERT(reporter, cache->get(key1, &found));
+    REPORTER_ASSERT(reporter, found.image() == img1.get());
+    REPORTER_ASSERT(reporter, !cache->get(key2, &found));
+
+    cache->set(key2, filter2.get(), skif::FilterResult(img2, skif::LayerSpace<SkIPoint>(offset2)));
+    SkDEBUGCODE(REPORTER_ASSERT(reporter, 2 == cache->count());)
+
+    REPORTER_ASSERT(reporter, cache->get(key1, &found));
+    REPORTER_ASSERT(reporter, found.image() == img1.get());
+    REPORTER_ASSERT(reporter, cache->get(key2, &found));
+    REPORTER_ASSERT(reporter, found.image() == img2.get());
+}
+
+DEF_TEST(ImageFilterCache_BitwiseKeyEquality, reporter) {
+    const SkIRect clip = SkIRect::MakeLTRB(0, 1, 4, 5);
+    const SkIRect emptySubset = SkIRect::MakeWH(0, 0);
+    auto makeTxMatrix = [](uint32_t txBits) {
+        return SkMatrix::Translate(sk_bit_cast<float>(txBits), 1.0f);
+    };
+
+    SkImageFilterCacheKey sameA(2, SkMatrix::Translate(2.0f, 1.0f), clip, 0, emptySubset);
+    SkImageFilterCacheKey sameB(2, SkMatrix::Translate(2.0f, 1.0f), clip, 0, emptySubset);
+    REPORTER_ASSERT(reporter, sameA == sameB);
+    REPORTER_ASSERT(reporter,
+                    SkChecksum::Hash32(&sameA, sizeof(sameA)) ==
+                    SkChecksum::Hash32(&sameB, sizeof(sameB)));
+
+    // +0.0f and -0.0f are numerically equal in SkMatrix::operator==, but have different bit
+    // representations and hashes, so cache key equality must distinguish them.
+    SkImageFilterCacheKey posZero(2, makeTxMatrix(0x00000000u), clip, 0, emptySubset);
+    SkImageFilterCacheKey negZero(2, makeTxMatrix(0x80000000u), clip, 0, emptySubset);
+    REPORTER_ASSERT(reporter,
+                    SkChecksum::Hash32(&posZero, sizeof(posZero)) !=
+                    SkChecksum::Hash32(&negZero, sizeof(negZero)));
+    REPORTER_ASSERT(reporter, !(posZero == negZero));
+
+    // preScale(0, 0) on a skew matrix leaves kAffine_Mask | kScale_Mask set in fTypeMask,
+    // whereas Scale(0, 0) only sets kScale_Mask. Even though all 9 floats are numerically equal,
+    // their fTypeMask bytes and hashes differ, so operator== must return false.
+    SkMatrix skewThenZero = SkMatrix::Skew(1.0f, 1.0f);
+    skewThenZero.getType();
+    skewThenZero.preScale(0.0f, 0.0f);
+    SkImageFilterCacheKey skewZeroKey(2, skewThenZero, clip, 0, emptySubset);
+    SkImageFilterCacheKey scaleZeroKey(2, SkMatrix::Scale(0.0f, 0.0f), clip, 0, emptySubset);
+    REPORTER_ASSERT(reporter,
+                    SkChecksum::Hash32(&skewZeroKey, sizeof(skewZeroKey)) !=
+                    SkChecksum::Hash32(&scaleZeroKey, sizeof(scaleZeroKey)));
+    REPORTER_ASSERT(reporter, !(skewZeroKey == scaleZeroKey));
+
+    // Two distinct subnormal translations chosen to produce the exact same 32-bit wyhash.
+    constexpr uint32_t kTxBitsA = 0x00017a63u;
+    constexpr uint32_t kTxBitsB = 0x00023d50u;
+    SkImageFilterCacheKey subA(2, makeTxMatrix(kTxBitsA), clip, 0, emptySubset);
+    SkImageFilterCacheKey subB(2, makeTxMatrix(kTxBitsB), clip, 0, emptySubset);
+    REPORTER_ASSERT(reporter,
+                    SkChecksum::Hash32(&subA, sizeof(subA)) ==
+                    SkChecksum::Hash32(&subB, sizeof(subB)));
+    REPORTER_ASSERT(reporter, !(subA == subB));
+    REPORTER_ASSERT(reporter, !(subA == posZero));
+
+    // Verify colliding keys coexist and evict the exact LRU entry when probe order (subB then subA)
+    // and LRU order (subA at tail) differ.
+    SkBitmap bm = create_bm();
+    const SkIRect full = SkIRect::MakeWH(kFullSize, kFullSize);
+    sk_sp<SkSpecialImage> imgA(SkSpecialImages::MakeFromRaster(full, bm, SkSurfaceProps()));
+    sk_sp<SkSpecialImage> imgB(SkSpecialImages::MakeFromRaster(full, bm, SkSurfaceProps()));
+    sk_sp<SkSpecialImage> imgC(SkSpecialImages::MakeFromRaster(full, bm, SkSurfaceProps()));
+    REPORTER_ASSERT(reporter, imgA && imgB && imgC);
+
+    sk_sp<SkImageFilterCache> cache(SkImageFilterCache::Create(2 * imgA->getSize()));
+    auto filter = make_filter();
+    const SkIPoint offset = SkIPoint::Make(0, 0);
+
+    cache->set(subB, filter.get(), skif::FilterResult(imgB, skif::LayerSpace<SkIPoint>(offset)));
+    cache->set(subA, filter.get(), skif::FilterResult(imgA, skif::LayerSpace<SkIPoint>(offset)));
+
+    skif::FilterResult found;
+    REPORTER_ASSERT(reporter, cache->get(subB, &found));
+    REPORTER_ASSERT(reporter, found.image() == imgB.get());
+
+    cache->set(posZero, filter.get(), skif::FilterResult(imgC, skif::LayerSpace<SkIPoint>(offset)));
+    SkDEBUGCODE(REPORTER_ASSERT(reporter, 2 == cache->count());)
+    REPORTER_ASSERT(reporter, !cache->get(subA, &found));
+    REPORTER_ASSERT(reporter, cache->get(subB, &found));
+    REPORTER_ASSERT(reporter, found.image() == imgB.get());
+    REPORTER_ASSERT(reporter, cache->get(posZero, &found));
+    REPORTER_ASSERT(reporter, found.image() == imgC.get());
+
+    cache->purgeByImageFilter(filter.get());
+    SkDEBUGCODE(REPORTER_ASSERT(reporter, 0 == cache->count());)
 }

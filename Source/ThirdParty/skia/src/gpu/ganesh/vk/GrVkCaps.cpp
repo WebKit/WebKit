@@ -401,7 +401,13 @@ void GrVkCaps::init(const GrContextOptions& contextOptions,
     // we do expect this to be a big win on tilers.
     //
     // On ARM devices we are seeing an average perf win of around 50%-60% across the board.
-    if (skgpu::kARM_VkVendor == properties.vendorID) {
+    //
+    // On Imagination this is opt-in via fAllowDiscardableMSAAOnImagination (requires
+    // fAllowMSAAOnImagination).
+    if (skgpu::kARM_VkVendor == properties.vendorID ||
+        (skgpu::kImagination_VkVendor == properties.vendorID &&
+         contextOptions.fAllowMSAAOnImagination &&
+         contextOptions.fAllowDiscardableMSAAOnImagination)) {
         VkMemoryPropertyFlags requiredLazyFlags = VK_MEMORY_PROPERTY_LAZILY_ALLOCATED_BIT;
         if (fSupportsProtectedContent) {
             // If we have a protected context we can only use memoryless images if they also support
@@ -477,13 +483,14 @@ void GrVkCaps::init(const GrContextOptions& contextOptions,
     }
 
     if (!contextOptions.fDisableDriverCorrectnessWorkarounds) {
-        this->applyDriverCorrectnessWorkarounds(properties);
+        this->applyDriverCorrectnessWorkarounds(contextOptions, properties);
     }
 
     this->finishInitialization(contextOptions);
 }
 
-void GrVkCaps::applyDriverCorrectnessWorkarounds(const VkPhysicalDeviceProperties& properties) {
+void GrVkCaps::applyDriverCorrectnessWorkarounds(const GrContextOptions& contextOptions,
+                                                 const VkPhysicalDeviceProperties& properties) {
 #if defined(SK_BUILD_FOR_WIN)
     if (skgpu::kNvidia_VkVendor == properties.vendorID ||
         skgpu::kIntel_VkVendor == properties.vendorID) {
@@ -519,6 +526,14 @@ void GrVkCaps::applyDriverCorrectnessWorkarounds(const VkPhysicalDevicePropertie
         fShouldAlwaysUseDedicatedImageMemory = true;
     }
 
+    const skgpu::DriverVersion driverVersion = skgpu::ParseVulkanDriverVersion(
+            VK_DRIVER_ID_ARM_PROPRIETARY, properties.driverVersion);
+    if (skgpu::kARM_VkVendor == properties.vendorID &&
+        driverVersion >= skgpu::DriverVersion(42, 0) &&
+        driverVersion < skgpu::DriverVersion(56, 0)) {
+        fSleepAfterLostDeviceWait = true;
+    }
+
     // On Mali galaxy s7 and s9 we see lots of rendering issues with image filters dropping out when
     // using only primary command buffers. We also see issues on the P30 running android 28.
     if (skgpu::kARM_VkVendor == properties.vendorID && androidAPIVersion <= 28) {
@@ -537,26 +552,43 @@ void GrVkCaps::applyDriverCorrectnessWorkarounds(const VkPhysicalDevicePropertie
         fSupportsDiscardableMSAAForDMSAA = false;
     }
 
+    // On Imagination (PowerVR) GPUs, loading from resolve in DMSAA subpasses causes 3D MMU page
+    // faults and GPU lockups, so DMSAA stays disabled. Discardable MSAA attachments for
+    // multisampled render targets are opt-in via fAllowDiscardableMSAAOnImagination; note that a
+    // multisampled render target with GrLoadOp::kLoad still takes the load-from-resolve subpass.
+    if (properties.vendorID == skgpu::kImagination_VkVendor &&
+        contextOptions.fAllowMSAAOnImagination) {
+        fSupportsDiscardableMSAAForDMSAA = false;
+        if (!contextOptions.fAllowDiscardableMSAAOnImagination) {
+            fPreferDiscardableMSAAAttachment = false;
+        }
+    }
+
     // On the Mali G76 and T880, the Perlin noise code needs to aggressively snap to multiples
     // of 1/255 to avoid artifacts in the double table lookup.
     if (skgpu::kARM_VkVendor == properties.vendorID) {
         fShaderCaps->fPerlinNoiseRoundingFix = true;
     }
 
-    // On various devices, when calling vkCmdClearAttachments on a primary command buffer, it
-    // corrupts the bound buffers on the command buffer. As a workaround we invalidate our knowledge
-    // of bound buffers so that we will rebind them on the next draw.
+    // On various devices (including Imagination when clearing MSAA attachments), calling
+    // vkCmdClearAttachments on a primary command buffer corrupts the bound buffers on the command
+    // buffer, leading to vertex/index fetch faults on subsequent draws. As a workaround we
+    // invalidate our knowledge of bound buffers so that we will rebind them on the next draw.
     if (skgpu::kQualcomm_VkVendor == properties.vendorID ||
-        skgpu::kAMD_VkVendor == properties.vendorID) {
+        skgpu::kAMD_VkVendor == properties.vendorID ||
+        (skgpu::kImagination_VkVendor == properties.vendorID &&
+         contextOptions.fAllowMSAAOnImagination)) {
         fMustInvalidatePrimaryCmdBufferStateAfterClearAttachments = true;
     }
 
-    // On Qualcomm and Arm the gpu resolves an area larger than the render pass bounds when using
-    // discardable msaa attachments. This causes the resolve to resolve uninitialized data from the
-    // msaa image into the resolve image.
+    // On Qualcomm, Arm, and Imagination tilers, the GPU resolves an area larger than the render
+    // pass bounds when using discardable MSAA attachments, resolving uninitialized tile data or
+    // faulting on partial render areas.
     // This also occurs on swiftshader: b/303705884
     if (properties.vendorID == skgpu::kQualcomm_VkVendor ||
         properties.vendorID == skgpu::kARM_VkVendor ||
+        (properties.vendorID == skgpu::kImagination_VkVendor &&
+         contextOptions.fAllowMSAAOnImagination) ||
         (properties.vendorID == skgpu::kGoogle_VkVendor &&
          properties.deviceID == kSwiftshader_DeviceID)) {
         fMustLoadFullImageWithDiscardableMSAA = true;
@@ -572,9 +604,21 @@ void GrVkCaps::applyDriverCorrectnessWorkarounds(const VkPhysicalDevicePropertie
         fReuseScratchBuffers = false;
     }
 
+    // On Imagination (PowerVR) drivers, when vkAllocateDescriptorSets fails with host or device
+    // OOM, the descriptor pool cannot be destroyed safely (crbug.com/549311485).
+    if (properties.vendorID == skgpu::kImagination_VkVendor) {
+        fMustLeakDescriptorPoolOnError = true;
+    }
+
     ////////////////////////////////////////////////////////////////////////////
     // GrCaps workarounds
     ////////////////////////////////////////////////////////////////////////////
+
+    // Check MSAA sample allocation using 32-bit power-of-two arithmetic
+    // when MSAA is enabled via `fAllowMSAAOnImagination`.
+    if (skgpu::kImagination_VkVendor == properties.vendorID) {
+        fEnforceImageFootprintFitsIn32Bits = true;
+    }
 
     if (skgpu::kARM_VkVendor == properties.vendorID) {
         fAvoidWritePixelsFastPath = true; // bugs.skia.org/8064
@@ -949,7 +993,7 @@ void GrVkCaps::initFormatTable(const GrContextOptions& contextOptions,
         auto& info = this->getFormatInfo(format);
         info.init(contextOptions, interface, physDev, properties, format);
         if (SkToBool(info.fOptimalFlags & FormatInfo::kTexturable_Flag)) {
-            info.fColorTypeInfoCount = 2;
+            info.fColorTypeInfoCount = 3;
             info.fColorTypeInfos = std::make_unique<ColorTypeInfo[]>(info.fColorTypeInfoCount);
             int ctIdx = 0;
             // Format: VK_FORMAT_B8G8R8A8_UNORM, Surface: kBGRA_8888
@@ -960,13 +1004,23 @@ void GrVkCaps::initFormatTable(const GrContextOptions& contextOptions,
                 ctInfo.fTransferColorType = ct;
                 ctInfo.fFlags = ColorTypeInfo::kUploadData_Flag | ColorTypeInfo::kRenderable_Flag;
             }
+            // Format: VK_FORMAT_B8G8R8A8_UNORM, Surface: kBGR_888x
+            {
+                constexpr GrColorType ct = GrColorType::kBGR_888x;
+                auto& ctInfo = info.fColorTypeInfos[ctIdx++];
+                ctInfo.fColorType = ct;
+                ctInfo.fTransferColorType = ct;
+                ctInfo.fFlags = ColorTypeInfo::kUploadData_Flag;
+                ctInfo.fReadSwizzle = skgpu::Swizzle::RGB1();
+            }
             // Format: VK_FORMAT_B8G8R8A8_UNORM, Surface: kRGB_888x
-            // TODO: add and use kBGR_888X instead
+            // This predates kBGR_888x and is kept for clients that wrap BGRA images as kRGB_888x.
+            // Data is converted to/from BGR_888x when transferring.
             {
                 constexpr GrColorType ct = GrColorType::kRGB_888x;
                 auto& ctInfo = info.fColorTypeInfos[ctIdx++];
                 ctInfo.fColorType = ct;
-                ctInfo.fTransferColorType = GrColorType::kBGRA_8888;
+                ctInfo.fTransferColorType = GrColorType::kBGR_888x;
                 ctInfo.fFlags = ColorTypeInfo::kUploadData_Flag;
                 ctInfo.fReadSwizzle = skgpu::Swizzle::RGB1();
             }
@@ -1452,6 +1506,7 @@ void GrVkCaps::initFormatTable(const GrContextOptions& contextOptions,
     this->setColorType(GrColorType::kR_8,              { VK_FORMAT_R8_UNORM });
     this->setColorType(GrColorType::kRG_88,            { VK_FORMAT_R8G8_UNORM });
     this->setColorType(GrColorType::kBGRA_8888,        { VK_FORMAT_B8G8R8A8_UNORM });
+    this->setColorType(GrColorType::kBGR_888x,         { VK_FORMAT_B8G8R8A8_UNORM });
     this->setColorType(GrColorType::kRGBA_1010102,     { VK_FORMAT_A2B10G10R10_UNORM_PACK32 });
     this->setColorType(GrColorType::kBGRA_1010102,     { VK_FORMAT_A2R10G10B10_UNORM_PACK32 });
     this->setColorType(GrColorType::kRGB_101010x,      { VK_FORMAT_A2B10G10R10_UNORM_PACK32 });
@@ -1517,7 +1572,8 @@ void GrVkCaps::FormatInfo::initSampleCounts(const GrContextOptions& contextOptio
     if (flags & VK_SAMPLE_COUNT_1_BIT) {
         fColorSampleCounts.push_back(1);
     }
-    if (skgpu::kImagination_VkVendor == physProps.vendorID) {
+    if (skgpu::kImagination_VkVendor == physProps.vendorID &&
+        !contextOptions.fAllowMSAAOnImagination) {
         // MSAA does not work on imagination
         return;
     }
@@ -1825,6 +1881,11 @@ bool GrVkCaps::onSupportsDynamicMSAA(const GrRenderTargetProxy* rtProxy) const {
     return this->supportsDiscardableMSAAForDMSAA() &&
            rtProxy->supportsVkInputAttachment() &&
            rtProxy->numSamples() == 1;
+}
+
+size_t GrVkCaps::maxStencilBytesPerBlock() const {
+    // Vulkan selects a single preferred stencil format up front during caps initialization.
+    return skgpu::VkFormatBytesPerBlock(fPreferredStencilFormat);
 }
 
 bool GrVkCaps::renderTargetSupportsDiscardableMSAA(const GrVkRenderTarget* rt) const {
@@ -2160,6 +2221,7 @@ std::vector<GrTest::TestFormatColorTypeCombination> GrVkCaps::getTestingCombinat
         { GrColorType::kR_8,              GrBackendFormats::MakeVk(VK_FORMAT_R8_UNORM)            },
         { GrColorType::kRG_88,            GrBackendFormats::MakeVk(VK_FORMAT_R8G8_UNORM)          },
         { GrColorType::kBGRA_8888,        GrBackendFormats::MakeVk(VK_FORMAT_B8G8R8A8_UNORM)      },
+        { GrColorType::kBGR_888x,         GrBackendFormats::MakeVk(VK_FORMAT_B8G8R8A8_UNORM)      },
         { GrColorType::kRGBA_1010102,     GrBackendFormats::MakeVk(VK_FORMAT_A2B10G10R10_UNORM_PACK32)},
         { GrColorType::kBGRA_1010102,     GrBackendFormats::MakeVk(VK_FORMAT_A2R10G10B10_UNORM_PACK32)},
         { GrColorType::kRGB_101010x,      GrBackendFormats::MakeVk(VK_FORMAT_A2B10G10R10_UNORM_PACK32)},

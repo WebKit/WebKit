@@ -11,7 +11,9 @@
 #include "include/core/SkRefCnt.h"
 #include "include/private/SkAssert.h"
 #include "include/private/SkMath.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/gpu/ganesh/GrGpuBuffer.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +45,8 @@ public:
     }
 
     struct Slice {
+        SK_ONLY_STACK_ALLOCATABLE;
+
         GrGpuBuffer* fBuffer;
         size_t fOffset;
     };
@@ -56,13 +60,13 @@ public:
 private:
     size_t getAllocationOffset(size_t size);
     struct SubmitData {
-        GrRingBuffer* fOwner;
+        raw_ptr<GrRingBuffer> fOwner;
         size_t fLastHead;
         size_t fGenID;
     };
     static void FinishSubmit(void*);
 
-    GrGpu* fGpu;
+    raw_ptr<GrGpu> fGpu;
     sk_sp<GrGpuBuffer> fCurrentBuffer;
     std::vector<sk_sp<GrGpuBuffer>> fPreviousBuffers; // previous buffers we've used in this submit
     size_t fTotalSize;

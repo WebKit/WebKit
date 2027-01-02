@@ -17,10 +17,11 @@
 #include "include/gpu/ganesh/GrBackendSurface.h"
 #endif
 
+#include <array>
 #include <tuple>
 
-class SkData;
 class GrRecordingContext;
+class SkData;
 
 #if defined(SK_GRAPHITE)
 namespace skgpu::graphite { class Recorder; }
@@ -73,7 +74,7 @@ private:
     sk_sp<SkColorSpace> fColorSpace;
 
     // Memoized SkImages formed with planes, one for each Type.
-    sk_sp<SkImage> fYUVImage[4];
+    std::array<sk_sp<SkImage>, 4> fYUVImage;
 
     LazyYUVImage() = default;
 

@@ -16,26 +16,20 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkScalar.h"
 #include "include/core/SkSize.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypes.h"
 #include "include/effects/SkDashPathEffect.h"
 #include "tools/timer/TimeUtils.h"
 
-int dash1[] = { 1, 1 };
-int dash2[] = { 1, 3 };
-int dash3[] = { 1, 1, 3, 3 };
-int dash4[] = { 1, 3, 2, 4 };
+#include <array>
 
-struct DashExample {
-    int* pattern;
-    int length;
-} dashExamples[] = {
-    { dash1, std::size(dash1) },
-    { dash2, std::size(dash2) },
-    { dash3, std::size(dash3) },
-    { dash4, std::size(dash4) }
-};
+static constexpr auto dash1 = std::to_array({1, 1});
+static constexpr auto dash2 = std::to_array({1, 3});
+static constexpr auto dash3 = std::to_array({1, 1, 3, 3});
+static constexpr auto dash4 = std::to_array({1, 3, 2, 4});
 
+static constexpr auto dashPatterns = std::to_array<SkSpan<const int>>({dash1, dash2, dash3, dash4});
 
 class DashCircleGM : public skiagm::GM {
 public:
@@ -61,21 +55,21 @@ protected:
         for (int wedge : wedges) {
             SkScalar arcLength = 360.f / wedge;
             canvas->save();
-            for (const DashExample& dashExample : dashExamples) {
+            for (SkSpan<const int> pattern : dashPatterns) {
                 SkPathBuilder refPath;
                 int dashUnits = 0;
-                for (int index = 0; index < dashExample.length; ++index) {
-                    dashUnits += dashExample.pattern[index];
+                for (int unit : pattern) {
+                    dashUnits += unit;
                 }
                 SkScalar unitLength = arcLength / dashUnits;
                 SkScalar angle = 0;
                 for (int index = 0; index < wedge; ++index) {
-                    for (int i2 = 0; i2 < dashExample.length; i2 += 2) {
-                        SkScalar span = dashExample.pattern[i2] * unitLength;
+                    for (size_t i2 = 0; i2 + 1 < pattern.size(); i2 += 2) {
+                        SkScalar span = pattern[i2] * unitLength;
                         refPath.moveTo(0, 0);
                         refPath.arcTo(oval, angle, span, false);
                         refPath.close();
-                        angle += span + (dashExample.pattern[i2 + 1]) * unitLength;
+                        angle += span + (pattern[i2 + 1]) * unitLength;
                     }
                 }
                 canvas->save();
@@ -86,13 +80,12 @@ protected:
                 p.setAntiAlias(true);
                 p.setStroke(true);
                 p.setStrokeWidth(10);
-                SkScalar intervals[4];
-                size_t intervalCount = dashExample.length;
+                std::array<SkScalar, 4> intervals;
                 SkScalar dashLength = circumference / wedge / dashUnits;
-                for (int index = 0; index < dashExample.length; ++index) {
-                    intervals[index] = dashExample.pattern[index] * dashLength;
+                for (size_t index = 0; index < pattern.size(); ++index) {
+                    intervals[index] = pattern[index] * dashLength;
                 }
-                p.setPathEffect(SkDashPathEffect::Make({intervals, intervalCount}, 0));
+                p.setPathEffect(SkDashPathEffect::Make(SkSpan(intervals).first(pattern.size()), 0));
                 canvas->save();
                 canvas->rotate(fRotation);
                 canvas->drawPath(circle, p);
@@ -130,18 +123,18 @@ protected:
 
     void onDraw(SkCanvas* canvas) override {
         // These intervals are defined relative to tau.
-        static constexpr SkScalar kIntervals[][2]{
+        static constexpr auto kIntervals = std::to_array<std::array<SkScalar, 2>>({
                 {0.333f, 0.333f},
                 {0.015f, 0.015f},
-                {0.01f , 0.09f },
+                {0.01f,  0.09f},
                 {0.097f, 0.003f},
-                {0.02f , 0.04f },
-                {0.1f  , 0.2f  },
-                {0.25f , 0.25f },
-                {0.6f  , 0.7f  }, // adds to > 1
-                {1.2f  , 0.8f  }, // on is > 1
-                {0.1f  , 1.1f  }, // off is > 1*/
-        };
+                {0.02f,  0.04f},
+                {0.1f,   0.2f},
+                {0.25f,  0.25f},
+                {0.6f,   0.7f}, // adds to > 1
+                {1.2f,   0.8f}, // on is > 1
+                {0.1f,   1.1f}, // off is > 1*/
+        });
 
         static constexpr int kN = std::size(kIntervals);
         static constexpr SkScalar kRadius = 20.f;
@@ -154,8 +147,8 @@ protected:
                                                 kThinRadius,  kThinRadius};
         static constexpr SkScalar kThinStrokeWidth = 0.4f;
 
-        sk_sp<SkPathEffect> deffects[std::size(kIntervals)];
-        sk_sp<SkPathEffect> thinDEffects[std::size(kIntervals)];
+        std::array<sk_sp<SkPathEffect>, std::size(kIntervals)> deffects;
+        std::array<sk_sp<SkPathEffect>, std::size(kIntervals)> thinDEffects;
         for (int i = 0; i < kN; ++i) {
             static constexpr SkScalar kTau = 2 * SK_ScalarPI;
             static constexpr SkScalar kCircumference = kRadius * kTau;

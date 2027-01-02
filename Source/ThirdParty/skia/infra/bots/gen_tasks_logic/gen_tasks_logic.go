@@ -70,6 +70,7 @@ const (
 	UBUNTU_20_04_OS      = "Ubuntu-20.04"
 	UBUNTU_22_04_OS      = "Ubuntu-22.04"
 	UBUNTU_24_04_OS      = "Ubuntu-24.04"
+	UBUNTU_26_04_OS      = "Ubuntu-26.04"
 
 	// Small is a 2-core machine.
 	// TODO(dogben): Would n1-standard-1 or n1-standard-2 be sufficient?
@@ -164,17 +165,25 @@ var (
 		},
 	}
 
+	// Cache for Chrome binaries.
+	CACHES_CHROME = []*specs.Cache{
+		{
+			Name: "chrome",
+			Path: "cache/chrome",
+		},
+	}
+
 	// CAS_SPEC_LOTTIE_CI is a CasSpec which includes the files needed for
 	// lottie-ci.  This is global so that it can be overridden by other
 	// repositories which import this file.
 	CAS_SPEC_LOTTIE_CI = &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/bots/run_recipe.py",
 			"skia/infra/lottiecap",
 			"skia/tools/lottie-web-perf",
 			"skia/tools/lottiecap",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	}
@@ -480,6 +489,7 @@ func GenTasks(cfg *Config) {
 			"skia/.bazelrc",
 			"skia/.bazeliskrc",
 			"skia/.bazelversion",
+			"skia/.gitignore",
 			"skia/BUILD.bazel",
 			"skia/LICENSE", // Referred to by default_applicable_licenses
 			"skia/MODULE.bazel",
@@ -497,10 +507,10 @@ func GenTasks(cfg *Config) {
 	b.MustAddCasSpec(CAS_CANVASKIT, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/bots/run_recipe.py",
 			"skia/infra/canvaskit",
 			"skia/modules/canvaskit",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
@@ -509,58 +519,58 @@ func GenTasks(cfg *Config) {
 	b.MustAddCasSpec(CAS_LOTTIE_WEB, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/bots/run_recipe.py",
 			"skia/tools/lottie-web-perf",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
 	b.MustAddCasSpec(CAS_PERF, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/bots/assets",
 			"skia/infra/bots/run_recipe.py",
 			"skia/platform_tools/ios/bin",
 			"skia/resources",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
 	b.MustAddCasSpec(CAS_PUPPETEER, &specs.CasSpec{
 		Root: "../skia", // Needed for other repos.
 		Paths: []string{
-			".vpython3",
 			"tools/perf-canvaskit-puppeteer",
+			"vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
 	b.MustAddCasSpec(CAS_RECIPES, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/config/recipes.cfg",
 			"skia/infra/bots/bundle_recipes.sh",
 			"skia/infra/bots/README.recipes.md",
 			"skia/infra/bots/recipe_modules",
 			"skia/infra/bots/recipes",
 			"skia/infra/bots/recipes.py",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
 	b.MustAddCasSpec(CAS_RUN_RECIPE, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/bots/run_recipe.py",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
 	b.MustAddCasSpec(CAS_SKOTTIE_WASM, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/bots/run_recipe.py",
 			"skia/tools/skottie-wasm-perf",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
@@ -594,20 +604,20 @@ func GenTasks(cfg *Config) {
 	b.MustAddCasSpec(CAS_TEST, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/infra/bots/assets",
 			"skia/infra/bots/run_recipe.py",
 			"skia/platform_tools/ios/bin",
 			"skia/resources",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
 	b.MustAddCasSpec(CAS_WASM_GM, &specs.CasSpec{
 		Root: "../skia", // Needed for other repos.
 		Paths: []string{
-			".vpython3",
 			"resources",
 			"tools/run-wasm-gm-tests",
+			"vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
@@ -615,12 +625,12 @@ func GenTasks(cfg *Config) {
 	b.MustAddCasSpec(CAS_RECREATE_SKPS, &specs.CasSpec{
 		Root: "..",
 		Paths: []string{
-			"skia/.vpython3",
 			"skia/DEPS",
 			"skia/bin/fetch-sk",
 			"skia/infra/bots/assets/skp",
 			"skia/infra/bots/utils.py",
 			"skia/tools/skp",
+			"skia/vpython.toml",
 		},
 		Excludes: []string{rbe.ExcludeGitDir},
 	})
@@ -678,7 +688,6 @@ func (b *TaskBuilder) kitchenTaskNoBundle(recipe string, outputDir string) {
 	b.usesLUCIAuth()
 	b.cipd(getCIPDPackage("infra/tools/luci/kitchen/${platform}", "."))
 	b.env("RECIPES_USE_PY3", "true")
-	b.envPrefixes("VPYTHON_DEFAULT_SPEC", "skia/.vpython3")
 	b.usesPython()
 	b.recipeProp("swarm_out_dir", outputDir)
 	if outputDir != OUTPUT_NONE {
@@ -783,8 +792,6 @@ func (b *jobBuilder) deriveCompileTaskName() string {
 			task_os = "Mac"
 		} else if b.MatchOs("Win") {
 			task_os = "Win"
-		} else if b.ExtraConfig("WasmGMTests") {
-			task_os = DEFAULT_OS_LINUX_GCE
 		} else if b.Compiler("GCC") {
 			// GCC compiles are now on a Docker container. We use the same OS and
 			// version to compile as to test.
@@ -840,7 +847,6 @@ func (b *TaskBuilder) swarmDimensions() {
 var androidDeviceInfos = map[string][]string{
 	"AndroidOne":      {"sprout", "MOB30Q"},
 	"GalaxyS7_G930FD": {"herolte", "R16NW"}, // This is Oreo.
-	"GalaxyS20":       {"exynos990", "QP1A.190711.020"},
 	"GalaxyS24":       {"pineapple", "UP1A.231005.007"},
 	"GalaxyS25Plus":   {"sun", "BP2A.250605.031.A3"},
 	"JioNext":         {"msm8937", "RKQ1.210602.002"},
@@ -852,8 +858,7 @@ var androidDeviceInfos = map[string][]string{
 	"Pixel3a":         {"sargo", "QP1A.190711.020"},
 	"Pixel4":          {"flame", "RPB2.200611.009"}, // R Preview
 	"Pixel4a":         {"sunfish", "AOSP.MASTER"},   // Pixel4a flashed with an Android HWASan build.
-	"Pixel4XL":        {"coral", "QD1A.190821.011.C4"},
-	"Pixel5":          {"redfin", "RD1A.200810.022.A4"},
+	"Pixel5":          {"redfin", "SP2A.220305.012"},
 	"Pixel6":          {"oriole", "SD1A.210817.037"},
 	"Pixel7":          {"panther", "AP4A.241205.013"},
 	"Pixel7Pro":       {"cheetah", "TD1A.221105.002"},
@@ -884,9 +889,9 @@ func (b *TaskBuilder) defaultSwarmDimensions() {
 			"Mac15":       "Mac-15.7",
 			"Mokey":       "Android",
 			"MokeyGo32":   "Android",
-			"Ubuntu20.04": UBUNTU_20_04_OS,
 			"Ubuntu22.04": UBUNTU_22_04_OS,
 			"Ubuntu24.04": UBUNTU_24_04_OS,
+			"Ubuntu26.04": UBUNTU_26_04_OS,
 			"Win":         DEFAULT_OS_WIN_GCE,
 			"Win10":       "Windows-10-19045",
 			"Win11":       "Windows-11-26100",
@@ -907,14 +912,22 @@ func (b *TaskBuilder) defaultSwarmDimensions() {
 		if os == "Win11" && b.GPU("IntelUHDGraphics770", "IntelArc140V") {
 			d["os"] = "Windows-11-26200"
 		}
+		// The GTX1660 machines were updated to Windows 11 26H2 along with their NVIDIA driver.
+		if os == "Win11" && b.GPU("GTX1660") {
+			d["os"] = "Windows-11-26300"
+		}
 		if strings.Contains(os, "iOS") {
 			d["pool"] = "SkiaIOS"
 			if b.Model("iPhone11") {
 				d["os"] = "iOS-18.4"
+			} else if b.Model("iPhone8") {
+				d["os"] = "iOS-16.7"
 			}
 		}
 		if b.Parts["model"] == "iPadPro" {
 			d["os"] = "iOS-13.6"
+		} else if b.Parts["model"] == "iPhone7" {
+			d["os"] = "iOS-15.8"
 		}
 	} else {
 		d["os"] = DEFAULT_OS_LINUX_GCE
@@ -1039,7 +1052,7 @@ func (b *TaskBuilder) defaultSwarmDimensions() {
 			// It's a GPU job.
 			if b.MatchOs("Win") {
 				gpu, ok := map[string]string{
-					"GTX1660":             "10de:2184-31.0.15.4601",
+					"GTX1660":             "10de:2184-32.0.16.1742",
 					"IntelArc140V":        "8086:64a0-32.0.101.7029",
 					"IntelArcB570":        "8086:e20c-32.0.101.8132",
 					"IntelHD4400":         "8086:0a16-10.0.26100.1",
@@ -1063,9 +1076,10 @@ func (b *TaskBuilder) defaultSwarmDimensions() {
 					// Intel drivers come from CIPD, so no need to specify the version here.
 					"IntelHD405": "8086:22b1",
 					// The version is not set on these as of Nov 5 2025
-					"QuadroP400":  "10de:1cb3",
-					"IntelIrisXe": "8086:9a49",
-					"RadeonVega8": "1002:1638-23.2.1",
+					"QuadroP400":   "10de:1cb3",
+					"IntelIrisXe":  "8086:9a49",
+					"IntelArcB570": "8086:e20c-26.0.3",
+					"RadeonVega8":  "1002:1638-25.2.8",
 				}[b.Parts["cpu_or_gpu_value"]]
 				if !ok {
 					log.Fatalf("Entry %q not found in Linux GPU mapping.", b.Parts["cpu_or_gpu_value"])
@@ -1142,18 +1156,8 @@ func (b *TaskBuilder) defaultSwarmDimensions() {
 			// Use many-core machines for Build tasks.
 			d["machine_type"] = MACHINE_TYPE_LARGE
 		} else if d["os"] == DEFAULT_OS_MAC {
-			if b.MatchExtraConfig("iOS") {
-				// TODO(borenet): Remove this special case (and the associated
-				// machines) once the new machines have the certs needed to
-				// build for iOS.
-				d["os"] = "Mac-14.5"
-				d["cpu"] = "x86-64"
-				d["cores"] = "12"
-				delete(d, "gpu")
-			} else {
-				d["mac_model"] = "Mac16,11"
-				delete(d, "gpu")
-			}
+			delete(d, "gpu")
+			d["mac_model"] = "Mac16,11"
 		}
 	}
 
@@ -1218,6 +1222,10 @@ func (b *TaskBuilder) maybeAddIosDevImage() {
 				asset = "ios-dev-image-13.5"
 			case "13.6":
 				asset = "ios-dev-image-13.6"
+			case "15.8":
+				asset = "ios-dev-image-15.8"
+			case "16.7":
+				asset = "ios-dev-image-16.7"
 			case "18.2.1", "18.4":
 				// Newer iOS versions don't use a pre-packaged dev image.
 			default:
@@ -1236,102 +1244,98 @@ func (b *TaskBuilder) maybeAddIosDevImage() {
 // compile generates a compile task. Returns the name of the compile task.
 func (b *jobBuilder) compile() string {
 	name := b.deriveCompileTaskName()
-	if b.ExtraConfig("WasmGMTests") {
-		b.compileWasmGMTests(name)
-	} else {
-		b.addTask(name, func(b *TaskBuilder) {
-			recipe := "compile"
-			casSpec := CAS_COMPILE
-			if b.ExtraConfig("NoDEPS", "CMake", "Flutter", "NoPatch") || b.shellsOutToBazel() {
-				recipe = "sync_and_compile"
-				casSpec = CAS_RUN_RECIPE
-				b.recipeProps(EXTRA_PROPS)
-				b.usesGit()
-				if !b.ExtraConfig("NoDEPS") {
-					b.cache(CACHES_WORKDIR...)
+	b.addTask(name, func(b *TaskBuilder) {
+		recipe := "compile"
+		casSpec := CAS_COMPILE
+		if b.ExtraConfig("NoDEPS", "CMake", "Flutter", "NoPatch") || b.shellsOutToBazel() {
+			recipe = "sync_and_compile"
+			casSpec = CAS_RUN_RECIPE
+			b.recipeProps(EXTRA_PROPS)
+			b.usesGit()
+			if !b.ExtraConfig("NoDEPS") {
+				b.cache(CACHES_WORKDIR...)
+			}
+		} else {
+			b.idempotent()
+		}
+		if b.ExtraConfig("NoPatch") {
+			b.kitchenTask(recipe, OUTPUT_BUILD_NOPATCH)
+		} else {
+			b.kitchenTask(recipe, OUTPUT_BUILD)
+		}
+		b.cas(casSpec)
+		b.serviceAccount(b.cfg.ServiceAccountCompile)
+		b.swarmDimensions()
+		if b.ExtraConfig("Docker", "LottieWeb", "CMake") {
+			b.usesDocker()
+			b.cache(CACHES_DOCKER...)
+		}
+		if b.ExtraConfig("Dawn") {
+			// https://dawn.googlesource.com/dawn/+/516701da8184655a47c92a573cc84da7db5e69d4/generator/dawn_version_generator.py#21
+			b.usesGit()
+			b.usesCMake()
+		}
+
+		// Android bots require a toolchain.
+		if b.ExtraConfig("Android") {
+			if b.MatchOs("Mac") {
+				b.asset("android_ndk_darwin")
+			} else if b.MatchOs("Win") {
+				pkg := b.MustGetCipdPackageFromAsset("android_ndk_windows")
+				pkg.Path = "n"
+				b.cipd(pkg)
+			} else {
+				b.asset("android_ndk_linux")
+			}
+		} else if b.ExtraConfig("Chromebook") {
+			b.asset("clang_linux")
+			if b.Arch("x86_64") {
+				b.asset("chromebook_x86_64_gles")
+			} else if b.Arch("arm") {
+				b.asset("armhf_sysroot")
+				b.asset("chromebook_arm_gles")
+			} else if b.Arch("arm64") {
+				b.asset("arm64_sysroot")
+				b.asset("chromebook_arm64_gles")
+			} else {
+				panic(fmt.Sprintf("Unknown arch %q for Chromebook", b.Parts["arch"]))
+			}
+		} else if b.IsLinux() {
+			if b.Compiler("Clang") {
+				if b.ExtraConfig("MSAN") {
+					b.asset("clang_ubuntu_noble")
+				} else {
+					b.asset("clang_linux")
 				}
-			} else {
-				b.idempotent()
 			}
-			if b.ExtraConfig("NoPatch") {
-				b.kitchenTask(recipe, OUTPUT_BUILD_NOPATCH)
-			} else {
-				b.kitchenTask(recipe, OUTPUT_BUILD)
-			}
-			b.cas(casSpec)
-			b.serviceAccount(b.cfg.ServiceAccountCompile)
-			b.swarmDimensions()
-			if b.ExtraConfig("Docker", "LottieWeb", "CMake") || b.Compiler("EMCC") {
-				b.usesDocker()
-				b.cache(CACHES_DOCKER...)
-			}
-			if b.ExtraConfig("Dawn") {
-				// https://dawn.googlesource.com/dawn/+/516701da8184655a47c92a573cc84da7db5e69d4/generator/dawn_version_generator.py#21
-				b.usesGit()
+			if b.ExtraConfig("SwiftShader") {
 				b.usesCMake()
 			}
-
-			// Android bots require a toolchain.
-			if b.ExtraConfig("Android") {
-				if b.MatchOs("Mac") {
-					b.asset("android_ndk_darwin")
-				} else if b.MatchOs("Win") {
-					pkg := b.MustGetCipdPackageFromAsset("android_ndk_windows")
-					pkg.Path = "n"
-					b.cipd(pkg)
-				} else {
-					b.asset("android_ndk_linux")
-				}
-			} else if b.ExtraConfig("Chromebook") {
-				b.asset("clang_linux")
-				if b.Arch("x86_64") {
-					b.asset("chromebook_x86_64_gles")
-				} else if b.Arch("arm") {
-					b.asset("armhf_sysroot")
-					b.asset("chromebook_arm_gles")
-				} else if b.Arch("arm64") {
-					b.asset("arm64_sysroot")
-					b.asset("chromebook_arm64_gles")
-				} else {
-					panic(fmt.Sprintf("Unknown arch %q for Chromebook", b.Parts["arch"]))
-				}
-			} else if b.IsLinux() {
-				if b.Compiler("Clang") {
-					if b.ExtraConfig("MSAN") {
-						b.asset("clang_ubuntu_noble")
-					} else {
-						b.asset("clang_linux")
-					}
-				}
-				if b.ExtraConfig("SwiftShader") {
-					b.usesCMake()
-				}
-				b.asset("ccache_linux")
-				b.usesCCache()
-				if b.shellsOutToBazel() {
-					b.usesBazel("linux_x64")
-					b.attempts(1)
-				}
-			} else if b.MatchOs("Win") {
-				b.asset("win_toolchain")
-				if b.Compiler("Clang") {
-					b.asset("clang_win")
-				}
-				if b.ExtraConfig("DWriteCore") {
-					b.asset("dwritecore")
-				}
-			} else if b.MatchOs("Mac") {
-				b.usesXCode()
-				// b.asset("ccache_mac")
-				// b.usesCCache()
-				if b.shellsOutToBazel() {
-					// All of our current Mac compile machines are arm64 Mac only.
-					b.usesBazel("mac_arm64")
-					b.attempts(1)
-				}
+			b.asset("ccache_linux")
+			b.usesCCache()
+			if b.shellsOutToBazel() {
+				b.usesBazel("linux_x64")
+				b.attempts(1)
 			}
-		})
-	}
+		} else if b.MatchOs("Win") {
+			b.asset("win_toolchain")
+			if b.Compiler("Clang") {
+				b.asset("clang_win")
+			}
+			if b.ExtraConfig("DWriteCore") {
+				b.asset("dwritecore")
+			}
+		} else if b.MatchOs("Mac") {
+			b.usesXCode()
+			// b.asset("ccache_mac")
+			// b.usesCCache()
+			if b.shellsOutToBazel() {
+				// All of our current Mac compile machines are arm64 Mac only.
+				b.usesBazel("mac_arm64")
+				b.attempts(1)
+			}
+		}
+	})
 
 	// All compile tasks are runnable as their own Job. Assert that the Job
 	// is listed in jobs.
@@ -1625,7 +1629,7 @@ func (b *TaskBuilder) commonTestPerfAssets() {
 	if b.ExtraConfig("CanvasKit") || (b.Role("Test") && b.ExtraConfig("LottieWeb")) {
 		return
 	}
-	if b.Os("Android", "ChromeOS", "iOS") {
+	if b.MatchOs("Android", "ChromeOS", "iOS") {
 		b.asset("skp", "svg", "skimage")
 	} else if b.ExtraConfig("OldestSupportedSkpVersion") {
 		b.cipd(&specs.CipdPackage{
@@ -1651,12 +1655,14 @@ func (b *TaskBuilder) commonTestPerfAssets() {
 			b.asset("linux_vulkan_sdk")
 		}
 		if b.MatchGpu("Intel") {
-			if b.MatchGpu("IrisXe") {
-				b.asset("mesa_intel_driver_linux_22")
-			} else {
-				// Use this for legacy drivers that were culled in v22 of Mesa.
-				// https://www.phoronix.com/scan.php?page=news_item&px=Mesa-22.0-Drops-OpenSWR
-				b.asset("mesa_intel_driver_linux")
+			if !b.MatchOs("Ubuntu26.04") {
+				if b.MatchGpu("IrisXe") {
+					b.asset("mesa_intel_driver_linux_22")
+				} else {
+					// Use this for legacy drivers that were culled in v22 of Mesa.
+					// https://www.phoronix.com/scan.php?page=news_item&px=Mesa-22.0-Drops-OpenSWR
+					b.asset("mesa_intel_driver_linux")
+				}
 			}
 		}
 	}
@@ -1892,79 +1898,38 @@ func (b *jobBuilder) presubmit() {
 	})
 }
 
-// compileWasmGMTests uses a task driver to compile the GMs and unit tests for Web Assembly (WASM).
-// We can use the same build for both CPU and GPU tests since the latter requires the code for the
-// former anyway.
-func (b *jobBuilder) compileWasmGMTests(compileName string) {
-	b.addTask(compileName, func(b *TaskBuilder) {
-		b.attempts(1)
-		b.usesDocker()
-		b.linuxGceDimensions(MACHINE_TYPE_MEDIUM)
-		b.usesLUCIAuth()
-		b.output("wasm_out")
-		b.timeout(60 * time.Minute)
-		b.cas(CAS_COMPILE)
-		b.serviceAccount(b.cfg.ServiceAccountCompile)
-		b.cache(CACHES_DOCKER...)
-		// For now, we only have one compile mode - a GPU release mode. This should be sufficient to
-		// run CPU, WebGL1, and WebGL2 tests. Debug mode is not needed for the waterfall because
-		// when using puppeteer, stacktraces from exceptions are hard to get access to, so we do not
-		// even bother.
-		b.cmd(
-			b.taskDriver("compile_wasm_gm_tests", false),
-			"--project_id", "skia-swarming-bots",
-			"--task_id", specs.PLACEHOLDER_TASK_ID,
-			"--task_name", compileName,
-			"--out_path", "./wasm_out",
-			"--skia_path", "./skia",
-			"--work_path", "./cache/docker/wasm_gm",
-		)
-	})
-}
-
-// compileWasmGMTests uses a task driver to compile the GMs and unit tests for Web Assembly (WASM).
-// We can use the same build for both CPU and GPU tests since the latter requires the code for the
-// former anyway.
-func (b *jobBuilder) runWasmGMTests() {
+func (b *jobBuilder) dmStandaloneWasm() {
 	compileTaskName := b.compile()
 
 	b.addTask(b.Name, func(b *TaskBuilder) {
 		b.attempts(1)
-		b.usesNode()
 		b.swarmDimensions()
 		b.usesLUCIAuth()
-		b.cipd(CIPD_PKGS_GOLDCTL)
 		b.dep(compileTaskName)
 		b.timeout(60 * time.Minute)
-		b.cas(CAS_WASM_GM)
+		b.cas(CAS_TEST)
 		b.serviceAccount(b.cfg.ServiceAccountUploadGM)
+		b.commonTestPerfAssets()
+		iid := b.internalHardwareLabel()
+		iidStr := ""
+		if iid != nil {
+			iidStr = strconv.Itoa(*iid)
+			b.recipeProp("internal_hardware_label", iidStr)
+		}
+		b.cache(CACHES_CHROME...)
+		b.dmFlags(iidStr)
 		b.cmd(
-			b.taskDriver("run_wasm_gm_tests", false),
+			b.taskDriver("run_wasm_dm", false),
+			"--local=false",
+			"--dm_flags", b.recipeProperties["dm_flags"],
+			"--dm_properties", b.recipeProperties["dm_properties"],
+			"--chrome_cache", CACHES_CHROME[0].Path,
+			"--build", OUTPUT_BUILD,
+			"--work_path", "./work",
 			"--project_id", "skia-swarming-bots",
 			"--task_id", specs.PLACEHOLDER_TASK_ID,
 			"--task_name", b.Name,
-			"--test_harness_path", "./tools/run-wasm-gm-tests",
-			"--built_path", "./wasm_out",
-			"--node_bin_path", "./node/node/bin",
-			"--resource_path", "./resources",
-			"--work_path", "./wasm_gm/work",
-			"--gold_ctl_path", "./cipd_bin_packages/goldctl",
 			"--gold_hashes_url", b.cfg.GoldHashesURL,
-			"--git_commit", specs.PLACEHOLDER_REVISION,
-			"--changelist_id", specs.PLACEHOLDER_ISSUE,
-			"--patchset_order", specs.PLACEHOLDER_PATCHSET,
-			"--tryjob_id", specs.PLACEHOLDER_BUILDBUCKET_BUILD_ID,
-			// TODO(kjlubick) Make these not hard coded if we change the configs we test on.
-			"--webgl_version", "2", // 0 means CPU ; this flag controls cpu_or_gpu and extra_config
-			"--gold_key", "alpha_type:Premul",
-			"--gold_key", "arch:wasm",
-			"--gold_key", "browser:Chrome",
-			"--gold_key", "color_depth:8888",
-			"--gold_key", "config:gles",
-			"--gold_key", "configuration:Release",
-			"--gold_key", "cpu_or_gpu_value:QuadroP400",
-			"--gold_key", "model:Golo",
-			"--gold_key", "os:Ubuntu24.04",
 		)
 	})
 }

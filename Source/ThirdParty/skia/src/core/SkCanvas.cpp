@@ -36,6 +36,7 @@
 #include "include/core/SkVertices.h"
 #include "include/private/SkDebug.h"
 #include "include/private/SkFloatingPoint.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkSafe32.h"
 #include "include/private/SkTPin.h"
 #include "include/private/SkTemplates.h"
@@ -233,6 +234,8 @@ void SkCanvas::MCRec::reset(SkDevice* device) {
 
 class SkCanvas::AutoUpdateQRBounds {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     explicit AutoUpdateQRBounds(SkCanvas* canvas) : fCanvas(canvas) {
         // pre-condition, fQuickRejectBounds and other state should be valid before anything
         // modifies the device's clip.
@@ -969,7 +972,11 @@ void SkCanvas::internalSaveLayer(const SaveLayerRec& rec,
         // produce output, or that the filter DAG has no references to the dynamic source image.
         // In this case it still has an output that we need to render, but do so now since there is
         // no new layer pushed on the stack and the paired restore() will be a no-op.
-        if (!filters.empty() && !priorDevice->isNoPixelsDevice()) {
+        //
+        // Because abortLayer() clips out inner draws and no Layer is restored in internalRestore(),
+        // call predrawNotify() here to trigger surface copy-on-write (which updates priorDevice's
+        // backing store in-place) and skip drawing if COW allocation fails.
+        if (!filters.empty() && !priorDevice->isNoPixelsDevice() && this->predrawNotify()) {
             SkColorInfo filterColorInfo = priorDevice->imageInfo().colorInfo();
             if (rec.fColorSpace) {
                 filterColorInfo = filterColorInfo.makeColorSpace(sk_ref_sp(rec.fColorSpace));
@@ -992,7 +999,7 @@ void SkCanvas::internalSaveLayer(const SaveLayerRec& rec,
             // Add a buffer of padding so that image filtering can avoid accessing unitialized data
             // and switch from shader-decal'ing to clamping.
             auto paddedLayerBounds = layerBounds;
-            paddedLayerBounds.outset(skif::LayerSpace<SkISize>({1, 1}));
+            paddedLayerBounds.outset(skif::LayerSpace<SkISize>::Padding());
             if (paddedLayerBounds.left() < layerBounds.left() &&
                 paddedLayerBounds.top() < layerBounds.top() &&
                 paddedLayerBounds.right() > layerBounds.right() &&
@@ -1048,7 +1055,8 @@ void SkCanvas::internalSaveLayer(const SaveLayerRec& rec,
     // Clip while the device coordinate space is the identity so it's easy to define the rect that
     // excludes the added padding pixels. This ensures they remain cleared to transparent black.
     if (paddedLayer) {
-        newDevice->clipRect(SkRect::Make(newDevice->devClipBounds().makeInset(1, 1)),
+        newDevice->clipRect(SkRect::Make(newDevice->devClipBounds().makeInset(skif::kLayerPadding,
+                                                                              skif::kLayerPadding)),
                             SkClipOp::kIntersect, /*aa=*/false);
     }
 
@@ -1158,7 +1166,9 @@ void SkCanvas::internalRestore() {
     this->topDevice()->popClipStack();
     this->topDevice()->setGlobalCTM(fMCRec->fMatrix);
 
-    if (backImage) {
+    // Notify the surface before restoring backImage in case a snapshot was taken between
+    // saveBehind and restore().
+    if (backImage && this->predrawNotify()) {
         SkPaint paint;
         paint.setBlendMode(SkBlendMode::kDstOver);
         this->topDevice()->drawSpecial(backImage->fImage.get(),
@@ -1288,6 +1298,16 @@ void* SkCanvas::accessTopLayerPixels(SkImageInfo* info, size_t* rowBytes, SkIPoi
 }
 
 bool SkCanvas::onAccessTopLayerPixels(SkPixmap* pmap) {
+    // Check peekPixels() first so non-raster devices fail without triggering unnecessary COW.
+    SkPixmap temp;
+    if (!this->topDevice()->peekPixels(&temp)) {
+        return false;
+    }
+    // If exposing writable pixels for the root device, trigger surface copy-on-write first so any
+    // outstanding snapshot is detached before topDevice()->accessPixels() reads the backing bitmap.
+    if (this->topDevice() == this->rootDevice() && !this->predrawNotify()) {
+        return false;
+    }
     return this->topDevice()->accessPixels(pmap);
 }
 
@@ -2002,13 +2022,6 @@ const SkBlurMaskFilterImpl* SkCanvas::canAttemptBlurredRRectDraw(const SkPaint& 
         return nullptr;
     }
 
-    if (!this->getTotalMatrix().isSimilarity()) {
-        // TODO: If the CTM does more than just translation, rotation, and uniform scale, then the
-        // results of analytic blurring will be different than mask filter blurring. Skip the
-        // specialized path in this case.
-        return nullptr;
-    }
-
     return blurMaskFilter;
 }
 
@@ -2027,8 +2040,9 @@ std::optional<AutoLayerForImageFilter> SkCanvas::attemptBlurredRRectDraw(
         return std::nullopt;
     }
 
-    const float deviceSigma = blurMaskFilter->computeXformedSigma(this->getTotalMatrix());
-    if (this->topDevice()->drawBlurredRRect(rrect, layer->paint(), deviceSigma)) {
+    const float deviceSigma = blurMaskFilter->computeXformedDeviceSigma(this->getTotalMatrix());
+    const SkV2 localSigma = blurMaskFilter->computeXformedLocalSigma(this->getTotalMatrix());
+    if (this->topDevice()->drawBlurredRRect(rrect, layer->paint(), localSigma, deviceSigma)) {
         // Analytic draw was successful.
         return std::nullopt;
     }
@@ -2402,6 +2416,9 @@ void SkCanvas::drawImageRect(const SkImage* image, const SkRect& src, const SkRe
     if (!fillable(dst) || !fillable(src)) {
         return;
     }
+    // TODO(b/587426694): Clip 'src' (adjusting 'dst' to match) to the image's integer bounds. Image
+    // dimensions > 2^24 that round up in float32 let 'src' extend past the image, which repeats
+    // edge pixels.
     this->onDrawImageRect2(image, src, dst, sampling, paint, constraint);
 }
 
@@ -2428,6 +2445,8 @@ void SkCanvas::releaseGlyphRunBuilder() {
 
 class AutoGlyphRunBuilder {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     AutoGlyphRunBuilder(SkCanvas* canvas)
             : fCanvas(canvas), fGlyphRunBuilder(canvas->obtainGlyphRunBuilder()) {}
     ~AutoGlyphRunBuilder() { fCanvas->releaseGlyphRunBuilder(); }

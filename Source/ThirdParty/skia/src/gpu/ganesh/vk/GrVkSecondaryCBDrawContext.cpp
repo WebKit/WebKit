@@ -8,10 +8,13 @@
 #include "include/private/chromium/GrVkSecondaryCBDrawContext.h"
 
 #include "include/core/SkImageInfo.h"
+#include "include/core/SkSpan.h"
+#include "include/gpu/ganesh/GrBackendSemaphore.h"
 #include "include/gpu/ganesh/GrDirectContext.h"
 #include "include/gpu/ganesh/GrRecordingContext.h"
 #include "include/gpu/ganesh/vk/GrVkBackendSurface.h"
 #include "include/gpu/ganesh/vk/GrVkTypes.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/chromium/GrDeferredDisplayList.h"
 #include "include/private/chromium/GrSurfaceCharacterization.h"
 #include "src/core/SkSurfacePriv.h"
@@ -106,19 +109,25 @@ SkCanvas* GrVkSecondaryCBDrawContext::getCanvas() {
     return fCachedCanvas.get();
 }
 
-void GrVkSecondaryCBDrawContext::flush() {
+GrDirectContext::FlushResult GrVkSecondaryCBDrawContext::flush() {
     auto dContext = GrAsDirectContext(fDevice->recordingContext());
 
     if (dContext) {
-        dContext->priv().flushSurface(fDevice->targetProxy());
-        dContext->submit();
+        GrDirectContext::FlushResult result = dContext->priv().flushSurface(fDevice->targetProxy());
+        result.fSuccess &= dContext->submit();
+        return result;
     }
+
+    return {/* fSuccess= */ false, GrSemaphoresSubmitted::kNo };
 }
 
 bool GrVkSecondaryCBDrawContext::wait(int numSemaphores,
                                       const GrBackendSemaphore waitSemaphores[],
                                       bool deleteSemaphoresAfterWait) {
-    return fDevice->wait(numSemaphores, waitSemaphores, deleteSemaphoresAfterWait);
+    // TODO(crbug.com/582862856): Spanify this Chromium-facing API. The caller guarantees that
+    // waitSemaphores points to at least numSemaphores elements when numSemaphores > 0.
+    return fDevice->wait(SK_UNSAFE_TODO(SkSpan(waitSemaphores, numSemaphores)),
+                         deleteSemaphoresAfterWait);
 }
 
 void GrVkSecondaryCBDrawContext::releaseResources() {

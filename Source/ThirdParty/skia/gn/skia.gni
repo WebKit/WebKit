@@ -36,6 +36,7 @@ declare_args() {
   skia_disable_tracing = is_official_build
   skia_enable_vello_shaders = false
   skia_enable_threadlocal_strikecache = false
+  skia_enable_packed_422_yuv = false
   skia_disable_vma_stl_shared_mutex = false
   skia_enable_winuwp = false
   skia_generate_workarounds = false
@@ -59,12 +60,13 @@ declare_args() {
   skia_use_fontations = false
   skia_use_fonthost_mac = is_mac || is_ios
   skia_use_freetype = is_android || is_linux || is_canvaskit
+  skia_use_lcd_text_3x_filter = false
   skia_use_harfbuzz = true
   skia_use_gl = true
+  skia_use_apple_unicode = false
   skia_use_icu = true
   skia_use_icu4x = false
   skia_use_jpeg_gainmaps = is_skia_dev_build
-  skia_use_libavif = false
   skia_use_libgrapheme = false
   skia_use_libjpeg_turbo_decode = true
   skia_use_libjpeg_turbo_encode = true
@@ -106,6 +108,11 @@ declare_args() {
   # See: https://libcxx.llvm.org/UsingLibcxx.html#enabling-the-safe-libc-mode
   skia_use_safe_libcxx = false
 
+  # Compile for WebAssembly SIMD128 (-msimd128): SkVx, skcms and the raster pipeline then use
+  # 128-bit vectors instead of scalars. The module needs WebAssembly SIMD in the browser
+  # (Chrome 91, Firefox 89, Safari 16.4).
+  skia_wasm_simd = false
+
   skia_enable_ganesh = true
   skia_enable_graphite = false
   skia_use_zlib = true
@@ -128,7 +135,8 @@ declare_args() {
   #
   # While GCC is supported, it lacks CI coverage to catch regressions.
   # Therefore, we disable it by default on GCC builds.
-  skia_use_partition_alloc = is_skia_standalone && is_clang
+  # Emscripten/Wasm lacks POSIX virtual memory primitives and is unsupported.
+  skia_use_partition_alloc = is_skia_standalone && is_clang && !is_wasm
   skia_partition_alloc_dir = "//third_party/externals/partition_alloc"
 }
 
@@ -151,7 +159,7 @@ declare_args() {
 declare_args() {
   skia_enable_skunicode =
       skia_use_icu || skia_use_client_icu || skia_use_bidi ||
-      skia_use_libgrapheme || skia_use_icu4x
+      skia_use_libgrapheme || skia_use_icu4x || skia_use_apple_unicode
 }
 
 if (skia_use_angle && skia_gl_standard != "gles") {
@@ -188,6 +196,13 @@ declare_args() {
 
   # libgrapheme sources
   skia_libgrapheme_third_party_dir = "//third_party/libgrapheme"
+
+  # Granular Android-specific Rust PNG codec flags (all default to `skia_use_rust_png_for_android`).
+  skia_use_rust_png_captured_chunks = skia_use_rust_png_for_android
+  skia_use_rust_png_limit_read = skia_use_rust_png_for_android
+  skia_use_rust_png_disable_apng = skia_use_rust_png_for_android
+  skia_use_rust_png_encode_sbit = skia_use_rust_png_for_android
+  skia_use_rust_png_encode_gainmap = skia_use_rust_png_for_android
 }
 
 assert(!skia_use_dawn || skia_enable_graphite)  # Dawn is Graphite-only

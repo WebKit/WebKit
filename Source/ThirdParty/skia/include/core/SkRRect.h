@@ -413,9 +413,7 @@ public:
         @param dx  offset added to rect().fLeft and rect().fRight
         @param dy  offset added to rect().fTop and rect().fBottom
     */
-    void offset(SkScalar dx, SkScalar dy) {
-        fRect.offset(dx, dy);
-    }
+    void offset(SkScalar dx, SkScalar dy);
 
     /** Returns SkRRect translated by (dx, dy).
 
@@ -424,7 +422,9 @@ public:
         @return    SkRRect bounds offset by (dx, dy), with unchanged corner radii
     */
     [[nodiscard]] SkRRect makeOffset(SkScalar dx, SkScalar dy) const {
-        return SkRRect(fRect.makeOffset(dx, dy), fRadii, fType);
+        SkRRect rr = *this;
+        rr.offset(dx, dy);
+        return rr;
     }
 
     /** Returns true if point is inside the bounds and corner radii, and if
@@ -515,8 +515,6 @@ public:
     void dumpHex() const { this->dump(true); }
 
 private:
-    static bool AreRectAndRadiiValid(const SkRect&, const SkVector[4]);
-
     SkRRect(const SkRect& rect, const SkVector radii[4], int32_t type)
         : fRect(rect)
         , fRadii{radii[0], radii[1], radii[2], radii[3]}

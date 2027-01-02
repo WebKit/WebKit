@@ -8,6 +8,8 @@
 
 #include "include/core/SkPoint.h"
 #include "include/core/SkScalar.h"
+#include "include/core/SkSpan.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkTDArray.h"
 #include "src/core/SkArenaAlloc.h"
 #include "src/pathops/SkIntersections.h"
@@ -1157,7 +1159,7 @@ bool SkOpCoincidence::apply(DEBUG_COIN_DECLARE_ONLY_PARAMS()) {
 }
 
 // Please keep this in sync with debugRelease()
-bool SkOpCoincidence::release(SkCoincidentSpans** headPtr, SkCoincidentSpans* remove)  {
+bool SkOpCoincidence::release(raw_ptr<SkCoincidentSpans>* headPtr, SkCoincidentSpans* remove) {
     while (SkCoincidentSpans* coin = *headPtr) {
         if (coin == remove) {
             *headPtr = coin->next();
@@ -1168,7 +1170,7 @@ bool SkOpCoincidence::release(SkCoincidentSpans** headPtr, SkCoincidentSpans* re
     return false;
 }
 
-void SkOpCoincidence::releaseDeleted(SkCoincidentSpans** headPtr) {
+void SkOpCoincidence::releaseDeleted(raw_ptr<SkCoincidentSpans>* headPtr) {
     SkASSERT(headPtr == &fHead || headPtr == &fTop);
     while (SkCoincidentSpans* coin = *headPtr) {
         if (coin->coinPtTStart()->deleted()) {
@@ -1189,7 +1191,7 @@ void SkOpCoincidence::releaseDeleted() {
 }
 
 void SkOpCoincidence::restoreHead() {
-    SkCoincidentSpans** headPtr = &fHead;
+    raw_ptr<SkCoincidentSpans>* headPtr = &fHead;
     while (*headPtr) {
         headPtr = (*headPtr)->nextPtr();
     }
@@ -1282,7 +1284,9 @@ void SkOpCoincidence::fixUp(SkOpPtT* deleted, const SkOpPtT* kept) {
     }
 }
 
-void SkOpCoincidence::fixUp(SkCoincidentSpans** headPtr, SkOpPtT* deleted, const SkOpPtT* kept) {
+void SkOpCoincidence::fixUp(raw_ptr<SkCoincidentSpans>* headPtr,
+                            SkOpPtT* deleted,
+                            const SkOpPtT* kept) {
     while (SkCoincidentSpans* coin = *headPtr) {
         if (coin->coinPtTStart() == deleted) {
             if (coin->coinPtTEnd()->span() == kept->span()) {
@@ -1364,7 +1368,7 @@ bool SkOpCoincidence::mark(DEBUG_COIN_DECLARE_ONLY_PARAMS()) {
 }
 
 // Please keep in sync with debugMarkCollapsed()
-void SkOpCoincidence::markCollapsed(SkCoincidentSpans** headPtr, SkOpPtT* test) {
+void SkOpCoincidence::markCollapsed(raw_ptr<SkCoincidentSpans>* headPtr, SkOpPtT* test) {
     while (SkCoincidentSpans* coin = *headPtr) {
         if (coin->collapsed(test)) {
             if (zero_or_one(coin->coinPtTStart()->fT) && zero_or_one(coin->coinPtTEnd()->fT)) {
@@ -1393,18 +1397,27 @@ bool SkOpCoincidence::Ordered(const SkOpSegment* coinSeg, const SkOpSegment* opp
     if (coinSeg->verb() > oppSeg->verb()) {
         return false;
     }
-    int count = (SkPathOpsVerbToPoints(coinSeg->verb()) + 1) * 2;
-    const SkScalar* cPt = &coinSeg->pts()[0].fX;
-    const SkScalar* oPt = &oppSeg->pts()[0].fX;
+    int count = SkPathOpsVerbToPoints(coinSeg->verb()) + 1;
+    // TODO(crbug.com/582862856): Use a bounded accessor once SkOpSegment exposes its points as
+    // an SkSpan. pts() addresses SkPathOpsVerbToPoints(verb()) + 1 points, and both segments
+    // have the same verb here.
+    SkSpan<const SkPoint> cPts = SK_UNSAFE_TODO(SkSpan(coinSeg->pts(), count));
+    SkSpan<const SkPoint> oPts = SK_UNSAFE_TODO(SkSpan(oppSeg->pts(), count));
     for (int index = 0; index < count; ++index) {
-        if (*cPt < *oPt) {
+        const SkPoint& cPt = cPts[index];
+        const SkPoint& oPt = oPts[index];
+        if (cPt.fX < oPt.fX) {
             return true;
         }
-        if (*cPt > *oPt) {
+        if (cPt.fX > oPt.fX) {
             return false;
         }
-        ++cPt;
-        ++oPt;
+        if (cPt.fY < oPt.fY) {
+            return true;
+        }
+        if (cPt.fY > oPt.fY) {
+            return false;
+        }
     }
     return true;
 }
@@ -1417,7 +1430,7 @@ bool SkOpCoincidence::overlap(const SkOpPtT* coin1s, const SkOpPtT* coin1e,
     return *overS < *overE;
 }
 
-void SkOpCoincidence::release(SkCoincidentSpans** headPtr, const SkOpSegment* deleted) {
+void SkOpCoincidence::release(raw_ptr<SkCoincidentSpans>* headPtr, const SkOpSegment* deleted) {
     SkASSERT(headPtr == &fHead || headPtr == &fTop);
     while (SkCoincidentSpans* coin = *headPtr) {
         if (coin->coinPtTStart()->segment() == deleted

@@ -6,16 +6,18 @@
  */
 
 #include "bench/Benchmark.h"
+#include "bench/gUniqueGlyphIDs.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkFont.h"
 #include "include/core/SkPaint.h"
 #include "include/core/SkPath.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkString.h"
 #include "include/private/SkTemplates.h"
 #include "src/core/SkChecksum.h"
 #include "tools/fonts/FontToolUtils.h"
 
-#include "bench/gUniqueGlyphIDs.h"
+#include <array>
 
 #define gUniqueGlyphIDs_Sentinel    0xFFFF
 
@@ -67,13 +69,14 @@ static uint32_t hasher0(uint32_t value) {
     return value ^ (value >> 8);
 }
 
-static const struct {
+struct HashTestCase {
     const char* fName;
     HasherProc  fHasher;
-} gRec[] = {
-    { "hasher0",  hasher0 },
-    { "hasher2",  SkChecksum::Mix },
 };
+static constexpr auto gRec = std::to_array<HashTestCase>({
+        HashTestCase{"hasher0", hasher0},
+        HashTestCase{"hasher2", SkChecksum::Mix},
+});
 
 #define kMaxHashBits   12
 #define kMaxHashCount  (1 << kMaxHashBits)
@@ -92,9 +95,9 @@ static int count_collisions(const uint16_t array[], int count, HasherProc proc,
     return collisions;
 }
 
-static void dump_array(const uint16_t array[], int count) {
-    for (int i = 0; i < count; ++i) {
-        SkDebugf(" %d,", array[i]);
+static void dump_array(SkSpan<const uint16_t> array) {
+    for (uint16_t v : array) {
+        SkDebugf(" %d,", v);
     }
     SkDebugf("\n");
 }
@@ -102,7 +105,8 @@ static void dump_array(const uint16_t array[], int count) {
 class FontCacheEfficiency : public Benchmark {
 public:
     FontCacheEfficiency()  {
-        if ((false)) dump_array(nullptr, 0);
+        if ((false))
+            dump_array({});
         if ((false)) rotr(0, 0);
     }
 
@@ -150,7 +154,7 @@ DEF_BENCH( return new FontCacheBench(); )
 
 class FontPathBench : public Benchmark {
     SkFont fFont;
-    SkGlyphID fGlyphs[100];
+    std::array<SkGlyphID, 100> fGlyphs;
     SkString fName;
     const bool fOneAtATime;
 

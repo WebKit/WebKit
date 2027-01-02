@@ -49,7 +49,7 @@ public:
     // Returns true upon successful upload and false upon failure.
     bool inlineUpload(GrOpFlushState* state, GrDeferredTextureUploadFn& upload) override;
 
-    void onExecuteDrawable(std::unique_ptr<SkDrawable::GpuDrawHandler>) override;
+    bool onExecuteDrawable(std::unique_ptr<SkDrawable::GpuDrawHandler>) override;
 
     bool set(GrRenderTarget*,
              sk_sp<GrVkFramebuffer>,
@@ -126,7 +126,7 @@ private:
 
     sk_sp<GrVkFramebuffer>                      fFramebuffer;
     std::unique_ptr<GrVkSecondaryCommandBuffer> fCurrentSecondaryCommandBuffer;
-    const GrVkRenderPass*                       fCurrentRenderPass;
+    const GrVkRenderPass*                       fCurrentRenderPass = nullptr;
     SkIRect                                     fCurrentPipelineBounds;
     GrVkPipelineState*                          fCurrentPipelineState = nullptr;
     bool                                        fCurrentCBIsEmpty = true;

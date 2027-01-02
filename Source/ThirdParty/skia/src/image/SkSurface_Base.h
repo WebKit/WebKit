@@ -14,11 +14,13 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkSamplingOptions.h"
 #include "include/core/SkScalar.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkSurface.h"
 #include "include/core/SkTypes.h"
 #include "include/private/SkPixelStorage.h"
 #include "src/capture/SkCaptureManager.h"
 #include "src/image/SkImage_Base.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <cstdint>
 #include <memory>
@@ -26,11 +28,11 @@
 class GrBackendSemaphore;
 class GrBackendTexture;
 class GrRecordingContext;
+class GrSurfaceCharacterization;
 class SkCapabilities;
 class SkColorSpace;
 class SkPaint;
 class SkPixmap;
-class GrSurfaceCharacterization;
 class SkSurfaceProps;
 enum GrSurfaceOrigin : int;
 enum SkYUVColorSpace : int;
@@ -158,6 +160,18 @@ public:
      * commands on the gpu. Any previously submitting commands will not be blocked by these
      * semaphores.
      */
+    virtual bool onWait(SkSpan<const GrBackendSemaphore> waitSemaphores,
+                        bool deleteSemaphoresAfterWait) {
+        return false;
+    }
+
+    /**
+     * DEPRECATED: Backs the deprecated SkSurface::wait(int, const GrBackendSemaphore*, bool)
+     * overload. GrBackendSemaphore is incomplete in core, so an SkSpan cannot be constructed
+     * here; backends that support semaphores build it and forward to onWait(SkSpan, bool).
+     * Subclasses overriding either onWait() overload must override both to avoid hiding.
+     */
+    // TODO(crbug.com/582862856): Remove with the deprecated SkSurface::wait() pointer overload.
     virtual bool onWait(int numSemaphores, const GrBackendSemaphore* waitSemaphores,
                         bool deleteSemaphoresAfterWait) {
         return false;
@@ -187,7 +201,7 @@ public:
 private:
     // fCachedCanvas is the raw pointer to the canvas that is returned to the client.
     // It can point to either the base canvas or a capture canvas wrapper.
-    SkCanvas* fCachedCanvas = nullptr;
+    raw_ptr<SkCanvas>         fCachedCanvas;
     // SkSurface_Base must always own the base canvas. During capture, SkCaptureManager owns any
     // wrapping capture canvas that fCachedCanvas may point to.
     std::unique_ptr<SkCanvas> fOwnedBaseCanvas = nullptr;

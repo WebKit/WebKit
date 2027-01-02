@@ -5,6 +5,8 @@
  * found in the LICENSE file.
  */
 
+#include "tests/PathOpsExtendedTest.h"
+
 #include "include/core/SkBitmap.h"
 #include "include/core/SkCanvas.h"
 #include "include/core/SkColor.h"
@@ -16,6 +18,7 @@
 #include "include/core/SkRect.h"
 #include "include/core/SkRegion.h"
 #include "include/core/SkScalar.h"
+#include "include/core/SkSpan.h"
 #include "include/core/SkStream.h"
 #include "include/core/SkString.h"
 #include "include/core/SkTypes.h"
@@ -28,16 +31,17 @@
 #include "src/pathops/SkPathOpsCommon.h"
 #include "src/pathops/SkPathOpsDebug.h"
 #include "tests/PathOpsDebug.h"
-#include "tests/PathOpsExtendedTest.h"
 #include "tests/PathOpsThreadedCommon.h"
 #include "tests/Test.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 std::vector<std::string> gUniqueNames;
@@ -64,21 +68,21 @@ static const char marker[] =
     "\n"
     "var testDivs = [\n";
 
-static const char* opStrs[] = {
-    "kDifference_SkPathOp",
-    "kIntersect_SkPathOp",
-    "kUnion_SkPathOp",
-    "kXOR_PathOp",
-    "kReverseDifference_SkPathOp",
-};
+static constexpr auto opStrs = std::to_array<const char*>({
+        "kDifference_SkPathOp",
+        "kIntersect_SkPathOp",
+        "kUnion_SkPathOp",
+        "kXOR_PathOp",
+        "kReverseDifference_SkPathOp",
+});
 
-static const char* opSuffixes[] = {
-    "d",
-    "i",
-    "u",
-    "o",
-    "r",
-};
+static constexpr auto opSuffixes = std::to_array<const char*>({
+        "d",
+        "i",
+        "u",
+        "o",
+        "r",
+});
 
 enum class ExpectSuccess {
     kNo,
@@ -228,15 +232,19 @@ bool drawAsciiPaths(const SkPath& one, const SkPath& two, bool drawPaths) {
     for (int y = 0; y < bitHeight; ++y) {
         uint32_t* addr1 = bits.getAddr32(0, y);
         int x;
-        char* outPtr = out;
+        SkSpan<char> outPtr = out;
         for (x = 0; x < bitWidth; ++x) {
-            *outPtr++ = addr1[x] == (uint32_t) -1 ? '_' : 'x';
+            outPtr[0] = addr1[x] == (uint32_t)-1 ? '_' : 'x';
+            outPtr = outPtr.subspan(1u);
         }
-        *outPtr++ = '|';
+        outPtr[0] = '|';
+        outPtr = outPtr.subspan(1u);
         for (x = bitWidth; x < bitWidth * 2; ++x) {
-            *outPtr++ = addr1[x] == (uint32_t) -1 ? '_' : 'x';
+            outPtr[0] = addr1[x] == (uint32_t)-1 ? '_' : 'x';
+            outPtr = outPtr.subspan(1u);
         }
-        *outPtr++ = '\0';
+        outPtr[0] = '\0';
+        outPtr = outPtr.subspan(1u);
         SkDebugf("%s\n", out);
     }
     return true;
@@ -408,20 +416,20 @@ static void json_status(ExpectSuccess expectSuccess, ExpectMatch expectMatch, bo
 
 static void json_path_out(const SkPath& path, const char* pathName, const char* fillTypeName,
         bool lastField) {
-    char const * const gFillTypeStrs[] = {
-        "Winding",
-        "EvenOdd",
-        "InverseWinding",
-        "InverseEvenOdd",
-    };
+    static constexpr auto gFillTypeStrs = std::to_array<const char*>({
+            "Winding",
+            "EvenOdd",
+            "InverseWinding",
+            "InverseEvenOdd",
+    });
     if (PathOpsDebug::gOutputSVG) {
         SkString svg = SkParsePath::ToSVGString(path);
         fprintf(PathOpsDebug::gOut, "  \"%s\": \"%s\",\n", pathName, svg.c_str());
     } else {
-                                 // MOVE, LINE, QUAD, CONIC, CUBIC, CLOSE
-        const int verbConst[] =  {     0,    1,    2,     3,     4,     5 };
-        const int pointIndex[] = {     0,    1,    1,     1,     1,     0 };
-        const int pointCount[] = {     1,    2,    3,     3,     4,     0 };
+        //                                                MOVE, LINE, QUAD, CONIC, CUBIC, CLOSE
+        static constexpr auto verbConst  = std::to_array({   0,    1,    2,     3,     4,     5});
+        static constexpr auto pointIndex = std::to_array({   0,    1,    1,     1,     1,     0});
+        static constexpr auto pointCount = std::to_array({   1,    2,    3,     3,     4,     0});
         fprintf(PathOpsDebug::gOut, "  \"%s\": [", pathName);
         bool first = true;
         for (auto [verb, points, w] : SkPathPriv::Iterate(path)) {
@@ -430,11 +438,13 @@ static void json_path_out(const SkPath& path, const char* pathName, const char* 
             } else {
                 fprintf(PathOpsDebug::gOut, ",\n    ");
             }
-            int verbIndex = (int) verb;
+            int verbIndex = (int)verb;
             fprintf(PathOpsDebug::gOut, "[%d", verbConst[verbIndex]);
             for (int i = pointIndex[verbIndex]; i < pointCount[verbIndex]; ++i) {
-                fprintf(PathOpsDebug::gOut, ", \"0x%08x\", \"0x%08x\"",
-                        SkFloat2Bits(points[i].fX), SkFloat2Bits(points[i].fY));
+                fprintf(PathOpsDebug::gOut,
+                        ", \"0x%08x\", \"0x%08x\"",
+                        SkFloat2Bits(points[i].fX),
+                        SkFloat2Bits(points[i].fY));
             }
             if (SkPathVerb::kConic == verb) {
                 fprintf(PathOpsDebug::gOut, ", \"0x%08x\"", SkFloat2Bits(*w));
@@ -660,13 +670,15 @@ void PathOpsThreadState::outputProgress(const char* pathStr, SkPathOp op) {
     appendTest(pathStr, nullptr, nameSuffix, testFunction, true, fPathStr);
 }
 
-void RunTestSet(skiatest::Reporter* reporter, TestDesc tests[], size_t count,
-                void (*firstTest)(skiatest::Reporter* , const char* filename),
-                void (*skipTest)(skiatest::Reporter* , const char* filename),
-                void (*stopTest)(skiatest::Reporter* , const char* filename), bool reverse) {
+void RunTestSet(skiatest::Reporter* reporter,
+                SkSpan<TestDesc> tests,
+                void (*firstTest)(skiatest::Reporter*, const char* filename),
+                void (*skipTest)(skiatest::Reporter*, const char* filename),
+                void (*stopTest)(skiatest::Reporter*, const char* filename),
+                bool reverse) {
     size_t index;
     if (firstTest) {
-        index = count - 1;
+        index = tests.size() - 1;
         while (index > 0 && tests[index].fun != firstTest) {
             --index;
         }
@@ -675,8 +687,8 @@ void RunTestSet(skiatest::Reporter* reporter, TestDesc tests[], size_t count,
             return;
         }
     }
-    index = reverse ? count - 1 : 0;
-    size_t last = reverse ? 0 : count - 1;
+    index = reverse ? tests.size() - 1 : 0;
+    size_t last = reverse ? 0 : tests.size() - 1;
     bool foundSkip = !skipTest;
     do {
         if (tests[index].fun == skipTest) {

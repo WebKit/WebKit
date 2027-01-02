@@ -10,11 +10,13 @@
 
 #include "include/private/SkLog.h"
 #include "src/gpu/graphite/CommandBuffer.h"
-#include "src/gpu/graphite/DrawPass.h"
 #include "src/gpu/graphite/GpuWorkSubmission.h"
 #include "src/gpu/graphite/compute/DispatchGroup.h"
 #include "src/gpu/graphite/dawn/DawnGraphicsPipeline.h"
 #include "src/gpu/graphite/dawn/DawnResourceProvider.h"
+#include "src/gpu/graphite/dawn/DawnTexture.h"
+#include "src/gpu/graphite/draw/DrawPass.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include "webgpu/webgpu_cpp.h"  // NO_G3_REWRITE
 
@@ -162,14 +164,15 @@ private:
     bool fBoundUniformBuffersDirty = false;
 
     std::array<BindBufferInfo, DawnGraphicsPipeline::kMaxNumUniformBuffers> fBoundUniforms;
+    raw_ptr<const Texture> fBoundStorageFallbackTexture;
 
     wgpu::CommandEncoder fCommandEncoder;
     wgpu::RenderPassEncoder fActiveRenderPassEncoder;
     wgpu::ComputePassEncoder fActiveComputePassEncoder;
 
     struct ResolveStepEmulationInfo {
-        const DawnTexture* fMSAATexture;
-        const DawnTexture* fResolveTexture;
+        raw_ptr<const DawnTexture> fMSAATexture;
+        raw_ptr<const DawnTexture> fResolveTexture;
         SkIPoint fMSAAAOffset;
         SkIRect fResolveArea;
     };
@@ -184,10 +187,10 @@ private:
     sk_sp<DawnBuffer> fTimestampQueryBuffer;
     sk_sp<DawnBuffer> fTimestampQueryXferBuffer;
 
-    const DawnGraphicsPipeline* fActiveGraphicsPipeline = nullptr;
-    const DawnComputePipeline* fActiveComputePipeline = nullptr;
-    const DawnSharedContext* fSharedContext;
-    DawnResourceProvider* fResourceProvider;
+    raw_ptr<const DawnGraphicsPipeline> fActiveGraphicsPipeline = nullptr;
+    raw_ptr<const DawnComputePipeline> fActiveComputePipeline = nullptr;
+    raw_ptr<const DawnSharedContext> fSharedContext;
+    raw_ptr<DawnResourceProvider> fResourceProvider;
 };
 
 }  // namespace skgpu::graphite

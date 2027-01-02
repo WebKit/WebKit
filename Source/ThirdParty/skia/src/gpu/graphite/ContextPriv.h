@@ -10,6 +10,7 @@
 
 #include "include/core/SkRefCnt.h"
 #include "include/gpu/graphite/Context.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "src/gpu/graphite/QueueManager.h"
 #include "src/gpu/graphite/SharedContext.h"
 
@@ -17,8 +18,6 @@
 
 class SkPixmap;
 struct SkImageInfo;
-
-namespace skcpu { class ContextImpl; }
 
 namespace skgpu::graphite {
 
@@ -37,6 +36,8 @@ struct ContextOptions;
     data members or virtual methods. */
 class ContextPriv {
 public:
+    SK_ONLY_STACK_ALLOCATABLE;
+
     const Caps* caps() const { return fContext->fSharedContext->caps(); }
 
     const ShaderCodeDictionary* shaderCodeDictionary() const {
@@ -45,6 +46,11 @@ public:
     ShaderCodeDictionary* shaderCodeDictionary() {
         return fContext->fSharedContext->shaderCodeDictionary();
     }
+
+    static std::unique_ptr<SkGPUContext> AsGPUContext(std::unique_ptr<Context> context) {
+        return std::unique_ptr<SkGPUContext>(context.release());
+    }
+
 #if defined(GPU_TEST_UTILS)
     const GlobalCache* globalCache() const {
         return fContext->fSharedContext->globalCache();
@@ -62,7 +68,6 @@ public:
     SharedContext* sharedContext() {
         return fContext->fSharedContext.get();
     }
-    const skcpu::ContextImpl* cpuContext() const { return fContext->fCPUContext.get(); }
 
 #if defined(GPU_TEST_UTILS)
     void startCapture() {
@@ -80,6 +85,8 @@ public:
                     const TextureProxyView&,
                     const SkImageInfo& srcImageInfo,
                     int srcX, int srcY);
+
+    static void disableSmallSizeReadCPUFallback_ForTesting(bool disable);
 #endif
 
 private:

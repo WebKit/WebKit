@@ -20,10 +20,11 @@
 #include "include/private/SkEnumBitMask.h"
 #include "src/core/SkDevice.h"
 #include "src/gpu/graphite/ClipStack.h"
-#include "src/gpu/graphite/DrawOrder.h"
 #include "src/gpu/graphite/ResourceTypes.h"
+#include "src/gpu/graphite/draw/DrawOrder.h"
 #include "src/gpu/graphite/geom/Rect.h"
 #include "src/gpu/graphite/geom/Transform.h"
+#include "src/partition_alloc/raw_ptr.h"
 #include "src/text/gpu/SubRunContainer.h"
 #include "src/text/gpu/SubRunControl.h"
 
@@ -84,6 +85,10 @@ class Task;
 class TextureProxy;
 class TextureProxyView;
 
+#if defined(SK_ENABLE_SPARSE_STRIPS)
+class StripGenerator;
+#endif
+
 class Device final : public SkDevice {
 public:
     ~Device() override;
@@ -97,7 +102,8 @@ public:
                               const SkColorInfo&,
                               const SkSurfaceProps&,
                               LoadOp initialLoadOp,
-                              bool registerWithRecorder=true);
+                              bool registerWithRecorder=true,
+                              bool allowUnpremul=false);
     // Convenience factory to create the underlying TextureProxy based on the configuration provided
     static sk_sp<Device> Make(Recorder*,
                               const SkImageInfo&,
@@ -107,7 +113,8 @@ public:
                               const SkSurfaceProps&,
                               LoadOp initialLoadOp,
                               std::string_view label,
-                              bool registerWithRecorder=true);
+                              bool registerWithRecorder=true,
+                              bool allowUnpremul=false);
 
     Device* asGraphiteDevice() override { return this; }
 
@@ -167,6 +174,8 @@ public:
 
     // Only used for scratch devices.
     sk_sp<Task> lastDrawTask() const;
+    // Clears the cached last DrawTask after Recorder::snap() finalizes the Recording's task graph
+    void clearLastTask();
 
     // Called by an Image wrapping this Device to mark that the pending contents of this Device
     // will be read by `recorder`, and specifically by `drawContext` (if non-null). Flushes any
@@ -261,7 +270,8 @@ public:
     void drawCoverageMask(const SkSpecialImage*, const SkMatrix& maskToDevice,
                           const SkSamplingOptions&, const SkPaint&) override;
 
-    bool drawBlurredRRect(const SkRRect&, const SkPaint&, float deviceSigma) override;
+    bool drawBlurredRRect(const SkRRect&, const SkPaint&,
+                          SkV2 localSigma, float deviceSigma) override;
 
 #if defined(GPU_TEST_UTILS)
     int testingOnly_pendingRenderSteps() const;
@@ -295,10 +305,14 @@ private:
     // depth-based clipping automatically based on the current clip stack state.
     //
     // All overridden SkDevice::draw() functions should bottom-out with calls to drawGeometry().
+
+    // For SubRun geometry, populates glyph atlas entries after paint key extraction and writes the
+    // number of recorded glyphs to subRunGlyphsDrawn (0 if clipped out, dropped, or unable to fit)
     void drawGeometry(const Transform&,
                       Geometry&&,
                       const PaintParams&,
-                      SkStrokeRec);
+                      SkStrokeRec,
+                      int* subRunGlyphsDrawn = nullptr);
 
     // Like drawGeometry() but is Shape-only, depth-only, fill-only, and lets the ClipStack define
     // the transform, clip, and DrawOrder (although Device still tracks stencil buffer usage).
@@ -350,12 +364,14 @@ private:
                                        const SkStrokeRec&,
                                        const Rect& drawBounds) const;
 
-    bool needsFlushBeforeDraw(int numNewRenderSteps, DstReadStrategy);
+    bool needsFlushBeforeDraw(int numNewRenderSteps,
+                              SkSpan<const ClipStack::Element* const> clipElements,
+                              DstReadStrategy);
 
     // Flush internal work, such as pending clip draws and atlas uploads, into the Device's DrawTask
     void internalFlush();
 
-    Recorder* fRecorder;
+    raw_ptr<Recorder> fRecorder;
     sk_sp<DrawContext> fDC;
     // Scratch devices hold on to their last snapped DrawTask so that they can be directly
     // referenced when the device image is drawn into some other surface.
@@ -404,6 +420,10 @@ private:
 #endif
 
     friend class ClipStack; // for drawClipShape
+
+#if defined(SK_ENABLE_SPARSE_STRIPS)
+    std::unique_ptr<StripGenerator> fStripGenerator;
+#endif
 };
 
 } // namespace skgpu::graphite

@@ -13,6 +13,7 @@
 #include "include/private/SkAssert.h"
 #include "include/private/SkDebug.h"
 #include "include/private/SkMacros.h"
+#include "include/private/SkOnlyStackAllocatable.h"
 #include "include/private/SkSLSampleUsage.h"
 #include "include/private/SkTArray.h"
 #include "include/private/SkTo.h"
@@ -20,6 +21,7 @@
 #include "src/core/SkColorData.h"
 #include "src/gpu/ganesh/GrProcessor.h"
 #include "src/gpu/ganesh/glsl/GrGLSLUniformHandler.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 
 #include <cstdint>
 #include <functional>
@@ -30,8 +32,8 @@
 
 class GrGLSLFPFragmentBuilder;
 class GrGLSLProgramDataManager;
-struct GrShaderCaps;
 class GrTextureEffect;
+struct GrShaderCaps;
 struct SkPoint;
 struct SkRect;
 
@@ -471,7 +473,8 @@ private:
     };
 
     skia_private::STArray<1, std::unique_ptr<GrFragmentProcessor>, true> fChildProcessors;
-    const GrFragmentProcessor* fParent = nullptr;
+    // RAW_PTR_EXCLUSION: Performance: +4.9% on gradient_linear_clamp_hicolor.
+    RAW_PTR_EXCLUSION const GrFragmentProcessor* fParent = nullptr;
     uint32_t fFlags = 0;
     SkSL::SampleUsage fUsage;
 
@@ -510,6 +513,8 @@ public:
                                  meaningful when the "references sample coords" FP flag is set.
      */
     struct EmitArgs {
+        SK_ONLY_STACK_ALLOCATABLE;
+
         EmitArgs(GrGLSLFPFragmentBuilder* fragBuilder,
                  GrGLSLUniformHandler* uniformHandler,
                  const GrShaderCaps* caps,
@@ -627,6 +632,8 @@ public:
      */
     class Iter {
     public:
+        SK_ONLY_STACK_ALLOCATABLE;
+
         Iter(std::unique_ptr<ProgramImpl> fps[], int cnt);
         Iter(ProgramImpl& fp) { fFPStack.push_back(&fp); }
 

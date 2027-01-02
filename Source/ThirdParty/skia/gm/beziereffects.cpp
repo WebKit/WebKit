@@ -49,6 +49,7 @@
 #include "src/gpu/ganesh/ops/GrOp.h"
 #include "src/gpu/ganesh/ops/GrSimpleMeshDrawOpHelper.h"
 
+#include <array>
 #include <memory>
 #include <utility>
 
@@ -114,18 +115,17 @@ protected:
                                                                    flags);
     }
 
-    void onExecute(GrOpFlushState* flushState, const SkRect& chainBounds) final {
+    bool onExecute(GrOpFlushState* flushState, const SkRect& chainBounds) final {
         if (!fProgramInfo) {
             this->createProgramInfo(flushState);
-        }
-
-        if (!fProgramInfo) {
-            return;
+            if (!fProgramInfo) {
+                return false;
+            }
         }
 
         flushState->bindPipelineAndScissorClip(*fProgramInfo, chainBounds);
         flushState->bindTextures(fProgramInfo->geomProc(), nullptr, fProgramInfo->pipeline());
-        flushState->drawMesh(*fMesh);
+        return flushState->drawMesh(*fMesh);
     }
 
     const SkRect& rect() const { return fRect; }
@@ -181,11 +181,11 @@ private:
         return tmp;
     }
 
-    void onPrepareDraws(GrMeshDrawTarget* target) final {
+    bool onPrepareDraws(GrMeshDrawTarget* target) final {
         QuadHelper helper(target, sizeof(Vertex), 1);
         Vertex* verts = reinterpret_cast<Vertex*>(helper.vertices());
         if (!verts) {
-            return;
+            return false;
         }
         SkRect rect = this->rect();
         SkPointPriv::SetRectTriStrip(&verts[0].fPosition, rect, sizeof(Vertex));
@@ -196,6 +196,7 @@ private:
         }
 
         fMesh = helper.mesh();
+        return true;
     }
 
     SkMatrix fKLM;
@@ -247,8 +248,8 @@ protected:
             { { 0.27f * w, 0.49f * h}, { 0.41f * w, 0.02f * h }, { 0.11f * w, 0.42f * h } },
             { { 0.40f * w, 0.13f * h}, { 0.83f * w, 0.30f * h }, { 0.31f * w, 0.68f * h } },
         };
-        const SkScalar weights[kNumConics] = { 0.62f, 0.01f, 0.95f, 1.48f, 0.37f,
-                                               0.66f, 0.15f, 0.14f, 0.61f, 1.4f };
+        static constexpr std::array<SkScalar, kNumConics> weights = {
+                0.62f, 0.01f, 0.95f, 1.48f, 0.37f, 0.66f, 0.15f, 0.14f, 0.61f, 1.4f};
 
         SkPaint ctrlPtPaint;
         ctrlPtPaint.setColor(SK_ColorRED);
@@ -384,17 +385,18 @@ private:
         return tmp;
     }
 
-    void onPrepareDraws(GrMeshDrawTarget* target) final {
+    bool onPrepareDraws(GrMeshDrawTarget* target) final {
         QuadHelper helper(target, sizeof(Vertex), 1);
         Vertex* verts = reinterpret_cast<Vertex*>(helper.vertices());
         if (!verts) {
-            return;
+            return false;
         }
         SkRect rect = this->rect();
         SkPointPriv::SetRectTriStrip(&verts[0].fPosition, rect, sizeof(Vertex));
         fDevToUV.apply(verts, 4, sizeof(Vertex), sizeof(SkPoint));
 
         fMesh = helper.mesh();
+        return true;
     }
 
     GrPathUtils::QuadUVMatrix fDevToUV;

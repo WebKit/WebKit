@@ -15,11 +15,11 @@
 #include "include/gpu/graphite/GraphiteTypes.h"
 #include "include/private/SkEnumBitMask.h"
 #include "src/core/SkVx.h"
-#include "src/gpu/graphite/Attribute.h"
 #include "src/gpu/graphite/DescriptorData.h"
 #include "src/gpu/graphite/DrawTypes.h"
 #include "src/gpu/graphite/ResourceTypes.h"
-#include "src/gpu/graphite/Uniform.h"
+#include "src/gpu/graphite/layout/Attribute.h"
+#include "src/gpu/graphite/layout/Uniform.h"
 
 #include <array>
 #include <initializer_list>
@@ -32,8 +32,8 @@ namespace skgpu { enum class MaskFormat; }
 
 namespace skgpu::graphite {
 
-class DrawWriter;
 class DrawParams;
+class DrawWriter;
 class PipelineDataGatherer;
 class Rect;
 class ResourceProvider;
@@ -56,6 +56,7 @@ enum class Coverage { kNone, kSingleChannel, kLCD };
         M1(CircularArc)                         \
         M1(AnalyticRRect)                       \
         M1(AnalyticBlur)                        \
+        M1(AnalyticRRectBlur)                   \
         M1(PerEdgeAAQuad)                       \
         M2(CoverBounds,      NonAAFill)         \
         M2(CoverBounds,      RegularCover)      \
@@ -71,7 +72,7 @@ enum class Coverage { kNone, kSingleChannel, kLCD };
         M2(TessellateCurves, EvenOdd)           \
         M2(TessellateCurves, Winding)           \
         M2(TessellateStrokes,Fill)              \
-        M2(TessellateStrokes,InverseFill)       \
+        M2(TessellateStrokes,Stencil)           \
         M2(TessellateWedges, Convex)            \
         M2(TessellateWedges, EvenOdd)           \
         M2(TessellateWedges, Winding)           \
@@ -79,7 +80,9 @@ enum class Coverage { kNone, kSingleChannel, kLCD };
         M2(Vertices,         PosColor)          \
         M2(Vertices,         PosTexCoords)      \
         M2(Vertices,         PosColorTexCoords) \
-        M1(Mesh)
+        M1(Mesh)                                \
+        M1(EndCap)                              \
+        M1(WideTile)
 
 /**
  * The actual technique for rasterizing a high-level draw recorded in a DrawList is handled by a
@@ -119,7 +122,8 @@ public:
     // that should be active for all draws recorded by a subsequent call to writeVertices().
     std::optional<SkIRect> getScissor(const DrawParams&,
                                       SkIRect currentScissor,
-                                      SkIRect deviceBounds) const;
+                                      SkIRect deviceBounds,
+                                      SkIRect dstCopyBounds) const;
 
     // The DrawWriter is configured with the vertex and instance strides of the RenderStep, and its
     // primitive type. The recorded draws will be executed with a graphics pipeline compatible with
@@ -136,11 +140,12 @@ public:
     virtual void writeUniformsAndTextures(const DrawParams&, PipelineDataGatherer*) const = 0;
 
     // Returns the body of a vertex function, which must define a float4 devPosition variable and
-    // must write to an already-defined float2 stepLocalCoords variable. This will be automatically
-    // set to a varying for the fragment shader if the paint requires local coords. This SkSL has
-    // access to the variables declared by vertexAttributes(), instanceAttributes(), and uniforms().
-    // The 'devPosition' variable's z must store the PaintDepth normalized to a float from [0, 1],
-    // for each processed draw although the RenderStep can choose to upload it in any manner.
+    // must write to an already-defined float2 (or float3 if usesFloat3LocalCoords() is true)
+    // stepLocalCoords variable. This will be automatically set to a varying for the fragment shader
+    // if the paint requires local coords. This SkSL has access to the variables declared by
+    // vertexAttributes(), instanceAttributes(), and uniforms(). The 'devPosition' variable's z must
+    // store the PaintDepth normalized to a float from [0, 1], for each processed draw although the
+    // RenderStep can choose to upload it in any manner.
     //
     // NOTE: The above contract is mainly so that the entire SkSL program can be created by just str
     // concatenating struct definitions generated from the RenderStep and paint Combination
@@ -164,6 +169,10 @@ public:
     // 'half4 primitiveColor' variable (defined in the calling code).
     virtual std::string fragmentColorSkSL(const RootNodesInfo&) const { return ""; }
 
+    // Returns a pointer to the name of the local coordinates variable to use for
+    // shader sampling if non-null.
+    virtual const char* fragmentColorSkSLLocalCoordsVariable() const { return nullptr; }
+
     // Indicates whether this RenderStep's uniforms are referenced in its fragment shader code.
     // If not, its uniforms can be omitted from the fragment shader entirely.
     // By default, we assume that RenderSteps use their uniforms for emitting coverage or primitive
@@ -176,15 +185,17 @@ public:
     // and variant is a unique term describing instance's specific configuration.
     const char* name() const { return RenderStepName(fRenderStepID); }
 
-    bool requiresMSAA()        const { return SkToBool(fFlags & Flags::kRequiresMSAA);        }
-    bool performsShading()     const { return SkToBool(fFlags & Flags::kPerformsShading);     }
-    bool hasTextures()         const { return SkToBool(fFlags & Flags::kHasTextures);         }
-    bool emitsPrimitiveColor() const { return SkToBool(fFlags & Flags::kEmitsPrimitiveColor); }
-    bool outsetBoundsForAA()   const { return SkToBool(fFlags & Flags::kOutsetBoundsForAA);   }
-    bool useNonAAInnerFill()   const { return SkToBool(fFlags & Flags::kUseNonAAInnerFill);   }
-    bool appendsVertices()     const { return SkToBool(fFlags & Flags::kAppendVertices);      }
-    bool vsUsesStorage()       const { return SkToBool(fFlags & Flags::kVsUsesStorage);       }
-    bool fsUsesStorage()       const { return SkToBool(fFlags & Flags::kFsUsesStorage);       }
+    bool requiresMSAA()          const { return SkToBool(fFlags & Flags::kRequiresMSAA);        }
+    bool performsShading()       const { return SkToBool(fFlags & Flags::kPerformsShading);     }
+    bool hasTextures()           const { return SkToBool(fFlags & Flags::kHasTextures);         }
+    bool emitsPrimitiveColor()   const { return SkToBool(fFlags & Flags::kEmitsPrimitiveColor); }
+    bool outsetBoundsForAA()     const { return SkToBool(fFlags & Flags::kOutsetBoundsForAA);   }
+    bool useNonAAInnerFill()     const { return SkToBool(fFlags & Flags::kUseNonAAInnerFill);   }
+    bool appendsVertices()       const { return SkToBool(fFlags & Flags::kAppendVertices);      }
+    bool vsUsesStorage()         const { return SkToBool(fFlags & Flags::kVsUsesStorage);       }
+    bool fsUsesStorage()         const { return SkToBool(fFlags & Flags::kFsUsesStorage);       }
+    bool usesFloat3LocalCoords() const { return SkToBool(fFlags & Flags::kFloat3LocalCoords);   }
+
     SkEnumBitMask<PipelineStageFlags> storageBufferStages() const { return fStorageBufferStages; }
     SkEnumBitMask<RenderStateFlags>   getRenderStateFlags() const {
         SkEnumBitMask<RenderStateFlags> rs = RenderStateFlags::kNone;
@@ -199,10 +210,11 @@ public:
 
     Coverage coverage() const { return RenderStep::GetCoverage(fFlags); }
 
-    PrimitiveType    primitiveType() const { return fPrimitiveType;          }
-    size_t        staticDataStride() const { return fStaticDataStride;       }
-    size_t        appendDataStride() const { return fAppendDataStride;       }
-    size_t    storageUniformStride() const { return fStorageUniformStride;    }
+    PrimitiveType  primitiveType()    const { return fPrimitiveType;    }
+    size_t         staticDataStride() const { return fStaticDataStride; }
+    virtual size_t appendDataStride(const DrawParams& params) const { return fAppendDataStride; }
+
+    size_t storageUniformStride() const { return fStorageUniformStride;    }
     size_t storageUniformAlignment() const { return fStorageUniformAlignment; }
 
     size_t numUniforms()          const { return fUniforms.size();        }
@@ -225,23 +237,41 @@ public:
     SkSpan<const Uniform>   storageUniforms()   const { return SkSpan(fStorageUniforms); }
     SkSpan<const Varying>   varyings()          const { return SkSpan(fVaryings);        }
 
-    const DepthStencilSettings& depthStencilSettings() const { return fDepthStencilSettings; }
+    // RenderSteps have control over how they modify the stencil buffer, with the requirement that
+    // a Renderer must ensure such that their last step leaves the stencil set to 0.
+    //
+    // RenderSteps cannot control depth settings as the depth attachment is used more fluidly to
+    // ensure rendering correctness. Instead, the render step's flags are the source of truth for
+    // its depth behavior. ShaderInfo inspects the flags to relax the settings and the renderpass
+    // when possible.
+    const StencilSettings& stencilSettings() const { return fStencilSettings; }
 
-    SkEnumBitMask<DepthStencilFlags> depthStencilFlags() const {
-        return (fDepthStencilSettings.fStencilTestEnabled
-                        ? DepthStencilFlags::kStencil : DepthStencilFlags::kNone) |
-               (fDepthStencilSettings.fDepthTestEnabled || fDepthStencilSettings.fDepthWriteEnabled
-                        ? DepthStencilFlags::kDepth : DepthStencilFlags::kNone);
+    bool usesStencil() const { return fStencilSettings.enabled(); }
+
+    // This is true if the RenderStep forces a renderpass to have a depth attachment, which is
+    // stricter than the depthWrite and depthTest provided in `depthStencilSettings()`, as those
+    // represent what should be set *if* depth ends up being used.
+    bool requiresDepth() const {
+        // NOTE: kUseNonAAInnerFill in a RenderStep will likely trigger the use of depth for the
+        // renderpass, but that is a result of it producing a second draw that is ordered front
+        // to back, and not strictly-speaking a requirement of the RenderStep's internal behavior.
+        // In the event that the inner fill isn't recorded, we don't want to force depth.
+        return !SkToBool(fFlags & (Flags::kAllowsSelfIntersection | Flags::kNoSelfIntersections));
     }
 
-    static const int kRenderStepIDVersion = 1;
+    SkEnumBitMask<DepthStencilFlags> depthStencilFlags() const {
+        return (this->usesStencil()   ? DepthStencilFlags::kStencil : DepthStencilFlags::kNone) |
+               (this->requiresDepth() ? DepthStencilFlags::kDepth   : DepthStencilFlags::kNone);
+    }
+
+    static const int kRenderStepIDVersion = 2;
 
 #define ENUM1(BaseName) k##BaseName,
 #define ENUM2(BaseName, VariantName) k##BaseName##_##VariantName,
     enum class RenderStepID : uint32_t {
         SKGPU_RENDERSTEP_TYPES(ENUM1, ENUM2)
 
-        kLast = kMesh,
+        kLast = kWideTile,
     };
 #undef ENUM1
 #undef ENUM2
@@ -261,23 +291,34 @@ public:
     //    - Does each DrawList::Draw have extra space (e.g. 8 bytes) that steps can cache data in?
 protected:
 enum class Flags : unsigned {
-    kNone                   = 0x0000,
-    kFixed                  = 0x0001, // Uses explicit DrawWriter::draw functions
-    kAppendVertices         = 0x0002, // Appends vertices
-    kAppendInstances        = 0x0004, // Appends instances with static vertex count
-    kAppendDynamicInstances = 0x0008, // Appends instances with a flexible vertex count
-    kRequiresMSAA           = 0x0010, // MSAA is required for anti-aliasing
-    kPerformsShading        = 0x0020, // This step is responsible for shading/color output
-    kHasTextures            = 0x0040, // Adds textures via overridden texturesAndSamplersSkSL()
-    kEmitsCoverage          = 0x0080, // Adds analytic coverage via fragmentCoverageSkSL()
-    kLCDCoverage            = 0x0100, // The added analytic coverage is LCD, not single channel
-    kEmitsPrimitiveColor    = 0x0200, // Injects primitive color via fragmentColorSkSL()
-    kOutsetBoundsForAA      = 0x0400, // Drawn geometry will be outset beyond shape's bounds for AA
-    kUseNonAAInnerFill      = 0x0800, // Opt into Device recording extra inner fill draws
-    kIgnoreInverseFill      = 0x1000, // Rasterization treats all shapes as non-inverted for scissor
-    kInverseFillsScissor    = 0x2000, // Rasterization of inverse fills scissor geometrically
-    kVsUsesStorage          = 0x4000, // Does the vertex shader require storage buffer access?
-    kFsUsesStorage          = 0x8000, // Does the fragment shader require storage buffer access?
+    kNone                   = 0,
+
+    // Attribute/uniform/layout properties
+    kFixed                  = 1 << 0,  // Uses explicit DrawWriter::draw functions
+    kAppendVertices         = 1 << 1,  // Appends vertices
+    kAppendInstances        = 1 << 2,  // Appends instances with static vertex count
+    kAppendDynamicInstances = 1 << 3,  // Appends instances with a flexible vertex count
+    kVsUsesStorage          = 1 << 4,  // Does the vertex shader require storage buffer access?
+    kFsUsesStorage          = 1 << 5,  // Does the fragment shader require storage buffer access?
+
+    // Shading behavior
+    kPerformsShading        = 1 << 6,  // This step is responsible for shading/color output
+    kHasTextures            = 1 << 7,  // Adds textures via overridden texturesAndSamplersSkSL()
+    kEmitsCoverage          = 1 << 8,  // Adds analytic coverage via fragmentCoverageSkSL()
+    kLCDCoverage            = 1 << 9,  // The added analytic coverage is LCD, not single channel
+    kEmitsPrimitiveColor    = 1 << 10, // Injects primitive color via fragmentColorSkSL()
+
+    // Rasterization/geometry properties
+    kRequiresMSAA           = 1 << 11, // MSAA is required for anti-aliasing
+    kAllowsSelfIntersection = 1 << 12, // Rendered triangles can self-intersect, but that's desired.
+    kNoSelfIntersections    = 1 << 13, // Rendered triangles will never self-intersect (if neither
+                                       // this nor kAllowsSelfIntersection is set, the depth test is
+                                       // used to avoid self intersections).
+    kOutsetBoundsForAA      = 1 << 14, // Drawn geometry will be outset beyond shape's bounds for AA
+    kUseNonAAInnerFill      = 1 << 15, // Opt into Device recording extra inner fill draws
+    kIgnoreInverseFill      = 1 << 16, // Rasterization treats all shapes as noninverted for scissor
+    kInverseFillsScissor    = 1 << 17, // Rasterization of inverse fills scissor geometrically
+    kFloat3LocalCoords      = 1 << 18, // stepLocalCoords is float3 (xy/z divided in FS)
 };
 SK_DECL_BITMASK_OPS_FRIENDS(Flags)
 
@@ -289,7 +330,7 @@ SK_DECL_BITMASK_OPS_FRIENDS(Flags)
                SkEnumBitMask<Flags> flags,
                std::initializer_list<Uniform> uniforms,
                PrimitiveType primitiveType,
-               DepthStencilSettings depthStencilSettings,
+               StencilSettings stencilSettings,
                SkSpan<const Attribute> staticAttrs,
                SkSpan<const Attribute> appendAttrs,
                SkSpan<const Uniform> storageUniforms = {},
@@ -308,7 +349,7 @@ private:
     SkEnumBitMask<Flags>              fFlags;
     SkEnumBitMask<PipelineStageFlags> fStorageBufferStages;
     PrimitiveType                     fPrimitiveType;
-    DepthStencilSettings              fDepthStencilSettings;
+    StencilSettings                   fStencilSettings;
 
     // TODO: When we always use C++17 for builds, we should be able to just let subclasses declare
     // constexpr arrays and point to those, but we need explicit storage for C++14.
@@ -361,6 +402,12 @@ public:
     bool useNonAAInnerFill() const {
         return SkToBool(fStepFlags & StepFlags::kUseNonAAInnerFill);
     }
+    bool usesStencil() const {
+        return SkToBool(fDepthStencilFlags & DepthStencilFlags::kStencil);
+    }
+    bool requiresDepth() const {
+        return SkToBool(fDepthStencilFlags & DepthStencilFlags::kDepth);
+    }
 
     SkEnumBitMask<DepthStencilFlags> depthStencilFlags() const { return fDepthStencilFlags; }
 
@@ -399,10 +446,8 @@ private:
         // At least one step needs to actually shade.
         SkASSERT(fStepFlags & RenderStep::Flags::kPerformsShading);
         // A render step using non-AA inner fills with a second draw should not also be part of a
-        // multi-step renderer (to keep reasoning simple) and must use the LESS depth test.
-        SkASSERT(!this->useNonAAInnerFill() ||
-                 (fStepCount == 1 && fSteps[0]->depthStencilSettings().fDepthTestEnabled &&
-                  fSteps[0]->depthStencilSettings().fDepthCompareOp == CompareOp::kLess));
+        // multi-step renderer (to keep reasoning simple).
+        SkASSERT(!this->useNonAAInnerFill() || fStepCount == 1);
     }
 
     // For RendererProvider to manage initialization; it will never expose a Renderer that is only

@@ -10,6 +10,7 @@
 #include "include/private/SkTemplates.h"
 #include "src/core/SkEnumerate.h"
 #include "src/core/SkRandom.h"
+#include "src/core/SkScopeExit.h"
 #include "src/core/SkTSearch.h"
 #include "src/core/SkTSort.h"
 #include "src/core/SkUtils.h"
@@ -254,7 +255,7 @@ DEF_TEST(SkEnumerate, reporter) {
             int i;
         };
 
-        I is[10];
+        std::array<I, 10> is;
         auto s = SkSpan(is);
         for (auto [i, v] : SkMakeEnumerate(s)) {
             new (&v) I(i);
@@ -267,8 +268,8 @@ DEF_TEST(SkEnumerate, reporter) {
     }
 
     {
-        std::unique_ptr<int> is[10];
-        std::unique_ptr<int> os[10];
+        std::array<std::unique_ptr<int>, 10> is;
+        std::array<std::unique_ptr<int>, 10> os;
         auto s = SkSpan(is);
         for (auto [i, v] : SkMakeEnumerate(s)) {
             v = std::make_unique<int>(i);
@@ -285,8 +286,8 @@ DEF_TEST(SkEnumerate, reporter) {
     }
 
     {
-        std::unique_ptr<int> is[10];
-        std::unique_ptr<int> os[10];
+        std::array<std::unique_ptr<int>, 10> is;
+        std::array<std::unique_ptr<int>, 10> os;
         auto s = SkSpan(is);
         for (auto [i, v] : SkMakeEnumerate(s)) {
             v = std::make_unique<int>(i);
@@ -304,7 +305,7 @@ DEF_TEST(SkEnumerate, reporter) {
 }
 
 DEF_TEST(SkZip, reporter) {
-    uint16_t A[] = {1, 2, 3, 4};
+    auto A = std::to_array<uint16_t>({1, 2, 3, 4});
     const float B[] = {10.f, 20.f, 30.f, 40.f};
     std::vector<int> C = {{20, 30, 40, 50}};
     std::array<int, 4> D = {{100, 200, 300, 400}};
@@ -434,7 +435,7 @@ DEF_TEST(SkZip, reporter) {
         // Check data() returns all the original pointers
         auto ptrs = z.data();
         REPORTER_ASSERT(reporter,
-                ptrs == std::make_tuple(&A[0], &B[0], C.data(), D.data(), S.data()));
+                        ptrs == std::make_tuple(A.data(), &B[0], C.data(), D.data(), S.data()));
     }
 
     {
@@ -477,15 +478,15 @@ DEF_TEST(SkZip, reporter) {
 }
 
 DEF_TEST(SkMakeZip, reporter) {
-    uint16_t A[] = {1, 2, 3, 4};
-    const float B[] = {10.f, 20.f, 30.f, 40.f};
+    auto A = std::to_array<uint16_t>({1, 2, 3, 4});
+    static constexpr auto B = std::to_array<float>({10.f, 20.f, 30.f, 40.f});
     const std::vector<int> C = {{20, 30, 40, 50}};
     std::array<int, 4> D = {{100, 200, 300, 400}};
     SkSpan<const int> S = SkSpan(C);
-    uint16_t* P = &A[0];
+    SkSpan<uint16_t> P = A;
     {
         // Check make zip
-        auto zz = SkMakeZip(&A[0], B, C, D, S, P);
+        auto zz = SkMakeZip(&A[0], B, C, D, S, P.data());
 
         int i = 0;
         for (auto [a, b, c, d, s, p] : zz) {
@@ -643,4 +644,37 @@ DEF_TEST(UtilsPreserveBitPatterns, r) {
 
         REPORTER_ASSERT(r, sk_bit_cast<uint32_t>(sk_bit_cast<float>(srcBits)) == srcBits);
     }
+}
+
+DEF_TEST(SkScopeExitBasicUsage, reporter) {
+    int ncalls = 0;
+
+    {
+        SkScopeExit s([&ncalls] { ++ncalls; });
+        REPORTER_ASSERT(reporter, ncalls == 0);
+    }
+    REPORTER_ASSERT(reporter, ncalls == 1);
+
+    {
+        SkScopeExit s([&ncalls] { ++ncalls; });
+        s.clear();
+    }
+    REPORTER_ASSERT(reporter, ncalls == 1);
+}
+
+DEF_TEST(SkScopeExitMoves, reporter) {
+    int ncalls = 0;
+
+    {
+        SkScopeExit s1([&ncalls] { ++ncalls; });
+        SkScopeExit s2(std::move(s1));
+    }
+    REPORTER_ASSERT(reporter, ncalls == 1, "ncalls = %d", ncalls);
+
+    {
+        SkScopeExit s1([&ncalls] { ++ncalls; });
+        SkScopeExit s2;
+        s2 = std::move(s1);
+    }
+    REPORTER_ASSERT(reporter, ncalls == 2, "ncalls = %d", ncalls);
 }

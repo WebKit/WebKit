@@ -13,6 +13,7 @@
 #include "include/core/SkPaint.h"
 #include "include/core/SkSurface.h"
 #include "include/effects/SkRuntimeEffect.h"
+#include "include/private/SkAttributes.h"
 #include "include/private/SkTArray.h"
 #include "src/core/SkBlurEngine.h"
 #include "src/core/SkCompressedDataUtils.h"
@@ -36,11 +37,9 @@
 #include "src/gpu/BlurUtils.h"
 #include "src/gpu/RefCntedCallback.h"
 #include "src/gpu/SkBackingFit.h"
-#include "src/gpu/graphite/Buffer.h"
 #include "src/gpu/graphite/Caps.h"
 #include "src/gpu/graphite/CommandBuffer.h"
 #include "src/gpu/graphite/Device.h"
-#include "src/gpu/graphite/DrawContext.h"
 #include "src/gpu/graphite/Image_Base_Graphite.h"
 #include "src/gpu/graphite/Image_Graphite.h"
 #include "src/gpu/graphite/RecorderPriv.h"
@@ -51,9 +50,12 @@
 #include "src/gpu/graphite/Surface_Graphite.h"
 #include "src/gpu/graphite/Texture.h"
 #include "src/gpu/graphite/TextureInfoPriv.h"
+#include "src/gpu/graphite/buffer/Buffer.h"
+#include "src/gpu/graphite/draw/DrawContext.h"
 #include "src/gpu/graphite/task/CopyTask.h"
 #include "src/gpu/graphite/task/SynchronizeToCpuTask.h"
 #include "src/gpu/graphite/task/UploadTask.h"
+#include "src/partition_alloc/raw_ptr.h"
 
 #include <array>
 
@@ -96,6 +98,7 @@ SkColorType renderable_colortype(SkColorType srcCT, SkColorType dstCT) {
         // this copied image will be read back to the CPU, it's best to match the color type's
         // channel ordering.
         case kRGB_888x_SkColorType:       return kRGBA_8888_SkColorType;
+        case kBGR_888x_SkColorType:       return kBGRA_8888_SkColorType;
 
         // Normally kGray is never renderable from arbitrary RGB color data because calculating the
         // luminance/gray level is a dot product. However, if the source color type is also gray,
@@ -126,13 +129,16 @@ SkAlphaType renderable_alphatype(SkAlphaType srcAT, SkAlphaType dstAT) {
             // The src image claims to be opaque, so the output pixels should be opaque.
             return kOpaque_SkAlphaType;
         case kPremul_SkAlphaType:
+            if (dstAT == kUnpremul_SkAlphaType) {
+                // If the requested dst AT is kUnpremul, allow rendering directly to a kUnpremul
+                // scratch surface using kSrc blending.
+                return kUnpremul_SkAlphaType;
+            }
             // Always render to kPremul, regardless of the requested dst AT. If the dst AT was
             // kPremul this is a no-op. If it was kOpaque, SkColorSpaceXformSteps treats it as the
             // src AT, so it's also a no-op. If it was kUnknown, the image view will presumably be
             // sampled with a masked opaque alpha channel, so producing premul RGB values emulates
-            // having blended with solid black. If it is kUnpremul, there is no current way to
-            // render to a kUnpremul render target; using kPremul here allows the copy to proceed
-            // and then any unpremul math will happen during sampling or readback conversion.
+            // having blended with solid black.
             return kPremul_SkAlphaType;
         case kUnpremul_SkAlphaType:
             // If the requested dst AT is kPremul, then keep that so the premultiply is performed
@@ -297,8 +303,8 @@ TextureProxyView MakeBitmapProxyView(Recorder* recorder,
                                                    recorder->priv().resourceProvider(),
                                                    bitmap.dimensions(),
                                                    textureInfo,
-                                                   label,
-                                                   budgeted);
+                                                   budgeted,
+                                                   label);
     if (!proxy) {
         return {};
     }
@@ -406,7 +412,8 @@ sk_sp<Image> CopyAsDraw(Recorder* recorder,
     // The surface goes out of scope when we return, so it can be scratch, but it may or may
     // not be budgeted depending on how the copied image is used (or returned to the client).
     sk_sp<Surface> surface =
-            Surface::MakeScratch(recorder, dstInfo, label, budgeted, mipmapped, backingFit);
+            Surface::MakeScratch(recorder, dstInfo, label, budgeted, mipmapped, backingFit,
+                                 /*allowUnpremul=*/true);
     if (!surface) {
         return nullptr;
     }
@@ -449,7 +456,8 @@ sk_sp<Image> RescaleImage(Recorder* recorder,
             "RescaleDstTexture",
             Budgeted::kYes,
             Mipmapped::kNo,
-            SkBackingFit::kExact);
+            SkBackingFit::kExact,
+            /*allowUnpremul=*/true);
     if (!dst) {
         return nullptr;
     }
@@ -585,7 +593,7 @@ bool GenerateMipmaps(Recorder* recorder, DrawContext* drawContext, sk_sp<Texture
     SkISize srcSize = texture->dimensions();
     sk_sp<Surface> scratchSurfaces[2];
     for (int i = 0; i < 2; ++i) {
-        scratchSurfaces[i] = Surface::MakeScratch(
+        SK_UNSAFE_TODO(scratchSurfaces[i]) = Surface::MakeScratch(
                 recorder,
                 SkImageInfo::Make(SkISize::Make(std::max(1, srcSize.width() >> (i + 1)),
                                                 std::max(1, srcSize.height() >> (i + 1))),
@@ -594,7 +602,7 @@ bool GenerateMipmaps(Recorder* recorder, DrawContext* drawContext, sk_sp<Texture
                 Budgeted::kYes,
                 Mipmapped::kNo,
                 SkBackingFit::kApprox);
-        if (!scratchSurfaces[i]) {
+        if (SK_UNSAFE_TODO(!scratchSurfaces[i])) {
             return false;
         }
     }
@@ -799,7 +807,7 @@ public:
     }
 
 private:
-    skgpu::graphite::Recorder* fRecorder;
+    raw_ptr<skgpu::graphite::Recorder> fRecorder;
 };
 
 } // anonymous namespace

@@ -119,11 +119,19 @@ static bool draw_mask(skgpu::ganesh::SurfaceDrawContext* sdc,
 
     mask.concatSwizzle(skgpu::Swizzle("aaaa"));
 
+    // The mask is rasterized in device space, so sample it by device position: mapping local
+    // coords back through viewMatrix loses texels to float rounding under large translations
     SkMatrix matrix = SkMatrix::Translate(-SkIntToScalar(maskBounds.fLeft),
                                           -SkIntToScalar(maskBounds.fTop));
-    matrix.preConcat(viewMatrix);
-    paint.setCoverageFragmentProcessor(
-            GrTextureEffect::Make(std::move(mask), kUnknown_SkAlphaType, matrix));
+    // Masks may sit in approx-fit textures with stale texels past maskBounds, so never sample
+    // outside the subset
+    auto maskFP = GrTextureEffect::MakeSubset(std::move(mask),
+                                              kUnknown_SkAlphaType,
+                                              matrix,
+                                              GrSamplerState::Filter::kNearest,
+                                              SkRect::Make(maskBounds.size()),
+                                              *sdc->caps());
+    paint.setCoverageFragmentProcessor(GrFragmentProcessor::DeviceSpace(std::move(maskFP)));
 
     sdc->fillPixelsWithLocalMatrix(clip, std::move(paint), maskBounds, *inverse);
     return true;
@@ -232,8 +240,13 @@ static GrSurfaceProxyView sw_create_filtered_mask(GrRecordingContext* rContext,
             return {};
         }
 
+        // Cached masks are exact-fit, as in SoftwarePathRenderer, so cache entries hold no
+        // texels past the mask bounds
         std::tie(filteredMaskView, std::ignore) = GrMakeUncachedBitmapProxyView(
-                rContext, bm.value(), skgpu::Mipmapped::kNo, SkBackingFit::kApprox);
+                rContext,
+                bm.value(),
+                skgpu::Mipmapped::kNo,
+                key->isValid() ? SkBackingFit::kExact : SkBackingFit::kApprox);
         if (!filteredMaskView) {
             return {};
         }
@@ -387,7 +400,7 @@ static bool can_filter_mask(const SkMaskFilterBase* maskFilter,
         return false;
     }
     auto bmf = static_cast<const SkBlurMaskFilterImpl*>(maskFilter);
-    SkScalar xformedSigma = bmf->computeXformedSigma(ctm);
+    SkScalar xformedSigma = bmf->computeXformedDeviceSigma(ctm);
     if (skgpu::BlurIsEffectivelyIdentity(xformedSigma)) {
         *maskRect = devSpaceShapeBounds;
         return maskRect->intersect(clipBounds);
@@ -1042,7 +1055,7 @@ static bool direct_filter_mask(GrRecordingContext* context,
         return false;
     }
 
-    SkScalar xformedSigma = bmf->computeXformedSigma(viewMatrix);
+    SkScalar xformedSigma = bmf->computeXformedDeviceSigma(viewMatrix);
     if (skgpu::BlurIsEffectivelyIdentity(xformedSigma)) {
         sdc->drawShape(clip, std::move(paint), GrAA::kYes, viewMatrix, GrStyledShape(shape));
         return true;
@@ -1245,7 +1258,8 @@ static GrSurfaceProxyView filter_mask(GrRecordingContext* context,
                                       GrColorType srcColorType,
                                       SkAlphaType srcAlphaType,
                                       const SkMatrix& ctm,
-                                      const SkIRect& maskRect) {
+                                      const SkIRect& maskRect,
+                                      SkBackingFit fit) {
     if (maskFilter->type() != SkMaskFilterBase::Type::kBlur) {
         return {};
     }
@@ -1253,22 +1267,23 @@ static GrSurfaceProxyView filter_mask(GrRecordingContext* context,
     // 'maskRect' isn't snapped to the UL corner but the mask in 'src' is.
     const SkIRect clipRect = SkIRect::MakeWH(maskRect.width(), maskRect.height());
 
-    SkScalar xformedSigma = bmf->computeXformedSigma(ctm);
+    SkScalar xformedSigma = bmf->computeXformedDeviceSigma(ctm);
 
     // If we're doing a normal blur, we can clobber the pathTexture in the
     // gaussianBlur.  Otherwise, we need to save it for later compositing.
     bool isNormalBlur = (kNormal_SkBlurStyle == bmf->blurStyle());
     auto srcBounds = SkIRect::MakeSize(srcView.proxy()->dimensions());
     auto surfaceDrawContext = GaussianBlur(context,
-                                            srcView,
-                                            srcColorType,
-                                            srcAlphaType,
-                                            nullptr,
-                                            clipRect,
-                                            srcBounds,
-                                            xformedSigma,
-                                            xformedSigma,
-                                            SkTileMode::kClamp);
+                                           srcView,
+                                           srcColorType,
+                                           srcAlphaType,
+                                           nullptr,
+                                           clipRect,
+                                           srcBounds,
+                                           xformedSigma,
+                                           xformedSigma,
+                                           SkTileMode::kClamp,
+                                           fit);
     if (!surfaceDrawContext || !surfaceDrawContext->asTextureProxy()) {
         return {};
     }
@@ -1326,9 +1341,12 @@ static GrSurfaceProxyView hw_create_filtered_mask(GrDirectContext* dContext,
     if (key->isValid()) {
         // In this case, we want GPU-filtered masks to have priority over SW-generated ones so
         // we pre-emptively add a lazy-view to the cache and fill it in later.
-        std::tie(lazyView, trampoline) = GrThreadSafeCache::CreateLazyView(
-                dContext, GrColorType::kAlpha_8, maskRect->size(),
-                kMaskOrigin, SkBackingFit::kApprox);
+        // Exact fit, like the cached SW mask, so the cache entry holds no texels past the mask
+        std::tie(lazyView, trampoline) = GrThreadSafeCache::CreateLazyView(dContext,
+                                                                           GrColorType::kAlpha_8,
+                                                                           maskRect->size(),
+                                                                           kMaskOrigin,
+                                                                           SkBackingFit::kExact);
         if (!lazyView) {
             return {}; // fall back to a SW-created mask - 'create_mask_GPU' probably won't succeed
         }
@@ -1359,12 +1377,15 @@ static GrSurfaceProxyView hw_create_filtered_mask(GrDirectContext* dContext,
         return {};
     }
 
-    auto filteredMaskView = filter_mask(dContext, filter,
-                                                  maskSDC->readSurfaceView(),
-                                                  maskSDC->colorInfo().colorType(),
-                                                  maskSDC->colorInfo().alphaType(),
-                                                  viewMatrix,
-                                                  *maskRect);
+    auto filteredMaskView =
+            filter_mask(dContext,
+                        filter,
+                        maskSDC->readSurfaceView(),
+                        maskSDC->colorInfo().colorType(),
+                        maskSDC->colorInfo().alphaType(),
+                        viewMatrix,
+                        *maskRect,
+                        key->isValid() ? SkBackingFit::kExact : SkBackingFit::kApprox);
     if (!filteredMaskView) {
         if (key->isValid()) {
             // Remove the lazy-view from the cache and fallback to a SW-created mask. Note that
@@ -1482,10 +1503,10 @@ bool ComputeBlurredRRectParams(const SkRRect& srcRRect,
                                SkScalar xformedSigma,
                                SkRRect* rrectToDraw,
                                SkISize* widthHeight,
-                               SkScalar rectXs[kBlurRRectMaxDivisions],
-                               SkScalar rectYs[kBlurRRectMaxDivisions],
-                               SkScalar texXs[kBlurRRectMaxDivisions],
-                               SkScalar texYs[kBlurRRectMaxDivisions]) {
+                               SkSpan<SkScalar, kBlurRRectMaxDivisions> rectXs,
+                               SkSpan<SkScalar, kBlurRRectMaxDivisions> rectYs,
+                               SkSpan<SkScalar, kBlurRRectMaxDivisions> texXs,
+                               SkSpan<SkScalar, kBlurRRectMaxDivisions> texYs) {
     unsigned int devBlurRadius = 3 * SkScalarCeilToInt(xformedSigma - 1 / 6.0f);
     SkScalar srcBlurRadius = 3.0f * sigma;
 
@@ -2438,7 +2459,8 @@ std::unique_ptr<skgpu::ganesh::SurfaceDrawContext> GaussianBlur(GrRecordingConte
                             sigmaX,
                             sigmaY,
                             mode,
-                            fit);
+                            // Temporary: reexpand samples it through a subset into the final dst
+                            SkBackingFit::kApprox);
     if (!sdc) {
         return nullptr;
     }

@@ -11,6 +11,7 @@
 #include "include/core/SkPathBuilder.h"
 #include "include/core/SkRRect.h"
 #include "include/core/SkShader.h"
+#include "include/core/SkSpan.h"
 #include "src/core/SkColorPriv.h"
 #include "src/core/SkPathPriv.h"
 #include "src/core/SkRandom.h"
@@ -110,9 +111,12 @@ public:
         canvas->drawColor(SK_ColorWHITE);
         canvas->translate(SkIntToScalar(20), SkIntToScalar(20));
 
-        static const CanvasProc gProc[] = {
-            show_text, show_thick, show_hair, show_fill
-        };
+        static constexpr auto gProc = std::to_array<CanvasProc>({
+                show_text,
+                show_thick,
+                show_hair,
+                show_fill,
+        });
 
         SkRect r = { 0, 0, SkIntToScalar(W), SkIntToScalar(H) };
         r.inset(SK_Scalar1 / 4, SK_Scalar1 / 4);
@@ -148,7 +152,7 @@ struct SkHalfPlane {
     }
     SkScalar operator()(SkScalar x, SkScalar y) const { return this->eval(x, y); }
 
-    bool twoPts(SkPoint pts[2]) const {
+    bool twoPts(SkSpan<SkPoint, 2> pts) const {
         // normalize plane to help with the perpendicular step, below
         SkScalar len = SkScalarSqrt(fA*fA + fB*fB);
         if (!len) {
@@ -212,6 +216,8 @@ struct SkHalfPlane {
 };
 
 #include "src/core/SkEdgeClipper.h"
+
+#include <array>
 
 static SkPath clip(const SkPath& path, SkPoint p0, SkPoint p1) {
     SkMatrix mx, inv;
@@ -343,8 +349,10 @@ static void draw_halfplane(SkCanvas* canvas, const SkHalfPlane& p, SkColor c) {
     draw_halfplane(canvas, pts[0], pts[1], c);
 }
 
-static void compute_half_planes(const SkMatrix& mx, SkScalar width, SkScalar height,
-                                SkHalfPlane planes[4]) {
+static void compute_half_planes(const SkMatrix& mx,
+                                SkScalar width,
+                                SkScalar height,
+                                SkSpan<SkHalfPlane, 4> planes) {
     SkScalar a = mx[0], b = mx[1], c = mx[2],
              d = mx[3], e = mx[4], f = mx[5],
              g = mx[6], h = mx[7], i = mx[8];

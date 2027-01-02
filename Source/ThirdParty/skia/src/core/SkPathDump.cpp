@@ -12,14 +12,15 @@
 #include "src/core/SkFloatBits.h"
 #include "src/core/SkStringUtils.h"
 
+#include <array>
 #include <functional>
 
-char const * const gFillTypeStrs[] = {
+static constexpr auto gFillTypeStrs = std::to_array<const char *>({
     "Winding",
     "EvenOdd",
     "InverseWinding",
     "InverseEvenOdd",
-};
+});
 
 constexpr float kSentinelConicWeight = -12345;  // not a valid weight
 
@@ -29,14 +30,13 @@ static void append_params(SkString* str, const char label[], SkSpan<const SkPoin
     str->append(label);
     str->append("(");
 
-    const SkScalar* values = &pts[0].fX;
-    size_t count = pts.size() * 2;
-
-    for (size_t i = 0; i < count; ++i) {
-        SkAppendScalar(str, values[i], strType);
-        if (i < count - 1) {
-            str->append(", ");
-        }
+    const char* separator = "";
+    for (const SkPoint& pt : pts) {
+        str->append(separator);
+        SkAppendScalar(str, pt.fX, strType);
+        str->append(", ");
+        SkAppendScalar(str, pt.fY, strType);
+        separator = ", ";
     }
     if (conicWeight != kSentinelConicWeight) {
         str->append(", ");
@@ -45,11 +45,13 @@ static void append_params(SkString* str, const char label[], SkSpan<const SkPoin
     str->append(useSemicolon ? ");" : ")");
     if (kHex_SkScalarAsStringType == strType) {
         str->append("  // ");
-        for (size_t i = 0; i < count; ++i) {
-            SkAppendScalarDec(str, values[i]);
-            if (i < count - 1) {
-                str->append(", ");
-            }
+        separator = "";
+        for (const SkPoint& pt : pts) {
+            str->append(separator);
+            SkAppendScalarDec(str, pt.fX);
+            str->append(", ");
+            SkAppendScalarDec(str, pt.fY);
+            separator = ", ";
         }
         if (conicWeight >= 0) {
             str->append(", ");

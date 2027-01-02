@@ -64,8 +64,8 @@ class SkPath;
 class SkPicture;
 class SkPixmap;
 class SkRRect;
-class SkRegion;
 class SkRecorder;
+class SkRegion;
 class SkShader;
 class SkSpecialImage;
 class SkSurface;
@@ -78,8 +78,8 @@ template<typename E>
 class SkEnumBitMask;
 
 namespace sktext {
-class GlyphRunBuilder;
 class GlyphRun;
+class GlyphRunBuilder;
 class GlyphRunList;
 }  // namespace sktext
 
@@ -2542,8 +2542,6 @@ private:
     void doSave();
     void checkForDeferredSave();
     void internalSetMatrix(const SkM44&);
-
-    virtual void onSurfaceDelete() {}
 
     friend class SkAndroidFrameworkUtils;
     friend class SkCanvasPriv;      // needs to expose android functions for testing outside android

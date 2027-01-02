@@ -77,6 +77,7 @@ skia_cc_library(
     deps = [
         "//:core",
         "//modules/skcms",
+        "//src/codec:hdr_metadata",
         "//src/core:core_priv",
     ],
 )
@@ -176,7 +177,10 @@ skia_cc_library(
     defines = [
         "SK_CODEC_ENCODES_PNG_WITH_RUST",
     ] + select({
-        "//rust/png:for_android_true": ["SK_CODEC_USES_PNG_WITH_RUST_FOR_ANDROID"],
+        "//rust/png:encode_sbit_true": ["SK_CODEC_ENCODES_PNG_WITH_RUST_SBIT"],
+        "//conditions:default": [],
+    }) + select({
+        "//rust/png:encode_gainmap_true": ["SK_CODEC_ENCODES_PNG_WITH_RUST_GAINMAP"],
         "//conditions:default": [],
     }),
     features = ["layering_check"],
@@ -190,6 +194,7 @@ skia_cc_library(
         "//rust/png:ffi_cpp",
         "//src/codec:any_decoder",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
         "@crates//:cxx_cc",
     ],
 )
@@ -212,6 +217,7 @@ skia_cc_library(
         ":encoder_common",
         "//:core",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
         "@libjpeg_turbo",
     ],
 )

@@ -6,21 +6,26 @@
  */
 #include "src/pathops/SkPathOpsRect.h"
 
+#include "include/core/SkSpan.h"
+#include "include/private/SkTo.h"
 #include "src/pathops/SkPathOpsConic.h"
 #include "src/pathops/SkPathOpsCubic.h"
 #include "src/pathops/SkPathOpsQuad.h"
 #include "src/pathops/SkPathOpsTCurve.h"
 
+#include <array>
+
 void SkDRect::setBounds(const SkDQuad& curve, const SkDQuad& sub, double startT, double endT) {
     set(sub[0]);
     add(sub[2]);
-    double tValues[2];
+    std::array<double, 2> tValues;
     int roots = 0;
     if (!sub.monotonicInX()) {
-        roots = SkDQuad::FindExtrema(&sub[0].fX, tValues);
+        roots = SkDQuad::FindExtrema(sub.fPts, &SkDPoint::fX, tValues);
     }
     if (!sub.monotonicInY()) {
-        roots += SkDQuad::FindExtrema(&sub[0].fY, &tValues[roots]);
+        roots += SkDQuad::FindExtrema(
+                sub.fPts, &SkDPoint::fY, SkSpan(tValues).subspan(SkToSizeT(roots)));
     }
     for (int index = 0; index < roots; ++index) {
         double t = startT + (endT - startT) * tValues[index];
@@ -31,13 +36,16 @@ void SkDRect::setBounds(const SkDQuad& curve, const SkDQuad& sub, double startT,
 void SkDRect::setBounds(const SkDConic& curve, const SkDConic& sub, double startT, double endT) {
     set(sub[0]);
     add(sub[2]);
-    double tValues[2];
+    std::array<double, 2> tValues;
     int roots = 0;
     if (!sub.monotonicInX()) {
-        roots = SkDConic::FindExtrema(&sub[0].fX, sub.fWeight, tValues);
+        roots = SkDConic::FindExtrema(sub.fPts.fPts, &SkDPoint::fX, sub.fWeight, tValues);
     }
     if (!sub.monotonicInY()) {
-        roots += SkDConic::FindExtrema(&sub[0].fY, sub.fWeight, &tValues[roots]);
+        roots += SkDConic::FindExtrema(sub.fPts.fPts,
+                                       &SkDPoint::fY,
+                                       sub.fWeight,
+                                       SkSpan(tValues).subspan(SkToSizeT(roots)));
     }
     for (int index = 0; index < roots; ++index) {
         double t = startT + (endT - startT) * tValues[index];
@@ -48,13 +56,14 @@ void SkDRect::setBounds(const SkDConic& curve, const SkDConic& sub, double start
 void SkDRect::setBounds(const SkDCubic& curve, const SkDCubic& sub, double startT, double endT) {
     set(sub[0]);
     add(sub[3]);
-    double tValues[4];
+    std::array<double, 4> tValues;
     int roots = 0;
     if (!sub.monotonicInX()) {
-        roots = SkDCubic::FindExtrema(&sub[0].fX, tValues);
+        roots = SkDCubic::FindExtrema(sub.fPts, &SkDPoint::fX, tValues);
     }
     if (!sub.monotonicInY()) {
-        roots += SkDCubic::FindExtrema(&sub[0].fY, &tValues[roots]);
+        roots += SkDCubic::FindExtrema(
+                sub.fPts, &SkDPoint::fY, SkSpan(tValues).subspan(SkToSizeT(roots)));
     }
     for (int index = 0; index < roots; ++index) {
         double t = startT + (endT - startT) * tValues[index];

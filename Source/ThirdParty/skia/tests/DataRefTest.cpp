@@ -55,9 +55,9 @@ static void test_emptytable(skiatest::Reporter* reporter) {
 }
 
 static void test_simpletable(skiatest::Reporter* reporter) {
-    const int idata[] = { 1, 4, 9, 16, 25, 63 };
+    static constexpr auto idata = std::to_array<int>({1, 4, 9, 16, 25, 63});
     int icount = std::size(idata);
-    sk_sp<SkDataTable> itable(SkDataTable::MakeCopyArray(idata, sizeof(idata[0]), icount));
+    sk_sp<SkDataTable> itable(SkDataTable::MakeCopyArray(idata.data(), sizeof(idata[0]), icount));
     REPORTER_ASSERT(reporter, itable->count() == icount);
     for (int i = 0; i < icount; ++i) {
         size_t size;
@@ -287,14 +287,14 @@ DEF_TEST(Data, reporter) {
 }
 
 DEF_TEST(Data_empty, reporter) {
-    sk_sp<SkData> array[] = {
-        SkData::MakeEmpty(),
-        SkData::MakeUninitialized(0),
-        SkData::MakeFromMalloc(sk_malloc_throw(0), 0),
-        SkData::MakeWithCopy("", 0),
-        SkData::MakeWithProc(nullptr, 0, [](const void*, void*){}, nullptr),
-        SkData::MakeWithoutCopy(nullptr, 0),
-    };
+    auto array = std::to_array<sk_sp<SkData>>({
+            SkData::MakeEmpty(),
+            SkData::MakeUninitialized(0),
+            SkData::MakeFromMalloc(sk_malloc_throw(0), 0),
+            SkData::MakeWithCopy("", 0),
+            SkData::MakeWithProc(nullptr, 0, [](const void*, void*) {}, nullptr),
+            SkData::MakeWithoutCopy(nullptr, 0),
+    });
     constexpr int N = std::size(array);
 
     for (int i = 0; i < N; ++i) {

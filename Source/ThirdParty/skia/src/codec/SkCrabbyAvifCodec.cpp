@@ -201,9 +201,9 @@ std::unique_ptr<SkCodec> SkCrabbyAvifCodec::MakeFromData(std::unique_ptr<SkStrea
     // need to set maxThreads since MediaCodec doesn't allow explicit setting
     // of threads.
 
-    if (gainmapOnly) {
-        avifDecoder->imageContentToDecode = crabbyavif::AVIF_IMAGE_CONTENT_GAIN_MAP;
-    }
+    avifDecoder->imageContentToDecode = gainmapOnly
+                                                ? crabbyavif::AVIF_IMAGE_CONTENT_GAIN_MAP
+                                                : crabbyavif::AVIF_IMAGE_CONTENT_COLOR_AND_ALPHA;
 
     crabbyavif::avifResult res =
             crabbyavif::avifDecoderSetIOMemory(avifDecoder.get(), data->bytes(), data->size());
@@ -259,9 +259,12 @@ std::unique_ptr<SkCodec> SkCrabbyAvifCodec::MakeFromData(std::unique_ptr<SkStrea
         // Do not set matrix_coefficients here because cicp_get_sk_color_space in SkAndroidCodec.cpp
         // fails if matrix_coeffieicnts is not zero:
         // https://skia.googlesource.com/skia/+/33b2d3333755ac5ce21495959c2d4bb11f299f8b/src/codec/SkAndroidCodec.cpp#186
+        // The profile describes the decoded RGB, which is always full range: the decoder applies
+        // the YUV range (yuvRange) when converting to RGB. Passing the YUV range here would drop
+        // the color space for limited-range images.
         profile = SkCodecs::ColorProfile::MakeCICP(
             image->colorPrimaries, image->transferCharacteristics, 0,
-            image->yuvRange == crabbyavif::AVIF_RANGE_FULL);
+            /*full_range_flag=*/1);
     }
     if (profile && profile->dataSpace() != SkCodecs::ColorProfile::DataSpace::kRGB) {
         profile = nullptr;
@@ -340,8 +343,7 @@ SkCrabbyAvifCodec::Frame* SkCrabbyAvifCodec::FrameHolder::appendNewFrame(bool ha
 }
 
 const SkCrabbyAvifCodec::Frame* SkCrabbyAvifCodec::FrameHolder::frame(int i) const {
-    SkASSERT(i >= 0 && i < this->size());
-    return &fFrames[i];
+    return (i >= 0 && i < this->size()) ? &fFrames[i] : nullptr;
 }
 
 bool SkCrabbyAvifCodec::onGetFrameInfo(int i, FrameInfo* frameInfo) const {

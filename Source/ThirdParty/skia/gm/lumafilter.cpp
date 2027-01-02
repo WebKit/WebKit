@@ -34,6 +34,7 @@
 #include "tools/fonts/FontToolUtils.h"
 
 #include <string.h>
+#include <array>
 
 static const float kSize   = 80;
 static const float kInset  = 10;
@@ -119,23 +120,24 @@ protected:
     SkISize getISize() override { return SkISize::Make(600, 420); }
 
     void onDraw(SkCanvas* canvas) override {
-        SkBlendMode modes[] = {
-            SkBlendMode::kSrcOver,
-            SkBlendMode::kDstOver,
-            SkBlendMode::kSrcATop,
-            SkBlendMode::kDstATop,
-            SkBlendMode::kSrcIn,
-            SkBlendMode::kDstIn,
+        static constexpr auto modes = std::to_array<SkBlendMode>({
+                SkBlendMode::kSrcOver,
+                SkBlendMode::kDstOver,
+                SkBlendMode::kSrcATop,
+                SkBlendMode::kDstATop,
+                SkBlendMode::kSrcIn,
+                SkBlendMode::kDstIn,
+        });
+        struct ShaderPair {
+            sk_sp<SkShader> fShader1;
+            sk_sp<SkShader> fShader2;
         };
-        struct {
-            const sk_sp<SkShader>& fShader1;
-            const sk_sp<SkShader>& fShader2;
-        } shaders[] = {
-            { nullptr, nullptr },
-            { nullptr, fGr2 },
-            { fGr1, nullptr },
-            { fGr1, fGr2 },
-        };
+        const auto shaders = std::to_array<ShaderPair>({
+                ShaderPair{ nullptr, nullptr },
+                ShaderPair{ nullptr, fGr2 },
+                ShaderPair{ fGr1, nullptr },
+                ShaderPair{ fGr1, fGr2 },
+        });
 
         SkScalar gridStep = kSize + 2 * kInset;
         for (size_t i = 0; i < std::size(modes); ++i) {

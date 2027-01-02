@@ -26,6 +26,7 @@
 #include "tests/PathOpsTestCommon.h"
 #include "tests/Test.h"
 
+#include <array>
 #include <cstddef>
 #include <iterator>
 
@@ -1163,13 +1164,13 @@ static void cubicOp69d(skiatest::Reporter* reporter, const char* filename) {
     testPathOp(reporter, path.detach(), pathB.detach(), kDifference_SkPathOp, filename);
 }
 
-SkPathOp ops[] = {
-    kUnion_SkPathOp,
-    kXOR_SkPathOp,
-    kReverseDifference_SkPathOp,
-    kXOR_SkPathOp,
-    kReverseDifference_SkPathOp,
-};
+static constexpr auto ops = std::to_array<SkPathOp>({
+        kUnion_SkPathOp,
+        kXOR_SkPathOp,
+        kReverseDifference_SkPathOp,
+        kXOR_SkPathOp,
+        kReverseDifference_SkPathOp,
+});
 
 static void rRect1(skiatest::Reporter* reporter, const char* filename) {
     SkScalar xA = 0.65f;
@@ -1185,8 +1186,8 @@ static void rRect1(skiatest::Reporter* reporter, const char* filename) {
     SkScalar yD = 30.65f;
     SkScalar yE = 40.65f;
     SkScalar yF = 50.65f;
-    SkPath paths[5];
-    SkRect rects[5];
+    std::array<SkPath, 5> paths;
+    std::array<SkRect, 5> rects;
     rects[0].setLTRB(xB, yB, xE, yE);
     paths[0] = SkPath::RRect(rects[0], SkIntToScalar(5), SkIntToScalar(5));  // red
     rects[1].setLTRB(xA, yA, xD, yD);
@@ -9497,7 +9498,6 @@ static struct TestDesc tests[] = {
     TEST(cubicOp1d),
 };
 
-static const size_t testCount = std::size(tests);
 
 static struct TestDesc subTests[] = {
     TEST(loops47i),
@@ -9506,7 +9506,6 @@ static struct TestDesc subTests[] = {
     TEST(issue3517),
 };
 
-static const size_t subTestCount = std::size(subTests);
 
 static void (*firstSubTest)(skiatest::Reporter* , const char* filename) = nullptr;
 
@@ -9516,11 +9515,11 @@ static bool runReverse = false;
 
 DEF_TEST(PathOpsOp, reporter) {
     if (runSubTests && runSubTestsFirst) {
-        RunTestSet(reporter, subTests, subTestCount, firstSubTest, nullptr, stopTest, runReverse);
+        RunTestSet(reporter, subTests, firstSubTest, nullptr, stopTest, runReverse);
     }
-    RunTestSet(reporter, tests, testCount, firstTest, skipTest, stopTest, runReverse);
+    RunTestSet(reporter, tests, firstTest, skipTest, stopTest, runReverse);
     if (runSubTests && !runSubTestsFirst) {
-        RunTestSet(reporter, subTests, subTestCount, firstSubTest, nullptr, stopTest, runReverse);
+        RunTestSet(reporter, subTests, firstSubTest, nullptr, stopTest, runReverse);
     }
 }
 
@@ -12542,10 +12541,9 @@ static struct TestDesc failTests[] = {
     TEST(bufferOverflow),
 };
 
-static const size_t failTestCount = std::size(failTests);
 
 DEF_TEST(PathOpsFailOp, reporter) {
-    RunTestSet(reporter, failTests, failTestCount, nullptr, nullptr, nullptr, false);
+    RunTestSet(reporter, failTests, nullptr, nullptr, nullptr, false);
 }
 
 static struct TestDesc repTests[] = {
@@ -12557,6 +12555,6 @@ DEF_TEST(PathOpsRepOp, reporter) {
         return;
     }
   for (int index = 0; index < 1; ++index)
-    RunTestSet(reporter, repTests, std::size(repTests), nullptr, nullptr, nullptr, false);
+    RunTestSet(reporter, repTests, nullptr, nullptr, nullptr, false);
 }
 

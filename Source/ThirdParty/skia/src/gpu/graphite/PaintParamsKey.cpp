@@ -7,6 +7,7 @@
 
 #include "src/gpu/graphite/PaintParamsKey.h"
 
+#include "include/private/SkAttributes.h"
 #include "include/private/SkLog.h"
 #include "src/core/SkArenaAlloc.h"
 #include "src/core/SkAutoMalloc.h"
@@ -113,7 +114,7 @@ void PaintParamsKeyBuilder::validateReplacement(int32_t oldCodeSnippetID,
 
 PaintParamsKey PaintParamsKey::clone(SkArenaAlloc* arena) const {
     int32_t* newData = arena->makeArrayDefault<int32_t>(fData.size());
-    memcpy(newData, fData.data(), fData.size_bytes());
+    SK_UNSAFE_TODO(memcpy(newData, fData.data(), fData.size_bytes()));
     return PaintParamsKey({newData, fData.size()});
 }
 
@@ -158,7 +159,7 @@ ShaderNode* PaintParamsKey::createNode(const ShaderCodeDictionary* dict,
         if (!child) {
             return nullptr;
         }
-        childArray[i] = child;
+        SK_UNSAFE_TODO(childArray[i]) = child;
     }
 
     return arena->make<ShaderNode>(entry,
@@ -248,7 +249,8 @@ RootNodesInfo PaintParamsKey::getRootNodes(const Caps* caps,
                                            const ShaderCodeDictionary* dict,
                                            const RuntimeEffectDictionary* rteDict,
                                            SkArenaAlloc* arena,
-                                           int availableVaryings) const {
+                                           int availableVaryings,
+                                           bool canLiftCoords) const {
     // TODO: Once the PaintParamsKey creation is organized to represent a single tree starting at
     // the final blend, there will only be a single root node and this can be simplified.
     // For now, we don't know how many roots there are, so collect them into a local array before
@@ -258,6 +260,7 @@ RootNodesInfo PaintParamsKey::getRootNodes(const Caps* caps,
     RootNodesInfo rootsInfo;
     // Normal PaintParams creation will have up to 4 roots for the different stages.
     STArray<4, ShaderNode*> roots;
+    STArray<2, ShaderNode*> liftableRoots;
     int currentIndex = 0;
     while (currentIndex < keySize) {
         int32_t blockMarker = fData[currentIndex++];
@@ -274,10 +277,12 @@ RootNodesInfo PaintParamsKey::getRootNodes(const Caps* caps,
             case RootBlockType::kSrcColor:
                 SkASSERT(!rootsInfo.fSrcColor);
                 rootsInfo.fSrcColor = root;
+                liftableRoots.push_back(root);
                 break;
             case RootBlockType::kFinalBlend:
                 SkASSERT(!rootsInfo.fFinalBlend);
                 rootsInfo.fFinalBlend = root;
+                liftableRoots.push_back(root);
                 break;
             case RootBlockType::kClip:
                 SkASSERT(!rootsInfo.fClip);
@@ -301,18 +306,18 @@ RootNodesInfo PaintParamsKey::getRootNodes(const Caps* caps,
     }
 
     // See what expressions we can lift to the vertex shader.
-    const bool hasClipNode = roots.size() > 2;
-    SkSpan<ShaderNode*> liftableNodes(roots.data(), hasClipNode ? 2 : roots.size());
-    lift_coord_expressions(liftableNodes, &availableVaryings);
+    if (canLiftCoords) {
+        lift_coord_expressions(liftableRoots, &availableVaryings);
+    }
     // Don't lift constant expressions if we're using regular UBOs, since lifting is likely only
     // beneficial if we're avoiding a storage buffer access.
     if (caps->storageBufferSupport()) {
-        lift_color_expressions(liftableNodes, &availableVaryings);
+        lift_color_expressions(liftableRoots, &availableVaryings);
     }
 
     // Copy the accumulated roots into a span stored in the arena
     const ShaderNode** rootSpan = arena->makeArray<const ShaderNode*>(roots.size());
-    memcpy(rootSpan, roots.data(), roots.size_bytes());
+    SK_UNSAFE_TODO(memcpy(rootSpan, roots.data(), roots.size_bytes()));
     rootsInfo.fRoots = SkSpan(rootSpan, roots.size());
     return rootsInfo;
 }
@@ -494,7 +499,7 @@ void PaintParamsKey::dump(const Caps* caps,
     SkDebugf("PaintParamsKey %u (keySize: %d): ", id.asUInt(), keySize);
     const int32_t* data = fData.data();
     for (int i = 0; i < keySize; ++i) {
-        SkDebugf("%x ", (uint32_t) data[i]);
+        SkDebugf("%x ", SK_UNSAFE_TODO((uint32_t)data[i]));
     }
     SkDebugf("\n");
 

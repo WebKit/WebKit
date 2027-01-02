@@ -16,7 +16,6 @@ PRIVATE_CODEC_HEADERS = [
     "SkCodecPriv.h",
     "SkColorPalette.h",
     "SkFrameHolder.h",
-    "SkHdrAgtmPriv.h",
     "SkMaskSwizzler.h",
     "SkParseEncodedOrigin.h",
     "SkSampler.h",
@@ -35,9 +34,6 @@ ANY_DECODER_SRCS = [
     "SkEncodedInfo.cpp",
     "SkExif.cpp",
     "SkGainmapInfo.cpp",
-    "SkHdrAgtm.cpp",
-    "SkHdrAgtmParse.cpp",
-    "SkHdrMetadata.cpp",
     "SkImageGenerator_FromEncoded.cpp",
     "SkMaskSwizzler.cpp",
     "SkParseEncodedOrigin.cpp",
@@ -47,6 +43,27 @@ ANY_DECODER_SRCS = [
     "SkTiffUtility.cpp",
     "SkTiffUtility.h",
 ]
+
+skia_cc_library(
+    name = "hdr_metadata",
+    srcs = [
+        "SkHdrAgtm.cpp",
+        "SkHdrAgtmParse.cpp",
+        "SkHdrMetadata.cpp",
+    ],
+    hdrs = [
+        "SkHdrAgtmPriv.h",
+    ],
+    features = ["layering_check"],
+    visibility = [
+        "//src/codec:__pkg__",
+        "//src/encode:__pkg__",
+    ],
+    deps = [
+        "//:core",
+        "//src/core:core_priv",
+    ],
+)
 
 skia_filegroup(
     name = "rust_icc_codec_srcs",
@@ -71,7 +88,6 @@ skia_cc_library(
     name = "any_decoder",
     srcs = ANY_DECODER_SRCS + [
         "//include/codec:any_codec_hdrs",
-        "//include/private/chromium:codec_exif_chromium_hdrs",
         "//include/private/chromium:codec_icc_chromium_hdrs",
     ],
     hdrs = PRIVATE_CODEC_HEADERS + ANY_DECODER_HDRS + ["//include/private:decode_srcs"],
@@ -84,9 +100,11 @@ skia_cc_library(
         "//src/ports:__pkg__",
     ],
     deps = [
+        ":hdr_metadata",
         "//modules/skcms",
         "//src/core",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
     ],
 )
 
@@ -202,6 +220,7 @@ skia_cc_library(
         "//modules/skcms",
         "//src/core",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
     ],
 )
 
@@ -272,6 +291,7 @@ skia_cc_library(
         "//modules/skcms",
         "//src/core",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
         "@wuffs",
     ],
 )
@@ -301,6 +321,7 @@ skia_cc_library(
         # icos can be either PNG or BMP
         ":bmp_decode",
         ":png_decode",
+        "//src/partition_alloc:raw_ptr",
     ],
 )
 
@@ -348,6 +369,7 @@ skia_cc_library(
         "//modules/skcms",
         "//src/core",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
         "@libjpeg_turbo",
     ],
 )
@@ -373,6 +395,7 @@ skia_cc_library(
         "//modules/skcms",
         "//src/core",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
         "@libjxl",
     ],
 )
@@ -456,6 +479,7 @@ skia_cc_library(
         "//modules/skcms",
         "//src/core",
         "//src/core:core_priv",
+        "//src/partition_alloc:raw_ptr",
         "@libpng",
     ],
 )
@@ -479,7 +503,13 @@ skia_cc_library(
     defines = [
         "SK_CODEC_DECODES_PNG_WITH_RUST",
     ] + select({
-        "//rust/png:for_android_true": ["SK_CODEC_USES_PNG_WITH_RUST_FOR_ANDROID"],
+        "//rust/png:captured_chunks_true": ["SK_CODEC_DECODES_PNG_WITH_RUST_CAPTURED_CHUNKS"],
+        "//conditions:default": [],
+    }) + select({
+        "//rust/png:limit_read_true": ["SK_CODEC_DECODES_PNG_WITH_RUST_LIMIT_READ"],
+        "//conditions:default": [],
+    }) + select({
+        "//rust/png:disable_apng_true": ["SK_CODEC_DECODES_PNG_WITH_RUST_DISABLE_APNG"],
         "//conditions:default": [],
     }),
     features = ["layering_check"],
@@ -585,7 +615,6 @@ generate_cpp_files_for_headers(
               COMMON_PNG_HDRS +
               WBMP_DECODE_HDRS +
               WEBP_DECODE_HDRS + [
-        "SkAvifCodec.h",
         "SkCrabbyAvifCodec.h",
         "SkJpegMultiPicture.h",
         "SkJpegSegmentScan.h",

@@ -14,6 +14,7 @@
 #include "tests/Test.h"
 #include "tools/Resources.h"
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -32,13 +33,13 @@ DEF_TEST(AdobeRGB, r) {
 
 DEF_TEST(HDR_ICC, r) {
     constexpr size_t kTestCount = 3;
-    sk_sp<SkData> profile[kTestCount] = {
+    std::array<sk_sp<SkData>, kTestCount> profile = {
             SkWriteICCProfile(SkNamedTransferFn::kPQ, SkNamedGamut::kRec2020),
             SkWriteICCProfile(SkNamedTransferFn::kHLG, SkNamedGamut::kDisplayP3),
             SkWriteICCProfile(SkNamedTransferFn::kSRGB, SkNamedGamut::kSRGB),
     };
 
-    sk_sp<SkData> dst_profile[kTestCount] = {
+    std::array<sk_sp<SkData>, kTestCount> dst_profile = {
             SkWriteICCProfile(SkNamedTransferFn::kLinear, SkNamedGamut::kRec2020),
             SkWriteICCProfile(SkNamedTransferFn::kLinear, SkNamedGamut::kDisplayP3),
             SkWriteICCProfile(SkNamedTransferFn::kLinear, SkNamedGamut::kSRGB),
@@ -103,10 +104,10 @@ DEF_TEST(HDR_ICC, r) {
             },
     };
     // clang-format on
-    bool cicp_expected[kTestCount] = {true, true, false};
-    bool a2b_expected[kTestCount] = {true, true, false};
-    uint32_t cicp_primaries_expected[kTestCount] = {9, 12, 0};
-    uint32_t cicp_trfn_expected[kTestCount] = {16, 18, 0};
+    std::array<bool, kTestCount> cicp_expected = {true, true, false};
+    std::array<bool, kTestCount> a2b_expected = {true, true, false};
+    std::array<uint32_t, kTestCount> cicp_primaries_expected = {9, 12, 0};
+    std::array<uint32_t, kTestCount> cicp_trfn_expected = {16, 18, 0};
 
     for (size_t test = 0; test < kTestCount; ++test) {
         skcms_ICCProfile parsed;
@@ -129,12 +130,12 @@ DEF_TEST(HDR_ICC, r) {
                 r, skcms_Parse(dst_profile[test]->data(), dst_profile[test]->size(), &dst_parsed));
 
         for (size_t pixel = 0; pixel < kPixelCount; ++pixel) {
-            float dst_pixel_actual[3]{0.f, 0.f, 0.f};
+            std::array<float, 3> dst_pixel_actual = {0.f, 0.f, 0.f};
             bool xform_result = skcms_Transform(pixels[pixel],
                                                 skcms_PixelFormat_RGB_fff,
                                                 skcms_AlphaFormat_Opaque,
                                                 &parsed,
-                                                dst_pixel_actual,
+                                                dst_pixel_actual.data(),
                                                 skcms_PixelFormat_RGB_fff,
                                                 skcms_AlphaFormat_Opaque,
                                                 &dst_parsed,
@@ -146,6 +147,96 @@ DEF_TEST(HDR_ICC, r) {
                 REPORTER_ASSERT(
                         r, approx_equal(dst_pixel_actual[i], dst_pixels_expected[test][pixel][i]));
             }
+        }
+    }
+}
+
+DEF_TEST(ICC_WriteCustomGamutHDR, r) {
+    for (const auto& fn : {SkNamedTransferFn::kPQ, SkNamedTransferFn::kHLG}) {
+        sk_sp<SkColorSpace> src = SkColorSpace::MakeRGB(fn, SkNamedGamut::kAdobeRGB);
+        REPORTER_ASSERT(r, src);
+
+        sk_sp<SkData> encoded = SkWriteICCProfile(src.get(), /*hdrMetadata=*/nullptr);
+        REPORTER_ASSERT(r, encoded);
+
+        skcms_ICCProfile parsed;
+        REPORTER_ASSERT(r, skcms_Parse(encoded->data(), encoded->size(), &parsed));
+        REPORTER_ASSERT(r, parsed.has_CICP);
+        REPORTER_ASSERT(r, parsed.CICP.color_primaries == 2);
+
+        sk_sp<SkColorSpace> roundTrip = SkColorSpace::Make(parsed);
+        REPORTER_ASSERT(r, roundTrip);
+        REPORTER_ASSERT(r, SkColorSpace::Equals(src.get(), roundTrip.get()));
+    }
+}
+
+DEF_TEST(ICC_WriteB2AOutputAndMatrixCurves, r) {
+    auto approx_equal = [](float x, float y) { return std::abs(x - y) < 1e-3f; };
+
+    skcms_ICCProfile profile;
+    skcms_Init(&profile);
+    skcms_SetTransferFunction(&profile, &SkNamedTransferFn::kSRGB);
+    skcms_SetXYZD50(&profile, &SkNamedGamut::kSRGB);
+    profile.has_B2A = true;
+    profile.B2A.input_channels = 3;
+    profile.B2A.matrix_channels = 3;
+    for (int i = 0; i < 3; ++i) {
+        profile.B2A.input_curves[i].parametric = SkNamedTransferFn::kSRGB;
+        profile.B2A.matrix_curves[i].parametric = SkNamedTransferFn::kLinear;
+        profile.B2A.output_curves[i].parametric = SkNamedTransferFn::k2Dot2;
+        profile.B2A.matrix.vals[i][i] = 1.f;
+    }
+
+    // 1. B2A with M-curves + matrix but no CLUT / A-curves (output_channels == 0).
+    {
+        sk_sp<SkData> encoded = SkWriteICCProfile(&profile, "b2a-matrix-only");
+        REPORTER_ASSERT(r, encoded);
+
+        skcms_ICCProfile parsed;
+        REPORTER_ASSERT(r, skcms_Parse(encoded->data(), encoded->size(), &parsed));
+        REPORTER_ASSERT(r, parsed.has_B2A);
+        REPORTER_ASSERT(r, parsed.B2A.input_channels == 3);
+        REPORTER_ASSERT(r, parsed.B2A.matrix_channels == 3);
+        REPORTER_ASSERT(r, parsed.B2A.output_channels == 0);
+        for (int i = 0; i < 3; ++i) {
+            REPORTER_ASSERT(r,
+                            approx_equal(parsed.B2A.input_curves[i].parametric.g,
+                                         SkNamedTransferFn::kSRGB.g));
+            REPORTER_ASSERT(r,
+                            approx_equal(parsed.B2A.matrix_curves[i].parametric.g,
+                                         SkNamedTransferFn::kLinear.g));
+        }
+    }
+
+    // 2. B2A with B-curves, M-curves + matrix, CLUT, and distinct A-curves (output_curves).
+    {
+        constexpr size_t kGridBytes = 2 * 2 * 2 * 3 * sizeof(uint16_t);
+        std::array<uint8_t, kGridBytes> grid_16 = {};
+        profile.B2A.output_channels = 3;
+        profile.B2A.grid_points[0] = 2;
+        profile.B2A.grid_points[1] = 2;
+        profile.B2A.grid_points[2] = 2;
+        profile.B2A.grid_16 = grid_16.data();
+
+        sk_sp<SkData> encoded = SkWriteICCProfile(&profile, "b2a-full");
+        REPORTER_ASSERT(r, encoded);
+
+        skcms_ICCProfile parsed;
+        REPORTER_ASSERT(r, skcms_Parse(encoded->data(), encoded->size(), &parsed));
+        REPORTER_ASSERT(r, parsed.has_B2A);
+        REPORTER_ASSERT(r, parsed.B2A.input_channels == 3);
+        REPORTER_ASSERT(r, parsed.B2A.matrix_channels == 3);
+        REPORTER_ASSERT(r, parsed.B2A.output_channels == 3);
+        for (int i = 0; i < 3; ++i) {
+            REPORTER_ASSERT(r,
+                            approx_equal(parsed.B2A.input_curves[i].parametric.g,
+                                         SkNamedTransferFn::kSRGB.g));
+            REPORTER_ASSERT(r,
+                            approx_equal(parsed.B2A.matrix_curves[i].parametric.g,
+                                         SkNamedTransferFn::kLinear.g));
+            REPORTER_ASSERT(r,
+                            approx_equal(parsed.B2A.output_curves[i].parametric.g,
+                                         SkNamedTransferFn::k2Dot2.g));
         }
     }
 }

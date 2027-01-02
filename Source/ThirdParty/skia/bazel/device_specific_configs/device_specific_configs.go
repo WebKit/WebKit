@@ -234,15 +234,6 @@ var Configs = map[string]Config{
 		CPU: "Rome",
 		GPU: "SwiftShader",
 	},
-	"GalaxyS20": {
-		Name: "GalaxyS20",
-		Keys: map[string]string{
-			"arch":  "arm64",
-			"model": "GalaxyS20",
-			"os":    "Android",
-		},
-		GPU: "MaliG77",
-	},
 	"GalaxyS7_G930FD": {
 		Name: "GalaxyS7_G930FD",
 		Keys: map[string]string{
@@ -523,15 +514,6 @@ var Configs = map[string]Config{
 			"os":    "Android",
 		},
 		CPU: "Snapdragon855",
-		GPU: "Adreno640",
-	},
-	"Pixel4XL": {
-		Name: "Pixel4XL",
-		Keys: map[string]string{
-			"arch":  "arm64",
-			"model": "Pixel4XL",
-			"os":    "Android",
-		},
 		GPU: "Adreno640",
 	},
 	"Pixel5": {

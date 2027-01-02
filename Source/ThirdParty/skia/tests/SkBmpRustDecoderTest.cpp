@@ -7,8 +7,11 @@
 
 #include "include/codec/SkBmpRustDecoder.h"
 
+#include <array>
+#include <cstring>
 #include <memory>
 #include <utility>
+#include <vector>
 
 #include "include/codec/SkBmpDecoder.h"
 #include "include/codec/SkCodec.h"
@@ -23,6 +26,7 @@
 #include "include/core/SkRefCnt.h"
 #include "include/core/SkStream.h"
 #include "modules/skcms/skcms.h"
+#include "src/codec/SkBmpRustCodec.h"
 #include "tests/ComparePixels.h"
 #include "tests/FakeStreams.h"
 #include "tests/Test.h"
@@ -54,7 +58,6 @@ static void assert_pixel_color(skiatest::Reporter* r,
                     "actualColor=0x%08X != expectedColor==0x%08X at (%d,%d)",
                     actualColor, expectedColor, x, y);
 }
-
 #define REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, actualResult) \
     REPORTER_ASSERT(r, actualResult == SkCodec::kSuccess, \
                     "actualResult=\"%s\" != kSuccess", \
@@ -75,6 +78,144 @@ static std::unique_ptr<SkCodec> decode_bmp(skiatest::Reporter* r, const char* pa
     REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, result);
 
     return codec;
+}
+
+static void write_u16_le(std::vector<uint8_t>& bytes, size_t offset, uint16_t value) {
+    bytes[offset] = value & 0xFF;
+    bytes[offset + 1] = value >> 8;
+}
+
+static void write_u32_le(std::vector<uint8_t>& bytes, size_t offset, uint32_t value) {
+    bytes[offset] = value & 0xFF;
+    bytes[offset + 1] = (value >> 8) & 0xFF;
+    bytes[offset + 2] = (value >> 16) & 0xFF;
+    bytes[offset + 3] = value >> 24;
+}
+
+static sk_sp<SkData> make_bmp_with_icc_profile(const SkData& profile) {
+    constexpr size_t kFileHeaderSize = 14;
+    constexpr size_t kDibHeaderSize = 124;
+    constexpr size_t kPixelDataOffset = kFileHeaderSize + kDibHeaderSize;
+    constexpr size_t kPixelDataSize = 8;
+    constexpr size_t kProfileOffset = kPixelDataOffset + kPixelDataSize;
+
+    std::vector<uint8_t> bmp(kProfileOffset + profile.size(), 0);
+    bmp[0] = 'B';
+    bmp[1] = 'M';
+    write_u32_le(bmp, 2, bmp.size());
+    write_u32_le(bmp, 10, kPixelDataOffset);
+    write_u32_le(bmp, 14, kDibHeaderSize);
+    write_u32_le(bmp, 18, 2);  // Width.
+    write_u32_le(bmp, 22, 1);  // Height.
+    write_u16_le(bmp, 26, 1);  // Planes.
+    write_u16_le(bmp, 28, 24);
+    write_u32_le(bmp, 34, kPixelDataSize);
+    write_u32_le(bmp, 70, 0x4D424544);  // PROFILE_EMBEDDED ("MBED").
+    write_u32_le(bmp, 126, kProfileOffset - kFileHeaderSize);
+    write_u32_le(bmp, 130, profile.size());
+
+    // Two BGR pixels followed by row padding: red, then green.
+    const uint8_t pixels[kPixelDataSize] = {0, 0, 255, 0, 255, 0, 0, 0};
+    std::memcpy(bmp.data() + kPixelDataOffset, pixels, sizeof(pixels));
+    std::memcpy(bmp.data() + kProfileOffset, profile.data(), profile.size());
+    return SkData::MakeWithCopy(bmp.data(), bmp.size());
+}
+
+DEF_TEST(RustBmpCodec_ico_in_memory, r) {
+    for (uint16_t bitsPerPixel : {24, 32}) {
+        for (size_t encodedSize : {48, 4096, 4097, 8192, 8193}) {
+            std::vector<uint8_t> bytes(encodedSize, 0);
+            write_u32_le(bytes, 0, 40);
+            write_u32_le(bytes, 4, 1);
+            write_u32_le(bytes, 8, 2);
+            write_u16_le(bytes, 12, 1);
+            write_u16_le(bytes, 14, bitsPerPixel);
+            write_u32_le(bytes, 20, 4);
+            bytes[40] = 0x40;
+            bytes[41] = 0x80;
+            bytes[42] = 0xc0;
+            bytes[43] = 0x80;
+            sk_sp<SkData> data = SkData::MakeWithCopy(bytes.data(), bytes.size());
+            SkCodec::Result result;
+            std::unique_ptr<SkCodec> streamCodec = SkBmpRustCodec::MakeFromStream(
+                    SkMemoryStream::Make(data), &result, SkBmpRustCodec::StreamType::kICO);
+            REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, result);
+            std::unique_ptr<SkCodec> dataCodec =
+                    SkBmpRustCodec::MakeFromData(data, &result, SkBmpRustCodec::StreamType::kICO);
+            REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, result);
+            REPORTER_ASSERT(r, streamCodec && dataCodec);
+            if (!streamCodec || !dataCodec) {
+                continue;
+            }
+            data.reset();
+            const SkImageInfo info = SkImageInfo::MakeN32Premul(1, 1);
+            std::array<uint8_t, 8> expected;
+            expected.fill(0xa5);
+            REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(
+                    r, streamCodec->getPixels(info, expected.data(), expected.size()));
+            for (int attempt = 0; attempt < 2; ++attempt) {
+                std::array<uint8_t, 8> actual;
+                actual.fill(0xa5);
+                REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(
+                        r, dataCodec->getPixels(info, actual.data(), actual.size()));
+                REPORTER_ASSERT(r, actual == expected);
+            }
+            std::array<uint8_t, 8> incremental;
+            incremental.fill(0xa5);
+            REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(
+                    r,
+                    dataCodec->startIncrementalDecode(
+                            info, incremental.data(), incremental.size()));
+            REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, dataCodec->incrementalDecode());
+            REPORTER_ASSERT(r, incremental == expected);
+
+            if (encodedSize == 48) {
+                for (size_t available : {0, 1, 39, 40, 43, 44, 47}) {
+                    sk_sp<SkData> partial = SkData::MakeWithCopy(bytes.data(), available);
+                    SkCodec::Result streamResult;
+                    SkCodec::Result dataResult;
+                    std::unique_ptr<SkCodec> partialStream =
+                            SkBmpRustCodec::MakeFromStream(SkMemoryStream::Make(partial),
+                                                           &streamResult,
+                                                           SkBmpRustCodec::StreamType::kICO);
+                    std::unique_ptr<SkCodec> partialData = SkBmpRustCodec::MakeFromData(
+                            partial, &dataResult, SkBmpRustCodec::StreamType::kICO);
+                    REPORTER_ASSERT(r, streamResult == dataResult);
+                    REPORTER_ASSERT(
+                            r, static_cast<bool>(partialStream) == static_cast<bool>(partialData));
+                    if (!partialStream || !partialData) {
+                        continue;
+                    }
+                    std::array<uint8_t, 8> streamPixels;
+                    std::array<uint8_t, 8> dataPixels;
+                    streamPixels.fill(0xa5);
+                    dataPixels.fill(0xa5);
+                    streamResult = partialStream->getPixels(
+                            info, streamPixels.data(), streamPixels.size());
+                    dataResult = partialData->getPixels(info, dataPixels.data(), dataPixels.size());
+                    REPORTER_ASSERT(r, streamResult == dataResult);
+                    REPORTER_ASSERT(r, streamPixels == dataPixels);
+                }
+            }
+        }
+    }
+}
+
+DEF_TEST(RustBmpCodec_ico_truncated_profile, r) {
+    std::vector<uint8_t> bytes(124 + 32 * 32 * 4 + 32 * 4, 0);
+    write_u32_le(bytes, 0, 124);
+    write_u32_le(bytes, 4, 32);
+    write_u32_le(bytes, 8, 64);
+    write_u16_le(bytes, 12, 1);
+    write_u16_le(bytes, 14, 32);
+    write_u32_le(bytes, 56, 0x4D424544);
+    write_u32_le(bytes, 112, 5000);
+    write_u32_le(bytes, 116, 128);
+    sk_sp<SkData> data = SkData::MakeWithCopy(bytes.data(), bytes.size());
+    SkCodec::Result result;
+    auto codec = SkBmpRustCodec::MakeFromData(data, &result, SkBmpRustCodec::StreamType::kICO);
+    REPORTER_ASSERT(r, !codec);
+    REPORTER_ASSERT(r, result == SkCodec::kIncompleteInput);
 }
 
 // Table-based test for decoding valid BMP files.
@@ -704,3 +845,43 @@ DEF_TEST(RustBmpCodec_ICCProfile, r) {
     REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, result);
     REPORTER_ASSERT(r, image, "Should be able to decode BMP with ICC profile");
 }
+
+DEF_TEST(RustBmpCodec_ICCProfileTransform, r) {
+    sk_sp<SkData> profile = GetResourceAsData("icc_profiles/AdobeRGB1998.icc");
+    REPORTER_ASSERT(r, profile, "Missing Adobe RGB ICC profile");
+    if (!profile) {
+        return;
+    }
+
+    sk_sp<SkData> data = make_bmp_with_icc_profile(*profile);
+    std::unique_ptr<SkCodec> codec =
+            SkBmpRustDecoder::Decode(SkMemoryStream::Make(data), nullptr);
+    std::unique_ptr<SkCodec> referenceCodec =
+            SkBmpDecoder::Decode(SkMemoryStream::Make(data), nullptr);
+    REPORTER_ASSERT(r, codec && referenceCodec, "Failed to create BMP codecs");
+    if (!codec || !referenceCodec) {
+        return;
+    }
+
+    SkImageInfo dstInfo = codec->getInfo()
+                                  .makeColorType(kN32_SkColorType)
+                                  .makeAlphaType(kPremul_SkAlphaType)
+                                  .makeColorSpace(SkColorSpace::MakeSRGB());
+    SkBitmap actual;
+    SkBitmap expected;
+    REPORTER_ASSERT(r, actual.tryAllocPixels(dstInfo));
+    REPORTER_ASSERT(r, expected.tryAllocPixels(dstInfo));
+    REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, codec->getPixels(actual.pixmap()));
+    REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT(r, referenceCodec->getPixels(expected.pixmap()));
+
+    const float tolerances[4] = {0, 0, 0, 0};
+    auto reportError = std::function<ComparePixmapsErrorReporter>(
+            [&](int x, int y, const float differences[4]) {
+                ERRORF(r,
+                       "ICC-transformed pixels differ at (%d, %d): (%f, %f, %f, %f)",
+                       x, y, differences[0], differences[1], differences[2], differences[3]);
+            });
+    ComparePixels(expected.pixmap(), actual.pixmap(), tolerances, reportError);
+}
+
+#undef REPORTER_ASSERT_SUCCESSFUL_CODEC_RESULT

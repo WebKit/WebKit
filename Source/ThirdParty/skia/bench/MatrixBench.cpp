@@ -10,6 +10,8 @@
 #include "src/core/SkMatrixUtils.h"
 #include "src/core/SkRandom.h"
 
+#include <array>
+
 class MatrixBench : public Benchmark {
     SkString    fName;
 public:
@@ -61,16 +63,6 @@ private:
     using INHERITED = MatrixBench;
 };
 
-// having unknown values in our arrays can throw off the timing a lot, perhaps
-// handling NaN values is a lot slower. Anyway, this is just meant to put
-// reasonable values in our arrays.
-template <typename T> void init9(T array[9]) {
-    SkRandom rand;
-    for (int i = 0; i < 9; i++) {
-        array[i] = rand.nextSScalar1();
-    }
-}
-
 class DecomposeMatrixBench : public MatrixBench {
 public:
     DecomposeMatrixBench() : INHERITED("decompose") {}
@@ -94,7 +86,7 @@ protected:
         }
     }
 private:
-    SkMatrix fMatrix[10];
+    std::array<SkMatrix, 10> fMatrix;
     SkRandom fRandom;
     using INHERITED = MatrixBench;
 };
@@ -239,7 +231,7 @@ public:
     const Use      fUse;
 
     enum { N = 32 };
-    SkPoint fDst[N];
+    std::array<SkPoint, N> fDst;
 
     SkString fName;
 
@@ -302,7 +294,7 @@ public:
                         fM.mapPoints({&fDst[j], 1}, {&src, 1});
                         src.fX += 1;
                     }
-                    this->handle(fDst);
+                    this->handle(fDst.data());
                 }
                 break;
             case Use::kSingle:
@@ -312,7 +304,7 @@ public:
                         fDst[j] = fM.mapPoint(src);
                         src.fX += 1;
                     }
-                    this->handle(fDst);
+                    this->handle(fDst.data());
                 }
                 break;
             case Use::kAffine:
@@ -322,7 +314,7 @@ public:
                         fDst[j] = fM.mapPointAffine(src);
                         src.fX += 1;
                     }
-                    this->handle(fDst);
+                    this->handle(fDst.data());
                 }
                 break;
         }

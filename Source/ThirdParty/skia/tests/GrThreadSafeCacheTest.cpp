@@ -16,6 +16,8 @@
 #include "include/core/SkImageInfo.h"
 #include "include/core/SkMatrix.h"
 #include "include/core/SkPaint.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkPathBuilder.h"
 #include "include/core/SkPoint.h"
 #include "include/core/SkRect.h"
 #include "include/core/SkRefCnt.h"
@@ -29,6 +31,7 @@
 #include "include/gpu/ganesh/GrRecordingContext.h"
 #include "include/gpu/ganesh/GrTypes.h"
 #include "include/gpu/ganesh/SkSurfaceGanesh.h"
+#include "include/private/SingleOwner.h"
 #include "include/private/SkDebug.h"
 #include "include/private/SkMalloc.h"
 #include "include/private/chromium/GrDeferredDisplayList.h"
@@ -75,6 +78,7 @@
 #include "tests/Test.h"
 #include "tools/ganesh/ProxyUtils.h"
 
+#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -633,26 +637,30 @@ private:
         this->findOrCreateVertices(rContext, false, fFailFillingIn);
     }
 
-    void onPrepare(GrOpFlushState* flushState) override {
+    bool onPrepare(GrOpFlushState* flushState) override {
         auto dContext = flushState->gpu()->getContext();
 
         // This call site is not a noop bc this op could've been created on with DDL context
         // and, therefore, could be lacking a gpu-side buffer
         this->findOrCreateVertices(dContext, false, fFailFillingIn);
+        return true;
     }
 
-    void onExecute(GrOpFlushState* flushState, const SkRect& chainBounds) override {
+    bool onExecute(GrOpFlushState* flushState, const SkRect& chainBounds) override {
         if (!fVertexData || !fVertexData->gpuBuffer()) {
-            return;
+            return false;
         }
 
         if (!fProgramInfo) {
             fProgramInfo = this->createProgramInfo(flushState);
+            if (!fProgramInfo) {
+                return false;
+            }
         }
 
         flushState->bindPipeline(*fProgramInfo, SkRect::MakeIWH(fWH, fWH));
         flushState->bindBuffers(nullptr, nullptr, fVertexData->refGpuBuffer());
-        flushState->draw(4, 0);
+        return flushState->draw(4, 0);
     }
 
     TestHelper::Stats*               fStats;
@@ -1005,7 +1013,8 @@ DEF_GANESH_TEST_FOR_RENDERING_CONTEXTS(GrThreadSafeCache4_5Verts,
 //            its lazy proxy, life goes on
 static void test_4_75(GrDirectContext* dContext, skiatest::Reporter* reporter,
                       TestHelper::addAccessFP addAccess,
-                      TestHelper::checkFP check) {
+                      TestHelper::checkFP check,
+                      bool failureClearsProxyCache) {
 
     TestHelper helper(dContext);
 
@@ -1022,10 +1031,14 @@ static void test_4_75(GrDirectContext* dContext, skiatest::Reporter* reporter,
     dContext->flush();
     dContext->submit(GrSyncCpu::kYes);
 
-    REPORTER_ASSERT(reporter, (helper.*check)(helper.liveCanvas(), kImageWH,
-                                              /*hits*/ 0, /*misses*/ 1, /*refs*/ 0, kNoID));
+    int expectedCacheEntries = failureClearsProxyCache ? 0 : 1;
+    // The flush will fail, which will empty the thread safe cache (b/561987051). The Stats
+    // aren't reset, but we shouldn't find an entry anymore so expect check() to fail.
+    REPORTER_ASSERT(reporter, failureClearsProxyCache !=
+            (helper.*check)(helper.liveCanvas(), kImageWH,
+                            /*hits*/ 0, /*misses*/ 1, /*refs*/ 0, kNoID));
+    REPORTER_ASSERT(reporter, helper.numCacheEntries() == expectedCacheEntries);
 
-    REPORTER_ASSERT(reporter, helper.numCacheEntries() == 1);
     REPORTER_ASSERT(reporter, helper.stats()->fNumLazyCreations == 1);
     REPORTER_ASSERT(reporter, helper.stats()->fNumHWCreations == 0);
     REPORTER_ASSERT(reporter, helper.stats()->fNumSWCreations == 0);
@@ -1036,7 +1049,8 @@ DEF_GANESH_TEST_FOR_RENDERING_CONTEXTS(GrThreadSafeCache4_75View,
                                        ctxInfo,
                                        CtsEnforcement::kNever) {
     test_4_75(ctxInfo.directContext(), reporter,
-              &TestHelper::addViewAccess, &TestHelper::checkView);
+              &TestHelper::addViewAccess, &TestHelper::checkView,
+              /*failureClearsProxyCache=*/true);
 }
 
 DEF_GANESH_TEST_FOR_RENDERING_CONTEXTS(GrThreadSafeCache4_75Verts,
@@ -1044,7 +1058,8 @@ DEF_GANESH_TEST_FOR_RENDERING_CONTEXTS(GrThreadSafeCache4_75Verts,
                                        ctxInfo,
                                        CtsEnforcement::kNever) {
     test_4_75(ctxInfo.directContext(), reporter,
-              &TestHelper::addVertAccess, &TestHelper::checkVert);
+              &TestHelper::addVertAccess, &TestHelper::checkVert,
+              /*failureClearsProxyCache=*/true);
 }
 
 // Case 5: ensure that expanding the map works (esp. wrt custom data)
@@ -1670,4 +1685,100 @@ DEF_GANESH_TEST_FOR_RENDERING_CONTEXTS(GrThreadSafeCache16Verts,
 
     helper.checkImage(reporter, std::move(ddl1));
     helper.checkImage(reporter, std::move(ddl2));
+}
+
+// Case 17: Ensure that when a DDL recording thread replaces and drops the final reference to a
+//          GPU-backed VertexData in GrThreadSafeCache, the underlying GrGpuBuffer is returned via
+//          message bus rather than touching GrResourceCache off-thread.
+DEF_GANESH_TEST_FOR_RENDERING_CONTEXTS(GrThreadSafeCache17Verts,
+                                       reporter,
+                                       ctxInfo,
+                                       CtsEnforcement::kNever) {
+    GrDirectContext* dContext = ctxInfo.directContext();
+
+    skgpu::UniqueKey key;
+    create_vert_key(&key, kImageWH, kNoID);
+
+    {
+        TestHelper helper(dContext, newer_is_always_better);
+
+        helper.addVertAccess(helper.liveCanvas(),
+                             kImageWH,
+                             kNoID,
+                             /*failLookup=*/false,
+                             /*failFillingIn=*/false);
+        dContext->flush();
+        dContext->submit(GrSyncCpu::kYes);
+
+        {
+            REPORTER_ASSERT(reporter, helper.numCacheEntries() == 1);
+            auto [vertexData, xtraData] = helper.threadSafeCache()->findVertsWithData(key);
+            REPORTER_ASSERT(reporter, vertexData && vertexData->gpuBuffer());
+            REPORTER_ASSERT(reporter, !vertexData->refCntGreaterThan(2));
+        }
+
+        sk_sp<GrDeferredDisplayList> ddl1;
+        {
+            // Hold SingleOwner on the direct-context thread while the worker thread replaces and
+            // destroys the GPU-backed VertexData; any direct GrResourceCache call on the worker
+            // thread will trip ASSERT_SINGLE_OWNER.
+            SKGPU_ASSERT_SINGLE_OWNER(dContext->priv().singleOwner())
+            std::thread worker([&] {
+                helper.addVertAccess(helper.ddlCanvas1(),
+                                     kImageWH,
+                                     kNoID,
+                                     /*failLookup=*/true,
+                                     /*failFillingIn=*/false);
+                ddl1 = helper.snap1();
+            });
+            worker.join();
+        }
+
+        dContext->purgeUnlockedResources(GrPurgeResourceOptions::kScratchResourcesOnly);
+        helper.checkImage(reporter, std::move(ddl1));
+    }
+
+    // Also exercise the end-to-end TriangulatingPathOp::onPrePrepareDraws replacement path
+    // concurrently with GrResourceCache activity on the direct-context thread.
+    sk_sp<SkSurface> surface =
+            SkSurfaces::RenderTarget(dContext, skgpu::Budgeted::kNo, default_ii(kImageWH));
+    REPORTER_ASSERT(reporter, surface);
+    GrSurfaceCharacterization characterization;
+    REPORTER_ASSERT(reporter, surface->characterize(&characterization));
+
+    const SkPath concaveCubic =
+            SkPathBuilder().moveTo(2.f, 2.f).cubicTo(30.f, 2.f, 2.f, 30.f, 30.f, 30.f).detach();
+    SkPaint nonAAFill;
+    nonAAFill.setAntiAlias(false);
+    nonAAFill.setStyle(SkPaint::kFill_Style);
+
+    for (int i = 0; i < 8; ++i) {
+        // Seed a coarse (0.1x scale -> tol 2.5) GPU-backed triangulation on the direct context.
+        SkCanvas* live = surface->getCanvas();
+        live->save();
+        live->scale(0.1f, 0.1f);
+        live->drawPath(concaveCubic, nonAAFill);
+        live->restore();
+        dContext->flush();
+        dContext->submit(GrSyncCpu::kYes);
+
+        std::atomic<bool> workerDone{false};
+        sk_sp<GrDeferredDisplayList> ddl;
+        std::thread worker([&] {
+            GrDeferredDisplayListRecorder recorder(characterization);
+            recorder.getCanvas()->drawPath(concaveCubic, nonAAFill);
+            ddl = recorder.detach();
+            workerDone.store(true, std::memory_order_release);
+        });
+
+        while (!workerDone.load(std::memory_order_acquire)) {
+            dContext->purgeUnlockedResources(GrPurgeResourceOptions::kScratchResourcesOnly);
+        }
+        worker.join();
+
+        REPORTER_ASSERT(reporter, ddl);
+        skgpu::ganesh::DrawDDL(surface, std::move(ddl));
+        dContext->flush();
+        dContext->submit(GrSyncCpu::kYes);
+    }
 }

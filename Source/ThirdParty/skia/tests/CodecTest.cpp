@@ -41,6 +41,7 @@
 #include "include/private/SkTemplates.h"
 #include "modules/skcms/skcms.h"
 #include "src/codec/SkCodecImageGenerator.h"
+#include "src/codec/SkCodecPriv.h"
 #include "src/core/SkAutoMalloc.h"
 #include "src/core/SkAutoPixmapStorage.h"
 #include "src/core/SkColorSpacePriv.h"
@@ -48,11 +49,16 @@
 #include "src/core/SkRandom.h"
 #include "src/core/SkStreamPriv.h"
 #include "src/shaders/gradients/SkLinearGradient.h"
+#include "tests/CodecPriv.h"
 #include "tests/FakeStreams.h"
 #include "tests/Test.h"
 #include "tools/DecodeUtils.h"
 #include "tools/Resources.h"
 #include "tools/ToolUtils.h"
+
+#if defined(SK_CODEC_DECODES_ICO)
+#include "include/codec/SkIcoDecoder.h"
+#endif
 
 #if defined(SK_CODEC_DECODES_PNG_WITH_RUST)
 #include "include/codec/SkPngRustDecoder.h"
@@ -67,6 +73,7 @@
 #include <setjmp.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <initializer_list>
@@ -288,10 +295,10 @@ static void test_codec(skiatest::Reporter* r, const char* path, Codec* codec, Sk
 }
 
 static bool supports_partial_scanlines(const char path[]) {
-    static const char* const exts[] = {
-        "jpg", "jpeg", "png", "webp",
-        "JPG", "JPEG", "PNG", "WEBP"
-    };
+    static constexpr auto exts = std::to_array<const char*>({
+            "jpg", "jpeg", "png", "webp",
+            "JPG", "JPEG", "PNG", "WEBP",
+    });
 
     for (uint32_t i = 0; i < std::size(exts); i++) {
         if (SkStrEndsWith(path, exts[i])) {
@@ -609,6 +616,126 @@ DEF_TEST(Codec_ico, r) {
     check(r, "images/color_wheel.ico", SkISize::Make(128, 128), true, false, false);
     // Decodes an embedded PNG image
     check(r, "images/google_chrome.ico", SkISize::Make(256, 256), false, false, false, true);
+}
+
+// Makes an ICO holding one 24-bit BMP, whose AND mask makes the columns with x % 10 < 4
+// transparent.
+static sk_sp<SkData> make_ico_with_24bit_bmp(int width, int height) {
+    SkASSERT(width > 0 && width < 256 && height > 0 && height < 256);
+    const size_t xorRowBytes = SkAlign4(width * 3);
+    const size_t andRowBytes = SkAlign4((width + 7) / 8);
+    const uint32_t bmpSize = static_cast<uint32_t>(40 + height * (xorRowBytes + andRowBytes));
+
+    SkDynamicMemoryWStream stream;
+    stream.write16(0);  // Reserved
+    stream.write16(1);  // Image type: 1 for ICO
+    stream.write16(1);  // Number of images
+    stream.write8(width);
+    stream.write8(height);
+    stream.write8(0);    // Color count
+    stream.write8(0);    // Reserved
+    stream.write16(1);   // Color planes
+    stream.write16(24);  // Bits per pixel
+    stream.write32(bmpSize);
+    stream.write32(22);  // Offset of the BMP
+
+    // BITMAPINFOHEADER. Its height covers both the XOR mask (the pixels) and the AND mask.
+    stream.write32(40);
+    stream.write32(width);
+    stream.write32(2 * height);
+    stream.write16(1);   // Color planes
+    stream.write16(24);  // Bits per pixel
+    for (int i = 0; i < 6; i++) {
+        stream.write32(0);  // Compression, image size, resolution and color counts
+    }
+
+    // Both masks are stored bottom-up.
+    std::vector<uint8_t> row;
+    for (int y = height - 1; y >= 0; y--) {
+        row.assign(xorRowBytes, 0);
+        for (int x = 0; x < width; x++) {
+            row[3 * x + 0] = static_cast<uint8_t>(10 * x);  // Blue
+            row[3 * x + 1] = static_cast<uint8_t>(50 * y);  // Green
+            row[3 * x + 2] = 0xFF;                          // Red
+        }
+        stream.write(row.data(), row.size());
+    }
+    for (int y = height - 1; y >= 0; y--) {
+        row.assign(andRowBytes, 0);
+        for (int x = 0; x < width; x++) {
+            if (x % 10 < 4) {
+                row[x / 8] |= 0x80 >> (x % 8);
+            }
+        }
+        stream.write(row.data(), row.size());
+    }
+    return stream.detachAsData();
+}
+
+static bool matches_columns(const SkBitmap& actual, const SkBitmap& expected, int expectedLeft) {
+    for (int y = 0; y < actual.height(); y++) {
+        for (int x = 0; x < actual.width(); x++) {
+            if (*actual.getAddr32(x, y) != *expected.getAddr32(expectedLeft + x, y)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// SkBmpStandardCodec::decodeIcoMask must apply the AND mask only to the pixels of an x-subset,
+// starting at the subset's left edge, so it neither writes past a subset-sized destination nor
+// masks the wrong columns.
+DEF_TEST(Codec_ico_decodeIcoMask_subset, r) {
+    constexpr int kWidth = 24;
+    constexpr int kHeight = 4;
+    SkCodec::Result result;
+    std::unique_ptr<SkCodec> codec = SkIcoDecoder::Decode(
+            SkMemoryStream::Make(make_ico_with_24bit_bmp(kWidth, kHeight)), &result);
+    REPORTER_ASSERT(r, codec);
+    if (!codec) {
+        return;
+    }
+
+    const SkImageInfo info = codec->getInfo();
+    SkBitmap full;
+    full.allocPixels(info);
+    REPORTER_ASSERT(r, codec->getPixels(full.pixmap()) == SkCodec::kSuccess);
+    REPORTER_ASSERT(r, SkColorGetA(full.getColor(0, 0)) == 0);
+    REPORTER_ASSERT(r, SkColorGetA(full.getColor(4, 0)) == 0xFF);
+
+    // Decode an x-subset by scanlines into a buffer exactly as wide as the subset.
+    const SkIRect subset = SkIRect::MakeXYWH(6, 0, 10, kHeight);
+    SkCodec::Options options;
+    options.fSubset = &subset;
+    REPORTER_ASSERT(r, codec->startScanlineDecode(info, &options) == SkCodec::kSuccess);
+    SkBitmap bm;
+    bm.allocPixels(info.makeWH(subset.width(), kHeight));
+    REPORTER_ASSERT(r, codec->getScanlines(bm.getPixels(), kHeight, bm.rowBytes()) == kHeight);
+    REPORTER_ASSERT(r, matches_columns(bm, full, subset.left()));
+
+    // The same subset sampled by 2 through SkAndroidCodec must match the same columns of a
+    // sampled full decode. The subset's left edge is even, so both sample the same columns.
+    std::unique_ptr<SkAndroidCodec> androidCodec = SkAndroidCodec::MakeFromCodec(std::move(codec));
+    SkAndroidCodec::AndroidOptions androidOptions;
+    androidOptions.fSampleSize = 2;
+    SkBitmap sampledFull;
+    sampledFull.allocPixels(info.makeDimensions(androidCodec->getSampledDimensions(2)));
+    REPORTER_ASSERT(r,
+                    androidCodec->getAndroidPixels(sampledFull.info(),
+                                                   sampledFull.getPixels(),
+                                                   sampledFull.rowBytes(),
+                                                   &androidOptions) == SkCodec::kSuccess);
+    androidOptions.fSubset = &subset;
+    SkBitmap sampledSubset;
+    sampledSubset.allocPixels(
+            info.makeDimensions(androidCodec->getSampledSubsetDimensions(2, subset)));
+    REPORTER_ASSERT(r,
+                    androidCodec->getAndroidPixels(sampledSubset.info(),
+                                                   sampledSubset.getPixels(),
+                                                   sampledSubset.rowBytes(),
+                                                   &androidOptions) == SkCodec::kSuccess);
+    REPORTER_ASSERT(r, matches_columns(sampledSubset, sampledFull, subset.left() / 2));
 }
 #endif
 
@@ -933,14 +1060,15 @@ DEF_TEST(Codec_pngChunkReader, r) {
 #define PNG_BYTES(str) reinterpret_cast<png_byte*>(const_cast<char*>(str))
 
     // Create some chunks that match the Android framework's use.
-    static png_unknown_chunk gUnknowns[] = {
-        { "npOl", PNG_BYTES("outline"), sizeof("outline"), PNG_HAVE_IHDR },
-        { "npLb", PNG_BYTES("layoutBounds"), sizeof("layoutBounds"), PNG_HAVE_IHDR },
-        { "npTc", PNG_BYTES("ninePatchData"), sizeof("ninePatchData"), PNG_HAVE_IHDR },
-    };
+    using Chunk = png_unknown_chunk;
+    static auto gUnknowns = std::to_array<Chunk>({
+            Chunk{ "npOl", PNG_BYTES("outline"), sizeof("outline"), PNG_HAVE_IHDR },
+            Chunk{ "npLb", PNG_BYTES("layoutBounds"), sizeof("layoutBounds"), PNG_HAVE_IHDR },
+            Chunk{ "npTc", PNG_BYTES("ninePatchData"), sizeof("ninePatchData"), PNG_HAVE_IHDR },
+    });
 
     png_set_keep_unknown_chunks(png, PNG_HANDLE_CHUNK_ALWAYS, PNG_BYTES("npOl\0npLb\0npTc\0"), 3);
-    png_set_unknown_chunks(png, info, gUnknowns, std::size(gUnknowns));
+    png_set_unknown_chunks(png, info, gUnknowns.data(), std::size(gUnknowns));
 #if PNG_LIBPNG_VER < 10600
     /* Deal with unknown chunk location bug in 1.5.x and earlier */
     png_set_unknown_chunk_location(png, info, 0, PNG_HAVE_IHDR);
@@ -1081,6 +1209,34 @@ DEF_TEST(Codec_raw_notseekable, r) {
     REPORTER_ASSERT(r, codec);
 
     test_info(r, codec.get(), codec->getInfo(), SkCodec::kSuccess, nullptr);
+}
+
+// Test that SkRawCodec propagates the outer DNG EXIF orientation to SkJpegCodec when the
+// embedded JPEG preview has no internal EXIF orientation marker.
+DEF_TEST(Codec_raw_preview_orientation, r) {
+    constexpr char path[] = "images/dng_with_preview.dng";
+    sk_sp<SkData> data(GetResourceAsData(path));
+    if (!data) {
+        SkDebugf("Missing resource '%s'\n", path);
+        return;
+    }
+
+    // Offset 138 is the little-endian uint16 value of the IFD0 Orientation tag (0x0112)
+    // in dng_with_preview.dng, whose embedded JPEG preview has no internal EXIF marker.
+    constexpr size_t kOrientationOffset = 138;
+    REPORTER_ASSERT(r, data->size() > kOrientationOffset + 1);
+    for (int o = kTopLeft_SkEncodedOrigin; o <= kLast_SkEncodedOrigin; ++o) {
+        sk_sp<SkData> modified = SkData::MakeWithCopy(data->bytes(), data->size());
+        uint8_t* bytes = static_cast<uint8_t*>(modified->writable_data());
+        bytes[kOrientationOffset] = static_cast<uint8_t>(o);
+        bytes[kOrientationOffset + 1] = 0;
+
+        std::unique_ptr<SkCodec> codec(SkCodec::MakeFromData(std::move(modified)));
+        REPORTER_ASSERT(r, codec);
+        if (codec) {
+            REPORTER_ASSERT(r, codec->getOrigin() == static_cast<SkEncodedOrigin>(o));
+        }
+    }
 }
 #endif
 
@@ -2044,13 +2200,204 @@ DEF_TEST(Codec_kBGR_101010x_XR_SkColorType_supported, r) {
             .makeAlphaType(kOpaque_SkAlphaType);
     SkImageInfo dstInfo = srcInfo.makeColorType(kBGR_101010x_XR_SkColorType);
     srcBm.allocPixels(srcInfo);
+    srcBm.eraseColor(SK_ColorGREEN);
     sk_sp<SkData> data = SkPngEncoder::Encode(srcBm.pixmap(), {});
     SkASSERT_RELEASE(data != nullptr);
     std::unique_ptr<SkCodec> codec(SkCodec::MakeFromData(data));
     SkBitmap dstBm;
     dstBm.allocPixels(dstInfo);
-    bool success = codec->getPixels(dstInfo, dstBm.getPixels(), dstBm.rowBytes());
-    REPORTER_ASSERT(r, SkCodec::kSuccess == success);
+    SkCodec::Result result = codec->getPixels(dstInfo, dstBm.getPixels(), dstBm.rowBytes());
+    REPORTER_ASSERT(r, result == SkCodec::kSuccess);
+}
+
+DEF_TEST(Codec_XRColorTypes, r) {
+    const std::initializer_list<const char*> kResources = {
+#if defined(SK_CODEC_DECODES_JPEG) || defined(SK_CODEC_DECODES_JPEG_WITH_RUST)
+            "images/color_wheel.jpg",
+#endif
+#if defined(SK_CODEC_DECODES_PNG_WITH_LIBPNG) || defined(SK_CODEC_DECODES_PNG_WITH_RUST)
+            "images/pngsuite/basn3p01.png",
+            "images/index8.png",
+#endif
+#if defined(SK_CODEC_DECODES_BMP) || defined(SK_CODEC_DECODES_BMP_WITH_RUST)
+            "images/rle.bmp",
+            "images/bmp-size-32x32-8bpp.bmp",
+#endif
+#if defined(SK_CODEC_DECODES_ICO) || defined(SK_CODEC_DECODES_ICO_WITH_RUST)
+            "images/color_wheel.ico",
+#endif
+#if defined(SK_CODEC_DECODES_WEBP)
+            "images/color_wheel.webp",
+#endif
+#if defined(SK_CODEC_DECODES_GIF)
+            "images/gif-transparent-index.gif",
+#endif
+    };
+
+    for (const char* path : kResources) {
+        skiatest::ReporterContext subtest(r, path);
+        sk_sp<SkData> data = GetResourceAsData(path);
+        if (!data) {
+            continue;
+        }
+        std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(data);
+        REPORTER_ASSERT(r, codec);
+        if (!codec) {
+            continue;
+        }
+
+        const SkImageInfo baseInfo = codec->getInfo();
+        const bool isOpaque = baseInfo.isOpaque();
+        const SkIPoint kSamplePoints[] = {{0, 0}, {baseInfo.width() / 2, baseInfo.height() / 2}};
+
+        for (const sk_sp<SkColorSpace>& cs :
+             {sk_sp<SkColorSpace>(nullptr), SkColorSpace::MakeSRGB()}) {
+            // kBGRA_10101010_XR_SkColorType is not implemented in SkCodec and must be rejected
+            // up front rather than reaching codec bodies with unconfigured color transforms.
+            SkBitmap bgraXR;
+            bgraXR.allocPixels(
+                    baseInfo.makeColorType(kBGRA_10101010_XR_SkColorType).makeColorSpace(cs));
+            REPORTER_ASSERT(r, codec->getPixels(bgraXR.pixmap()) == SkCodec::kInvalidConversion);
+
+            SkBitmap refF16;
+            if (isOpaque) {
+                refF16.allocPixels(
+                        baseInfo.makeColorType(kRGBA_F16_SkColorType).makeColorSpace(cs));
+                REPORTER_ASSERT(r, codec->getPixels(refF16.pixmap()) == SkCodec::kSuccess);
+            }
+
+            const SkImageInfo pixelF32 =
+                    SkImageInfo::Make(1, 1, kRGBA_F32_SkColorType, kOpaque_SkAlphaType, cs);
+            for (SkCodec::ZeroInitialized zeroInit :
+                 {SkCodec::kNo_ZeroInitialized, SkCodec::kYes_ZeroInitialized}) {
+                SkBitmap bgrXR;
+                SkImageInfo bgrInfo =
+                        baseInfo.makeColorType(kBGR_101010x_XR_SkColorType).makeColorSpace(cs);
+                bgrXR.allocPixels(bgrInfo);
+                if (zeroInit == SkCodec::kYes_ZeroInitialized) {
+                    memset(bgrXR.getPixels(), 0, bgrXR.computeByteSize());
+                }
+                SkCodec::Options opts;
+                opts.fZeroInitialized = zeroInit;
+                const SkCodec::Result expected =
+                        isOpaque ? SkCodec::kSuccess : SkCodec::kInvalidConversion;
+                REPORTER_ASSERT(r, codec->getPixels(bgrXR.pixmap(), &opts) == expected);
+                if (isOpaque) {
+                    for (SkIPoint pt : kSamplePoints) {
+                        SkColor4f refPixel = {};
+                        SkColor4f xrPixel = {};
+                        REPORTER_ASSERT(
+                                r,
+                                refF16.readPixels(
+                                        pixelF32, &refPixel, sizeof(refPixel), pt.x(), pt.y()));
+                        REPORTER_ASSERT(
+                                r,
+                                bgrXR.readPixels(
+                                        pixelF32, &xrPixel, sizeof(xrPixel), pt.x(), pt.y()));
+                        for (int c = 0; c < 4; ++c) {
+                            REPORTER_ASSERT(r, SkScalarNearlyEqual(refPixel[c], xrPixel[c], 0.02f));
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#if defined(SK_CODEC_ENCODES_PNG_WITH_LIBPNG) && \
+        (defined(SK_CODEC_DECODES_PNG_WITH_LIBPNG) || defined(SK_CODEC_DECODES_PNG_WITH_RUST))
+DEF_TEST(Codec_XRIncompleteDecode, r) {
+    constexpr int kWidth = 16;
+    constexpr int kHeight = 64;
+    SkBitmap src;
+    src.allocPixels(SkImageInfo::Make(kWidth,
+                                      kHeight,
+                                      kRGBA_8888_SkColorType,
+                                      kOpaque_SkAlphaType,
+                                      SkColorSpace::MakeSRGB()));
+    src.eraseColor(SK_ColorRED);
+
+    // Store uncompressed so truncating at half the byte size reliably lands mid-image.
+    SkPngEncoder::Options encoderOptions;
+    encoderOptions.fFilterFlags = SkPngEncoder::FilterFlag::kNone;
+    encoderOptions.fZLibLevel = 0;
+    sk_sp<SkData> fullData = SkPngEncoder::Encode(src.pixmap(), encoderOptions);
+    REPORTER_ASSERT(r, fullData);
+    if (!fullData) {
+        return;
+    }
+    sk_sp<SkData> truncated = SkData::MakeWithoutCopy(fullData->bytes(), fullData->size() / 2);
+
+    constexpr uint32_t kZeroBGR = 0x18060180u;
+    constexpr uint32_t kRedBGR = (384u << 0) | (384u << 10) | ((384u + 510u) << 20);
+
+    for (SkCodec::ZeroInitialized zeroInit :
+         {SkCodec::kNo_ZeroInitialized, SkCodec::kYes_ZeroInitialized}) {
+        std::unique_ptr<SkCodec> codec = SkCodec::MakeFromData(truncated);
+        REPORTER_ASSERT(r, codec);
+        if (!codec) {
+            return;
+        }
+        SkImageInfo dstInfo = codec->getInfo().makeColorType(kBGR_101010x_XR_SkColorType);
+        SkBitmap dst;
+        dst.allocPixels(dstInfo);
+        const uint8_t initByte = (zeroInit == SkCodec::kYes_ZeroInitialized) ? 0x00 : 0xA5;
+        memset(dst.getPixels(), initByte, dst.computeByteSize());
+
+        SkCodec::Options opts;
+        opts.fZeroInitialized = zeroInit;
+        SkCodec::Result res = codec->getPixels(dstInfo, dst.getPixels(), dst.rowBytes(), &opts);
+        REPORTER_ASSERT(r, res == SkCodec::kIncompleteInput || res == SkCodec::kErrorInInput);
+
+        int rowsDecoded = 0;
+        while (rowsDecoded < kHeight && *dst.getAddr32(0, rowsDecoded) == kRedBGR) {
+            ++rowsDecoded;
+        }
+        REPORTER_ASSERT(r, rowsDecoded > 0 && rowsDecoded < kHeight);
+        for (int y = 0; y < kHeight; ++y) {
+            const uint32_t expected = (y < rowsDecoded) ? kRedBGR : kZeroBGR;
+            for (int x = 0; x < kWidth; ++x) {
+                REPORTER_ASSERT(r, *dst.getAddr32(x, y) == expected);
+            }
+        }
+    }
+}
+#endif
+
+DEF_TEST(Codec_PngPaletteTrnsF16Premul, r) {
+    // images/index8.png is an 8-bit palette PNG with partial-alpha tRNS entries (e.g. pixel
+    // (300, 0) has alpha 99/255). Decoding to kRGBA_F16_SkColorType with kPremul_SkAlphaType
+    // runs xformOnDecode() per row and must not premultiply the palette entries twice.
+    std::unique_ptr<SkStream> stream = GetResourceAsStream("images/index8.png");
+    if (!stream) {
+        return;
+    }
+    std::unique_ptr<SkCodec> codec = SkCodec::MakeFromStream(std::move(stream));
+    REPORTER_ASSERT(r, codec);
+    if (!codec) {
+        return;
+    }
+
+    const SkImageInfo rgbaInfo = codec->getInfo()
+                                         .makeColorType(kRGBA_8888_SkColorType)
+                                         .makeAlphaType(kPremul_SkAlphaType)
+                                         .makeColorSpace(SkColorSpace::MakeSRGB());
+    const SkImageInfo f16Info = rgbaInfo.makeColorType(kRGBA_F16_SkColorType);
+
+    SkBitmap rgbaBm;
+    SkBitmap f16Bm;
+    rgbaBm.allocPixels(rgbaInfo);
+    f16Bm.allocPixels(f16Info);
+
+    REPORTER_ASSERT(r, codec->getPixels(rgbaBm.pixmap()) == SkCodec::kSuccess);
+    REPORTER_ASSERT(r, codec->getPixels(f16Bm.pixmap()) == SkCodec::kSuccess);
+
+    const SkColor4f rgbaColor = rgbaBm.getColor4f(300, 0);
+    const SkColor4f f16Color = f16Bm.getColor4f(300, 0);
+    REPORTER_ASSERT(r, SkScalarNearlyEqual(rgbaColor.fR, f16Color.fR, 0.01f));
+    REPORTER_ASSERT(r, SkScalarNearlyEqual(rgbaColor.fG, f16Color.fG, 0.01f));
+    REPORTER_ASSERT(r, SkScalarNearlyEqual(rgbaColor.fB, f16Color.fB, 0.01f));
+    REPORTER_ASSERT(r, SkScalarNearlyEqual(rgbaColor.fA, f16Color.fA, 0.01f));
 }
 
 DEF_TEST(Codec_gif_notseekable, r) {
@@ -2558,18 +2905,20 @@ DEF_TEST(LibpngCodec_f16_trc_tables, r) {
 //     SkBitmap bm;
 //     bm.allocPixels(SkImageInfo::MakeN32Premul(10, 10));
 
-//     SkPngEncoder::Options options;
-//     options.fHdrMetadata.setMasteringDisplayColorVolume(
+//     skhdr::Metadata hdrMetadata;
+//     hdrMetadata.setMasteringDisplayColorVolume(
 //         skhdr::MasteringDisplayColorVolume({SkNamedPrimaries::kRec2020, 500.f, 0.0005f}));
-//     options.fHdrMetadata.setContentLightLevelInformation(
+//     hdrMetadata.setContentLightLevelInformation(
 //         skhdr::ContentLightLevelInformation({1000.f, 150.f}));
+//     SkPngEncoder::Options options;
+//     options.fHdrMetadata = &hdrMetadata;
 
 //     sk_sp<SkData> data = SkPngEncoder::Encode(bm.pixmap(), options);
 
 //     SkCodec::Result result;
 //     auto codec = SkPngDecoder::Decode(data, &result);
 
-//     REPORTER_ASSERT(r, options.fHdrMetadata == codec->getHdrMetadata());
+//     REPORTER_ASSERT(r, hdrMetadata == codec->getHdrMetadata());
 // }
 // #endif
 
@@ -2581,11 +2930,13 @@ DEF_TEST(PngRustHdrMetadataRoundTrip, r) {
     bm.allocPixels(SkImageInfo::MakeN32Premul(10, 10));
 
     // The SkPngRustEncoder doesn't support writing HDR metadata, so this uses the libpng encoder.
-    SkPngEncoder::Options options;
-    options.fHdrMetadata.setMasteringDisplayColorVolume(
+    skhdr::Metadata hdrMetadata;
+    hdrMetadata.setMasteringDisplayColorVolume(
         skhdr::MasteringDisplayColorVolume({SkNamedPrimaries::kRec2020, 500.f, 0.0005f}));
-    options.fHdrMetadata.setContentLightLevelInformation(
+    hdrMetadata.setContentLightLevelInformation(
         skhdr::ContentLightLevelInformation({1000.f, 150.f}));
+    SkPngEncoder::Options options;
+    options.fHdrMetadata = &hdrMetadata;
 
     SkDynamicMemoryWStream wstream;
     SkPngEncoder::Encode(&wstream, bm.pixmap(), options);
@@ -2594,15 +2945,9 @@ DEF_TEST(PngRustHdrMetadataRoundTrip, r) {
     auto codec = SkPngRustDecoder::Decode(
         std::make_unique<SkMemoryStream>(wstream.detachAsData()), &result);
 
-    REPORTER_ASSERT(r, options.fHdrMetadata == codec->getHdrMetadata());
+    REPORTER_ASSERT(r, hdrMetadata == codec->getHdrMetadata());
 }
 #endif
-
-// for private SkCodec access
-class SkCodecPriv {
-public:
-    static bool needsRewind(const SkCodec* codec) { return codec->fNeedsRewind; }
-};
 
 DEF_TEST(jpeg_invalid_stream_state, r) {
     // Invalid/corrupted jpeg data.
@@ -2611,7 +2956,7 @@ DEF_TEST(jpeg_invalid_stream_state, r) {
     auto codec = SkAndroidCodec::MakeFromData(std::move(data));
     REPORTER_ASSERT(r, codec);
 
-    REPORTER_ASSERT(r, !SkCodecPriv::needsRewind(codec->codec()));
+    REPORTER_ASSERT(r, !SkCodecPriv::NeedsRewind(codec->codec()));
 
     const SkImageInfo info = codec->getInfo();
     SkAutoPixmapStorage pm;
@@ -2626,14 +2971,14 @@ DEF_TEST(jpeg_invalid_stream_state, r) {
     // Expected to fail due to bad data.
     REPORTER_ASSERT(r, res != SkCodec::kSuccess);
     // But the stream should be rewinded if we attempt other operations.
-    REPORTER_ASSERT(r, SkCodecPriv::needsRewind(codec->codec()));
+    REPORTER_ASSERT(r, SkCodecPriv::NeedsRewind(codec->codec()));
 
     // Attempt a decode at the natural size, to exercize the getPixels path.
     res = codec->getAndroidPixels(info, pm.writable_addr(), pm.rowBytes());
     // Expected to fail due to bad data.
     REPORTER_ASSERT(r, res != SkCodec::kSuccess);
     // But the stream should be rewinded if we attempt other operations.
-    REPORTER_ASSERT(r, SkCodecPriv::needsRewind(codec->codec()));
+    REPORTER_ASSERT(r, SkCodecPriv::NeedsRewind(codec->codec()));
 }
 
 DEF_TEST(Codec_Bmp_b511820841, r) {
@@ -2679,3 +3024,141 @@ DEF_TEST(Codec_Bmp_b511820841, r) {
         codec->getPixels(info, &unusedPixels, info.minRowBytes(), &opts) != SkCodec::kSuccess);
 }
 
+#if defined(SK_CODEC_DECODES_ICO) && \
+        (defined(SK_CODEC_DECODES_PNG_WITH_LIBPNG) || defined(SK_CODEC_DECODES_PNG_WITH_RUST))
+DEF_SERIAL_TEST(Ico_usesRegisteredPngDecoder, r) {
+    sk_sp<SkData> icoData = make_ico_from_png_resource(r, "images/mandrill_128.png");
+
+    ScopedCodecDecoders scopedDecoders;
+    // Register a custom PNG decoder that returns a different image ("images/plane.png", 250x126)
+    // than the embedded PNG ("images/mandrill_128.png", 128x128) to verify without static state
+    // that SkIcoCodec delegates to the runtime-registered PNG decoder (allowing callers to choose
+    // priority when both libpng and Rust PNG are compiled in) rather than calling a compiled-in PNG
+    // decoder directly.
+#if defined(SK_CODEC_DECODES_PNG_WITH_LIBPNG)
+    SkCodecs::Register({
+            "png",
+            SkPngDecoder::IsPng,
+            [](std::unique_ptr<SkStream>, SkCodec::Result* result, SkCodecs::DecodeContext ctx)
+                    -> std::unique_ptr<SkCodec> {
+                return SkPngDecoder::Decode(GetResourceAsStream("images/plane.png"), result, ctx);
+            },
+    });
+#elif defined(SK_CODEC_DECODES_PNG_WITH_RUST)
+    SkCodecs::Register({
+            "png",
+            SkPngRustDecoder::IsPng,
+            [](std::unique_ptr<SkStream>, SkCodec::Result* result, SkCodecs::DecodeContext ctx)
+                    -> std::unique_ptr<SkCodec> {
+                return SkPngRustDecoder::Decode(
+                        GetResourceAsStream("images/plane.png"), result, ctx);
+            },
+    });
+#endif
+
+    std::unique_ptr<SkCodec> codec = SkCodec::MakeFromStream(SkMemoryStream::Make(icoData));
+    REPORTER_ASSERT(r, codec != nullptr);
+    if (codec) {
+        REPORTER_ASSERT(r,
+                        codec->dimensions() == SkISize::Make(250, 126),
+                        "Expected SkIcoCodec to use the registered PNG decoder");
+    }
+}
+
+DEF_SERIAL_TEST(Ico_fallbackWhenPngNotRegistered, r) {
+    ScopedCodecDecoders scopedDecoders;
+    scopedDecoders.clear();
+    SkCodecs::Register(SkIcoDecoder::Decoder());
+
+    sk_sp<SkData> icoData = make_ico_from_png_resource(r, "images/mandrill_128.png");
+
+    // Even though no "png" decoder is registered in SkCodecs, SkIcoCodec should fall back to a
+    // compiled-in PNG decoder (libpng or Rust PNG).
+    std::unique_ptr<SkCodec> codec = SkCodec::MakeFromStream(SkMemoryStream::Make(icoData));
+    REPORTER_ASSERT(r,
+                    codec != nullptr,
+                    "Expected fallback to built-in PNG decoder when PNG is not registered");
+}
+#endif  // SK_CODEC_DECODES_ICO && (SK_CODEC_DECODES_PNG_WITH_LIBPNG ||
+        // SK_CODEC_DECODES_PNG_WITH_RUST)
+
+DEF_TEST(Codec_budgeted_buffer, r) {
+    std::unique_ptr<SkStream> stream(GetResourceAsStream("images/baby_tux.png"));
+    REPORTER_ASSERT(r, stream);
+    if (!stream) {
+        return;
+    }
+    std::unique_ptr<SkCodec> codec = SkCodec::MakeFromStream(std::move(stream));
+    REPORTER_ASSERT(r, codec);
+    if (!codec) {
+        return;
+    }
+
+    // Initialize the codec's decode budget via startIncrementalDecode.
+    SkAutoPixmapStorage pm;
+    pm.alloc(codec->getInfo());
+    SkCodec::Options opts;
+    opts.fMaxDecodeMemory = 1024;
+    REPORTER_ASSERT(r,
+                    codec->startIncrementalDecode(
+                            codec->getInfo(), pm.writable_addr(), pm.rowBytes(), &opts) ==
+                            SkCodec::kSuccess);
+
+    SkCodecPriv::BudgetedBuffer buf;
+    REPORTER_ASSERT(r, buf.empty());
+    REPORTER_ASSERT(r, buf.size() == 0);
+    REPORTER_ASSERT(r, buf.data() == nullptr);
+    REPORTER_ASSERT(r, buf.span().empty());
+
+    // Zero-byte allocation succeeds and remains empty.
+    REPORTER_ASSERT(r, buf.allocateFromBudget(codec.get(), 0) == SkCodec::kSuccess);
+    REPORTER_ASSERT(r, buf.empty());
+    REPORTER_ASSERT(r, buf.size() == 0);
+
+    // Zero-initialized allocation within budget.
+    REPORTER_ASSERT(r, buf.allocateFromBudget(codec.get(), 64) == SkCodec::kSuccess);
+    REPORTER_ASSERT(r, !buf.empty());
+    REPORTER_ASSERT(r, buf.size() == 64);
+    REPORTER_ASSERT(r, buf.span().size() == 64);
+    for (uint8_t b : buf.span()) {
+        REPORTER_ASSERT(r, b == 0);
+    }
+    buf.span()[0] = 42;
+
+    // Move construction transfers ownership and zeroes the source size.
+    SkCodecPriv::BudgetedBuffer moveConstructed(std::move(buf));
+    REPORTER_ASSERT(r, buf.empty());            // NOLINT(bugprone-use-after-move)
+    REPORTER_ASSERT(r, buf.size() == 0);        // NOLINT(bugprone-use-after-move)
+    REPORTER_ASSERT(r, buf.data() == nullptr);  // NOLINT(bugprone-use-after-move)
+    REPORTER_ASSERT(r, buf.span().empty());     // NOLINT(bugprone-use-after-move)
+    REPORTER_ASSERT(r, moveConstructed.size() == 64);
+    REPORTER_ASSERT(r, moveConstructed.span()[0] == 42);
+
+    // Move assignment transfers ownership and zeroes the source size.
+    SkCodecPriv::BudgetedBuffer moveAssigned;
+    moveAssigned = std::move(moveConstructed);
+    REPORTER_ASSERT(r, moveConstructed.empty());            // NOLINT(bugprone-use-after-move)
+    REPORTER_ASSERT(r, moveConstructed.size() == 0);        // NOLINT(bugprone-use-after-move)
+    REPORTER_ASSERT(r, moveConstructed.data() == nullptr);  // NOLINT(bugprone-use-after-move)
+    REPORTER_ASSERT(r, moveAssigned.size() == 64);
+    REPORTER_ASSERT(r, moveAssigned.span()[0] == 42);
+
+    // Explicit reset clears the buffer before reusing it for a new allocation.
+    moveAssigned.reset();
+    REPORTER_ASSERT(r, moveAssigned.empty());
+    REPORTER_ASSERT(r, moveAssigned.size() == 0);
+    REPORTER_ASSERT(r, moveAssigned.data() == nullptr);
+
+    // Uninitialized allocation within budget.
+    REPORTER_ASSERT(r,
+                    moveAssigned.allocateFromBudget(codec.get(), 32, /*zeroInit=*/false) ==
+                            SkCodec::kSuccess);
+    REPORTER_ASSERT(r, moveAssigned.size() == 32);
+
+    // Allocation exceeding remaining budget returns kOutOfMemory and leaves the buffer empty.
+    moveAssigned.reset();
+    REPORTER_ASSERT(r, moveAssigned.allocateFromBudget(codec.get(), 2048) == SkCodec::kOutOfMemory);
+    REPORTER_ASSERT(r, moveAssigned.empty());
+    REPORTER_ASSERT(r, moveAssigned.size() == 0);
+    REPORTER_ASSERT(r, moveAssigned.data() == nullptr);
+}

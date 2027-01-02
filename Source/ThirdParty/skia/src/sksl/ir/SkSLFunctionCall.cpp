@@ -1022,23 +1022,21 @@ std::string FunctionCall::description(OperatorPrecedence) const {
 
 static bool argument_and_parameter_flags_match(const Expression& argument,
                                                const Variable& parameter) {
-    // If the function parameter has a pixel format, the argument being passed in must have a
-    // matching pixel format.
-    LayoutFlags paramPixelFormat = parameter.layout().fFlags & LayoutFlag::kAllPixelFormats;
-    if (paramPixelFormat != LayoutFlag::kNone) {
-        // The only SkSL type that supports pixel-format qualifiers is a storage texture.
-        if (parameter.type().isStorageTexture()) {
-            // Storage textures are opaquely typed, so there's no way to specify one other than by
-            // directly accessing a variable.
-            if (!argument.is<VariableReference>()) {
-                return false;
-            }
+    // If the function parameter is a storage texture or readonly texture, the pixel format of the
+    // argument must match the parameter's pixel format (including when neither has a format).
+    if (parameter.type().isStorageTexture() || parameter.type().isReadOnlyTexture()) {
+        // Currently, we do not support texture arrays, so GetRootVariable isn't completely
+        // necessary (we only need to trace back the variable reference), but this may be added in
+        // the future.
+        const Variable* var = Analysis::GetRootVariable(argument);
+        if (!var) {
+            return false;
+        }
 
-            // The variable's pixel-format flags must match. (Only one pixel-format bit can be set.)
-            const Variable& var = *argument.as<VariableReference>().variable();
-            if ((var.layout().fFlags & LayoutFlag::kAllPixelFormats) != paramPixelFormat) {
-                return false;
-            }
+        LayoutFlags argPixelFormat = var->layout().fFlags & LayoutFlag::kAllPixelFormats;
+        LayoutFlags paramPixelFormat = parameter.layout().fFlags & LayoutFlag::kAllPixelFormats;
+        if (argPixelFormat != paramPixelFormat) {
+            return false;
         }
     }
 
@@ -1263,6 +1261,29 @@ std::unique_ptr<Expression> FunctionCall::Convert(const Context& context,
         }
     }
 
+    if (function.intrinsicKind() == k_subgroupBroadcast_IntrinsicKind ||
+        function.intrinsicKind() == k_subgroupShuffle_IntrinsicKind) {
+        // SPIR-V before 1.5 requires the id operand of OpGroupNonUniformBroadcast to come from a
+        // constant instruction, and GLSL and WGSL require a constant expression as well. Code
+        // generators rely on this to emit the broadcast id as a literal. subgroupShuffle accepts
+        // a dynamic id. WGSL rejects a constant id outside [0, 128) for both, so SkSL does too,
+        // rather than failing only when targeting WGSL.
+        SkASSERT(arguments.size() == 2);
+        const bool isBroadcast = function.intrinsicKind() == k_subgroupBroadcast_IntrinsicKind;
+        SKSL_INT id;
+        if (!ConstantFolder::GetConstantInt(*arguments[1], &id)) {
+            if (isBroadcast) {
+                context.fErrors->error(arguments[1]->position(),
+                                       "subgroupBroadcast id must be a constant expression");
+                return nullptr;
+            }
+        } else if (id < 0 || id >= 128) {
+            context.fErrors->error(arguments[1]->position(),
+                                   std::string(function.name()) + " id must be less than 128");
+            return nullptr;
+        }
+    }
+
     if (function.intrinsicKind() == k_eval_IntrinsicKind) {
         // This is a method call on an effect child. Translate it into a ChildCall, which simplifies
         // handling in the generators and analysis code.
@@ -1294,8 +1315,7 @@ std::unique_ptr<Expression> FunctionCall::Make(const Context& context,
         }
     }
 
-    return std::make_unique<FunctionCall>(pos, returnType, &function, std::move(arguments),
-                                          /*stablePointer=*/nullptr);
+    return std::make_unique<FunctionCall>(pos, returnType, &function, std::move(arguments));
 }
 
 }  // namespace SkSL

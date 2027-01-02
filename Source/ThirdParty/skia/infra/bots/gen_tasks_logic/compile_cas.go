@@ -48,7 +48,6 @@ var (
 		".bazelversion",
 		".clang-format",
 		".clang-tidy",
-		".vpython3",
 		"BUILD.bazel",
 		"DEPS", // Needed by bin/fetch-ninja
 		"MODULE.bazel",
@@ -69,7 +68,6 @@ var (
 		"infra/bots/assets/clang_win/VERSION",
 		"infra/bots/run_recipe.py",
 		"infra/bots/task_drivers",
-		"infra/canvaskit",
 		"package.json",
 		"package-lock.json",
 		"requirements.txt",
@@ -77,6 +75,7 @@ var (
 		"rust",
 		"third_party/externals",
 		"toolchain",
+		"vpython.toml",
 	}
 )
 

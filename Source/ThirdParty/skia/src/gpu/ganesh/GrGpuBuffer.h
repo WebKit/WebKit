@@ -11,6 +11,7 @@
 #include "include/private/gpu/ganesh/GrTypesPriv.h"
 #include "src/gpu/ganesh/GrBuffer.h"
 #include "src/gpu/ganesh/GrGpuResource.h"
+#include "src/partition_alloc/raw_ptr_exclusion.h"
 
 #include <cstddef>
 #include <string_view>
@@ -94,7 +95,7 @@ public:
      *
      * @return returns true if the update succeeds, false otherwise.
      */
-    bool updateData(const void* src, size_t offset, size_t size, bool preserve);
+    [[nodiscard]] bool updateData(const void* src, size_t offset, size_t size, bool preserve);
 
     GrGpuBufferType intendedType() const { return fIntendedType; }
 
@@ -116,7 +117,8 @@ protected:
         kWriteDiscard,
     };
 
-    void* fMapPtr;
+    // RAW_PTR_EXCLUSION: Performance: +3.0% on vertexcolorspace_half.
+    RAW_PTR_EXCLUSION void* fMapPtr;
 
 private:
     /** Currently MapType is determined entirely by the buffer type, as documented in map(). */
