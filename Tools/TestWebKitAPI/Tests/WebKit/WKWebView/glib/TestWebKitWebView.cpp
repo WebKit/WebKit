@@ -26,6 +26,10 @@
 #include <wtf/glib/GRefPtr.h>
 #include <wtf/glib/GSpanExtras.h>
 
+#if USE(GTK4)
+#include <webkit/WebKitWebViewBaseInternal.h>
+#endif
+
 class IsPlayingAudioWebViewTest : public WebViewTest {
 public:
     MAKE_GLIB_TEST_FIXTURE(IsPlayingAudioWebViewTest);
@@ -1790,6 +1794,28 @@ static void testWebViewCloseAfterReparent(PresentationWebViewTest* test, gconstp
     gtk_window_set_child(window, GTK_WIDGET(webView.get()));
 }
 
+static void testWebViewCloseDuringBackSwipe(Test* test, gconstpointer)
+{
+    auto webView = test->createWebView();
+    test->assertObjectIsDeletedWhenTestFinishes(G_OBJECT(webView.get()));
+    webkit_settings_set_enable_back_forward_navigation_gestures(webkit_web_view_get_settings(webView.get()), TRUE);
+
+    auto* window = gtk_window_new();
+    gtk_window_set_child(GTK_WINDOW(window), GTK_WIDGET(webView.get()));
+    gtk_widget_show(window);
+
+    for (const char* path : { "/", "/?next" }) {
+        webkit_web_view_load_uri(webView.get(), gServer->getURIForPath(path).legacyCStringPointer());
+        while (webkit_web_view_is_loading(webView.get()))
+            g_main_context_iteration(nullptr, TRUE);
+    }
+    g_assert_true(webkit_web_view_can_go_back(webView.get()));
+
+    g_assert_true(webkitWebViewBaseBeginBackSwipeForTesting(WEBKIT_WEB_VIEW_BASE(webView.get())));
+    gtk_window_destroy(GTK_WINDOW(window));
+    webView = nullptr;
+}
+
 #endif
 
 static void testWebViewSnapshot(SnapshotWebViewTest* test, gconstpointer)
@@ -2910,6 +2936,7 @@ void beforeAll()
     PresentationWebViewTest::add("WebKitWebView", "presentation-after-rapid-reparent", testWebViewPresentationAfterRapidReparent);
     PresentationWebViewTest::add("WebKitWebView", "presentation-after-reparent-during-load", testWebViewPresentationAfterReparentDuringLoad);
     PresentationWebViewTest::add("WebKitWebView", "close-after-reparent", testWebViewCloseAfterReparent);
+    Test::add("WebKitWebView", "close-during-back-swipe", testWebViewCloseDuringBackSwipe);
     AcceleratedPresentationWebViewTest::add("WebKitWebView", "accelerated-presentation-without-damage", [](AcceleratedPresentationWebViewTest* test, gconstpointer data) {
         testWebViewPresentationWithoutDamage(test, data);
     });

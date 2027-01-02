@@ -63,4 +63,5 @@ WK_EXPORT void webkitWebViewBaseSynthesizeTouchEvent(WebKitWebViewBase*, TouchEv
 #endif
 
 WK_EXPORT SkImage* webkitWebViewBaseSnapshotForTesting(WebKitWebViewBase*);
+WK_EXPORT bool webkitWebViewBaseBeginBackSwipeForTesting(WebKitWebViewBase*);
 

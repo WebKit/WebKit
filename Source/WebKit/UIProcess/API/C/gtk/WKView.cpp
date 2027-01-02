@@ -30,6 +30,7 @@
 
 #include "WKAPICast.h"
 #include "WKViewPrivate.h"
+#include "WebKitWebViewBaseInternal.h"
 #include "WebKitWebViewBasePrivate.h"
 
 using namespace WebKit;

@@ -899,6 +899,8 @@ static void webkitWebViewBaseDispose(GObject* gobject)
         webView->priv->pointerLockManager = nullptr;
     }
     webView->priv->inputMethodFilter.setContext(nullptr);
+    if (RefPtr controller = std::exchange(webView->priv->viewGestureController, nullptr))
+        controller->cancelSwipe();
     webView->priv->pageProxy->close();
     webView->priv->acceleratedBackingStore = nullptr;
 #if ENABLE(FULLSCREEN_API)
