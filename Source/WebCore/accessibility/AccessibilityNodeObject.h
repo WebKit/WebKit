@@ -268,7 +268,7 @@ protected:
     AccessibilityRole determineListRoleWithCleanChildren();
     enum class TreatStyleFormatGroupAsInline : bool { No, Yes };
     AccessibilityRole determineAccessibilityRoleFromNode(TreatStyleFormatGroupAsInline = TreatStyleFormatGroupAsInline::No) const;
-    static bool isListItemInNonListContainer(const Element&);
+    bool isListItemInNonListContainer() const;
     AccessibilityRole roleFromInputElement(const HTMLInputElement&) const;
     AccessibilityRole ariaRoleAttribute() const final { return m_ariaRole; }
     virtual AccessibilityRole determineAriaRoleAttribute() const;

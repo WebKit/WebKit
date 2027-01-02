@@ -528,6 +528,12 @@ bool AccessibilityNodeObject::matchesTextAreaRole() const
     return is<HTMLTextAreaElement>(node()) || hasContentEditableAttributeSet();
 }
 
+static bool isListElement(const Element& element)
+{
+    auto elementName = element.elementName();
+    return elementName == ElementName::HTML_ul || elementName == ElementName::HTML_ol || elementName == ElementName::HTML_menu || elementName == ElementName::HTML_dir;
+}
+
 AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(TreatStyleFormatGroupAsInline treatStyleFormatGroupAsInline) const
 {
     AXTRACE("AccessibilityNodeObject::determineAccessibilityRoleFromNode"_s);
@@ -563,7 +569,7 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
 
     auto elementName = element->elementName();
     if (elementName == ElementName::HTML_li)
-        return isListItemInNonListContainer(*element) ? AccessibilityRole::Generic : AccessibilityRole::ListItem;
+        return isListItemInNonListContainer() ? AccessibilityRole::Generic : AccessibilityRole::ListItem;
     if (elementName == ElementName::HTML_button)
         return buttonRoleType();
     if (elementName == ElementName::HTML_legend)
@@ -610,9 +616,7 @@ AccessibilityRole AccessibilityNodeObject::determineAccessibilityRoleFromNode(Tr
     if (elementName == ElementName::HTML_dl)
         return AccessibilityRole::DescriptionList;
 
-    if (elementName == ElementName::HTML_menu
-        || elementName == ElementName::HTML_ol
-        || elementName == ElementName::HTML_ul)
+    if (isListElement(*element))
         return AccessibilityRole::List;
 
     if (elementName == ElementName::HTML_fieldset)
@@ -1251,31 +1255,43 @@ bool AccessibilityNodeObject::isPressed() const
     return element && element->active();
 }
 
-bool AccessibilityNodeObject::isListItemInNonListContainer(const Element& element)
+bool AccessibilityNodeObject::isListItemInNonListContainer() const
 {
-    if (element.elementName() != ElementName::HTML_li)
+    RefPtr element = this->element();
+    if (!element || element->elementName() != ElementName::HTML_li)
         return false;
 
-    RefPtr parent = element.parentElement();
-    if (!parent)
-        return false;
-
-    auto parentName = parent->elementName();
-    if (parentName != ElementName::HTML_ul && parentName != ElementName::HTML_ol && parentName != ElementName::HTML_menu)
-        return false;
-
-    switch (ariaRoleToWebCoreRole(parent->attributeWithDefaultARIA(roleAttr))) {
-    case AccessibilityRole::Unknown:
-    case AccessibilityRole::List:
-    case AccessibilityRole::Directory:
-    case AccessibilityRole::Presentational:
-    // A listbox without options and a tree without tree items fall back to a list or group of list items.
-    case AccessibilityRole::ListBox:
-    case AccessibilityRole::Tree:
-        return false;
-    default:
-        return true;
+    RefPtr ancestor = element->parentElementInComposedTree();
+    if (anyObjectHasAriaOwns()) {
+        if (CheckedPtr cache = axObjectCache()) {
+            if (auto ownerIDs = cache->relatedObjectIDsFor(*this, AXRelation::OwnedBy, AXObjectCache::UpdateRelations::No); ownerIDs && !ownerIDs->isEmpty()) {
+                RefPtr owner = cache->objectForID(*ownerIDs->begin());
+                ancestor = owner ? owner->element() : nullptr;
+            }
+        }
     }
+
+    // https://w3c.github.io/html-aam/#el-li: an li that isn't an accessibility child of a list is generic.
+    for (; ancestor; ancestor = ancestor->parentElementInComposedTree()) {
+        auto ancestorRole = ariaRoleToWebCoreRole(ancestor->attributeWithDefaultARIA(roleAttr));
+        if (isListElement(*ancestor)) {
+            switch (ancestorRole) {
+            case AccessibilityRole::Unknown:
+            case AccessibilityRole::List:
+            case AccessibilityRole::Directory:
+            case AccessibilityRole::Presentational:
+            // A listbox without options and a tree without tree items fall back to a list or group of list items.
+            case AccessibilityRole::ListBox:
+            case AccessibilityRole::Tree:
+                return false;
+            default:
+                return true;
+            }
+        }
+        if (ancestorRole == AccessibilityRole::List || ancestorRole == AccessibilityRole::Directory)
+            return false;
+    }
+    return true;
 }
 
 bool AccessibilityNodeObject::isChecked() const
@@ -5163,7 +5179,7 @@ bool AccessibilityNodeObject::isUnorderedList() const
         return true;
 
     auto elementName = this->elementName();
-    return elementName == ElementName::HTML_menu || elementName == ElementName::HTML_ul;
+    return elementName == ElementName::HTML_menu || elementName == ElementName::HTML_ul || elementName == ElementName::HTML_dir;
 }
 
 bool AccessibilityNodeObject::isOrderedList() const

@@ -51,7 +51,7 @@ bool AXListHelpers::isAccessibilityList(Element& element)
 
     // Call it a list if it has no ARIA role and a list tag.
     auto name = element.elementName();
-    return hasRole(element, nullAtom()) && (name == ElementName::HTML_ul || name == ElementName::HTML_ol || name == ElementName::HTML_dl || name == ElementName::HTML_menu);
+    return hasRole(element, nullAtom()) && (name == ElementName::HTML_ul || name == ElementName::HTML_ol || name == ElementName::HTML_dl || name == ElementName::HTML_menu || name == ElementName::HTML_dir);
 }
 
 bool AXListHelpers::childHasPseudoVisibleListItemMarkers(const Node& node)
