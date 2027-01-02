@@ -47,6 +47,7 @@
 #import <wtf/MemoryPressureHandler.h>
 #import <wtf/text/MakeString.h>
 #import <wtf/text/WTFString.h>
+#import <wtf/text/cf/StringConcatenateCF.h>
 
 namespace WebKit {
 
@@ -78,7 +79,7 @@ void NetworkProcess::initializeSandbox(const AuxiliaryProcessInitializationParam
 {
     RetainPtr webKitBundle = webKitFrameworkBundle();
 
-    sandboxParameters.setOverrideSandboxProfilePath(makeString(String([webKitBundle resourcePath]), "/com.apple.WebKit.NetworkProcess.sb"_s));
+    sandboxParameters.setOverrideSandboxProfilePath(makeStringImpl(protect([webKitBundle resourcePath]).get(), "/com.apple.WebKit.NetworkProcess.sb"_s));
 
     AuxiliaryProcess::initializeSandbox(parameters, sandboxParameters);
 }

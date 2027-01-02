@@ -807,43 +807,43 @@ void NetworkProcess::removeAuthorizedDownload(DownloadID downloadID)
 #if PLATFORM(COCOA)
 static void addPathsBlockedForSandboxExtensions(const WebsiteDataStoreParameters& parameters)
 {
-    String cacheDirectory = FileSystem::parentPath(parameters.networkSessionParameters.networkCacheDirectory.impl());
-    String websiteDataDirectory = FileSystem::parentPath(parameters.networkSessionParameters.indexedDBDirectory.impl());
+    RefPtr cacheDirectory = FileSystem::parentPath(parameters.networkSessionParameters.networkCacheDirectory.impl());
+    RefPtr websiteDataDirectory = FileSystem::parentPath(parameters.networkSessionParameters.indexedDBDirectory.impl());
 #if PLATFORM(MAC)
-    std::optional<String> optionalHomeDirectory = FileSystem::homeDirectory();
+    std::optional<RefPtr<StringImpl>> optionalHomeDirectory = FileSystem::homeDirectory();
     RELEASE_ASSERT(optionalHomeDirectory);
-    String homeDirectory = *optionalHomeDirectory;
-    String homeRelativeHTTPStoragesDirectory = makeString(homeDirectory, "/Library/HTTPStorages"_s);
-    String homeRelativeKeychainDirectory = makeString(homeDirectory, "/Library/Keychains"_s);
+    RefPtr homeDirectory = WTF::move(*optionalHomeDirectory);
+    RefPtr homeRelativeHTTPStoragesDirectory = makeStringImpl(homeDirectory, "/Library/HTTPStorages"_s);
+    RefPtr homeRelativeKeychainDirectory = makeStringImpl(homeDirectory, "/Library/Keychains"_s);
 #else
-    String homeDirectory = "/var/mobile"_s;
+    RefPtr homeDirectory = "/var/mobile"_si;
     String containerCachesDirectory = parameters.containerCachesDirectory;
 #endif
-    String homeRelativePreferencesDirectory = makeString(homeDirectory, "/Library/Preferences"_s);
+    RefPtr homeRelativePreferencesDirectory = makeStringImpl(homeDirectory, "/Library/Preferences"_s);
 
-    Vector<String> subPathsBlocked = {
-        "/Library/Keychains"_s,
-        "/Library/Preferences"_s,
-        "/private/var/db"_s,
-        cacheDirectory,
+    Vector<RefPtr<StringImpl>> subPathsBlocked = {
+        "/Library/Keychains"_si,
+        "/Library/Preferences"_si,
+        "/private/var/db"_si,
+        WTF::move(cacheDirectory),
 #if PLATFORM(MAC)
-        homeRelativeHTTPStoragesDirectory,
-        homeRelativeKeychainDirectory,
+        WTF::move(homeRelativeHTTPStoragesDirectory),
+        WTF::move(homeRelativeKeychainDirectory),
 #else
-        "/private/var/Managed Preferences"_s,
-        "/private/var/MobileAsset"_s,
-        "/private/var/preferences"_s,
+        "/private/var/Managed Preferences"_si,
+        "/private/var/MobileAsset"_si,
+        "/private/var/preferences"_si,
 #endif
-        homeRelativePreferencesDirectory,
-        parameters.cookieStoragePath,
-        websiteDataDirectory
+        WTF::move(homeRelativePreferencesDirectory),
+        parameters.cookieStoragePath.impl(),
+        WTF::move(websiteDataDirectory)
     };
     addSubPathsBlockedForSandboxExtension(WTF::move(subPathsBlocked));
 
-    Vector<String> pathsBlocked = {
+    Vector<RefPtr<StringImpl>> pathsBlocked = {
 #if PLATFORM(MAC)
-        "/private/etc/services"_s,
-        "/private/etc/hosts"_s,
+        "/private/etc/services"_si,
+        "/private/etc/hosts"_si,
 #endif
     };
     addPathsBlockedForSandboxExtension(WTF::move(pathsBlocked));

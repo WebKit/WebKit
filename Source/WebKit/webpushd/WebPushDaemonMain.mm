@@ -54,6 +54,7 @@
 #import <wtf/spi/darwin/XPCSPI.h>
 #import <wtf/text/MakeString.h>
 #import <wtf/text/UTF8CStringView.h>
+#import <wtf/text/cf/StringConcatenateCF.h>
 
 #if USE(APPLE_INTERNAL_SDK) && __has_include(<WebKitAdditions/WebPushDaemonMainAdditions.mm>)
 #import <WebKitAdditions/WebPushDaemonMainAdditions.mm>
@@ -106,20 +107,19 @@ static void applySandbox()
 #if PLATFORM(MAC)
 #if ENABLE(RELOCATABLE_WEBPUSHD)
     static ASCIILiteral profileName = "/com.apple.WebKit.webpushd.relocatable.mac.sb"_s;
-    static ASCIILiteral userDirectorySuffix = "com.apple.webkit.webpushd.relocatable"_s;
+    RefPtr userDirectorySuffix = "com.apple.webkit.webpushd.relocatable"_si;
 #else
     static ASCIILiteral profileName = "/com.apple.WebKit.webpushd.mac.sb"_s;
-    static ASCIILiteral userDirectorySuffix = "com.apple.webkit.webpushd"_s;
+    RefPtr userDirectorySuffix = "com.apple.webkit.webpushd"_si;
 #endif
     RetainPtr bundle = webKitFrameworkBundle();
-    auto profilePath = makeString(String([bundle resourcePath]), profileName);
-    if (FileSystem::fileExists(profilePath.impl())) {
-        AuxiliaryProcess::applySandboxProfileForDaemon(profilePath, userDirectorySuffix);
+    RefPtr profilePath = makeStringImpl(protect([bundle resourcePath]).get(), profileName);
+    if (FileSystem::fileExists(profilePath)) {
+        AuxiliaryProcess::applySandboxProfileForDaemon(WTF::move(profilePath), WTF::move(userDirectorySuffix));
         return;
     }
 
-    auto oldProfilePath = makeString(String([bundle resourcePath]), "/com.apple.WebKit.webpushd.sb"_s);
-    AuxiliaryProcess::applySandboxProfileForDaemon(oldProfilePath, "com.apple.webkit.webpushd"_s);
+    AuxiliaryProcess::applySandboxProfileForDaemon(makeStringImpl(protect([bundle resourcePath]).get(), "/com.apple.WebKit.webpushd.sb"_s), "com.apple.webkit.webpushd"_si);
 #endif
 }
 

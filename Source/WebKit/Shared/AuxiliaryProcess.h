@@ -110,7 +110,7 @@ public:
     void setQOS(int latencyQOS, int throughputQOS);
 #endif
 
-    static void applySandboxProfileForDaemon(const String& profilePath, const String& userDirectorySuffix);
+    static void applySandboxProfileForDaemon(RefPtr<StringImpl>&& profilePath, RefPtr<StringImpl>&& userDirectorySuffix);
 
     IPC::Connection* parentProcessConnection() const LIFETIME_BOUND { return m_connection.get(); }
 

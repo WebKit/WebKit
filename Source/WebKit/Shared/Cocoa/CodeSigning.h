@@ -32,10 +32,10 @@
 namespace WebKit {
 
 // These functions return a null string if the process is unsigned.
-WEBKIT_SHARED_EXPORT String codeSigningIdentifierForCurrentProcess();
-String codeSigningIdentifier(xpc_connection_t);
-WEBKIT_SHARED_EXPORT String codeSigningIdentifier(audit_token_t);
+WEBKIT_SHARED_EXPORT RefPtr<StringImpl> codeSigningIdentifierForCurrentProcess();
+RefPtr<StringImpl> codeSigningIdentifier(xpc_connection_t);
+WEBKIT_SHARED_EXPORT RefPtr<StringImpl> codeSigningIdentifier(audit_token_t);
 WEBKIT_SHARED_EXPORT bool currentProcessIsPlatformBinary();
-WEBKIT_SHARED_EXPORT std::pair<String, bool> codeSigningIdentifierAndPlatformBinaryStatus(xpc_connection_t);
+WEBKIT_SHARED_EXPORT std::pair<RefPtr<StringImpl>, bool> codeSigningIdentifierAndPlatformBinaryStatus(xpc_connection_t);
 
 } // namespace WebKit

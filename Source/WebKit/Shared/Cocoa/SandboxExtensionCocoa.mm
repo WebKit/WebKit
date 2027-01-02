@@ -151,14 +151,14 @@ RefPtr<SandboxExtension> SandboxExtension::create(Handle&& handle)
     return adoptRef(new SandboxExtension(handle));
 }
 
-String stringByResolvingSymlinksInPath(StringView path)
+RefPtr<StringImpl> stringByResolvingSymlinksInPath(StringView path)
 {
     char resolvedPath[PATH_MAX] = { 0 };
     posixRealpath(makeUTF8CString(path), resolvedPath);
-    return String::fromUTF8(resolvedPath);
+    return StringImpl::fromUTF8(resolvedPath);
 }
 
-String resolveAndCreateReadWriteDirectoryForSandboxExtension(StringView path)
+RefPtr<StringImpl> resolveAndCreateReadWriteDirectoryForSandboxExtension(StringView path)
 {
     NSError *error = nil;
     auto nsPath = path.createNSStringWithoutCopying();
@@ -171,11 +171,11 @@ String resolveAndCreateReadWriteDirectoryForSandboxExtension(StringView path)
     return resolvePathForSandboxExtension(path);
 }
 
-String resolvePathForSandboxExtension(StringView path)
+RefPtr<StringImpl> resolvePathForSandboxExtension(StringView path)
 {
-    String resolvedPath = stringByResolvingSymlinksInPath(path);
-    if (resolvedPath.isNull()) {
-        RELEASE_LOG_ERROR(Sandbox, "Could not create a valid file system representation for the string '%s' of length %u", resolvedPath, resolvedPath.length());
+    RefPtr resolvedPath = stringByResolvingSymlinksInPath(path);
+    if (!resolvedPath) {
+        RELEASE_LOG_ERROR(Sandbox, "Could not create a valid file system representation for the string '%s' of length %u", resolvedPath, length(resolvedPath));
         return { };
     }
 
@@ -227,13 +227,13 @@ auto SandboxExtension::createReadOnlyHandlesForFiles(ASCIILiteral logLabel, cons
 
 auto SandboxExtension::createHandleForReadWriteDirectory(StringView path) -> std::optional<Handle>
 {
-    String resolvedPath = resolveAndCreateReadWriteDirectoryForSandboxExtension(path);
-    if (resolvedPath.isNull())
+    RefPtr resolvedPath = resolveAndCreateReadWriteDirectoryForSandboxExtension(path);
+    if (!resolvedPath)
         return std::nullopt;
     return createHandleWithoutResolvingPath(resolvedPath, Type::ReadWrite);
 }
 
-auto SandboxExtension::createHandleForTemporaryFile(StringView prefix, Type type) -> std::optional<std::pair<Handle, String>>
+auto SandboxExtension::createHandleForTemporaryFile(StringView prefix, Type type) -> std::optional<std::pair<Handle, RefPtr<StringImpl>>>
 {
     Handle handle;
     ASSERT(!handle.m_sandboxExtension);
@@ -251,11 +251,11 @@ auto SandboxExtension::createHandleForTemporaryFile(StringView prefix, Type type
     // Append the file name.
     path.append(makeUTF8CString(prefix).span());
 
-    auto pathString = String::fromUTF8(borrow(path)->span());
-    if (pathString.isNull())
+    RefPtr pathString = StringImpl::fromUTF8(borrow(path)->span());
+    if (!pathString)
         return std::nullopt;
     
-    handle.m_sandboxExtension = SandboxExtensionImpl::create(FileSystem::fileSystemRepresentation(pathString.impl()), type);
+    handle.m_sandboxExtension = SandboxExtensionImpl::create(FileSystem::fileSystemRepresentation(pathString), type);
 
     if (!handle.m_sandboxExtension) {
         SAFE_WTFLOGALWAYS("Could not create a sandbox extension for temporary file '%s'", pathString);

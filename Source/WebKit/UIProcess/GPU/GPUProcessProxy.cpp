@@ -162,13 +162,13 @@ GPUProcessProxy* GPUProcessProxy::singletonIfCreated()
 }
 
 #if USE(SANDBOX_EXTENSIONS_FOR_CACHE_AND_TEMP_DIRECTORY_ACCESS)
-static String gpuProcessCachesDirectory()
+static RefPtr<StringImpl> gpuProcessCachesDirectory()
 {
     constexpr ASCIILiteral cacheDirectory = "/Library/Caches/com.apple.WebKit.GPU/"_s;
 
-    String path = WebsiteDataStore::cacheDirectoryInContainerOrHomeDirectory(cacheDirectory);
+    RefPtr path = WebsiteDataStore::cacheDirectoryInContainerOrHomeDirectory(cacheDirectory);
 
-    FileSystem::makeAllDirectories(path.impl());
+    FileSystem::makeAllDirectories(path);
     
     return path;
 }
@@ -212,8 +212,8 @@ GPUProcessProxy::GPUProcessProxy()
             parameters.containerCachesDirectoryExtensionHandle = WTF::move(*handle);
     }
 
-    if (!containerTemporaryDirectory.isEmpty()) {
-        auto tempDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(FileSystem::pathByAppendingComponent(containerTemporaryDirectory, gpuServiceName));
+    if (!isEmpty(containerTemporaryDirectory)) {
+        RefPtr tempDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(FileSystem::pathByAppendingComponent(containerTemporaryDirectory, gpuServiceName));
         if (auto handle = SandboxExtension::createHandleWithoutResolvingPath(tempDirectory, SandboxExtension::Type::ReadWrite))
             parameters.containerTemporaryDirectoryExtensionHandle = WTF::move(*handle);
     }

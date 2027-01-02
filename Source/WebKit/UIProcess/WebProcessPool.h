@@ -1003,15 +1003,15 @@ private:
 #endif
 
     struct Paths {
-        String injectedBundlePath;
-        String uiProcessBundleResourcePath;
+        RefPtr<StringImpl> injectedBundlePath;
+        RefPtr<StringImpl> uiProcessBundleResourcePath;
 
 #if PLATFORM(PLAYSTATION)
         String webProcessPath;
         String networkProcessPath;
 #endif
 
-        Vector<String> additionalWebProcessSandboxExtensionPaths;
+        Vector<RefPtr<StringImpl>> additionalWebProcessSandboxExtensionPaths;
     };
     Paths m_resolvedPaths;
 
@@ -1092,7 +1092,7 @@ private:
     bool m_processesShouldSuspend { false };
     HardwareKeyboardState m_hardwareKeyboardState;
 #if !USE(EXTENSIONKIT)
-    String m_cachedWebContentTempDirectory;
+    RefPtr<StringImpl> m_cachedWebContentTempDirectory;
 #endif
     const RetainPtr<NSObject> m_screenDidConnectObserver;
     const RetainPtr<NSObject> m_screenDidDisconnectObserver;
