@@ -129,7 +129,7 @@ void SVGImageElement::attributeChanged(const QualifiedName& name, const AtomStri
     switch (name.nodeName()) {
     case AttributeNames::preserveAspectRatioAttr:
         m_preserveAspectRatio->setBaseValInternal(SVGPreserveAspectRatioValue { newValue });
-        return;
+        break;
     case AttributeNames::xAttr:
         Ref { m_x }->setBaseValInternal(SVGLengthValue::construct(SVGLengthMode::Width, newValue, parseError));
         break;
