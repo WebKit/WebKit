@@ -34,6 +34,7 @@
 #import "MediaPlayerPrivateRemoteMessages.h"
 #import "RemoteVideoFrameObjectHeap.h"
 #import "RemoteVideoFrameProxyProperties.h"
+#import "RemoteVideoToolboxPluginDecoder.h"
 #import <QuartzCore/QuartzCore.h>
 #import <WebCore/ColorSpace.h>
 #import <WebCore/FloatRect.h>
@@ -64,6 +65,18 @@ std::optional<WebCore::FloatRect> RemoteMediaPlayerProxy::hostedVideoLayerBounds
         return std::nullopt;
     return m_layerHostingContextManager->rootLayerBoundsForTesting();
 }
+
+#if PLATFORM(MAC)
+String RemoteMediaPlayerProxy::mediaPlayerVideoDecoderRoutingIdentifier() const
+{
+    auto preferences = sharedPreferencesForWebProcess();
+    if (!preferences || !preferences->videoToolboxDecodingInContentProcessEnabled)
+        return { };
+    if (m_videoDecoderRoutingIdentifier.isEmpty())
+        m_videoDecoderRoutingIdentifier = registerVideoDecoderRoutingIdentifier(m_webProcessConnection->uniqueID());
+    return m_videoDecoderRoutingIdentifier;
+}
+#endif
 
 void RemoteMediaPlayerProxy::mediaPlayerRenderingModeChanged()
 {

@@ -1438,6 +1438,7 @@ public:
     void elementIsActiveNowPlayingSessionInGPUProcess(HTMLMediaElement&, DOMPromiseDeferred<IDLBoolean>&&);
     void elementIsRemoteCommandTargetInGPUProcess(HTMLMediaElement&, DOMPromiseDeferred<IDLBoolean>&&);
     void hostedVideoLayerBoundsInGPUProcess(HTMLMediaElement&, DOMPromiseDeferred<IDLInterface<DOMRect>>&&);
+    void decodeVP9WithVideoToolboxPluginInGPUProcess(const ArrayBuffer& frame, uint8_t colorPrimaries, uint8_t transferCharacteristics, uint8_t matrixCoefficients, DOMPromiseDeferred<IDLSequence<IDLUnsignedLong>>&&);
 
 #endif // ENABLE(VIDEO)
 

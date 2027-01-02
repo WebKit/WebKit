@@ -63,7 +63,9 @@ public:
         std::optional<uint64_t> duration;
     };
 
-    NODELETE static bool isVPXSupported();
+    NODELETE static bool isLibVPXSupported();
+    // Once called, constructing a VideoDecoder is a fatal error and isLibVPXSupported() returns false.
+    WEBCORE_EXPORT static void forbidCreation();
     static bool isAV1Supported(const AV1CodecConfigurationRecord&, HardwareAcceleration = HardwareAcceleration::Yes);
 #if ENABLE(AV1)
     // Lets the software AV1 decoder output layouts and bit depths other than 8-bit 4:2:0.

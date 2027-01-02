@@ -238,6 +238,13 @@ const std::optional<Vector<FourCC>>& MediaPlayerClient::allowedMediaCaptionForma
     return nullOptionalFourCCVector();
 }
 
+#if PLATFORM(MAC)
+String MediaPlayerClient::mediaPlayerVideoDecoderRoutingIdentifier() const
+{
+    return { };
+}
+#endif
+
 class NullMediaResourceLoader final
     : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<NullMediaResourceLoader>
     , public PlatformMediaResourceLoader {
@@ -2130,6 +2137,13 @@ void MediaPlayer::playerContentBoxRectChanged(const LayoutRect& rect)
 void MediaPlayer::onNewVideoFrameMetadata(VideoFrameMetadata&& metadata, RetainPtr<CVPixelBufferRef>&& buffer)
 {
     protect(client())->mediaPlayerOnNewVideoFrameMetadata(WTF::move(metadata), WTF::move(buffer));
+}
+#endif
+
+#if PLATFORM(MAC)
+String MediaPlayer::videoDecoderRoutingIdentifier() const
+{
+    return protect(client())->mediaPlayerVideoDecoderRoutingIdentifier();
 }
 #endif
 

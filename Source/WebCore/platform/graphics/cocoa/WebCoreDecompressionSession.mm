@@ -144,6 +144,13 @@ Ref<WebCoreDecompressionSession> WebCoreDecompressionSession::createRGB(Guarante
     }, dispatcher));
 }
 
+static std::atomic<bool> s_videoDecoderFallbackDisabled;
+
+void WebCoreDecompressionSession::disableVideoDecoderFallback()
+{
+    s_videoDecoderFallbackDisabled = true;
+}
+
 namespace {
 
 struct DecodedPixelFormat {
@@ -248,6 +255,17 @@ static NSDictionary *colorDecoderPixelBufferAttributesWithAlpha(CMFormatDescript
     return pixelBufferAttributesWithFormats(createNSArray(pixelFormatsWithAlphaPlane(), [](OSType format) {
         return @(format);
     }));
+}
+
+// The client's non-propagated attachments can identify the session to the VideoToolbox decoder.
+static RetainPtr<NSDictionary> pixelBufferAttributesWithAttachments(NSDictionary *attributes, NSDictionary *clientAttributes)
+{
+    RetainPtr attachments = dynamic_objc_cast<NSDictionary>([clientAttributes objectForKey:(__bridge NSString *)kCVBufferNonPropagatedAttachmentsKey]);
+    if (!attachments)
+        return attributes;
+    RetainPtr result = adoptNS([attributes mutableCopy]);
+    [result setObject:attachments forKey:(__bridge NSString *)kCVBufferNonPropagatedAttachmentsKey];
+    return result;
 }
 
 WebCoreDecompressionSession::WebCoreDecompressionSession(NSDictionary *pixelBufferAttributes, GuaranteedSerialFunctionDispatcher* dispatcher, IsAlphaDecoder isAlphaDecoder)
@@ -476,12 +494,18 @@ std::expected<RefPtr<VideoDecoderVTBSession>, OSStatus> WebCoreDecompressionSess
 
     if (!m_videoDecoderVTB) {
         RetainPtr attributes = m_pixelBufferAttributes;
-        if (m_isAlphaDecoder == IsAlphaDecoder::No && (hasSeparateAlphaStream(videoFormatDescription) || compressedAlphaData(cmSample)))
-            attributes = colorDecoderPixelBufferAttributesWithAlpha(videoFormatDescription);
+        if (m_isAlphaDecoder == IsAlphaDecoder::No && (hasSeparateAlphaStream(videoFormatDescription) || compressedAlphaData(cmSample))) {
+            RetainPtr colorAttributes = colorDecoderPixelBufferAttributesWithAlpha(videoFormatDescription);
+            attributes = pixelBufferAttributesWithAttachments(colorAttributes, attributes);
+        }
         bool requiresHardware = requiresHardwareDecoder(videoFormatDescription.get(), flags);
         m_videoDecoderVTB = VideoDecoderVTBSession::create(videoFormatDescription, bridge_cast(WTF::move(attributes)), requiresHardware ? VideoDecoderVTBSession::HardwareDecoder::Required : VideoDecoderVTBSession::HardwareDecoder::Enabled);
         if (!m_videoDecoderVTB && requiresHardware) {
             RELEASE_LOG_ERROR(Media, "Couldn't create a hardware VTDecompressionSession");
+            return makeUnexpected(kVTCouldNotFindVideoDecoderErr);
+        }
+        if (!m_videoDecoderVTB && s_videoDecoderFallbackDisabled) {
+            RELEASE_LOG_ERROR(Media, "Couldn't create a VTDecompressionSession");
             return makeUnexpected(kVTCouldNotFindVideoDecoderErr);
         }
         if (m_dispatcher->isCurrent()) {
@@ -789,7 +813,7 @@ Ref<WebCoreDecompressionSession::DecodingPromise> WebCoreDecompressionSession::d
                 m_alphaSourceFormatDescription = WTF::move(formatDescription);
             }
             if (!m_alphaDecompressionSession)
-                m_alphaDecompressionSession = adoptRef(*new WebCoreDecompressionSession(alphaDecoderPixelBufferAttributes(m_alphaDecoderIsFullRange), m_dispatcher.ptr(), IsAlphaDecoder::Yes));
+                m_alphaDecompressionSession = adoptRef(*new WebCoreDecompressionSession(pixelBufferAttributesWithAttachments(alphaDecoderPixelBufferAttributes(m_alphaDecoderIsFullRange), m_pixelBufferAttributes), m_dispatcher.ptr(), IsAlphaDecoder::Yes));
         }
         alphaSession = m_alphaDecompressionSession;
     }

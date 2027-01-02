@@ -657,6 +657,7 @@ WebProcess/GPU/media/RemoteAudioSourceProvider.cpp
 WebProcess/GPU/media/RemoteAudioSourceProviderManager.cpp
 WebProcess/GPU/media/RemoteImageDecoderAVF.cpp
 WebProcess/GPU/media/RemoteImageDecoderAVFManager.cpp
+WebProcess/GPU/media/RemoteVideoToolboxPluginDecoderProxy.cpp
 WebProcess/GPU/media/cocoa/MediaPlayerPrivateRemoteCocoa.mm @nonARC
 WebProcess/GPU/media/cocoa/VideoLayerRemoteCocoa.mm @nonARC
 WebProcess/GPU/media/ios/RemoteMediaSessionHelper.cpp
@@ -820,6 +821,7 @@ RemoteMediaSessionManagerMessageReceiver.cpp
 RemoteMediaSessionManagerProxyMessageReceiver.cpp
 RemoteRenderingBackendProxyMessageReceiver.cpp
 RemoteScrollingCoordinatorMessageReceiver.cpp
+RemoteVideoToolboxPluginDecoderProxyMessageReceiver.cpp
 RemoteWebInspectorUIMessageReceiver.cpp
 RemoteWebInspectorUIProxyMessageReceiver.cpp
 SampleBufferDisplayLayerMessageReceiver.cpp

@@ -77,6 +77,7 @@ list(APPEND PAL_PUBLIC_HEADERS
     spi/cf/CoreTextSPI.h
     spi/cf/CoreVideoSPI.h
     spi/cf/MediaAccessibilitySPI.h
+    spi/cf/VideoToolboxDecoderSPI.h
     spi/cf/VideoToolboxSPI.h
 
     spi/cg/CoreGraphicsSPI.h

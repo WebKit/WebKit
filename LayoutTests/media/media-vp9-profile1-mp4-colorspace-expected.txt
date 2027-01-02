@@ -1,0 +1,6 @@
+
+PASS VP9 profile 1 4:2:2 8-bit BT.709 in MP4 renders the colours of its standard
+PASS VP9 profile 1 4:4:4 8-bit BT.709 in MP4 renders the colours of its standard
+PASS VP9 profile 1 4:2:2 8-bit BT.601 in MP4 renders the colours of its standard
+PASS VP9 profile 1 4:4:4 8-bit BT.601 in MP4 renders the colours of its standard
+

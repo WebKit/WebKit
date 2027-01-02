@@ -57,6 +57,7 @@ private:
     bool postNowPlayingRemoteControlCommandToGPUProcessForTesting(WebCore::PlatformMediaSession::RemoteControlCommandType, const WebCore::PlatformMediaSession::RemoteCommandArgument&) final;
 #if ENABLE(VIDEO)
     void hostedVideoLayerBoundsInGPUProcessForTesting(WebCore::HTMLMediaElementIdentifier, CompletionHandler<void(std::optional<WebCore::FloatRect>)>&&) final;
+    void decodeWithVideoToolboxPluginInGPUProcessForTesting(WebCore::MediaSamplesBlock&&, CompletionHandler<void(Vector<uint32_t>&&)>&&) final;
 #endif
     bool hasThreadSafeMediaSourceSupport() const final;
 #if ENABLE(MEDIA_SOURCE)

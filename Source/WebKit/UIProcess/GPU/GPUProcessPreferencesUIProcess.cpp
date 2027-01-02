@@ -50,6 +50,11 @@ void copyEnabledWebPreferences(const WebPreferences& webPreferences, GPUProcessP
     if (webPreferences.sWVPDecodersAlwaysEnabled())
         gpuPreferences.swVPDecodersAlwaysEnabled = true;
 #endif
+
+#if PLATFORM(MAC)
+    if (webPreferences.videoToolboxDecodingInContentProcessEnabled())
+        gpuPreferences.videoToolboxDecodingInContentProcessEnabled = true;
+#endif
 }
 
 } // namespace WebKit

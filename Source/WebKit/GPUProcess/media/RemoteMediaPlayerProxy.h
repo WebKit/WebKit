@@ -355,6 +355,9 @@ private:
 #if PLATFORM(COCOA)
     void mediaPlayerOnNewVideoFrameMetadata(WebCore::VideoFrameMetadata&&, RetainPtr<CVPixelBufferRef>&&);
 #endif
+#if PLATFORM(MAC)
+    String mediaPlayerVideoDecoderRoutingIdentifier() const final;
+#endif
 
     void playerContentBoxRectChanged(const WebCore::LayoutRect&);
 
@@ -409,6 +412,9 @@ private:
     WebCore::MediaPlayerClientIdentifier m_clientIdentifier;
     RefPtr<SandboxExtension> m_sandboxExtension;
     const Ref<IPC::Connection> m_webProcessConnection;
+#if PLATFORM(MAC)
+    mutable String m_videoDecoderRoutingIdentifier;
+#endif
     const RefPtr<WebCore::MediaPlayer> m_player;
     WeakPtr<RemoteMediaPlayerManagerProxy> m_manager;
     WebCore::MediaPlayerEnums::MediaEngineIdentifier m_engineIdentifier;
