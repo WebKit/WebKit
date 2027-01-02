@@ -128,6 +128,25 @@ void WebNavigationState::clearAllNavigations()
     m_navigations.clear();
 }
 
+void WebNavigationState::markAllNavigationsAsStopped()
+{
+    for (Ref navigation : m_navigations.values())
+        navigation->setWasStopped();
+}
+
+void WebNavigationState::markNavigationsAsReplaced(const API::Navigation& newNavigation)
+{
+    if (!newNavigation.changesMainFrameDocument())
+        return;
+
+    // Only older navigations are replaced, since the client can allow a navigation that another process started after
+    // newer ones have started.
+    for (Ref navigation : m_navigations.values()) {
+        if (navigation->sequenceNumber() < newNavigation.sequenceNumber())
+            navigation->setWasReplaced();
+    }
+}
+
 void WebNavigationState::clearNavigationsFromProcess(WebCore::ProcessIdentifier processID)
 {
     m_navigations.removeIf([&](auto& entry) {
