@@ -303,7 +303,9 @@ void SpeechSynthesis::boundaryEventOccurred(PlatformSpeechSynthesisUtterance& pl
     static NeverDestroyed<const String> sentenceBoundaryString(MAKE_STATIC_STRING_IMPL("sentence"));
 
     RefPtr client = platformUtterance.client();
-    ASSERT(client);
+    if (!client)
+        return;
+
     switch (boundary) {
     case SpeechBoundary::SpeechWordBoundary:
         client->eventOccurred(eventNames().boundaryEvent, charIndex, charLength, wordBoundaryString);

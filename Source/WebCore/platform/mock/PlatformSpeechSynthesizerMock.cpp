@@ -92,10 +92,22 @@ void PlatformSpeechSynthesizerMock::cancel()
     // Schedule the error callback asynchronously to simulate platform behavior
     // This allows new utterances to be queued before the callback fires.
     RefPtr utterance = std::exchange(m_utterance, nullptr);
+    m_canceledUtterance = utterance;
     callOnMainThread([protectedThis = Ref { *this }, utterance]() {
         if (RefPtr client = protectedThis->client())
             client->speakingErrorOccurred(*utterance);
     });
+}
+
+void PlatformSpeechSynthesizerMock::simulateBoundaryEventForCanceledUtterance()
+{
+    // Platform synthesizers can deliver callbacks for an utterance after it was canceled.
+    RefPtr utterance = std::exchange(m_canceledUtterance, nullptr);
+    if (!utterance)
+        return;
+
+    if (RefPtr client = this->client())
+        client->boundaryEventOccurred(*utterance, SpeechBoundary::SpeechWordBoundary, 0, 1);
 }
 
 void PlatformSpeechSynthesizerMock::pause()

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("This tests that a boundary event delivered for a canceled utterance whose object was garbage collected does not crash.");
+window.jsTestIsAsync = true;
+
+if (window.internals)
+    internals.enableMockSpeechSynthesizer();
+
+(() => {
+    speechSynthesis.speak(new SpeechSynthesisUtterance("test"));
+    speechSynthesis.cancel();
+})();
+
+setTimeout(() => {
+    gc();
+    if (window.internals)
+        internals.simulateSpeechSynthesizerBoundaryEventForCanceledUtterance();
+    testPassed("Did not crash.");
+    finishJSTest();
+}, 50);
+</script>
+</body>
+</html>

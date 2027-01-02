@@ -883,6 +883,7 @@ public:
 
 #if ENABLE(SPEECH_SYNTHESIS)
     void simulateSpeechSynthesizerVoiceListChange();
+    void simulateSpeechSynthesizerBoundaryEventForCanceledUtterance();
     void enableMockSpeechSynthesizer();
     void enableMockSpeechSynthesizerForMediaElement(HTMLMediaElement&);
     NODELETE void setInitialVoiceListToEmpty();
