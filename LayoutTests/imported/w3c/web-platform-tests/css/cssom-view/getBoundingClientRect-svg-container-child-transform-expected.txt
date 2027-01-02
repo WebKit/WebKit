@@ -1,0 +1,7 @@
+
+PASS <g id="attribute"> includes the transform of its child
+PASS <g id="css"> includes the transform of its child
+PASS <g id="nested"> includes the transform of its child
+PASS <a id="link"> includes the transform of its child
+PASS <use id="use"> includes the transform of its child
+
