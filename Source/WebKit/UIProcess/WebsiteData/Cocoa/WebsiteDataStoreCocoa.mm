@@ -213,7 +213,7 @@ void WebsiteDataStore::platformSetNetworkParameters(WebsiteDataStoreParameters& 
 #if HAVE(ALTERNATIVE_SERVICE)
     SandboxExtension::Handle alternativeServiceStorageDirectoryExtensionHandle;
     String alternativeServiceStorageDirectory = directories.alternativeServicesDirectory;
-    createHandleFromResolvedPathIfPossible(alternativeServiceStorageDirectory, alternativeServiceStorageDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(alternativeServiceStorageDirectory.impl(), alternativeServiceStorageDirectoryExtensionHandle);
 #endif
 
     bool shouldIncludeLocalhostInResourceLoadStatistics = isSafari;
@@ -943,30 +943,30 @@ UnifiedOriginStorageLevel WebsiteDataStore::defaultUnifiedOriginStorageLevel()
 
 #if PLATFORM(IOS_FAMILY)
 
-String WebsiteDataStore::cacheDirectoryInContainerOrHomeDirectory(const String& subpath)
+RefPtr<StringImpl> WebsiteDataStore::cacheDirectoryInContainerOrHomeDirectory(ASCIILiteral subpath)
 {
-    String path = pathForProcessContainer();
-    if (path.isEmpty())
-        path = NSHomeDirectory();
+    RefPtr path = pathForProcessContainer();
+    if (isEmpty(path))
+        path = StringImpl::create(protect(NSHomeDirectory()));
 
-    return makeString(path, subpath);
+    return makeStringImpl(WTF::move(path), subpath);
 }
 
-String WebsiteDataStore::parentBundleDirectory() const
+RefPtr<StringImpl> WebsiteDataStore::parentBundleDirectory() const
 {
     if (!isPersistent())
-        return emptyString();
+        return StringImpl::emptySingleton();
 
-    return [[[NSBundle mainBundle] bundlePath] stringByStandardizingPath];
+    return StringImpl::create(protect([[[NSBundle mainBundle] bundlePath] stringByStandardizingPath]));
 }
 
-String WebsiteDataStore::resolvedCookieStorageDirectory()
+RefPtr<StringImpl> WebsiteDataStore::resolvedCookieStorageDirectory()
 {
-    if (m_resolvedCookieStorageDirectory.isNull()) {
+    if (!m_resolvedCookieStorageDirectory) {
         if (!isPersistent())
-            m_resolvedCookieStorageDirectory = emptyString();
+            m_resolvedCookieStorageDirectory = StringImpl::emptySingleton();
         else {
-            auto directory = cacheDirectoryInContainerOrHomeDirectory("/Library/Cookies"_s);
+            RefPtr directory = cacheDirectoryInContainerOrHomeDirectory("/Library/Cookies"_s);
             m_resolvedCookieStorageDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(directory);
         }
     }
@@ -974,13 +974,13 @@ String WebsiteDataStore::resolvedCookieStorageDirectory()
     return m_resolvedCookieStorageDirectory;
 }
 
-String WebsiteDataStore::resolvedContainerCachesNetworkingDirectory()
+RefPtr<StringImpl> WebsiteDataStore::resolvedContainerCachesNetworkingDirectory()
 {
-    if (m_resolvedContainerCachesNetworkingDirectory.isNull()) {
+    if (!m_resolvedContainerCachesNetworkingDirectory) {
         if (!isPersistent())
-            m_resolvedContainerCachesNetworkingDirectory = emptyString();
+            m_resolvedContainerCachesNetworkingDirectory = StringImpl::emptySingleton();
         else {
-            auto directory = cacheDirectoryInContainerOrHomeDirectory("/Library/Caches/com.apple.WebKit.Networking/"_s);
+            RefPtr directory = cacheDirectoryInContainerOrHomeDirectory("/Library/Caches/com.apple.WebKit.Networking/"_s);
             m_resolvedContainerCachesNetworkingDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(directory);
         }
     }
@@ -988,17 +988,17 @@ String WebsiteDataStore::resolvedContainerCachesNetworkingDirectory()
     return m_resolvedContainerCachesNetworkingDirectory;
 }
 
-String WebsiteDataStore::resolvedContainerTemporaryDirectory()
+RefPtr<StringImpl> WebsiteDataStore::resolvedContainerTemporaryDirectory()
 {
-    if (m_resolvedContainerTemporaryDirectory.isNull())
+    if (!m_resolvedContainerTemporaryDirectory)
         m_resolvedContainerTemporaryDirectory = defaultResolvedContainerTemporaryDirectory();
 
     return m_resolvedContainerTemporaryDirectory;
 }
 
-String WebsiteDataStore::defaultResolvedContainerTemporaryDirectory()
+RefPtr<StringImpl> WebsiteDataStore::defaultResolvedContainerTemporaryDirectory()
 {
-    static NeverDestroyed<String> resolvedTemporaryDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(String(NSTemporaryDirectory()));
+    static NeverDestroyed<RefPtr<StringImpl>> resolvedTemporaryDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(StringImpl::create(protect(NSTemporaryDirectory())));
     return resolvedTemporaryDirectory;
 }
 

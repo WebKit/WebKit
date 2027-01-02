@@ -147,6 +147,7 @@
 #import <wtf/darwin/WeakLinking.h>
 #import <wtf/spi/darwin/SandboxSPI.h>
 #import <wtf/text/MakeString.h>
+#import <wtf/text/cf/StringConcatenateCF.h>
 
 #if ENABLE(REMOTE_INSPECTOR)
 #import <JavaScriptCore/RemoteInspector.h>
@@ -1121,9 +1122,9 @@ void WebProcess::initializeSandbox(const AuxiliaryProcessInitializationParameter
     RetainPtr webKitBundle = webKitFrameworkBundle();
 
 #if CPU(ARM64)
-    sandboxParameters.setOverrideSandboxProfilePath(makeString(String([webKitBundle resourcePath]), "/com.apple.WebProcess.sb"_s));
+    sandboxParameters.setOverrideSandboxProfilePath(makeStringImpl(protect([webKitBundle resourcePath]).get(), "/com.apple.WebProcess.sb"_s));
 #else
-    sandboxParameters.setOverrideSandboxProfilePath(makeString(String([webKitBundle resourcePath]), "/com.apple.WebProcess.x86.sb"_s));
+    sandboxParameters.setOverrideSandboxProfilePath(makeStringImpl(protect([webKitBundle resourcePath]).get(), "/com.apple.WebProcess.x86.sb"_s));
 #endif
 
     AuxiliaryProcess::initializeSandbox(parameters, sandboxParameters);

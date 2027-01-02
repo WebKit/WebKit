@@ -37,7 +37,7 @@ void WebsiteDataStore::platformSetNetworkParameters(WebsiteDataStoreParameters& 
     auto& directories = resolvedDirectories();
     auto alternativeServiceStorageDirectory = directories.alternativeServicesDirectory;
     SandboxExtension::Handle alternativeServiceStorageDirectoryExtensionHandle;
-    createHandleFromResolvedPathIfPossible(alternativeServiceStorageDirectory, alternativeServiceStorageDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(alternativeServiceStorageDirectory.impl(), alternativeServiceStorageDirectoryExtensionHandle);
 
     parameters.networkSessionParameters.alternativeServiceDirectory = WTF::move(alternativeServiceStorageDirectory);
     parameters.networkSessionParameters.alternativeServiceDirectoryExtensionHandle = WTF::move(alternativeServiceStorageDirectoryExtensionHandle);

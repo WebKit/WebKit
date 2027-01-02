@@ -220,10 +220,10 @@ public:
     void lockScriptWrittenStorageRemovalEnabledIfNeeded(WebPageProxy&);
 
 #if PLATFORM(IOS_FAMILY)
-    String resolvedCookieStorageDirectory();
-    String resolvedContainerTemporaryDirectory();
-    static String defaultResolvedContainerTemporaryDirectory();
-    static String cacheDirectoryInContainerOrHomeDirectory(const String& subpath);
+    RefPtr<StringImpl> resolvedCookieStorageDirectory();
+    RefPtr<StringImpl> resolvedContainerTemporaryDirectory();
+    static RefPtr<StringImpl> defaultResolvedContainerTemporaryDirectory();
+    static RefPtr<StringImpl> cacheDirectoryInContainerOrHomeDirectory(ASCIILiteral subpath);
 #endif
 
     void clearResourceLoadStatisticsInWebProcesses(CompletionHandler<void()>&&);
@@ -596,7 +596,7 @@ private:
     static String tempDirectoryFileSystemRepresentation(const String& directoryName, ShouldCreateDirectory = ShouldCreateDirectory::Yes);
     static String cacheDirectoryFileSystemRepresentation(const String& directoryName, const String& baseCacheDirectory = nullString(), ShouldCreateDirectory = ShouldCreateDirectory::Yes);
     static String websiteDataDirectoryFileSystemRepresentation(const String& directoryName, const String& baseDataDirectory = nullString(), ShouldCreateDirectory = ShouldCreateDirectory::Yes);
-    void createHandleFromResolvedPathIfPossible(const String& resolvedPath, SandboxExtension::Handle&, SandboxExtension::Type = SandboxExtension::Type::ReadWrite);
+    void createHandleFromResolvedPathIfPossible(StringImpl* resolvedPath, SandboxExtension::Handle&, SandboxExtension::Type = SandboxExtension::Type::ReadWrite);
 
     // Will create a temporary process pool is none exists yet.
     HashSet<Ref<WebProcessPool>> ensureProcessPools() const;
@@ -623,8 +623,8 @@ private:
 #endif
 
 #if PLATFORM(IOS_FAMILY)
-    String resolvedContainerCachesNetworkingDirectory();
-    String parentBundleDirectory() const;
+    RefPtr<StringImpl> resolvedContainerCachesNetworkingDirectory();
+    RefPtr<StringImpl> parentBundleDirectory() const;
 #endif
 
     void handleResolvedDirectoriesAsynchronously(const WebsiteDataStoreConfiguration::Directories&, bool);
@@ -655,9 +655,9 @@ private:
     const RefPtr<DeviceIdHashSaltStorage> m_mediaKeysHashSaltStorage;
 #endif
 #if PLATFORM(IOS_FAMILY)
-    String m_resolvedContainerCachesNetworkingDirectory;
-    String m_resolvedContainerTemporaryDirectory;
-    String m_resolvedCookieStorageDirectory;
+    RefPtr<StringImpl> m_resolvedContainerCachesNetworkingDirectory;
+    RefPtr<StringImpl> m_resolvedContainerTemporaryDirectory;
+    RefPtr<StringImpl> m_resolvedCookieStorageDirectory;
 #endif
 
     const RefPtr<IsolatedSiteStore> m_isolatedSiteStore;

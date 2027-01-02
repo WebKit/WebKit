@@ -62,32 +62,32 @@ public:
 
     ProfileSelectionMode mode() const { return m_profileSelectionMode; }
 
-    void setOverrideSandboxProfilePath(const String& path)
+    void setOverrideSandboxProfilePath(RefPtr<StringImpl>&& path)
     {
         m_profileSelectionMode = ProfileSelectionMode::UseOverrideSandboxProfilePath;
-        m_overrideSandboxProfilePathOrSandboxProfile = path;
+        m_overrideSandboxProfilePathOrSandboxProfile = WTF::move(path);
     }
 
-    const String& overrideSandboxProfilePath() const LIFETIME_BOUND
+    StringImpl* overrideSandboxProfilePath() const LIFETIME_BOUND
     {
         ASSERT(m_profileSelectionMode == ProfileSelectionMode::UseOverrideSandboxProfilePath);
         return m_overrideSandboxProfilePathOrSandboxProfile;
     }
 
-    void setSandboxProfile(const String& profile)
+    void setSandboxProfile(RefPtr<StringImpl>&& profile)
     {
         m_profileSelectionMode = ProfileSelectionMode::UseSandboxProfile;
-        m_overrideSandboxProfilePathOrSandboxProfile = profile;
+        m_overrideSandboxProfilePathOrSandboxProfile = WTF::move(profile);
     }
 
-    const String& sandboxProfile() const LIFETIME_BOUND
+    StringImpl* sandboxProfile() const LIFETIME_BOUND
     {
         ASSERT(m_profileSelectionMode == ProfileSelectionMode::UseSandboxProfile);
         return m_overrideSandboxProfilePathOrSandboxProfile;
     }
 
-    void setUserDirectorySuffix(const String& suffix) { m_userDirectorySuffix = suffix; }
-    const String& userDirectorySuffix() const LIFETIME_BOUND { return m_userDirectorySuffix; }
+    void setUserDirectorySuffix(RefPtr<StringImpl>&& suffix) { m_userDirectorySuffix = WTF::move(suffix); }
+    StringImpl* userDirectorySuffix() const LIFETIME_BOUND { return m_userDirectorySuffix; }
 #endif
 
 private:
@@ -96,10 +96,10 @@ private:
 
     mutable Vector<ASCIILiteral> m_parameterNames;
     mutable Vector<UTF8CString> m_parameterValues;
-    String m_userDirectorySuffix;
+    RefPtr<StringImpl> m_userDirectorySuffix;
 
     ProfileSelectionMode m_profileSelectionMode;
-    String m_overrideSandboxProfilePathOrSandboxProfile;
+    RefPtr<StringImpl> m_overrideSandboxProfilePathOrSandboxProfile;
 #endif
 };
 

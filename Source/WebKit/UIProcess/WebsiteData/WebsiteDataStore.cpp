@@ -468,7 +468,7 @@ static void resolveDirectories(WebsiteDataStoreConfiguration::Directories& direc
 
 
     if (!directories.cookieStorageFile.isEmpty()) {
-        auto resolvedCookieDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(FileSystem::parentPath(directories.cookieStorageFile.impl()));
+        RefPtr resolvedCookieDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(FileSystem::parentPath(directories.cookieStorageFile.impl()));
         directories.cookieStorageFile = FileSystem::pathByAppendingComponent(resolvedCookieDirectory, FileSystem::pathFileName(directories.cookieStorageFile.impl()));
     }
 
@@ -2440,9 +2440,9 @@ Vector<WebsiteDataStoreParameters> WebsiteDataStore::parametersFromEachWebsiteDa
     });
 }
 
-void WebsiteDataStore::createHandleFromResolvedPathIfPossible(const String& resolvedPath, SandboxExtension::Handle& handle, SandboxExtension::Type type)
+void WebsiteDataStore::createHandleFromResolvedPathIfPossible(StringImpl* resolvedPath, SandboxExtension::Handle& handle, SandboxExtension::Type type)
 {
-    if (resolvedPath.isEmpty())
+    if (isEmpty(resolvedPath))
         return;
 
     if (auto newHandle = SandboxExtension::createHandleWithoutResolvingPath(resolvedPath, type))
@@ -2455,28 +2455,28 @@ WebsiteDataStoreParameters WebsiteDataStore::parameters()
     auto& directories = resolvedDirectories();
     auto resourceLoadStatisticsDirectory = directories.resourceLoadStatisticsDirectory;
     SandboxExtension::Handle resourceLoadStatisticsDirectoryHandle;
-    createHandleFromResolvedPathIfPossible(resourceLoadStatisticsDirectory, resourceLoadStatisticsDirectoryHandle);
+    createHandleFromResolvedPathIfPossible(resourceLoadStatisticsDirectory.impl(), resourceLoadStatisticsDirectoryHandle);
 
     auto networkCacheDirectory = directories.networkCacheDirectory;
     SandboxExtension::Handle networkCacheDirectoryExtensionHandle;
-    createHandleFromResolvedPathIfPossible(networkCacheDirectory, networkCacheDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(networkCacheDirectory.impl(), networkCacheDirectoryExtensionHandle);
 
     auto hstsStorageDirectory = directories.hstsStorageDirectory;
     SandboxExtension::Handle hstsStorageDirectoryExtensionHandle;
-    createHandleFromResolvedPathIfPossible(hstsStorageDirectory, hstsStorageDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(hstsStorageDirectory.impl(), hstsStorageDirectoryExtensionHandle);
 
 #if ENABLE(CONTENT_EXTENSIONS)
     auto resourceMonitorThrottlerDirectory = isPersistent() ? directories.resourceMonitorThrottlerDirectory : emptyString();
     SandboxExtension::Handle resourceMonitorThrottlerDirectoryExtensionHandle;
     if (!resourceMonitorThrottlerDirectory.isEmpty())
-        createHandleFromResolvedPathIfPossible(resourceMonitorThrottlerDirectory, resourceMonitorThrottlerDirectoryExtensionHandle);
+        createHandleFromResolvedPathIfPossible(resourceMonitorThrottlerDirectory.impl(), resourceMonitorThrottlerDirectoryExtensionHandle);
 #endif
 
 #if HAVE(WEBCONTENTRESTRICTIONS_PATH_SPI)
     auto webContentRestrictionsConfigurationFile = m_configuration->webContentRestrictionsConfigurationFile();
     SandboxExtension::Handle webContentRestrictionsConfigurationExtensionHandle;
     if (!webContentRestrictionsConfigurationFile.isEmpty())
-        createHandleFromResolvedPathIfPossible(webContentRestrictionsConfigurationFile, webContentRestrictionsConfigurationExtensionHandle, SandboxExtension::Type::ReadOnly);
+        createHandleFromResolvedPathIfPossible(webContentRestrictionsConfigurationFile.impl(), webContentRestrictionsConfigurationExtensionHandle, SandboxExtension::Type::ReadOnly);
 #endif
 
     bool shouldIncludeLocalhostInResourceLoadStatistics = false;
@@ -2557,16 +2557,16 @@ WebsiteDataStoreParameters WebsiteDataStore::parameters()
     networkSessionParameters.standardVolumeCapacity = m_configuration->standardVolumeCapacity();
     networkSessionParameters.volumeCapacityOverride = m_configuration->volumeCapacityOverride();
     networkSessionParameters.localStorageDirectory = directories.localStorageDirectory;
-    createHandleFromResolvedPathIfPossible(networkSessionParameters.localStorageDirectory, networkSessionParameters.localStorageDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(networkSessionParameters.localStorageDirectory.impl(), networkSessionParameters.localStorageDirectoryExtensionHandle);
     networkSessionParameters.indexedDBDirectory = directories.indexedDBDatabaseDirectory;
-    createHandleFromResolvedPathIfPossible(networkSessionParameters.indexedDBDirectory, networkSessionParameters.indexedDBDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(networkSessionParameters.indexedDBDirectory.impl(), networkSessionParameters.indexedDBDirectoryExtensionHandle);
     networkSessionParameters.generalStorageDirectory = directories.generalStorageDirectory;
-    createHandleFromResolvedPathIfPossible(networkSessionParameters.generalStorageDirectory, networkSessionParameters.generalStorageDirectoryHandle);
+    createHandleFromResolvedPathIfPossible(networkSessionParameters.generalStorageDirectory.impl(), networkSessionParameters.generalStorageDirectoryHandle);
     networkSessionParameters.cacheStorageDirectory = directories.cacheStorageDirectory;
-    createHandleFromResolvedPathIfPossible(networkSessionParameters.cacheStorageDirectory, networkSessionParameters.cacheStorageDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(networkSessionParameters.cacheStorageDirectory.impl(), networkSessionParameters.cacheStorageDirectoryExtensionHandle);
 
     networkSessionParameters.serviceWorkerRegistrationDirectory = directories.serviceWorkerRegistrationDirectory;
-    createHandleFromResolvedPathIfPossible(networkSessionParameters.serviceWorkerRegistrationDirectory, networkSessionParameters.serviceWorkerRegistrationDirectoryExtensionHandle);
+    createHandleFromResolvedPathIfPossible(networkSessionParameters.serviceWorkerRegistrationDirectory.impl(), networkSessionParameters.serviceWorkerRegistrationDirectoryExtensionHandle);
     networkSessionParameters.serviceWorkerProcessTerminationDelayEnabled = m_configuration->serviceWorkerProcessTerminationDelayEnabled();
     networkSessionParameters.inspectionForServiceWorkersAllowed = m_inspectionForServiceWorkersAllowed;
     networkSessionParameters.storageSiteValidationEnabled = m_storageSiteValidationEnabled;

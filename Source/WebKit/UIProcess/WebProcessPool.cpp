@@ -1007,8 +1007,8 @@ WebProcessDataStoreParameters WebProcessPool::webProcessDataStoreParameters(WebP
 
 #if PLATFORM(IOS_FAMILY) && !USE(EXTENSIONKIT)
     SandboxExtension::Handle containerTemporaryDirectoryExtensionHandle;
-    if (auto directory = websiteDataStore.resolvedContainerTemporaryDirectory(); !directory.isEmpty()) {
-        if (m_cachedWebContentTempDirectory.isEmpty())
+    if (RefPtr directory = websiteDataStore.resolvedContainerTemporaryDirectory(); !isEmpty(directory)) {
+        if (isEmpty(m_cachedWebContentTempDirectory))
             m_cachedWebContentTempDirectory = resolveAndCreateReadWriteDirectoryForSandboxExtension(FileSystem::pathByAppendingComponent(directory, webContentServiceName));
         if (auto handle = SandboxExtension::createHandleWithoutResolvingPath(m_cachedWebContentTempDirectory, SandboxExtension::Type::ReadWrite))
             containerTemporaryDirectoryExtensionHandle = WTF::move(*handle);
@@ -1044,7 +1044,7 @@ void WebProcessPool::initializeNewWebProcess(WebProcessProxy& process, WebsiteDa
     WebProcessCreationParameters parameters;
     parameters.auxiliaryProcessParameters = AuxiliaryProcessProxy::auxiliaryProcessParameters();
 
-    parameters.injectedBundlePath = m_resolvedPaths.injectedBundlePath;
+    parameters.injectedBundlePath = m_resolvedPaths.injectedBundlePath.copyRef();
     if (!parameters.injectedBundlePath.isEmpty()) {
         if (auto handle = SandboxExtension::createHandleWithoutResolvingPath(parameters.injectedBundlePath, SandboxExtension::Type::ReadOnly))
             parameters.injectedBundlePathExtensionHandle = WTF::move(*handle);

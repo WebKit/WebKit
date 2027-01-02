@@ -388,12 +388,12 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
         LOG_ERROR("mach_port_request_notification failed: (%x) %s", mc, mach_error_string(mc));
     }
 
-    String clientIdentifier;
+    RefPtr<StringImpl> clientIdentifier;
 #if PLATFORM(MAC)
     clientIdentifier = codeSigningIdentifierForCurrentProcess();
 #endif
-    if (clientIdentifier.isNull())
-        clientIdentifier = [[NSBundle mainBundle] bundleIdentifier];
+    if (!clientIdentifier)
+        clientIdentifier = StringImpl::create([[NSBundle mainBundle] bundleIdentifier]);
 
     // FIXME: Switch to xpc_connection_set_bootstrap once it's available everywhere we need.
     SUPPRESS_RETAINPTR_CTOR_ADOPT OSObjectPtr bootstrapMessage = adoptOSObject(xpc_dictionary_create(nullptr, nullptr, 0));
@@ -445,7 +445,7 @@ void ProcessLauncher::tryFinishLaunchingProcess(ASCIILiteral name, Function<void
     xpc_dictionary_set_mach_send(bootstrapMessage.get(), "server-port", listeningPort);
 
     auto clientIdentifierUTF8 = makeUTF8CString(clientIdentifier);
-    xpcDictionarySetString(bootstrapMessage.get(), "client-identifier"_s, !clientIdentifier.isEmpty() ? UTF8CStringView { clientIdentifierUTF8 } : UTF8CStringView::unsafeFromUTF8(*_NSGetProgname()));
+    xpcDictionarySetString(bootstrapMessage.get(), "client-identifier"_s, !isEmpty(clientIdentifier) ? UTF8CStringView { clientIdentifierUTF8 } : UTF8CStringView::unsafeFromUTF8(*_NSGetProgname()));
     xpcDictionarySetString(bootstrapMessage.get(), "client-bundle-identifier"_s, makeUTF8CString(applicationBundleIdentifierForProcessLaunch()));
     xpcDictionarySetString(bootstrapMessage.get(), "process-identifier"_s, makeUTF8CString(String::number(m_launchOptions.processIdentifier.toUInt64())));
     RetainPtr processName = [&]() -> RetainPtr<NSString> {

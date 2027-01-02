@@ -29,9 +29,9 @@
 
 namespace WebKit {
 
-WEBKIT_SHARED_EXPORT void addPathsBlockedForSandboxExtension(Vector<String>&& paths);
-WEBKIT_SHARED_EXPORT void addSubPathsBlockedForSandboxExtension(Vector<String>&& paths);
+WEBKIT_SHARED_EXPORT void addPathsBlockedForSandboxExtension(Vector<RefPtr<StringImpl>>&& paths);
+WEBKIT_SHARED_EXPORT void addSubPathsBlockedForSandboxExtension(Vector<RefPtr<StringImpl>>&& paths);
 
-WEBKIT_SHARED_EXPORT bool pathIsBlockedForSandboxExtensions(const String& path);
+WEBKIT_SHARED_EXPORT bool pathIsBlockedForSandboxExtensions(StringImpl* path);
 
 }

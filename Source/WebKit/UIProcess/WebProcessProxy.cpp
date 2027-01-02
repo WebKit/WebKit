@@ -2226,13 +2226,13 @@ auto WebProcessProxy::visiblePageToken() const -> VisibleWebPageToken
 void WebProcessProxy::addPreviouslyApprovedFileURL(const URL& url)
 {
     ASSERT(url.protocolIsFile());
-    String fileSystemPath = url.fileSystemPath();
-    if (fileSystemPath.isEmpty())
+    RefPtr fileSystemPath = url.fileSystemPath();
+    if (isEmpty(fileSystemPath))
         return;
     m_previouslyApprovedFilePaths.add(fileSystemPath);
-    String resolvedPath = FileSystem::realPath(fileSystemPath.impl());
-    if (!resolvedPath.isEmpty() && resolvedPath != fileSystemPath)
-        m_previouslyApprovedFilePaths.add(resolvedPath);
+    RefPtr resolvedPath = FileSystem::realPath(fileSystemPath);
+    if (!isEmpty(resolvedPath) && !equal(resolvedPath, fileSystemPath))
+        m_previouslyApprovedFilePaths.add(WTF::move(resolvedPath));
 }
 
 void WebProcessProxy::addPreviouslyApprovedFileURLsFromFrameStateTree(const FrameState& frameState)
@@ -2250,8 +2250,8 @@ void WebProcessProxy::addPreviouslyApprovedFileURLsFromFrameStateTree(const Fram
 bool WebProcessProxy::wasPreviouslyApprovedFileURL(const URL& url) const
 {
     ASSERT(url.protocolIsFile());
-    String fileSystemPath = url.fileSystemPath();
-    if (fileSystemPath.isEmpty())
+    RefPtr fileSystemPath = url.fileSystemPath();
+    if (isEmpty(fileSystemPath))
         return false;
     return m_previouslyApprovedFilePaths.contains(fileSystemPath);
 }

@@ -894,7 +894,7 @@ private:
 
     bool m_mayHaveUniversalFileReadSandboxExtension { false }; // True if a read extension for "/" was ever granted - we don't track whether WebProcess still has it.
     HashSet<String> m_localPathsWithAssumedReadAccess;
-    HashSet<String> m_previouslyApprovedFilePaths;
+    HashSet<RefPtr<StringImpl>> m_previouslyApprovedFilePaths;
 
     WebPageProxyMap m_pageMap;
     WeakHashSet<RemotePageProxy> m_remotePages;
