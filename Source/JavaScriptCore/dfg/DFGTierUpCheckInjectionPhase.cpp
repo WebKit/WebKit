@@ -73,9 +73,7 @@ public:
         if (!Options::useOSREntryToFTL())
             level = FTL::CanCompile;
         
-        m_graph.ensureCPSNaturalLoops();
-        CPSNaturalLoops& naturalLoops = *m_graph.m_cpsNaturalLoops;
-        HashMap<const NaturalLoop*, BytecodeIndex> naturalLoopToLoopHint = buildNaturalLoopToLoopHintMap(naturalLoops);
+        std::optional<HashMap<const NaturalLoop*, BytecodeIndex>> naturalLoopToLoopHint;
 
         HashMap<BytecodeIndex, LoopHintDescriptor> tierUpHierarchy;
 
@@ -102,14 +100,17 @@ public:
                 if (canOSREnter)
                     m_graph.m_plan.tierUpAndOSREnterBytecodes().append(bytecodeIndex);
 
+                CPSNaturalLoops& naturalLoops = m_graph.ensureCPSNaturalLoops();
                 if (const NaturalLoop* loop = naturalLoops.innerMostLoopOf(block)) {
                     LoopHintDescriptor descriptor;
                     descriptor.canOSREnter = canOSREnter;
 
                     const NaturalLoop* outerLoop = loop;
                     while ((outerLoop = naturalLoops.innerMostOuterLoop(*outerLoop))) {
-                        auto it = naturalLoopToLoopHint.find(outerLoop);
-                        if (it != naturalLoopToLoopHint.end())
+                        if (!naturalLoopToLoopHint)
+                            naturalLoopToLoopHint = buildNaturalLoopToLoopHintMap(naturalLoops);
+                        auto it = naturalLoopToLoopHint->find(outerLoop);
+                        if (it != naturalLoopToLoopHint->end())
                             descriptor.osrEntryCandidates.append(it->value);
                     }
                     tierUpHierarchy.add(bytecodeIndex, WTF::move(descriptor));
