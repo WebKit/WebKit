@@ -31,6 +31,7 @@
 #include "RenderLayer.h"
 #include "RenderLayerInlines.h"
 #include "RenderSVGModelObjectInlines.h"
+#include "RenderSVGResourceFilter.h"
 #include "RenderSVGResourceMaskerInlines.h"
 #include "SVGContainerLayout.h"
 #include "SVGElementTypeHelpers.h"
@@ -96,7 +97,8 @@ void RenderSVGResourceMasker::applyMask(PaintInfo& paintInfo, const RenderLayerM
     if (!coordinateSystemOriginTranslation.isZero())
         context.translate(coordinateSystemOriginTranslation);
 
-    auto decoratedBounds = targetRenderer.decoratedBoundingBox();
+    CheckedPtr filter = targetRenderer.svgFilterResourceFromStyle();
+    auto decoratedBounds = filter ? filter->resourceBoundingBox(targetRenderer, RepaintRectCalculation::Accurate) : targetRenderer.decoratedBoundingBox();
     auto absoluteTransform = context.getCTM(GraphicsContext::DefinitelyIncludeDeviceScale);
 
     auto maskColorSpace = ColorSpace::SRGB();
