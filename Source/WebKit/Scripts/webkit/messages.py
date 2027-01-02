@@ -153,14 +153,19 @@ def get_receiver_enumerators(receivers):
     return sorted((r.name for r in receivers), key=lambda n: (receiver_enumerator_order_key(n), n))
 
 
+def get_receiver_numbers(receivers):
+    """The value of each ReceiverName enumerator, in enumerator order."""
+    return {name: number for number, name in enumerate(get_receiver_enumerators(receivers), 1)}
+
+
 def messages_header_filename(receiver):
     return '%sMessages.h' % receiver.name
 
 
-def surround_in_condition(string, condition):
+def surround_in_condition(string, condition, indentation=''):
     if not condition:
         return string
-    return '#if %s\n%s#endif\n' % (condition, string)
+    return '%s#if %s\n%s%s#endif\n' % (indentation, condition, string, indentation)
 
 
 def if_swift_enabled(receiver, result, swift_steps, cpp_steps):
@@ -1395,9 +1400,22 @@ def handler_function(receiver, message):
         return '%s::%s' % (receiver.name, handler_function_name(message))
     return '%s::%s' % (receiver.receiver_name if receiver.receiver_name else receiver.name, handler_function_name(message))
 
+
+# The prefixes that nameLower in Source/WTF/Scripts/GeneratePreferences.rb lowers whole. Its getter: case is not handled.
+_PREFERENCE_NAME_ACRONYMS = ('VP', 'CSS', 'DOM', 'DNS', 'FTP', 'ICE', 'IPC', 'PDF', 'SVG', 'XSS', 'HTTP')
+
+
+def shared_preference_name(preference):
+    """The member of SharedPreferencesForWebProcess that an EnabledBy= preference names, as nameLower spells it."""
+    for acronym in _PREFERENCE_NAME_ACRONYMS:
+        if preference.startswith(acronym):
+            return acronym.lower() + preference[len(acronym):]
+    return preference[0].lower() + preference[1:]
+
+
 def generate_enabled_by(receiver, enabled_by, enabled_by_conjunction):
     conjunction = ' %s ' % (enabled_by_conjunction or '&&')
-    return conjunction.join(['sharedPreferences->' + preference[0].lower() + preference[1:] for preference in enabled_by])
+    return conjunction.join(['sharedPreferences->' + shared_preference_name(preference) for preference in enabled_by])
 
 def generate_runtime_enablement(receiver, message):
     if not message.enabled_by:
@@ -2386,17 +2404,30 @@ def generate_message_handler(receiver):
 
     collect_header_conditions_for_receiver(receiver, header_conditions)
 
+    # When its flag is on, a Swift receiver is a Swift class, which has no C++ header and dispatches in Swift.
+    cpp_dispatch_condition = '!ENABLE(%s)' % receiver.swift_ipc_enabled_by if receiver.is_swift_ipc_receiver() else None
+
     result = []
 
     result.append(_license_header)
     result.append('\n')
     result.append('#include "config.h"\n')
 
+    if cpp_dispatch_condition:
+        # With the flag on and no Swift IPC, neither language would dispatch this receiver's messages.
+        result.append('#if ENABLE(%s) && !ENABLE(SWIFT_IPC)\n' % receiver.swift_ipc_enabled_by)
+        result.append('#error "ENABLE(%s) needs ENABLE(SWIFT_IPC)"\n' % receiver.swift_ipc_enabled_by)
+        result.append('#endif\n')
+
     if receiver.condition:
         result.append('#if %s\n' % receiver.condition)
 
     if receiver.receiver_name:
         result.append('#include "%s.h"\n\n' % receiver.receiver_name)
+    elif cpp_dispatch_condition:
+        result.append('#if %s\n' % cpp_dispatch_condition)
+        result.append('#include "%s.h"\n\n' % receiver.name)
+        result.append('#endif // %s\n' % cpp_dispatch_condition)
     else:
         if_swift_enabled(receiver, result, lambda x: x.append('#include "%s.h" // NOLINT\n' % 'Shared/WebKit-Swift'), lambda x: x.append('#include "%s.h"\n\n' % receiver.name))
     result += generate_header_includes_from_conditions(header_conditions)
@@ -2407,6 +2438,9 @@ def generate_message_handler(receiver):
     result.append("#endif\n\n")
 
     result.append('namespace %s {\n\n' % receiver.namespace)
+
+    if cpp_dispatch_condition:
+        result.append('#if %s\n' % cpp_dispatch_condition)
 
     async_messages = []
     sync_messages = []
@@ -2490,6 +2524,9 @@ def generate_message_handler(receiver):
             result.append('    RELEASE_LOG_ERROR(IPC, "Unhandled synchronous message %s (%u) to %" PRIu64, description(decoder.messageName()), static_cast<unsigned>(decoder.messageName()), decoder.destinationID());\n')
             result.append('    decoder.markInvalid();\n')
         result.append('}\n')
+
+    if cpp_dispatch_condition:
+        result.append('#endif // %s\n' % cpp_dispatch_condition)
 
     def append_swift_message_forwarder_methods(result):
         class_name = receiver.name
@@ -2790,6 +2827,396 @@ def generate_swift_message_handler(receiver):
     return ''.join(result)
 
 
+# The names that generated message types write unqualified, which a message type of the same name would hide from them: WTF for WTF.String, and never String.
+_SWIFT_IPC_MESSAGE_TYPE_VOCABULARY = swift_types.SWIFT_IPC_STANDARD_TYPE_NAMES | frozenset([
+    'Void', 'Never', swift_types.SWIFT_IPC_CODERS_NAMESPACE, swift_types.SWIFT_TYPES_NAMESPACE, swift_types.SWIFT_WTF_NAMESPACE, 'IPCConnection', 'IPCDecoder',
+    'IPCDecodingFailure', 'IPCEncoder', 'IPCHandlerError', 'IPCMessageName', 'IPCMessageWithReply', 'IPCMessageWithoutReply', 'IPCSynchronousMessage',
+])
+
+# Messages.Type and Messages.Protocol are metatypes, the handler of Self would be self.self, and that of Message would be self.message beside the dispatch's parameter, message.
+_SWIFT_IPC_RESERVED_MESSAGE_NAMES = frozenset(['Type', 'Protocol', 'Self', 'self', 'Message', 'message']) | _SWIFT_IPC_MESSAGE_TYPE_VOCABULARY
+
+# The decoding initializer's parameter, a parameter that would hide self, and names message types write in expressions.
+_SWIFT_IPC_RESERVED_PARAMETER_NAMES = frozenset(['decoder', 'self', swift_types.SWIFT_IPC_CODERS_NAMESPACE, 'IPCMessageName'])
+
+
+def _swift_ipc_description(receiver, message=None):
+    return '%s::%s' % (receiver.name, message.name) if message else receiver.name
+
+
+def _swift_ipc_condition(receiver, condition, message=None):
+    try:
+        return swift_types.swift_condition(condition)
+    except swift_types.UnmappableSwiftCondition as error:
+        raise Exception('ERROR: %s: %s' % (_swift_ipc_description(receiver, message), error))
+
+
+def _swift_ipc_file_conditions(receiver, enabled_by=None):
+    """SWIFT_IPC_FILE_CONDITIONS, with ENABLE_<enabled_by> in place of ENABLE_SWIFT_IPC if given, then the receiver's condition."""
+    compiler_condition, feature_condition = swift_types.SWIFT_IPC_FILE_CONDITIONS
+    conditions = [compiler_condition, 'ENABLE_%s' % enabled_by if enabled_by else feature_condition]
+    if receiver.condition:
+        conditions.append(_swift_ipc_condition(receiver, receiver.condition))
+    return conditions
+
+
+def _swift_ipc_file(conditions, body):
+    result = [block_to_line_comments(_license_header), '\n\n']
+    result += ['#if %s\n' % condition for condition in conditions]
+    result.append('\n')
+    # Inside the conditions, so that a file whose code is compiled out needs no module.
+    imports = swift_types.swift_ipc_import_lines(''.join(body).splitlines())
+    if imports:
+        result += ['%s\n' % line for line in imports] + ['\n']
+    result += body
+    result.append('\n')
+    result += ['#endif\n'] * len(conditions)
+    return ''.join(result)
+
+
+def _swift_ipc_message_number(receiver, message, numbers, enumerator_suffix=''):
+    enumerator = '%s_%s%s' % (receiver.name, message.name, enumerator_suffix)
+    if enumerator not in numbers:
+        raise Exception('ERROR: %s: there is no number for MessageName::%s: number the messages of the global model, from model.generate_global_model()' % (_swift_ipc_description(receiver, message), enumerator))
+    return numbers[enumerator]
+
+
+def _swift_ipc_arguments(parameters):
+    """(name, Swift type, IPCWire coder) for each parameter."""
+    return [(parameter.name,) + swift_types.swift_ipc_type_and_coder(parameter.type) for parameter in parameters]
+
+
+def _swift_ipc_reply_type(replies):
+    if not replies:
+        return 'Void'
+    if len(replies) == 1:
+        return replies[0][1]
+    return '(%s)' % ', '.join('%s: %s' % (swift_types.swift_ipc_name(name), swift_type) for name, swift_type, _ in replies)
+
+
+# A synchronous stream message replies through the stream's buffer, unless its reply is NotStreamEncodableReply.
+def _swift_ipc_handler_cannot_suspend(receiver, message):
+    return receiver.has_attribute(STREAM_ATTRIBUTE) and message.has_attribute(SYNCHRONOUS_ATTRIBUTE) and not message.has_attribute(NOT_STREAM_ENCODABLE_REPLY_ATTRIBUTE)
+
+
+def _enforce_swift_ipc_message_constraints(receiver, message):
+    description = _swift_ipc_description(receiver, message)
+    if len([other for other in receiver.messages if other.name == message.name]) > 1:
+        raise Exception('ERROR: %s: a Swift IPC message can be declared only once, so that its arguments cannot depend on a condition' % description)
+    if message.name in _SWIFT_IPC_RESERVED_MESSAGE_NAMES:
+        raise Exception("ERROR: %s: a Swift IPC message cannot be named '%s'" % (description, message.name))
+    for parameter in message.parameters:
+        if parameter.name in _SWIFT_IPC_RESERVED_PARAMETER_NAMES:
+            raise Exception("ERROR: %s: a Swift IPC message cannot have a parameter named '%s'" % (description, parameter.name))
+    if message.has_attribute(SYNCHRONOUS_ATTRIBUTE) and message.reply_parameters is None:
+        raise Exception("ERROR: %s: a Swift IPC message that is 'Synchronous' needs a reply" % description)
+
+
+def _swift_ipc_list(indentation, prefix, elements, suffix=''):
+    return ''.join('%s\n' % line for line in swift_types.swift_wrapped_list(indentation, prefix, elements, suffix))
+
+
+def _swift_ipc_binding(handler_type, argument_count):
+    """The two functions that make a handler of handler_type out of a receiver's method, which may take the connection first.
+
+    Equally generic, because Swift would otherwise prefer one of them, and with it one of two methods that have a
+    handler's name. As it is, two plain or two async ones are ambiguous; a plain one is still preferred to an async one."""
+    arguments = ['connection'] + ['$%d' % index for index in range(argument_count)]
+    return '''\
+        static func bind<Transport>(_ handler: @escaping {handler}, to _: IPCConnection<Transport>) -> {handler} {{
+            handler
+        }}
+
+        static func bind<Transport>(
+            _ handler: @escaping {handler}WithConnection<IPCConnection<Transport>>,
+            to connection: IPCConnection<Transport>
+        ) -> {handler} {{
+{closure}        }}
+'''.format(handler=handler_type, closure=_swift_ipc_closure('            ', 'try await handler' if handler_type == 'AsyncHandler' else 'try handler', arguments))
+
+
+def _swift_ipc_closure(indentation, function, arguments):
+    line = '%s{ %s(%s) }' % (indentation, function, ', '.join(arguments))
+    if len(line) <= swift_types.SWIFT_LINE_LENGTH:
+        return '%s\n' % line
+    return '%s{\n%s%s}\n' % (indentation, _swift_ipc_list(indentation + '    ', function, arguments), indentation)
+
+
+def _swift_ipc_message_type(receiver, message, numbers):
+    _enforce_swift_ipc_message_constraints(receiver, message)
+    arguments = _swift_ipc_arguments(message.parameters)
+    replies = _swift_ipc_arguments(message.reply_parameters) if message.reply_parameters is not None else None
+    if replies is None:
+        protocol = 'IPCMessageWithoutReply'
+    elif message.has_attribute(SYNCHRONOUS_ATTRIBUTE):
+        protocol = 'IPCSynchronousMessage'
+    else:
+        protocol = 'IPCMessageWithReply'
+    names = [swift_types.swift_ipc_name(name) for name, _, _ in arguments]
+    argument_types = [swift_type for _, swift_type, _ in arguments]
+    call = ['self.%s' % name for name in names]
+    cannot_suspend = _swift_ipc_handler_cannot_suspend(receiver, message)
+
+    result = []
+    result.append('    struct %s: %s {\n' % (swift_types.swift_ipc_name(message.name), protocol))
+    result.append('        static var name: IPCMessageName { IPCMessageName(rawValue: %d) }\n' % _swift_ipc_message_number(receiver, message, numbers))
+    if protocol == 'IPCSynchronousMessage' and receiver.has_attribute(STREAM_ATTRIBUTE):
+        result.append('        static var isReplyStreamEncodable: Bool { %s }\n' % ('false' if message.has_attribute(NOT_STREAM_ENCODABLE_REPLY_ATTRIBUTE) else 'true'))
+    if protocol == 'IPCMessageWithReply':
+        result.append('        static var replyName: IPCMessageName { IPCMessageName(rawValue: %d) }\n' % _swift_ipc_message_number(receiver, message, numbers, 'Reply'))
+    if replies and len(replies) > 1:
+        result.append(_swift_ipc_list('        ', 'typealias Reply = ', ['%s: %s' % (swift_types.swift_ipc_name(name), swift_type) for name, swift_type, _ in replies]))
+    else:
+        result.append('        typealias Reply = %s\n' % _swift_ipc_reply_type(replies))
+    result.append(_swift_ipc_list('        ', 'typealias Handler = ', argument_types, ' throws(IPCHandlerError) -> Reply'))
+    result.append(_swift_ipc_list('        ', 'typealias HandlerWithConnection<Connection> = ', ['Connection'] + argument_types, ' throws(IPCHandlerError) -> Reply'))
+    if cannot_suspend:
+        result.append("        // The reply is written into the stream's buffer before dispatch returns, so the handler cannot suspend.\n")
+        result.append('        typealias AsyncHandler = Never\n')
+    else:
+        result.append(_swift_ipc_list('        ', 'typealias AsyncHandler = ', argument_types, ' async throws(IPCHandlerError) -> Reply'))
+        result.append(_swift_ipc_list('        ', 'typealias AsyncHandlerWithConnection<Connection> = ', ['Connection'] + argument_types, ' async throws(IPCHandlerError) -> Reply'))
+    result.append('\n')
+    for name, swift_type in zip(names, argument_types):
+        result.append('        var %s: %s\n' % (name, swift_type))
+    if arguments:
+        result.append('\n')
+    result.append(_swift_ipc_list('        ', 'init', ['%s: %s' % (name, swift_type) for name, swift_type in zip(names, argument_types)], ' {'))
+    for name in names:
+        result.append('            self.%s = %s\n' % (name, name))
+    result.append('        }\n')
+    result.append('\n')
+    result.append('        init(from decoder: inout IPCDecoder) throws(IPCDecodingFailure) {\n')
+    for name, (_, _, coder) in zip(names, arguments):
+        result.append('            let %s = try %s.decode(from: &decoder)\n' % (name, coder))
+    result.append(_swift_ipc_list('            ', 'self.init', ['%s: %s' % (swift_types.swift_ipc_name(argument[0], as_label=True), name) for name, argument in zip(names, arguments)]))
+    result.append('        }\n')
+    result.append('\n')
+    result.append('        borrowing func encode(to encoder: inout IPCEncoder) {\n')
+    for name, (_, _, coder) in zip(names, arguments):
+        result.append('            %s.encode(self.%s, to: &encoder)\n' % (coder, name))
+    result.append('        }\n')
+    result.append('\n')
+    result.append('        consuming func apply(_ handler: Handler) throws(IPCHandlerError) -> Reply {\n')
+    result.append(_swift_ipc_list('            ', 'try handler', call))
+    result.append('        }\n')
+    result.append('\n')
+    if cannot_suspend:
+        result.append('        consuming func apply(_ handler: Never) async throws(IPCHandlerError) -> Reply {}\n')
+    else:
+        result.append('        consuming func apply(_ handler: AsyncHandler) async throws(IPCHandlerError) -> Reply {\n')
+        result.append(_swift_ipc_list('            ', 'try await handler', call))
+        result.append('        }\n')
+    for handler_type in ('Handler',) if cannot_suspend else ('Handler', 'AsyncHandler'):
+        result.append('\n')
+        result.append(_swift_ipc_binding(handler_type, len(arguments)))
+    if replies is not None:
+        result.append('\n')
+        result.append('        static func encodeReply(_ reply: consuming Reply, to encoder: inout IPCEncoder) {\n')
+        if len(replies) == 1:
+            result.append('            %s.encode(reply, to: &encoder)\n' % replies[0][2])
+        else:
+            for name, _, coder in replies:
+                result.append('            %s.encode(reply.%s, to: &encoder)\n' % (coder, swift_types.swift_ipc_name(name)))
+        result.append('        }\n')
+        result.append('\n')
+        result.append('        static func decodeReply(from decoder: inout IPCDecoder) throws(IPCDecodingFailure) -> Reply {\n')
+        if len(replies) == 1:
+            result.append('            try %s.decode(from: &decoder)\n' % replies[0][2])
+        elif replies:
+            result.append(_swift_ipc_list('            ', '', ['%s: try %s.decode(from: &decoder)' % (swift_types.swift_ipc_name(name, as_label=True), coder) for name, _, coder in replies]))
+        result.append('        }\n')
+    result.append('    }\n')
+    return ''.join(result)
+
+
+def generate_swift_ipc_messages(receiver, numbers):
+    """<Receiver>Messages.swift: a type for each message, which Swift senders and receivers share.
+
+    numbers is get_message_numbers() of the global model."""
+    assert receiver.swift_ipc_messages
+    receiver.enforce_swift_ipc_argument_types()
+    # The message types describe the wire, so senders have them whichever language the receiver is written in.
+    conditions = _swift_ipc_file_conditions(receiver)
+    message_types = []
+    for message in receiver.messages:
+        if message.is_async_reply:
+            continue
+        # A message is declared once, so a condition Swift evaluates differently can only keep or drop it, never change its arguments.
+        condition = _swift_ipc_condition(receiver, message.condition, message) if message.condition else None
+        message_types.append(surround_in_condition(_swift_ipc_message_type(receiver, message, numbers), condition, '    '))
+    return _swift_ipc_file(conditions, ['enum %sMessages {\n' % receiver.name, '\n'.join(message_types), '}\n'])
+
+
+def _swift_ipc_enabled_by_guard(indentation, enabled_by, enabled_by_conjunction):
+    operator = enabled_by_conjunction or '&&'
+    features = ['message.isEnabled(.%s)' % swift_types.swift_ipc_name(shared_preference_name(preference)) for preference in enabled_by]
+    condition = (' %s ' % operator).join(features)
+    body = 'return message.disabledMessage()'
+    # swift-format writes the first layout that fits of these two, and leaves the third, one operand per line, as it is.
+    for lines in (['%sguard %s else { %s }' % (indentation, condition, body)],
+                  ['%sguard %s else {' % (indentation, condition), '%s    %s' % (indentation, body), '%s}' % indentation]):
+        if all(len(line) <= swift_types.SWIFT_LINE_LENGTH for line in lines):
+            break
+    else:
+        lines = ['%sguard' % indentation, '%s    %s' % (indentation, features[0])]
+        lines += ['%s        %s %s' % (indentation, operator, feature) for feature in features[1:]]
+        lines.append('%selse { %s }' % (indentation, body))
+    return ''.join('%s\n' % line for line in lines)
+
+
+def _swift_ipc_handler_signature(receiver, message):
+    parameters = ', '.join(['_: %s' % swift_type for _, swift_type, _ in _swift_ipc_arguments(message.parameters)])
+    effects = '[throws(IPCHandlerError)]' if _swift_ipc_handler_cannot_suspend(receiver, message) else '[async] [throws(IPCHandlerError)]'
+    replies = _swift_ipc_arguments(message.reply_parameters or [])
+    reply = ' -> %s' % _swift_ipc_reply_type(replies) if replies else ''
+    return 'func %s(%s) %s%s' % (swift_types.swift_ipc_name(handler_function_name(message)), parameters, effects, reply)
+
+
+def generate_swift_ipc_dispatch(receiver, receiver_numbers):
+    """<Receiver>MessageDispatch.swift: how a Swift receiver hands each message to its handler.
+
+    receiver_numbers is get_receiver_numbers() of the global model."""
+    assert receiver.is_swift_ipc_receiver()
+    receiver.enforce_swift_ipc_argument_types()
+    receiver.enforce_swift_ipc_dispatch_attributes()
+    if receiver.name not in receiver_numbers:
+        raise Exception('ERROR: %s: there is no number for ReceiverName::%s: number the receivers of the global model, from model.generate_global_model()' % (receiver.name, receiver.name))
+    conditions = _swift_ipc_file_conditions(receiver, receiver.swift_ipc_enabled_by)
+
+    result = []
+    result.append('extension %s {\n' % receiver.name)
+    result.append('    nonisolated static var receiverName: IPCReceiverName { IPCReceiverName(rawValue: %d) }\n' % receiver_numbers[receiver.name])
+    result.append('\n')
+    result.append('    func didReceive(_ message: inout IPCIncomingMessage<Transport>) {\n')
+    if receiver.receiver_enabled_by:
+        result.append(_swift_ipc_enabled_by_guard('        ', receiver.receiver_enabled_by, receiver.receiver_enabled_by_conjunction))
+    result.append('        switch message.name {\n')
+    for message in receiver.messages:
+        if message.is_async_reply:
+            continue
+        _enforce_swift_ipc_message_constraints(receiver, message)
+        message_type = '%sMessages.%s' % (receiver.name, swift_types.swift_ipc_name(message.name))
+        case = []
+        case.append('        // %s\n' % _swift_ipc_handler_signature(receiver, message))
+        case.append('        case %s.name:\n' % message_type)
+        if message.enabled_by:
+            case.append(_swift_ipc_enabled_by_guard('            ', message.enabled_by, message.enabled_by_conjunction))
+        handle = 'handle' if message.reply_parameters is None else 'handleWithReply'
+        # Through self, so that only a member of the receiver can be the handler; its signature chooses the bind and handle overloads.
+        handler = 'self.%s' % swift_types.swift_ipc_name(handler_function_name(message))
+        bound = swift_types.swift_wrapped_list(' ' * 16, '%s.bind' % message_type, [handler, 'to: message.connection'])
+        case.append(_swift_ipc_list('            ', 'message.%s' % handle, ['%s.self' % message_type, '\n'.join(bound).lstrip()]))
+        # A message is declared once, so a condition Swift evaluates differently can only keep or drop it, never change its arguments.
+        condition = _swift_ipc_condition(receiver, message.condition, message) if message.condition else None
+        result.append(surround_in_condition(''.join(case), condition, '        '))
+    result.append('        default:\n')
+    result.append('            message.unknownMessage()\n')
+    result.append('        }\n')
+    result.append('    }\n')
+    result.append('}\n')
+    return _swift_ipc_file(conditions, result)
+
+
+def _swift_ipc_feature_condition(uses):
+    # A use that needs everything another use needs, and more, adds nothing to the disjunction.
+    uses = [use for use in uses if not any(set(other) < set(use) for other in uses)]
+    conjunctions = [' && '.join('(%s)' % term if '||' in term else term for term in use) for use in sorted(uses, key=lambda use: (len(use), use))]
+    if len(conjunctions) == 1:
+        return conjunctions[0]
+    return ' || '.join(parser.bracket_if_needed(conjunction) for conjunction in conjunctions)
+
+
+def get_swift_ipc_features(receivers):
+    """(name, C++ condition) for each preference that the dispatch of a Swift receiver checks, in IPCFeature order.
+
+    The condition is where the C++ dispatch would name the preference, because some members of
+    SharedPreferencesForWebProcess exist only under an #if."""
+    uses = collections.defaultdict(dict)
+    for receiver in receivers:
+        if not receiver.is_swift_ipc_receiver():
+            continue
+        receiver_terms = ['ENABLE(%s)' % receiver.swift_ipc_enabled_by] + ([receiver.condition] if receiver.condition else [])
+        gates = [(receiver.receiver_enabled_by, receiver_terms)]
+        gates += [(message.enabled_by, receiver_terms + ([message.condition] if message.condition else [])) for message in receiver.messages if not message.is_async_reply]
+        for enabled_by, terms in gates:
+            for preference in enabled_by or []:
+                uses[shared_preference_name(preference)].setdefault(frozenset(terms), tuple(dict.fromkeys(terms)))
+    return [(name, _swift_ipc_feature_condition(list(uses[name].values()))) for name in sorted(uses)]
+
+
+def generate_swift_ipc_features(receivers):
+    """SwiftIPCFeatures.swift: the IPCFeature that a Swift receiver's dispatch names each preference with."""
+    body = ['extension IPCFeature {\n']
+    for index, (name, _) in enumerate(get_swift_ipc_features(receivers)):
+        body.append('    static var %s: IPCFeature { IPCFeature(index: %d) }\n' % (swift_types.swift_ipc_name(name), index))
+    body.append('}\n')
+    return _swift_ipc_file(swift_types.SWIFT_IPC_FILE_CONDITIONS, body)
+
+
+def generate_swift_ipc_features_header(receivers):
+    """SwiftIPCFeatures.h: how the Swift IPC runtime reads the preference that an IPCFeature names."""
+    result = []
+    result.append(_license_header)
+    result.append('\n')
+    result.append('#pragma once\n')
+    result.append('\n')
+    result.append('#if ENABLE(SWIFT_IPC)\n')
+    result.append('\n')
+    result.append('namespace WebKit {\n')
+    result.append('struct SharedPreferencesForWebProcess;\n')
+    result.append('}\n')
+    result.append('\n')
+    result.append('namespace IPC {\n')
+    result.append('\n')
+    result.append("// Whether a preference that gates a Swift receiver's messages is on. The numbers are those of IPCFeature in SwiftIPCFeatures.swift.\n")
+    result.append('bool swiftIPCIsFeatureEnabled(const WebKit::SharedPreferencesForWebProcess&, uint16_t feature);\n')
+    result.append('\n')
+    result.append('}\n')
+    result.append('\n')
+    result.append('#endif // ENABLE(SWIFT_IPC)\n')
+    return ''.join(result)
+
+
+def generate_swift_ipc_features_implementation(receivers):
+    """SwiftIPCFeatures.cpp: the IPCFeature numbers of generate_swift_ipc_features(), mapped to SharedPreferencesForWebProcess."""
+    features = get_swift_ipc_features(receivers)
+    result = []
+    result.append(_license_header)
+    result.append('\n')
+    result.append('#include "config.h"\n')
+    result.append('#include "SwiftIPCFeatures.h"\n')
+    result.append('\n')
+    result.append('#if ENABLE(SWIFT_IPC)\n')
+    result.append('\n')
+    result.append('#include "SharedPreferencesForWebProcess.h"\n')
+    result.append('\n')
+    result.append('namespace IPC {\n')
+    result.append('\n')
+    result.append('bool swiftIPCIsFeatureEnabled(const WebKit::SharedPreferencesForWebProcess& preferences, uint16_t feature)\n')
+    result.append('{\n')
+    if features:
+        result.append('    switch (feature) {\n')
+        for condition, numbered_features in itertools.groupby(enumerate(features), lambda numbered_feature: numbered_feature[1][1]):
+            result.append('#if %s\n' % condition)
+            for index, (name, _) in numbered_features:
+                result.append('    case %d:\n' % index)
+                result.append('        return preferences.%s;\n' % name)
+            result.append('#endif\n')
+        result.append('    }\n')
+    # Every case can be compiled out.
+    result.append('    UNUSED_PARAM(preferences);\n')
+    if not features:
+        result.append('    UNUSED_PARAM(feature);\n')
+    result.append('    return false;\n')
+    result.append('}\n')
+    result.append('\n')
+    result.append('}\n')
+    result.append('\n')
+    result.append('#endif // ENABLE(SWIFT_IPC)\n')
+    return ''.join(result)
+
+
 def generate_message_names_header(receivers):
     result = []
     result.append(_license_header)
@@ -2815,7 +3242,7 @@ def generate_message_names_header(receivers):
     result.append('\n')
     result.append('enum class ReceiverName : uint8_t {')
     result.append('\n    ')
-    enums = ['%s = %d' % (e, v) for v, e in enumerate(get_receiver_enumerators(receivers), 1)]
+    enums = ['%s = %d' % item for item in get_receiver_numbers(receivers).items()]
     result.append('\n    , '.join(enums))
     result.append('\n    , Invalid = %d' % (len(enums) + 1))
     result.append('\n};\n')

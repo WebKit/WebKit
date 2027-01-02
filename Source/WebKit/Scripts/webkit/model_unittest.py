@@ -129,5 +129,130 @@ class ModelCheckTest(unittest.TestCase):
         self.assertFalse(receiver.takes_swift_types(receiver.messages[1]))
 
 
+class SwiftIPCArgumentTypesTest(unittest.TestCase):
+    def test_parameter(self):
+        contents = """
+        [Swift=TEST_FEATURE, DispatchedFrom=WebContent, DispatchedTo=GPU]
+        messages -> TestWithSwiftIPC {
+            Store(uint32_t key, HashMap<String, String> values)
+        }"""
+        receiver = parser.parse(StringIO(contents))
+        with self.assertRaises(Exception) as context:
+            receiver.enforce_swift_ipc_argument_types()
+        self.assertEqual(str(context.exception), "ERROR: TestWithSwiftIPC::Store: parameter 'values' of type 'HashMap<String, String>' has no Swift form: "
+                         "Swift IPC messages cannot take 'HashMap<String, String>'; they take only bool, fixed-width integers, size_t, float, double, String, "
+                         "Vector<T>, std::optional<T> and namespace-qualified types outside WTF and std that have a Swift form.")
+
+    def test_reply_parameter(self):
+        contents = """
+        [SwiftMessages, DispatchedFrom=WebContent, DispatchedTo=GPU]
+        messages -> TestWithSwiftIPC {
+            Load(uint32_t key) -> (std::optional<String> value, Vector<URL> urls)
+        }"""
+        receiver = parser.parse(StringIO(contents))
+        with self.assertRaises(Exception) as context:
+            receiver.enforce_swift_ipc_argument_types()
+        self.assertTrue(str(context.exception).startswith("ERROR: TestWithSwiftIPC::Load: reply parameter 'urls' of type 'Vector<URL>' has no Swift form: "
+                                                          "Swift IPC messages cannot take 'URL'; "), str(context.exception))
+
+    def test_mappable_types(self):
+        contents = """
+        [Swift=TEST_FEATURE, DispatchedFrom=WebContent, DispatchedTo=GPU]
+        messages -> TestWithSwiftIPC {
+            Store(uint32_t key, Vector<std::optional<String>> values, WebKit::TestPoint point)
+            Load(uint32_t key) -> (std::optional<String> value)
+            Flush() -> () Synchronous
+        }"""
+        receiver = parser.parse(StringIO(contents))
+        model.generate_global_model([receiver])
+        receiver.enforce_swift_ipc_argument_types()
+
+    def test_receivers_without_swift_ipc_are_not_checked(self):
+        for extended_attributes in ('', 'SwiftReceiver, '):
+            contents = """
+            [%sDispatchedFrom=WebContent, DispatchedTo=GPU]
+            messages -> TestWithoutSwiftIPC {
+                Store(uint32_t key, Vector<URL> values)
+            }""" % extended_attributes
+            receiver = parser.parse(StringIO(contents))
+            receiver.enforce_swift_ipc_argument_types()
+
+
+def parse_swift_ipc_receiver(extended_attributes, messages_in, receiver_attributes=''):
+    return parser.parse(StringIO("""
+[%s, DispatchedFrom=WebContent, DispatchedTo=GPU]
+messages -> TestWithSwiftIPC %s{
+    %s
+}""" % (extended_attributes, receiver_attributes + ' ' if receiver_attributes else '', '\n    '.join(messages_in))))
+
+
+class SwiftIPCDispatchAttributesTest(unittest.TestCase):
+    def assertUnsupported(self, expected_error, *args, **kwargs):
+        receiver = parse_swift_ipc_receiver(*args, **kwargs)
+        with self.assertRaises(Exception) as context:
+            receiver.enforce_swift_ipc_dispatch_attributes()
+        self.assertEqual(str(context.exception), expected_error)
+
+    def test_receiver_attributes(self):
+        for attribute in ('NotUsingIPCConnection', 'WantsDispatchMessage', 'WantsAsyncDispatchMessage'):
+            self.assertUnsupported("ERROR: TestWithSwiftIPC: '%s' is not supported by a Swift receiver" % attribute,
+                                   'Swift=TEST_FEATURE, ExceptionForEnabledBy', ['Store(uint32_t value)'], receiver_attributes=attribute)
+        self.assertUnsupported("ERROR: TestWithSwiftIPC: 'ReceiverName=WebFrameProxy' is not supported by a Swift receiver",
+                               'Swift=TEST_FEATURE, ExceptionForEnabledBy, ReceiverName=WebFrameProxy', ['Store(uint32_t value)'])
+
+    def test_message_attributes(self):
+        for message, attribute in [
+            ('[Validator=isValidStore] Store(uint32_t value)', 'Validator=isValidStore'),
+            ('Store(uint32_t value) -> () CallWithReplyID', 'CallWithReplyID'),
+        ]:
+            self.assertUnsupported("ERROR: TestWithSwiftIPC::Store: '%s' is not supported by a Swift receiver" % attribute,
+                                   'Swift=TEST_FEATURE, ExceptionForEnabledBy', ['Load()', message])
+
+    def test_enabled_by_is_required(self):
+        self.assertUnsupported("ERROR: TestWithSwiftIPC::Store: the receiver or the message must be annotated with 'EnabledBy=[FeatureFlag]' or 'ExceptionForEnabledBy'",
+                               'Swift=TEST_FEATURE', ['[EnabledBy=LoadEnabled] Load()', 'Store(uint32_t value)'])
+        for extended_attributes, message in [
+            ('Swift=TEST_FEATURE, ExceptionForEnabledBy', 'Store(uint32_t value)'),
+            ('Swift=TEST_FEATURE, EnabledBy=StoreEnabled', 'Store(uint32_t value)'),
+            ('Swift=TEST_FEATURE', '[EnabledBy=StoreEnabled] Store(uint32_t value)'),
+            ('Swift=TEST_FEATURE', '[ExceptionForEnabledBy] Store(uint32_t value)'),
+        ]:
+            parse_swift_ipc_receiver(extended_attributes, [message]).enforce_swift_ipc_dispatch_attributes()
+        receiver = parser.parse(StringIO("""
+[Swift=TEST_FEATURE, DispatchedFrom=UI, DispatchedTo=WebContent]
+messages -> TestWithSwiftIPC {
+    Store(uint32_t value)
+}"""))
+        receiver.enforce_swift_ipc_dispatch_attributes()
+        # Only a receiver that is in the web process alone needs none, as in the C++ dispatch.
+        receiver = parser.parse(StringIO("""
+[Swift=TEST_FEATURE, DispatchedFrom=UI, DispatchedTo=WebContent|GPU]
+messages -> TestWithSwiftIPC {
+    Store(uint32_t value)
+}"""))
+        with self.assertRaises(Exception) as context:
+            receiver.enforce_swift_ipc_dispatch_attributes()
+        self.assertEqual(str(context.exception), "ERROR: TestWithSwiftIPC::Store: the receiver or the message must be annotated with 'EnabledBy=[FeatureFlag]' or 'ExceptionForEnabledBy'")
+
+    def test_supported_attributes(self):
+        receiver = parse_swift_ipc_receiver('Swift=TEST_FEATURE, EnabledBy=StoreEnabled && LoadEnabled, SharedPreferencesNeedsConnection', [
+            '[EnabledBy=DrawEnabled, DeferSendingIfSuspendedWithCoalescingKeys=(x)] Draw(uint32_t x) StreamBatched NotStreamEncodable CanDispatchOutOfOrder',
+            '[ExceptionForEnabledBy] Load() -> (bool loaded) Synchronous NotStreamEncodableReply AllowedWhenWaitingForSyncReply ReplyCanDispatchOutOfOrder',
+            'Flush() -> () AllowedWhenWaitingForSyncReplyDuringUnboundedIPC MainThreadCallback',
+            'Fetch() -> (bool fetched) AnyThread',
+            '#if ENABLE(TEST_CONDITION)',
+            'Store([AttributeOne] uint32_t value)',
+            '#endif',
+        ], receiver_attributes='Stream')
+        model.generate_global_model([receiver])
+        receiver.enforce_swift_ipc_dispatch_attributes()
+
+    def test_swift_messages_alone_rejects_nothing(self):
+        receiver = parse_swift_ipc_receiver('SwiftMessages, ReceiverName=WebFrameProxy, SharedPreferencesNeedsConnection, EnabledBy=StoreEnabled', [
+            '[Validator=isValidStore] Store(uint32_t value) -> (bool stored) CallWithReplyID MainThreadCallback AnyThread',
+        ], receiver_attributes='NotUsingIPCConnection WantsDispatchMessage WantsAsyncDispatchMessage')
+        receiver.enforce_swift_ipc_dispatch_attributes()
+
+
 if __name__ == '__main__':
     unittest.main()

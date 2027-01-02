@@ -636,6 +636,135 @@ std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageNa
         return Vector<ArgumentDescription> {
             { "reply"_s, "uint8_t"_s },
         };
+    case MessageName::TestWithSwiftIPC_NoArguments:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPC_OneArgument:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithAsyncReply:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithTwoReplies:
+        return Vector<ArgumentDescription> {
+            { "text"_s, "String"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithOptional:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "std::optional<uint64_t>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithEmptyReply:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPC_WithTypes:
+        return Vector<ArgumentDescription> {
+            { "point"_s, "WebKit::TestPoint"_s },
+            { "identifiers"_s, "Vector<WebCore::TestIdentifier>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithKeywordNames:
+        return Vector<ArgumentDescription> {
+            { "protocol"_s, "uint32_t"_s },
+            { "in"_s, "bool"_s },
+            { "name"_s, "String"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALine:
+        return Vector<ArgumentDescription> {
+            { "pointToBeWrapped"_s, "WebKit::TestPoint"_s },
+            { "identifiersToBeWrapped"_s, "Vector<WebCore::TestIdentifier>"_s },
+            { "optionalPointToBeWrapped"_s, "std::optional<WebKit::TestPoint>"_s },
+            { "optionalValuesToBeWrapped"_s, "Vector<std::optional<uint64_t>>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_Init:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPC_SynchronousEcho:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+#if ENABLE(TEST_CONDITION)
+    case MessageName::TestWithSwiftIPC_Conditional:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint8_t"_s },
+        };
+#endif
+    case MessageName::TestWithSwiftIPC_Gated:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint16_t"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithAsyncReplyReply:
+        return Vector<ArgumentDescription> {
+            { "result"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithTwoRepliesReply:
+        return Vector<ArgumentDescription> {
+            { "ok"_s, "bool"_s },
+            { "values"_s, "Vector<uint32_t>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithOptionalReply:
+        return Vector<ArgumentDescription> {
+            { "text"_s, "std::optional<String>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithEmptyReplyReply:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPC_WithTypesReply:
+        return Vector<ArgumentDescription> {
+            { "point"_s, "std::optional<WebKit::TestPoint>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithKeywordNamesReply:
+        return Vector<ArgumentDescription> {
+            { "as"_s, "String"_s },
+            { "is"_s, "bool"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALineReply:
+        return Vector<ArgumentDescription> {
+            { "replyPointToBeWrapped"_s, "std::optional<WebKit::TestPoint>"_s },
+            { "replyIdentifiersToBeWrapped"_s, "Vector<WebCore::TestIdentifier>"_s },
+            { "replyFlagToBeWrapped"_s, "bool"_s },
+        };
+    case MessageName::TestWithSwiftIPCEnabledBy_Plain:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPCEnabledBy_Gated:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPCEnabledBy_GatedByEither:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPCEnabledBy_GatedReply:
+        return Vector<ArgumentDescription> {
+            { "ok"_s, "bool"_s },
+        };
+#if ENABLE(TEST_CONDITION)
+    case MessageName::TestWithSwiftIPCMessagesOnly_Notify:
+        return Vector<ArgumentDescription> {
+            { "value"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPCMessagesOnly_Query:
+        return Vector<ArgumentDescription> {
+            { "text"_s, "String"_s },
+        };
+    case MessageName::TestWithSwiftIPCMessagesOnly_QueryReply:
+        return Vector<ArgumentDescription> {
+            { "found"_s, "bool"_s },
+        };
+#endif
+    case MessageName::TestWithSwiftIPCStream_Draw:
+        return Vector<ArgumentDescription> {
+            { "x"_s, "uint32_t"_s },
+            { "y"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPCStream_ReadBack:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPCStream_ReadBackOutOfStream:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPCStream_Finish:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPCStream_SetLabel:
+        return Vector<ArgumentDescription> {
+            { "label"_s, "String"_s },
+        };
+    case MessageName::TestWithSwiftIPCStream_FinishReply:
+        return Vector<ArgumentDescription> { };
     case MessageName::TestWithSwiftTypes_MessageWithoutReply:
         return Vector<ArgumentDescription> {
             { "value"_s, "uint32_t"_s },
@@ -952,6 +1081,60 @@ std::optional<Vector<ArgumentDescription>> messageReplyArgumentDescriptions(Mess
         return Vector<ArgumentDescription> {
             { "reply"_s, "uint8_t"_s },
         };
+    case MessageName::TestWithSwiftIPC_WithAsyncReply:
+        return Vector<ArgumentDescription> {
+            { "result"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithTwoReplies:
+        return Vector<ArgumentDescription> {
+            { "ok"_s, "bool"_s },
+            { "values"_s, "Vector<uint32_t>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithOptional:
+        return Vector<ArgumentDescription> {
+            { "text"_s, "std::optional<String>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithEmptyReply:
+        return Vector<ArgumentDescription> { };
+    case MessageName::TestWithSwiftIPC_WithTypes:
+        return Vector<ArgumentDescription> {
+            { "point"_s, "std::optional<WebKit::TestPoint>"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithKeywordNames:
+        return Vector<ArgumentDescription> {
+            { "as"_s, "String"_s },
+            { "is"_s, "bool"_s },
+        };
+    case MessageName::TestWithSwiftIPC_WithArgumentAndReplyListsLongerThanALine:
+        return Vector<ArgumentDescription> {
+            { "replyPointToBeWrapped"_s, "std::optional<WebKit::TestPoint>"_s },
+            { "replyIdentifiersToBeWrapped"_s, "Vector<WebCore::TestIdentifier>"_s },
+            { "replyFlagToBeWrapped"_s, "bool"_s },
+        };
+    case MessageName::TestWithSwiftIPC_SynchronousEcho:
+        return Vector<ArgumentDescription> {
+            { "result"_s, "uint32_t"_s },
+        };
+    case MessageName::TestWithSwiftIPCEnabledBy_Gated:
+        return Vector<ArgumentDescription> {
+            { "ok"_s, "bool"_s },
+        };
+#if ENABLE(TEST_CONDITION)
+    case MessageName::TestWithSwiftIPCMessagesOnly_Query:
+        return Vector<ArgumentDescription> {
+            { "found"_s, "bool"_s },
+        };
+#endif
+    case MessageName::TestWithSwiftIPCStream_ReadBack:
+        return Vector<ArgumentDescription> {
+            { "values"_s, "Vector<uint32_t>"_s },
+        };
+    case MessageName::TestWithSwiftIPCStream_ReadBackOutOfStream:
+        return Vector<ArgumentDescription> {
+            { "values"_s, "Vector<uint32_t>"_s },
+        };
+    case MessageName::TestWithSwiftIPCStream_Finish:
+        return Vector<ArgumentDescription> { };
     case MessageName::TestWithSwiftTypes_MessageWithReply:
         return Vector<ArgumentDescription> {
             { "reply"_s, "WebKit::TestSwiftStruct"_s },
