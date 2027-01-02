@@ -379,6 +379,8 @@ void RemoteLayerTreeDrawingArea::triggerRenderingUpdate()
 {
     if (m_isRenderingSuspended) {
         m_hasDeferredRenderingUpdate = true;
+        // The deferred update runs when rendering resumes, not on this display refresh.
+        m_displayLinkTimestampForNextRenderingUpdate = std::nullopt;
         return;
     }
 
@@ -387,6 +389,10 @@ void RemoteLayerTreeDrawingArea::triggerRenderingUpdate()
 
 void RemoteLayerTreeDrawingArea::updateRendering()
 {
+    // Take the display refresh time up front so it can't be left behind for a later, unrelated update
+    // if this one bails out early. An update deferred below is restarted by a later display refresh.
+    auto displayLinkTimestamp = std::exchange(m_displayLinkTimestampForNextRenderingUpdate, std::nullopt);
+
     if (m_isRenderingSuspended) {
         m_hasDeferredRenderingUpdate = true;
         return;
@@ -411,6 +417,10 @@ void RemoteLayerTreeDrawingArea::updateRendering()
     scaleViewToFitDocumentIfNeeded();
 
     SetForScope change(m_inUpdateRendering, true);
+    if (displayLinkTimestamp) {
+        if (RefPtr page = webPage->corePage())
+            page->setDisplayLinkTimestampForNextRenderingUpdate(*displayLinkTimestamp);
+    }
     webPage->updateRendering();
     webPage->flushPendingIntrinsicContentSizeUpdate();
 
@@ -539,7 +549,7 @@ void RemoteLayerTreeDrawingArea::didCompleteRenderingUpdateDisplayFlush(bool flu
     protect(m_webPage)->didFlushLayerTreeAtTime(MonotonicTime::now(), flushSucceeded);
 }
 
-void RemoteLayerTreeDrawingArea::displayDidRefresh(MonotonicTime start)
+void RemoteLayerTreeDrawingArea::displayDidRefresh(MonotonicTime start, std::optional<MonotonicTime> displayLinkTimestamp)
 {
     // FIXME: This should use a counted replacement for setLayerTreeStateIsFrozen, but
     // the callers of that function are not strictly paired.
@@ -548,10 +558,21 @@ void RemoteLayerTreeDrawingArea::displayDidRefresh(MonotonicTime start)
 
     if (m_deferredRenderingUpdateWhileWaitingForBackingStoreSwap || (m_isScheduled && !m_scheduleRenderingTimer.isActive())) {
         m_updateStartTime = start;
+        if (displayLinkTimestamp)
+            m_displayLinkTimestampForNextRenderingUpdate = *displayLinkTimestamp;
+        else
+            m_displayLinkTimestampForNextRenderingUpdate = std::nullopt;
         triggerRenderingUpdate();
         m_deferredRenderingUpdateWhileWaitingForBackingStoreSwap = false;
         m_isScheduled = false;
-    } else if (wasWaitingForBackingStoreSwap && m_updateRenderingTimer.isActive())
+        return;
+    }
+
+    // This refresh doesn't start an update. Drop any saved refresh time so an update started some other
+    // way (resize, input after idle, a timer) uses the current time instead of a stale refresh time.
+    m_displayLinkTimestampForNextRenderingUpdate = std::nullopt;
+
+    if (wasWaitingForBackingStoreSwap && m_updateRenderingTimer.isActive())
         m_deferredRenderingUpdateWhileWaitingForBackingStoreSwap = true;
     else
         send(Messages::RemoteLayerTreeDrawingAreaProxy::NotifyPendingCommitLayerTree(std::nullopt, protect(m_webPage)->identifier()));

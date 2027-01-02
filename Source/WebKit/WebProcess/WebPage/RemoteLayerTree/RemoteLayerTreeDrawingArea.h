@@ -125,7 +125,7 @@ private:
     WebCore::FloatRect exposedContentRect() const final;
     void setExposedContentRect(const WebCore::FloatRect&) final;
 
-    void displayDidRefresh(MonotonicTime) final;
+    void displayDidRefresh(MonotonicTime, std::optional<MonotonicTime> displayLinkTimestamp) final;
 
     void setDeviceScaleFactor(float, CompletionHandler<void()>&&) final;
 
@@ -188,6 +188,7 @@ private:
     WebCore::Timer m_updateRenderingTimer;
     const std::unique_ptr<WebCore::RunLoopObserver> m_postRenderingUpdateRunLoopObserver;
     Markable<MonotonicTime> m_updateStartTime;
+    Markable<MonotonicTime> m_displayLinkTimestampForNextRenderingUpdate;
     bool m_isRenderingSuspended { false };
     bool m_hasDeferredRenderingUpdate { false };
     bool m_inUpdateRendering { false };

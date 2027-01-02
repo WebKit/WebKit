@@ -29,6 +29,7 @@
 #if HAVE(DISPLAY_LINK)
 
 #include "Logging.h"
+#include <cmath>
 #include <wtf/ProcessPrivilege.h>
 #include <wtf/RunLoop.h>
 #include <wtf/text/TextStream.h>
@@ -146,9 +147,26 @@ ALLOW_DEPRECATED_DECLARATIONS_BEGIN
 ALLOW_DEPRECATED_DECLARATIONS_END
 }
 
-CVReturn DisplayLink::displayLinkCallback(CVDisplayLinkRef displayLinkRef, const CVTimeStamp*, const CVTimeStamp*, CVOptionFlags, CVOptionFlags*, void* data)
+// inNow is the time the callback ran, so it isn't jitter-free. inOutputTime is a future display refresh
+// that lands exactly on the refresh grid. We step back from it by whole refresh periods to the most recent
+// refresh at or before now. The result is jitter-free, never ahead of the current time, and the same
+// quantity as CADisplayLink's timestamp.
+static MonotonicTime displayLinkTimestampFromOutputTime(const CVTimeStamp* inOutputTime)
 {
-    static_cast<DisplayLink*>(data)->notifyObserversDisplayDidRefresh();
+    auto now = MonotonicTime::now();
+    constexpr CVTimeStampFlags requiredFlags = kCVTimeStampHostTimeValid | kCVTimeStampVideoRefreshPeriodValid;
+    if (!inOutputTime || (inOutputTime->flags & requiredFlags) != requiredFlags || !inOutputTime->videoTimeScale || !inOutputTime->videoRefreshPeriod)
+        return now;
+
+    auto outputRefreshTime = MonotonicTime::fromMachAbsoluteTime(inOutputTime->hostTime);
+    Seconds refreshPeriod { static_cast<double>(inOutputTime->videoRefreshPeriod) / inOutputTime->videoTimeScale };
+    double periodsAhead = std::max(0.0, std::ceil((outputRefreshTime - now) / refreshPeriod));
+    return outputRefreshTime - refreshPeriod * periodsAhead;
+}
+
+CVReturn DisplayLink::displayLinkCallback(CVDisplayLinkRef displayLinkRef, const CVTimeStamp* /* inNow */, const CVTimeStamp* inOutputTime, CVOptionFlags, CVOptionFlags*, void* data)
+{
+    static_cast<DisplayLink*>(data)->notifyObserversDisplayDidRefresh(displayLinkTimestampFromOutputTime(inOutputTime));
     return kCVReturnSuccess;
 }
 

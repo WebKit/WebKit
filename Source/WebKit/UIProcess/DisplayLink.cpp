@@ -185,7 +185,7 @@ void DisplayLink::setObserverPreferredFramesPerSecond(Client& client, DisplayLin
         clientInfo.observers[index].preferredFramesPerSecond = preferredFramesPerSecond;
 }
 
-void DisplayLink::notifyObserversDisplayDidRefresh()
+void DisplayLink::notifyObserversDisplayDidRefresh(MonotonicTime displayLinkTimestamp)
 {
     ASSERT(!RunLoop::isMain());
 
@@ -214,7 +214,7 @@ void DisplayLink::notifyObserversDisplayDidRefresh()
             << " observers, maxFramesPerSecond " << observersMaxFramesPerSecond << " full speed client count " << clientInfo.fullSpeedUpdatesClientCount << " relevant " << anyObserverWantsCallback);
 
         if (clientInfo.fullSpeedUpdatesClientCount || anyObserverWantsCallback)
-            CheckedRef { client }->displayLinkFired(m_displayID, m_currentUpdate, clientInfo.fullSpeedUpdatesClientCount, anyObserverWantsCallback);
+            CheckedRef { client }->displayLinkFired(m_displayID, m_currentUpdate, clientInfo.fullSpeedUpdatesClientCount, anyObserverWantsCallback, displayLinkTimestamp);
     }
 
     m_currentUpdate = m_currentUpdate.nextUpdate();

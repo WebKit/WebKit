@@ -88,18 +88,22 @@ private:
     {
     }
 
-    void displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool wantsFullSpeedUpdates, bool anyObserverWantsCallback) override;
+    void displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool wantsFullSpeedUpdates, bool anyObserverWantsCallback, MonotonicTime displayLinkTimestamp) override;
 
     WebPageProxyIdentifier m_pageIdentifier;
     // NaN means no pending dispatch. Otherwise, stores the ApproximateTime when the pending dispatch was posted.
     std::atomic<double> m_pendingMainThreadDispatchTime { std::numeric_limits<double>::quiet_NaN() };
+    // A coalesced main thread dispatch reads the latest value rather than the one it was posted with.
+    std::atomic<double> m_latestDisplayLinkTimestamp { std::numeric_limits<double>::quiet_NaN() };
 };
 
 WTF_MAKE_TZONE_ALLOCATED_IMPL(RemoteLayerTreeDisplayLinkClient);
 
 // This is called off the main thread.
-void RemoteLayerTreeDisplayLinkClient::displayLinkFired(WebCore::PlatformDisplayID /* displayID */, WebCore::DisplayUpdate /* displayUpdate */, bool /* wantsFullSpeedUpdates */, bool /* anyObserverWantsCallback */)
+void RemoteLayerTreeDisplayLinkClient::displayLinkFired(WebCore::PlatformDisplayID /* displayID */, WebCore::DisplayUpdate /* displayUpdate */, bool /* wantsFullSpeedUpdates */, bool /* anyObserverWantsCallback */, MonotonicTime displayLinkTimestamp)
 {
+    m_latestDisplayLinkTimestamp.store(displayLinkTimestamp.secondsSinceEpoch().value(), std::memory_order_relaxed);
+
     auto now = ApproximateTime::now().secondsSinceEpoch().value();
     auto existingTime = m_pendingMainThreadDispatchTime.load(std::memory_order_relaxed);
 
@@ -125,6 +129,7 @@ void RemoteLayerTreeDisplayLinkClient::displayLinkFired(WebCore::PlatformDisplay
         if (!drawingArea)
             return;
 
+        drawingArea->setDisplayLinkTimestamp(MonotonicTime::fromRawSeconds(m_latestDisplayLinkTimestamp.load(std::memory_order_relaxed)));
         drawingArea->didRefreshDisplay();
     });
 }

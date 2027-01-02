@@ -50,7 +50,7 @@ public:
     void animationTimerFired();
 
 private:
-    void displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool, bool) override;
+    void displayLinkFired(WebCore::PlatformDisplayID, WebCore::DisplayUpdate, bool, bool, MonotonicTime) override;
 
     enum class State : uint8_t {
         None,

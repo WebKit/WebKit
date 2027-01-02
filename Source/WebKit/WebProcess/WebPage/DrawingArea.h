@@ -234,7 +234,7 @@ private:
 #endif
 
     virtual void setDeviceScaleFactor(float, CompletionHandler<void()>&& completionHandler) { completionHandler(); }
-    virtual void displayDidRefresh(MonotonicTime) { }
+    virtual void displayDidRefresh(MonotonicTime, std::optional<MonotonicTime> /* displayLinkTimestamp */) { }
 
     // DisplayRefreshMonitorFactory.
     RefPtr<WebCore::DisplayRefreshMonitor> createDisplayRefreshMonitor(WebCore::PlatformDisplayID) override;
