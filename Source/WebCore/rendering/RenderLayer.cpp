@@ -3500,6 +3500,10 @@ void RenderLayer::paint(GraphicsContext& context, const LayoutRect& damageRect, 
 void RenderLayer::clipToRect(GraphicsContext& context, GraphicsContextStateSaver& stateSaver, RegionContextStateSaver& regionContextStateSaver, const LayerPaintingInfo& paintingInfo, OptionSet<PaintBehavior> paintBehavior, const ClipRect& clipRect, BorderRadiusClippingRule rule)
 {
     bool needsClipping = !clipRect.isInfinite() && clipRect.rect() != paintingInfo.paintDirtyRect;
+    if (needsClipping && renderer().isSVGLayerAwareDescendantRenderer() && !renderer().isRenderSVGContainer() && !renderer().hasNonVisibleOverflow()) {
+        CheckedPtr rootLayer = paintingInfo.rootLayer;
+        needsClipping = !clipRect.rect().contains(boundingBox(rootLayer.get(), offsetFromAncestor(rootLayer.get())));
+    }
     if (needsClipping || clipRect.affectedByRadius())
         stateSaver.save();
 
