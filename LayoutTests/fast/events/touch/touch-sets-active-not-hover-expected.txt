@@ -1,0 +1,10 @@
+Tests that a touch sets :active on what it touches and leaves :hover alone, also while it moves to another element, and that its end unsets :active.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS states.join('; ') is "touchstart: active true, hover false; touchmove: active true, hover false; touchcancel: active false, hover false"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
