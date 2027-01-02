@@ -1045,10 +1045,11 @@ RenderLayer::HitLayer RenderLayer::hitTestRendererByInversingTransformForSVG(Ren
     if (!inverse)
         return { };
 
-    auto localPoint = inverse->mapPoint(hitTestLocation.point());
+    auto localPoint = inverse->mapPoint(hitTestLocation.transformedPoint());
     auto localRect = enclosingLayoutRect(inverse->mapRect(FloatRect(hitTestRect)));
 
-    HitTestLocation localLocation { LayoutPoint { localPoint } };
+    auto rectBased = hitTestLocation.isRectBasedTest() ? HitTestLocation::RectBased::Yes : HitTestLocation::RectBased::No;
+    HitTestLocation localLocation { localPoint, inverse->mapQuad(hitTestLocation.transformedRect()), rectBased };
 
     if (rendererToTest.isRenderSVGContainer()) {
         LayoutPoint accumulatedOffset;

@@ -453,7 +453,7 @@ static std::optional<LayoutPoint> absolutePointIfNotClipped(Document& document, 
     return std::nullopt;
 }
 
-RefPtr<Node> TreeScope::nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoint* localPoint, HitTestSource source)
+RefPtr<Node> TreeScope::nodeFromPoint(const LayoutPoint& clientPoint, DoublePoint* localPoint, HitTestSource source)
 {
     Ref document = documentScope();
     auto absolutePoint = absolutePointIfNotClipped(document, clientPoint);
@@ -463,7 +463,7 @@ RefPtr<Node> TreeScope::nodeFromPoint(const LayoutPoint& clientPoint, LayoutPoin
     HitTestResult result(absolutePoint.value());
     document->hitTest({ source, HitTestRequest::defaultTypes }, result);
     if (localPoint)
-        *localPoint = result.localPoint();
+        *localPoint = result.preciseLocalPoint();
     return result.innerNode();
 }
 

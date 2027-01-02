@@ -317,7 +317,8 @@ bool RenderSVGText::nodeAtFloatPoint(const HitTestRequest& request, HitTestResul
 
     PointerEventsHitRules hitRules(PointerEventsHitRules::HitTestingTargetType::SVGText, request, usedPointerEvents());
     if (hitRules.canHitBoundingBox && objectBoundingBox().contains(localPoint)) {
-        updateHitTestResult(result, LayoutPoint { localPoint });
+        // Local points are relative to location() in the legacy SVG engine.
+        updateHitTestResult(result, localPoint - toFloatSize(location()));
         if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, hitTestLocation) == HitTestProgress::Stop)
             return true;
     }
@@ -364,7 +365,7 @@ bool RenderSVGText::nodeAtPoint(const HitTestRequest& request, HitTestResult& re
 
     PointerEventsHitRules hitRules(PointerEventsHitRules::HitTestingTargetType::SVGText, request, usedPointerEvents());
     if (hitRules.canHitBoundingBox && objectBoundingBox().contains(localPoint)) {
-        updateHitTestResult(result, locationInContainer.point() - toLayoutSize(adjustedLocation));
+        updateHitTestResult(result, locationInContainer.transformedPoint() - toFloatSize(adjustedLocation));
         if (result.addNodeToListBasedTestResult(protect(nodeForHitTest()).get(), request, locationInContainer, objectBoundingBox()) == HitTestProgress::Stop)
             return true;
     }
@@ -410,7 +411,7 @@ bool RenderSVGText::hitTestInlineChildren(const HitTestRequest& request, HitTest
                 if (!fragmentQuad.containsPoint(locationInContainer.transformedPoint()))
                     continue;
 
-                renderer->updateHitTestResult(result, locationInContainer.point() - toLayoutSize(accumulatedOffset));
+                renderer->updateHitTestResult(result, locationInContainer.transformedPoint() - toFloatSize(accumulatedOffset));
                 if (result.addNodeToListBasedTestResult(protect(renderer->nodeForHitTest()).get(), request, locationInContainer, rect) == HitTestProgress::Stop)
                     return true;
             }
@@ -433,7 +434,12 @@ void RenderSVGText::applyTransform(TransformationMatrix& transform, const Style:
     applySVGTransform(transform, protect(textElement()), style, boundingBox, std::nullopt, std::nullopt, options);
 }
 
-PositionWithAffinity RenderSVGText::positionForPoint(const LayoutPoint& pointInContents, HitTestSource source, const RenderFragmentContainer* fragment)
+PositionWithAffinity RenderSVGText::positionForPoint(const LayoutPoint& pointInContents, HitTestSource source, const RenderFragmentContainer*)
+{
+    return positionForPreciseLocalPoint(pointInContents, source);
+}
+
+PositionWithAffinity RenderSVGText::positionForPreciseLocalPoint(const DoublePoint& point, HitTestSource source)
 {
     InlineIterator::BoxIterator closestBox;
     InlineIterator::BoxIterator lastBox;
@@ -443,12 +449,12 @@ PositionWithAffinity RenderSVGText::positionForPoint(const LayoutPoint& pointInC
             continue;
         lastBox = *textBox;
         auto rect = textBox->blockStartRelativePhysicalRect();
-        if (pointInContents.y() < rect.y())
+        if (point.y() < rect.y())
             continue;
-        if (pointInContents.y() > rect.maxY())
+        if (point.y() > rect.maxY())
             continue;
         closestBox = *textBox;
-        if (pointInContents.x() < rect.maxX())
+        if (point.x() < rect.maxX())
             break;
     }
 
@@ -458,7 +464,7 @@ PositionWithAffinity RenderSVGText::positionForPoint(const LayoutPoint& pointInC
     if (!closestBox)
         return createPositionWithAffinity(0, Affinity::Downstream);
 
-    return protect(const_cast<RenderObject&>(closestBox->renderer()))->positionForPoint({ pointInContents.x(), LayoutUnit(closestBox->blockStartRelativePhysicalRect().y()) }, source, fragment);
+    return protect(const_cast<RenderObject&>(closestBox->renderer()))->positionForPreciseLocalPoint({ point.x(), closestBox->blockStartRelativePhysicalRect().y() }, source);
 }
 
 bool RenderSVGText::requiresLayer() const

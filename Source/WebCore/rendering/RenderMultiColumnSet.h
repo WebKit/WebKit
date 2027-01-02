@@ -140,7 +140,7 @@ public:
     };
     LayoutPoint translateFragmentPointToFragmentedFlow(const LayoutPoint & logicalPoint, ColumnHitTestTranslationMode = DoNotClampHitTestTranslationToColumns) const;
 
-    void updateHitTestResult(HitTestResult&, const LayoutPoint&) const override;
+    void updateHitTestResult(HitTestResult&, const DoublePoint&) const override;
     
     LayoutRect columnRectAt(unsigned index) const;
     NODELETE unsigned columnCount() const;

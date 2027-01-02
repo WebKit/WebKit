@@ -114,7 +114,7 @@ HitTestResult::HitTestResult(const HitTestResult& other)
     , m_innerNode(other.innerNode())
     , m_innerNonSharedNode(other.innerNonSharedNode())
     , m_doublePointInInnerNodeFrame(other.m_doublePointInInnerNodeFrame)
-    , m_localPoint(other.localPoint())
+    , m_localPoint(other.m_localPoint)
     , m_innerURLElement(other.URLElement())
     , m_scrollbar(other.scrollbar())
     , m_isOverWidget(other.isOverWidget())
@@ -136,7 +136,7 @@ HitTestResult& HitTestResult::operator=(const HitTestResult& other)
     m_innerNode = other.innerNode();
     m_innerNonSharedNode = other.innerNonSharedNode();
     m_doublePointInInnerNodeFrame = other.m_doublePointInInnerNodeFrame;
-    m_localPoint = other.localPoint();
+    m_localPoint = other.m_localPoint;
     m_innerURLElement = other.URLElement();
     m_scrollbar = other.scrollbar();
     m_isOverWidget = other.isOverWidget();
@@ -207,9 +207,9 @@ LocalFrame* HitTestResult::innerNodeFrame() const
     return 0;
 }
 
-void HitTestResult::setLocalPoint(const LayoutPoint& p)
+void HitTestResult::setLocalPoint(const DoublePoint& p)
 {
-    m_localPoint = m_pseudoElementIdentifier ? LayoutPoint() : p;
+    m_localPoint = m_pseudoElementIdentifier ? DoublePoint() : p;
 }
 
 std::optional<Style::PseudoElementIdentifier> HitTestResult::pseudoElementIdentifier() const
@@ -873,7 +873,7 @@ void HitTestResult::append(const HitTestResult& other, const HitTestRequest& req
     if (!m_innerNode && other.innerNode()) {
         m_innerNode = other.innerNode();
         m_innerNonSharedNode = other.innerNonSharedNode();
-        m_localPoint = other.localPoint();
+        m_localPoint = other.m_localPoint;
         m_doublePointInInnerNodeFrame = other.m_doublePointInInnerNodeFrame;
         m_innerURLElement = other.URLElement();
         m_scrollbar = other.scrollbar();

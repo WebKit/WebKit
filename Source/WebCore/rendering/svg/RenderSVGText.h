@@ -89,6 +89,7 @@ private:
 
     void applyTransform(TransformationMatrix&, const Style::ComputedStyle&, const FloatRect& boundingBox, OptionSet<Style::TransformResolverOption>) const final;
     PositionWithAffinity positionForPoint(const LayoutPoint&, HitTestSource, const RenderFragmentContainer*) override;
+    PositionWithAffinity positionForPreciseLocalPoint(const DoublePoint&, HitTestSource) override;
 
     bool requiresLayer() const override;
     void layout() override;

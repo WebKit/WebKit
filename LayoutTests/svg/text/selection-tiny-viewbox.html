@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+body { margin: 0; }
+svg { display: block; }
+text { font-family: Ahem; font-size: 0.01px; }
+</style>
+</head>
+<body>
+<!-- One user unit is 800px, so each glyph is 0.01 user units (8px) wide, below the precision of LayoutUnit (1/64). -->
+<svg width="800" height="100" viewBox="0 0 1 0.125">
+    <text id="line" x="0.005" y="0.02">Hello World</text>
+</svg>
+<!-- The same, but scaled by a transform on the text, which takes no layer in LBSE. -->
+<svg width="800" height="100" viewBox="0 0 2 0.25">
+    <text id="scaledLine" transform="scale(2)" x="0.005" y="0.02">Hello World</text>
+</svg>
+<!-- The same, but with opacity, which takes a layer in LBSE. -->
+<svg width="800" height="100" viewBox="0 0 1 0.125">
+    <text id="layeredLine" opacity="0.5" x="0.005" y="0.02">Hello World</text>
+</svg>
+<!-- The same, but only the bounding box of the text is sensitive to pointer events. -->
+<svg width="800" height="100" viewBox="0 0 1 0.125">
+    <text id="boundingBoxLine" pointer-events="bounding-box" x="0.005" y="0.02">Hello World</text>
+</svg>
+<!-- The same, but the <svg> is scaled by a CSS transform on an ancestor, so one CSS pixel of the <svg> is 100 pixels on screen. -->
+<div style="height: 100px">
+    <div style="width: 8px; height: 1px; transform: scale(100); transform-origin: 0 0">
+        <svg width="8" height="1" viewBox="0 0 1 0.125">
+            <text id="transformedRootLine" x="0.005" y="0.02">Hello World</text>
+        </svg>
+    </div>
+</div>
+<pre id="log"></pre>
+<script>
+// Tests that text selection works for SVG text whose glyphs are smaller than one LayoutUnit in user space.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+function log(message) { document.getElementById("log").textContent += message + "\n"; }
+
+function nextFrame() { return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0))); }
+
+// Returns the id of the <text> containing the start of the range and its offset within the whole text.
+function describeRangeStart(range) {
+    if (!range)
+        return "null";
+    range = range.cloneRange();
+    var text = range.startContainer.parentElement?.closest("text");
+    if (!text)
+        return range.startContainer.nodeName + ":" + range.startOffset;
+    range.setStart(text, 0);
+    return text.id + ":" + range.toString().length;
+}
+
+function caretAt(x, y) {
+    return describeRangeStart(document.caretRangeFromPoint(x, y));
+}
+
+function check(description, actual, expected) {
+    var pass = actual == expected;
+    log((pass ? "PASS" : "FAIL") + ": " + description + " is '" + actual + "'" + (pass ? "" : ", expected '" + expected + "'"));
+}
+
+async function drag(startX, startY, endX, endY) {
+    getSelection().removeAllRanges();
+    await nextFrame();
+    eventSender.mouseMoveTo(startX, startY);
+    eventSender.mouseDown();
+    eventSender.mouseMoveTo((startX + endX) / 2, (startY + endY) / 2);
+    eventSender.mouseMoveTo(endX, endY);
+    eventSender.mouseUp();
+    await nextFrame();
+    return getSelection().toString();
+}
+
+async function clickAt(x, y, clickCount) {
+    getSelection().removeAllRanges();
+    await nextFrame();
+    eventSender.mouseMoveTo(x, y);
+    for (var i = 0; i < clickCount; ++i) {
+        eventSender.mouseDown();
+        eventSender.mouseUp();
+    }
+    await nextFrame();
+}
+
+async function selectionStartAfterClickAt(x, y) {
+    await clickAt(x, y, 1);
+    return getSelection().rangeCount ? describeRangeStart(getSelection().getRangeAt(0)) : "null";
+}
+
+async function selectionAfterDoubleClickAt(x, y) {
+    await clickAt(x, y, 2);
+    return getSelection().toString();
+}
+
+// The glyphs of "Hello World" span x = 4px + 8px * i.
+const glyphCount = "Hello World".length;
+
+async function offsetsAtEachGlyph(probe, xInGlyph) {
+    var offsets = [];
+    for (var i = 0; i < glyphCount; ++i)
+        offsets.push(await probe(4 + 8 * i + xInGlyph));
+    return offsets.join(" ");
+}
+
+function expectedOffsets(id, delta) {
+    return [...Array(glyphCount).keys()].map(i => id + ":" + (i + delta)).join(" ");
+}
+
+async function runTest() {
+    for (var [id, y] of [["line", 12], ["scaledLine", 112], ["layeredLine", 212], ["boundingBoxLine", 312], ["transformedRootLine", 412]]) {
+        check(id + " caret offsets near the start of each glyph", await offsetsAtEachGlyph(x => caretAt(x, y), 2), expectedOffsets(id, 0));
+        check(id + " caret offsets just right of the middle of each glyph", await offsetsAtEachGlyph(x => caretAt(x, y), 5), expectedOffsets(id, 1));
+
+        if (!window.eventSender)
+            continue;
+
+        check(id + " caret offsets after clicking near the start of each glyph", await offsetsAtEachGlyph(x => selectionStartAfterClickAt(x, y), 2), expectedOffsets(id, 0));
+
+        check(id + " selection dragging from a glyph to a glyph", await drag(14, y, 62, y), "ello W");
+
+        // The space spans x = 44px to 52px. Double clicking just right of its middle selects the word after it.
+        check(id + " selection double clicking the end of a space", await selectionAfterDoubleClickAt(49, y), "World");
+    }
+
+    if (window.testRunner)
+        testRunner.notifyDone();
+}
+
+runTest();
+</script>
+</body>
+</html>
