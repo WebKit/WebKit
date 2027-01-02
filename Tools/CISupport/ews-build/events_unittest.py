@@ -21,6 +21,7 @@
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import datetime
 import json
 import os
 import time
@@ -254,6 +255,241 @@ class TestSendDataToEWS(unittest.TestCase):
             ('ews-step', 'started', False),
             ('ews-step', 'finished', False),
         ])
+
+
+class TestRerunEvents(unittest.TestCase):
+    SHA = 'ab' * 20
+    REPO = 'https://github.com/WebKit/WebKit'
+    STATUS_URL = f'https://api.github.com/repos/WebKit/WebKit/commits/{SHA}/status'
+    POST_STATUS_URL = f'https://api.github.com/repos/WebKit/WebKit/statuses/{SHA}'
+
+    def setUp(self):
+        self.events = Events('ews-build.webkit.org', type_prefix='ews')
+        self.master = Mock()
+        self.master.config.buildbotURL = 'https://ews-build.webkit.org/'
+        self.master.db.builders.getBuilders.side_effect = lambda: defer.succeed([
+            dict(name='Style-EWS', description='style'),
+            dict(name='iOS-27-Simulator-Build-EWS', description='ios-sim-cmake'),
+            dict(name='iOS-27-Simulator-WPT-WK2-Tests-EWS', description='ios-cmake-wk2-wpt'),
+            dict(name='Services-EWS', description='services'),
+            dict(name='Merge-Queue', description='merge'),
+            dict(name='Unsafe-Merge-Queue', description='unsafe-merge'),
+            dict(name='Safe-Merge-Queue', description='safe-merge'),
+            dict(name='__Janitor', description=None),
+        ])
+        self.logs = []
+        for patcher in (
+            patch.object(Events, 'master', self.master),
+            patch.object(GitHub, 'credentials', lambda user=None: ('ews', 'token')),
+            patch.object(log, 'msg', lambda message, *args, **kwargs: self.logs.append(message)),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def rerun_change(self, rerun_at=1700000500):
+        properties = {
+            'github.head.sha': [self.SHA, 'Change'],
+            'github.number': [85064, 'Change'],
+            'github.head.user.login': ['smfr', 'Change'],
+        }
+        if rerun_at is not None:
+            properties['rerun_at'] = [rerun_at, 'Change']
+        return dict(
+            revision=self.SHA,
+            project='WebKit/WebKit',
+            repository=self.REPO,
+            properties=properties,
+        )
+
+    def run_deferred(self, deferred):
+        results = []
+        errors = []
+        deferred.addCallbacks(results.append, errors.append)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(results), 1)
+        return results[0]
+
+    def test_non_rerun_change_is_ignored(self):
+        ews_calls = []
+        with patch.object(self.events, 'sendDataToEWS', lambda data, retry=False: ews_calls.append(data)), \
+                patch.object(TwistedAdditions, 'request') as request_mock:
+            self.run_deferred(self.events.changeAdded(None, self.rerun_change(rerun_at=None)))
+        self.assertEqual(ews_calls, [])
+        request_mock.assert_not_called()
+
+    def test_rerun_change_notifies_ews_and_resets_stale_github_statuses(self):
+        rerun_at = 1700000500
+        ews_calls = []
+        posted_statuses = []
+
+        # Simulate a fast build (services) finishing after rerun_at before the status GET completes.
+        self.events._recordGitHubStatusTimestamp(self.SHA, 'services', rerun_at + 1)
+
+        combined_statuses = dict(statuses=[
+            dict(context='ios-cmake-wk2-wpt', state='failure', updated_at='2023-11-14T22:10:00Z',
+                 target_url='https://ews-build.webkit.org/#/builders/326/builds/10090'),
+            dict(context='ios-sim-cmake', state='success', updated_at='2023-11-14T22:10:00Z',
+                 target_url='https://ews-build.webkit.org/#/builders/324/builds/15522'),
+            dict(context='style', state='pending', updated_at='2023-11-14T22:10:00Z',
+                 target_url='https://ews-build.webkit.org/#/builders/38/builds/217002'),
+            dict(context='services', state='success', updated_at='2023-11-14T22:10:00Z',
+                 target_url='https://ews-build.webkit.org/#/builders/28/builds/216467'),
+            dict(context='merge', state='failure', updated_at='2023-11-14T22:10:00Z',
+                 target_url='https://ews-build.webkit.org/#/builders/19/builds/100'),
+            dict(context='external-ci', state='failure', updated_at='2023-11-14T22:10:00Z',
+                 target_url='https://example.com/builds/1'),
+        ])
+
+        def fake_request(url=None, type=b'GET', **kwargs):
+            if type == b'GET' and url == self.STATUS_URL:
+                return defer.succeed(TwistedAdditions.Response(status_code=200, content=json.dumps(combined_statuses).encode('utf-8')))
+            if type == b'POST' and url == self.POST_STATUS_URL:
+                posted_statuses.append(kwargs.get('json'))
+                return defer.succeed(TwistedAdditions.Response(status_code=201))
+            raise AssertionError(f'Unexpected request: {type} {url}')
+
+        with patch.object(self.events, 'sendDataToEWS', lambda data, retry=False: ews_calls.append((data, retry))), \
+                patch.object(TwistedAdditions, 'request', side_effect=fake_request):
+            self.run_deferred(self.events.changeAdded(None, self.rerun_change(rerun_at=rerun_at)))
+
+        self.assertEqual(len(ews_calls), 1)
+        data, retry = ews_calls[0]
+        self.assertTrue(retry)
+        self.assertEqual(data, {
+            'type': 'ews-rerun',
+            'status': 'requested',
+            'change_id': self.SHA,
+            'rerun_at': rerun_at,
+            'pr_author': 'smfr',
+            'pr_number': 85064,
+            'pr_project': 'WebKit/WebKit',
+        })
+        self.assertEqual(posted_statuses, [
+            dict(state='pending', description='Waiting for EWS rerun', context='ios-cmake-wk2-wpt',
+                 target_url='https://ews-build.webkit.org/#/builders/326'),
+            dict(state='pending', description='Waiting for EWS rerun', context='ios-sim-cmake',
+                 target_url='https://ews-build.webkit.org/#/builders/324'),
+        ])
+
+    def test_reset_skips_retired_builders_and_supports_buildbot4_models(self):
+        class FakeBuilderModel:
+            def __init__(self, name, description, masterids):
+                self.name = name
+                self.description = description
+                self.masterids = masterids
+
+        self.master.db.builders.getBuilders.side_effect = lambda: defer.succeed([
+            FakeBuilderModel('Style-EWS', 'style', [4]),
+            FakeBuilderModel('tvOS-27-Simulator-Build-EWS', 'tv-sim', []),
+        ])
+        posted_statuses = []
+        combined_statuses = dict(statuses=[
+            dict(context='style', state='success', target_url='https://ews-build.webkit.org/#/builders/38/builds/1'),
+            dict(context='tv-sim', state='failure', target_url='https://ews-build.webkit.org/#/builders/321/builds/2'),
+        ])
+
+        def fake_request(url=None, type=b'GET', **kwargs):
+            if type == b'GET' and url == self.STATUS_URL:
+                return defer.succeed(TwistedAdditions.Response(status_code=200, content=json.dumps(combined_statuses).encode('utf-8')))
+            posted_statuses.append(kwargs.get('json')['context'])
+            return defer.succeed(TwistedAdditions.Response(status_code=201))
+
+        with patch.object(TwistedAdditions, 'request', side_effect=fake_request):
+            self.run_deferred(self.events.resetGitHubStatusesForRerun(self.REPO, self.SHA, 1700000500))
+
+        self.assertEqual(posted_statuses, ['style'])
+
+    def test_pre_rerun_build_finishing_after_rerun_does_not_overwrite_github_status(self):
+        rerun_at = 1700000500
+        self.events._recordRerunTimestamp(self.SHA, rerun_at)
+        cancelled_build = dict(
+            buildid=999, builderid=326, number=10090, results=6, started_at=rerun_at - 100,
+            state_string='cancelled', description='ios-cmake-wk2-wpt',
+            properties={
+                'github.head.sha': [self.SHA, 'Change'],
+                'repository': [self.REPO, 'Build'],
+                'owners': [['smfr'], 'Build'],
+                'github.head.repo.full_name': ['smfr/WebKit', 'Change'],
+                'buildername': ['iOS-27-Simulator-WPT-WK2-Tests-EWS', 'Builder'],
+            },
+        )
+        with patch.object(TwistedAdditions, 'request') as request_mock:
+            self.events.buildFinishedGitHub(cancelled_build)
+        request_mock.assert_not_called()
+
+    def test_send_data_to_github_cleans_up_on_synchronous_completion(self):
+        with patch.object(TwistedAdditions, 'request', return_value=defer.succeed(TwistedAdditions.Response(status_code=201))):
+            self.run_deferred(self.events.sendDataToGitHub(self.REPO, self.SHA, dict(state='pending', description='Waiting', context='style')))
+        self.assertEqual(self.events._github_status_chains, {})
+
+    def test_non_positive_rerun_at_is_ignored(self):
+        ews_calls = []
+        with patch.object(self.events, 'sendDataToEWS', lambda data, retry=False: ews_calls.append(data)):
+            self.run_deferred(self.events.changeAdded(None, self.rerun_change(rerun_at=-5)))
+        self.assertEqual(ews_calls, [])
+
+    def test_reset_paginates_combined_statuses(self):
+        self.events.GITHUB_STATUS_PER_PAGE = 1
+        posted_statuses = []
+        pages = {
+            1: dict(statuses=[dict(context='style', state='success', updated_at='2023-11-14T22:10:00Z', target_url='https://ews-build.webkit.org/#/builders/38/builds/1')]),
+            2: dict(statuses=[dict(context='ios-sim-cmake', state='failure', updated_at='2023-11-14T22:10:00Z', target_url='https://ews-build.webkit.org/#/builders/324/builds/2')]),
+            3: dict(statuses=[]),
+        }
+
+        def fake_request(url=None, type=b'GET', params=None, **kwargs):
+            if type == b'GET':
+                return defer.succeed(TwistedAdditions.Response(status_code=200, content=json.dumps(pages[params['page']]).encode('utf-8')))
+            posted_statuses.append(kwargs.get('json')['context'])
+            return defer.succeed(TwistedAdditions.Response(status_code=201))
+
+        with patch.object(TwistedAdditions, 'request', side_effect=fake_request):
+            self.run_deferred(self.events.resetGitHubStatusesForRerun(self.REPO, self.SHA, 1700000500))
+
+        self.assertEqual(posted_statuses, ['style', 'ios-sim-cmake'])
+
+    def test_github_statuses_for_same_context_are_serialized(self):
+        in_flight = []
+        sent_states = []
+
+        def fake_request(url=None, type=b'POST', **kwargs):
+            sent_states.append(kwargs.get('json')['state'])
+            d = defer.Deferred()
+            in_flight.append(d)
+            return d
+
+        build = dict(
+            builderid=28, number=216467, results=0, started_at=datetime.datetime(2026, 12, 16, 19, 1, 38, tzinfo=datetime.timezone.utc),
+            state_string='build successful', description='services',
+            properties={
+                'github.head.sha': [self.SHA, 'Change'],
+                'repository': [self.REPO, 'Build'],
+                'owners': [['smfr'], 'Build'],
+                'github.head.repo.full_name': ['smfr/WebKit', 'Change'],
+                'buildername': ['Services-EWS', 'Builder'],
+            },
+        )
+
+        with patch.object(TwistedAdditions, 'request', side_effect=fake_request):
+            d1 = self.events.sendDataToGitHub(self.REPO, self.SHA, dict(state='pending', description='Waiting for EWS rerun', context='services'))
+            self.events.buildFinishedGitHub(build)
+            # The build-finished POST waits until the in-flight pending POST finishes.
+            self.assertEqual(sent_states, ['pending'])
+            self.assertEqual(len(in_flight), 1)
+
+            in_flight[0].callback(TwistedAdditions.Response(status_code=201))
+            self.assertEqual(sent_states, ['pending', 'success'])
+            self.assertEqual(len(in_flight), 2)
+
+            in_flight[1].callback(TwistedAdditions.Response(status_code=201))
+            self.assertNotIn((self.SHA, 'services'), self.events._github_status_chains)
+            self.assertTrue(d1.called)
+
+    def test_describe_ews_rerun_event(self):
+        self.assertEqual(
+            Events._describeEWSEvent(dict(type='ews-rerun', status='requested', change_id='abc123')),
+            'ews-rerun requested change_id=abc123',
+        )
 
 
 class TestRedactChange(unittest.TestCase):
@@ -884,13 +1120,17 @@ class TestEquivalentChange(unittest.TestCase):
         self.responses[(b'DELETE', delete_url, self.JSON)] = 200
         self.compare(self.BEFORE, 'tree')
         self.compare(self.HEAD, 'tree')
-        self.assertEqual(self.properties(self.payload())['equivalent_change_kind'], CheckEquivalentBuild.MESSAGE_ONLY)
+        push_properties = self.properties(self.payload())
+        self.assertEqual(push_properties['equivalent_change_kind'], CheckEquivalentBuild.MESSAGE_ONLY)
+        self.assertNotIn('rerun_at', push_properties)
 
         # Labeling right after the push still runs, from scratch.
         self.calls = []
         properties = self.properties(self.payload(action='labeled', labels=[GitHub.RERUN_EWS_LABEL], label=GitHub.RERUN_EWS_LABEL))
         self.assertEqual(properties['event'], 'pull_request')
         self.assertNotIn('equivalent_sha', properties)
+        self.assertIsInstance(properties['rerun_at'], int)
+        self.assertGreater(properties['rerun_at'], 0)
         self.assertEqual(self.calls, [(b'DELETE', delete_url, self.JSON)])
 
         # GitHub sometimes sends the same event twice.
