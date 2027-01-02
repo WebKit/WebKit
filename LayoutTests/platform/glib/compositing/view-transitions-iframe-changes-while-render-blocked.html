@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+<style>
+iframe {
+    border: none;
+    width: 200px;
+    height: 100px;
+}
+#outer {
+    width: 200px;
+    height: 100px;
+    background: red;
+}
+</style>
+<p>There should be two green boxes below.</p>
+<iframe srcdoc="<style>::view-transition { background: red; }</style><body style='background: red'><div style='will-change: transform; width: 10px; height: 10px'></div>"></iframe>
+<div id="outer"></div>
+<script>
+if (window.testRunner) {
+    testRunner.waitUntilDone();
+    // A forced repaint would commit all layers again.
+    testRunner.dontForceRepaint();
+}
+
+function waitForFrames()
+{
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+onload = async () => {
+    await waitForFrames();
+
+    const frameDocument = document.querySelector("iframe").contentDocument;
+    const transition = frameDocument.startViewTransition(async () => {
+        await waitForFrames();
+        frameDocument.body.style.background = "green";
+        await waitForFrames();
+        outer.style.background = "green";
+        await waitForFrames();
+    });
+
+    transition.ready.catch(() => { });
+    await transition.updateCallbackDone;
+    transition.skipTransition();
+    await transition.finished;
+    await waitForFrames();
+    if (window.testRunner)
+        testRunner.notifyDone();
+};
+</script>
+</html>

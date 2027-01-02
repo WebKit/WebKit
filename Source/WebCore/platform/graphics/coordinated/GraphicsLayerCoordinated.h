@@ -231,6 +231,7 @@ private:
     const Ref<CoordinatedPlatformLayer> m_platformLayer;
     EnumSet<Change> m_pendingChanges;
     bool m_hasDescendantsWithPendingChanges { false };
+    bool m_hasSuppressedCommit { false };
 #if USE(CAIRO)
     bool m_hasDescendantsWithPendingTilesCreation { false };
 #endif

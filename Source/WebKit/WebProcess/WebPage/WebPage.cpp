@@ -6176,10 +6176,7 @@ void WebPage::didUpdateRendering(OptionSet<DidUpdateRenderingFlags> flags)
 #endif
     }
 
-    if (flags & DidUpdateRenderingFlags::NotifyUIProcess) {
-        if (m_didUpdateRenderingAfterCommittingLoad)
-            return;
-
+    if ((flags & DidUpdateRenderingFlags::NotifyUIProcess) && !m_didUpdateRenderingAfterCommittingLoad) {
         m_didUpdateRenderingAfterCommittingLoad = true;
         send(Messages::WebPageProxy::DidUpdateRenderingAfterCommittingLoad());
     }

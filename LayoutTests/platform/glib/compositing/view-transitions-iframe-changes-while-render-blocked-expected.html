@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<style>
+iframe {
+    border: none;
+    width: 200px;
+    height: 100px;
+}
+#outer {
+    width: 200px;
+    height: 100px;
+    background: green;
+}
+</style>
+<p>There should be two green boxes below.</p>
+<iframe srcdoc="<body style='background: green'>"></iframe>
+<div id="outer"></div>
+</html>

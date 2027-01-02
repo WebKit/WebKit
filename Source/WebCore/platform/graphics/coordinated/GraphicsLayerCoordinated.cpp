@@ -1462,16 +1462,13 @@ void GraphicsLayerCoordinated::commitLayerChanges(CommitState& commitState, floa
 
 bool GraphicsLayerCoordinated::needsCommit(CommitState& commitState) const
 {
-    if (renderingIsSuppressedIncludingDescendants())
-        return false;
-
     if (commitState.ancestorHadChanges)
         return true;
 
     if (!m_pendingChanges.isEmpty())
         return true;
 
-    if (m_hasDescendantsWithPendingChanges)
+    if (m_hasDescendantsWithPendingChanges || m_hasSuppressedCommit)
         return true;
 
     if (isRunningTransformAnimation() || m_hasDescendantsWithRunningTransformAnimations)
@@ -1487,12 +1484,17 @@ bool GraphicsLayerCoordinated::needsCommit(CommitState& commitState) const
 
 void GraphicsLayerCoordinated::recursiveCommitChanges(CommitState& commitState, float pageScaleFactor, const FloatPoint& positionRelativeToBase, bool affectedByPageScale)
 {
+    if (renderingIsSuppressedIncludingDescendants()) {
+        m_hasSuppressedCommit = true;
+        return;
+    }
+
     if (!needsCommit(commitState))
         return;
 
     CommitState childCommitState = commitState;
-    if (!childCommitState.ancestorHadChanges)
-        childCommitState.ancestorHadChanges = !m_pendingChanges.isEmpty();
+    if (std::exchange(m_hasSuppressedCommit, false) || !m_pendingChanges.isEmpty())
+        childCommitState.ancestorHadChanges = true;
 
     if (appliesPageScale()) {
         pageScaleFactor *= this->pageScaleFactor();
@@ -1520,6 +1522,7 @@ void GraphicsLayerCoordinated::recursiveCommitChanges(CommitState& commitState, 
     bool hasDescendantsWithPendingTilesCreation = false;
 #endif
     bool hasDescendantsWithRunningTransformAnimations = false;
+    bool hasDescendantsWithPendingChanges = false;
     for (auto& currentChild : children()) {
         auto& child = downcast<GraphicsLayerCoordinated>(currentChild.get());
         child.recursiveCommitChanges(childCommitState, pageScaleFactor, positionRelativeToBase, affectedByPageScale);
@@ -1530,9 +1533,11 @@ void GraphicsLayerCoordinated::recursiveCommitChanges(CommitState& commitState, 
 #endif
         if (child.isRunningTransformAnimation() || child.m_hasDescendantsWithRunningTransformAnimations)
             hasDescendantsWithRunningTransformAnimations = true;
+        if (child.m_hasSuppressedCommit || child.m_hasDescendantsWithPendingChanges)
+            hasDescendantsWithPendingChanges = true;
     }
 
-    m_hasDescendantsWithPendingChanges = false;
+    m_hasDescendantsWithPendingChanges = hasDescendantsWithPendingChanges;
 #if USE(CAIRO)
     m_hasDescendantsWithPendingTilesCreation = hasDescendantsWithPendingTilesCreation;
 #endif
