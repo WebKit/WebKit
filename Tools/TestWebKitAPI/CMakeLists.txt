@@ -383,6 +383,7 @@ if (ENABLE_WEBCORE)
         Tests/WebCore/TextMeasurementCache.cpp
         Tests/WebCore/TextShaping.cpp
         Tests/WebCore/TimeRanges.cpp
+        Tests/WebCore/TouchpadScrollResampler.cpp
         Tests/WebCore/TrackPrivateChangedCallbacks.cpp
         Tests/WebCore/TransformationMatrix.cpp
         Tests/WebCore/U2fCommandConstructorTest.cpp
