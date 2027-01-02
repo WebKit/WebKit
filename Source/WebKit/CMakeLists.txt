@@ -1313,6 +1313,7 @@ else ()
 endif ()
 
 set(_serializers_outputs
+    GeneratedIPCTypes.swift
     GeneratedSerializers.h
     GeneratedSerializers.swift
     GeneratedSerializersShared.${WebKit_GENERATED_SERIALIZERS_SUFFIX}

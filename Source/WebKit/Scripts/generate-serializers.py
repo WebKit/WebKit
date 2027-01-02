@@ -149,6 +149,7 @@ def webkit_shared_export(item):
 # OptionSet - for enum classes, instead of only allowing deserialization of the exact values, allow deserialization of any bit combination of the values.
 # RValue - serializer takes an rvalue reference, instead of an lvalue.
 # Swift - also generate a Swift form of this struct, class, enum class or Variant using statement into IPCTypes in GeneratedSerializers.swift, for messages whose Swift receivers take Swift types. A RefCounted class becomes a final class, other structs and classes become structs. Enum values must be numbered in declaration order (bits in declaration order for an OptionSet), which the generated C++ checks. A bool enum class must list its two values. Not supported together with CreateUsing, whose function may check values that Swift would not.
+# SwiftIPC - also generate a Swift form of this struct, class or integer enum class into IPCTypes in GeneratedIPCTypes.swift, with its coder in IPCWire.CxxName under its qualified C++ name, for Swift IPC messages. On the template: line of a tag type of WTF::ObjectIdentifier or WTF::AtomicObjectIdentifier, generates the identifier's Swift form there instead of in GeneratedSerializers.swift. Enum values must be numbered from 0 in declaration order, which the generated C++ checks. A struct or class must serialize at least one member. Not supported yet on OptionSet or bool enums, RefCounted classes or Variants, not supported on other templates or on a template: line under a condition, and not together with Swift, or with CreateUsing on the type or on a parent class.
 # WebKitPlatform - put serializer into a file built as part of WebKitPlatform
 # CustomEncoder - Only generate the decoder, not the encoder.
 # WebKitSecureCodingClass - For webkit_secure_coding declarations that need a custom way of establishing the Obj-C class to instantiate (e.g. softlinked frameworks)
@@ -167,11 +168,12 @@ def webkit_shared_export(item):
 # Precondition - Used to fail early from a decoder, for example if a soft linked framework is not present to decode a member
 
 class Template(object):
-    def __init__(self, template_type, namespace, name, enum_storage=None):
+    def __init__(self, template_type, namespace, name, enum_storage=None, swift_ipc=False):
         self.type = template_type
         self.namespace = namespace
         self.name = name
         self.enum_storage = enum_storage
+        self.swift_ipc = swift_ipc
 
     def forward_declaration(self):
         if self.enum_storage:
@@ -217,6 +219,7 @@ class SerializedType(object):
         self.gref_type = None
         self.bundle = None
         self.swift = False
+        self.swift_ipc = False
         self.attribute_names = []
         if attributes is not None:
             for attribute in attributes.split(', '):
@@ -273,6 +276,8 @@ class SerializedType(object):
                         self.debug_decoding_failure = True
                     elif attribute == 'Swift':
                         self.swift = True
+                    elif attribute == 'SwiftIPC':
+                        self.swift_ipc = True
                     elif attribute in ['CustomHeader']:
                         pass
                     else:
@@ -432,6 +437,9 @@ class SerializedEnum(object):
 
     def is_swift(self):
         return 'Swift' in self.attribute_list()
+
+    def is_swift_ipc(self):
+        return 'SwiftIPC' in self.attribute_list()
 
 
 def attribute_list(attributes):
@@ -627,6 +635,9 @@ class UsingStatement(object):
 
     def is_swift(self):
         return 'Swift' in attribute_list(self.attributes)
+
+    def is_swift_ipc(self):
+        return 'SwiftIPC' in attribute_list(self.attributes)
 
     def enforce_opaque_ipc_types_usage(self):
         for alias_line in self.alias_lines:
@@ -1468,6 +1479,23 @@ def generate_impl(serialized_types, serialized_enums, headers, generating_webkit
         if type.condition is not None:
             result.append('#endif')
 
+    for type in serialized_types:
+        if generating_webkit_platform_impl:
+            continue
+        if not matches_bundle(type, bundle_filter):
+            continue
+        assertions = swift_ipc_identifier_assertions(type)
+        if not assertions:
+            continue
+        result.append('')
+        result.append('#if ENABLE(SWIFT_IPC)')
+        if type.condition is not None:
+            result.append(f'#if {type.condition}')
+        result.extend(assertions)
+        if type.condition is not None:
+            result.append('#endif')
+        result.append('#endif')
+
     for enum in serialized_enums:
         if enum.is_webkit_platform() != generating_webkit_platform_impl:
             continue
@@ -1769,6 +1797,17 @@ def generate_condition_expression(condition_stack):
     return full_condition_expression
 
 
+def template_is_swift_ipc(attributes, line, condition):
+    names = [name.strip() for name in attributes.split(',')] if attributes else []
+    for name in names:
+        if name != 'SwiftIPC':
+            raise Exception(f'Invalid attribute ({name}) found on template: {line}')
+    # A template keeps no condition of its own, so its identifier would have its class's condition instead.
+    if names and condition is not None:
+        raise Exception(f'[SwiftIPC] cannot mark a template: line under a condition: {line}')
+    return bool(names)
+
+
 def parse_serialized_types(file):
     serialized_types = []
     serialized_enums = []
@@ -1857,15 +1896,15 @@ def parse_serialized_types(file):
             for header in match.group(1).split():
                 headers.append(ConditionalHeader(header, type_condition))
             continue
-        match = re.search(r'^template: (enum class) (.*)::(.*) : (.*)', line)
+        match = re.search(r'^(?:\[(.*)\] )?template: (enum class) (.*)::(.*) : (.*)', line)
         if match:
-            template_type, template_namespace, template_name, enum_storage = match.groups()
-            templates.append(Template(template_type, template_namespace, template_name, enum_storage))
+            template_attributes, template_type, template_namespace, template_name, enum_storage = match.groups()
+            templates.append(Template(template_type, template_namespace, template_name, enum_storage, template_is_swift_ipc(template_attributes, line, type_condition)))
             continue
-        match = re.search(r'^template: (struct|class|enum class) (.*)::(.*)', line)
+        match = re.search(r'^(?:\[(.*)\] )?template: (struct|class|enum class) (.*)::(.*)', line)
         if match:
-            template_type, template_namespace, template_name = match.groups()
-            templates.append(Template(template_type, template_namespace, template_name, None))
+            template_attributes, template_type, template_namespace, template_name = match.groups()
+            templates.append(Template(template_type, template_namespace, template_name, None, template_is_swift_ipc(template_attributes, line, type_condition)))
             continue
         match = re.search(r'webkit_platform_headers?: (.*)', line)
         if match:
@@ -1882,8 +1921,8 @@ def parse_serialized_types(file):
         match = re.search(r'(.*)enum class (.*)::(.*) : (.*) {', line)
         if match:
             attributes, namespace, name, underlying_type = match.groups()
-            # Only the Swift form of a bool enum class needs the names of its values.
-            assert underlying_type != 'bool' or 'Swift' in attribute_list(attributes)
+            # Only the Swift form of a bool enum class needs the names of its values; [SwiftIPC] refuses bool enums with its own error.
+            assert underlying_type != 'bool' or {'Swift', 'SwiftIPC'} & set(attribute_list(attributes))
             continue
         match = re.search(r'(.*)enum class (.*)::(.*) : bool', line)
         if match:
@@ -1892,7 +1931,7 @@ def parse_serialized_types(file):
         match = re.search(r'(.*)enum class (.*) : (.*) {', line)
         if match:
             attributes, name, underlying_type = match.groups()
-            assert underlying_type != 'bool' or 'Swift' in attribute_list(attributes)
+            assert underlying_type != 'bool' or {'Swift', 'SwiftIPC'} & set(attribute_list(attributes))
             continue
 
         match = re.search(r'\[(.*)\] (struct|class|alias) (.*)::(.*) : (.*) {', line)
@@ -1940,6 +1979,8 @@ def parse_serialized_types(file):
             objc_wrapped_type, objc_wrapper = match.groups()
             if 'Swift' in attribute_list(objc_wrapped_type):
                 raise Exception(f'[Swift] is not supported on wrapped types: {line}')
+            if 'SwiftIPC' in attribute_list(objc_wrapped_type):
+                raise Exception(f'[SwiftIPC] is not supported on wrapped types: {line}')
             objc_wrapped_types.append(ObjCWrappedType(objc_wrapped_type, objc_wrapper, type_condition))
             continue
         match = re.search(r'additional_forward_declaration: (.*)', line)
@@ -2300,6 +2341,9 @@ def generate_webkit_secure_coding_header(serialized_types):
 
 
 SWIFT_FILE_CONDITION = 'ENABLE_BACK_FORWARD_LIST_SWIFT || (ENABLE_IPC_TESTING_API && ENABLE_IPC_TESTING_SWIFT)'
+SWIFT_IPC_CXX_NAMES = f'{swift_types.SWIFT_IPC_CODERS_NAMESPACE}.{swift_types.SWIFT_CXX_NAMES}'
+
+_OBJECT_IDENTIFIER_TEMPLATES = frozenset(['ObjectIdentifier', 'AtomicObjectIdentifier'])
 
 _SWIFT_KEYWORDS = frozenset([
     'Any', 'Self', 'as', 'associatedtype', 'await', 'break', 'case', 'catch', 'class', 'continue', 'default', 'defer', 'deinit',
@@ -2316,22 +2360,35 @@ _SWIFT_COMPATIBLE_TYPE_ATTRIBUTES = frozenset([
 ])
 _SWIFT_COMPATIBLE_ENUM_ATTRIBUTES = frozenset(['AdditionalEncoder', 'CustomHeader', 'Nested', 'OptionSet', 'Swift', 'WebKitPlatform'])
 _SWIFT_COMPATIBLE_MEMBER_ATTRIBUTES = frozenset(['BitField', 'Const', 'NotSerialized'])
+# The same for [SwiftIPC], less those whose Swift IPC forms are not supported yet.
+_SWIFT_IPC_COMPATIBLE_TYPE_ATTRIBUTES = (_SWIFT_COMPATIBLE_TYPE_ATTRIBUTES - {'RefCounted', 'Swift'}) | {'SwiftIPC'}
+_SWIFT_IPC_COMPATIBLE_ENUM_ATTRIBUTES = (_SWIFT_COMPATIBLE_ENUM_ATTRIBUTES - {'OptionSet', 'Swift'}) | {'SwiftIPC'}
 
 # Types that generated Swift names without qualification, so must not be shadowed by a type in IPCTypes.
 _SWIFT_RESERVED_TYPE_NAMES = frozenset([
-    'Array', 'Bool', 'Double', 'Equatable', 'Float', 'Hashable', 'IPC', 'IPCCoder', 'IPCCoding', 'IPCDecodingError', 'IPCObjectIdentifier', 'IPCObjectIdentifierValue',
-    'IPCTypes', 'Int16', 'Int32', 'Int64', 'Int8', 'OptionSet', 'Optional', 'Sendable', 'String', 'UInt16', 'UInt32', 'UInt64', 'UInt8',
+    'Array', 'Bool', 'Double', 'Equatable', 'Float', 'Hashable', 'IPC', 'IPCCoder', 'IPCCoding', 'IPCDecodingError', 'IPCIdentifier', 'IPCObjectIdentifier', 'IPCObjectIdentifierValue',
+    'IPCTypes', 'Int16', 'Int32', 'Int64', 'Int8', 'OptionSet', 'Optional', 'Sendable', 'String', 'UInt', 'UInt16', 'UInt32', 'UInt64', 'UInt8', swift_types.SWIFT_WTF_NAMESPACE,
 ])
 
 # Names that Swift does not allow for a member, even in backticks.
 _SWIFT_DISALLOWED_MEMBER_NAMES = frozenset(['Any', 'Protocol', 'Self', 'Type'])
 
+# What a member's local in the decoding function of a type marked [SwiftIPC] would hide from the lines after it.
+_SWIFT_IPC_DECODING_FUNCTION_NAMES = {
+    'decoder': "the decoding function's parameter",
+    swift_types.SWIFT_IPC_CODERS_NAMESPACE: f'the namespace {swift_types.SWIFT_IPC_CODERS_NAMESPACE}',
+    swift_types.SWIFT_TYPES_NAMESPACE: f'the namespace {swift_types.SWIFT_TYPES_NAMESPACE}',
+}
+
 
 class SwiftTypeName(object):
-    # kind is 'struct', 'ref_counted', 'enum', 'option_set', 'variant' or 'identifier'.
+    # kind is 'struct', 'ref_counted', 'enum', 'option_set', 'variant' or 'identifier', or for [SwiftIPC] 'ipc_struct', 'ipc_enum' or 'ipc_identifier'.
     def __init__(self, cpp_name, kind):
         self.cpp_name = cpp_name
         self.kind = kind
+
+    def is_swift_ipc(self):
+        return self.kind.startswith('ipc_')
 
 
 class SwiftCxxName(object):
@@ -2375,29 +2432,76 @@ def swift_qualified_name(name):
     return f'{swift_types.SWIFT_TYPES_NAMESPACE}.{name}'
 
 
-def swift_identifiers(serialized_types, serialized_enums, using_statements):
-    """(Swift identifier type, C++ identifier type) for each ObjectIdentifier and AtomicObjectIdentifier with a
-    template: argument named like FrameIdentifierType, unless the identifier's name is described as another type,
-    like the ProcessQualified alias WebCore::NavigationIdentifier."""
+def swift_described_types(serialized_types, serialized_enums, using_statements):
     described_types = set(type.namespace_and_name().removeprefix('::') for type in serialized_types)
     described_types.update(enum.namespace_and_name().removeprefix('::') for enum in serialized_enums)
     described_types.update(using_statement.name.removeprefix('::') for using_statement in using_statements)
+    return described_types
+
+
+def is_object_identifier(type):
+    return type.namespace == 'WTF' and type.name in _OBJECT_IDENTIFIER_TEMPLATES
+
+
+def object_identifier_name(template):
+    """(Swift identifier type, C++ identifier type) of an identifier whose tag type is named like FrameIdentifierType,
+    or (None, None)."""
+    if not template.name.endswith('Type') or template.name == 'Type':
+        return None, None
+    identifier = template.name.removesuffix('Type')
+    return identifier, f"{template.namespace.removeprefix('::')}::{identifier}"
+
+
+def swift_identifiers(serialized_types, serialized_enums, using_statements):
+    """(Swift identifier type, C++ identifier type) for each ObjectIdentifier and AtomicObjectIdentifier with a
+    template: argument named like FrameIdentifierType, unless the identifier's name is described as another type,
+    like the ProcessQualified alias WebCore::NavigationIdentifier, or a template: line of its tag type is marked
+    [SwiftIPC], which gives it the Swift IPC form instead."""
+    described_types = swift_described_types(serialized_types, serialized_enums, using_statements)
+    identifier_types = [type for type in serialized_types if is_object_identifier(type)]
+    marked = set(object_identifier_name(template)[1] for type in identifier_types for template in type.templates if template.swift_ipc)
+    result = []
+    for type in identifier_types:
+        for template in type.templates:
+            identifier, cpp_identifier = object_identifier_name(template)
+            if identifier is None or cpp_identifier in described_types or cpp_identifier in marked:
+                continue
+            result.append((identifier, cpp_identifier))
+    return result
+
+
+SWIFT_IPC_IDENTIFIER_VALIDATOR = "Validator='WTF::ObjectIdentifierGenericBase::isValidIdentifier(*toUInt64)'"
+
+
+def swift_ipc_identifiers(serialized_types, serialized_enums, using_statements):
+    """(Swift identifier type, C++ identifier type, condition) for each identifier whose tag type's template: line is
+    marked [SwiftIPC], once each."""
+    described_types = swift_described_types(serialized_types, serialized_enums, using_statements)
     result = []
     for type in serialized_types:
-        if type.namespace != 'WTF' or type.name not in ['ObjectIdentifier', 'AtomicObjectIdentifier']:
-            continue
         for template in type.templates:
-            if not template.name.endswith('Type') or template.name == 'Type':
+            if not template.swift_ipc:
                 continue
-            identifier = template.name.removesuffix('Type')
-            namespace = template.namespace.removeprefix('::')
-            if f'{namespace}::{identifier}' in described_types:
-                continue
-            result.append((identifier, f'{namespace}::{identifier}'))
+            context = f'[SwiftIPC] {type.namespace_and_name()}<{template.specialization()}>'
+            if not is_object_identifier(type):
+                raise Exception(f'{context}: only the tag types of WTF::ObjectIdentifier and WTF::AtomicObjectIdentifier can be marked [SwiftIPC] on a template: line.')
+            identifier, cpp_identifier = object_identifier_name(template)
+            if identifier is None:
+                raise Exception(f'{context}: its tag type must be named like FrameIdentifierType, because the Swift form of the identifier is named after it.')
+            check_swift_ipc_cxx_name(cpp_identifier, context)
+            if cpp_identifier in described_types:
+                raise Exception(f'{context}: {cpp_identifier} is described as another type in a .serialization.in file, so it is not this identifier.')
+            if [(member.type, member.name) for member in type.serialized_members()] != [('uint64_t', 'toUInt64()')]:
+                raise Exception(f'{context}: {type.namespace_and_name()} must be described as its uint64_t toUInt64(), which is how {swift_types.SWIFT_IPC_CODERS_NAMESPACE}.Identifier encodes it.')
+            if [attribute for attribute in type.serialized_members()[0].attributes if attribute] != [SWIFT_IPC_IDENTIFIER_VALIDATOR]:
+                raise Exception(f'{context}: {type.namespace_and_name()} must validate its toUInt64() with only [{SWIFT_IPC_IDENTIFIER_VALIDATOR}], the one check that {swift_types.SWIFT_IPC_CODERS_NAMESPACE}.Identifier makes when it decodes.')
+            if all(existing_cpp_identifier != cpp_identifier for _, existing_cpp_identifier, _ in result):
+                result.append((identifier, cpp_identifier, type.condition))
     return result
 
 
 def swift_type_names(serialized_types, serialized_enums, using_statements):
+    """The C++ type of each name in IPCTypes, which the Swift forms of [Swift] and [SwiftIPC] share."""
     names = {}
     descriptions = [type.namespace_and_name() for type in serialized_types]
     descriptions += [enum.namespace_and_name() for enum in serialized_enums]
@@ -2412,8 +2516,9 @@ def swift_type_names(serialized_types, serialized_enums, using_statements):
             raise Exception(f'{cpp_name} cannot have a Swift form, because Swift does not allow a type named {swift_name}.')
         if swift_name == swift_types.SWIFT_CXX_NAMES:
             raise Exception(f'{cpp_name} cannot have a Swift form, because {swift_qualified_name(swift_name)} is the generated index of Swift forms by C++ name.')
-        if kind != 'identifier' and descriptions.count(cpp_name) > 1:
-            raise Exception(f'{cpp_name} cannot be marked [Swift] and be described more than once, because Swift does not see every macro that C++ does, so could choose a different description from the one C++ encodes.')
+        if kind not in ['identifier', 'ipc_identifier'] and descriptions.count(cpp_name) > 1:
+            attribute = 'SwiftIPC' if kind.startswith('ipc_') else 'Swift'
+            raise Exception(f'{cpp_name} cannot be marked [{attribute}] and be described more than once, because Swift does not see every macro that C++ does, so could choose a different description from the one C++ encodes.')
         existing = names.get(swift_name)
         if existing is not None:
             # An identifier can be listed more than once, and is always encoded the same way.
@@ -2422,23 +2527,36 @@ def swift_type_names(serialized_types, serialized_enums, using_statements):
             raise Exception(f'{existing.cpp_name} and {cpp_name} would both be {swift_qualified_name(swift_name)} in Swift.')
         names[swift_name] = SwiftTypeName(cpp_name, kind)
 
+    def check_not_marked_both(swift_name, cpp_name, swift, swift_ipc):
+        if swift and swift_ipc:
+            raise Exception(f'{cpp_name.removeprefix("::")} cannot be marked both [Swift] and [SwiftIPC], because each would give it a different Swift form named {swift_qualified_name(swift_name)}.')
+
     for swift_identifier_name, cpp_identifier in swift_identifiers(serialized_types, serialized_enums, using_statements):
         add(swift_identifier_name, cpp_identifier, 'identifier')
+    for swift_identifier_name, cpp_identifier, _ in swift_ipc_identifiers(serialized_types, serialized_enums, using_statements):
+        add(swift_identifier_name, cpp_identifier, 'ipc_identifier')
     for enum in serialized_enums:
+        check_not_marked_both(enum.name, enum.namespace_and_name(), enum.is_swift(), enum.is_swift_ipc())
         if enum.is_swift():
             add(enum.name, enum.namespace_and_name(), 'option_set' if enum.is_option_set() else 'enum')
+        elif enum.is_swift_ipc():
+            add(enum.name, enum.namespace_and_name(), 'ipc_enum')
     for type in serialized_types:
+        check_not_marked_both(type.name, type.namespace_and_name(), type.swift, type.swift_ipc)
         if type.swift:
             add(type.name, type.namespace_and_name(), 'ref_counted' if type.return_ref else 'struct')
+        elif type.swift_ipc:
+            add(type.name, type.namespace_and_name(), 'ipc_struct')
     for using_statement in using_statements:
         if using_statement.is_swift():
             add(using_statement.name.split('::')[-1], using_statement.name, 'variant')
     return names
 
 
-def check_swift_type_references(cpp_type, context, swift_names, template=None):
+def check_swift_type_references(cpp_type, context, swift_names, template=None, swift_ipc=False):
     """Checks that each type that cpp_type names, which swift_types maps to IPCTypes by its unqualified name,
-    is the C++ type that has that Swift form, and is held as C++ holds it."""
+    is the C++ type that has that Swift form, that the form is the one [SwiftIPC] generates if, and only if,
+    swift_ipc, and that the type is held as C++ holds it."""
     cpp_type = swift_types.strip_cpp_type_decorations(cpp_type)
     match = re.fullmatch(r'([A-Za-z_][A-Za-z_0-9:]*)<(.+)>', cpp_type)
     if match:
@@ -2447,7 +2565,7 @@ def check_swift_type_references(cpp_type, context, swift_names, template=None):
         if template == 'Markable':
             arguments = arguments[:1]
         for argument in arguments:
-            check_swift_type_references(argument, context, swift_names, template)
+            check_swift_type_references(argument, context, swift_names, template, swift_ipc)
         return
 
     cpp_name = cpp_type.removeprefix('::')
@@ -2455,10 +2573,16 @@ def check_swift_type_references(cpp_type, context, swift_names, template=None):
         return
     swift_name = cpp_name.rsplit('::', 1)[1]
     referenced = swift_names.get(swift_name)
+    if referenced is not None and referenced.cpp_name != cpp_name:
+        raise Exception(f'{context}: {cpp_name} would be {swift_qualified_name(swift_name)} in Swift, which is the Swift form of {referenced.cpp_name}.')
+    if swift_ipc:
+        if referenced is None or not referenced.is_swift_ipc():
+            raise Exception(f'{context}: {cpp_name} has no Swift IPC form. It must be marked [SwiftIPC] in a .serialization.in file, or be an ObjectIdentifier whose tag type is marked [SwiftIPC] on its template: line; a type marked only [Swift] has a coder of another kind.')
+        return
     if referenced is None:
         raise Exception(f'{context}: {cpp_name} has no Swift form. It must be marked [Swift] in a .serialization.in file, or be an ObjectIdentifier whose tag type is a template: of WTF::ObjectIdentifier or WTF::AtomicObjectIdentifier.')
-    if referenced.cpp_name != cpp_name:
-        raise Exception(f'{context}: {cpp_name} would be {swift_qualified_name(swift_name)} in Swift, which is the Swift form of {referenced.cpp_name}.')
+    if referenced.is_swift_ipc():
+        raise Exception(f'{context}: {cpp_name} has no Swift form, because it is marked [SwiftIPC], whose Swift form only Swift IPC messages can use.')
     if (template in ['Ref', 'RefPtr']) != (referenced.kind == 'ref_counted'):
         raise Exception(f'{context}: {cpp_name} must be held in a Ref or RefPtr if, and only if, it is marked [RefCounted].')
     if (template == 'OptionSet') != (referenced.kind == 'option_set'):
@@ -2474,25 +2598,55 @@ def swift_type_and_coder(cpp_type, context, swift_names):
     return swift_type, swift_coder
 
 
-def check_swift_type_attributes(type, context):
+def swift_ipc_type_and_coder(cpp_type, context, swift_names):
+    try:
+        swift_type, swift_coder = swift_types.swift_ipc_type_and_coder(cpp_type)
+    except swift_types.UnmappableSwiftType as error:
+        raise Exception(f'{context}: {error}')
+    check_swift_type_references(cpp_type, context, swift_names, swift_ipc=True)
+    return swift_type, swift_coder
+
+
+# Attributes that [SwiftIPC] refuses now but is planned to support, so their errors say "yet".
+_SWIFT_IPC_PLANNED_ATTRIBUTES = frozenset(['OptionSet', 'RefCounted'])
+
+
+def swift_unsupported_suffix(attribute, name):
+    return ' yet' if attribute == 'SwiftIPC' and name in _SWIFT_IPC_PLANNED_ATTRIBUTES else ''
+
+
+def check_swift_type_attributes(type, context, attribute='Swift'):
     if 'CreateUsing' in type.attribute_names:
-        raise Exception(f'{context}: types marked [Swift] do not support the attribute CreateUsing, because Swift would not make the checks that the C++ function may make.')
-    for attribute in type.attribute_names:
-        if attribute not in _SWIFT_COMPATIBLE_TYPE_ATTRIBUTES:
-            raise Exception(f'{context}: types marked [Swift] do not support the attribute {attribute}.')
+        raise Exception(f'{context}: types marked [{attribute}] do not support the attribute CreateUsing, because Swift would not make the checks that the C++ function may make.')
+    compatible_attributes = _SWIFT_IPC_COMPATIBLE_TYPE_ATTRIBUTES if attribute == 'SwiftIPC' else _SWIFT_COMPATIBLE_TYPE_ATTRIBUTES
+    for name in type.attribute_names:
+        if name not in compatible_attributes:
+            raise Exception(f'{context}: types marked [{attribute}] do not support the attribute {name}{swift_unsupported_suffix(attribute, name)}.')
     if type.cf_type is not None:
-        raise Exception(f'{context}: wrapped CF types cannot be marked [Swift].')
+        raise Exception(f'{context}: wrapped CF types cannot be marked [{attribute}].')
     if type.is_webkit_secure_coding_type():
-        raise Exception(f'{context}: webkit_secure_coding types cannot be marked [Swift].')
+        raise Exception(f'{context}: webkit_secure_coding types cannot be marked [{attribute}].')
     if type.struct_or_class == 'alias' or type.alias is not None:
-        raise Exception(f'{context}: aliases cannot be marked [Swift].')
+        raise Exception(f'{context}: aliases cannot be marked [{attribute}].')
     if type.members_are_subclasses:
-        raise Exception(f'{context}: types serialized as their subclasses cannot be marked [Swift].')
+        raise Exception(f'{context}: types serialized as their subclasses cannot be marked [{attribute}].')
     if type.templates or not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', type.name):
-        raise Exception(f'{context}: templates cannot be marked [Swift].')
+        raise Exception(f'{context}: templates cannot be marked [{attribute}].')
 
 
-def swift_members(type, context, swift_names):
+def check_swift_ipc_namespace(namespace, context):
+    if namespace is None:
+        raise Exception(f'{context}: types marked [SwiftIPC] must be in a namespace, because Swift IPC names their coders by qualified C++ name.')
+
+
+def check_swift_ipc_cxx_name(cpp_name, context):
+    try:
+        swift_types.swift_ipc_cxx_name(cpp_name)
+    except swift_types.UnmappableSwiftType as error:
+        raise Exception(f'{context}: {error}')
+
+
+def swift_members(type, context, swift_names, attribute='Swift'):
     """The members of a struct or class in the order they are encoded, which starts with its parent class's."""
     if type.cf_type is not None or type.is_webkit_secure_coding_type() or type.members_are_subclasses:
         raise Exception(f'{context}: its parent class {type.namespace_and_name()} is not serialized as its members, so it has no Swift form.')
@@ -2500,24 +2654,32 @@ def swift_members(type, context, swift_names):
     if type.parent_class_name is not None:
         if type.parent_class is None:
             raise Exception(f'{context}: its parent class {type.parent_class_name} is not described in a .serialization.in file, so it has no Swift form.')
-        members = swift_members(type.parent_class, context, swift_names)
+        if attribute == 'SwiftIPC' and type.parent_class.create_using:
+            raise Exception(f'{context}: its parent class {type.parent_class_name} has the attribute CreateUsing, and Swift would not make the checks that the C++ function may make.')
+        members = swift_members(type.parent_class, context, swift_names, attribute)
     for member in type.members:
         member_context = f'{context}: member {member.name}'
-        attributes = [attribute.split('=')[0] for attribute in member.attributes if attribute]
-        if 'NotSerialized' in attributes:
+        member_attributes = [member_attribute.split('=')[0] for member_attribute in member.attributes if member_attribute]
+        if 'NotSerialized' in member_attributes:
             continue
-        for attribute in attributes:
-            if attribute not in _SWIFT_COMPATIBLE_MEMBER_ATTRIBUTES:
-                raise Exception(f'{member_context}: types marked [Swift] do not support the member attribute {attribute}.')
+        for member_attribute in member_attributes:
+            if member_attribute not in _SWIFT_COMPATIBLE_MEMBER_ATTRIBUTES:
+                raise Exception(f'{member_context}: types marked [{attribute}] do not support the member attribute {member_attribute}.')
         if member.condition is not None:
-            raise Exception(f'{member_context}: types marked [Swift] cannot have conditional members, because Swift does not see every macro that C++ does, so could decode different members from the ones C++ encodes.')
+            raise Exception(f'{member_context}: types marked [{attribute}] cannot have conditional members, because Swift does not see every macro that C++ does, so could decode different members from the ones C++ encodes.')
         match = re.fullmatch(r'(?:m_(?=[A-Za-z_]))?([A-Za-z_][A-Za-z0-9_]*)(?:\(\))?', member.name)
         if not match:
-            raise Exception(f'{member_context}: types marked [Swift] can only have members that are variables or member functions without arguments.')
-        if match.group(1) in _SWIFT_DISALLOWED_MEMBER_NAMES or match.group(1) == 'self':
-            raise Exception(f'{member_context}: it would be named {match.group(1)} in Swift, which cannot be the name of a property.')
-        swift_type, swift_coder = swift_type_and_coder(member.type, member_context, swift_names)
-        members.append(SwiftMember(match.group(1), swift_type, swift_coder))
+            raise Exception(f'{member_context}: types marked [{attribute}] can only have members that are variables or member functions without arguments.')
+        name = match.group(1)
+        if name in _SWIFT_DISALLOWED_MEMBER_NAMES or name == 'self':
+            raise Exception(f'{member_context}: it would be named {name} in Swift, which cannot be the name of a property.')
+        if attribute == 'SwiftIPC':
+            if name in _SWIFT_IPC_DECODING_FUNCTION_NAMES:
+                raise Exception(f'{member_context}: it would be named {name} in Swift, which would hide {_SWIFT_IPC_DECODING_FUNCTION_NAMES[name]} in its decoding function.')
+            swift_type, swift_coder = swift_ipc_type_and_coder(member.type, member_context, swift_names)
+        else:
+            swift_type, swift_coder = swift_type_and_coder(member.type, member_context, swift_names)
+        members.append(SwiftMember(name, swift_type, swift_coder))
     return members
 
 
@@ -2593,17 +2755,34 @@ def generate_swift_struct(type, swift_names):
     return swift_guarded(swift_condition(type.condition, context), result)
 
 
+def check_swift_enum_attributes(enum, context, attribute='Swift'):
+    compatible_attributes = _SWIFT_IPC_COMPATIBLE_ENUM_ATTRIBUTES if attribute == 'SwiftIPC' else _SWIFT_COMPATIBLE_ENUM_ATTRIBUTES
+    for name in enum.attribute_list():
+        if name.split('=')[0] not in compatible_attributes:
+            raise Exception(f'{context}: enums marked [{attribute}] do not support the attribute {name}{swift_unsupported_suffix(attribute, name.split("=")[0])}.')
+
+
+def check_swift_enum_values(enum, context, attribute='Swift'):
+    if not enum.valid_values:
+        raise Exception(f'{context}: an enum marked [{attribute}] must list its values.')
+    for value in enum.valid_values:
+        if value.condition is not None:
+            raise Exception(f'{context}: value {value.name}: enums marked [{attribute}] cannot have conditional values, because Swift does not see every macro that C++ does, so could accept different values from the ones C++ encodes.')
+
+
+def swift_enum_case_names(enum, context):
+    case_names = [swift_lower_camel_case(value.name) for value in enum.valid_values]
+    check_swift_names_are_unique(case_names, context, 'values')
+    if 'rawValue' in case_names:
+        raise Exception(f'{context}: a value would be named rawValue in Swift.')
+    return case_names
+
+
 def generate_swift_enum(enum):
     context = f'[Swift] {enum.namespace_and_name()}'
-    for attribute in enum.attribute_list():
-        if attribute.split('=')[0] not in _SWIFT_COMPATIBLE_ENUM_ATTRIBUTES:
-            raise Exception(f'{context}: enums marked [Swift] do not support the attribute {attribute}.')
+    check_swift_enum_attributes(enum, context)
     values = enum.valid_values
-    if not values:
-        raise Exception(f'{context}: an enum marked [Swift] must list its values.')
-    for value in values:
-        if value.condition is not None:
-            raise Exception(f'{context}: value {value.name}: enums marked [Swift] cannot have conditional values, because Swift does not see every macro that C++ does, so could accept different values from the ones C++ encodes.')
+    check_swift_enum_values(enum, context)
 
     if enum.underlying_type == 'bool':
         if len(values) != 2:
@@ -2621,10 +2800,7 @@ def generate_swift_enum(enum):
         if enum.is_option_set() and len(values) > int(re.search(r'\d+', raw_type).group(0)):
             raise Exception(f'{context}: it has more values than {enum.underlying_type} has bits.')
 
-    case_names = [swift_lower_camel_case(value.name) for value in values]
-    check_swift_names_are_unique(case_names, context, 'values')
-    if 'rawValue' in case_names:
-        raise Exception(f'{context}: a value would be named rawValue in Swift.')
+    case_names = swift_enum_case_names(enum, context)
     cases = [SwiftMember(swift_identifier(case_name), None, None, index) for index, case_name in enumerate(case_names)]
 
     name = enum.name
@@ -2751,6 +2927,15 @@ def generate_swift_identifiers(identifiers):
     return [f'extension {swift_types.SWIFT_TYPES_NAMESPACE} {{'] + result + ['}']
 
 
+def check_swift_cxx_name(cpp_names, cpp_name, namespace):
+    """The name in namespace of a C++ type's Swift form, after checking that no other C++ type in cpp_names, by
+    name in namespace, has it."""
+    name = swift_types.swift_cxx_name(cpp_name)
+    if cpp_names.setdefault(name, cpp_name) != cpp_name:
+        raise Exception(f'{cpp_names[name]} and {cpp_name} would both be {namespace}.{name} in Swift.')
+    return name
+
+
 def generate_swift_cxx_names(identifiers, serialized_types, serialized_enums, using_statements):
     """IPCTypes.CxxName, which names the Swift form of each C++ type by the C++ type's qualified name. The message
     generator spells coders this way, so a message naming a C++ type without a Swift form does not compile."""
@@ -2765,9 +2950,8 @@ def generate_swift_cxx_names(identifiers, serialized_types, serialized_enums, us
     aliases = []
     for cpp_name, swift_name, condition in types:
         cpp_name = cpp_name.removeprefix('::')
-        alias = SwiftCxxName(swift_types.swift_cxx_name(cpp_name), swift_name, swift_condition(condition, f'[Swift] {cpp_name}'))
-        if cpp_names.setdefault(alias.name, cpp_name) != cpp_name:
-            raise Exception(f'{cpp_names[alias.name]} and {cpp_name} would both be {swift_qualified_name(swift_types.SWIFT_CXX_NAMES)}.{alias.name} in Swift.')
+        swift_type_condition = swift_condition(condition, f'[Swift] {cpp_name}')
+        alias = SwiftCxxName(check_swift_cxx_name(cpp_names, cpp_name, swift_qualified_name(swift_types.SWIFT_CXX_NAMES)), swift_name, swift_type_condition)
         if not any(existing.name == alias.name and existing.condition == alias.condition for existing in aliases):
             aliases.append(alias)
 
@@ -2819,18 +3003,162 @@ def generate_swift(serialized_types, serialized_enums, using_statements):
     return '\n'.join(result)
 
 
+def swift_ipc_coder(cpp_name, swift_type, decode_lines, encode_lines):
+    """The coder of a Swift IPC form, in IPCWire.CxxName under the qualified C++ name, so the names of generated
+    coders can neither collide with the runtime's own coders nor with each other."""
+    result = [f'extension {SWIFT_IPC_CXX_NAMES} {{']
+    result.append(f'    enum {swift_types.swift_cxx_name(cpp_name)}: IPCArgumentCoder {{')
+    result.append(f'        static func decode(from decoder: inout IPCDecoder) throws(IPCDecodingFailure) -> {swift_type} {{')
+    result.extend(decode_lines)
+    result.append('        }')
+    result.append('')
+    result.append(f'        static func encode(_ value: borrowing {swift_type}, to encoder: inout IPCEncoder) {{')
+    result.extend(encode_lines)
+    result.append('        }')
+    result.append('    }')
+    result.append('}')
+    return result
+
+
+def generate_swift_ipc_identifier(name, cpp_name, condition):
+    result = [f'extension {swift_types.SWIFT_TYPES_NAMESPACE} {{']
+    result.append(f'    struct {name}: IPCIdentifier {{')
+    result.append('        let rawValue: UInt64')
+    result.append('')
+    result.append('        init?(rawValue: UInt64) {')
+    result.append('            guard rawValue != 0, rawValue != .max else {')
+    result.append('                return nil')
+    result.append('            }')
+    result.append('            self.rawValue = rawValue')
+    result.append('        }')
+    result.append('    }')
+    result.append('}')
+    result.append('')
+    result.append(f'extension {SWIFT_IPC_CXX_NAMES} {{')
+    result.append(f'    typealias {swift_types.swift_cxx_name(cpp_name)} = {swift_types.SWIFT_IPC_CODERS_NAMESPACE}.Identifier<{swift_qualified_name(name)}>')
+    result.append('}')
+    return swift_guarded(swift_condition(condition, f'[SwiftIPC] {cpp_name}'), result)
+
+
+def generate_swift_ipc_enum(enum):
+    context = f'[SwiftIPC] {enum.namespace_and_name()}'
+    if enum.underlying_type == 'bool':
+        raise Exception(f'{context}: bool enums cannot be marked [SwiftIPC] yet.')
+    check_swift_enum_attributes(enum, context, 'SwiftIPC')
+    check_swift_ipc_namespace(enum.namespace, context)
+    check_swift_enum_values(enum, context, 'SwiftIPC')
+    try:
+        raw_type, raw_coder = swift_types.swift_ipc_type_and_coder(enum.underlying_type)
+    except swift_types.UnmappableSwiftType as error:
+        raise Exception(f'{context}: {error}')
+    if not re.fullmatch(r'U?Int(8|16|32|64)', raw_type):
+        raise Exception(f'{context}: the underlying type of an enum marked [SwiftIPC] must be an integer type.')
+    case_names = swift_enum_case_names(enum, context)
+
+    qualified_name = swift_qualified_name(enum.name)
+    result = [f'extension {swift_types.SWIFT_TYPES_NAMESPACE} {{']
+    result.append(f'    enum {enum.name}: {raw_type}, Sendable {{')
+    result.extend(f'        case {swift_types.swift_ipc_name(case_name)} = {index}' for index, case_name in enumerate(case_names))
+    result.append('    }')
+    result.append('}')
+    result.append('')
+    # The generated C++ asserts this numbering, so this rejects exactly the values that C++'s isValidEnum rejects.
+    decode_lines = [f'            guard let value = {qualified_name}(rawValue: try {raw_coder}.decode(from: &decoder)) else {{']
+    decode_lines.append('                throw IPCDecodingFailure()')
+    decode_lines.append('            }')
+    decode_lines.append('            return value')
+    encode_lines = [f'            {raw_coder}.encode(value.rawValue, to: &encoder)']
+    result.extend(swift_ipc_coder(enum.namespace_and_name(), qualified_name, decode_lines, encode_lines))
+    return swift_guarded(swift_condition(enum.condition, context), result)
+
+
+def generate_swift_ipc_struct(type, swift_names):
+    context = f'[SwiftIPC] {type.namespace_and_name()}'
+    check_swift_type_attributes(type, context, 'SwiftIPC')
+    check_swift_ipc_namespace(type.namespace, context)
+    members = swift_members(type, context, swift_names, 'SwiftIPC')
+    if not members:
+        raise Exception(f'{context}: types marked [SwiftIPC] must serialize at least one member, because a vector checks its element count against the bytes left, so each element must take at least one byte.')
+    check_swift_names_are_unique([member.name for member in members], context, 'members')
+
+    qualified_name = swift_qualified_name(type.name)
+    result = [f'extension {swift_types.SWIFT_TYPES_NAMESPACE} {{']
+    result.append(f'    struct {type.name}: Sendable, Equatable {{')
+    result.extend(f'        var {swift_types.swift_ipc_name(member.name)}: {member.type}' for member in members)
+    result.append('    }')
+    result.append('}')
+    result.append('')
+    decode_lines = [f'            let {swift_types.swift_ipc_name(member.name)} = try {member.coder}.decode(from: &decoder)' for member in members]
+    arguments = [f'{swift_types.swift_ipc_name(member.name, as_label=True)}: {swift_types.swift_ipc_name(member.name)}' for member in members]
+    decode_lines.extend(swift_types.swift_wrapped_list(' ' * 12, f'return {qualified_name}', arguments))
+    encode_lines = [f'            {member.coder}.encode(value.{swift_types.swift_ipc_name(member.name)}, to: &encoder)' for member in members]
+    result.extend(swift_ipc_coder(type.namespace_and_name(), qualified_name, decode_lines, encode_lines))
+    return swift_guarded(swift_condition(type.condition, context), result)
+
+
+def generate_swift_ipc_types(serialized_types, serialized_enums, using_statements):
+    """GeneratedIPCTypes.swift: the Swift forms of the types marked [SwiftIPC], for Swift IPC messages."""
+    swift_names = swift_type_names(serialized_types, serialized_enums, using_statements)
+    for using_statement in using_statements:
+        if using_statement.is_swift_ipc():
+            raise Exception(f'[SwiftIPC] {using_statement.name}: using statements cannot be marked [SwiftIPC] yet.')
+    identifiers = swift_ipc_identifiers(serialized_types, serialized_enums, using_statements)
+    enums = [enum for enum in serialized_enums if enum.is_swift_ipc()]
+    types = [type for type in serialized_types if type.swift_ipc]
+
+    for item in enums + types:
+        check_swift_ipc_cxx_name(item.namespace_and_name(), f'[SwiftIPC] {item.namespace_and_name()}')
+
+    declarations = [generate_swift_ipc_identifier(*identifier) for identifier in identifiers]
+    declarations += [generate_swift_ipc_enum(enum) for enum in enums]
+    declarations += [generate_swift_ipc_struct(type, swift_names) for type in types]
+
+    result = swift_line_comments(_license_header)
+    result.append('')
+    result.extend(f'#if {condition}' for condition in swift_types.SWIFT_IPC_FILE_CONDITIONS)
+    # Inside the conditions, so that a file whose code is compiled out needs no module.
+    imports = swift_types.swift_ipc_import_lines([line for declaration in declarations for line in declaration])
+    if imports:
+        result.append('')
+        result.extend(imports)
+    for declaration in declarations:
+        result.append('')
+        result.extend(declaration)
+    result.append('')
+    result.extend(['#endif'] * len(swift_types.SWIFT_IPC_FILE_CONDITIONS))
+    result.append('')
+    return '\n'.join(result)
+
+
 def swift_enum_value_assertions(enum):
-    if not enum.is_swift():
+    if enum.is_swift():
+        swift_file = 'GeneratedSerializers.swift'
+    elif enum.is_swift_ipc():
+        swift_file = 'GeneratedIPCTypes.swift'
+    else:
         return []
     result = []
-    result.append(f'static_assert(sizeof(std::underlying_type_t<{enum.namespace_and_name()}>) == sizeof({enum.underlying_type}), "{swift_qualified_name(enum.name)} in GeneratedSerializers.swift has the size of the underlying type in .serialization.in");')
+    result.append(f'static_assert(sizeof(std::underlying_type_t<{enum.namespace_and_name()}>) == sizeof({enum.underlying_type}), "{swift_qualified_name(enum.name)} in {swift_file} has the size of the underlying type in .serialization.in");')
     for index, valid_value in enumerate(enum.valid_values):
         value = f'static_cast<{enum.underlying_type}>({enum.namespace_and_name()}::{valid_value.name})'
         if enum.is_option_set():
             assertion = f'{value} == (1ull << {index})'
         else:
             assertion = f'!{value}' if not index else f'{value} == {index}'
-        result.append(f'static_assert({assertion}, "{swift_qualified_name(enum.name)} in GeneratedSerializers.swift numbers values in .serialization.in order");')
+        result.append(f'static_assert({assertion}, "{swift_qualified_name(enum.name)} in {swift_file} numbers values in .serialization.in order");')
+    return result
+
+
+def swift_ipc_identifier_assertions(type):
+    """That the C++ type of each identifier marked [SwiftIPC] is the identifier of its template: line, as Swift encodes it."""
+    if not is_object_identifier(type):
+        return []
+    result = []
+    for template in type.templates:
+        if not template.swift_ipc:
+            continue
+        identifier, cpp_identifier = object_identifier_name(template)
+        result.append(f'static_assert(std::is_same_v<{cpp_identifier}, {type.namespace_and_name()}<{template.specialization()}>>, "{swift_qualified_name(identifier)} in GeneratedIPCTypes.swift encodes {cpp_identifier} as the {type.namespace_and_name()} of its template: line in .serialization.in");')
     return result
 
 
@@ -2892,6 +3220,7 @@ def main(argv):
 
     serialized_types = resolve_inheritance(serialized_types)
     swift_source = generate_swift(serialized_types, serialized_enums, using_statements)
+    swift_ipc_source = generate_swift_ipc_types(serialized_types, serialized_enums, using_statements)
 
     if output_dir and not os.path.exists(output_dir):
         os.makedirs(output_dir)
@@ -2918,6 +3247,7 @@ def main(argv):
     write_output(output_path('GeneratedWebKitSecureCoding.h'), generate_webkit_secure_coding_header(serialized_types), args.write_if_changed)
     write_output(output_path('GeneratedWebKitSecureCoding.%s' % file_extension), generate_webkit_secure_coding_impl(serialized_types, headers), args.write_if_changed)
     write_output(output_path('GeneratedSerializers.swift'), swift_source, args.write_if_changed)
+    write_output(output_path('GeneratedIPCTypes.swift'), swift_ipc_source, args.write_if_changed)
     return 0
 
 
