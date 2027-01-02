@@ -18,3 +18,9 @@ function testSelectorElementsMatch(selector, elements, testName) {
     assert_array_equals([...document.querySelectorAll(selector)], elements);
   }, testName);
 }
+
+function testSelectorsMatch(selector1, selector2, testName) {
+  test(function(){
+    assert_array_equals([...document.querySelectorAll(selector1)], [...document.querySelectorAll(selector2)]);
+  }, testName);
+}

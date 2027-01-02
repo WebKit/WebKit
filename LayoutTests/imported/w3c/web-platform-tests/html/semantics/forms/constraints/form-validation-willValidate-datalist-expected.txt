@@ -13,6 +13,11 @@ PASS Test input element with time type
 PASS Test input element with color type
 PASS Test input element with file type
 PASS Test input element with submit type
+FAIL Test input element with image type assert_true: The willValidate attribute should be true initially. expected true got false
+PASS Test input element with number type
+PASS Test input element with range type
+PASS Test input element with checkbox type
+PASS Test input element with radio type
 PASS Test button element with submit type
 PASS Test select element
 PASS Test textarea element

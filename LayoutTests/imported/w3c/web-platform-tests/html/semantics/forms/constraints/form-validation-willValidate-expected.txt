@@ -51,6 +51,13 @@ PASS [INPUT in TIME status] Must be barred from the constraint validation if it 
 PASS [INPUT in TIME status] The willValidate attribute must be true if an element is mutable
 PASS [INPUT in TIME status] Must be barred from the constraint validation if it is readonly
 PASS [INPUT in TIME status] The willValidate attribute must be false if it has a datalist ancestor
+PASS [INPUT in NUMBER status] Must be barred from the constraint validation if it is disabled
+PASS [INPUT in NUMBER status] The willValidate attribute must be true if an element is mutable
+PASS [INPUT in NUMBER status] Must be barred from the constraint validation if it is readonly
+PASS [INPUT in NUMBER status] The willValidate attribute must be false if it has a datalist ancestor
+PASS [textarea]  Must be barred from the constraint validation
+PASS [textarea]  The willValidate attribute must be true if an element is mutable
+PASS [textarea]  The willValidate attribute must be false if it has a datalist ancestor
 PASS [INPUT in COLOR status] Must be barred from the constraint validation if it is disabled
 PASS [INPUT in COLOR status] The willValidate attribute must be true if an element is mutable
 PASS [INPUT in COLOR status] Must be barred from the constraint validation if it is readonly
@@ -63,13 +70,26 @@ PASS [INPUT in SUBMIT status] Must be barred from the constraint validation if i
 PASS [INPUT in SUBMIT status] The willValidate attribute must be true if an element is mutable
 PASS [INPUT in SUBMIT status] Must be barred from the constraint validation if it is readonly
 PASS [INPUT in SUBMIT status] The willValidate attribute must be false if it has a datalist ancestor
+PASS [INPUT in IMAGE status] Must be barred from the constraint validation if it is disabled
+FAIL [INPUT in IMAGE status] The willValidate attribute must be true if an element is mutable assert_true: The willValidate attribute should be true. expected true got false
+PASS [INPUT in IMAGE status] Must be barred from the constraint validation if it is readonly
+PASS [INPUT in IMAGE status] The willValidate attribute must be false if it has a datalist ancestor
+PASS [INPUT in RANGE status] Must be barred from the constraint validation if it is disabled
+PASS [INPUT in RANGE status] The willValidate attribute must be true if an element is mutable
+PASS [INPUT in RANGE status] Must be barred from the constraint validation if it is readonly
+PASS [INPUT in RANGE status] The willValidate attribute must be false if it has a datalist ancestor
+PASS [INPUT in CHECKBOX status] Must be barred from the constraint validation if it is disabled
+PASS [INPUT in CHECKBOX status] The willValidate attribute must be true if an element is mutable
+PASS [INPUT in CHECKBOX status] Must be barred from the constraint validation if it is readonly
+PASS [INPUT in CHECKBOX status] The willValidate attribute must be false if it has a datalist ancestor
+PASS [INPUT in RADIO status] Must be barred from the constraint validation if it is disabled
+PASS [INPUT in RADIO status] The willValidate attribute must be true if an element is mutable
+PASS [INPUT in RADIO status] Must be barred from the constraint validation if it is readonly
+PASS [INPUT in RADIO status] The willValidate attribute must be false if it has a datalist ancestor
 PASS [BUTTON in SUBMIT status] Must be barred from the constraint validation
 PASS [BUTTON in SUBMIT status] The willValidate attribute must be true if an element is mutable
 PASS [BUTTON in SUBMIT status] The willValidate attribute must be false if it has a datalist ancestor
 PASS [select]  Must be barred from the constraint validation
 PASS [select]  The willValidate attribute must be true if an element is mutable
 PASS [select]  The willValidate attribute must be false if it has a datalist ancestor
-PASS [textarea]  Must be barred from the constraint validation
-PASS [textarea]  The willValidate attribute must be true if an element is mutable
-PASS [textarea]  The willValidate attribute must be false if it has a datalist ancestor
 

@@ -1,18 +1,54 @@
 
-PASS ':valid' matches elements that satisfy their constraints
-PASS ':valid' matches form elements that are not the form owner of any elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':valid' matches fieldset elements that have no descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':valid' matches elements that satisfy their pattern constraints
-PASS ':valid' matches elements that satisfy their number constraints
-PASS ':invalid' matches elements that do not satisfy their simple text  constraints
-PASS ':invalid' matches form elements that are the form owner of one or more elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':invalid' matches fieldset elements that have of one or more descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
-PASS ':invalid' matches elements that do not satisfy their pattern constraints
-PASS ':invalid' matches elements that do not satisfy their number constraints
-PASS ':valid' matches new elements that satisfy their constraints
-PASS ':invalid' doesn't match new elements that satisfy their constraints
-PASS ':valid' doesn't match new elements that do not satisfy their constraints
-PASS ':invalid' matches new elements that do not satisfy their constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="text">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="search">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="url">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="tel">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="email">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="password">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="number">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="range">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="date">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="datetime-local">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="month">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="week">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="time">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="color">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="checkbox">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="radio">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="file">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="submit">)
+FAIL :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<input type="image">) assert_true: expected true got false
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<select>)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<textarea>)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<button type="submit">)
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their  constraints (<button>)
+PASS :valid and :invalid don't match at the same time
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'required' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'required' constraints
+PASS :invalid matches form elements that are the form owner of one or more elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :valid matches form elements that are not the form owner of any elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :invalid matches fieldset elements that have of one or more descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :valid matches fieldset elements that have no descendant elements that themselves are candidates for constraint validation but do not satisfy their constraints
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'pattern' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'pattern' constraints
+PASS :invalid doesn't matches new elements that satisfy their 'pattern' constraints
+PASS :valid match new elements that satisfy their 'pattern' constraints
+PASS :invalid matches new elements that do not satisfy their 'pattern' constraints
+PASS :valid doesn't matches new elements that do not satisfy their 'pattern' constraints
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'range' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'range' constraints
+PASS :invalid matches elements that are candidates for constraint validation, and that do not satisfy their 'step' constraints
+PASS :valid matches elements that are candidates for constraint validation, and that satisfy their 'step' constraints
+PASS :invalid doesn't match elements that do not take part in constraint validation
+PASS :valid doesn't match elements that do not take part in constraint validation
+PASS :invalid doesn't match 'readonly' elements barred from constraint validation
+PASS :valid doesn't match 'readonly' elements barred from constraint validation
+PASS :invalid doesn't match elements barred from constraint validation by a disabled fieldset parent
+PASS :valid doesn't match elements barred from constraint validation by a disabled fieldset parent
+PASS :invalid doesn't match 'disabled' elements barred from constraint validation
+PASS :valid doesn't match 'disabled' elements barred from constraint validation
+PASS :invalid doesn't match elements barred from constraint validation by a datalist parent
+PASS :valid doesn't match elements barred from constraint validation by a datalist parent
 PASS :valid/:invalid styling for <form>
 PASS empty form correctly styled on page-load
 PASS valid form correctly styled on page-load
@@ -29,6 +65,22 @@ PASS programmatically adding valid to empty fieldset results in correct style
 PASS programmatically adding invalid to empty fieldset results in correct style
 PASS programmatically-invalidated fieldset correctly styled
 PASS programmatically-validated fieldset correctly styled
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

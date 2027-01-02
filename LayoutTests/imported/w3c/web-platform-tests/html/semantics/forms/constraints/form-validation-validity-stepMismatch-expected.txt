@@ -24,7 +24,26 @@ PASS [INPUT in NUMBER status] The step attribute is not set and the value attrib
 PASS [INPUT in NUMBER status] The value attribute is empty string
 PASS [INPUT in NUMBER status] The value must match the step
 PASS [INPUT in NUMBER status] The value must mismatch the step
+PASS [INPUT in NUMBER status] Step mismatch when min is the step-base and value is not an integral multiple of step
+PASS [INPUT in NUMBER status] No step mismatch when min is the step-base and value is an integral multiple of step
+PASS [INPUT in NUMBER status] Step mismatch when defaultValue is the step-base and value is not an integral multiple of step
+PASS [INPUT in NUMBER status] No step mismatch when defaultValue is the step-base and value is an integral multiple of step
 PASS [INPUT in NUMBER status] No step mismatch when step is a floating number and value is its integral multiple
 PASS [INPUT in NUMBER status] No step mismatch when step is a floating number in exponent format and value is its integral multiple
 PASS [INPUT in NUMBER status] Step mismatch when step is a very small floating number and value is not its integral multiple
+PASS [INPUT in NUMBER status] No step mismatch when max is less than min and value is an integral multiple of step
+PASS [INPUT in NUMBER status] No step mismatch when step is bigger than the interval and value is an integral multiple of step
+PASS [INPUT in NUMBER status] Step mismatch when max is less than min and value is not an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when min is the step-base and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when defaultValue is the step-base and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when min is greater than max and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when max is less than min and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when step is bigger than the interval and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when max is less than min, min is the step-base and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when step is bigger than the interval, min is the step-base and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when max is less than min, defaultValue is the step-base and value is an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when step is bigger than the interval, defaultValue is the step-base and value is an integral multiple of step
+PASS [INPUT in RANGE status] Step mismatch when step is bigger than the interval and value is not an integral multiple of step
+PASS [INPUT in RANGE status] No step mismatch when max is less than min and value rounds to nearest valid step >= min
 

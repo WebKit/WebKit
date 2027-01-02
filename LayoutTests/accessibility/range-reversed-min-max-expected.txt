@@ -1,0 +1,15 @@
+A reversed range (max < min) exposes a coherent value range to accessibility and does not change value on increment/decrement.
+
+On success, you will see a series of "PASS" messages, followed by "TEST COMPLETE".
+
+
+PASS range.minValue is 200
+PASS range.maxValue is 200
+PASS range.intValue is 200
+PASS range.intValue === 200
+PASS range.intValue === 200
+PASS document.getElementById('reversedRange').value is "250"
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

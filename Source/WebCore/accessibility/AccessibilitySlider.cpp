@@ -122,15 +122,21 @@ RefPtr<AccessibilityObject> AccessibilitySlider::elementAccessibilityHitTest(con
 
 float AccessibilitySlider::valueForRange() const
 {
-    if (RefPtr input = inputElement())
-        return input->value()->toFloat();
+    if (RefPtr input = inputElement()) {
+        // WAI-ARIA requires the exposed value to be within [valuemin, valuemax]; a reversed
+        // range (maximum < minimum) keeps an overflowing value, so clamp it for assistive tech.
+        return std::clamp(input->value()->toFloat(), minValueForRange(), maxValueForRange());
+    }
     return 0;
 }
 
 float AccessibilitySlider::maxValueForRange() const
 {
-    if (RefPtr input = inputElement())
-        return static_cast<float>(input->maximum());
+    if (RefPtr input = inputElement()) {
+        // WAI-ARIA requires aria-valuemax to be at least aria-valuemin; a reversed range
+        // (maximum < minimum) exposes the minimum as the maximum.
+        return static_cast<float>(std::max(input->maximum(), input->minimum()));
+    }
     return 0;
 }
 
