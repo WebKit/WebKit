@@ -154,6 +154,8 @@ public:
     }
     NODELETE unsigned runLengthSumTo(size_t index) const;
     NODELETE unsigned domOffset(unsigned) const;
+    // The inverse of domOffset(): the rendered-text offset for a DOM offset into the text node.
+    NODELETE unsigned renderedOffset(unsigned) const;
 
     NODELETE size_t indexForOffset(unsigned textOffset, Affinity) const;
     AXTextRunLineID lineID(size_t index) const { return { containingBlock, runs[index].lineIndex }; }

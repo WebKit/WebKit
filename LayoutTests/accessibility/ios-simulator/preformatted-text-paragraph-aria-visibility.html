@@ -1,0 +1,122 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre aria-hidden="true">Hidden one.
+
+Hidden two.</pre>
+<div aria-hidden="true"><pre>Hidden ancestor one.
+
+Hidden ancestor two.</pre></div>
+<pre id="toggled-hidden">Toggled one.
+
+Toggled two.</pre>
+<pre role="none">Role none one.
+
+Role none two.</pre>
+<div role="presentation"><pre role="presentation">Presentation one.
+
+Presentation two.</pre></div>
+<div id="inert" inert><pre>Inert one.
+
+Inert two.</pre></div>
+<div style="visibility: hidden"><pre>Invisible one.
+
+Invisible two.</pre><pre style="visibility: visible">Visible again one.
+
+Visible again two.</pre></div>
+<div id="undisplayed" style="display: none"><pre>Undisplayed one.
+
+Undisplayed two.</pre></div>
+<div style="content-visibility: hidden"><pre>Skipped one.
+
+Skipped two.</pre></div>
+<div id="owner" role="group" aria-owns="owned"></div>
+<button id="labelled" aria-labelledby="label" aria-describedby="description">X</button>
+<pre id="label">Label one.
+
+Label two.</pre>
+<pre>Before description. <span id="description">Description one.
+
+Description two.</span></pre>
+<pre id="owned">Owned one.
+
+Owned two.</pre>
+<div id="dialog" role="dialog" aria-modal="true" tabindex="-1" style="display: none"><pre>Dialog one.
+
+Dialog two.</pre></div>
+
+<script>
+var output = "This test ensures that on iOS preformatted paragraph elements are exposed exactly when their text would be: under aria-hidden, presentational roles, inert, visibility, display, content-visibility, aria-owns and modal dialogs, and that names computed from the text don't change.\n\n";
+
+function label(element) {
+    return element ? (element.description || "").replace(/^AXLabel: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function collectLeaves(element, leaves, depth) {
+    if (depth > 12)
+        return leaves;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.childrenCount)
+            collectLeaves(child, leaves, depth + 1);
+        else if (label(child).trim().length)
+            leaves.push(child);
+    }
+    return leaves;
+}
+
+function leaves(root) {
+    return collectLeaves(root || accessibilityController.rootElement, [], 0);
+}
+
+function leafStartingWith(text) {
+    return leaves().find(leaf => label(leaf).startsWith(text)) || null;
+}
+
+function labels(root) {
+    return leaves(root).map(label).join(" | ");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => labels().includes("Owned two."));
+        output += `Initial: ${labels()}\n\n`;
+        var owner = accessibilityController.accessibleElementById("owner");
+        output += `Leaves of the aria-owns owner: ${owner ? labels(owner) : "no element"}\n`;
+        var button = accessibilityController.accessibleElementById("labelled");
+        output += `Button label: ${label(button)}\nButton hint: ${(button.helpText || "").replace(/^AXHint: /, "").replace(/\n/g, "\\n")}\n\n`;
+
+        document.getElementById("toggled-hidden").setAttribute("aria-hidden", "true");
+        document.getElementById("inert").inert = false;
+        document.getElementById("undisplayed").style.display = "";
+        await waitFor(() => !labels().includes("Toggled one.") && labels().includes("Inert one.") && labels().includes("Undisplayed one."));
+        output += `aria-hidden set, inert and display: none removed: ${labels()}\n\n`;
+
+        document.getElementById("toggled-hidden").removeAttribute("aria-hidden");
+        await waitFor(() => labels().includes("Toggled one."));
+        output += `aria-hidden removed: ${labels()}\n\n`;
+
+        document.getElementById("dialog").style.display = "";
+        document.getElementById("dialog").focus();
+        await waitFor(() => !labels().includes("Owned one."));
+        output += `Modal dialog shown: ${labels()}\n\n`;
+
+        document.getElementById("dialog").setAttribute("aria-modal", "false");
+        await waitFor(() => labels().includes("Owned one."));
+        output += `Dialog no longer modal: ${labels().includes("Owned one.") && labels().includes("Dialog one.") ? "everything exposed" : labels()}\n\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

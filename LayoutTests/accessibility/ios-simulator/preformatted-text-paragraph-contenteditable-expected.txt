@@ -1,0 +1,50 @@
+This test ensures that on iOS preformatted text that is editable, or inside an editing host, is not split into paragraphs, and that text markers and the caret still work there.
+
+Editable: "Editable one.\n\nEditable two."
+Inside: "Inside one.\n\nInside two."
+Div: "Div one.\n\nDiv two."
+Island: "Island one.\n\nIsland two."
+Outside: "Outside one.", "Outside two."
+Toggled: "Toggled one.", "Toggled two."
+
+Toggling editability with the cursor on a paragraph:
+Toggled: "Toggled one.\n\nToggled two."
+    held paragraph now: label "", container null
+Toggled: "Toggled one.", "Toggled two."
+
+Editing an editable pre:
+Editable: "Editable one.\n\nEditable two.\n\nEditable three."
+Typed: "Typed"
+Second: "Second"
+    element for the start of "Third": "Third"
+    line at the start of "Third": "
+Third"
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Editable one.
+
+Editable two.
+
+Editable three.
+Inside one.
+
+Inside two.
+Div one.
+
+Div two.
+Island one.
+
+Island two.
+Outside one.
+
+Outside two.
+Toggled one.
+
+Toggled two.
+Typed
+
+Second
+
+Third

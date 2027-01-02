@@ -1,0 +1,96 @@
+This test ensures that the attributed string of a preformatted paragraph element covers exactly its text, with its style runs.
+
+Child 0 (AXStaticText):
+Attributes in range {0, 22}:
+AXFont: {
+    AXFontFamily = Courier;
+    AXFontName = Courier;
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 0 )
+Plain first paragraph.
+
+Child 1 (AXStaticText):
+Attributes in range {0, 6}:
+AXFont: {
+    AXFontFamily = Courier;
+    AXFontName = Courier;
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 0 )
+Second
+
+Child 2 (AXStaticText):
+Attributes in range {0, 4}:
+AXFont: {
+    AXFontBold = 1;
+    AXFontFamily = Courier;
+    AXFontName = "Courier-Bold";
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 0 )
+Attributes in range {4, 1}:
+AXFont: {
+    AXFontFamily = Courier;
+    AXFontName = Courier;
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 0 )
+Attributes in range {5, 6}:
+AXFont: {
+    AXFontFamily = Courier;
+    AXFontName = Courier;
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 1 1 0 1 )
+bold marked
+
+Child 3 (AXGroup):
+Attributes in range {0, 6}:
+AXFont: {
+    AXFontFamily = Courier;
+    AXFontName = Courier;
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 1 1 0 1 )
+marked
+
+Child 4 (AXStaticText):
+Attributes in range {0, 24}:
+AXFont: {
+    AXFontFamily = Courier;
+    AXFontName = Courier;
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 0 )
+paragraph.
+Still second.
+
+Child 5 (AXStaticText):
+Attributes in range {0, 16}:
+AXFont: {
+    AXFontFamily = Courier;
+    AXFontName = Courier;
+    AXFontSize = 16;
+}
+AXForegroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 1 )
+AXBackgroundColor: (kCGColorSpaceICCBased; kCGColorSpaceModelRGB; sRGB IEC61966-2.1) ( 0 0 0 0 )
+Third paragraph.
+
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Plain first paragraph.
+
+Second bold marked paragraph.
+Still second.
+
+Third paragraph.

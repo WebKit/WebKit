@@ -317,7 +317,8 @@ RefPtr<AccessibilityUIElement> AccessibilityUIElementIOS::elementAtPoint(int x, 
 
 unsigned AccessibilityUIElementIOS::indexOfChild(AccessibilityUIElement* element)
 {
-    return 0;
+    NSInteger index = element ? [m_element indexOfAccessibilityElement:element->platformUIElement()] : NSNotFound;
+    return index == NSNotFound ? std::numeric_limits<unsigned>::max() : static_cast<unsigned>(index);
 }
 
 RefPtr<AccessibilityUIElement> AccessibilityUIElementIOS::linkedUIElementAtIndex(unsigned index)

@@ -1,0 +1,37 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="background">Background text.</p>
+<div id="dialog" role="dialog" aria-modal="true" tabindex="-1" style="white-space: pre">Only dialog one.
+
+Only dialog two.</div>
+
+<script>
+document.getElementById("dialog").focus();
+var output = "This test ensures that a modal dialog whose only content is text with white-space: pre split into paragraph elements is a modal: the content outside it is hidden and its paragraphs are exposed.\n\n";
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => accessibilityController.accessibleElementById("dialog") && accessibilityController.accessibleElementById("dialog").childrenCount == 2);
+        var background = accessibilityController.accessibleElementById("background");
+        output += `Background ignored: ${!background || background.isIgnored}\n`;
+        var dialog = accessibilityController.accessibleElementById("dialog");
+        for (var i = 0; i < dialog.childrenCount; ++i)
+            output += `Paragraph "${value(dialog.childAtIndex(i))}" ignored: ${dialog.childAtIndex(i).isIgnored}\n`;
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

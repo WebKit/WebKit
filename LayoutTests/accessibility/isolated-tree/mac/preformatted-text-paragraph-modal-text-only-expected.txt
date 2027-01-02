@@ -1,0 +1,14 @@
+This test ensures that a modal dialog whose only content is text with white-space: pre split into paragraph elements is a modal: the content outside it is hidden and its paragraphs are exposed.
+
+Background ignored: true
+Paragraph "Only dialog one." ignored: false
+Paragraph "Only dialog two." ignored: false
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Background text.
+
+Only dialog one.
+
+Only dialog two.

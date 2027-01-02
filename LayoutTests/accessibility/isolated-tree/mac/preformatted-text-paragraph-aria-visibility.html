@@ -1,0 +1,157 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true IsAriaLiveRegionManagementEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre aria-hidden="true">Hidden one.
+
+Hidden two.</pre>
+<div aria-hidden="true"><pre>Hidden ancestor one.
+
+Hidden ancestor two.</pre></div>
+<pre id="toggled-hidden">Toggled one.
+
+Toggled two.</pre>
+<pre role="none">Role none one.
+
+Role none two.</pre>
+<div role="presentation"><pre role="presentation">Presentation one.
+
+Presentation two.</pre></div>
+<div id="inert" inert><pre>Inert one.
+
+Inert two.</pre></div>
+<div style="visibility: hidden"><pre>Invisible one.
+
+Invisible two.</pre><pre style="visibility: visible">Visible again one.
+
+Visible again two.</pre></div>
+<div id="undisplayed" style="display: none"><pre>Undisplayed one.
+
+Undisplayed two.</pre></div>
+<div style="content-visibility: hidden"><pre>Skipped one.
+
+Skipped two.</pre></div>
+<div id="owner" role="group" aria-owns="owned"></div>
+<button id="labelled" aria-labelledby="label" aria-describedby="description">X</button>
+<pre id="label">Label one.
+
+Label two.</pre>
+<pre>Before description. <span id="description">Description one.
+
+Description two.</span></pre>
+<div id="live" aria-live="polite"><pre id="live-text">Live one.
+
+Live two.</pre></div>
+<pre id="owned">Owned one.
+
+Owned two.</pre>
+<div id="dialog" role="dialog" aria-modal="true" tabindex="-1" style="display: none"><pre>Dialog one.
+
+Dialog two.</pre></div>
+
+<script>
+var output = "This test ensures that preformatted paragraph elements are exposed exactly when their text would be: under aria-hidden, presentational roles, inert, visibility, display, content-visibility, aria-owns, modal dialogs and live regions, and that names computed from the text don't change.\n\n";
+
+var webArea;
+var announcements = [];
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function collectTexts(element, result, depth) {
+    for (var i = 0; depth < 20 && i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.role == "AXRole: AXStaticText")
+            result.push(value(child));
+        else
+            collectTexts(child, result, depth + 1);
+    }
+    return result;
+}
+
+function collectElements(element, result, depth) {
+    for (var i = 0; depth < 20 && i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.role == "AXRole: AXStaticText")
+            result.push(child);
+        else
+            collectElements(child, result, depth + 1);
+    }
+    return result;
+}
+
+function exposed(elements) {
+    return elements.filter(element => !element.isIgnored).map(value).join(" | ");
+}
+
+function staticTexts() {
+    return collectTexts(webArea, [], 0).join(" | ");
+}
+
+function ownedChildren() {
+    var owner = accessibilityController.accessibleElementById("owner");
+    var result = [];
+    for (var i = 0; owner && i < owner.childrenCount; ++i) {
+        var child = owner.childAtIndex(i);
+        result.push(child.childrenCount ? [...Array(child.childrenCount).keys()].map(j => value(child.childAtIndex(j))).join(", ") : value(child));
+    }
+    return result.join(" | ");
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    accessibilityController.addNotificationListener((object, notification, userInfo) => {
+        if (notification == "AXAnnouncementRequested")
+            announcements.push(formatAnnouncementUserInfo(userInfo).trim().replace(/\n/g, " "));
+    });
+    setTimeout(async function() {
+        webArea = accessibilityController.rootElement.childAtIndex(0);
+        await waitFor(() => staticTexts().includes("Owned two."));
+        output += `Initial: ${staticTexts()}\n\n`;
+        output += `Children of the aria-owns owner: ${ownedChildren()}\n`;
+        var button = accessibilityController.accessibleElementById("labelled");
+        output += `Button name: ${platformValueForW3CName(button).replace(/\n/g, "\\n")}\nButton description: ${platformValueForW3CDescription(button).replace(/\n/g, "\\n")}\n\n`;
+
+        document.getElementById("toggled-hidden").setAttribute("aria-hidden", "true");
+        document.getElementById("inert").inert = false;
+        document.getElementById("undisplayed").style.display = "";
+        await waitFor(() => !staticTexts().includes("Toggled one.") && staticTexts().includes("Inert one.") && staticTexts().includes("Undisplayed one."));
+        output += `aria-hidden set, inert and display: none removed: ${staticTexts()}\n\n`;
+
+        document.getElementById("toggled-hidden").removeAttribute("aria-hidden");
+        await waitFor(() => staticTexts().includes("Toggled one."));
+        output += `aria-hidden removed: ${staticTexts()}\n\n`;
+
+        document.getElementById("live-text").firstChild.data = "New live one.\n\nNew live two.";
+        await waitFor(() => announcements.length > 0);
+        await new Promise(resolve => setTimeout(resolve, 100));
+        output += `Live region announcements after a text change (${announcements.length}):\n${announcements.join("\n")}\n\n`;
+
+        var outside = collectElements(webArea, [], 0);
+        var dialog = document.getElementById("dialog");
+        dialog.style.display = "";
+        dialog.focus();
+        await waitFor(() => outside.every(element => element.isIgnored));
+        var dialogTexts = collectElements(accessibilityController.accessibleElementById("dialog"), [], 0);
+        output += `Modal dialog shown: outside exposed "${exposed(outside)}", inside exposed "${exposed(dialogTexts)}"\n\n`;
+
+        dialog.setAttribute("aria-modal", "false");
+        await waitFor(() => outside.every(element => !element.isIgnored));
+        output += `Dialog no longer modal: outside exposed "${exposed(outside)}", inside exposed "${exposed(dialogTexts)}"\n\n`;
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

@@ -98,6 +98,9 @@ public:
     static bool isAccessibilityIsolatedTreeEnabled() { return singleton().m_accessibilityIsolatedTree; }
 #endif
 
+    static void setAccessibilityPreformattedTextSegmentsEnabled(bool isEnabled) { singleton().m_accessibilityPreformattedTextSegmentsEnabled = isEnabled; }
+    static bool accessibilityPreformattedTextSegmentsEnabled() { return singleton().m_accessibilityPreformattedTextSegmentsEnabled; }
+
     static void setAccessibilityTextStitchingEnabled(bool isEnabled) { singleton().m_accessibilityTextStitchingEnabled = isEnabled; }
     static bool accessibilityTextStitchingEnabled() { return singleton().m_accessibilityTextStitchingEnabled; }
 
@@ -153,6 +156,7 @@ private:
     bool m_accessibilityIsolatedTree { false };
 #endif
 
+    bool m_accessibilityPreformattedTextSegmentsEnabled { false };
     bool m_accessibilityTextStitchingEnabled { false };
     bool m_accessibilityThreadHitTestingEnabled { false };
 

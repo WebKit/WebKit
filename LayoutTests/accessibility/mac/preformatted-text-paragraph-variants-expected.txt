@@ -1,0 +1,64 @@
+This test ensures that only preformatted, non-editable text that isn't part of a name computed from contents is split into paragraphs.
+
+pre: "One", "Two"
+pre-wrap: "One", "Two"
+pre-line: "One one", "Two two"
+break-spaces: "One", "Two"
+normal: "One Two"
+single: "One\nstill one"
+trailing: "One", "Two"
+crlf: "One", "Two"
+contenteditable: "One\n\nTwo"
+editable-descendant: "One\n\nTwo"
+textarea: AXGroup ["One\n\nTwo"]
+link: AXGroup ["One\n\nTwo"]
+heading: "One\n\nTwo"
+button:
+hidden: not exposed
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+One
+
+Two
+One
+
+Two
+One one
+
+ Two two
+One
+
+Two
+One Two
+One
+still one
+One
+
+Two
+
+
+
+One
+
+Two
+One
+
+Two
+One
+
+Two
+ One
+
+Two
+One
+
+Two
+
+One
+
+Two
+One
+
+Two

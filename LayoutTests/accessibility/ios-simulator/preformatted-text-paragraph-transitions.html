@@ -1,0 +1,105 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="merged">First merged.
+
+Second merged.</pre>
+<pre id="unstyled">First unstyled.
+
+Second unstyled.</pre>
+<pre id="editable">First editable.
+
+Second editable.</pre>
+<pre id="toggled">First toggled.
+
+Second toggled.</pre>
+<pre id="unsplit">First unsplit.
+
+Second unsplit.</pre>
+
+<script>
+var output = "This test ensures that on iOS preformatted text that stops being split into paragraph elements drops them, and that text edited while it has no renderer is split by its new paragraphs.\n\n";
+
+function label(element) {
+    return element ? (element.description || "").replace(/^AXLabel: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function collectLeaves(element, leaves, depth) {
+    if (depth > 12)
+        return leaves;
+    for (var i = 0; i < element.childrenCount; ++i) {
+        var child = element.childAtIndex(i);
+        if (!child)
+            continue;
+        if (child.childrenCount)
+            collectLeaves(child, leaves, depth + 1);
+        else if (label(child).trim().length)
+            leaves.push(child);
+    }
+    return leaves;
+}
+
+function leaves(root) {
+    return collectLeaves(root || accessibilityController.rootElement, [], 0);
+}
+
+function leafStartingWith(text) {
+    return leaves().find(leaf => label(leaf).startsWith(text)) || null;
+}
+
+function labels(root) {
+    return leaves(root).map(label).join(" | ");
+}
+
+function describeHeld(text, element) {
+    output += `${text}: held paragraph label "${label(element)}", container ${element.parentElement() ? "set" : "null"}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => ["merged", "unstyled", "editable", "toggled", "unsplit"].every(word => leafStartingWith(`Second ${word}.`)));
+        var held = { merged: leafStartingWith("Second merged."), unstyled: leafStartingWith("Second unstyled."), editable: leafStartingWith("Second editable."), unsplit: leafStartingWith("Second unsplit.") };
+
+        document.getElementById("merged").firstChild.data = "First merged.\nSecond merged.";
+        await waitFor(() => leafStartingWith("First merged.\\nSecond"));
+        describeHeld("(a) one paragraph left", held.merged);
+
+        document.getElementById("unstyled").style.whiteSpace = "normal";
+        await waitFor(() => leafStartingWith("First unstyled. Second") || leafStartingWith("First unstyled.\\n"));
+        describeHeld("(b) white-space: normal", held.unstyled);
+
+        document.getElementById("editable").contentEditable = "true";
+        await waitFor(() => !leafStartingWith("Second editable."));
+        describeHeld("(c) contenteditable", held.editable);
+
+        var toggled = document.getElementById("toggled");
+        toggled.style.display = "none";
+        await waitFor(() => !leafStartingWith("First toggled."));
+        toggled.firstChild.data = "First toggled.\n\nSecond toggled.\n\nThird toggled.";
+        toggled.style.display = "";
+        await waitFor(() => leafStartingWith("First toggled."));
+        await new Promise(resolve => setTimeout(resolve, 50));
+        output += `(d) display: none, three paragraphs, display: block: ${labels().split(" | ").filter(text => text.includes("toggled")).join(" | ")}\n`;
+
+        var unsplit = document.getElementById("unsplit");
+        unsplit.style.display = "none";
+        await waitFor(() => !leafStartingWith("First unsplit."));
+        unsplit.firstChild.data = "Only unsplit.";
+        unsplit.style.display = "";
+        await waitFor(() => leafStartingWith("Only unsplit."));
+        describeHeld("(e) display: none, one paragraph, display: block", held.unsplit);
+
+        output += `\nLeaves now: ${labels()}\n`;
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

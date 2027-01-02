@@ -123,6 +123,26 @@ unsigned AXTextRuns::domOffset(unsigned renderedTextOffset) const
     return renderedTextOffset;
 }
 
+unsigned AXTextRuns::renderedOffset(unsigned domOffset) const
+{
+    unsigned cumulativeDomOffset = 0;
+    unsigned previousEndDomOffset = 0;
+    for (size_t i = 0; i < size(); i++) {
+        for (const auto& domOffsetPair : at(i).domOffsets()) {
+            if (domOffsetPair[0] < previousEndDomOffset)
+                return std::min(domOffset, totalLength());
+            cumulativeDomOffset += domOffsetPair[0] - previousEndDomOffset;
+            // An offset in text that wasn't rendered (e.g. collapsed whitespace) maps to the start of the next run.
+            if (domOffset < domOffsetPair[0])
+                return domOffsetPair[0] - cumulativeDomOffset;
+            if (domOffset <= domOffsetPair[1])
+                return domOffset - cumulativeDomOffset;
+            previousEndDomOffset = domOffsetPair[1];
+        }
+    }
+    return totalLength();
+}
+
 FloatRect AXTextRuns::localRect(unsigned start, unsigned end, FontOrientation orientation) const
 {
     auto perLineRects = localRectsPerLine(start, end, orientation);

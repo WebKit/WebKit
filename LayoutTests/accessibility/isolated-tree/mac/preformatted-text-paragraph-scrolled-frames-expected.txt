@@ -1,0 +1,152 @@
+This test ensures that the frames of preformatted paragraph elements and hit tests on them stay correct when the text starts with blank lines, when it is scrolled inside its own scroll container, and when its first lines are scrolled out of the page.
+
+Text starting with blank lines:
+    Leading blank lines: frame matches the text true, hit test finds it
+    Second paragraph: frame matches the text true, hit test finds it
+
+Scroll container scrolled by 120px:
+    Scrolled paragraph four: frame matches the text true, hit test finds it
+    Scrolled paragraph five: frame matches the text true, hit test finds it
+
+Page scrolled so that the first lines of the text are out of view:
+    Tall paragraph 32.: frame matches the text true
+    Tall paragraph 34.: frame matches the text true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+
+
+Leading blank lines before this paragraph.
+
+Second paragraph after leading blank lines.
+Scrolled paragraph one.
+
+Scrolled paragraph two.
+
+Scrolled paragraph three.
+
+Scrolled paragraph four.
+
+Scrolled paragraph five.
+
+Scrolled paragraph six.
+Tall paragraph 1.
+
+Tall paragraph 2.
+
+Tall paragraph 3.
+
+Tall paragraph 4.
+
+Tall paragraph 5.
+
+Tall paragraph 6.
+
+Tall paragraph 7.
+
+Tall paragraph 8.
+
+Tall paragraph 9.
+
+Tall paragraph 10.
+
+Tall paragraph 11.
+
+Tall paragraph 12.
+
+Tall paragraph 13.
+
+Tall paragraph 14.
+
+Tall paragraph 15.
+
+Tall paragraph 16.
+
+Tall paragraph 17.
+
+Tall paragraph 18.
+
+Tall paragraph 19.
+
+Tall paragraph 20.
+
+Tall paragraph 21.
+
+Tall paragraph 22.
+
+Tall paragraph 23.
+
+Tall paragraph 24.
+
+Tall paragraph 25.
+
+Tall paragraph 26.
+
+Tall paragraph 27.
+
+Tall paragraph 28.
+
+Tall paragraph 29.
+
+Tall paragraph 30.
+
+Tall paragraph 31.
+
+Tall paragraph 32.
+
+Tall paragraph 33.
+
+Tall paragraph 34.
+
+Tall paragraph 35.
+
+Tall paragraph 36.
+
+Tall paragraph 37.
+
+Tall paragraph 38.
+
+Tall paragraph 39.
+
+Tall paragraph 40.
+
+Tall paragraph 41.
+
+Tall paragraph 42.
+
+Tall paragraph 43.
+
+Tall paragraph 44.
+
+Tall paragraph 45.
+
+Tall paragraph 46.
+
+Tall paragraph 47.
+
+Tall paragraph 48.
+
+Tall paragraph 49.
+
+Tall paragraph 50.
+
+Tall paragraph 51.
+
+Tall paragraph 52.
+
+Tall paragraph 53.
+
+Tall paragraph 54.
+
+Tall paragraph 55.
+
+Tall paragraph 56.
+
+Tall paragraph 57.
+
+Tall paragraph 58.
+
+Tall paragraph 59.
+
+Tall paragraph 60.

@@ -29,6 +29,7 @@
 #pragma once
 
 #include "AccessibilityNodeObject.h"
+#include "CharacterRange.h"
 #include "LayoutRect.h"
 #include "PluginViewBase.h"
 #include "RenderObject.h"
@@ -38,6 +39,7 @@
 namespace WebCore {
 
 class AccessibilitySVGObject;
+class AccessibilityTextSegment;
 class AXObjectCache;
 class Element;
 class HTMLAreaElement;
@@ -146,6 +148,21 @@ public:
     bool press() override;
 
     void addChildren() override;
+    bool canHaveChildren() const override;
+
+    // A preformatted text object with two or more paragraphs is ignored and exposed through one
+    // AccessibilityTextSegment child per paragraph.
+    bool hasTextSegments() const { return !textSegmentRanges().isEmpty(); }
+    // The paragraphs as DOM offsets into the text node's data; segment i exposes range i.
+    const Vector<CharacterRange>& textSegmentRanges() const;
+    AccessibilityTextSegment* textSegmentForDOMOffset(unsigned) const;
+    AXCoreObject* textSegmentContainingOffset(unsigned) const final;
+    // Recomputes the paragraphs after a change to the text or its style, keeping the existing segments where possible.
+    void updateTextSegments();
+    // Removes the segments, e.g. when the text loses its renderer.
+    void removeTextSegments();
+    // Whether this text would be ignored if it weren't split. Its segments are ignored exactly when it would be.
+    bool computeIsIgnoredIgnoringTextSegments() const;
 
     IntRect boundsForVisiblePositionRange(const VisiblePositionRange&) const final;
     void setSelectedVisiblePositionRange(const VisiblePositionRange&) const final;
@@ -200,6 +217,8 @@ private:
     RefPtr<AccessibilityObject> elementAccessibilityHitTest(const IntPoint&) const override;
 
     bool renderObjectIsObservable(RenderObject&) const;
+
+    void addTextSegmentChildren();
     NODELETE RenderObject* renderParentObject() const;
     RenderObject* markerRenderer() const;
 

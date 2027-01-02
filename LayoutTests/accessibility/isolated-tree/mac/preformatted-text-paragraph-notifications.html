@@ -1,0 +1,88 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true AccessibilityTextStitchingEnabled=true AccessibilityPreformattedTextSegmentsEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<pre id="message">First.
+
+Second.
+
+Third.</pre>
+
+<script>
+var output = "This test ensures that the right notifications are posted when the number of paragraphs of preformatted text changes, and that paragraphs keep their identity when it doesn't.\n\n";
+
+var notifications = [];
+
+function value(element) {
+    return element ? (element.stringValue || "").replace(/^AXValue: /, "").replace(/\n/g, "\\n") : "null";
+}
+
+function brief(element) {
+    if (!element)
+        return "null";
+    var role = (element.role || "").replace("AXRole: ", "");
+    if (role == "AXStaticText")
+        return `"${value(element)}"`;
+    return role || "(detached)";
+}
+
+function paragraphs() {
+    var pre = accessibilityController.accessibleElementById("message");
+    var result = [];
+    for (var i = 0; pre && i < pre.childrenCount; ++i)
+        result.push(pre.childAtIndex(i));
+    return result;
+}
+
+function texts() {
+    return paragraphs().map(value).join(" | ");
+}
+
+function globalListener(element, notification) {
+    if (notification != "AXLoadComplete")
+        notifications.push(`${notification} on ${brief(element)}`);
+}
+
+async function change(label, data, expectedCount) {
+    notifications = [];
+    var before = paragraphs();
+    var beforeTexts = texts();
+    document.getElementById("message").firstChild.data = data;
+    if (!await waitFor(() => paragraphs().length == expectedCount && texts() != beforeTexts))
+        output += `${label}: the paragraphs didn't update\n`;
+    // Let the remaining notifications of the change arrive.
+    await new Promise(resolve => setTimeout(resolve, 100));
+    var after = paragraphs();
+    var kept = before.filter(element => after.some(other => other.isEqual(element))).length;
+    output += `${label}: ${texts()}\n`;
+    output += `    paragraphs kept: ${kept} of ${before.length}, removed paragraphs now ${before.filter(element => !after.some(other => other.isEqual(element))).map(element => brief(element) == "(detached)" ? brief(element) : `${brief(element)} (ignored ${element.isIgnored})`).join(", ") || "none"}\n`;
+    var unique = [...new Set(notifications)].sort();
+    output += `    notifications: ${unique.join("; ") || "none"}\n`;
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        await waitFor(() => paragraphs().length == 3);
+        output += `Initially: ${texts()}\n`;
+        accessibilityController.addNotificationListener(globalListener);
+
+        await change("Same count, text edited", "First (edited).\n\nSecond.\n\nThird.", 3);
+        await change("Blank line removed (3 -> 2)", "First (edited).\nSecond.\n\nThird.", 2);
+        await change("Blank line added (2 -> 3)", "First (edited).\n\nSecond.\n\nThird.", 3);
+        await change("Paragraph added at the end (3 -> 4)", "First (edited).\n\nSecond.\n\nThird.\n\nFourth.", 4);
+        await change("Down to one paragraph (not split)", "Only one.", 1);
+        await change("Split again (1 -> 2)", "One.\n\nTwo.", 2);
+
+        accessibilityController.removeNotificationListener();
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>

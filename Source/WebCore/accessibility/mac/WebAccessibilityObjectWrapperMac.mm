@@ -3662,7 +3662,7 @@ static bool isMatchingPlugin(AXCoreObject& axObject, const AccessibilitySearchCr
 
     // For a representative, offsets can address text past its own node, so resolve them against
     // simpleRange() (the whole stitched text). visiblePositionForIndex would clamp to its first run.
-    if (backingObject.stitchGroupIfRepresentative()) {
+    if (backingObject.stitchGroupIfRepresentative() || backingObject.isTextSegment()) {
         if (std::optional stitchScope = backingObject.simpleRange())
             return FloatRect(backingObject.boundsForRange(resolveCharacterRange(*stitchScope, CharacterRange(range.location, range.length))));
     }
@@ -3752,11 +3752,9 @@ static id handleUIElementsForSearchPredicateAttribute(WebAccessibilityObjectWrap
 static id handleUIElementForTextMarkerAttribute(WebAccessibilityObjectWrapper*, AXCoreObject&, const ParameterizedAttributeContext& context)
 {
     AXTextMarker marker { context.textMarker };
-    RefPtr object = marker.object();
+    RefPtr object = marker.exposedObject();
     if (!object)
         return nil;
-
-    object = object->stitchRepresentativeOrSelf();
 
     RetainPtr wrapper = object->wrapper();
     if (!wrapper)
