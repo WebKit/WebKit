@@ -299,6 +299,12 @@ WI.TimelineView = class TimelineView extends WI.ContentView
 
     // Protected
 
+    get visibleEndTime()
+    {
+        // currentTime is 0 until the first time update, so show everything up to endTime then.
+        return Math.min(this.endTime, this.currentTime) || this.endTime;
+    }
+
     initialLayout()
     {
         super.initialLayout();

@@ -135,6 +135,12 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
 
     // Private
 
+    get _visibleEndTime()
+    {
+        // currentTime is 0 until the first time update, so show everything up to endTime then.
+        return Math.min(this.endTime, this.currentTime) || this.endTime;
+    }
+
     _handleClick(event)
     {
         let {x, y} = this.canvasPositionForEvent(event);
@@ -158,10 +164,7 @@ WI.ScreenshotsTimelineOverviewGraph = class ScreenshotsTimelineOverviewGraph ext
 
     _visibleRecords()
     {
-        // currentTime is 0 or NaN for an imported recording or a capture that starts while the inspector is hidden.
-        let visibleEndTime = Math.min(this.endTime, this.currentTime) || this.endTime;
-
-        return this._screenshotsTimeline.recordsInTimeRange(this.startTime, visibleEndTime, {
+        return this._screenshotsTimeline.recordsInTimeRange(this.startTime, this._visibleEndTime, {
             includeRecordBeforeStart: true,
         });
     }

@@ -462,8 +462,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
         let graphStartTime = this.startTime;
         let graphEndTime = this.endTime;
 
-        // When viewing a timeline recording from JSON, this.currentTime is always 0.
-        let visibleEndTime = Math.min(this.endTime, this.currentTime) || this.endTime;
+        let visibleEndTime = this.visibleEndTime;
         let visibleDuration = visibleEndTime - graphStartTime;
 
         let discontinuities = this._recording.discontinuitiesInTimeRange(graphStartTime, visibleEndTime);
@@ -1879,7 +1878,7 @@ WI.CPUTimelineView = class CPUTimelineView extends WI.ProcessSampleTimelineView
 
         // Snap to end time if closer. Use the end time the graph was drawn with, so the
         // overlay cannot snap past the clamped end of the graph.
-        let visibleEndTime = this._visibleEndTimeInLayout ?? (Math.min(this.endTime, this.currentTime) || this.endTime);
+        let visibleEndTime = this._visibleEndTimeInLayout ?? this.visibleEndTime;
         let distance = Math.abs(time - visibleEndTime);
         if (distance < nearestDistance) {
             bestTime = visibleEndTime;
