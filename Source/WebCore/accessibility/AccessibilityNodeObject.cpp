@@ -3441,7 +3441,7 @@ String AccessibilityNodeObject::textForLabelElements(Vector<Ref<HTMLElement>>&& 
         if (!label)
             continue;
 
-        if (!referencedByARIA && label->isARIAHidden())
+        if (!referencedByARIA && label->isHidden())
             continue;
 
         if (label.get() == this) {

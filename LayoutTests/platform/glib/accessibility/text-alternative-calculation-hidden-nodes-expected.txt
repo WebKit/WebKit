@@ -10,7 +10,7 @@ Test 2
 	W3C Name:
 	W3C Description: bar
 Test 3
-	W3C Name: baz
+	W3C Name:
 	W3C Description:
 Test 4
 	W3C Name: cell 1 cell 4

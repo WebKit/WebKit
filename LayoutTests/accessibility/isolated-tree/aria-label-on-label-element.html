@@ -41,7 +41,7 @@ if (window.accessibilityController) {
 
     // Make sure when the input element has no rendered label, it won't cause crash.
     var input3 = accessibilityController.accessibleElementById("input3");
-    output += expect("input3.title", "'AXTitle: hidden aria label'");
+    output += expect("input3.title", "'AXTitle: '");
 
     // aria-labelledby also works.
     var input4 = accessibilityController.accessibleElementById("input4");
