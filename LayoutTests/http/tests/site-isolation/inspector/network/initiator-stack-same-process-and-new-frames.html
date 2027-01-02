@@ -1,0 +1,389 @@
+<!-- webkit-test-runner [ SiteIsolationEnabled=true ] -->
+<!DOCTYPE html>
+<script src="../../../inspector/resources/inspector-test.js"></script>
+<script src="../debugger/resources/site-isolation-debugger-test-utilities.js"></script>
+<script src="resources/frame-load-rows-test-utilities.js"></script>
+<script>
+function triggerMainEvalFetchInNewAboutBlankIFrame(token) {
+    eval(`
+        let iframe = document.createElement("iframe");
+        document.body.appendChild(iframe);
+        iframe.contentWindow.fetch("/site-isolation/inspector/network/resources/data.json?main-new-about-blank-${token}");
+        //# sourceURL=main-new-about-blank-eval.js
+    `);
+}
+
+function loadStylesheetInMainFrame(href) {
+    let link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = href;
+    document.head.appendChild(link);
+}
+
+function triggerMainEvalMemoryCacheStylesheetInSameOriginIFrame(href) {
+    eval(`
+        let childDocument = document.getElementById("same-origin-frame").contentDocument;
+        let link = childDocument.createElement("link");
+        link.rel = "stylesheet";
+        link.href = ${JSON.stringify(href)};
+        childDocument.head.appendChild(link);
+        //# sourceURL=main-eval-memory-cache-to-same-origin.js
+    `);
+}
+
+function triggerMainStaticBlankOwnEval(token) {
+    document.getElementById("static-blank-frame").contentWindow.eval(`fetch("/site-isolation/inspector/network/resources/data.json?main-static-blank-own-eval-${token}"); //# sourceURL=main-static-blank-own-eval.js`);
+}
+
+function triggerMainEvalFetchInSameOriginIFrame(token) {
+    eval(`document.getElementById("same-origin-frame").contentWindow.fetch("/site-isolation/inspector/network/resources/data.json?main-eval-to-same-origin-${token}"); //# sourceURL=main-eval-to-same-origin.js`);
+}
+
+function triggerMainAnonymousEvalFetchInSameOriginIFrame(token) {
+    eval(`(function mainAnonymousEvalToChild() {
+        document.getElementById("same-origin-frame").contentWindow.fetch("/site-isolation/inspector/network/resources/data.json?main-anon-eval-to-same-origin-${token}");
+    })()`);
+}
+
+function test() {
+    let suite = InspectorTest.createAsyncSuite("SiteIsolation.Network.Initiator.SameProcessAndNewFrames");
+
+    function awaitResourceWithURLContaining(urlPart, excludedResources = new Set) {
+        return new Promise((resolve) => {
+            function cleanup() {
+                WI.Frame.removeEventListener(WI.Frame.Event.ResourceWasAdded, handleResourceWasAdded);
+                WI.Frame.removeEventListener(WI.Frame.Event.ChildFrameWasAdded, handleChildFrameWasAdded);
+                WI.Frame.removeEventListener(WI.Frame.Event.ProvisionalLoadStarted, handleProvisionalLoadStarted);
+                WI.networkManager.removeEventListener(WI.NetworkManager.Event.FrameWasAdded, handleFrameWasAdded);
+            }
+            function check(resource) {
+                if (!resource?.url.includes(urlPart) || excludedResources.has(resource))
+                    return false;
+                cleanup();
+                let frameTargetAtRequestTime = WI.targetManager.frameTargetForFrameIdentifier(resource.parentFrame?.id);
+                let hadExecutionContextAtRequestTime = !!frameTargetAtRequestTime?.executionContext;
+                resolve({resource, frameTargetAtRequestTime, hadExecutionContextAtRequestTime});
+                return true;
+            }
+            function handleResourceWasAdded(event) {
+                check(event.data.resource);
+            }
+            function handleChildFrameWasAdded(event) {
+                check(event.data.childFrame.mainResource);
+            }
+            function handleProvisionalLoadStarted(event) {
+                check(event.target.provisionalMainResource);
+            }
+            function handleFrameWasAdded(event) {
+                check(event.data.frame.mainResource);
+            }
+            WI.Frame.addEventListener(WI.Frame.Event.ResourceWasAdded, handleResourceWasAdded);
+            WI.Frame.addEventListener(WI.Frame.Event.ChildFrameWasAdded, handleChildFrameWasAdded);
+            WI.Frame.addEventListener(WI.Frame.Event.ProvisionalLoadStarted, handleProvisionalLoadStarted);
+            WI.networkManager.addEventListener(WI.NetworkManager.Event.FrameWasAdded, handleFrameWasAdded);
+        });
+    }
+
+    function expectEvalFrameResolvedToTarget(resource, sourceURL, expectedScriptTarget) {
+        InspectorTest.expectNotNull(resource.initiatorStackTrace, "Resource should have an initiator stack trace.");
+        if (!resource.initiatorStackTrace)
+            return;
+
+        let evalCallFrames = resource.initiatorStackTrace.callFrames.filter((callFrame) => {
+            let sourceCode = callFrame.sourceCodeLocation?.sourceCode;
+            return sourceCode instanceof WI.Script && sourceCode.sourceURL === sourceURL;
+        });
+        InspectorTest.expectEqual(evalCallFrames.length, 1, "Initiator stack should resolve the eval code frame to its script.");
+        let evalScript = evalCallFrames[0]?.sourceCodeLocation?.sourceCode || null;
+        InspectorTest.expectEqual(evalScript?.target, expectedScriptTarget, "The eval script should belong to the initiating frame's target.");
+        InspectorTest.expectEqual(resource.initiatorSourceCodeLocation?.sourceCode, evalScript, "Initiator source code location should resolve to the eval script.");
+
+        let crossProcessFrames = resource.initiatorStackTrace.callFrames.filter((callFrame) => {
+            let sourceCode = callFrame.sourceCodeLocation?.sourceCode;
+            return sourceCode instanceof WI.Script && sourceCode.target.processIdentifier !== expectedScriptTarget.processIdentifier;
+        });
+        InspectorTest.expectEmpty(crossProcessFrames, "No initiator frame should resolve to a script from another process.");
+    }
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MainFrame.NewAboutBlankIFrameFirstRequest",
+        description: "The first request of a brand-new about:blank iframe created by eval code in the main frame should resolve the eval frame.",
+        async test() {
+            let mainFrameTarget = WI.networkManager.mainFrame.pageExecutionContext.target;
+            InspectorTest.assert(mainFrameTarget instanceof WI.FrameTarget, "Main frame target should exist.");
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`main-new-about-blank-${token}`);
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `triggerMainEvalFetchInNewAboutBlankIFrame("${token}")`, objectGroup: "test"});
+            let {resource, frameTargetAtRequestTime, hadExecutionContextAtRequestTime} = await resourcePromise;
+
+            InspectorTest.expectNotNull(frameTargetAtRequestTime, "New about:blank iframe should have a frame target matched by frameIdentifier.");
+            InspectorTest.expectFalse(hadExecutionContextAtRequestTime, "New about:blank iframe target should have no execution context when the request arrives.");
+            InspectorTest.expectEqual(frameTargetAtRequestTime?.processIdentifier, mainFrameTarget.processIdentifier, "New about:blank iframe should share the main frame's process.");
+
+            expectEvalFrameResolvedToTarget(resource, "main-new-about-blank-eval.js", mainFrameTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MainFrame.EvalMemoryCacheStylesheetInSameOriginIFrame",
+        description: "A memory-cached stylesheet in a same-origin iframe initiated by eval code in the main frame should resolve the eval frame.",
+        async test() {
+            let mainFrameTarget = WI.networkManager.mainFrame.pageExecutionContext.target;
+            let sameOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-child.html?main-child");
+            InspectorTest.expectNotNull(sameOriginTarget, "Should find the same-origin iframe target.");
+            if (!sameOriginTarget)
+                return;
+
+            let href = `/site-isolation/inspector/network/resources/memory-cache-frame-stylesheet.css?${Math.random()}`;
+            let coldResourcePromise = awaitResourceWithURLContaining(href);
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `loadStylesheetInMainFrame(${JSON.stringify(href)})`, objectGroup: "test"});
+            let {resource: coldResource} = await coldResourcePromise;
+            await awaitResourceSettled(coldResource);
+
+            let cachedResourcePromise = awaitResourceWithURLContaining(href, new Set([coldResource]));
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `triggerMainEvalMemoryCacheStylesheetInSameOriginIFrame(${JSON.stringify(href)})`, objectGroup: "test"});
+            let {resource: cachedResource} = await cachedResourcePromise;
+            await awaitResourceSettled(cachedResource);
+
+            InspectorTest.expectEqual(cachedResource.responseSource, WI.Resource.ResponseSource.MemoryCache, "Second load should be served from the memory cache.");
+            InspectorTest.expectEqual(cachedResource.parentFrame?.id, sameOriginTarget.frameIdentifier, "Cached stylesheet should belong to the same-origin iframe.");
+            expectEvalFrameResolvedToTarget(cachedResource, "main-eval-memory-cache-to-same-origin.js", mainFrameTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MainFrame.StaticAboutBlankIFrameOwnEval",
+        description: "A fetch started by eval code running inside an about:blank iframe should resolve to that iframe's frame target.",
+        async test() {
+            let blankFrame = await pollUntil(() => WI.networkManager.frames.find((frame) => frame.name === "static-blank-frame"));
+            InspectorTest.expectNotNull(blankFrame, "Should find the static about:blank iframe.");
+            if (!blankFrame)
+                return;
+
+            let blankTarget = WI.targetManager.frameTargetForFrameIdentifier(blankFrame.id);
+            InspectorTest.expectNotNull(blankTarget, "Should find the static about:blank iframe's frame target.");
+            if (!blankTarget)
+                return;
+
+            InspectorTest.expectEqual(blankTarget.frameIdentifier, blankFrame.id, "Frame target should expose the iframe's frameIdentifier.");
+
+            // Ensure Debugger.enable sent on target initialization has completed before evaluating in the iframe.
+            await blankTarget.DebuggerAgent.setAsyncStackTraceDepth(WI.debuggerManager.asyncStackTraceDepth);
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`main-static-blank-own-eval-${token}`);
+            InspectorTest.evaluateInPage(`triggerMainStaticBlankOwnEval("${token}")`);
+            let {resource} = await resourcePromise;
+
+            expectEvalFrameResolvedToTarget(resource, "main-static-blank-own-eval.js", blankTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MainFrame.EvalFetchesInSameOriginIFrame",
+        description: "Eval code in the main frame initiating a fetch in a same-origin iframe should resolve the eval frame.",
+        async test() {
+            let mainFrameTarget = WI.networkManager.mainFrame.pageExecutionContext.target;
+            let sameOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-child.html?main-child");
+            InspectorTest.expectNotNull(sameOriginTarget, "Should find the same-origin iframe target.");
+            if (!sameOriginTarget)
+                return;
+
+            InspectorTest.expectEqual(sameOriginTarget.processIdentifier, mainFrameTarget.processIdentifier, "Same-origin iframe should share the main frame's process.");
+            InspectorTest.expectNotEqual(sameOriginTarget, mainFrameTarget, "Same-origin iframe should have its own frame target.");
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`main-eval-to-same-origin-${token}`);
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `triggerMainEvalFetchInSameOriginIFrame("${token}")`, objectGroup: "test"});
+            let {resource} = await resourcePromise;
+
+            InspectorTest.expectEqual(resource.parentFrame?.id, sameOriginTarget.frameIdentifier, "Fetch should belong to the same-origin iframe.");
+            expectEvalFrameResolvedToTarget(resource, "main-eval-to-same-origin.js", mainFrameTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.SameOriginIFrame.EvalFetchesInMainFrame",
+        description: "Eval code in a same-origin iframe initiating a fetch in the main frame should resolve the eval frame.",
+        async test() {
+            let mainFrameTarget = WI.networkManager.mainFrame.pageExecutionContext.target;
+            let sameOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-child.html?main-child");
+            InspectorTest.expectNotNull(sameOriginTarget, "Should find the same-origin iframe target.");
+            if (!sameOriginTarget)
+                return;
+
+            await waitForExpressionInTarget(sameOriginTarget, "typeof triggerEvalFetchInParent === 'function'");
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`same-origin-eval-to-main-${token}`);
+            await sameOriginTarget.RuntimeAgent.evaluate.invoke({expression: `triggerEvalFetchInParent("${token}")`, objectGroup: "test"});
+            let {resource} = await resourcePromise;
+
+            InspectorTest.expectEqual(resource.parentFrame, WI.networkManager.mainFrame, "Fetch should belong to the main frame.");
+            expectEvalFrameResolvedToTarget(resource, "same-origin-eval-to-main.js", sameOriginTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.MainFrame.AnonymousEvalFetchesInSameOriginIFrame",
+        description: "Anonymous eval code (no sourceURL) in the main frame initiating a fetch in a same-origin iframe should resolve its call frame by script identifier.",
+        async test() {
+            let mainFrameTarget = WI.networkManager.mainFrame.pageExecutionContext.target;
+            let sameOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-child.html?main-child");
+            InspectorTest.expectNotNull(sameOriginTarget, "Should find the same-origin iframe target.");
+            if (!sameOriginTarget)
+                return;
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`main-anon-eval-to-same-origin-${token}`);
+            await mainFrameTarget.RuntimeAgent.evaluate.invoke({expression: `triggerMainAnonymousEvalFetchInSameOriginIFrame("${token}")`, objectGroup: "test"});
+            let {resource} = await resourcePromise;
+
+            InspectorTest.expectNotNull(resource.initiatorStackTrace, "Resource should have an initiator stack trace.");
+            let callFrame = resource.initiatorStackTrace?.callFrames.find((frame) => frame.functionName === "mainAnonymousEvalToChild");
+            InspectorTest.expectNotNull(callFrame, "Initiator stack should include the anonymous eval function.");
+            if (!callFrame)
+                return;
+
+            InspectorTest.expectFalse(callFrame.nativeCode, "Anonymous eval call frame should not be treated as native code.");
+            let script = callFrame.sourceCodeLocation?.sourceCode;
+            InspectorTest.expectThat(script instanceof WI.Script, "Anonymous eval call frame should resolve to a WI.Script.");
+            InspectorTest.expectEmpty(script?.url, "Anonymous eval script should have no URL.");
+            InspectorTest.expectNull(script?.sourceURL, "Anonymous eval script should have no sourceURL.");
+            InspectorTest.expectEqual(script?.target, mainFrameTarget, "Anonymous eval script should belong to the main frame's target.");
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.CrossOriginIFrame.NewAboutBlankIFrameFirstRequest",
+        description: "The first request of a brand-new about:blank iframe created by eval code in a cross-origin iframe should resolve the eval frame.",
+        async test() {
+            let crossOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-parent.html", awaitLaunchTimeout);
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin iframe target.");
+            if (!crossOriginTarget)
+                return;
+
+            await waitForExpressionInTarget(crossOriginTarget, "typeof triggerEvalFetchInNewAboutBlankIFrame === 'function'");
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`cross-new-about-blank-${token}`);
+            await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: `triggerEvalFetchInNewAboutBlankIFrame("${token}")`, objectGroup: "test"});
+            let {resource, frameTargetAtRequestTime, hadExecutionContextAtRequestTime} = await resourcePromise;
+
+            InspectorTest.expectNotNull(frameTargetAtRequestTime, "New about:blank iframe inside cross-origin iframe should have a frame target.");
+            InspectorTest.expectFalse(hadExecutionContextAtRequestTime, "New about:blank iframe target should have no execution context when the request arrives.");
+            InspectorTest.expectEqual(frameTargetAtRequestTime?.processIdentifier, crossOriginTarget.processIdentifier, "New about:blank iframe should share the cross-origin iframe's process.");
+
+            expectEvalFrameResolvedToTarget(resource, "cross-new-about-blank-eval.js", crossOriginTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.CrossOriginIFrame.StaticAboutBlankIFrameOwnEval",
+        description: "A fetch started by eval code running inside an about:blank iframe nested under a cross-origin iframe should resolve to that iframe's frame target.",
+        async test() {
+            let crossOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-parent.html", awaitLaunchTimeout);
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin iframe target.");
+            if (!crossOriginTarget)
+                return;
+
+            let nestedBlankFrame = await pollUntil(() => WI.networkManager.frames.find((frame) => frame.name === "nested-static-blank-frame"), awaitLaunchTimeout);
+            InspectorTest.expectNotNull(nestedBlankFrame, "Should find the nested static about:blank iframe.");
+            if (!nestedBlankFrame)
+                return;
+
+            let nestedBlankTarget = WI.targetManager.frameTargetForFrameIdentifier(nestedBlankFrame.id);
+            InspectorTest.expectNotNull(nestedBlankTarget, "Should find the nested static about:blank iframe's frame target.");
+            if (!nestedBlankTarget)
+                return;
+
+            InspectorTest.expectEqual(nestedBlankTarget.frameIdentifier, nestedBlankFrame.id, "Nested frame target should expose the iframe's frameIdentifier.");
+            InspectorTest.expectEqual(nestedBlankTarget.processIdentifier, crossOriginTarget.processIdentifier, "Nested static about:blank iframe should share the cross-origin iframe's process.");
+
+            await nestedBlankTarget.DebuggerAgent.setAsyncStackTraceDepth(WI.debuggerManager.asyncStackTraceDepth);
+            await waitForExpressionInTarget(crossOriginTarget, "typeof triggerEvalFetchInNestedBlankOwnEval === 'function'");
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`cross-static-blank-own-eval-${token}`);
+            await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: `triggerEvalFetchInNestedBlankOwnEval("${token}")`, objectGroup: "test"});
+            let {resource} = await resourcePromise;
+
+            expectEvalFrameResolvedToTarget(resource, "cross-static-blank-own-eval.js", nestedBlankTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.CrossOriginIFrame.EvalFetchesInNestedSameOriginIFrame",
+        description: "Eval code in a cross-origin iframe initiating a fetch in its nested same-origin child iframe should resolve the eval frame.",
+        async test() {
+            let crossOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-parent.html", awaitLaunchTimeout);
+            let nestedSameOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-child.html?nested", awaitLaunchTimeout);
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin iframe target.");
+            InspectorTest.expectNotNull(nestedSameOriginTarget, "Should find the nested same-origin iframe target.");
+            if (!crossOriginTarget || !nestedSameOriginTarget)
+                return;
+
+            InspectorTest.expectEqual(nestedSameOriginTarget.processIdentifier, crossOriginTarget.processIdentifier, "Nested same-origin iframe should share the cross-origin iframe's process.");
+            InspectorTest.expectNotEqual(nestedSameOriginTarget, crossOriginTarget, "Nested same-origin iframe should have its own frame target.");
+
+            await waitForExpressionInTarget(crossOriginTarget, "typeof triggerEvalFetchInNestedSameOriginIFrame === 'function'");
+
+            let token = String(Math.random()).slice(2);
+            let resourcePromise = awaitResourceWithURLContaining(`cross-eval-to-nested-${token}`);
+            await crossOriginTarget.RuntimeAgent.evaluate.invoke({expression: `triggerEvalFetchInNestedSameOriginIFrame("${token}")`, objectGroup: "test"});
+            let {resource} = await resourcePromise;
+
+            InspectorTest.expectEqual(resource.parentFrame?.id, nestedSameOriginTarget.frameIdentifier, "Fetch should belong to the nested same-origin iframe.");
+            expectEvalFrameResolvedToTarget(resource, "cross-eval-to-nested.js", crossOriginTarget);
+        }
+    });
+
+    suite.addTestCase({
+        name: "SiteIsolation.Network.Initiator.CrossProcessSafety",
+        description: "Same-process script lookup must not resolve script identifiers across processes or via the page target fallback.",
+        async test() {
+            let mainFrameTarget = WI.networkManager.mainFrame.pageExecutionContext.target;
+            let sameOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-child.html?main-child");
+            let crossOriginTarget = await waitForFrameTargetForURLContaining("same-process-initiator-parent.html", awaitLaunchTimeout);
+            InspectorTest.expectNotNull(sameOriginTarget, "Should find the same-origin iframe target.");
+            InspectorTest.expectNotNull(crossOriginTarget, "Should find the cross-origin iframe target.");
+            if (!sameOriginTarget || !crossOriginTarget)
+                return;
+
+            InspectorTest.expectNotEqual(crossOriginTarget.processIdentifier, mainFrameTarget.processIdentifier, "Cross-origin iframe should run in a different process from the main frame.");
+
+            let mainEvalScript = WI.debuggerManager.dataForTarget(mainFrameTarget).scripts.find((script) => script.sourceURL === "main-eval-to-same-origin.js");
+            InspectorTest.expectNotNull(mainEvalScript, "Main frame target should own main-eval-to-same-origin.js.");
+            if (!mainEvalScript)
+                return;
+
+            InspectorTest.expectNull(WI.debuggerManager.scriptForIdentifier(mainEvalScript.id, sameOriginTarget), "Same-origin iframe target should not own the main frame's eval script.");
+            InspectorTest.expectEqual(WI.debuggerManager.scriptForStackTraceIdentifier(mainEvalScript.id, sameOriginTarget, {sameProcess: true}), mainEvalScript, "sameProcess lookup on a same-process frame target should resolve the script.");
+            InspectorTest.expectNull(WI.debuggerManager.scriptForStackTraceIdentifier(mainEvalScript.id, sameOriginTarget), "Lookup without sameProcess or deliveredOnTarget should not search other frame targets.");
+            InspectorTest.expectNull(WI.debuggerManager.scriptForStackTraceIdentifier(mainEvalScript.id, WI.pageTarget, {sameProcess: true}), "sameProcess lookup on the page target should never fall back to the main frame target.");
+
+            let crossOriginProcessTargets = WI.targets.filter((target) => target instanceof WI.FrameTarget && target.processIdentifier === crossOriginTarget.processIdentifier);
+            let mainScripts = WI.debuggerManager.dataForTarget(mainFrameTarget).scripts;
+            let resolvedFromWrongProcess = mainScripts
+                .map((script) => WI.debuggerManager.scriptForStackTraceIdentifier(script.id, crossOriginTarget, {sameProcess: true}))
+                .filter((resolved) => resolved && resolved.target.processIdentifier !== crossOriginTarget.processIdentifier);
+            InspectorTest.expectEmpty(resolvedFromWrongProcess, "sameProcess lookup on a cross-origin frame target must never resolve to a script from another process.");
+
+            let mainScriptsNotInCrossOriginProcess = mainScripts.filter((script) => !crossOriginProcessTargets.some((target) => WI.debuggerManager.scriptForIdentifier(script.id, target)));
+            InspectorTest.expectNotEmpty(mainScriptsNotInCrossOriginProcess, "Main frame target should own script identifiers absent from the cross-origin process.");
+            let misresolved = mainScriptsNotInCrossOriginProcess.filter((script) => WI.debuggerManager.scriptForStackTraceIdentifier(script.id, crossOriginTarget, {sameProcess: true}));
+            InspectorTest.expectEmpty(misresolved, "Script identifiers absent from the cross-origin process must not resolve from a cross-origin frame target.");
+        }
+    });
+
+    suite.runTestCasesAndFinish();
+}
+</script>
+
+<body onload="runTest()">
+<p>Test that Network initiator stack traces resolve eval scripts for frames without execution contexts yet and for cross-frame same-process requests, without resolving across processes.</p>
+<iframe id="same-origin-frame" name="same-origin-frame" src="resources/same-process-initiator-child.html?main-child"></iframe>
+<iframe id="static-blank-frame" name="static-blank-frame"></iframe>
+<iframe id="cross-origin-frame" name="cross-origin-frame" src="http://localhost:8000/site-isolation/inspector/network/resources/same-process-initiator-parent.html"></iframe>
+</body>

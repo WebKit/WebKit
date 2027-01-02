@@ -1,0 +1,7 @@
+<!DOCTYPE html>
+<p>Same-origin child frame for Network initiator stack tests.</p>
+<script>
+function triggerEvalFetchInParent(token) {
+    eval(`parent.fetch("/site-isolation/inspector/network/resources/data.json?same-origin-eval-to-main-${token}"); //# sourceURL=same-origin-eval-to-main.js`);
+}
+</script>

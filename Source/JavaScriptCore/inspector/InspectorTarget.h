@@ -53,6 +53,7 @@ public:
 
     virtual bool isProvisional() const { return false; }
     virtual RefPtr<StringImpl> processIdentifier() const { return nullptr; }
+    virtual RefPtr<StringImpl> frameIdentifier() const { return nullptr; }
     bool isPaused() const { return m_isPaused; }
     NODELETE void pause();
     JS_EXPORT_PRIVATE void resume();

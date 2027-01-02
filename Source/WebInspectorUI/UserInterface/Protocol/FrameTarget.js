@@ -29,6 +29,7 @@ WI.FrameTarget = class FrameTarget extends WI.Target
     {
         super(parentTarget, targetId, name, WI.TargetType.Frame, connection, options);
 
+        this._frameIdentifier = options.frameIdentifier || null;
         this._executionContextList = new WI.ExecutionContextList;
         this._executionContextWasRemoved = false;
 
@@ -36,6 +37,11 @@ WI.FrameTarget = class FrameTarget extends WI.Target
     }
 
     // Public
+
+    get frameIdentifier()
+    {
+        return this._frameIdentifier;
+    }
 
     get executionContextList()
     {
