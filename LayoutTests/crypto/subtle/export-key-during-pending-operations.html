@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+<script>
+description("Tests exporting a key while operations using the same key are pending.");
+jsTestIsAsync = true;
+
+const data = new Uint8Array(1 << 20);
+const operationCount = 16;
+
+function exportRepeatedly(key, durationMs)
+{
+    const end = performance.now() + durationMs;
+    const exports = [];
+    while (performance.now() < end)
+        exports.push(crypto.subtle.exportKey("jwk", key));
+    return Promise.all(exports);
+}
+
+async function runTest(name, key, startOperation)
+{
+    const operations = [];
+    for (let i = 0; i < operationCount; ++i)
+        operations.push(startOperation());
+    const exports = await exportRepeatedly(key, 100);
+    results = await Promise.all(operations);
+    shouldBe("results.length", "operationCount");
+    if (exports.length && exports.every(jwk => jwk.k || jwk.d))
+        testPassed(name + ": exported keys are valid.");
+    else
+        testFailed(name + ": unexpected exported keys.");
+}
+
+(async () => {
+    try {
+        const aesGcmKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+        await runTest("AES-GCM", aesGcmKey, () => crypto.subtle.encrypt({ name: "AES-GCM", iv: new Uint8Array(12) }, aesGcmKey, data));
+        await runTest("AES-GCM with short IV", aesGcmKey, () => crypto.subtle.encrypt({ name: "AES-GCM", iv: new Uint8Array(8) }, aesGcmKey, data));
+
+        const aesCbcKey = await crypto.subtle.generateKey({ name: "AES-CBC", length: 256 }, true, ["encrypt", "decrypt"]);
+        await runTest("AES-CBC", aesCbcKey, () => crypto.subtle.encrypt({ name: "AES-CBC", iv: new Uint8Array(16) }, aesCbcKey, data));
+
+        const aesCtrKey = await crypto.subtle.generateKey({ name: "AES-CTR", length: 256 }, true, ["encrypt", "decrypt"]);
+        await runTest("AES-CTR", aesCtrKey, () => crypto.subtle.encrypt({ name: "AES-CTR", counter: new Uint8Array(16), length: 64 }, aesCtrKey, data));
+
+        const hmacKey = await crypto.subtle.generateKey({ name: "HMAC", hash: "SHA-256" }, true, ["sign", "verify"]);
+        await runTest("HMAC", hmacKey, () => crypto.subtle.sign("HMAC", hmacKey, data));
+
+        const ed25519KeyPair = await crypto.subtle.generateKey({ name: "Ed25519" }, true, ["sign", "verify"]);
+        await runTest("Ed25519", ed25519KeyPair.privateKey, () => crypto.subtle.sign("Ed25519", ed25519KeyPair.privateKey, data));
+    } catch (e) {
+        testFailed("Unexpected exception: " + e);
+    }
+    finishJSTest();
+})();
+</script>
+</body>
+</html>

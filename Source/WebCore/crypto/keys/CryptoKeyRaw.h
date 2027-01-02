@@ -37,6 +37,7 @@ public:
     }
 
     const Vector<uint8_t>& key() const LIFETIME_BOUND { return m_key; }
+    Ref<CryptoKeyRaw> isolatedCopy() const { return create(algorithmIdentifier(), Vector<uint8_t> { m_key }, usagesBitmap()); }
 
 private:
     CryptoKeyRaw(CryptoAlgorithmIdentifier, Vector<uint8_t>&& keyData, CryptoKeyUsageBitmap);

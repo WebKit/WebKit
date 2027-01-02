@@ -39,7 +39,7 @@ std::expected<VectorUInt8, Error> encryptAESGCM(const VectorUInt8& iv, const Vec
     Vector<uint8_t> tag(desiredTagLengthInBytes);
     // tagLength is actual an input <rdar://problem/30660074>
     ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    CCCryptorStatus status = CCCryptorGCM(kCCEncrypt, kCCAlgorithmAES, key.span().data(), key.size(), iv.span().data(), iv.size(), additionalData.span().data(), additionalData.size(), plainText.span().data(), plainText.size(), cipherText.mutableSpan().data(), tag.mutableSpan().data(), &desiredTagLengthInBytes);
+    CCCryptorStatus status = CCCryptorGCM(kCCEncrypt, kCCAlgorithmAES, borrow(key)->span().data(), key.size(), borrow(iv)->span().data(), iv.size(), borrow(additionalData)->span().data(), additionalData.size(), borrow(plainText)->span().data(), plainText.size(), borrow(cipherText)->mutableSpan().data(), borrow(tag)->mutableSpan().data(), &desiredTagLengthInBytes);
     ALLOW_DEPRECATED_DECLARATIONS_END
     if (status)
         return makeUnexpected(Error::EncryptionFailed);
@@ -63,13 +63,13 @@ std::expected<VectorUInt8, Error> decyptAESGCM(const VectorUInt8& iv, const Vect
     size_t offset = cipherText.size() - desiredTagLengthInBytes;
     // tagLength is actual an input <rdar://problem/30660074>
 ALLOW_DEPRECATED_DECLARATIONS_BEGIN
-    CCCryptorStatus status = CCCryptorGCM(kCCDecrypt, kCCAlgorithmAES, key.span().data(), key.size(), iv.span().data(), iv.size(), additionalData.span().data(), additionalData.size(), cipherText.span().data(), offset, plainText.mutableSpan().data(), tag.mutableSpan().data(), &desiredTagLengthInBytes);
+    CCCryptorStatus status = CCCryptorGCM(kCCDecrypt, kCCAlgorithmAES, borrow(key)->span().data(), key.size(), borrow(iv)->span().data(), iv.size(), borrow(additionalData)->span().data(), additionalData.size(), borrow(cipherText)->span().data(), offset, borrow(plainText)->mutableSpan().data(), borrow(tag)->mutableSpan().data(), &desiredTagLengthInBytes);
 ALLOW_DEPRECATED_DECLARATIONS_END
     if (status)
         return makeUnexpected(Error::DecryptionFailed);
 
     // Using a constant time comparison to prevent timing attacks.
-    if (constantTimeMemcmp(tag.span(), cipherText.subspan(offset)))
+    if (constantTimeMemcmp(borrow(tag)->span(), borrow(cipherText)->subspan(offset)))
         return makeUnexpected(Error::DecryptionFailed);
 
     plainText.shrink(offset);

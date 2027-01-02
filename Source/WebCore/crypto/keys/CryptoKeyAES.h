@@ -59,6 +59,7 @@ public:
     CryptoKeyClass keyClass() const final { return CryptoKeyClass::AES; }
 
     const Vector<uint8_t>& key() const LIFETIME_BOUND { return m_key; }
+    Ref<CryptoKeyAES> isolatedCopy() const { return create(algorithmIdentifier(), m_key, extractable(), usagesBitmap()); }
     JsonWebKey exportJwk() const;
 
     static ExceptionOr<std::optional<size_t>> getKeyLength(const CryptoAlgorithmParameters&);
