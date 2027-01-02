@@ -36,19 +36,26 @@
 #include "WPEScreenDRMPrivate.h"
 #include "WPESettings.h"
 #include "WPEToplevelDRM.h"
-#include "WPEViewDRM.h"
+#include "WPEViewDRMPrivate.h"
 #include <fcntl.h>
 #include <gio/gio.h>
+#include <glib-unix.h>
 #include <libudev.h>
+#include <optional>
 #include <wtf/ASCIICType.h>
 #include <wtf/IndexedRange.h>
 #include <wtf/Scope.h>
 #include <wtf/dtoa.h>
 #include <wtf/glib/GUniquePtr.h>
+#include <wtf/glib/GWeakPtr.h>
 #include <wtf/glib/WTFGType.h>
 #include <wtf/text/CString.h>
 #include <wtf/text/StringView.h>
 #include <wtf/unix/UnixFileDescriptor.h>
+
+struct PageFlip {
+    GWeakPtr<WPEViewDRM> view;
+};
 
 /**
  * WPEDisplayDRM:
@@ -79,6 +86,9 @@ struct _WPEDisplayDRMPrivate {
     std::unique_ptr<WPE::DRM::Plane> primaryPlane;
     std::unique_ptr<WPE::DRM::Cursor> cursor;
     std::unique_ptr<WPE::DRM::Seat> seat;
+    drmEventContext eventContext;
+    GRefPtr<GSource> eventSource;
+    std::optional<PageFlip> pendingPageFlip;
 };
 WEBKIT_DEFINE_FINAL_TYPE_WITH_CODE(WPEDisplayDRM, wpe_display_drm, WPE_TYPE_DISPLAY, WPEDisplay,
     wpeEnsureExtensionPointsRegistered();
@@ -95,6 +105,11 @@ static void wpeDisplayDRMConstructed(GObject* object)
 static void wpeDisplayDRMDispose(GObject* object)
 {
     auto* priv = WPE_DISPLAY_DRM(object)->priv;
+
+    if (priv->eventSource) {
+        g_source_destroy(priv->eventSource.get());
+        priv->eventSource = nullptr;
+    }
 
     if (priv->screen) {
         wpe_screen_invalidate(priv->screen.get());
@@ -300,6 +315,38 @@ static std::unique_ptr<WPE::DRM::Plane> choosePlaneForCrtc(int fd, WPE::DRM::Pla
     return nullptr;
 }
 
+static void wpeDisplayDRMCreateEventSource(WPEDisplayDRM* display)
+{
+    auto* priv = display->priv;
+    int fd = gbm_device_get_fd(wpe_display_drm_get_device(display));
+    priv->eventContext.version = DRM_EVENT_CONTEXT_VERSION;
+    priv->eventContext.page_flip_handler = [](int, unsigned, unsigned, unsigned, void* userData) {
+        auto pageFlip = std::exchange(WPE_DISPLAY_DRM(userData)->priv->pendingPageFlip, std::nullopt);
+        if (!pageFlip)
+            return;
+
+        // The view might have been destroyed while the page flip was pending.
+        if (GRefPtr<WPEViewDRM> protectedView = pageFlip->view.get())
+            wpeViewDRMDidPageFlip(protectedView.get());
+    };
+
+    priv->eventSource = adoptGRef(g_unix_fd_source_new(fd, static_cast<GIOCondition>(G_IO_IN | G_IO_ERR | G_IO_HUP)));
+    g_source_set_name(priv->eventSource.get(), "WPE DRM events");
+    g_source_set_priority(priv->eventSource.get(), G_PRIORITY_DEFAULT);
+    g_source_set_can_recurse(priv->eventSource.get(), TRUE);
+    g_source_set_callback(priv->eventSource.get(), reinterpret_cast<GSourceFunc>(reinterpret_cast<GCallback>(+[](int fd, GIOCondition condition, gpointer userData) -> gboolean {
+        if (condition & (G_IO_ERR | G_IO_HUP))
+            return G_SOURCE_REMOVE;
+
+        if (condition & G_IO_IN) {
+            auto* priv = WPE_DISPLAY_DRM(userData)->priv;
+            drmHandleEvent(fd, &priv->eventContext);
+        }
+        return G_SOURCE_CONTINUE;
+    })), display, nullptr);
+    g_source_attach(priv->eventSource.get(), g_main_context_get_thread_default());
+}
+
 static gboolean wpeDisplayDRMSetup(WPEDisplayDRM* displayDRM, const char* deviceName, GError** error)
 {
     RefPtr<struct udev> udev = adoptRef(udev_new());
@@ -432,6 +479,8 @@ static gboolean wpeDisplayDRMSetup(WPEDisplayDRM* displayDRM, const char* device
     if (cursorPlane)
         displayDRM->priv->cursor = makeUnique<WPE::DRM::Cursor>(WTF::move(cursorPlane), device, displayDRM->priv->cursorWidth, displayDRM->priv->cursorHeight);
 
+    wpeDisplayDRMCreateEventSource(displayDRM);
+
     return TRUE;
 }
 
@@ -540,6 +589,17 @@ WPE::DRM::Cursor* wpeDisplayDRMGetCursor(WPEDisplayDRM* display)
 const WPE::DRM::Seat& wpeDisplayDRMGetSeat(WPEDisplayDRM* display)
 {
     return *display->priv->seat;
+}
+
+bool wpeDisplayDRMIsPageFlipPending(WPEDisplayDRM* display)
+{
+    return display->priv->pendingPageFlip.has_value();
+}
+
+void wpeDisplayDRMDidRequestPageFlip(WPEDisplayDRM* display, WPEViewDRM* view)
+{
+    ASSERT(!display->priv->pendingPageFlip);
+    display->priv->pendingPageFlip = PageFlip { GWeakPtr { view } };
 }
 
 /**
