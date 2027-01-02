@@ -4319,7 +4319,7 @@ void HTMLMediaElement::seekTask()
 
     m_lastSeekTime = time;
     // A seek landing on the end of the media leaves the element in ended playback, so 'ended' must not fire a second time.
-    if (!endedPlayback())
+    if (!hasEndedPlaybackAt(time))
         m_sentEndEvent = false;
     m_pendingSeekType = thisSeekType;
     setSeeking(true);
@@ -6538,6 +6538,9 @@ void HTMLMediaElement::handlePlaybackPositionChanged()
 
             ALWAYS_LOG(LOGIDENTIFIER, "current time (", now, ") is greater then duration (", dur, ") or <= 0, pausing");
 
+            // Queue a task to fire a simple event named timeupdate at the media element.
+            scheduleTimeupdateEvent(false);
+
             // If the media element does not have a current media controller, and the media element
             // has still ended playback and paused is false,
             if (!m_mediaController && !m_paused) {
@@ -7000,6 +7003,17 @@ bool HTMLMediaElement::couldPlayIfEnoughData() const
 
 bool HTMLMediaElement::endedPlayback() const
 {
+    // Until seekTask() sets the current playback position to the new playback position (step 11
+    // of the seek algorithm), it is still the position the seek started from, whereas
+    // currentMediaTime() already reports the seek target (the official playback position).
+    if (m_seekTaskCancellationGroup.hasPendingTask() && m_pendingSeek)
+        return hasEndedPlaybackAt(m_pendingSeek->now);
+
+    return hasEndedPlaybackAt(currentMediaTime());
+}
+
+bool HTMLMediaElement::hasEndedPlaybackAt(const MediaTime& position) const
+{
     MediaTime dur = durationMediaTime();
     if (!m_player || !dur.isValid())
         return false;
@@ -7014,14 +7028,13 @@ bool HTMLMediaElement::endedPlayback() const
     // and the current playback position is the end of the media resource and the direction
     // of playback is forwards, Either the media element does not have a loop attribute specified,
     // or the media element has a current media controller.
-    MediaTime now = currentMediaTime();
     if (requestedPlaybackRate() > 0)
-        return dur > MediaTime::zeroTime() && now >= dur && (!loop() || m_mediaController);
+        return dur > MediaTime::zeroTime() && position >= dur && (!loop() || m_mediaController);
 
     // or the current playback position is the earliest possible position and the direction
     // of playback is backwards
     if (requestedPlaybackRate() < 0)
-        return now <= MediaTime::zeroTime();
+        return position <= MediaTime::zeroTime();
 
     return false;
 }

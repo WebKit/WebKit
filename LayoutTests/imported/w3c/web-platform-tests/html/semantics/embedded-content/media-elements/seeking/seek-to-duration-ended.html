@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The ended state around a seek to the duration</title>
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#dom-media-seek">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#ended-playback">
+<link rel="help" href="https://html.spec.whatwg.org/multipage/media.html#internal-play-steps">
+<meta name="timeout" content="long">
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/common/media.js"></script>
+<body>
+<script>
+function setupVideo(t) {
+    const video = document.createElement("video");
+    video.muted = true;
+    document.body.appendChild(video);
+    t.add_cleanup(() => {
+        video.removeAttribute("src");
+        video.load();
+        video.remove();
+    });
+    return video;
+}
+
+function waitForEvent(target, type) {
+    return new Promise(resolve => target.addEventListener(type, resolve, { once: true }));
+}
+
+async function startPlayback(video) {
+    video.src = getVideoURI("/media/movie_5");
+    await video.play();
+    assert_less_than(video.currentTime, video.duration, "currentTime after play()");
+}
+
+async function playToEnd(video) {
+    await startPlayback(video);
+    video.currentTime = Math.max(0, video.duration - 0.3);
+    await waitForEvent(video, "ended");
+    assert_true(video.ended, "ended after playing to the end");
+    assert_true(video.paused, "paused after playing to the end");
+}
+
+promise_test(async t => {
+    const video = setupVideo(t);
+    await startPlayback(video);
+
+    // Setting currentTime sets the official playback position; the current playback position
+    // is only set by the seek algorithm, which runs in parallel after the script continues.
+    // The ended attribute reflects the state the last time the event loop reached step 1,
+    // when the current playback position was still before the end.
+    video.currentTime = video.duration;
+    assert_true(video.seeking, "seeking after setting currentTime");
+    assert_equals(video.currentTime, video.duration, "currentTime after setting it");
+    assert_false(video.ended, "ended after setting currentTime");
+
+    await waitForEvent(video, "seeked");
+}, "ended is false right after seeking a playing element to the duration");
+
+promise_test(async t => {
+    const video = setupVideo(t);
+    await playToEnd(video);
+
+    // The current playback position is the end both before and after the seek, so playback
+    // has ended when play() runs, and the internal play steps seek to the earliest possible
+    // position, aborting the seek to the duration.
+    video.currentTime = video.duration;
+    const playPromise = video.play();
+    await waitForEvent(video, "seeked");
+    await playPromise;
+
+    assert_less_than(video.currentTime, video.duration, "currentTime after the seek");
+    assert_false(video.ended, "ended after the seek");
+    assert_false(video.paused, "paused after the seek");
+}, "play() right after seeking an ended element to the duration restarts playback");
+</script>
+</body>
