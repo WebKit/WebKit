@@ -36,6 +36,7 @@
 #include "ImplementationVisibility.h"
 #include "InterpreterInlines.h"
 #include "IteratorOperations.h"
+#include "JSArrayIterator.h"
 #include "JSCBuiltins.h"
 #include "JSCInlines.h"
 #include "JSIteratorConstructor.h"
@@ -149,6 +150,31 @@ JSC_DEFINE_CUSTOM_SETTER(iteratorProtoToStringTagSetter, (JSGlobalObject* global
     return JSValue::encode(jsUndefined());
 }
 
+static JSArray* tryCreateArrayFromArrayIterator(JSGlobalObject* globalObject, JSArrayIterator* arrayIterator)
+{
+    VM& vm = globalObject->vm();
+    auto scope = DECLARE_THROW_SCOPE(vm);
+
+    if (arrayIterator->kind() != IterationKind::Values)
+        return nullptr;
+
+    if (arrayIterator->index()) [[unlikely]]
+        return nullptr;
+
+    if (arrayIterator->structure() != globalObject->arrayIteratorStructure() || !globalObject->arrayIteratorProtocolWatchpointSet().isStillValid()) [[unlikely]]
+        return nullptr;
+
+    JSObject* iteratedObject = arrayIterator->iteratedObject();
+    if (!isJSArray(iteratedObject) || asArray(iteratedObject)->length() > MAX_STORAGE_VECTOR_LENGTH) [[unlikely]]
+        return nullptr;
+
+    JSArray* result = tryCloneArrayFromFast<ArrayFillMode::Undefined>(globalObject, iteratedObject);
+    RETURN_IF_EXCEPTION(scope, nullptr);
+    if (result) [[likely]]
+        arrayIterator->setIndex(JSArrayIterator::doneIndex);
+    return result;
+}
+
 // https://tc39.es/proposal-iterator-helpers/#sec-iteratorprototype.toarray
 JSC_DEFINE_HOST_FUNCTION(iteratorProtoFuncToArray, (JSGlobalObject* globalObject, CallFrame* callFrame))
 {
@@ -160,7 +186,10 @@ JSC_DEFINE_HOST_FUNCTION(iteratorProtoFuncToArray, (JSGlobalObject* globalObject
         return throwVMTypeError(globalObject, scope, "Iterator.prototype.toArray requires that |this| be an Object."_s);
 
     JSArray* result = nullptr;
-    if (auto* mapIterator = dynamicDowncast<JSMapIterator>(thisValue)) {
+    if (auto* arrayIterator = dynamicDowncast<JSArrayIterator>(thisValue)) {
+        result = tryCreateArrayFromArrayIterator(globalObject, arrayIterator);
+        RETURN_IF_EXCEPTION(scope, { });
+    } else if (auto* mapIterator = dynamicDowncast<JSMapIterator>(thisValue)) {
         if (mapIterator->kind() != IterationKind::Entries && mapIteratorProtocolIsFastAndNonObservable(vm, mapIterator)) {
             result = tryCreateArrayFromMapIterator(globalObject, mapIterator);
             RETURN_IF_EXCEPTION(scope, { });
