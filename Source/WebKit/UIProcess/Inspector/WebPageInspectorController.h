@@ -35,6 +35,7 @@
 #include <WebCore/FrameIdentifier.h>
 #include <WebCore/PageIdentifier.h>
 #include <WebCore/ProcessIdentifier.h>
+#include <WebCore/ResourceResponse.h>
 #include <wtf/CheckedRef.h>
 #include <wtf/CompletionHandler.h>
 #include <wtf/Forward.h>
@@ -45,6 +46,10 @@
 #if PLATFORM(MAC)
 #include <WebCore/InspectorOverlay.h>
 #endif
+
+namespace API {
+class Navigation;
+}
 
 namespace Inspector {
 class BackendDispatcher;
@@ -125,6 +130,14 @@ public:
     bool isNetworkInstrumentationEnabled() const;
     bool isPageInstrumentationEnabled() const;
     Inspector::EmulationOverrides emulationOverrides() const;
+
+    // What a process that a redirect moved a load to reports, so that the load stays one request. Empty without a
+    // frontend or a redirect. Lets targetProcess, and no other process, continue the requestId once.
+    struct RedirectHandoff {
+        WebCore::ResourceResponse redirectResponse;
+        String continuedRequestId;
+    };
+    RedirectHandoff prepareRedirectHandoffForNavigation(const API::Navigation&, const WebProcessProxy& targetProcess);
 
     void setShowPaintRects(bool);
     // Owned by the UI process under Site Isolation, so it survives main-frame process swaps.
