@@ -41,6 +41,7 @@
 #include "AXNotifications.h"
 #include "AXObjectCacheInlines.h"
 #include "AXRemoteFrame.h"
+#include "AXTableHelpers.h"
 #include "AXTextMarker.h"
 #include "AXTreeStoreInlines.h"
 #include "AXUtilities.h"
@@ -8339,8 +8340,7 @@ void AXObjectCache::addLabelForRelation(Element& origin)
     }
 
     if (RefPtr table = dynamicDowncast<HTMLTableElement>(origin)) {
-        // A table is labeled by its first caption child, unless that caption is hidden.
-        if (RefPtr caption = table->caption(); caption && (caption->renderer() || caption->hasDisplayContents()))
+        if (RefPtr caption = AXTableHelpers::captionForAccessibleName(*table))
             addedRelation |= addRelation(*caption, origin, AXRelation::LabelFor);
     }
 

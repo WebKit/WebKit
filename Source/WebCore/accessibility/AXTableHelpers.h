@@ -32,6 +32,7 @@ namespace WebCore {
 class AXObjectCache;
 class Node;
 class Element;
+class HTMLTableCaptionElement;
 class HTMLTableElement;
 class HTMLTableSectionElement;
 class RenderObject;
@@ -43,6 +44,8 @@ class ComputedStyle;
 
 namespace AXTableHelpers {
 
+// The first caption child of the table that isn't hidden.
+RefPtr<HTMLTableCaptionElement> captionForAccessibleName(HTMLTableElement&);
 bool appendCaptionTextIfNecessary(Element&, Vector<AccessibilityText>&);
 NODELETE bool isTableRole(AccessibilityRole);
 bool isTableRowElement(Element&);
