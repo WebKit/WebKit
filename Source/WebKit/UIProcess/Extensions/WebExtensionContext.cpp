@@ -1098,9 +1098,9 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
         : OptionSet<WebExtensionMatchPattern::Options> { };
 
     auto urlMatchesPatternIgnoringWildcardHostPatterns = [&](WebExtensionMatchPattern& otherPattern) {
-        if (pattern.matchesAllHosts())
+        if (otherPattern.matchesAllHosts())
             return false;
-        return pattern.matchesPattern(otherPattern, fileOptions);
+        return otherPattern.matchesPattern(pattern, fileOptions);
     };
 
     for (auto& deniedPermissionEntry : borrow(deniedPermissionMatchPatterns)) {
@@ -1117,19 +1117,24 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
     // also checked in denied, then granted order. Doing these wildcard patterns separately allows for blanket
     // patterns to be set as default policies while allowing for specific domains to still be granted or denied.
 
-    auto urlMatchesWildcardHostPatterns = [&](WebExtensionMatchPattern& otherPattern) {
-        if (!pattern.matchesAllHosts())
+    auto urlMatchesWildcardHostPatterns = [&](WebExtensionMatchPattern& otherPattern, OptionSet<WebExtensionMatchPattern::Options> matchOptions) {
+        if (!otherPattern.matchesAllHosts())
             return false;
-        return pattern.matchesPattern(otherPattern, fileOptions);
+
+        // Apps grant or deny all websites as *://*/*, so that pattern also has to cover <all_urls>.
+        if (pattern.matchesAllURLs() && otherPattern.matchesPattern(WebExtensionMatchPattern::allHostsAndSchemesMatchPattern(), matchOptions))
+            return true;
+
+        return otherPattern.matchesPattern(pattern, matchOptions);
     };
 
     for (auto& deniedPermissionEntry : borrow(deniedPermissionMatchPatterns)) {
-        if (urlMatchesWildcardHostPatterns(protect(deniedPermissionEntry.key)))
+        if (urlMatchesWildcardHostPatterns(protect(deniedPermissionEntry.key), fileOptions))
             return PermissionState::DeniedImplicitly;
     }
 
     for (auto& grantedPermissionEntry : borrow(grantedPermissionMatchPatterns)) {
-        if (urlMatchesWildcardHostPatterns(protect(grantedPermissionEntry.key)))
+        if (urlMatchesWildcardHostPatterns(protect(grantedPermissionEntry.key), fileOptions))
             return PermissionState::GrantedImplicitly;
     }
 
@@ -1139,12 +1144,18 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
     if (options.contains(PermissionStateOptions::SkipRequestedPermissions))
         return PermissionState::Unknown;
 
+    // Ignore paths for requested and optional patterns, like the validation in permissions.request() does.
+    auto requestedOptions = fileOptions | WebExtensionMatchPattern::Options::IgnorePaths;
+
+    // Check the specific patterns first, so the result does not depend on the order of the set.
     auto requestedMatchPatterns = protect(extension())->allRequestedMatchPatterns();
     for (auto& requestedMatchPattern : requestedMatchPatterns) {
-        if (urlMatchesPatternIgnoringWildcardHostPatterns(requestedMatchPattern))
+        if (!requestedMatchPattern->matchesAllHosts() && requestedMatchPattern->matchesPattern(pattern, requestedOptions))
             return PermissionState::RequestedExplicitly;
+    }
 
-        if (urlMatchesWildcardHostPatterns(requestedMatchPattern))
+    for (auto& requestedMatchPattern : requestedMatchPatterns) {
+        if (urlMatchesWildcardHostPatterns(requestedMatchPattern, requestedOptions))
             return PermissionState::RequestedImplicitly;
     }
 
@@ -1152,7 +1163,7 @@ WebExtensionContext::PermissionState WebExtensionContext::permissionState(const 
         return PermissionState::RequestedImplicitly;
 
     if (options.contains(PermissionStateOptions::IncludeOptionalPermissions)) {
-        if (WebExtensionMatchPattern::patternsMatchPattern(protect(extension())->optionalPermissionMatchPatterns(), pattern))
+        if (WebExtensionMatchPattern::patternsMatchPattern(protect(extension())->optionalPermissionMatchPatterns(), pattern, requestedOptions))
             return PermissionState::RequestedImplicitly;
     }
 

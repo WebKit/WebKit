@@ -1674,6 +1674,94 @@ struct WKWebExtensionContextTests {
             expectEqual(FileManager.default.fileExists(atPath: oldOriginDirectory), false)
         }
     }
+
+    @Test
+    func permissionStatusForMatchPatternWithWildcardAndSpecificGrants() throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Permission MatchPattern Test",
+            "version": "1",
+            "host_permissions": ["https://example.com/*"],
+            "optional_host_permissions": ["<all_urls>"],
+        ]
+
+        let extensionObj = try requireNonNil(WKWebExtension(manifestDictionary: manifest, resources: [:]))
+        let context = WKWebExtensionContext(for: extensionObj)
+
+        let examplePattern = try WKWebExtension.MatchPattern(string: "https://example.com/*")
+        let webkitPattern = try WKWebExtension.MatchPattern(string: "https://webkit.org/*")
+        let allURLs = WKWebExtension.MatchPattern.allURLs()
+
+        // Grant only a specific domain: <all_urls> must NOT report granted.
+        context.setPermissionStatus(.grantedExplicitly, for: examplePattern)
+        expectEqual(context.permissionStatus(for: examplePattern), .grantedExplicitly)
+        expectEqual(context.permissionStatus(for: webkitPattern), .unknown)
+        expectEqual(context.permissionStatus(for: allURLs), .unknown)
+
+        // Grant <all_urls> and deny example.com: webkit.org must be grantedImplicitly, example.com deniedExplicitly.
+        context.grantedPermissionMatchPatterns = [allURLs: .distantFuture]
+        context.deniedPermissionMatchPatterns = [examplePattern: .distantFuture]
+        expectEqual(context.permissionStatus(for: examplePattern), .deniedExplicitly)
+        expectEqual(context.permissionStatus(for: webkitPattern), .grantedImplicitly)
+        expectEqual(context.permissionStatus(for: allURLs), .grantedImplicitly)
+    }
+
+    @Test
+    func permissionStatusForAllURLsAndOverlappingRequestedPatterns() throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Permission MatchPattern Test",
+            "version": "1",
+            "host_permissions": ["https://example.com/*"],
+            "content_scripts": [["matches": ["<all_urls>"], "js": ["content.js"]]],
+        ]
+
+        let extensionObj = try requireNonNil(WKWebExtension(manifestDictionary: manifest, resources: ["content.js": ""]))
+        let context = WKWebExtensionContext(for: extensionObj)
+
+        // A specific requested pattern wins over <all_urls>.
+        let examplePattern = try WKWebExtension.MatchPattern(string: "https://example.com/*")
+        expectEqual(context.permissionStatus(for: examplePattern), .requestedExplicitly)
+
+        // Granting or denying *://*/* also covers <all_urls>.
+        let allHosts = WKWebExtension.MatchPattern.allHostsAndSchemes()
+        let allURLs = WKWebExtension.MatchPattern.allURLs()
+        context.grantedPermissionMatchPatterns = [allHosts: .distantFuture]
+        expectEqual(context.permissionStatus(for: allURLs), .grantedImplicitly)
+
+        context.grantedPermissionMatchPatterns = [:]
+        context.deniedPermissionMatchPatterns = [allHosts: .distantFuture]
+        expectEqual(context.permissionStatus(for: allURLs), .deniedImplicitly)
+    }
+
+    @Test
+    func permissionStatusForMatchPatternWithNarrowerDenialAndRequestedPaths() throws {
+        let manifest: [String: Any] = [
+            "manifest_version": 3,
+            "name": "Permission MatchPattern Test",
+            "version": "1",
+            "host_permissions": ["https://webkit.org/"],
+            "content_scripts": [["matches": ["https://github.com/*/pull/*"], "js": ["content.js"]]],
+        ]
+
+        let extensionObj = try requireNonNil(WKWebExtension(manifestDictionary: manifest, resources: ["content.js": ""]))
+        let context = WKWebExtensionContext(for: extensionObj)
+
+        // Requested patterns ignore paths.
+        let webkitPattern = try WKWebExtension.MatchPattern(string: "https://webkit.org/*")
+        let githubPattern = try WKWebExtension.MatchPattern(string: "https://github.com/*")
+        expectEqual(context.permissionStatus(for: webkitPattern), .requestedExplicitly)
+        expectEqual(context.permissionStatus(for: githubPattern), .requestedExplicitly)
+
+        // A narrower denial does not change the status of the granted pattern that covers it.
+        let broadPattern = try WKWebExtension.MatchPattern(string: "*://*.example.com/*")
+        let narrowPattern = try WKWebExtension.MatchPattern(string: "https://a.example.com/*")
+        context.grantedPermissionMatchPatterns = [broadPattern: .distantFuture]
+        context.deniedPermissionMatchPatterns = [narrowPattern: .distantFuture]
+        expectEqual(context.permissionStatus(for: broadPattern), .grantedExplicitly)
+        expectEqual(context.permissionStatus(for: narrowPattern), .deniedExplicitly)
+        expectEqual(context.permissionStatus(for: try requireNonNil(URL(string: "https://a.example.com/"))), .deniedExplicitly)
+    }
 }
 
 #endif // ENABLE_WK_WEB_EXTENSIONS
