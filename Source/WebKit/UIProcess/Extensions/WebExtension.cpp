@@ -311,11 +311,11 @@ bool WebExtension::parseManifest(StringView manifestString)
     // This is needed for WebExtensionLocalization to properly get the defaultLocale() while we are mid-parse.
     m_manifestJSON = *manifestObject;
 
-    if (String defaultLocale = manifestObject->getString(defaultLocaleManifestKey); !defaultLocale.isNull()) {
-        auto parsedLocale = parseLocale(manifestObject->getString(defaultLocaleManifestKey).get());
+    if (RefPtr defaultLocale = manifestObject->getString(defaultLocaleManifestKey)) {
+        auto parsedLocale = parseLocale(defaultLocale);
         if (!isEmpty(parsedLocale.languageCode)) {
             if (supportedLocales().contains(defaultLocale))
-                m_defaultLocale = defaultLocale;
+                m_defaultLocale = WTF::move(defaultLocale);
             else
                 recordError(createError(Error::InvalidDefaultLocale, WEB_UI_STRING("Unable to find `default_locale` in “_locales” folder.", "Error description for missing default_locale")));
         } else
@@ -865,17 +865,15 @@ Vector<Ref<API::Error>> WebExtension::errors()
     return m_errors;
 }
 
-const Vector<String>& WebExtension::supportedLocales() LIFETIME_BOUND
+const Vector<RefPtr<StringImpl>>& WebExtension::supportedLocales() LIFETIME_BOUND
 {
     if (!m_supportedLocales.isEmpty())
         return m_supportedLocales;
 
     auto localesString = "_locales/"_s;
-    String localeDirectoryPath = resourceFileURLForPath(localesString).fileSystemPath();
-    if (!localeDirectoryPath.isEmpty()) {
-        m_supportedLocales = WTF::map(FileSystem::listDirectory(localeDirectoryPath.impl()), [](auto&& locale) -> String {
-            return WTF::move(locale);
-        });
+    RefPtr<StringImpl> localeDirectoryPath = resourceFileURLForPath(localesString).fileSystemPath();
+    if (!isEmpty(localeDirectoryPath)) {
+        m_supportedLocales = FileSystem::listDirectory(localeDirectoryPath);
         return m_supportedLocales;
     }
 
@@ -889,9 +887,8 @@ const Vector<String>& WebExtension::supportedLocales() LIFETIME_BOUND
         if (localeEnd == notFound)
             return;
 
-        auto locale = path.substring(prefixLength, localeEnd - prefixLength);
-        if (!m_supportedLocales.contains(locale))
-            m_supportedLocales.append(locale);
+        auto locale = substring(path.impl(), prefixLength, localeEnd - prefixLength);
+        m_supportedLocales.appendIfNotContains(WTF::move(locale));
     };
 
     for (auto& path : borrow(m_dataResources).keys())
@@ -904,7 +901,7 @@ const Vector<String>& WebExtension::supportedLocales() LIFETIME_BOUND
 }
 
 // ICU returns the code itself with a default-used warning when it has no name for the language.
-static bool isKnownLanguageSubtag(const String& language)
+static bool isKnownLanguageSubtag(StringImpl* language)
 {
     auto languageCString = makeASCIICString(language);
 
@@ -917,9 +914,9 @@ static bool isKnownLanguageSubtag(const String& language)
 
 // Formats a locale folder name such as "zh_hant" as a BCP 47 tag ("zh-Hant"), or returns a null string when
 // the name is not a language tag or its language is not one ICU knows.
-static String languageTagForLocaleFolderName(const String& folderName)
+static RefPtr<StringImpl> languageTagForLocaleFolderName(StringImpl* folderName)
 {
-    const auto subtags = makeStringByReplacingAll(folderName, '_', '-').splitAllowingEmptyEntries('-');
+    const auto subtags = splitAllowingEmptyEntries(makeStringByReplacingAll(folderName, '_', '-'), '-');
 
     StringBuilder languageTag;
     bool canBeScript = true;
@@ -927,18 +924,18 @@ static String languageTagForLocaleFolderName(const String& folderName)
 
     for (size_t index = 0; index < subtags.size(); ++index) {
         const auto& subtag = subtags[index];
-        if (subtag.isEmpty() || subtag.length() > 8 || !subtag.containsOnly<isASCIIAlphanumeric>())
-            return nullString();
+        if (isEmpty(subtag) || length(subtag) > 8 || !containsOnly<isASCIIAlphanumeric>(subtag))
+            return nullptr;
 
-        bool isAlphabetic = subtag.containsOnly<isASCIIAlpha>();
+        bool isAlphabetic = containsOnly<isASCIIAlpha>(subtag);
 
         if (!index) {
-            if (!isAlphabetic || subtag.length() < 2 || subtag.length() > 3)
-                return nullString();
+            if (!isAlphabetic || length(subtag) < 2 || length(subtag) > 3)
+                return nullptr;
 
-            auto language = subtag.convertToASCIILowercase();
+            auto language = convertToASCIILowercase(subtag);
             if (!isKnownLanguageSubtag(language))
-                return nullString();
+                return nullptr;
 
             languageTag.append(language);
             continue;
@@ -946,30 +943,30 @@ static String languageTagForLocaleFolderName(const String& folderName)
 
         languageTag.append('-');
 
-        if (canBeScript && isAlphabetic && subtag.length() == 4) {
-            languageTag.append(subtag.left(1).convertToASCIIUppercase(), subtag.substring(1).convertToASCIILowercase());
+        if (canBeScript && isAlphabetic && length(subtag) == 4) {
+            languageTag.append(convertToASCIIUppercase(left(subtag, 1)), convertToASCIILowercase(substring(subtag, 1)));
             canBeScript = false;
             continue;
         }
 
         canBeScript = false;
 
-        if (canBeRegion && ((isAlphabetic && subtag.length() == 2) || (subtag.length() == 3 && subtag.containsOnly<isASCIIDigit>()))) {
-            languageTag.append(subtag.convertToASCIIUppercase());
+        if (canBeRegion && ((isAlphabetic && length(subtag) == 2) || (length(subtag) == 3 && containsOnly<isASCIIDigit>(subtag)))) {
+            languageTag.append(convertToASCIIUppercase(subtag));
             canBeRegion = false;
             continue;
         }
 
         canBeRegion = false;
-        languageTag.append(subtag.convertToASCIILowercase());
+        languageTag.append(convertToASCIILowercase(subtag));
     }
 
-    return languageTag.toString();
+    return languageTag.releaseStringImpl();
 }
 
 Vector<String> WebExtension::availableLanguages()
 {
-    if (defaultLocale().isEmpty())
+    if (isEmpty(defaultLocale()))
         return { };
 
     Vector<String> languages;
@@ -977,11 +974,11 @@ Vector<String> WebExtension::availableLanguages()
         if (!hasResourceForPath(makeString("_locales/"_s, locale, "/messages.json"_s)))
             continue;
 
-        auto languageTag = languageTagForLocaleFolderName(locale);
-        if (languageTag.isNull())
+        auto languageTag = languageTagForLocaleFolderName(protect(locale));
+        if (!languageTag)
             continue;
 
-        languages.appendIfNotContains(languageTag);
+        languages.appendIfNotContains(String { WTF::move(languageTag) });
     }
 
     std::ranges::sort(languages, [](const String& a, const String& b) {
@@ -991,40 +988,38 @@ Vector<String> WebExtension::availableLanguages()
     return languages;
 }
 
-const String& WebExtension::defaultLocale() LIFETIME_BOUND
+StringImpl* WebExtension::defaultLocale() LIFETIME_BOUND
 {
     if (!manifestParsedSuccessfully())
-        return nullString();
+        return nullptr;
 
-    return m_defaultLocale;
+    return m_defaultLocale.get();
 }
 
-String WebExtension::bestMatchLocale()
+RefPtr<StringImpl> WebExtension::bestMatchLocale()
 {
     const auto& supportedLocales = this->supportedLocales();
     if (supportedLocales.isEmpty())
-        return nullString();
+        return nullptr;
 
     if (supportedLocales.size() == 1)
         return supportedLocales.first();
 
-    String preferredLocale = defaultLanguage(ShouldMinimizeLanguages::No);
+    RefPtr<StringImpl> preferredLocale = defaultLanguage(ShouldMinimizeLanguages::No);
 
     bool exactMatch = false;
-    auto bestMatchIndex = indexOfBestMatchingLanguageInList(preferredLocale.impl(), WTF::map(supportedLocales, [](auto& language) -> RefPtr<StringImpl> {
-        return language.impl();
-    }), exactMatch);
+    auto bestMatchIndex = indexOfBestMatchingLanguageInList(preferredLocale, supportedLocales, exactMatch);
     if (bestMatchIndex != notFound)
         return supportedLocales[bestMatchIndex];
 
 #if PLATFORM(COCOA)
-    auto preferredLocaleComponents = parseLocale(preferredLocale.impl());
+    auto preferredLocaleComponents = parseLocale(preferredLocale);
 
     // On Apple platforms, the best match search uses Foundation, which skips "zh" when the preferred locale is "zh-Hant",
     // likely assuming "zh" refers to simplified Chinese. However, web extensions expect the base language to be selected
     // if it is supported, regardless of specific variants.
     auto matchingLanguageIndex = supportedLocales.findIf([&](const auto& locale) {
-        return equalIgnoringASCIICase(locale.impl(), preferredLocaleComponents.languageCode.get());
+        return equalIgnoringASCIICase(locale, preferredLocaleComponents.languageCode);
     });
 
     if (matchingLanguageIndex != notFound)
@@ -1034,34 +1029,34 @@ String WebExtension::bestMatchLocale()
     return defaultLocale();
 }
 
-const String& WebExtension::displayName() LIFETIME_BOUND
+StringImpl* WebExtension::displayName() LIFETIME_BOUND
 {
     populateDisplayStringsIfNeeded();
-    return m_displayName;
+    return m_displayName.get();
 }
 
-const String& WebExtension::displayShortName() LIFETIME_BOUND
+StringImpl* WebExtension::displayShortName() LIFETIME_BOUND
 {
     populateDisplayStringsIfNeeded();
-    return m_displayShortName;
+    return m_displayShortName.get();
 }
 
-const String& WebExtension::displayVersion() LIFETIME_BOUND
+StringImpl* WebExtension::displayVersion() LIFETIME_BOUND
 {
     populateDisplayStringsIfNeeded();
-    return m_displayVersion;
+    return m_displayVersion.get();
 }
 
-const String& WebExtension::displayDescription() LIFETIME_BOUND
+StringImpl* WebExtension::displayDescription() LIFETIME_BOUND
 {
     populateDisplayStringsIfNeeded();
-    return m_displayDescription;
+    return m_displayDescription.get();
 }
 
-const String& WebExtension::version() LIFETIME_BOUND
+StringImpl* WebExtension::version() LIFETIME_BOUND
 {
     populateDisplayStringsIfNeeded();
-    return m_version;
+    return m_version.get();
 }
 
 void WebExtension::populateDisplayStringsIfNeeded()
@@ -1080,10 +1075,10 @@ void WebExtension::populateDisplayStringsIfNeeded()
     m_displayName = manifestObject->getString(nameManifestKey);
     m_displayShortName = manifestObject->getString(shortNameManifestKey);
 
-    if (m_displayShortName.isEmpty())
+    if (isEmpty(m_displayShortName))
         m_displayShortName = m_displayName;
 
-    if (m_displayName.isEmpty())
+    if (isEmpty(m_displayName))
         recordError(createError(Error::InvalidName));
 
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/manifest.json/version
@@ -1094,23 +1089,23 @@ void WebExtension::populateDisplayStringsIfNeeded()
 
     m_displayVersion = manifestObject->getString(versionNameManifestKey);
 
-    if (m_displayVersion.isEmpty())
+    if (isEmpty(m_displayVersion))
         m_displayVersion = m_version;
 
-    if (m_version.isEmpty())
+    if (isEmpty(m_version))
         recordError(createError(Error::InvalidVersion));
 
     // Documentation: https://developer.mozilla.org/docs/Mozilla/Add-ons/WebExtensions/manifest.json/description
 
     m_displayDescription = manifestObject->getString(descriptionManifestKey);
-    if (m_displayDescription.isEmpty())
+    if (isEmpty(m_displayDescription))
         recordError(createError(Error::InvalidDescription));
 }
 
-const String& WebExtension::contentSecurityPolicy() LIFETIME_BOUND
+StringImpl* WebExtension::contentSecurityPolicy() LIFETIME_BOUND
 {
     populateContentSecurityPolicyStringsIfNeeded();
-    return m_contentSecurityPolicy;
+    return m_contentSecurityPolicy.get();
 }
 
 void WebExtension::populateContentSecurityPolicyStringsIfNeeded()
@@ -1139,7 +1134,7 @@ void WebExtension::populateContentSecurityPolicyStringsIfNeeded()
     }
 
     if (!m_contentSecurityPolicy)
-        m_contentSecurityPolicy = "script-src 'self'"_s;
+        m_contentSecurityPolicy = "script-src 'self'"_si;
 }
 
 bool WebExtension::usesStructuredCloneMessageSerialization()
@@ -1177,7 +1172,7 @@ void WebExtension::populateMessageSerializationIfNeeded()
 bool WebExtension::hasBackgroundContent()
 {
     populateBackgroundPropertiesIfNeeded();
-    return !m_backgroundScriptPaths.isEmpty() || !m_backgroundPagePath.isEmpty() || !m_backgroundServiceWorkerPath.isEmpty();
+    return !m_backgroundScriptPaths.isEmpty() || !isEmpty(m_backgroundPagePath) || !isEmpty(m_backgroundServiceWorkerPath);
 }
 
 bool WebExtension::backgroundContentIsPersistent()
@@ -1198,61 +1193,61 @@ bool WebExtension::backgroundContentIsServiceWorker()
     return m_backgroundContentEnvironment == Environment::ServiceWorker;
 }
 
-const String& WebExtension::backgroundContentPath() LIFETIME_BOUND
+StringImpl* WebExtension::backgroundContentPath() LIFETIME_BOUND
 {
     populateBackgroundPropertiesIfNeeded();
 
-    if (!m_backgroundServiceWorkerPath.isEmpty())
-        return m_backgroundServiceWorkerPath;
+    if (!isEmpty(m_backgroundServiceWorkerPath))
+        return m_backgroundServiceWorkerPath.get();
 
     if (!m_backgroundScriptPaths.isEmpty()) {
         if (backgroundContentIsServiceWorker()) {
-            static const NeverDestroyed<String> backgroundContentString = generatedBackgroundServiceWorkerFilename;
-            return backgroundContentString;
+            static const NeverDestroyed<RefPtr<StringImpl>> backgroundContentString { generatedBackgroundServiceWorkerFilename };
+            return backgroundContentString->get();
         }
 
-        static const NeverDestroyed<String> backgroundContentString = generatedBackgroundPageFilename;
-        return backgroundContentString;
+        static const NeverDestroyed<RefPtr<StringImpl>> backgroundContentString { generatedBackgroundPageFilename };
+        return backgroundContentString->get();
     }
 
-    if (!m_backgroundPagePath.isEmpty())
-        return m_backgroundPagePath;
+    if (!isEmpty(m_backgroundPagePath))
+        return m_backgroundPagePath.get();
 
     ASSERT_NOT_REACHED();
-    return nullString();
+    return nullptr;
 }
 
-const String& WebExtension::generatedBackgroundContent() LIFETIME_BOUND
+StringImpl* WebExtension::generatedBackgroundContent() LIFETIME_BOUND
 {
-    if (!m_generatedBackgroundContent.isEmpty())
-        return m_generatedBackgroundContent;
+    if (!isEmpty(m_generatedBackgroundContent))
+        return m_generatedBackgroundContent.get();
 
     populateBackgroundPropertiesIfNeeded();
 
-    if (!m_backgroundServiceWorkerPath.isEmpty() || !m_backgroundPagePath.isEmpty())
-        return nullString();
+    if (!isEmpty(m_backgroundServiceWorkerPath) || !isEmpty(m_backgroundPagePath))
+        return nullptr;
 
     if (m_backgroundScriptPaths.isEmpty())
-        return nullString();
+        return nullptr;
 
     bool isServiceWorker = backgroundContentIsServiceWorker();
     bool usesModules = backgroundContentUsesModules();
 
     const Vector scripts = [&] {
-        Vector<String> scripts;
+        Vector<RefPtr<StringImpl>> scripts;
         for (auto& scriptPath : borrow(m_backgroundScriptPaths)) {
             StringBuilder format;
             if (isServiceWorker) {
                 if (usesModules) {
                     format.append("import \"./"_s, scriptPath, "\";"_s);
 
-                    scripts.append(format.toString());
+                    scripts.append(format.releaseStringImpl());
                     continue;
                 }
 
                 format.append("importScripts(\""_s, scriptPath, "\");"_s);
 
-                scripts.append(format.toString());
+                scripts.append(format.releaseStringImpl());
                 continue;
             }
 
@@ -1261,7 +1256,7 @@ const String& WebExtension::generatedBackgroundContent() LIFETIME_BOUND
                 format.append(" type=\"module\""_s);
             format.append(" src=\""_s, scriptPath, "\"></script>"_s);
 
-            scripts.append(format.toString());
+            scripts.append(format.releaseStringImpl());
         }
         return scripts;
     }();
@@ -1276,8 +1271,8 @@ const String& WebExtension::generatedBackgroundContent() LIFETIME_BOUND
     if (!isServiceWorker)
         generatedBackgroundContent.append("\n</body>"_s);
 
-    m_generatedBackgroundContent = generatedBackgroundContent.toString();
-    return m_generatedBackgroundContent;
+    m_generatedBackgroundContent = generatedBackgroundContent.releaseStringImpl();
+    return m_generatedBackgroundContent.get();
 }
 
 void WebExtension::populateBackgroundPropertiesIfNeeded()
@@ -1331,9 +1326,9 @@ void WebExtension::populateBackgroundPropertiesIfNeeded()
     for (auto& environment : borrow(preferredEnvironments)) {
         if (environment == backgroundDocumentManifestKey) {
             m_backgroundContentEnvironment = Environment::Document;
-            m_backgroundServiceWorkerPath = nullString();
+            m_backgroundServiceWorkerPath = nullptr;
 
-            if (!m_backgroundPagePath.isEmpty()) {
+            if (!isEmpty(m_backgroundPagePath)) {
                 // Page takes precedence over scripts and service worker.
                 m_backgroundScriptPaths = { };
                 break;
@@ -1350,9 +1345,9 @@ void WebExtension::populateBackgroundPropertiesIfNeeded()
 
         if (environment == backgroundServiceWorkerManifestKey) {
             m_backgroundContentEnvironment = Environment::ServiceWorker;
-            m_backgroundPagePath = nullString();
+            m_backgroundPagePath = nullptr;
 
-            if (!m_backgroundServiceWorkerPath.isEmpty()) {
+            if (!isEmpty(m_backgroundServiceWorkerPath)) {
                 // Page takes precedence over scripts and service worker.
                 m_backgroundScriptPaths = { };
                 break;
@@ -1370,33 +1365,33 @@ void WebExtension::populateBackgroundPropertiesIfNeeded()
 
     if (!preferredEnvironments.size()) {
         // Page takes precedence over scripts and service worker.
-        if (!m_backgroundPagePath.isEmpty()) {
+        if (!isEmpty(m_backgroundPagePath)) {
             if (!m_backgroundScriptPaths.isEmpty())
                 recordError(createError(Error::InvalidBackgroundContent, WEB_UI_STRING("Manifest `background` entry has both `page` and `scripts` keys. The `page` key is used and `scripts` is ignored.", "WKWebExtensionErrorInvalidBackgroundContent description for both background page and scripts keys")));
 
             m_backgroundScriptPaths = { };
-            m_backgroundServiceWorkerPath = nullString();
+            m_backgroundServiceWorkerPath = nullptr;
         }
 
         // Scripts takes precedence over service worker.
         if (!m_backgroundScriptPaths.isEmpty())
-            m_backgroundServiceWorkerPath = nullString();
+            m_backgroundServiceWorkerPath = nullptr;
 
-        m_backgroundContentEnvironment = !m_backgroundServiceWorkerPath.isEmpty() ? Environment::ServiceWorker : Environment::Document;
+        m_backgroundContentEnvironment = !isEmpty(m_backgroundServiceWorkerPath) ? Environment::ServiceWorker : Environment::Document;
 
-        if (m_backgroundScriptPaths.isEmpty() && m_backgroundPagePath.isEmpty() && m_backgroundServiceWorkerPath.isEmpty())
+        if (m_backgroundScriptPaths.isEmpty() && isEmpty(m_backgroundPagePath) && isEmpty(m_backgroundServiceWorkerPath))
             recordError(createError(Error::InvalidBackgroundContent, WEB_UI_STRING("Manifest `background` entry has missing or empty required `scripts`, `page`, or `service_worker` key.", "WKWebExtensionErrorInvalidBackgroundContent description for missing background required keys")));
     }
 
     auto persistentBoolean = backgroundManifestObject->getBoolean(backgroundPersistentManifestKey);
-    m_backgroundContentIsPersistent = persistentBoolean ? *persistentBoolean : !(supportsManifestVersion(3) || !m_backgroundServiceWorkerPath.isEmpty());
+    m_backgroundContentIsPersistent = persistentBoolean ? *persistentBoolean : !(supportsManifestVersion(3) || !isEmpty(m_backgroundServiceWorkerPath));
 
     if (m_backgroundContentIsPersistent && supportsManifestVersion(3)) {
         recordError(createError(Error::InvalidBackgroundPersistence, WEB_UI_STRING("Invalid `persistent` manifest entry. A `manifest_version` greater-than or equal to `3` must be non-persistent.", "WKWebExtensionErrorInvalidBackgroundPersistence description for manifest v3")));
         m_backgroundContentIsPersistent = false;
     }
 
-    if (m_backgroundContentIsPersistent && !m_backgroundServiceWorkerPath.isEmpty()) {
+    if (m_backgroundContentIsPersistent && !isEmpty(m_backgroundServiceWorkerPath)) {
         recordError(createError(Error::InvalidBackgroundPersistence, WEB_UI_STRING("Invalid `persistent` manifest entry. A `service_worker` must be non-persistent.", "WKWebExtensionErrorInvalidBackgroundPersistence description for service worker")));
         m_backgroundContentIsPersistent = false;
     }
@@ -1413,13 +1408,13 @@ void WebExtension::populateBackgroundPropertiesIfNeeded()
 bool WebExtension::hasInspectorBackgroundPage()
 {
     populateInspectorPropertiesIfNeeded();
-    return !m_inspectorBackgroundPagePath.isEmpty();
+    return !isEmpty(m_inspectorBackgroundPagePath);
 }
 
-const String& WebExtension::inspectorBackgroundPagePath() LIFETIME_BOUND
+StringImpl* WebExtension::inspectorBackgroundPagePath() LIFETIME_BOUND
 {
     populateInspectorPropertiesIfNeeded();
-    return m_inspectorBackgroundPagePath;
+    return m_inspectorBackgroundPagePath.get();
 }
 
 void WebExtension::populateInspectorPropertiesIfNeeded()
@@ -1441,25 +1436,25 @@ void WebExtension::populateInspectorPropertiesIfNeeded()
 bool WebExtension::hasOptionsPage()
 {
     populatePagePropertiesIfNeeded();
-    return !m_optionsPagePath.isEmpty();
+    return !isEmpty(m_optionsPagePath);
 }
 
 bool WebExtension::hasOverrideNewTabPage()
 {
     populatePagePropertiesIfNeeded();
-    return !m_overrideNewTabPagePath.isEmpty();
+    return !isEmpty(m_overrideNewTabPagePath);
 }
 
-const String& WebExtension::optionsPagePath() LIFETIME_BOUND
+StringImpl* WebExtension::optionsPagePath() LIFETIME_BOUND
 {
     populatePagePropertiesIfNeeded();
-    return m_optionsPagePath;
+    return m_optionsPagePath.get();
 }
 
-const String& WebExtension::overrideNewTabPagePath() LIFETIME_BOUND
+StringImpl* WebExtension::overrideNewTabPagePath() LIFETIME_BOUND
 {
     populatePagePropertiesIfNeeded();
-    return m_overrideNewTabPagePath;
+    return m_overrideNewTabPagePath.get();
 }
 
 void WebExtension::populatePagePropertiesIfNeeded()
@@ -1480,11 +1475,11 @@ void WebExtension::populatePagePropertiesIfNeeded()
     RefPtr optionsObject = manifestObject->getObject(optionsUIManifestKey);
     if (optionsObject) {
         m_optionsPagePath = optionsObject->getString(optionsUIPageManifestKey);
-        if (m_optionsPagePath.isEmpty())
+        if (isEmpty(m_optionsPagePath))
             recordError(createError(Error::InvalidOptionsPage));
     } else {
         m_optionsPagePath = manifestObject->getString(optionsPageManifestKey);
-        if (m_optionsPagePath.isEmpty() && manifestObject->getValue(optionsPageManifestKey))
+        if (isEmpty(m_optionsPagePath) && manifestObject->getValue(optionsPageManifestKey))
             recordError(createError(Error::InvalidOptionsPage));
     }
 
@@ -1494,7 +1489,7 @@ void WebExtension::populatePagePropertiesIfNeeded()
 
     if (overridesObject && overridesObject->size()) {
         m_overrideNewTabPagePath = overridesObject->getString(newTabManifestKey);
-        if (m_overrideNewTabPagePath.isEmpty() && overridesObject->getValue(newTabManifestKey))
+        if (isEmpty(m_overrideNewTabPagePath) && overridesObject->getValue(newTabManifestKey))
             recordError(createError(Error::InvalidURLOverrides, WEB_UI_STRING("Empty or invalid `newtab` manifest entry.", "WKWebExtensionErrorInvalidManifestEntry description for invalid new tab entry")));
     } else if (overridesObject)
         recordError(createError(Error::InvalidURLOverrides));
@@ -2113,16 +2108,16 @@ void WebExtension::populateActionPropertiesIfNeeded()
     m_actionObject = actionObject;
 }
 
-const String& WebExtension::displayActionLabel() LIFETIME_BOUND
+StringImpl* WebExtension::displayActionLabel() LIFETIME_BOUND
 {
     populateActionPropertiesIfNeeded();
-    return m_displayActionLabel;
+    return m_displayActionLabel.get();
 }
 
-const String& WebExtension::actionPopupPath() LIFETIME_BOUND
+StringImpl* WebExtension::actionPopupPath() LIFETIME_BOUND
 {
     populateActionPropertiesIfNeeded();
-    return m_actionPopupPath;
+    return m_actionPopupPath.get();
 }
 
 bool WebExtension::hasAction()
@@ -2648,10 +2643,10 @@ void WebExtension::populateCommandsIfNeeded()
             commandIdentifier = "_execute_page_action"_s;
 
         if (!commandIdentifier.isEmpty()) {
-            auto description = displayActionLabel();
-            if (description.isEmpty())
+            RefPtr description = displayActionLabel();
+            if (isEmpty(description))
                 description = displayShortName();
-            m_commands.append({ commandIdentifier, description, emptyString(), { } });
+            m_commands.append({ commandIdentifier, WTF::move(description), emptyString(), { } });
         }
     }
 }

@@ -256,25 +256,25 @@ public:
 
     RefPtr<WebExtensionLocalization> localization();
 
-    const Vector<String>& supportedLocales() LIFETIME_BOUND;
+    const Vector<RefPtr<StringImpl>>& supportedLocales() LIFETIME_BOUND;
     Vector<String> availableLanguages();
-    const String& defaultLocale() LIFETIME_BOUND;
-    String bestMatchLocale();
+    StringImpl* defaultLocale() LIFETIME_BOUND;
+    RefPtr<StringImpl> bestMatchLocale();
 
-    const String& displayName() LIFETIME_BOUND;
-    const String& displayShortName() LIFETIME_BOUND;
-    const String& displayVersion() LIFETIME_BOUND;
-    const String& displayDescription() LIFETIME_BOUND;
-    const String& version() LIFETIME_BOUND;
+    StringImpl* displayName() LIFETIME_BOUND;
+    StringImpl* displayShortName() LIFETIME_BOUND;
+    StringImpl* displayVersion() LIFETIME_BOUND;
+    StringImpl* displayDescription() LIFETIME_BOUND;
+    StringImpl* version() LIFETIME_BOUND;
 
-    const String& contentSecurityPolicy() LIFETIME_BOUND;
+    StringImpl* contentSecurityPolicy() LIFETIME_BOUND;
     bool usesStructuredCloneMessageSerialization();
 
     RefPtr<WebCore::Icon> icon(WebCore::FloatSize idealSize);
 
     RefPtr<WebCore::Icon> actionIcon(WebCore::FloatSize idealSize);
-    const String& displayActionLabel() LIFETIME_BOUND;
-    const String& actionPopupPath() LIFETIME_BOUND;
+    StringImpl* displayActionLabel() LIFETIME_BOUND;
+    StringImpl* actionPopupPath() LIFETIME_BOUND;
 
     bool hasAction();
     bool hasBrowserAction();
@@ -308,17 +308,17 @@ public:
     bool backgroundContentUsesModules();
     bool backgroundContentIsServiceWorker();
 
-    const String& backgroundContentPath() LIFETIME_BOUND;
-    const String& generatedBackgroundContent() LIFETIME_BOUND;
+    StringImpl* backgroundContentPath() LIFETIME_BOUND;
+    StringImpl* generatedBackgroundContent() LIFETIME_BOUND;
 
     bool hasInspectorBackgroundPage();
-    const String& inspectorBackgroundPagePath() LIFETIME_BOUND;
+    StringImpl* inspectorBackgroundPagePath() LIFETIME_BOUND;
 
     bool hasOptionsPage();
     bool hasOverrideNewTabPage();
 
-    const String& optionsPagePath() LIFETIME_BOUND;
-    const String& overrideNewTabPagePath() LIFETIME_BOUND;
+    StringImpl* optionsPagePath() LIFETIME_BOUND;
+    StringImpl* overrideNewTabPagePath() LIFETIME_BOUND;
 
     const CommandsVector& commands() LIFETIME_BOUND;
     bool hasCommands();
@@ -425,26 +425,26 @@ private:
     DataResources m_dataResources;
     StringResources m_stringResources;
 
-    String m_defaultLocale;
-    Vector<String> m_supportedLocales;
+    RefPtr<StringImpl> m_defaultLocale;
+    Vector<RefPtr<StringImpl>> m_supportedLocales;
     RefPtr<WebExtensionLocalization> m_localization;
     RefPtr<API::Data> m_serializedLocalization;
 
     Vector<Ref<API::Error>> m_errors;
 
-    String m_displayName;
-    String m_displayShortName;
-    String m_displayVersion;
-    String m_displayDescription;
-    String m_version;
+    RefPtr<StringImpl> m_displayName;
+    RefPtr<StringImpl> m_displayShortName;
+    RefPtr<StringImpl> m_displayVersion;
+    RefPtr<StringImpl> m_displayDescription;
+    RefPtr<StringImpl> m_version;
 
     IconsCache m_iconsCache;
 
     RefPtr<JSON::Object> m_actionObject;
     IconsCache m_actionIconsCache;
     RefPtr<WebCore::Icon> m_defaultActionIcon;
-    String m_displayActionLabel;
-    String m_actionPopupPath;
+    RefPtr<StringImpl> m_displayActionLabel;
+    RefPtr<StringImpl> m_actionPopupPath;
 
 #if ENABLE(WK_WEB_EXTENSIONS_SIDEBAR)
     std::optional<IconsCache> m_sidebarIconsCache;
@@ -452,18 +452,18 @@ private:
     std::optional<String> m_sidebarTitle;
 #endif
 
-    String m_contentSecurityPolicy;
+    RefPtr<StringImpl> m_contentSecurityPolicy;
 
     Vector<String> m_backgroundScriptPaths;
-    String m_backgroundPagePath;
-    String m_backgroundServiceWorkerPath;
-    String m_generatedBackgroundContent;
+    RefPtr<StringImpl> m_backgroundPagePath;
+    RefPtr<StringImpl> m_backgroundServiceWorkerPath;
+    RefPtr<StringImpl> m_generatedBackgroundContent;
     Environment m_backgroundContentEnvironment { Environment::Document };
 
-    String m_inspectorBackgroundPagePath;
+    RefPtr<StringImpl> m_inspectorBackgroundPagePath;
 
-    String m_optionsPagePath;
-    String m_overrideNewTabPagePath;
+    RefPtr<StringImpl> m_optionsPagePath;
+    RefPtr<StringImpl> m_overrideNewTabPagePath;
 
 #if PLATFORM(MAC)
     bool m_shouldValidateResourceData : 1 { true };

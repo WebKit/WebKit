@@ -407,7 +407,7 @@ static void* kvoContext = &kvoContext;
     self.popoverPresentationController.delegate = self;
 
     UINavigationItem *navigationItem = self.navigationItem;
-    navigationItem.title = protect(extensionContext->extension())->displayName().createNSString().get();
+    navigationItem.title = createNSString(protect(extensionContext->extension())->displayName()).get();
     navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self action:@selector(_dismissPopup)];
 
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(_viewControllerDismissalTransitionDidEnd:) name:PAL::UIPresentationControllerDismissalTransitionDidEndNotification object:nil];
@@ -870,7 +870,7 @@ NSString *WebExtensionAction::popupWebViewInspectionName()
 {
     if (m_popupWebViewInspectionName.isEmpty()) {
         if (RefPtr extensionContext = this->extensionContext())
-            m_popupWebViewInspectionName = WEB_UI_FORMAT_CFSTRING("%@ — Extension Popup Page", "Label for an inspectable Web Extension popup page", protect(extensionContext->extension())->displayShortName().createCFString().get());
+            m_popupWebViewInspectionName = WEB_UI_FORMAT_CFSTRING("%@ — Extension Popup Page", "Label for an inspectable Web Extension popup page", createCFString(protect(extensionContext->extension())->displayShortName()).get());
     }
     return m_popupWebViewInspectionName.createNSString().autorelease();
 }
@@ -1011,7 +1011,7 @@ WKWebView *WebExtensionAction::popupWebView()
     m_popupWebView.get().navigationDelegate = m_popupWebViewDelegate.get();
     m_popupWebView.get().UIDelegate = m_popupWebViewDelegate.get();
     m_popupWebView.get().inspectable = extensionContext->isInspectable();
-    m_popupWebView.get().accessibilityLabel = protect(extensionContext->extension())->displayName().createNSString().get();
+    m_popupWebView.get().accessibilityLabel = createNSString(protect(extensionContext->extension())->displayName()).get();
     m_popupWebView.get()._remoteInspectionNameOverride = popupWebViewInspectionName();
 
 #if PLATFORM(MAC)
@@ -1213,7 +1213,7 @@ String WebExtensionAction::label(FallbackWhenEmpty fallback) const
 
     // Default
     Ref extension = extensionContext->extension();
-    if (auto defaultLabel = extension->displayActionLabel(); !defaultLabel.isEmpty() || fallback == FallbackWhenEmpty::No)
+    if (RefPtr defaultLabel = extension->displayActionLabel(); !isEmpty(defaultLabel) || fallback == FallbackWhenEmpty::No)
         return defaultLabel;
 
     return extension->displayName();

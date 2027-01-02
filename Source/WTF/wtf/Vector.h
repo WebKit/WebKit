@@ -924,7 +924,8 @@ public:
     template<SmartPtr U = T, typename V> requires std::same_as<U, T> && std::derived_from<V, typename GetPtrHelper<U>::UnderlyingType>
     size_t reverseFind(V*) const;
 
-    bool appendIfNotContains(const auto&);
+    // Moves an rvalue argument only if it is appended.
+    bool appendIfNotContains(auto&&);
 
     void shrink(size_t size);
     ALWAYS_INLINE void grow(size_t size) { growImpl<FailureAction::Crash>(size); }
@@ -1249,11 +1250,11 @@ size_t Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::reverseF
 }
 
 template<typename T, size_t inlineCapacity, typename OverflowHandler, size_t minCapacity, typename Malloc>
-bool Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::appendIfNotContains(const auto& value)
+bool Vector<T, inlineCapacity, OverflowHandler, minCapacity, Malloc>::appendIfNotContains(auto&& value)
 {
     if (contains(value))
         return false;
-    append(value);
+    append(std::forward<decltype(value)>(value));
     return true;
 }
 

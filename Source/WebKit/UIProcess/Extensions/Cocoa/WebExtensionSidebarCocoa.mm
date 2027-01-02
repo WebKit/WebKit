@@ -151,7 +151,7 @@ using WTF::WeakPtr;
 
     _webExtensionSidebar = sidebar;
     self.view = sidebar.webView();
-    self.title = extensionContext->extension().displayName().createNSString().get();
+    self.title = createNSString(extensionContext->extension().displayName()).get();
 
     return self;
 }

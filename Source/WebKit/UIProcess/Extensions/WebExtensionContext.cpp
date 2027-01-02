@@ -211,7 +211,7 @@ void WebExtensionContext::setUniqueIdentifier(String&& uniqueIdentifier)
 RefPtr<WebExtensionLocalization> WebExtensionContext::localization()
 {
     if (!m_localization)
-        lazyInitialize(m_localization, WebExtensionLocalization::create(protect(extension())->localization()->localizationJSON(), baseURL().host().toString()));
+        lazyInitialize(m_localization, WebExtensionLocalization::create(protect(extension())->localization()->localizationJSON(), baseURL().host().toStringImpl()));
     return m_localization;
 }
 
@@ -244,7 +244,7 @@ String WebExtensionContext::localizedResourceString(const String& resourceConten
     if (!localization)
         return resourceContents;
 
-    return localization->localizedStringForString(resourceContents);
+    return localization->localizedStringForString(resourceContents.impl());
 }
 
 void WebExtensionContext::setUnsupportedAPIs(HashSet<String>&& unsupported)
@@ -261,7 +261,7 @@ URL WebExtensionContext::optionsPageURL() const
     RefPtr extension = m_extension;
     if (!extension->hasOptionsPage())
         return { };
-    return { m_baseURL, extension->optionsPagePath().impl() };
+    return { m_baseURL, protect(extension->optionsPagePath()) };
 }
 
 URL WebExtensionContext::overrideNewTabPageURL() const
@@ -269,7 +269,7 @@ URL WebExtensionContext::overrideNewTabPageURL() const
     RefPtr extension = m_extension;
     if (!extension->hasOverrideNewTabPage())
         return { };
-    return { m_baseURL, extension->overrideNewTabPagePath().impl() };
+    return { m_baseURL, protect(extension->overrideNewTabPagePath()) };
 }
 
 void WebExtensionContext::setHasAccessToPrivateData(bool hasAccess)
@@ -1963,7 +1963,7 @@ URL WebExtensionContext::backgroundContentURL()
     RefPtr extension = m_extension;
     if (!extension->hasBackgroundContent())
         return { };
-    return { m_baseURL, extension->backgroundContentPath().impl() };
+    return { m_baseURL, protect(extension->backgroundContentPath()) };
 }
 
 void WebExtensionContext::loadBackgroundContent(CompletionHandler<void(RefPtr<API::Error>)>&& completionHandler)
@@ -2185,7 +2185,7 @@ URL WebExtensionContext::inspectorBackgroundPageURL() const
     RefPtr extension = m_extension;
     if (!extension->hasInspectorBackgroundPage())
         return { };
-    return { m_baseURL, extension->inspectorBackgroundPagePath().impl() };
+    return { m_baseURL, protect(extension->inspectorBackgroundPagePath()) };
 }
 
 RefPtr<WebInspectorUIProxy> WebExtensionContext::inspector(const API::InspectorExtension& inspectorExtension) const
