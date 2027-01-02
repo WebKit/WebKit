@@ -35,6 +35,7 @@
 #include "FrameDestructionObserverInlines.h"
 #include "HTMLSelectElement.h"
 #include "RenderObjectDocument.h"
+#include "UserGestureIndicator.h"
 #include <wtf/Borrow.h>
 #include <wtf/Scope.h>
 
@@ -68,8 +69,13 @@ bool AccessibilityMenuList::press()
         if (selectElement->isOpen()) {
             selectElement->hidePopup();
             selectElement->hidePickerPopoverElement();
-        } else
-            selectElement->showPopup();
+        } else {
+            Ref document = selectElement->document();
+            UserGestureIndicator gestureIndicator(IsProcessingUserGesture::Yes, document.ptr());
+            selectElement->dispatchSimulatedClick(nullptr, SendMouseUpDownEvents);
+            if (!selectElement->isOpen())
+                selectElement->showPopup();
+        }
 
         notification = AXNotification::PressDidSucceed;
     }

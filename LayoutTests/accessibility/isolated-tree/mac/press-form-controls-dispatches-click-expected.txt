@@ -1,0 +1,10 @@
+This test ensures pressing a text field, text area or select dispatches a click event.
+
+PASS: clicks['field'] === 1
+PASS: clicks['area'] === 1
+PASS: clicks['select'] === 1
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+

@@ -1,0 +1,29 @@
+<!DOCTYPE html><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+<input id="field" type="text">
+<textarea id="area"></textarea>
+<select id="select"><option>One</option><option>Two</option></select>
+<script>
+var output = "This test ensures pressing a text field, text area or select dispatches a click event.\n\n";
+var clicks = { };
+for (const id of ["field", "area", "select"])
+    document.getElementById(id).addEventListener("click", () => { clicks[id] = (clicks[id] || 0) + 1; });
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+    setTimeout(async function() {
+        for (const id of ["field", "area", "select"]) {
+            accessibilityController.accessibleElementById(id).press();
+            output += await expectAsync("clicks['" + id + "']", "1");
+        }
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
