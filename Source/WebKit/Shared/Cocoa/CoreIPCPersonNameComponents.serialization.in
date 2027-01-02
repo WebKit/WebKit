@@ -25,11 +25,11 @@
 webkit_platform_headers: "CoreIPCPersonNameComponents.h"
 
 [WebKitPlatform, AdditionalEncoder=StreamConnectionEncoder] class WebKit::CoreIPCPersonNameComponents {
-    String m_namePrefix;
-    String m_givenName;
-    String m_middleName;
-    String m_familyName;
-    String m_nickname;
+    RefPtr<WTF::StringImpl> m_namePrefix;
+    RefPtr<WTF::StringImpl> m_givenName;
+    RefPtr<WTF::StringImpl> m_middleName;
+    RefPtr<WTF::StringImpl> m_familyName;
+    RefPtr<WTF::StringImpl> m_nickname;
     std::unique_ptr<WebKit::CoreIPCPersonNameComponents> m_phoneticRepresentation;
 }
 

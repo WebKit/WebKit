@@ -25,7 +25,7 @@
 webkit_platform_headers: "CoreIPCStringSet.h"
 
 [WebKitPlatform] class WebKit::CoreIPCStringSet {
-   Vector<String> m_stringSet;
+   Vector<RefPtr<WTF::StringImpl>> m_stringSet;
 }
 
 #endif

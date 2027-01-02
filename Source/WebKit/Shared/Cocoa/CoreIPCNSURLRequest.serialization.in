@@ -94,7 +94,7 @@ header: "CoreIPCNSURLRequest.h"
 };
 
 using WebKit::CoreIPCNSURLRequestData::BodyParts = Variant<WebKit::CoreIPCString, WebKit::CoreIPCData>;
-using WebKit::CoreIPCNSURLRequestData::HeaderField = std::pair<String, Variant<String, Vector<String>>>;
+using WebKit::CoreIPCNSURLRequestData::HeaderField = std::pair<RefPtr<WTF::StringImpl>, Variant<RefPtr<WTF::StringImpl>, Vector<RefPtr<WTF::StringImpl>>>>;
 using WebKit::ProtocolProperties::AppPropertyValue = Variant<bool, WebKit::CoreIPCNumber, WebKit::CoreIPCString, WebKit::CoreIPCData>;
 
 header: "CoreIPCNSURLRequest.h"
@@ -117,7 +117,7 @@ header: "CoreIPCNSURLRequest.h"
     std::optional<WebKit::CoreIPCNumber> maximumRequestCount;
     std::optional<bool> apProxyIsRecursive;
     std::optional<WebKit::APProxyRequestType> requestType;
-    HashMap<String, WebKit::ProtocolProperties::AppPropertyValue> appProperties;
+    HashMap<RefPtr<WTF::StringImpl>, WebKit::ProtocolProperties::AppPropertyValue> appProperties;
 }
 
 header: "CoreIPCNSURLRequest.h"

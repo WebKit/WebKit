@@ -28,6 +28,7 @@
 #if PLATFORM(COCOA)
 
 #import <Foundation/Foundation.h>
+#import <wtf/ArgumentCoder.h>
 #import <wtf/text/WTFString.h>
 
 OBJC_CLASS NSLocale;
@@ -36,22 +37,19 @@ namespace WebKit {
 
 class CoreIPCLocale {
 public:
-    static bool isValidIdentifier(const String&);
+    static bool isValidIdentifier(StringImpl*);
 
     CoreIPCLocale(NSLocale *);
-    CoreIPCLocale(String&&);
+    CoreIPCLocale(RefPtr<StringImpl>&&);
 
     RetainPtr<id> toID() const;
 
-    String identfier() const
-    {
-        return m_identifier;
-    }
-
 private:
-    static std::optional<String> canonicalLocaleStringReplacement(const String& identifier);
+    friend struct IPC::ArgumentCoder<CoreIPCLocale>;
 
-    String m_identifier;
+    static RefPtr<StringImpl> canonicalLocaleStringReplacement(StringImpl* identifier);
+
+    RefPtr<StringImpl> m_identifier;
 };
 
 }

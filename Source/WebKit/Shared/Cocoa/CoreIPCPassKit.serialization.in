@@ -27,10 +27,10 @@ secure_coding_header: <pal/cocoa/PassKitSoftLink.h>
 
 [CustomHeader, WebKitPlatform] class WebKit::CoreIPCPKContact {
     std::optional<WebKit::CoreIPCPersonNameComponents> m_name;
-    String m_emailAddress;
+    RefPtr<WTF::StringImpl> m_emailAddress;
     std::optional<WebKit::CoreIPCCNPhoneNumber> m_phoneNumber;
     std::optional<WebKit::CoreIPCCNPostalAddress> m_postalAddress;
-    String m_supplementarySublocality;
+    RefPtr<WTF::StringImpl> m_supplementarySublocality;
 }
 
 webkit_platform_headers: "CoreIPCPKSecureElementPass.h"
