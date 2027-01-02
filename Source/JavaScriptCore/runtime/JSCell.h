@@ -203,7 +203,7 @@ public:
 
     // Object operations, with the toObject operation included.
     inline const ClassInfo* classInfo() const; // Defined inline in Structure.h
-    JS_EXPORT_PRIVATE bool validateIsNotSweeping() const;
+    JS_EXPORT_PRIVATE bool isNotSweeping() const;
     const MethodTable* methodTable() const;
     static bool put(JSCell*, JSGlobalObject*, PropertyName, JSValue, PutPropertySlot&);
     static bool putByIndex(JSCell*, JSGlobalObject*, unsigned propertyName, JSValue, bool shouldThrow);

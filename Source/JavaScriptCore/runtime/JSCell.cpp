@@ -176,10 +176,10 @@ bool JSCell::isObjectSlow() const
     return isObject();
 }
 
-bool JSCell::validateIsNotSweeping() const
+bool JSCell::isNotSweeping() const
 {
-    ASSERT_IMPLIES(vm().currentThreadIsHoldingAPILock(), vm().heap.mutatorState() != MutatorState::Sweeping);
-    return !vm().currentThreadIsHoldingAPILock() || vm().heap.mutatorState() != MutatorState::Sweeping;
+    VM& vm = this->vm();
+    return !vm.currentThreadIsHoldingAPILock() || vm.heap.mutatorState() != MutatorState::Sweeping;
 }
 
 bool JSCell::inheritsSlow(const ClassInfo* info) const
