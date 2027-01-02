@@ -43,8 +43,8 @@ protected:
 public:
     // InspectorInstrumentation
     void frameWindowDiscarded(LocalDOMWindow&);
-    void didReceiveResponse(const String& networkRequestId, const ResourceResponse&);
-    void didFailLoading(const String& networkRequestId, const ResourceError&);
+    void didReceiveResponse(RefPtr<StringImpl>&& networkRequestId, const ResourceResponse&);
+    void didFailLoading(RefPtr<StringImpl>&& networkRequestId, const ResourceError&);
 };
 
 } // namespace WebCore

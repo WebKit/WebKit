@@ -950,7 +950,7 @@ void ProxyingNetworkAgent::requestWillBeSent(ResourceID resourceID, FrameID fram
     if (redirectResponse)
         redirectResponseObject = buildObjectForResourceResponse(*redirectResponse, std::nullopt);
 
-    m_frontendDispatcher->requestWillBeSent(requestId.impl(), frameIdString.impl(), loaderId.impl(), documentURL.impl(), WTF::move(requestObject), timestamp, walltime, WTF::move(initiatorObject), WTF::move(redirectResponseObject), toProtocolResourceType(resourceType), targetID.impl());
+    m_frontendDispatcher->requestWillBeSent(WTF::move(requestId), WTF::move(frameIdString), loaderId.impl(), documentURL.impl(), WTF::move(requestObject), timestamp, walltime, WTF::move(initiatorObject), WTF::move(redirectResponseObject), toProtocolResourceType(resourceType), targetID.impl());
 }
 
 void ProxyingNetworkAgent::responseReceived(ResourceID resourceID, FrameID frameID, const String& loaderId, const ResourceResponse& response, ResourceType resourceType, double timestamp, std::optional<MonotonicTime> resourceLoadStartTime)
@@ -963,7 +963,7 @@ void ProxyingNetworkAgent::responseReceived(ResourceID resourceID, FrameID frame
     auto responseObject = buildObjectForResourceResponse(response, resourceLoadStartTime);
 
     if (responseObject)
-        m_frontendDispatcher->responseReceived(requestId.impl(), frameIdString.impl(), loaderId.impl(), timestamp, toProtocolResourceType(resourceType), responseObject.releaseNonNull());
+        m_frontendDispatcher->responseReceived(WTF::move(requestId), WTF::move(frameIdString), loaderId.impl(), timestamp, toProtocolResourceType(resourceType), responseObject.releaseNonNull());
 }
 
 void ProxyingNetworkAgent::dataReceived(ResourceID resourceID, int dataLength, int encodedDataLength, double timestamp)
@@ -972,7 +972,7 @@ void ProxyingNetworkAgent::dataReceived(ResourceID resourceID, int dataLength, i
         return;
 
     auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
-    m_frontendDispatcher->dataReceived(requestId.impl(), timestamp, dataLength, encodedDataLength);
+    m_frontendDispatcher->dataReceived(WTF::move(requestId), timestamp, dataLength, encodedDataLength);
 }
 
 void ProxyingNetworkAgent::loadingFinished(ResourceID resourceID, double timestamp, const String& sourceMapURL, NetworkLoadMetrics&& metrics)
@@ -981,7 +981,7 @@ void ProxyingNetworkAgent::loadingFinished(ResourceID resourceID, double timesta
         return;
 
     auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
-    m_frontendDispatcher->loadingFinished(requestId.impl(), timestamp, sourceMapURL.impl(), ResourceUtilities::buildObjectForMetrics(metrics));
+    m_frontendDispatcher->loadingFinished(WTF::move(requestId), timestamp, sourceMapURL.impl(), ResourceUtilities::buildObjectForMetrics(metrics));
 }
 
 void ProxyingNetworkAgent::loadingFailed(IPC::Connection& connection, ResourceID resourceID, double timestamp, const String& errorText, bool canceled)
@@ -994,9 +994,9 @@ void ProxyingNetworkAgent::loadingFailed(IPC::Connection& connection, ResourceID
 
     auto requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
     // A paused load that fails (for example, its frame went away) has nothing left to resolve.
-    m_pendingInterceptRequests.remove(requestId.impl());
-    m_pendingInterceptResponses.remove(requestId.impl());
-    m_frontendDispatcher->loadingFailed(requestId.impl(), timestamp, errorText.impl(), canceled);
+    m_pendingInterceptRequests.remove(requestId);
+    m_pendingInterceptResponses.remove(requestId);
+    m_frontendDispatcher->loadingFailed(WTF::move(requestId), timestamp, errorText.impl(), canceled);
 }
 
 void ProxyingNetworkAgent::requestServedFromMemoryCache(ResourceID resourceID, FrameID frameID, const String& loaderId, const String& documentURL, IPC::Untrusted<URL>&& untrustedURL, const ResourceResponse& response, ResourceType resourceType, const String& sourceMapURL, uint64_t bodySize, double timestamp, InitiatorData&& initiator)
@@ -1021,7 +1021,7 @@ void ProxyingNetworkAgent::requestServedFromMemoryCache(ResourceID resourceID, F
     if (!sourceMapURL.isEmpty())
         cachedResourceObject->setSourceMapURL(sourceMapURL.impl());
 
-    m_frontendDispatcher->requestServedFromMemoryCache(requestId.impl(), frameIdString.impl(), loaderId.impl(), documentURL.impl(), timestamp, ResourceUtilities::buildInitiatorObject(initiator), WTF::move(cachedResourceObject));
+    m_frontendDispatcher->requestServedFromMemoryCache(WTF::move(requestId), WTF::move(frameIdString), loaderId.impl(), documentURL.impl(), timestamp, ResourceUtilities::buildInitiatorObject(initiator), WTF::move(cachedResourceObject));
 }
 
 // WebSocket events. Only FrameNetworkAgentProxy sends these, so each socket is reported once, by the process
@@ -1051,7 +1051,7 @@ static Ref<Protocol::Network::WebSocketFrame> buildObjectForWebSocketFrame(int o
 
 void ProxyingNetworkAgent::closeWebSocketsMatching(NOESCAPE const Function<bool(const WebSocketKey&, const OpenWebSocket&)>& predicate)
 {
-    Vector<String> closedRequestIds;
+    Vector<RefPtr<StringImpl>> closedRequestIds;
     m_openWebSockets.removeIf([&](auto& entry) {
         if (!predicate(entry.key, entry.value))
             return false;
@@ -1069,7 +1069,7 @@ void ProxyingNetworkAgent::closeWebSocketsMatching(NOESCAPE const Function<bool(
     for (auto& requestId : borrow(closedRequestIds)) {
         if (!m_enabled)
             break;
-        m_frontendDispatcher->webSocketClosed(requestId.impl(), timestamp);
+        m_frontendDispatcher->webSocketClosed(requestId.copyRef(), timestamp);
     }
 }
 
@@ -1103,7 +1103,7 @@ void ProxyingNetworkAgent::webSocketCreated(IPC::Connection& connection, WebCore
 
     auto requestId = IdentifierRegistry::protocolWebSocketRequestId(processID, channelID);
     auto frameIdString = IdentifierRegistry::protocolFrameId(frameID, processID);
-    m_frontendDispatcher->webSocketCreated(requestId.impl(), requestURL.impl(), frameIdString.impl(), loaderId.impl());
+    m_frontendDispatcher->webSocketCreated(WTF::move(requestId), requestURL.impl(), WTF::move(frameIdString), loaderId.impl());
 }
 
 void ProxyingNetworkAgent::webSocketWillSendHandshakeRequest(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, double timestamp, double walltime, const HTTPHeaderMap& headers)
@@ -1122,7 +1122,7 @@ void ProxyingNetworkAgent::webSocketWillSendHandshakeRequest(IPC::Connection& co
     auto requestObject = Protocol::Network::WebSocketRequest::create()
         .setHeaders(ResourceUtilities::buildObjectForHeaders(headers))
         .release();
-    m_frontendDispatcher->webSocketWillSendHandshakeRequest(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID).releaseImpl(), timestamp, walltime, WTF::move(requestObject));
+    m_frontendDispatcher->webSocketWillSendHandshakeRequest(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, walltime, WTF::move(requestObject));
 }
 
 void ProxyingNetworkAgent::webSocketHandshakeResponseReceived(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, double timestamp, int statusCode, const String& statusText, const HTTPHeaderMap& headers)
@@ -1141,7 +1141,7 @@ void ProxyingNetworkAgent::webSocketHandshakeResponseReceived(IPC::Connection& c
         .setStatusText(statusText.impl())
         .setHeaders(ResourceUtilities::buildObjectForHeaders(headers))
         .release();
-    m_frontendDispatcher->webSocketHandshakeResponseReceived(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID).releaseImpl(), timestamp, WTF::move(responseObject));
+    m_frontendDispatcher->webSocketHandshakeResponseReceived(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, WTF::move(responseObject));
 }
 
 void ProxyingNetworkAgent::webSocketFrameReceived(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, double timestamp, int opcode, bool mask, const String& payloadData, uint64_t payloadLength)
@@ -1155,7 +1155,7 @@ void ProxyingNetworkAgent::webSocketFrameReceived(IPC::Connection& connection, W
     if (it == m_openWebSockets.end() || !it->value.didSendHandshakeRequest)
         return;
 
-    m_frontendDispatcher->webSocketFrameReceived(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID).releaseImpl(), timestamp, buildObjectForWebSocketFrame(opcode, mask, payloadData, payloadLength));
+    m_frontendDispatcher->webSocketFrameReceived(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, buildObjectForWebSocketFrame(opcode, mask, payloadData, payloadLength));
 }
 
 void ProxyingNetworkAgent::webSocketFrameSent(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, double timestamp, int opcode, bool mask, const String& payloadData, uint64_t payloadLength)
@@ -1169,7 +1169,7 @@ void ProxyingNetworkAgent::webSocketFrameSent(IPC::Connection& connection, WebCo
     if (it == m_openWebSockets.end() || !it->value.didSendHandshakeRequest)
         return;
 
-    m_frontendDispatcher->webSocketFrameSent(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID).releaseImpl(), timestamp, buildObjectForWebSocketFrame(opcode, mask, payloadData, payloadLength));
+    m_frontendDispatcher->webSocketFrameSent(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, buildObjectForWebSocketFrame(opcode, mask, payloadData, payloadLength));
 }
 
 void ProxyingNetworkAgent::webSocketFrameError(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, double timestamp, const String& errorMessage)
@@ -1183,7 +1183,7 @@ void ProxyingNetworkAgent::webSocketFrameError(IPC::Connection& connection, WebC
     if (it == m_openWebSockets.end() || !it->value.didSendHandshakeRequest)
         return;
 
-    m_frontendDispatcher->webSocketFrameError(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID).releaseImpl(), timestamp, errorMessage.impl());
+    m_frontendDispatcher->webSocketFrameError(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp, errorMessage.impl());
 }
 
 void ProxyingNetworkAgent::webSocketClosed(IPC::Connection& connection, WebCore::ProcessIdentifier processID, uint64_t channelID, double timestamp)
@@ -1197,7 +1197,7 @@ void ProxyingNetworkAgent::webSocketClosed(IPC::Connection& connection, WebCore:
     if (!openWebSocket || !openWebSocket->didSendHandshakeRequest)
         return;
 
-    m_frontendDispatcher->webSocketClosed(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID).releaseImpl(), timestamp);
+    m_frontendDispatcher->webSocketClosed(IdentifierRegistry::protocolWebSocketRequestId(processID, channelID), timestamp);
 }
 
 void ProxyingNetworkAgent::requestIntercepted(IPC::Connection& connection, ResourceID resourceID, const ResourceRequest& request)
@@ -1205,7 +1205,7 @@ void ProxyingNetworkAgent::requestIntercepted(IPC::Connection& connection, Resou
     // The resolution is routed to the process named by the resource id, so only the process that paused the load may name it.
     MESSAGE_CHECK_BASE(resourceID.processIdentifier() == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
 
-    RefPtr requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object()).releaseImpl();
+    RefPtr requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
 
     // Nobody can resolve the pause once Web Inspector stopped intercepting; let the load go on.
     if (!m_enabled || !m_interceptionEnabled) {
@@ -1221,7 +1221,7 @@ void ProxyingNetworkAgent::responseIntercepted(IPC::Connection& connection, Reso
 {
     MESSAGE_CHECK_BASE(resourceID.processIdentifier() == WebKit::WebProcessProxy::fromConnection(connection)->coreProcessIdentifier(), connection);
 
-    RefPtr requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object()).releaseImpl();
+    RefPtr requestId = IdentifierRegistry::protocolRequestId(resourceID.processIdentifier(), resourceID.object());
 
     auto responseObject = buildObjectForResourceResponse(response, std::nullopt);
     if (!m_enabled || !m_interceptionEnabled || !responseObject) {

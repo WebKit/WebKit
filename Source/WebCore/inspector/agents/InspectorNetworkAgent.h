@@ -141,7 +141,7 @@ public:
     void interceptResponse(const ResourceResponse&, ResourceLoaderIdentifier, CompletionHandler<void(const ResourceResponse&, RefPtr<FragmentedSharedBuffer>)>&&) override;
     void interceptRequest(ResourceLoader&, Function<void(const ResourceRequest&)>&&) override;
 
-    String requestIdentifier(ResourceLoaderIdentifier) const override;
+    RefPtr<StringImpl> requestIdentifier(ResourceLoaderIdentifier) const override;
 
     void searchOtherRequests(const JSC::Yarr::RegularExpression&, Ref<JSON::ArrayOf<Inspector::Protocol::Page::SearchResult>>&, const HashSet<String>& alreadySearchedURLs);
     void searchInRequest(Inspector::Protocol::ErrorString&, StringImpl*, StringImpl* query, bool caseSensitive, bool isRegex, RefPtr<JSON::ArrayOf<Inspector::Protocol::GenericTypes::SearchMatch>>&);
@@ -149,8 +149,8 @@ public:
 protected:
     InspectorNetworkAgent(WebAgentContext&, const NetworkResourcesData::Settings&);
 
-    virtual String loaderIdentifier(DocumentLoader*) = 0;
-    virtual String frameIdentifier(DocumentLoader*) = 0;
+    virtual RefPtr<StringImpl> loaderIdentifier(DocumentLoader*) = 0;
+    virtual RefPtr<StringImpl> frameIdentifier(DocumentLoader*) = 0;
     virtual Vector<Ref<WebSocket>> activeWebSockets() WTF_REQUIRES_LOCK(WebSocket::allActiveWebSocketsLock()) = 0;
     virtual void setResourceCachingDisabledInternal(bool) = 0;
 #if ENABLE(INSPECTOR_NETWORK_THROTTLING)
@@ -183,12 +183,12 @@ private:
     const UniqueRef<NetworkResourcesData> m_resourcesData;
 
     MemoryCompactRobinHoodHashMap<String, String> m_extraRequestHeaders;
-    HashMap<ResourceLoaderIdentifier, String> m_documentRequestIdentifiers;
+    HashMap<ResourceLoaderIdentifier, RefPtr<StringImpl>> m_documentRequestIdentifiers;
     HashSet<ResourceLoaderIdentifier> m_hiddenRequestIdentifiers;
 
     Vector<Inspector::Intercept> m_intercepts;
-    MemoryCompactRobinHoodHashMap<String, std::unique_ptr<Inspector::PendingInterceptRequest>> m_pendingInterceptRequests;
-    MemoryCompactRobinHoodHashMap<String, std::unique_ptr<Inspector::PendingInterceptResponse>> m_pendingInterceptResponses;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, std::unique_ptr<Inspector::PendingInterceptRequest>> m_pendingInterceptRequests;
+    MemoryCompactRobinHoodHashMap<RefPtr<StringImpl>, std::unique_ptr<Inspector::PendingInterceptResponse>> m_pendingInterceptResponses;
 
     // FIXME: InspectorNetworkAgent should not be aware of style recalculation.
     RefPtr<Inspector::Protocol::Network::Initiator> m_styleRecalculationInitiator;

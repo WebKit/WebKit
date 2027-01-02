@@ -57,7 +57,7 @@ Ref<InspectorShaderProgram> InspectorShaderProgram::create(WebGLProgram& program
 }
 
 InspectorShaderProgram::InspectorShaderProgram(WebGLProgram& program, InspectorCanvas& inspectorCanvas)
-    : m_identifier(makeString("program:"_s, generateInspectorObjectIdentifierString()))
+    : m_identifier(makeStringImpl("program:"_s, generateInspectorObjectIdentifierString()))
     , m_canvas(inspectorCanvas)
     , m_program(program)
 {
@@ -79,7 +79,7 @@ Ref<InspectorShaderProgram> InspectorShaderProgram::create(GPURenderPipeline& pi
 }
 
 InspectorShaderProgram::InspectorShaderProgram(GPUComputePipeline& pipeline, InspectorCanvas& inspectorCanvas)
-    : m_identifier(makeString("pipeline:"_s, generateInspectorObjectIdentifierString()))
+    : m_identifier(makeStringImpl("pipeline:"_s, generateInspectorObjectIdentifierString()))
     , m_canvas(inspectorCanvas)
     , m_program(pipeline)
 {
@@ -87,7 +87,7 @@ InspectorShaderProgram::InspectorShaderProgram(GPUComputePipeline& pipeline, Ins
 }
 
 InspectorShaderProgram::InspectorShaderProgram(GPURenderPipeline& pipeline, InspectorCanvas& inspectorCanvas)
-    : m_identifier(makeString("pipeline:"_s, generateInspectorObjectIdentifierString()))
+    : m_identifier(makeStringImpl("pipeline:"_s, generateInspectorObjectIdentifierString()))
     , m_canvas(inspectorCanvas)
     , m_program(pipeline)
 {
@@ -434,9 +434,9 @@ Ref<Inspector::Protocol::Canvas::ShaderProgram> InspectorShaderProgram::buildObj
 #endif // ENABLE(WEBGL) || ENABLE(WEBGPU)
     auto payload = Inspector::Protocol::Canvas::ShaderProgram::create()
 
-        .setProgramId(m_identifier.impl())
+        .setProgramId(m_identifier.copyRef())
         .setProgramType(programType)
-        .setCanvasId(m_canvas->identifier().impl())
+        .setCanvasId(m_canvas->identifier())
         .release();
     if (sharesVertexFragmentShader)
         payload->setSharesVertexFragmentShader(true);

@@ -52,10 +52,10 @@ static WebCore::ProcessIdentifier hostingProcessForFrame(const WebCore::Frame& f
     return WebCore::Process::identifier();
 }
 
-String IdentifierRegistry::loaderId(WebCore::DocumentLoader* loader)
+RefPtr<StringImpl> IdentifierRegistry::loaderId(WebCore::DocumentLoader* loader)
 {
     if (!loader)
-        return emptyString();
+        return StringImpl::emptySingleton();
 
     // Derive the id from the loader's navigationID, which is assigned at provisional-load start and
     // stays fixed for the load. The Network stream computes this at the main resource's
@@ -63,7 +63,7 @@ String IdentifierRegistry::loaderId(WebCore::DocumentLoader* loader)
     // on navigationID makes both arrive at the same string. It is qualified with the process that
     // minted it, which may be the UIProcess or this process.
     if (auto navigationID = loader->navigationID())
-        return makeString("loader-"_s, navigationID->processIdentifier().toUInt64(), '.', navigationID->object().toUInt64());
+        return makeStringImpl("loader-"_s, navigationID->processIdentifier().toUInt64(), '.', navigationID->object().toUInt64());
 
     // Fallback only when no navigationID exists yet (early instrumentation / non-navigation loads):
     // keep a stable per-loader id.
@@ -72,12 +72,12 @@ String IdentifierRegistry::loaderId(WebCore::DocumentLoader* loader)
     }).iterator->value;
 }
 
-String IdentifierRegistry::takeLoader(WebCore::DocumentLoader& loader)
+RefPtr<StringImpl> IdentifierRegistry::takeLoader(WebCore::DocumentLoader& loader)
 {
     return m_loaderToIdentifier.take(&loader);
 }
 
-String IdentifierRegistry::protocolFrameId(const WebCore::Frame& frame)
+RefPtr<StringImpl> IdentifierRegistry::protocolFrameId(const WebCore::Frame& frame)
 {
     return protocolFrameId(frame.frameID(), hostingProcessForFrame(frame));
 }
@@ -90,13 +90,13 @@ WebCore::Frame* LegacyIdentifierRegistry::frameForId(StringImpl* frameId)
     return isEmpty(frameId) ? nullptr : m_identifierToFrame.get(frameId);
 }
 
-String LegacyIdentifierRegistry::frameId(const WebCore::Frame* frame)
+RefPtr<StringImpl> LegacyIdentifierRegistry::frameId(const WebCore::Frame* frame)
 {
     if (!frame)
-        return emptyString();
+        return StringImpl::emptySingleton();
     return m_frameToIdentifier.ensure(*frame, [this, frame] {
         auto identifier = WebCore::generateInspectorObjectIdentifierString();
-        m_identifierToFrame.set(identifier.impl(), frame);
+        m_identifierToFrame.set(identifier, frame);
         return identifier;
     }).iterator->value;
 }
@@ -109,11 +109,11 @@ RefPtr<WebCore::LocalFrame> LegacyIdentifierRegistry::assertFrame(Protocol::Erro
     return frame;
 }
 
-String LegacyIdentifierRegistry::takeFrame(const WebCore::Frame& frame)
+RefPtr<StringImpl> LegacyIdentifierRegistry::takeFrame(const WebCore::Frame& frame)
 {
     auto identifier = m_frameToIdentifier.take(frame);
-    if (!identifier.isNull())
-        m_identifierToFrame.remove(identifier.impl());
+    if (identifier)
+        m_identifierToFrame.remove(identifier);
     return identifier;
 }
 
@@ -124,16 +124,12 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(BackendIdentifierRegistry);
 BackendIdentifierRegistry::BackendIdentifierRegistry() = default;
 BackendIdentifierRegistry::~BackendIdentifierRegistry() = default;
 
-String BackendIdentifierRegistry::frameId(const WebCore::Frame* frame)
+RefPtr<StringImpl> BackendIdentifierRegistry::frameId(const WebCore::Frame* frame)
 {
     if (!frame)
-        return emptyString();
+        return StringImpl::emptySingleton();
     auto identifier = protocolFrameId(*frame);
-    // Look up first: set() with a raw StringImpl* would build a RefPtr key even when the frame is already registered.
-    if (auto it = m_identifierToFrame.find(identifier.impl()); it != m_identifierToFrame.end())
-        it->value = frame;
-    else
-        m_identifierToFrame.add(identifier.impl(), frame);
+    m_identifierToFrame.set(identifier, frame);
     return identifier;
 }
 
@@ -150,10 +146,10 @@ RefPtr<WebCore::LocalFrame> BackendIdentifierRegistry::assertFrame(Protocol::Err
     return frame;
 }
 
-String BackendIdentifierRegistry::takeFrame(const WebCore::Frame& frame)
+RefPtr<StringImpl> BackendIdentifierRegistry::takeFrame(const WebCore::Frame& frame)
 {
     auto identifier = protocolFrameId(frame);
-    m_identifierToFrame.remove(identifier.impl());
+    m_identifierToFrame.remove(identifier);
     return identifier;
 }
 

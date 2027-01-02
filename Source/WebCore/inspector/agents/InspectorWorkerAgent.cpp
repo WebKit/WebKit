@@ -150,7 +150,7 @@ void InspectorWorkerAgent::connectToWorkerInspectorProxy(WorkerInspectorProxy& p
 {
     proxy.connectToWorkerInspectorController(m_pageChannel);
 
-    m_connectedProxies.set(proxy.identifier(), proxy);
+    m_connectedProxies.set(proxy.identifier().impl(), proxy);
 
     m_frontendDispatcher->workerCreated(proxy.identifier().impl(), proxy.url().string(), proxy.name().impl());
 }
@@ -159,7 +159,7 @@ void InspectorWorkerAgent::disconnectFromWorkerInspectorProxy(WorkerInspectorPro
 {
     m_frontendDispatcher->workerTerminated(proxy.identifier().impl());
 
-    m_connectedProxies.remove(proxy.identifier());
+    m_connectedProxies.remove(proxy.identifier().impl());
 
     proxy.disconnectFromWorkerInspectorController();
 }

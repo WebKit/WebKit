@@ -94,11 +94,11 @@ protected:
     virtual Inspector::Protocol::DOM::NodeId pushStyleableElementToFrontend(const Styleable&) = 0;
 
 private:
-    NODELETE String findAnimationId(WebAnimation&);
+    NODELETE RefPtr<StringImpl> findAnimationId(WebAnimation&);
     RefPtr<WebAnimation> assertAnimation(Inspector::Protocol::ErrorString&, StringImpl* animationId);
     void bindAnimation(WebAnimation&, RefPtr<Inspector::Protocol::Console::StackTrace> backtrace);
     void animationBindingTimerFired();
-    void unbindAnimation(const String& animationId);
+    void unbindAnimation(StringImpl* animationId);
     void animationDestroyedTimerFired();
     void reset();
 
@@ -117,12 +117,12 @@ private:
     WeakHashMap<WebAnimation, Ref<Inspector::Protocol::Console::StackTrace>, WeakPtrImplWithEventTargetData> m_animationsPendingBinding;
     Timer m_animationBindingTimer;
 
-    Vector<String> m_removedAnimationIds;
+    Vector<RefPtr<StringImpl>> m_removedAnimationIds;
     Timer m_animationDestroyedTimer;
 
     struct TrackedStyleOriginatedAnimationData {
         WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(TrackedStyleOriginatedAnimationData);
-        String trackingAnimationId;
+        RefPtr<StringImpl> trackingAnimationId;
         ComputedEffectTiming lastComputedTiming;
     };
     WeakHashMap<StyleOriginatedAnimation, UniqueRef<TrackedStyleOriginatedAnimationData>, WeakPtrImplWithEventTargetData> m_trackedStyleOriginatedAnimationData;

@@ -47,14 +47,14 @@ WorkerNetworkAgent::WorkerNetworkAgent(WorkerAgentContext& context)
 
 WorkerNetworkAgent::~WorkerNetworkAgent() = default;
 
-String WorkerNetworkAgent::loaderIdentifier(DocumentLoader*)
+RefPtr<StringImpl> WorkerNetworkAgent::loaderIdentifier(DocumentLoader*)
 {
-    return { };
+    return nullptr;
 }
 
-String WorkerNetworkAgent::frameIdentifier(DocumentLoader*)
+RefPtr<StringImpl> WorkerNetworkAgent::frameIdentifier(DocumentLoader*)
 {
-    return { };
+    return nullptr;
 }
 
 Vector<Ref<WebSocket>> WorkerNetworkAgent::activeWebSockets()

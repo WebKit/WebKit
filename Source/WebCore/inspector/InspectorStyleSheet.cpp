@@ -1430,7 +1430,7 @@ RefPtr<Inspector::Protocol::CSS::CSSStyleSheetHeader> InspectorStyleSheet::build
         .setDisabled(styleSheet->disabled())
         .setSourceURL(finalURL().releaseImpl())
         .setTitle(styleSheet->title().releaseImpl())
-        .setFrameId(protect(m_identifierRegistry)->frameId(frame.get()).releaseImpl())
+        .setFrameId(protect(m_identifierRegistry)->frameId(frame.get()))
         .setIsInline(styleSheet->isInline() && styleSheet->startPosition() != TextPosition())
         .setStartLine(styleSheet->startPosition().m_line.zeroBasedInt())
         .setStartColumn(styleSheet->startPosition().m_column.zeroBasedInt())

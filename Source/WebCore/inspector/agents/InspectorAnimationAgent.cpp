@@ -417,9 +417,9 @@ NODELETE static bool isDelayed(const ComputedEffectTiming& computedTiming)
     return computedTiming.localTime.value() < (computedTiming.endTime - computedTiming.activeDuration);
 }
 
-static String generateTrackingAnimationId()
+static RefPtr<StringImpl> generateTrackingAnimationId()
 {
-    return makeString("animation:"_s, generateInspectorObjectIdentifierString());
+    return makeStringImpl("animation:"_s, generateInspectorObjectIdentifierString());
 }
 
 void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, KeyframeEffect& keyframeEffect, const ComputedEffectTiming& computedTiming)
@@ -467,7 +467,7 @@ void InspectorAnimationAgent::willApplyKeyframeEffect(const Styleable& target, K
         return;
 
     auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-        .setTrackingAnimationId(trackingData.trackingAnimationId.impl())
+        .setTrackingAnimationId(trackingData.trackingAnimationId.copyRef())
         .setAnimationState(animationAnimationState.value())
         .release();
 
@@ -494,7 +494,7 @@ void InspectorAnimationAgent::didChangeStyleOriginatedAnimationPhase(StyleOrigin
             return;
 
         auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-            .setTrackingAnimationId(generateTrackingAnimationId().releaseImpl())
+            .setTrackingAnimationId(generateTrackingAnimationId())
             .setAnimationState(Inspector::Protocol::Animation::AnimationState::Canceled)
             .release();
         setTrackingUpdateDetails(event.get(), *target, animation);
@@ -515,7 +515,7 @@ void InspectorAnimationAgent::didChangeStyleOriginatedAnimationPhase(StyleOrigin
         return;
 
     auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-        .setTrackingAnimationId(trackingData.trackingAnimationId.impl())
+        .setTrackingAnimationId(trackingData.trackingAnimationId.copyRef())
         .setAnimationState(Inspector::Protocol::Animation::AnimationState::Done)
         .release();
     m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));
@@ -530,11 +530,11 @@ void InspectorAnimationAgent::willDestroyStyleOriginatedAnimation(StyleOriginate
 void InspectorAnimationAgent::didChangeWebAnimationName(WebAnimation& animation)
 {
     // The `animationId` may be empty if Animation is tracking but not enabled.
-    auto animationId = findAnimationId(animation);
-    if (animationId.isEmpty())
+    RefPtr animationId = findAnimationId(animation);
+    if (isEmpty(animationId))
         return;
 
-    m_frontendDispatcher->nameChanged(animationId.impl(), animation.id().impl());
+    m_frontendDispatcher->nameChanged(WTF::move(animationId), animation.id().impl());
 }
 
 void InspectorAnimationAgent::didSetWebAnimationEffect(WebAnimation& animation)
@@ -552,13 +552,13 @@ void InspectorAnimationAgent::didChangeWebAnimationEffectTiming(WebAnimation& an
         return;
 
     // The `animationId` may be empty if Animation is tracking but not enabled.
-    auto animationId = findAnimationId(animation);
-    if (animationId.isEmpty())
+    RefPtr animationId = findAnimationId(animation);
+    if (isEmpty(animationId))
         return;
 
     m_animationsIgnoringEffectChanges.add(animation);
 
-    m_frontendDispatcher->effectChanged(animationId.impl());
+    m_frontendDispatcher->effectChanged(WTF::move(animationId));
 }
 
 void InspectorAnimationAgent::didChangeWebAnimationEffectTarget(WebAnimation& animation)
@@ -567,18 +567,18 @@ void InspectorAnimationAgent::didChangeWebAnimationEffectTarget(WebAnimation& an
         return;
 
     // The `animationId` may be empty if Animation is tracking but not enabled.
-    auto animationId = findAnimationId(animation);
-    if (animationId.isEmpty())
+    RefPtr animationId = findAnimationId(animation);
+    if (isEmpty(animationId))
         return;
 
     m_animationsIgnoringTargetChanges.add(animation);
 
-    m_frontendDispatcher->targetChanged(animationId.impl());
+    m_frontendDispatcher->targetChanged(WTF::move(animationId));
 }
 
 void InspectorAnimationAgent::didCreateWebAnimation(WebAnimation& animation)
 {
-    if (!findAnimationId(animation).isEmpty()) {
+    if (!isEmpty(findAnimationId(animation))) {
         ASSERT_NOT_REACHED();
         return;
     }
@@ -602,8 +602,8 @@ void InspectorAnimationAgent::willDestroyWebAnimation(WebAnimation& animation)
         stopTrackingStyleOriginatedAnimation(*styleOriginatedAnimation);
 
     // The `animationId` may be empty if Animation is tracking but not enabled.
-    auto animationId = findAnimationId(animation);
-    if (!animationId.isEmpty())
+    RefPtr animationId = findAnimationId(animation);
+    if (!isEmpty(animationId))
         unbindAnimation(animationId);
 }
 
@@ -614,7 +614,7 @@ void InspectorAnimationAgent::frameNavigated(LocalFrame& frame)
         return;
     }
 
-    Vector<String> animationIdsToRemove;
+    Vector<RefPtr<StringImpl>> animationIdsToRemove;
     for (auto& [animationId, weakAnimation] : m_animationIdMap) {
         RefPtr animation = weakAnimation.get();
         if (!animation) {
@@ -622,13 +622,13 @@ void InspectorAnimationAgent::frameNavigated(LocalFrame& frame)
             continue;
         }
         if (RefPtr document = dynamicDowncast<Document>(animation->scriptExecutionContext()); document && document->frame() == &frame)
-            animationIdsToRemove.append(animationId.get());
+            animationIdsToRemove.append(animationId);
     }
     for (const auto& animationId : borrow(animationIdsToRemove))
         unbindAnimation(animationId);
 }
 
-String InspectorAnimationAgent::findAnimationId(WebAnimation& animation)
+RefPtr<StringImpl> InspectorAnimationAgent::findAnimationId(WebAnimation& animation)
 {
     for (auto& [animationId, existingAnimation] : m_animationIdMap) {
         if (!existingAnimation) {
@@ -636,9 +636,9 @@ String InspectorAnimationAgent::findAnimationId(WebAnimation& animation)
             continue;
         }
         if (existingAnimation.get() == &animation)
-            return animationId.get();
+            return animationId;
     }
-    return nullString();
+    return nullptr;
 }
 
 RefPtr<WebAnimation> InspectorAnimationAgent::assertAnimation(Inspector::Protocol::ErrorString& errorString, StringImpl* animationId)
@@ -651,7 +651,7 @@ RefPtr<WebAnimation> InspectorAnimationAgent::assertAnimation(Inspector::Protoco
 
 void InspectorAnimationAgent::bindAnimation(WebAnimation& animation, RefPtr<Inspector::Protocol::Console::StackTrace> backtrace)
 {
-    RefPtr animationId = makeString("animation:"_s, generateInspectorObjectIdentifierString()).releaseImpl();
+    RefPtr animationId = makeStringImpl("animation:"_s, generateInspectorObjectIdentifierString());
     m_animationIdMap.set(animationId, &animation);
 
     auto animationPayload = Inspector::Protocol::Animation::Animation::create()
@@ -676,9 +676,9 @@ void InspectorAnimationAgent::bindAnimation(WebAnimation& animation, RefPtr<Insp
     m_frontendDispatcher->animationCreated(WTF::move(animationPayload));
 }
 
-void InspectorAnimationAgent::unbindAnimation(const String& animationId)
+void InspectorAnimationAgent::unbindAnimation(StringImpl* animationId)
 {
-    m_animationIdMap.remove(animationId.impl());
+    m_animationIdMap.remove(animationId);
 
     // This can be called in response to GC. Due to the single-process model used in WebKit1, the
     // event must be dispatched from a timer to prevent the frontend from making JS allocations
@@ -695,7 +695,7 @@ void InspectorAnimationAgent::animationDestroyedTimerFired()
         return;
 
     for (auto& identifier : borrow(m_removedAnimationIds))
-        m_frontendDispatcher->animationDestroyed(identifier.impl());
+        m_frontendDispatcher->animationDestroyed(WTF::move(identifier));
 
     m_removedAnimationIds.clear();
 }
@@ -721,7 +721,7 @@ void InspectorAnimationAgent::stopTrackingStyleOriginatedAnimation(StyleOriginat
 
     if (data->lastComputedTiming.phase != AnimationEffectPhase::After && data->lastComputedTiming.phase != AnimationEffectPhase::Idle) {
         auto event = Inspector::Protocol::Animation::TrackingUpdate::create()
-            .setTrackingAnimationId(data->trackingAnimationId.impl())
+            .setTrackingAnimationId(WTF::move(data->trackingAnimationId))
             .setAnimationState(Inspector::Protocol::Animation::AnimationState::Canceled)
             .release();
         m_frontendDispatcher->trackingUpdate(protect(protect(environment())->executionStopwatch())->elapsedTime().seconds(), WTF::move(event));

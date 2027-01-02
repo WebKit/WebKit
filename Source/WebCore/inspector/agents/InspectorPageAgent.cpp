@@ -680,11 +680,11 @@ void InspectorPageAgent::searchInResource(StringImpl* frameId, StringImpl* url, 
     callback->sendSuccess(ContentSearchUtilities::searchInTextByLines(content.impl(), query, caseSensitive && *caseSensitive, isRegex && *isRegex));
 }
 
-static Ref<Inspector::Protocol::Page::SearchResult> buildObjectForSearchResult(const String& frameId, const String& url, int matchesCount)
+static Ref<Inspector::Protocol::Page::SearchResult> buildObjectForSearchResult(RefPtr<StringImpl>&& frameId, const String& url, int matchesCount)
 {
     return Inspector::Protocol::Page::SearchResult::create()
         .setUrl(url.impl())
-        .setFrameId(frameId.impl())
+        .setFrameId(WTF::move(frameId))
         .setMatchesCount(matchesCount)
         .release();
 }
@@ -744,12 +744,12 @@ void InspectorPageAgent::domContentEventFired(LocalFrame& frame)
 {
     if (frame.isMainFrame())
         m_isFirstLayoutAfterOnLoad = true;
-    m_frontendDispatcher->domContentEventFired(timestamp(), frameId(&frame).releaseImpl());
+    m_frontendDispatcher->domContentEventFired(timestamp(), frameId(&frame));
 }
 
 void InspectorPageAgent::loadEventFired(LocalFrame& frame)
 {
-    m_frontendDispatcher->loadEventFired(timestamp(), frameId(&frame).releaseImpl());
+    m_frontendDispatcher->loadEventFired(timestamp(), frameId(&frame));
 }
 
 void InspectorPageAgent::frameNavigated(LocalFrame& frame)
@@ -763,15 +763,15 @@ void InspectorPageAgent::frameAttached(LocalFrame& frame)
         return;
 
     RefPtr parentFrame = frame.tree().parent();
-    m_frontendDispatcher->frameAttached(frameId(&frame).releaseImpl(), (parentFrame ? frameId(parentFrame.get()) : String()).releaseImpl());
+    m_frontendDispatcher->frameAttached(frameId(&frame), parentFrame ? frameId(parentFrame.get()) : nullptr);
 }
 
 void InspectorPageAgent::frameDetached(LocalFrame& frame)
 {
     auto identifier = protect(m_inspectedPage->inspectorController().identifierRegistry())->takeFrame(frame);
-    if (identifier.isNull())
+    if (!identifier)
         return;
-    m_frontendDispatcher->frameDetached(identifier.impl());
+    m_frontendDispatcher->frameDetached(WTF::move(identifier));
 }
 
 void InspectorPageAgent::navigatedWithinDocument(LocalFrame& frame)
@@ -779,7 +779,7 @@ void InspectorPageAgent::navigatedWithinDocument(LocalFrame& frame)
     RefPtr document = frame.document();
     if (!document)
         return;
-    m_frontendDispatcher->navigatedWithinDocument(frameId(&frame).releaseImpl(), document->url().string(), document->baseURL().string());
+    m_frontendDispatcher->navigatedWithinDocument(frameId(&frame), document->url().string(), document->baseURL().string());
 }
 
 Frame* InspectorPageAgent::frameForId(StringImpl* frameId)
@@ -787,12 +787,12 @@ Frame* InspectorPageAgent::frameForId(StringImpl* frameId)
     return protect(m_inspectedPage->inspectorController().identifierRegistry())->frameForId(frameId);
 }
 
-String InspectorPageAgent::frameId(Frame* frame)
+RefPtr<StringImpl> InspectorPageAgent::frameId(Frame* frame)
 {
     return protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(frame);
 }
 
-String InspectorPageAgent::loaderId(DocumentLoader* loader)
+RefPtr<StringImpl> InspectorPageAgent::loaderId(DocumentLoader* loader)
 {
     return protect(m_inspectedPage->inspectorController().identifierRegistry())->loaderId(loader);
 }
@@ -923,14 +923,14 @@ Ref<Inspector::Protocol::Page::Frame> InspectorPageAgent::buildObjectForFrame(Lo
     RefPtr documentLoader = frame->loader().documentLoader();
     RefPtr document = frame->document();
     auto frameObject = Inspector::Protocol::Page::Frame::create()
-        .setId(frameId(frame).releaseImpl())
-        .setLoaderId(loaderId(documentLoader).releaseImpl())
+        .setId(frameId(frame))
+        .setLoaderId(loaderId(documentLoader))
         .setUrl(document->url().string())
         .setMimeType(documentLoader->responseMIMEType().impl())
         .setSecurityOrigin(protect(document->securityOrigin())->toRawString().releaseImpl())
         .release();
     if (frame->tree().parent())
-        frameObject->setParentId(frameId(protect(dynamicDowncast<LocalFrame>(frame->tree().parent()))).releaseImpl());
+        frameObject->setParentId(frameId(protect(dynamicDowncast<LocalFrame>(frame->tree().parent()))));
     if (frame->ownerElement()) {
         String name = frame->ownerElement()->getNameAttribute();
         if (name.isEmpty())
@@ -949,14 +949,14 @@ Ref<Inspector::Protocol::Page::FrameResourceTree> InspectorPageAgent::buildObjec
     if (auto* remoteFrame = dynamicDowncast<RemoteFrame>(frame)) {
         Ref origin = remoteFrame->frameDocumentSecurityOriginOrOpaque();
         auto frameObject = Inspector::Protocol::Page::Frame::create()
-            .setId(Inspector::IdentifierRegistry::protocolFrameId(remoteFrame->frameID(), remoteFrame->hostingProcessIdentifier()).releaseImpl())
+            .setId(Inspector::IdentifierRegistry::protocolFrameId(remoteFrame->frameID(), remoteFrame->hostingProcessIdentifier()))
             .setLoaderId(emptyString().impl())
             .setUrl(origin->toRawString().releaseImpl())
             .setMimeType("text/html"_s)
             .setSecurityOrigin(origin->toRawString().releaseImpl())
             .release();
         if (RefPtr parent = dynamicDowncast<LocalFrame>(frame->tree().parent()))
-            frameObject->setParentId(frameId(parent).releaseImpl());
+            frameObject->setParentId(frameId(parent));
         if (RefPtr ownerElement = remoteFrame->ownerElement()) {
             String name = ownerElement->getNameAttribute();
             if (name.isEmpty())
@@ -975,7 +975,7 @@ Ref<Inspector::Protocol::Page::FrameResourceTree> InspectorPageAgent::buildObjec
         // changes, degrade to a resource-less stub rather than dereferencing null.
         return Inspector::Protocol::Page::FrameResourceTree::create()
             .setFrame(Inspector::Protocol::Page::Frame::create()
-                .setId(frameId(frame).releaseImpl())
+                .setId(frameId(frame))
                 .setLoaderId(emptyString().impl())
                 .setUrl(emptyString().impl())
                 .setMimeType("text/html"_s)

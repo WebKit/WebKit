@@ -72,18 +72,18 @@ Inspector::Protocol::ErrorStringOr<void> PageNetworkAgent::enable()
     return InspectorNetworkAgent::enable();
 }
 
-String PageNetworkAgent::loaderIdentifier(DocumentLoader* loader)
+RefPtr<StringImpl> PageNetworkAgent::loaderIdentifier(DocumentLoader* loader)
 {
     if (loader)
         return protect(m_inspectedPage->inspectorController().identifierRegistry())->loaderId(loader);
-    return { };
+    return nullptr;
 }
 
-String PageNetworkAgent::frameIdentifier(DocumentLoader* loader)
+RefPtr<StringImpl> PageNetworkAgent::frameIdentifier(DocumentLoader* loader)
 {
     if (loader)
         return protect(m_inspectedPage->inspectorController().identifierRegistry())->frameId(protect(loader->frame()));
-    return { };
+    return nullptr;
 }
 
 Vector<Ref<WebSocket>> PageNetworkAgent::activeWebSockets()

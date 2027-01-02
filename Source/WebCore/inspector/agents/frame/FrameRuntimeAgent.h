@@ -70,7 +70,7 @@ private:
     bool vmOutlivesInspectedTarget() const override { return true; }
     void reportExecutionContextCreation();
     void notifyContextCreated(JSC::JSGlobalObject*, const DOMWrapperWorld&, SecurityOrigin* = nullptr);
-    String frameIdForProtocol() const;
+    RefPtr<StringImpl> frameIdForProtocol() const;
 
     const UniqueRef<Inspector::RuntimeFrontendDispatcher> m_frontendDispatcher;
     const Ref<Inspector::RuntimeBackendDispatcher> m_backendDispatcher;

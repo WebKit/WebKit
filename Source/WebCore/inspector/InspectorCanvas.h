@@ -71,7 +71,7 @@ public:
 #endif
     ~InspectorCanvas();
 
-    const String& identifier() const LIFETIME_BOUND { return m_identifier; }
+    StringImpl* identifier() const LIFETIME_BOUND { return m_identifier; }
 
     NODELETE CanvasRenderingContext* canvasContext() const;
 #if ENABLE(WEBGPU)
@@ -81,7 +81,7 @@ public:
     HashSet<Ref<HTMLCanvasElement>> canvasElements() const;
 
     Vector<IntSize> sizes() const;
-    Vector<String> cssCanvasNames() const;
+    Vector<RefPtr<StringImpl>> cssCanvasNames() const;
 
     ScriptExecutionContext* scriptExecutionContext() const;
 
@@ -108,7 +108,7 @@ public:
     void finalizeFrame();
     void markCurrentFrameIncomplete();
 
-    void setRecordingName(const String& name) { m_recordingName = name; }
+    void setRecordingName(RefPtr<StringImpl>&& name) { m_recordingName = WTF::move(name); }
 
     NODELETE void setBufferLimit(long);
     NODELETE bool hasBufferSpace() const;
@@ -157,14 +157,14 @@ private:
     int indexForData(DuplicateDataVariant);
     size_t identifierForRecordingObject(RecordingSwizzleType, uintptr_t);
     Ref<JSON::Value> valueIndexForData(DuplicateDataVariant);
-    String stringIndexForKey(const String&);
+    RefPtr<StringImpl> stringIndexForKey(const String&);
     Ref<Inspector::Protocol::Recording::InitialState> buildInitialState();
     Ref<JSON::ArrayOf<JSON::Value>> buildAction(String&&, InspectorCanvasProcessedArguments&& = { });
     Ref<JSON::ArrayOf<JSON::Value>> buildArrayForCanvasGradient(const CanvasGradient&);
     Ref<JSON::ArrayOf<JSON::Value>> buildArrayForCanvasPattern(const CanvasPattern&);
     Ref<JSON::ArrayOf<JSON::Value>> buildArrayForImageData(const ImageData&);
 
-    String m_identifier;
+    RefPtr<StringImpl> m_identifier;
 
     Variant<
         WeakRef<CanvasRenderingContext>
@@ -184,7 +184,7 @@ private:
     HashMap<uintptr_t, size_t> m_boundRecordingObjectIdentifiers;
     HashMap<RecordingSwizzleType, size_t> m_nextRecordingObjectIdentifiers;
 
-    String m_recordingName;
+    RefPtr<StringImpl> m_recordingName;
     MonotonicTime m_currentFrameStartTime { MonotonicTime::nan() };
     size_t m_bufferLimit { 100 * 1024 * 1024 };
     size_t m_bufferUsed { 0 };

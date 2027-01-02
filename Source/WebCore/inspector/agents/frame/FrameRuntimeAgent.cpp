@@ -161,7 +161,7 @@ void FrameRuntimeAgent::unmuteConsole()
     FrameConsoleClient::unmute();
 }
 
-String FrameRuntimeAgent::frameIdForProtocol() const
+RefPtr<StringImpl> FrameRuntimeAgent::frameIdForProtocol() const
 {
     return IdentifierRegistry::protocolFrameId(m_frameIdentifier, Process::identifier());
 }
@@ -221,7 +221,7 @@ void FrameRuntimeAgent::notifyContextCreated(JSC::JSGlobalObject* globalObject, 
         .setId(contextId)
         .setType(toProtocol(world.type()))
         .setName(name.impl())
-        .setFrameId(frameId.impl())
+        .setFrameId(WTF::move(frameId))
         .release());
 }
 

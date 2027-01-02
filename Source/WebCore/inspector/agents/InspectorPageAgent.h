@@ -124,8 +124,8 @@ public:
     void didRecalculateStyle();
 
     Frame* frameForId(StringImpl*);
-    WEBCORE_EXPORT String frameId(Frame*);
-    String loaderId(DocumentLoader*);
+    WEBCORE_EXPORT RefPtr<StringImpl> frameId(Frame*);
+    RefPtr<StringImpl> loaderId(DocumentLoader*);
     RefPtr<LocalFrame> assertFrame(Inspector::Protocol::ErrorString&, StringImpl*);
 
     static void evaluateBootstrapScript(LocalFrame&, const String& source);

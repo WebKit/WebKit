@@ -68,7 +68,7 @@ RefPtr<StringImpl> WebDebuggerAgent::requestIdForScript(JSC::JSGlobalObject* glo
 
     if (RefPtr context = uncheckedDowncast<JSDOMGlobalObject>(globalObject)->scriptExecutionContext()) {
         if (context->settingsValues().siteIsolationEnabled && !context->isServiceWorkerGlobalScope())
-            return Inspector::IdentifierRegistry::protocolRequestId(context->identifier().processIdentifier(), ResourceLoaderIdentifier(script.requestIdentifier)).releaseImpl();
+            return Inspector::IdentifierRegistry::protocolRequestId(context->identifier().processIdentifier(), ResourceLoaderIdentifier(script.requestIdentifier));
     }
 
     return requestId;
