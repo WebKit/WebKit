@@ -9251,6 +9251,12 @@ class TestCheckEquivalentBuild(BuildStepMixinAdditions, unittest.TestCase):
         self.statuses = {queue: dict(state=SKIPPED, url=self.MAC_URL, timestamp=self.now - 60) for queue in ('mac', 'mac-wk2')}
         return self.run_and_expect_build("mac hasn't passed on 7496f8ec")
 
+    def test_runs_when_the_equivalent_build_needs_updated_expectations(self):
+        self.configure(queue='mac-safer-cpp', triggers=None)
+        self.statuses = {'mac-safer-cpp': dict(state=SUCCESS, url=self.MAC_URL, timestamp=self.now - 60)}
+        self.builds[(10, 5)].update(state_string='Found 1 fixed file: File17.cpp')
+        return self.run_and_expect_build("mac-safer-cpp hasn't passed on 7496f8ec")
+
     def test_skips_when_the_equivalent_build_is_at_the_max_age_limit(self):
         self.configure()
         self.statuses['mac']['timestamp'] = self.now - CheckEquivalentBuild.MAX_RESULT_AGE

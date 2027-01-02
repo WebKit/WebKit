@@ -1780,6 +1780,8 @@ class CheckEquivalentBuild(buildstep.BuildStep, AddToLogMixin):
     # Skipping for an outdated hash, a closed pull request or a label depends on when the build ran, so
     # only these skips carry over.
     CARRIED_OVER_SKIPS = ("doesn't have relevant changes", ALREADY_PASSED)
+    # Safer C++ builds that find fixed files pass, but ask for updated expectations in a comment on the tested hash.
+    NEEDS_UPDATED_EXPECTATIONS_RE = re.compile(r'Found \d+ fixed files?: ')
     MAX_RESULT_AGE = 24 * 60 * 60
     BUILD_URL_RE = re.compile(r'#/builders/(?P<builderid>\d+)/builds/(?P<number>\d+)$')
 
@@ -1838,6 +1840,8 @@ class CheckEquivalentBuild(buildstep.BuildStep, AddToLogMixin):
         if not build or build.get('results') != state:
             return defer.returnValue(False)
         if state == SKIPPED and not any(reason in (build.get('state_string') or '') for reason in self.CARRIED_OVER_SKIPS):
+            return defer.returnValue(False)
+        if state == SUCCESS and self.NEEDS_UPDATED_EXPECTATIONS_RE.match(build.get('state_string') or ''):
             return defer.returnValue(False)
 
         # The same commit may have been tested against another base branch, either by another pull request or before this one was retargeted.
