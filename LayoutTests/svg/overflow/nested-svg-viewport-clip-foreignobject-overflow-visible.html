@@ -1,0 +1,40 @@
+<!DOCTYPE html> <!-- webkit-test-runner [ LayerBasedSVGEngineEnabled=true ] -->
+<html>
+<title>Nested svg elements clip HTML content that overflows a foreignObject with visible overflow</title>
+<style>
+body { margin: 0; }
+svg { display: block; }
+</style>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="450" height="300">
+  <svg x="25" y="25" width="100" height="100"><foreignObject x="0" y="0" width="100" height="100" style="overflow: visible"><div xmlns="http://www.w3.org/1999/xhtml" id="margin" style="width: 300px; height: 300px; margin: -100px; background: lime"></div></foreignObject></svg>
+  <svg x="175" y="25" width="100" height="100"><foreignObject x="0" y="0" width="100" height="100" style="overflow: visible"><div xmlns="http://www.w3.org/1999/xhtml" id="growing" style="width: 100px; height: 100px; background: lime"></div></foreignObject></svg>
+  <svg x="325" y="25" width="100" height="100"><foreignObject x="0" y="0" width="100" height="100" style="overflow: visible"><div xmlns="http://www.w3.org/1999/xhtml" id="relative" style="position: relative; left: -50px; top: -50px; width: 200px; height: 200px; background: lime"></div></foreignObject></svg>
+  <svg x="25" y="175" width="100" height="100"><foreignObject id="toggled" x="0" y="0" width="100" height="100"><div xmlns="http://www.w3.org/1999/xhtml" id="toggled-div" style="width: 300px; height: 300px; margin: -100px; background: lime"></div></foreignObject></svg>
+  <svg x="175" y="175" width="100" height="100"><rect x="-50" y="-50" width="10" height="10" fill="lime"/><foreignObject x="0" y="0" width="100" height="100" style="overflow: visible"><div xmlns="http://www.w3.org/1999/xhtml" id="control" style="width: 300px; height: 300px; margin: -100px; background: lime"></div></foreignObject></svg>
+  <svg x="325" y="175" width="100" height="100"><svg x="50" width="100" height="100"><foreignObject x="0" y="0" width="10" height="10" style="overflow: visible"><div xmlns="http://www.w3.org/1999/xhtml" id="deep" style="width: 200px; height: 100px; background: lime"></div></foreignObject></svg></svg>
+</svg>
+<script>
+if (window.testRunner)
+    testRunner.waitUntilDone();
+
+function nextFrame() {
+    return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
+async function update() {
+    await nextFrame();
+    const growing = document.getElementById("growing");
+    growing.style.width = "300px";
+    growing.style.height = "300px";
+    document.getElementById("toggled").style.overflow = "visible";
+    await nextFrame();
+}
+
+update().then(() => {
+    if (window.testRunner)
+        testRunner.notifyDone();
+});
+</script>
+</body>
+</html>
