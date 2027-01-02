@@ -183,7 +183,6 @@
 #include "JSCustomElementInterface.h"
 #include "JSDOMWindowBase.h"
 #include "JSDOMWindowCustom.h"
-#include "JSExecState.h"
 #include "JSLazyEventListener.h"
 #include "JSViewTransitionUpdateCallback.h"
 #include "KeyboardEvent.h"
@@ -9039,7 +9038,7 @@ void Document::finishedParsing()
     // FIXME: Schedule a task to fire DOMContentLoaded event instead. See webkit.org/b/82931
     RefPtr documentLoader = loader();
     bool isInMiddleOfInitializingIframe = documentLoader && documentLoader->isInFinishedLoadingOfEmptyDocument();
-    if (hasBrowsingContext() && !isInMiddleOfInitializingIframe && JSExecState::isExecutionContextStackEmpty())
+    if (hasBrowsingContext() && !isInMiddleOfInitializingIframe)
         performMicrotaskCheckpoint();
 
     dispatchEvent(Event::create(eventNames().DOMContentLoadedEvent, Event::CanBubble::Yes, Event::IsCancelable::No));

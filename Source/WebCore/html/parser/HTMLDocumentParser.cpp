@@ -40,7 +40,6 @@
 #include "HTMLTreeBuilder.h"
 #include "HTMLUnknownElement.h"
 #include "JSCustomElementInterface.h"
-#include "JSExecState.h"
 #include "LinkLoader.h"
 #include "LocalFrame.h"
 #include "Microtasks.h"
@@ -244,8 +243,7 @@ void HTMLDocumentParser::runScriptsForPausedTreeBuilder()
             RefPtr document = this->document();
             ThrowOnDynamicMarkupInsertionCountIncrementer incrementer(*document);
 
-            if (JSExecState::isExecutionContextStackEmpty())
-                document->performMicrotaskCheckpoint();
+            document->performMicrotaskCheckpoint();
 
             CustomElementReactionStack reactionStack(document->globalObject());
             Ref elementInterface = constructionData->elementInterface.get();

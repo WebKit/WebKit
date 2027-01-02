@@ -48,7 +48,6 @@
 #include "HTMLTemplateElement.h"
 #include "HTTPParsers.h"
 #include "InlineClassicScript.h"
-#include "JSExecState.h"
 #include "LocalDOMWindow.h"
 #include "LocalFrame.h"
 #include "MIMETypeRegistry.h"
@@ -895,8 +894,7 @@ void XMLDocumentParser::startElementNs(const xmlChar* xmlLocalName, const xmlCha
 
     if (willConstructCustomElement) [[unlikely]] {
         markupInsertionCountIncrementer.emplace(*document);
-        if (JSExecState::isExecutionContextStackEmpty())
-            document->performMicrotaskCheckpoint();
+        document->performMicrotaskCheckpoint();
         // Draining the microtask queue may have stopped or detached this parser, in which case we
         // must not keep building the tree.
         if (isStopped())
@@ -1021,8 +1019,7 @@ void XMLDocumentParser::endElementNs()
     m_requestingScript = true;
 
     Ref document = *this->document();
-    if (JSExecState::isExecutionContextStackEmpty())
-        document->performMicrotaskCheckpoint();
+    document->performMicrotaskCheckpoint();
     if (scriptElement->prepareScript(m_scriptStartPosition)) {
         if (scriptElement->readyToBeParserExecuted()) {
             if (!document->haveStylesheetsLoaded()) {
