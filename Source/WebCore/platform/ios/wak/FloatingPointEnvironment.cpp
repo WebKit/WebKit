@@ -46,7 +46,7 @@ FloatingPointEnvironment::FloatingPointEnvironment()
 
 void FloatingPointEnvironment::enableDenormalSupport()
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainThread());
 #if defined _ARM_ARCH_7
     fenv_t env;
     fegetenv(&env); 
@@ -59,7 +59,7 @@ void FloatingPointEnvironment::enableDenormalSupport()
 void FloatingPointEnvironment::saveMainThreadEnvironment()
 {
     RELEASE_ASSERT(!m_isInitialized);
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainThread());
     fegetenv(&m_mainThreadEnvironment);
     m_isInitialized = true;
 }
@@ -67,7 +67,7 @@ void FloatingPointEnvironment::saveMainThreadEnvironment()
 void FloatingPointEnvironment::propagateMainThreadEnvironment()
 {
     RELEASE_ASSERT(m_isInitialized);
-    RELEASE_ASSERT(!isUIThread());
+    RELEASE_ASSERT(!isMainThread());
     fesetenv(&m_mainThreadEnvironment);
 }
 

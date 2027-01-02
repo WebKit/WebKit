@@ -32,14 +32,12 @@
 #import "ModelProcessProxyMessages.h"
 #import "SandboxInitializationParameters.h"
 #import <WebCore/NotImplemented.h>
-#import <WebCore/WebCoreThreadSystemInterface.h>
 
 namespace WebKit {
 using namespace WebCore;
 
 void ModelProcess::initializeProcess(const AuxiliaryProcessInitializationParameters&)
 {
-    InitWebCoreThreadSystemInterface();
 }
 
 void ModelProcess::initializeProcessName(const AuxiliaryProcessInitializationParameters&)

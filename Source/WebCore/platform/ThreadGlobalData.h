@@ -64,10 +64,6 @@ public:
     JSC::JSGlobalObject* currentState() const { return m_currentState; }
     void setCurrentState(JSC::JSGlobalObject* state) { m_currentState = state; }
 
-#if USE(WEB_THREAD)
-    void setWebCoreThreadData();
-#endif
-
     bool isInRemoveAllEventListeners() const { return m_isInRemoveAllEventListeners; }
     void setIsInRemoveAllEventListeners(bool value) { m_isInRemoveAllEventListeners = value; }
 
@@ -115,11 +111,7 @@ private:
 };
 
 
-#if USE(WEB_THREAD)
-WEBCORE_EXPORT ThreadGlobalData& threadGlobalDataSlow();
-#else
 WEBCORE_EXPORT ThreadGlobalData& threadGlobalDataSlow() PURE_FUNCTION;
-#endif
 
 } // namespace WebCore
 
@@ -129,11 +121,7 @@ SPECIALIZE_TYPE_TRAITS_END()
 
 namespace WebCore {
 
-#if USE(WEB_THREAD)
-inline ThreadGlobalData& threadGlobalDataSingleton()
-#else
 inline PURE_FUNCTION ThreadGlobalData& threadGlobalDataSingleton()
-#endif
 {
 #if HAVE(FAST_TLS)
     if (auto* thread = Thread::currentMayBeNull(); thread) [[likely]] {

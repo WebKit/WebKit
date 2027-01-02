@@ -39,7 +39,6 @@
 #import <WebCore/ResourceRequest.h>
 #import <WebCore/Settings.h>
 #import <WebCore/WebBackgroundTaskController.h>
-#import <WebCore/WebCoreThreadSystemInterface.h>
 #import <wtf/ObjCRuntimeExtras.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/spi/darwin/dyldSPI.h>
@@ -70,7 +69,6 @@ void WebKitInitialize(void)
 
     ASSERT(pthread_main_np());
     webkitInitialized = true;
-    InitWebCoreThreadSystemInterface();
 
     // Initialize our platform strategies.
     WebPlatformStrategies::initializeIfNecessary();

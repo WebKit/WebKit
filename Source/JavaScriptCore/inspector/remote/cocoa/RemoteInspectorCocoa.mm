@@ -39,6 +39,7 @@
 #import <wtf/Assertions.h>
 #import <wtf/MainThread.h>
 #import <wtf/NeverDestroyed.h>
+#import <wtf/RunLoop.h>
 #import <wtf/darwin/DispatchExtras.h>
 #import <wtf/spi/darwin/SandboxSPI.h>
 #import <wtf/spi/darwin/XPCSPI.h>
@@ -475,7 +476,7 @@ static RetainPtr<NSString> identifierForPID(ProcessID pid)
 
 RetainPtr<NSDictionary> RemoteInspector::listingForInspectionTarget(const RemoteInspectionTarget& target) const
 {
-    // Must collect target information on the WebThread, Main, or Worker thread since RemoteTargets are
+    // Must collect target information on the Main or Worker thread since RemoteTargets are
     // implemented by non-threadsafe JSC / WebCore classes such as JSGlobalObject or WebCore::Page.
 
     if (!target.allowsInspectionByPolicy())
@@ -538,7 +539,7 @@ RetainPtr<NSDictionary> RemoteInspector::listingForInspectionTarget(const Remote
 
 RetainPtr<NSDictionary> RemoteInspector::listingForAutomationTarget(const RemoteAutomationTarget& target) const
 {
-    // Must collect target information on the WebThread or Main thread since RemoteTargets are
+    // Must collect target information on the Main thread since RemoteTargets are
     // implemented by non-threadsafe JSC / WebCore classes such as JSGlobalObject or WebCore::Page.
     ASSERT(isMainThread());
 
@@ -735,7 +736,7 @@ void RemoteInspector::receivedIndicateMessage(NSDictionary *userInfo)
     if (!targetIdentifier)
         return;
 
-    dispatchAsyncOnMainThreadWithWebThreadLockIfNeeded(^{
+    RunLoop::mainSingleton().dispatch([this, targetIdentifier, indicateEnabled] {
         RefPtr<RemoteControllableTarget> target;
         {
             Locker locker { m_mutex };

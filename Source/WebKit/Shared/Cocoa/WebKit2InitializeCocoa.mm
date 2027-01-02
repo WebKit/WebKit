@@ -35,10 +35,6 @@
 #import <wtf/WorkQueue.h>
 #import <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 
-#if PLATFORM(IOS_FAMILY)
-#import <WebCore/WebCoreThreadSystemInterface.h>
-#endif
-
 #if PLATFORM(IOS)
 #import <wtf/FastMalloc.h>
 #import <wtf/cocoa/Entitlements.h>
@@ -70,9 +66,6 @@ static void runInitializationCode(void* = nullptr)
 
     WTF::initializeMainThread();
     JSC::initialize();
-#if PLATFORM(IOS_FAMILY)
-    InitWebCoreThreadSystemInterface();
-#endif
 
     WTF::RefCountDebuggerBase::enableThreadingChecksGlobally();
 

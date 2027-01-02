@@ -36,10 +36,6 @@
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RunLoop.h>
 
-#if USE(WEB_THREAD)
-#import <wtf/ios/WebCoreThread.h>
-#endif
-
 namespace Inspector {
 
 static Lock rwiQueueMutex;
@@ -149,16 +145,6 @@ void RemoteConnectionToTarget::dispatchAsyncOnTarget(Function<void ()>&& callbac
         queueTaskOnPrivateRunLoop(WTF::move(callback));
         return;
     }
-
-#if USE(WEB_THREAD)
-    if (WebCoreWebThreadIsEnabled && WebCoreWebThreadIsEnabled()) {
-        __block auto blockCallback(WTF::move(callback));
-        WebCoreWebThreadRun(^{
-            blockCallback();
-        });
-        return;
-    }
-#endif
 
     RemoteTargetQueueTaskOnGlobalQueue(WTF::move(callback));
 }

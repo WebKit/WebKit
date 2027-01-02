@@ -128,7 +128,7 @@ NODELETE static HashMap<String, PAL::SessionID>& activeGeneralStorageDirectories
 
 NODELETE static HashMap<PAL::SessionID, WeakRef<WebsiteDataStore>>& allDataStores()
 {
-    RELEASE_ASSERT(isUIThread());
+    RELEASE_ASSERT(isMainRunLoop());
     static NeverDestroyed<HashMap<PAL::SessionID, WeakRef<WebsiteDataStore>>> map;
     return map;
 }

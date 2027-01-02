@@ -88,11 +88,6 @@ void OpportunisticTaskScheduler::runLoopObserverFired()
     if (!m_currentDeadline)
         return;
 
-#if USE(WEB_THREAD)
-    if (WebThreadIsEnabled())
-        return;
-#endif
-
     if (!m_page) [[unlikely]]
         return;
 

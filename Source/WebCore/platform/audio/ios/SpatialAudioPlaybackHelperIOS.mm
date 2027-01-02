@@ -36,6 +36,7 @@
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/CheckedPtr.h>
 #import <wtf/NeverDestroyed.h>
+#import <wtf/RunLoop.h>
 #import <wtf/TZoneMalloc.h>
 #import <wtf/TZoneMallocInlines.h>
 #import <wtf/WeakPtr.h>
@@ -163,7 +164,7 @@ bool SpatialAudioPlaybackHelper::supportsSpatialAudioPlaybackForConfiguration(co
 {
     UNUSED_PARAM(notification);
     LOG(Media, "-[WebSpatialAudioPlaybackObserver spatialPlaybackCapabilitiesChanged:]");
-    callOnWebThreadOrDispatchAsyncOnMainThread([protectedSelf = retainPtr(self)]() {
+    RunLoop::mainSingleton().dispatch([protectedSelf = retainPtr(self)] {
         if (CheckedPtr callback = protectedSelf->_callback.get())
             callback->updateActiveAudioRouteSupportsSpatialPlayback();
     });

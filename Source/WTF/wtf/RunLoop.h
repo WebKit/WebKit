@@ -92,16 +92,9 @@ class WTF_CAPABILITY("is current") RunLoop final : public GuaranteedSerialFuncti
 public:
     // Must be called from the main thread.
     WTF_EXPORT_PRIVATE static void initializeMain();
-#if USE(WEB_THREAD)
-    WTF_EXPORT_PRIVATE static void initializeWeb();
-#endif
 
     NODELETE WTF_EXPORT_PRIVATE static RunLoop& currentSingleton();
     NODELETE WTF_EXPORT_PRIVATE static RunLoop& mainSingleton();
-#if USE(WEB_THREAD)
-    WTF_EXPORT_PRIVATE static RunLoop& webSingleton();
-    WTF_EXPORT_PRIVATE static RunLoop* webIfExists();
-#endif
     WTF_EXPORT_PRIVATE static Ref<RunLoop> create(ASCIILiteral threadName, ThreadType = ThreadType::Unknown, ThreadQOS = ThreadQOS::UserInitiated);
 
     NODELETE static bool isMain() { return mainSingleton().isCurrent(); }

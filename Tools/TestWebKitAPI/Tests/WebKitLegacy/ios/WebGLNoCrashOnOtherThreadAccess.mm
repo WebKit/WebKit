@@ -28,8 +28,7 @@
 #if HAVE(UIWEBVIEW)
 
 #import "Helpers/PlatformUtilities.h"
-#import <JavaScriptCore/JSVirtualMachine.h>
-#import <JavaScriptCore/JSVirtualMachineInternal.h>
+#import <JavaScriptCore/JSContext.h>
 #import <UIKit/UIKit.h>
 #import <WebCore/WebCoreThread.h>
 #import <stdlib.h>
@@ -173,8 +172,6 @@ function runTestAsync()
     WebThreadLock();
 
     RetainPtr<JSContext> jsContext = [uiWebView valueForKeyPath:@"documentView.webView.mainFrame.javaScriptContext"];
-    RetainPtr<JSVirtualMachine> jsVM = [jsContext virtualMachine];
-    EXPECT_TRUE(!WebThreadIsEnabled() || [jsVM isWebThreadAware]);
 
     // Start to run WebGL on web thread.
     [uiWebView stringByEvaluatingJavaScriptFromString:@"runTestAsync();"];

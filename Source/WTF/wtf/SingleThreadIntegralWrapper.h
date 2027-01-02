@@ -26,7 +26,7 @@
 #pragma once
 
 #include <wtf/Assertions.h>
-#if ASSERT_ENABLED && !USE(WEB_THREAD)
+#if ASSERT_ENABLED
 #include <wtf/CurrentThread.h>
 #endif
 
@@ -56,14 +56,14 @@ public:
     }
 
 private:
-#if ASSERT_ENABLED && !USE(WEB_THREAD)
+#if ASSERT_ENABLED
     void assertThread() const { ASSERT(m_creationThread == currentThreadID()); }
 #else
     constexpr void assertThread() const { }
 #endif
 
     IntegralType m_value;
-#if ASSERT_ENABLED && !USE(WEB_THREAD)
+#if ASSERT_ENABLED
     uint32_t m_creationThread;
 #endif
 };
@@ -71,7 +71,7 @@ private:
 template <typename IntegralType>
 inline SingleThreadIntegralWrapper<IntegralType>::SingleThreadIntegralWrapper(IntegralType value)
     : m_value { value }
-#if ASSERT_ENABLED && !USE(WEB_THREAD)
+#if ASSERT_ENABLED
     , m_creationThread { currentThreadID() }
 #endif
 { }

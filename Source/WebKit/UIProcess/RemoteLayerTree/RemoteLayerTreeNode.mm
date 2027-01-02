@@ -445,7 +445,7 @@ void RemoteLayerTreeNode::removeFromHostingNode()
 #if ENABLE(THREADED_ANIMATIONS)
 void RemoteLayerTreeNode::setAcceleratedEffectsAndBaseValues(const WebCore::AcceleratedEffects& effects, const WebCore::AcceleratedEffectValues& baseValues, RemoteLayerTreeHost& host)
 {
-    ASSERT_WITH_SECURITY_IMPLICATION(isUIThread());
+    ASSERT_WITH_SECURITY_IMPLICATION(isMainRunLoop());
 
     RetainPtr layer = this->layer();
     if (RefPtr animationStack = m_animationStack)

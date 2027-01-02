@@ -48,7 +48,6 @@ void initializeMainThread()
     });
 }
 
-#if !USE(WEB_THREAD)
 bool canCurrentThreadAccessThreadLocalData(Thread& thread)
 {
     return &thread == &Thread::currentSingleton();
@@ -58,7 +57,6 @@ bool canCurrentThreadIDAccessThreadLocalData(uint32_t threadID)
 {
     return threadID == currentThreadID();
 }
-#endif
 
 bool isMainRunLoop()
 {
@@ -80,13 +78,6 @@ void ensureOnMainRunLoop(Function<void()>&& function)
 
 void callOnMainThread(Function<void()>&& function)
 {
-#if USE(WEB_THREAD)
-    SUPPRESS_UNCOUNTED_LOCAL if (auto* webRunLoop = RunLoop::webIfExists()) { // WebRunLoop is a singleton.
-        webRunLoop->dispatch(WTF::move(function));
-        return;
-    }
-#endif
-
     RunLoop::mainSingleton().dispatch(WTF::move(function));
 }
 

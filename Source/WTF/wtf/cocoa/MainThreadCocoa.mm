@@ -35,25 +35,9 @@
 
 #import <stdio.h>
 #import <wtf/Assertions.h>
-#import <wtf/BlockPtr.h>
 #import <wtf/Logging.h>
-#import <wtf/RunLoop.h>
-
-#if USE(WEB_THREAD)
-#import <wtf/ios/WebCoreThread.h>
-#endif
 
 namespace WTF {
-
-#if USE(WEB_THREAD)
-// When the Web thread is enabled, we consider it to be the main thread, not pthread main.
-static pthread_t s_webThreadPthread;
-
-static Thread* s_applicationUIThread;
-static std::optional<uint32_t> s_applicationUIThreadID;
-static Thread* s_webThread;
-static std::optional<uint32_t> s_webThreadID;
-#endif
 
 void initializeMainThreadPlatform()
 {
@@ -62,101 +46,9 @@ void initializeMainThreadPlatform()
     ASSERT(pthread_main_np());
 }
 
-void dispatchAsyncOnMainThreadWithWebThreadLockIfNeeded(void (^block)())
-{
-#if USE(WEB_THREAD)
-    if (WebCoreWebThreadIsEnabled && WebCoreWebThreadIsEnabled()) {
-        RunLoop::mainSingleton().dispatch([block = makeBlockPtr(block)] {
-            WebCoreWebThreadLock();
-            block();
-        });
-        return;
-    }
-#endif
-    RunLoop::mainSingleton().dispatch([block = makeBlockPtr(block)] {
-        block();
-    });
-}
-
-void callOnWebThreadOrDispatchAsyncOnMainThread(void (^block)())
-{
-#if USE(WEB_THREAD)
-    if (WebCoreWebThreadIsEnabled && WebCoreWebThreadIsEnabled()) {
-        WebCoreWebThreadRun(block);
-        return;
-    }
-#endif
-    RunLoop::mainSingleton().dispatch([block = makeBlockPtr(block)] {
-        block();
-    });
-}
-
-#if USE(WEB_THREAD)
-
-NODELETE SUPPRESS_NODELETE static bool webThreadIsUninitializedOrLockedOrDisabled()
-{
-    return !WebCoreWebThreadIsLockedOrDisabled || WebCoreWebThreadIsLockedOrDisabled();
-}
-
-bool isMainThread()
-{
-    SUPPRESS_NODELETE { return (isWebThread() || pthread_main_np()) && webThreadIsUninitializedOrLockedOrDisabled(); }
-}
-
-bool isUIThread()
-{
-    return pthread_main_np();
-}
-
-// Keep in mind that isWebThread can be called even when destroying the current thread.
-bool isWebThread()
-{
-    return pthread_equal(pthread_self(), s_webThreadPthread);
-}
-
-void initializeApplicationUIThread()
-{
-    ASSERT(pthread_main_np());
-    s_applicationUIThread = &Thread::currentSingleton();
-    s_applicationUIThreadID = s_applicationUIThread->uid();
-}
-
-void initializeWebThread()
-{
-    static std::once_flag initializeKey;
-    std::call_once(initializeKey, [] {
-        ASSERT(!pthread_main_np());
-        s_webThreadPthread = pthread_self();
-        s_webThread = &Thread::currentSingleton();
-        s_webThreadID = s_webThread->uid();
-        RunLoop::initializeWeb();
-    });
-}
-
-bool canCurrentThreadAccessThreadLocalData(Thread& thread)
-{
-    return canCurrentThreadIDAccessThreadLocalData(thread.uid());
-}
-
-bool canCurrentThreadIDAccessThreadLocalData(uint32_t threadID)
-{
-    auto currentThread = currentThreadID();
-    if (threadID == currentThread)
-        return true;
-
-    if (threadID == s_webThreadID || threadID == s_applicationUIThreadID)
-        return (currentThread == s_webThreadID || currentThread == s_applicationUIThreadID) && webThreadIsUninitializedOrLockedOrDisabled();
-
-    return false;
-}
-
-#else
-
 bool isMainThread()
 {
     SUPPRESS_NODELETE { return pthread_main_np(); }
 }
-
-#endif // USE(WEB_THREAD)
 
 } // namespace WTF

@@ -444,7 +444,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
 
 #if !PLATFORM(WATCHOS)
     if (!pthread_main_np()) {
-        RunLoop::mainSingleton().dispatch([routeDetector = std::exchange(_routeDetector, nil)]() {
+        RunLoop::mainSingleton().dispatch([routeDetector = std::exchange(_routeDetector, nil)] {
             LOG(Media, "safelyTearDown - dipatched to UI thread.");
             BEGIN_BLOCK_OBJC_EXCEPTIONS
             [routeDetector setRouteDetectionEnabled:NO];
@@ -490,7 +490,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
 
     LOG(Media, "-[WebMediaSessionHelper startMonitoringAirPlayRoutes]");
 
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self)]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self)] {
         ASSERT(!_routeDetector);
 
         if (RefPtr callback = _callback.get()) {
@@ -528,7 +528,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
     LOG(Media, "-[WebMediaSessionHelper applicationWillEnterForeground]");
 
     auto isSuspendedUnderLock = [[[notification userInfo] objectForKey:@"isSuspendedUnderLock"] boolValue] ? SuspendedUnderLock::Yes : SuspendedUnderLock::No;
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self), isSuspendedUnderLock]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self), isSuspendedUnderLock] {
         if (RefPtr callback = _callback.get())
             callback->applicationWillEnterForeground(isSuspendedUnderLock);
     });
@@ -540,7 +540,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
 
     LOG(Media, "-[WebMediaSessionHelper applicationDidBecomeActive]");
 
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self)]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self)] {
         if (RefPtr callback = _callback.get())
             callback->applicationDidBecomeActive();
     });
@@ -552,7 +552,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
 
     LOG(Media, "-[WebMediaSessionHelper applicationWillResignActive]");
 
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self)]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self)] {
         if (RefPtr callback = _callback.get())
             callback->applicationWillBecomeInactive();
     });
@@ -564,7 +564,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
 
     LOG(Media, "-[WebMediaSessionHelper wirelessRoutesAvailableDidChange]");
 
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self)]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self)] {
         RefPtr callback = _callback.get();
         if (callback && _monitoringAirPlayRoutes)
             callback->externalOutputDeviceAvailableDidChange();
@@ -578,7 +578,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
     LOG(Media, "-[WebMediaSessionHelper applicationDidEnterBackground]");
 
     auto isSuspendedUnderLock = [[[notification userInfo] objectForKey:@"isSuspendedUnderLock"] boolValue] ? SuspendedUnderLock::Yes : SuspendedUnderLock::No;
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self), isSuspendedUnderLock]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self), isSuspendedUnderLock] {
         if (RefPtr callback = _callback.get())
             callback->applicationDidEnterBackground(isSuspendedUnderLock);
     });
@@ -589,7 +589,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
 {
     LOG(Media, "-[WebMediaSessionHelper mediaServerConnectionDied:]");
     UNUSED_PARAM(notification);
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self)]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self)] {
         if (RefPtr callback = _callback.get())
             callback->mediaServerConnectionDied();
     });
@@ -601,7 +601,7 @@ void MediaSessionHelperIOS::externalOutputDeviceAvailableDidChange()
     LOG(Media, "-[WebMediaSessionHelper activeOutputDeviceDidChange:]");
 
     bool shouldPause = [[notification.userInfo objectForKey:AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue] == AVAudioSessionRouteChangeReasonOldDeviceUnavailable;
-    callOnWebThreadOrDispatchAsyncOnMainThread([self, protectedSelf = retainPtr(self), shouldPause]() {
+    RunLoop::mainSingleton().dispatch([self, protectedSelf = retainPtr(self), shouldPause] {
         RefPtr callback = _callback.get();
         if (!callback)
             return;

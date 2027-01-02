@@ -49,7 +49,7 @@ WTF_MAKE_TZONE_ALLOCATED_IMPL(ThreadTimers);
 
 ThreadTimers::ThreadTimers()
 {
-    if (isUIThread())
+    if (isMainThread())
         setSharedTimer(&MainThreadSharedTimer::singleton());
 }
 
@@ -100,7 +100,6 @@ void ThreadTimers::updateSharedTimer()
 
 void ThreadTimers::sharedTimerFiredInternal()
 {
-    ASSERT(isMainThread() || (!isWebThread() && !isUIThread()));
     // Do a re-entrancy check.
     if (m_firingTimers)
         return;

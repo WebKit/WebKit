@@ -25,7 +25,7 @@
 
 #import "config.h"
 
-#if USE(WEB_THREAD)
+#if PLATFORM(IOS_FAMILY)
 
 #import "Helpers/PlatformUtilities.h"
 #import <Foundation/Foundation.h>

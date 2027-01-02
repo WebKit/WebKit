@@ -40,12 +40,7 @@
 #include <JavaScriptCore/MachineStackMarker.h>
 #include <JavaScriptCore/VM.h>
 #include <wtf/MainThread.h>
-#include <wtf/RunLoop.h>
 #include <wtf/text/AtomString.h>
-
-#if PLATFORM(IOS_FAMILY)
-#include "WebCoreThreadInternal.h"
-#endif
 
 namespace WebCore {
 
@@ -61,13 +56,7 @@ JSC::VM& commonVMSlow()
     // Also, initializeMainThread() does nothing on iOS.
     ScriptController::initializeMainThread();
 
-#if PLATFORM(IOS_FAMILY)
-    RefPtr runLoop = RunLoop::webIfExists();
-#else
-    RunLoop* runLoop = nullptr;
-#endif
-
-    auto& vm = JSC::VM::create(JSC::HeapType::Large, runLoop).leakRef();
+    auto& vm = JSC::VM::create(JSC::HeapType::Large).leakRef();
     vm.heap.setFullActivityCallback(OpportunisticTaskScheduler::FullGCActivityCallback::create(vm.heap));
     vm.heap.setEdenActivityCallback(OpportunisticTaskScheduler::EdenGCActivityCallback::create(vm.heap));
     vm.heap.disableStopIfNecessaryTimer(); // Because opportunistic task scheduler and GC timer exists, we do not need StopIfNecessaryTimer.
@@ -77,8 +66,6 @@ JSC::VM& commonVMSlow()
     vm.heap.acquireAccess(); // At any time, we may do things that affect the GC.
 
 #if PLATFORM(IOS_FAMILY)
-    if (WebThreadIsEnabled())
-        vm.apiLock().makeWebThreadAware();
     vm.heap.machineThreads().addCurrentThread();
 #endif
 

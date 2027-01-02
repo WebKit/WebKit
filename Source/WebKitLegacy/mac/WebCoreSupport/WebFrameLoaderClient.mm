@@ -2155,11 +2155,7 @@ void WebFrameLoaderClient::finishedLoadingIcon(WebCore::FragmentedSharedBuffer* 
         RetainPtr<_LSOpenConfiguration> configuration = adoptNS([[_LSOpenConfiguration alloc] init]);
         configuration.get().referrerURL = _referrerURL.get();
         [LSAppLink openWithURL:_appLinkURL.get() configuration:configuration.get() completionHandler:^(BOOL success, NSError *) {
-#if USE(WEB_THREAD)
-            WebThreadRun(^{
-#else
             RunLoop::mainSingleton().dispatch([self, strongSelf = retainPtr(self), success] {
-#endif
                 if (success)
                     [self receivedPolicyDecision:WebCore::PolicyAction::Ignore];
                 else
