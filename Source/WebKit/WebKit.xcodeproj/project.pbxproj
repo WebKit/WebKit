@@ -152,11 +152,13 @@
 		2968C71E89621D5C2DD8727D /* SharedUnifiedSource13.cpp in Sources */ = {isa = PBXBuildFile; fileRef = EC7677177E4A1D69BE9DB123 /* SharedUnifiedSource13.cpp */; };
 		313626E4D086DE3EA291B693 /* SharedUnifiedSource7.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 10BCA7F6A0A5A3826F5E8154 /* SharedUnifiedSource7.cpp */; };
 		318982544EBFD956FC35CD02 /* SharedUnifiedSource18.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 12C672714E2917CCF50FC90E /* SharedUnifiedSource18.cpp */; };
+		32C01EF9E96E29F64D77E0A5 /* IPCTypesNamespace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34265D5EC17374B790D26105 /* IPCTypesNamespace.swift */; };
 		35606221FF2E8FBF51F4BA5C /* SharedUnifiedSource14-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 8EAC34EB618975FCE9B113CD /* SharedUnifiedSource14-nonARC.mm */; };
 		37BC0D8F2AA47F2AD69AD879 /* GPUProcessUnifiedSource11.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 0CC2E549D23647C38F980200 /* GPUProcessUnifiedSource11.cpp */; };
 		37FD35B06D7AB9E58BC68BA9 /* SharedUnifiedSource1-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9F13B3AFDC01E30BE7CBFD89 /* SharedUnifiedSource1-nonARC.mm */; };
 		392AD90A712047EB7CA2755F /* SharedUnifiedSource5.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 987625D9D1BF912E61FDF022 /* SharedUnifiedSource5.cpp */; };
 		427447D16422BAC7530BD16D /* SharedUnifiedSource5-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D01EE7109EC7B543FEAC4818 /* SharedUnifiedSource5-nonARC.mm */; };
+		456445150265F04BBC2B1F1B /* IPCEncoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80DB6DBD331117EBE462DCD0 /* IPCEncoder.swift */; };
 		458C29B772ED6C69A017ACE0 /* GPUProcessUnifiedSource21.cpp in Sources */ = {isa = PBXBuildFile; fileRef = AEB1EC523CFEE643C92B0F9A /* GPUProcessUnifiedSource21.cpp */; };
 		469911BC68C68622699D02DD /* GPUProcessUnifiedSource6.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 134D25298E7F5D6A7566F198 /* GPUProcessUnifiedSource6.cpp */; };
 		4E73C74F333396C64CEE1569 /* MessageArgumentJSValues.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */; };
@@ -184,6 +186,7 @@
 		84C7006CBFFC1FBE733FDC55 /* GPUProcessUnifiedSource2-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 9F447C308BB9F2135C193C01 /* GPUProcessUnifiedSource2-nonARC.mm */; };
 		8F450A13093539E106E48D60 /* GPUProcessUnifiedSource9.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 3D4F4392188CECE854C466F0 /* GPUProcessUnifiedSource9.cpp */; };
 		965E3B81D78A57BC7DA92B9E /* SharedUnifiedSource12.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 63918E1201D757E84FB20A01 /* SharedUnifiedSource12.cpp */; };
+		9DD6999017DBCB1EBAD17E5F /* IPCDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2175ADC24BB9807D1BE7B82A /* IPCDecoder.swift */; };
 		9E623C1C1F7EB8AF1A81EBB8 /* SharedUnifiedSource9.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B206D3A1C80FE6559382B9EE /* SharedUnifiedSource9.cpp */; };
 		A0E2242B084527F5F0686A9A /* SharedUnifiedSource1.cpp in Sources */ = {isa = PBXBuildFile; fileRef = D6BC733D946DBBBBE5ED2552 /* SharedUnifiedSource1.cpp */; };
 		A227DA0F4ECE224241CA4B7D /* SharedUnifiedSource1-ARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D0E0B170AB52FA5D14C398CA /* SharedUnifiedSource1-ARC.mm */; settings = {COMPILER_FLAGS = "-fobjc-arc"; }; };
@@ -199,6 +202,8 @@
 		CAFE0C102E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h in Headers */ = {isa = PBXBuildFile; fileRef = CAFE0C0D2E8B1D0100A1B2C3 /* _WKMediaCapturePermissionPromptConfigurationInternal.h */; };
 		232F077BE129155CBE7A8CEC /* WKPanoramaEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184C /* WKPanoramaEnvironment.swift */; };
 		232F077BE129155CBE7A8CED /* WKPanoramaEnvironmentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D348F454F7CD46CF27F9184D /* WKPanoramaEnvironmentView.swift */; };
+		CB73E122CF5AE1B92052758B /* GeneratedIPCTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392C94F1B129B7968334C7F4 /* GeneratedIPCTypes.swift */; };
+		CB8B84F61E86AE5340393B74 /* IPCArgumentCoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3579B0790A183D8C30ECB32B /* IPCArgumentCoder.swift */; };
 		CC14EB93CDB8FA75420E9E45 /* SharedUnifiedSource10-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = 454ADB8337F1ED1B72856ABB /* SharedUnifiedSource10-nonARC.mm */; };
 		D0FCE7FC96527E742DE1B710 /* GPUProcessUnifiedSource4-nonARC.mm in Sources */ = {isa = PBXBuildFile; fileRef = D9A5B6C1EFB8214A0D84DD4E /* GPUProcessUnifiedSource4-nonARC.mm */; };
 		D5A647C3D3036CC35838B56D /* WKPanoramaEnvironmentView.h in Headers */ = {isa = PBXBuildFile; fileRef = A8BCB2BF8562DC5853B9D8E7 /* WKPanoramaEnvironmentView.h */; };
@@ -251,6 +256,7 @@
 		D7DF41E9653CB94E6ADDB5DF /* SharedUnifiedSource19.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 72FEE2244CB777F3F6A0BB37 /* SharedUnifiedSource19.cpp */; };
 		E056FA5E2B606402BC5102F2 /* SharedUnifiedSource14.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 753A3470EB15565B653B31E6 /* SharedUnifiedSource14.cpp */; };
 		E137A085EC8B3BCD5208AEFB /* SharedUnifiedSource6.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 65AD02C98E848C5A62AC455B /* SharedUnifiedSource6.cpp */; };
+		E5717E41EC997A48CAE172E7 /* IPCWire+WTFString.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E886B200560883242DF69CD /* IPCWire+WTFString.swift */; };
 		E6148BD51031B3CABA98748B /* SharedUnifiedSource15.cpp in Sources */ = {isa = PBXBuildFile; fileRef = BBDD8A8BBDD28377C861FD60 /* SharedUnifiedSource15.cpp */; };
 		E80788FE022890A48F53D0B5 /* SharedUnifiedSource17.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 4A80269ED4FECB28BA31AFE5 /* SharedUnifiedSource17.cpp */; };
 		E88691ECE7952D3965D90C39 /* GPUProcessUnifiedSource10.cpp in Sources */ = {isa = PBXBuildFile; fileRef = 190CDD6545C8A536FAEBEC6A /* GPUProcessUnifiedSource10.cpp */; };
@@ -3489,10 +3495,14 @@
 		14ECC638F4E41DE099524146 /* GPUProcessUnifiedSource4.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource4.cpp; sourceTree = "<group>"; };
 		190CDD6545C8A536FAEBEC6A /* GPUProcessUnifiedSource10.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource10.cpp; sourceTree = "<group>"; };
 		1DF9399E704E15A1BE3FA334 /* SharedUnifiedSource3.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource3.cpp; sourceTree = "<group>"; };
+		2175ADC24BB9807D1BE7B82A /* IPCDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCDecoder.swift; sourceTree = "<group>"; };
 		28D341F4F9553318E3D5D646 /* SharedUnifiedSource13-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource13-nonARC.mm"; sourceTree = "<group>"; };
 		34147991E917BD617A3394BD /* MessageArgumentJSValues.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = MessageArgumentJSValues.cpp; sourceTree = "<group>"; };
+		34265D5EC17374B790D26105 /* IPCTypesNamespace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCTypesNamespace.swift; sourceTree = "<group>"; };
+		3579B0790A183D8C30ECB32B /* IPCArgumentCoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCArgumentCoder.swift; sourceTree = "<group>"; };
 		36BCB8AD45B6B253DB6EA128 /* GPUProcessUnifiedSource23.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource23.cpp; sourceTree = "<group>"; };
 		36E992BFFD4F9710B9991E75 /* SharedUnifiedSource6-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource6-nonARC.mm"; sourceTree = "<group>"; };
+		392C94F1B129B7968334C7F4 /* GeneratedIPCTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneratedIPCTypes.swift; sourceTree = "<group>"; };
 		3C44A2A3467D6C5176526485 /* FindMatchRectsCollector.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = FindMatchRectsCollector.cpp; sourceTree = "<group>"; };
 		3D4F4392188CECE854C466F0 /* GPUProcessUnifiedSource9.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource9.cpp; sourceTree = "<group>"; };
 		454ADB8337F1ED1B72856ABB /* SharedUnifiedSource10-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource10-nonARC.mm"; sourceTree = "<group>"; };
@@ -3504,10 +3514,12 @@
 		63918E1201D757E84FB20A01 /* SharedUnifiedSource12.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource12.cpp; sourceTree = "<group>"; };
 		65AD02C98E848C5A62AC455B /* SharedUnifiedSource6.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource6.cpp; sourceTree = "<group>"; };
 		681E24FF7F01F15F88BDEF28 /* SharedUnifiedSource12-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource12-nonARC.mm"; sourceTree = "<group>"; };
+		6E886B200560883242DF69CD /* IPCWire+WTFString.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "IPCWire+WTFString.swift"; sourceTree = "<group>"; };
 		72FEE2244CB777F3F6A0BB37 /* SharedUnifiedSource19.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource19.cpp; sourceTree = "<group>"; };
 		753A3470EB15565B653B31E6 /* SharedUnifiedSource14.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource14.cpp; sourceTree = "<group>"; };
 		7E100F709FBFDE650C56509E /* GPUProcessUnifiedSource22.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = GPUProcessUnifiedSource22.cpp; sourceTree = "<group>"; };
 		7E939466B6B1EE59F980C63F /* FindMatchRectsCollector.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = FindMatchRectsCollector.h; sourceTree = "<group>"; };
+		80DB6DBD331117EBE462DCD0 /* IPCEncoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IPCEncoder.swift; sourceTree = "<group>"; };
 		8B7B3DA0C8409F0F2E0C9B9E /* SharedUnifiedSource15-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource15-nonARC.mm"; sourceTree = "<group>"; };
 		8EAC34EB618975FCE9B113CD /* SharedUnifiedSource14-nonARC.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; path = "SharedUnifiedSource14-nonARC.mm"; sourceTree = "<group>"; };
 		8EADB6009AA9EBB21F980199 /* SharedUnifiedSource10.cpp */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.cpp; path = SharedUnifiedSource10.cpp; sourceTree = "<group>"; };
@@ -11360,6 +11372,7 @@
 			children = (
 				BCC56F751159955E001CCAF9 /* cocoa */,
 				7B73122C25CA67AE003B2796 /* darwin */,
+				68ECA9FDB82BAFFB0E82FE90 /* Swift */,
 				1A3D610413A7F03A00F95D4E /* ArgumentCoders.cpp */,
 				1AEFD2F611D1807B008219D3 /* ArgumentCoders.h */,
 				4955A6E528076D4C00BB91C4 /* ArrayReferenceTuple.h */,
@@ -13962,6 +13975,7 @@
 				1A64230712DD09EB00CAAE2C /* DrawingAreaProxyMessages.h */,
 				1AA575FF1496B7C000A4EE06 /* EventDispatcherMessageReceiver.cpp */,
 				1AA576001496B7C000A4EE06 /* EventDispatcherMessages.h */,
+				392C94F1B129B7968334C7F4 /* GeneratedIPCTypes.swift */,
 				5CAB7DDF28B80FE1002282A6 /* GeneratedSerializers.h */,
 				19FF405F9398DDE853DEE44C /* GeneratedSerializers.swift */,
 				87233FB01A5FD3F415B003E6 /* GeneratedSerializersCommon.mm */,
@@ -14434,6 +14448,14 @@
 				41D129D91F3D101400D15E47 /* WebCacheStorageProvider.h */,
 			);
 			path = Cache;
+			sourceTree = "<group>";
+		};
+		4432B31409B864F189D626C6 /* Interop */ = {
+			isa = PBXGroup;
+			children = (
+				6E886B200560883242DF69CD /* IPCWire+WTFString.swift */,
+			);
+			path = Interop;
 			sourceTree = "<group>";
 		};
 		4450AEBE1DC3FAAC009943F2 /* cocoa */ = {
@@ -15448,6 +15470,18 @@
 			);
 			name = Daemon;
 			path = Cocoa/Daemon;
+			sourceTree = "<group>";
+		};
+		68ECA9FDB82BAFFB0E82FE90 /* Swift */ = {
+			isa = PBXGroup;
+			children = (
+				4432B31409B864F189D626C6 /* Interop */,
+				3579B0790A183D8C30ECB32B /* IPCArgumentCoder.swift */,
+				2175ADC24BB9807D1BE7B82A /* IPCDecoder.swift */,
+				80DB6DBD331117EBE462DCD0 /* IPCEncoder.swift */,
+				34265D5EC17374B790D26105 /* IPCTypesNamespace.swift */,
+			);
+			path = Swift;
 			sourceTree = "<group>";
 		};
 		6BE969BF1E54D452008B7483 /* ResourceLoadStatistics */ = {
@@ -22655,6 +22689,7 @@
 				0ADBE5DEF5F74906894AA722 /* FloatSizeCG.swift in Sources */,
 				079A4DA72D72CEDC00CA387F /* Foundation+Extras.swift in Sources */,
 				CDA93DB122F8BCF400490A69 /* FullscreenTouchSecheuristicParameters.cpp in Sources */,
+				CB73E122CF5AE1B92052758B /* GeneratedIPCTypes.swift in Sources */,
 				D89CD6068EF808220467B402 /* GeneratedSerializers.swift in Sources */,
 				BE65E75CCC420DBA7132DD24 /* GeneratedSerializersCommon.mm in Sources */,
 				A56341427AAAFB5315B5ACCC /* GeneratedSerializersGPUProcess.mm in Sources */,
@@ -22708,8 +22743,13 @@
 				48E4FD912C91486DA934D031 /* InspectorPassthroughChannel.cpp in Sources */,
 				4FE57E1A10284A05A301B7AB /* IntPointCG.swift in Sources */,
 				074D6A652F385435006089F6 /* IntRectCG.swift in Sources */,
+				CB8B84F61E86AE5340393B74 /* IPCArgumentCoder.swift in Sources */,
+				9DD6999017DBCB1EBAD17E5F /* IPCDecoder.swift in Sources */,
+				456445150265F04BBC2B1F1B /* IPCEncoder.swift in Sources */,
 				5CF250AF2EE06491006A7172 /* IPCTesterReceiver.swift in Sources */,
 				5C448C662EE06E11008931C7 /* IPCTesterReceiverMessageReceiver.swift in Sources */,
+				32C01EF9E96E29F64D77E0A5 /* IPCTypesNamespace.swift in Sources */,
+				E5717E41EC997A48CAE172E7 /* IPCWire+WTFString.swift in Sources */,
 				077F49BC3036E23900861A64 /* JavaScriptEvaluationArrayDecoder.swift in Sources */,
 				07EB34D93037F60700B217DD /* JavaScriptEvaluationCodableValue.swift in Sources */,
 				07EB34D73037F52600B217DD /* JavaScriptEvaluationDecodingGraph.swift in Sources */,

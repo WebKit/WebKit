@@ -52,6 +52,12 @@
 #endif
 #include "SwiftTypes.h"
 #include "TemplateTest.h"
+#include "TestBase.h"
+#if ENABLE(TEST_IPC_TYPE_CONDITION)
+#include "TestConditional.h"
+#endif
+#include "TestDerived.h"
+#include "TestPoint.h"
 #include <Namespace/ConstMemberClass.h>
 #include <Namespace/CreateUsingUniqueRefClass.h>
 #include <Namespace/EmptyConstructorStruct.h>
@@ -762,6 +768,80 @@ Vector<SerializedTypeInfo> allSerializedTypes()
             },
         } },
 #endif // ENABLE(SWIFT_TYPE_CONDITION)
+        { "ObjectIdentifier"_s, {
+            {
+                "uint64_t"_s,
+                "toUInt64()"_s
+            },
+        } },
+        { "AtomicObjectIdentifier"_s, {
+            {
+                "uint64_t"_s,
+                "toUInt64()"_s
+            },
+        } },
+        { "WebKit::TestPoint"_s, {
+            {
+                "int32_t"_s,
+                "x"_s
+            },
+            {
+                "int32_t"_s,
+                "y"_s
+            },
+            {
+                "std::optional<String>"_s,
+                "label"_s
+            },
+            {
+                "WebKit::TestKind"_s,
+                "kind"_s
+            },
+            {
+                "std::optional<WebCore::TestIdentifier>"_s,
+                "owner"_s
+            },
+        } },
+        { "WebKit::TestBase"_s, {
+            {
+                "uint32_t"_s,
+                "baseValue"_s
+            },
+        } },
+        { "WebKit::TestDerived"_s, {
+            {
+                "uint32_t"_s,
+                "baseValue"_s
+            },
+            {
+                "uint64_t"_s,
+                "value()"_s
+            },
+            {
+                "bool"_s,
+                "m_protocol"_s
+            },
+            {
+                "bool"_s,
+                "m_inout"_s
+            },
+            {
+                "Vector<std::optional<WebKit::TestKind>>"_s,
+                "m_kinds"_s
+            },
+            {
+                "WebKit::TestAtomicIdentifier"_s,
+                "atomicID"_s
+            },
+        } },
+#if ENABLE(TEST_IPC_TYPE_CONDITION)
+        { "WebKit::TestConditional"_s, {
+            {
+                "WebKit::TestKind"_s,
+                "kind"_s
+            },
+        } },
+#endif // ENABLE(TEST_IPC_TYPE_CONDITION)
 #if USE(PASSKIT)
         { "PKPaymentMethod"_s, {
             { "WebKit::CoreIPCPKPaymentMethod"_s, "wrapper"_s }
@@ -918,6 +998,10 @@ Vector<SerializedEnumInfo> allSerializedEnums()
         { "Namespace::SwiftOptionSet"_s, sizeof(Namespace::SwiftOptionSet), true, {
             { enumValueForIPCTestAPI(Namespace::SwiftOptionSet::FirstOption), "FirstOption"_s },
             { enumValueForIPCTestAPI(Namespace::SwiftOptionSet::SecondOption), "SecondOption"_s },
+        } },
+        { "WebKit::TestKind"_s, sizeof(WebKit::TestKind), false, {
+            { enumValueForIPCTestAPI(WebKit::TestKind::First), "First"_s },
+            { enumValueForIPCTestAPI(WebKit::TestKind::Second), "Second"_s },
         } },
     };
 }

@@ -244,6 +244,9 @@ class SwiftBuildRegistrationCheckedInFilesTest(unittest.TestCase):
     to touch this test.
     """
 
+    # CMake only: the Xcode TestIPC target builds no Swift.
+    CMAKE_ONLY_DIRECTORIES = ('Tests/SwiftIPCRuntime/',)
+
     def setUp(self):
         self.filesystem = FileSystem()
         self.test_directory = WebKitFinder(self.filesystem).path_from_webkit_base('Tools', 'TestWebKitAPI')
@@ -253,7 +256,8 @@ class SwiftBuildRegistrationCheckedInFilesTest(unittest.TestCase):
         self.assertIsNotNone(entries)
         return entries
 
-    def test_checked_in_swift_files_are_in_both_builds(self):
+    def unregistered(self):
+        """Returns the Swift sources missing from the Xcode project, and those missing from CMake."""
         project_entries = self.entries('TestWebKitAPI.xcodeproj', 'project.pbxproj')
         cmake_entries = self.entries('PlatformCocoa.cmake')
 
@@ -267,10 +271,34 @@ class SwiftBuildRegistrationCheckedInFilesTest(unittest.TestCase):
             # Mirrors the folders the checker looks at.
             if not relative_path.startswith(('Tests/', 'Helpers/', 'TestWebKitAPILibrary/', 'TestWTFLibrary/')):
                 continue
-            if relative_path.split('/', 1)[1] not in project_entries:
+            if relative_path.split('/', 1)[1] not in project_entries and not relative_path.startswith(self.CMAKE_ONLY_DIRECTORIES):
                 missing_from_xcode.append(relative_path)
             if relative_path not in cmake_entries and not _imports_swiftui(self.filesystem, path):
                 missing_from_cmake.append(relative_path)
+        return missing_from_xcode, missing_from_cmake
 
+    def test_checked_in_swift_files_are_in_both_builds(self):
+        missing_from_xcode, missing_from_cmake = self.unregistered()
         self.assertEqual(missing_from_xcode, [])
         self.assertEqual(missing_from_cmake, [])
+
+    def test_cmake_only_directory_is_exempt_from_the_xcode_project_alone(self):
+        self.test_directory = TEST_DIRECTORY
+        self.filesystem = MockFileSystem({
+            PROJECT_PATH: PROJECT_CONTENTS,
+            CMAKE_PATH: '\n'.join([
+                CMAKE_CONTENTS,
+                'list(APPEND TestIPC_SOURCES',
+                '    ${TESTWEBKITAPI_DIR}/Tests/SwiftIPCRuntime/OnlyInCMake.swift',
+                '    ${TESTWEBKITAPI_DIR}/Tests/IPC/OnlyInCMake.swift',
+                ')',
+            ]),
+            TEST_DIRECTORY + '/Tests/SwiftIPCRuntime/OnlyInCMake.swift': 'import Testing\n',
+            TEST_DIRECTORY + '/Tests/SwiftIPCRuntime/Nowhere.swift': 'import Testing\n',
+            TEST_DIRECTORY + '/Tests/IPC/OnlyInCMake.swift': 'import Testing\n',
+        })
+
+        missing_from_xcode, missing_from_cmake = self.unregistered()
+        # A Swift test anywhere else under Tests/ still has to be in the Xcode project.
+        self.assertEqual(missing_from_xcode, ['Tests/IPC/OnlyInCMake.swift'])
+        self.assertEqual(missing_from_cmake, ['Tests/SwiftIPCRuntime/Nowhere.swift'])

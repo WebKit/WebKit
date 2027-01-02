@@ -39,9 +39,6 @@ protocol IPCCoder {
     static func encode(_ value: Value, to encoder: IPC.SwiftReplyEncoder)
 }
 
-/// Swift types generated from .serialization.in types marked [Swift].
-enum IPCTypes {}
-
 extension Bool: IPCCoder {
     static func decode(from decoder: inout IPC.SwiftDecoder) throws(IPCDecodingError) -> Bool {
         var value = false

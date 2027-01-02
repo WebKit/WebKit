@@ -1248,6 +1248,10 @@
 #define ENABLE_IPC_TESTING_SWIFT 1
 #endif
 
+#if !defined(ENABLE_SWIFT_IPC)
+#define ENABLE_SWIFT_IPC 0
+#endif
+
 // Non-Cocoa ports set this from CMake, based on the Swift compiler version.
 #if !defined(ENABLE_SWIFT_BASE_CLASS_ANNOTATIONS) \
     && ((PLATFORM(MAC) && __MAC_OS_X_VERSION_MAX_ALLOWED >= 270000) \
