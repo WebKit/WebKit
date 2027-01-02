@@ -589,8 +589,9 @@ void Adjuster::adjust(Style::ComputedStyle& style) const
             if (is<HTMLTableElement>(*element) && (style.textAlign() == TextAlign::WebKitLeft || style.textAlign() == TextAlign::WebKitCenter || style.textAlign() == TextAlign::WebKitRight))
                 style.setTextAlign(TextAlign::Start);
 
-            // Ruby text does not support float or position. This might change with evolution of the specification.
-            if (element->hasTagName(rtTag)) {
+            // "This forces the computed value of 'writing-mode' of the ruby annotation children of this ruby annotation container to be 'vertical-rl'."
+            // adjustStyleForInterCharacterRuby() does this before float and position are applied, so keep an inter-character <rt> an annotation.
+            if (element->hasTagName(rtTag) && style.isInterCharacterRubyPosition()) {
                 style.setPosition(PositionType::Static);
                 style.setFloating(Float::None);
             }
