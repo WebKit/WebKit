@@ -1,0 +1,37 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+.no-pointer-events { pointer-events: none; }
+</style>
+</head>
+<body>
+
+<h2 id="heading" class="no-pointer-events">iPhone 11</h2>
+<p id="paragraph" class="no-pointer-events" role="group" aria-label="Tagline">Just the right amount of everything.</p>
+<button id="button" class="no-pointer-events">Buy</button>
+
+<script>
+function hitTestId(id) {
+    const rect = document.getElementById(id).getBoundingClientRect();
+    let element = accessibilityController.elementAtPoint(Math.round(rect.left + 10), Math.round(rect.top + rect.height / 2));
+    for (let i = 0; element && i < 3; i++) {
+        if (element.domIdentifier)
+            return element.domIdentifier;
+        element = element.parentElement();
+    }
+    return "none";
+}
+
+if (window.accessibilityController) {
+    let output = "This test ensures accessibility hit testing finds elements styled with pointer-events: none.\n\n";
+    output += expect("hitTestId('heading')", "'heading'");
+    output += expect("hitTestId('paragraph')", "'paragraph'");
+    output += expect("hitTestId('button')", "'button'");
+    debug(output);
+}
+</script>
+</body>
+</html>

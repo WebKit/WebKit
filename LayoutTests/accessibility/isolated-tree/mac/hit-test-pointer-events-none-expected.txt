@@ -1,0 +1,14 @@
+This test ensures accessibility hit testing finds elements styled with pointer-events: none.
+
+PASS: hitTestId('heading') === 'heading'
+PASS: hitTestId('paragraph') === 'paragraph'
+PASS: hitTestId('button') === 'button'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+iPhone 11
+
+Just the right amount of everything.
+
+Buy
