@@ -2252,32 +2252,52 @@ static void emitIndexedStringAccess(CCallHelpers& jit, VM* vm, AccessCase::Acces
 
     auto& failAndIgnore = jumps.failAndIgnoreAfterPreserve;
     jit.loadPtr(CCallHelpers::Address(baseGPR, JSString::offsetOfValue()), scratch2GPR);
-    failAndIgnore.append(jit.branchIfRopeStringImpl(scratch2GPR));
+    auto isRope = jit.branchIfRopeStringImpl(scratch2GPR);
     jit.load32(CCallHelpers::Address(scratch2GPR, StringImpl::lengthMemoryOffset()), scratchGPR);
 
     failAndIgnore.append(jit.branch32(CCallHelpers::AboveOrEqual, propertyGPR, scratchGPR));
 
-    if (forInBy(type))
+    if (forInBy(type)) {
+        failAndIgnore.append(isRope);
         jit.moveTrustedValue(jsBoolean(true), valueGPR);
-    else {
-        ASSERT(vm);
-        static_assert(StringImpl::stateOffset() + sizeof(uint64_t) == StringImpl::dataOffset());
-        jit.loadPair64(scratch2GPR, CCallHelpers::TrustedImm32(StringImpl::stateOffset()), scratchGPR, scratch2GPR);
-        auto is16Bit = jit.branchTest32(CCallHelpers::Zero, scratchGPR, CCallHelpers::TrustedImm32(StringImpl::flagIs8Bit()));
-        jit.zeroExtend32ToWord(propertyGPR, scratchGPR);
-        jit.load8(CCallHelpers::BaseIndex(scratch2GPR, scratchGPR, CCallHelpers::TimesOne, 0), scratch2GPR);
-        auto is8BitLoadDone = jit.jump();
-        is16Bit.link(&jit);
-        jit.zeroExtend32ToWord(propertyGPR, scratchGPR);
-        jit.load16(CCallHelpers::BaseIndex(scratch2GPR, scratchGPR, CCallHelpers::TimesTwo, 0), scratch2GPR);
-        is8BitLoadDone.link(&jit);
-
-        failAndIgnore.append(jit.branch32(CCallHelpers::Above, scratch2GPR, CCallHelpers::TrustedImm32(maxSingleCharacterString)));
-        jit.move(CCallHelpers::TrustedImmPtr(vm->smallStrings.singleCharacterStrings()), scratchGPR);
-        jit.loadPtr(CCallHelpers::BaseIndex(scratchGPR, scratch2GPR, CCallHelpers::ScalePtr, 0), valueGPR);
+        succeed();
+        return;
     }
 
+    ASSERT(vm);
+    static_assert(StringImpl::stateOffset() + sizeof(uint64_t) == StringImpl::dataOffset());
+    jit.loadPair64(scratch2GPR, CCallHelpers::TrustedImm32(StringImpl::stateOffset()), scratchGPR, scratch2GPR);
+    auto is16Bit = jit.branchTest32(CCallHelpers::Zero, scratchGPR, CCallHelpers::TrustedImm32(StringImpl::flagIs8Bit()));
+    jit.zeroExtend32ToWord(propertyGPR, scratchGPR);
+    auto load8BitCharacter = jit.label();
+    jit.load8(CCallHelpers::BaseIndex(scratch2GPR, scratchGPR, CCallHelpers::TimesOne, 0), scratch2GPR);
+    auto is8BitLoadDone = jit.jump();
+    is16Bit.link(&jit);
+    jit.zeroExtend32ToWord(propertyGPR, scratchGPR);
+    auto load16BitCharacter = jit.label();
+    jit.load16(CCallHelpers::BaseIndex(scratch2GPR, scratchGPR, CCallHelpers::TimesTwo, 0), scratch2GPR);
+    is8BitLoadDone.link(&jit);
+
+    failAndIgnore.append(jit.branch32(CCallHelpers::Above, scratch2GPR, CCallHelpers::TrustedImm32(maxSingleCharacterString)));
+    jit.move(CCallHelpers::TrustedImmPtr(vm->smallStrings.singleCharacterStrings()), scratchGPR);
+    jit.loadPtr(CCallHelpers::BaseIndex(scratchGPR, scratch2GPR, CCallHelpers::ScalePtr, 0), valueGPR);
     succeed();
+
+    isRope.link(&jit);
+    failAndIgnore.append(jit.branchTestPtr(CCallHelpers::Zero, scratch2GPR, CCallHelpers::TrustedImm32(JSRopeString::isSubstringInPointer)));
+    failAndIgnore.append(jit.branch32(CCallHelpers::AboveOrEqual, propertyGPR, CCallHelpers::Address(baseGPR, JSRopeString::offsetOfLength())));
+    jit.load64(CCallHelpers::Address(baseGPR, JSRopeString::offsetOfFiber1Lower()), scratch2GPR);
+    jit.and64(CCallHelpers::TrustedImm64(JSRopeString::CompactFibers::addressMask), scratch2GPR);
+    jit.loadPtr(CCallHelpers::Address(scratch2GPR, JSString::offsetOfValue()), scratch2GPR);
+    jit.load32(CCallHelpers::Address(baseGPR, JSRopeString::offsetOfFiber2Lower()), scratchGPR);
+    jit.add32(propertyGPR, scratchGPR);
+
+    auto isSubstringBase16Bit = jit.branchTest64(CCallHelpers::Zero, CCallHelpers::Address(scratch2GPR, StringImpl::stateOffset()), CCallHelpers::TrustedImm32(StringImpl::flagIs8Bit()));
+    jit.loadPtr(CCallHelpers::Address(scratch2GPR, StringImpl::dataOffset()), scratch2GPR);
+    jit.jump().linkTo(load8BitCharacter, &jit);
+    isSubstringBase16Bit.link(&jit);
+    jit.loadPtr(CCallHelpers::Address(scratch2GPR, StringImpl::dataOffset()), scratch2GPR);
+    jit.jump().linkTo(load16BitCharacter, &jit);
 }
 
 template<typename PreserveScratch, typename Succeed>
