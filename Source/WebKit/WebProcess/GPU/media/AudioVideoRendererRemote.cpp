@@ -345,7 +345,7 @@ RefPtr<VideoFrame> AudioVideoRendererRemote::currentVideoFrame() const
     callOnMainRunLoopAndWait([&] {
         if (m_isShutdown)
             return;
-        auto sendResult = gpuProcessConnection->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::CurrentVideoFrame(m_identifier, reference), 0);
+        auto sendResult = gpuProcessConnection->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::CurrentVideoFrame(m_identifier, reference), 0, IPC::Timeout::infinity(), IPC::SendSyncOption::MaintainOrderingWithAsyncMessages);
         if (!sendResult.succeeded())
             return;
 
@@ -677,7 +677,7 @@ std::optional<AudioVideoRendererRemote::TrackIdentifier> AudioVideoRendererRemot
         if (m_isShutdown)
             return;
         // FIXME: Uses a new Connection for remote playback, and not the main GPUProcessConnection's one.
-        auto sendResult = gpuProcessConnection->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::AddTrack(m_identifier, type), 0);
+        auto sendResult = gpuProcessConnection->connection().sendSync(Messages::RemoteAudioVideoRendererProxyManager::AddTrack(m_identifier, type), 0, IPC::Timeout::infinity(), IPC::SendSyncOption::MaintainOrderingWithAsyncMessages);
         if (!sendResult.succeeded())
             return;
         result = std::get<0>(sendResult.takeReply());
