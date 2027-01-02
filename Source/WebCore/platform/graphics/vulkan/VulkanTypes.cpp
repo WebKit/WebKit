@@ -31,10 +31,13 @@
 #include "Logging.h"
 #include "PlatformDisplay.h"
 #include "VulkanUtilities.h"
+#include <atomic>
 #include <epoxy/egl.h>
 #include <epoxy/gl.h>
 #include <sys/stat.h>
 #include <sys/sysmacros.h>
+#include <wtf/MainThread.h>
+#include <wtf/NeverDestroyed.h>
 #include <wtf/Scope.h>
 #include <wtf/posix/POSIXExtras.h>
 #include <wtf/text/StringBuilder.h>
@@ -122,47 +125,165 @@ DeviceCreateInfo::DeviceCreateInfo(const DeviceQueueCreateInfo& queueCreateInfo,
     value().ppEnabledExtensionNames = enabledExtensions.data();
 }
 
-Device::Device(VkDevice device)
+Device::Device(VkDevice device, const PhysicalDevice& physicalDevice, const DeviceCreateInfo& creationInfo)
     : Base(device)
+    , m_physicalDevice(physicalDevice)
 {
-    if (VkDevice device = ptr())
-        volkLoadDeviceTable(&m_table, device);
+    auto queueCreateInfos = unsafeMakeSpan(creationInfo->pQueueCreateInfos, creationInfo->queueCreateInfoCount);
+    RELEASE_ASSERT(queueCreateInfos.size() == 1 && queueCreateInfos[0].queueCount);
+    m_queueFamilyIndex = queueCreateInfos[0].queueFamilyIndex;
+
+    // Keep copies of the extension names, which only need to outlive the creation of the device.
+    auto extensionNames = unsafeMakeSpan(creationInfo->ppEnabledExtensionNames, creationInfo->enabledExtensionCount);
+    m_enabledExtensions = WTF::map(extensionNames, [](const char* name) {
+        return ASCIICString { name };
+    });
+
+    volkLoadDeviceTable(&m_dispatchTable, device);
+    VkQueue queue;
+    m_dispatchTable.vkGetDeviceQueue(device, m_queueFamilyIndex, 0, &queue);
+    m_queue = queue;
+}
+
+void Device::swap(Device& other)
+{
+    Base::swap(other);
+    std::swap(m_dispatchTable, other.m_dispatchTable);
+    std::swap(m_physicalDevice, other.m_physicalDevice);
+    std::swap(m_queueFamilyIndex, other.m_queueFamilyIndex);
+    std::swap(m_queue, other.m_queue);
+    std::swap(m_enabledExtensions, other.m_enabledExtensions);
 }
 
 Device::~Device()
 {
     if (VkDevice device = ptr()) {
-        ASSERT(m_table.vkDestroyDevice);
-        m_table.vkDestroyDevice(device, nullptr);
+        ASSERT(m_dispatchTable.vkDestroyDevice);
+        m_dispatchTable.vkDestroyDevice(device, nullptr);
     }
 }
 
-Result<Device> Device::create(PhysicalDevice& deviceInfo, const DeviceCreateInfo& creationInfo)
+Result<Device> Device::create(const PhysicalDevice& deviceInfo, const DeviceCreateInfo& creationInfo)
 {
     VkDevice device;
     if (auto result = vkCreateDevice(deviceInfo.ptr(), creationInfo.ptr(), nullptr, &device); result != VK_SUCCESS)
         return makeUnexpected(result);
 
-    return Device(device);
+    return Device(device, deviceInfo, creationInfo);
 }
 
-Device Device::s_sharedDevice { nullptr };
+ImageCreateInfo::ImageCreateInfo(VkFormat format, VkExtent2D extent, VkImageTiling tiling, VkImageUsageFlags usage)
+{
+    value().imageType = VK_IMAGE_TYPE_2D;
+    value().format = format;
+    value().extent = { extent.width, extent.height, 1 };
+    value().mipLevels = 1;
+    value().arrayLayers = 1;
+    value().samples = VK_SAMPLE_COUNT_1_BIT;
+    value().tiling = tiling;
+    value().usage = usage;
+    value().sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    value().initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+}
+
+Result<Image> Image::create(const Device& device, const ImageCreateInfo& creationInfo)
+{
+    assertIsSharedDevice(device);
+    VkImage image;
+    if (auto result = device.dispatchTable().vkCreateImage(device.ptr(), creationInfo.ptr(), nullptr, &image); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return Image(device, image);
+}
+
+VkMemoryRequirements Image::memoryRequirements() const
+{
+    VkMemoryRequirements requirements;
+    device().dispatchTable().vkGetImageMemoryRequirements(device().ptr(), ptr(), &requirements);
+    return requirements;
+}
+
+VkResult Image::bindMemory(const DeviceMemory& memory, VkDeviceSize offset) const
+{
+    return device().dispatchTable().vkBindImageMemory(device().ptr(), ptr(), memory.ptr(), offset);
+}
+
+MemoryAllocateInfo::MemoryAllocateInfo(VkDeviceSize size, uint32_t memoryTypeIndex)
+{
+    value().allocationSize = size;
+    value().memoryTypeIndex = memoryTypeIndex;
+}
+
+MemoryDedicatedAllocateInfo::MemoryDedicatedAllocateInfo(const Image& image)
+{
+    value().image = image.ptr();
+}
+
+Result<DeviceMemory> DeviceMemory::allocate(const Device& device, const MemoryAllocateInfo& allocationInfo)
+{
+    assertIsSharedDevice(device);
+    VkDeviceMemory memory;
+    if (auto result = device.dispatchTable().vkAllocateMemory(device.ptr(), allocationInfo.ptr(), nullptr, &memory); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return DeviceMemory(device, memory);
+}
+
+Result<Semaphore> Semaphore::create(const Device& device, const SemaphoreCreateInfo& creationInfo)
+{
+    assertIsSharedDevice(device);
+    VkSemaphore semaphore;
+    if (auto result = device.dispatchTable().vkCreateSemaphore(device.ptr(), creationInfo.ptr(), nullptr, &semaphore); result != VK_SUCCESS)
+        return makeUnexpected(result);
+
+    return Semaphore(device, semaphore);
+}
+
+//
+// The shared instance and device are never destroyed, because other threads may
+// still own objects created from them at exit. They are set in the main thread,
+// and the atomic pointer publishes them to the other threads.
+//
+template<typename Type>
+class SharedObject {
+public:
+    void set(Type&& object)
+    {
+        // Checking and constructing the object are separate steps, so only one thread may set it.
+        RELEASE_ASSERT(isMainThread());
+        RELEASE_ASSERT_WITH_MESSAGE(!get(), "Attempted to reset an already initialized Vulkan shared object");
+        m_object.construct(WTF::move(object));
+        m_pointer.store(&m_object.get(), std::memory_order_release);
+    }
+
+    Type* get() const { return m_pointer.load(std::memory_order_acquire); }
+
+private:
+    LazyNeverDestroyed<Type> m_object;
+    std::atomic<Type*> m_pointer { nullptr };
+};
+
+static SharedObject<Device>& sharedDeviceObject()
+{
+    static SharedObject<Device> sharedDevice;
+    return sharedDevice;
+}
 
 void Device::setSharedDevice(Device&& device)
 {
-    RELEASE_ASSERT_WITH_MESSAGE(!s_sharedDevice, "Attempted to reset already initialized Vulkan shared device");
-    s_sharedDevice = WTF::move(device);
+    sharedDeviceObject().set(WTF::move(device));
 }
 
-Device* Device::sharedDeviceIfExists()
+const Device* Device::sharedDeviceIfExists()
 {
-    return s_sharedDevice ? &s_sharedDevice : nullptr;
+    return sharedDeviceObject().get();
 }
 
-Device& Device::sharedDevice()
+const Device& Device::sharedDevice()
 {
-    RELEASE_ASSERT_WITH_MESSAGE(s_sharedDevice, "Attempted to use Vulkan shared device before its initialization");
-    return s_sharedDevice;
+    auto* device = sharedDeviceIfExists();
+    RELEASE_ASSERT_WITH_MESSAGE(device, "Attempted to use Vulkan shared device before its initialization");
+    return *device;
 }
 
 const Vector<VkLayerProperties>& Instance::availableLayers()
@@ -252,25 +373,27 @@ bool Instance::hasExtension(const char* const extensionName, const char *layerNa
     return hasExtensions(std::span(extensionNames), layerName);
 }
 
-Instance Instance::s_sharedInstance { nullptr };
+static SharedObject<Instance>& sharedInstanceObject()
+{
+    static SharedObject<Instance> sharedInstance;
+    return sharedInstance;
+}
 
 void Instance::setSharedInstance(Instance&& instance)
 {
-    if (s_sharedInstance)
-        RELEASE_ASSERT_NOT_REACHED_WITH_MESSAGE("Attempted to reset already initialized Vulkan shared instance");
-    s_sharedInstance = WTF::move(instance);
+    sharedInstanceObject().set(WTF::move(instance));
 }
 
 Instance* Instance::sharedInstanceIfExists()
 {
-    return s_sharedInstance ? &s_sharedInstance : nullptr;
+    return sharedInstanceObject().get();
 }
 
 Instance& Instance::sharedInstance()
 {
-    if (!s_sharedInstance) [[unlikely]]
-        RELEASE_ASSERT_NOT_REACHED_WITH_MESSAGE("Attempted to use Vulkan shared instance before its initialization");
-    return s_sharedInstance;
+    auto* instance = sharedInstanceIfExists();
+    RELEASE_ASSERT_WITH_MESSAGE(instance, "Attempted to use Vulkan shared instance before its initialization");
+    return *instance;
 }
 
 Result<Instance> Instance::create(const InstanceCreateInfo& creationInfo)
