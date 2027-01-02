@@ -1,0 +1,16 @@
+This test ensures AXSelectedRows is only settable on elements that support it.
+
+table: supported false, settable false
+table-row: supported false, settable false
+grid: supported true, settable true
+grid-row: supported false, settable false
+tree: supported true, settable true
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Name	Value
+A	1
+A
+1
+Item
