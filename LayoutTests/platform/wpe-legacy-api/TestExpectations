@@ -18,7 +18,6 @@
 
 fast/events/touch/touch-inside-iframe-scrolled.html [ Pass ]
 imported/w3c/web-platform-tests/css/css-grid/grid-model/grid-layout-stale-002.html [ Pass ]
-loader/go-back-to-different-window-size.html [ Pass ]
 
 # These run at 1x, because the deviceScaleFactor test option is not supported with the legacy API.
 fast/frames/hidpi-position-iframe-on-device-pixel.html [ Pass ]
@@ -412,6 +411,27 @@ webkit.org/b/337066 imported/w3c/web-platform-tests/selection/bidi/textarea-bidi
 webkit.org/b/304002 fast/inline/missing-content-on-autofill-with-out-of-flow-input-descendant.html [ ImageOnlyFailure ]
 
 fast/hidpi/hidpi-form-controls-drawing-size.html [ Pass ImageOnlyFailure ]
+
+webkit.org/b/298588 fast/media/mq-any-hover-matchMedia.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-any-hover-styling.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-any-pointer-matchMedia.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-any-pointer-styling.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-hover-matchMedia.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-hover-styling.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-pointer-matchMedia.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-pointer-styling.html [ Skip ]
+webkit.org/b/298588 fast/media/mq-pointer.html [ Skip ]
+
+webkit.org/b/314811 imported/w3c/web-platform-tests/css/mediaqueries/test_media_queries.html [ Failure ]
+
+# The test runner cannot resize the view with the legacy API.
+webkit.org/b/188509 css3/viewport-percentage-lengths/viewport-percentage-lengths-anonymous-block.html [ Timeout ]
+webkit.org/b/188509 css3/viewport-percentage-lengths/viewport-percentage-lengths-percent-size-child.html [ Timeout ]
+webkit.org/b/188509 css3/viewport-percentage-lengths/viewport-percentage-lengths-relative-font-size.html [ Timeout ]
+webkit.org/b/188509 css3/viewport-percentage-lengths/viewport-percentage-lengths-resize.html [ Timeout ]
+webkit.org/b/188509 fast/dom/Window/window-resize-contents.html [ Timeout ]
+webkit.org/b/142292 fast/images/animated-gif-window-resizing.html [ Timeout ]
+webkit.org/b/168164 fast/picture/viewport-resize.html [ Timeout ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # End of Triaged Expectations

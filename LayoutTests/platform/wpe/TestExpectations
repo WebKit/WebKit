@@ -150,15 +150,6 @@ webkit.org/b/235885 fast/mediastream/video-mediastream-restricted-invisible-auto
 # Media Queries
 webkit.org/b/226521 imported/w3c/web-platform-tests/html/semantics/embedded-content/the-img-element/source-media-outside-doc.html [ Pass Failure ]
 
-webkit.org/b/298588 fast/media/mq-any-hover-matchMedia.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-any-hover-styling.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-any-pointer-matchMedia.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-any-pointer-styling.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-hover-matchMedia.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-hover-styling.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-pointer-matchMedia.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-pointer-styling.html [ Skip ]
-webkit.org/b/298588 fast/media/mq-pointer.html [ Skip ]
 
 webkit.org/b/254519 media/media-continues-playing-after-replace-source.html [ Failure Pass ]
 
@@ -183,10 +174,6 @@ webkit.org/b/212233 fast/repaint/iframe-on-subpixel-position.html [ Pass Failure
 # WebXR
 
 webkit.org/b/299366 imported/w3c/web-platform-tests/webxr/xrSession_visibilityState_inline.https.html [ Skip ] # Timeout
-
-# WTR window size handling
-
-webkit.org/b/299429 loader/go-back-to-different-window-size.html [ Failure ]
 
 #//////////////////////////////////////////////////////////////////////////////////////////
 # End of Triaged Expectations
@@ -542,10 +529,6 @@ imported/w3c/web-platform-tests/content-security-policy/reporting/report-only-in
 #////////////////////////////////////////////////////////////////////////////////////////
 
 
-webkit.org/b/168164 fast/picture/viewport-resize.html [ Timeout ]
-
-webkit.org/b/142292 fast/images/animated-gif-window-resizing.html [ Timeout ]
-
 #////////////////////////////////////////////////////////////////////////////////////////
 # 8. TESTS FAILING
 #////////////////////////////////////////////////////////////////////////////////////////
@@ -623,11 +606,6 @@ Bug(WPE) storage/storageinfo-request-quota.html [ Failure ]
 Bug(WPE) storage/storagequota-query-usage.html [ Failure ]
 Bug(WPE) storage/storagequota-request-quota.html [ Failure ]
 
-Bug(WPE) css3/viewport-percentage-lengths/viewport-percentage-lengths-anonymous-block.html [ Timeout ]
-Bug(WPE) css3/viewport-percentage-lengths/viewport-percentage-lengths-percent-size-child.html [ Timeout ]
-Bug(WPE) css3/viewport-percentage-lengths/viewport-percentage-lengths-relative-font-size.html [ Timeout ]
-Bug(WPE) css3/viewport-percentage-lengths/viewport-percentage-lengths-resize.html [ Timeout ]
-
 Bug(WPE) css3/font-feature-settings-font-face-rendering.html [ ImageOnlyFailure ]
 Bug(WPE) css3/font-feature-settings-rendering.html [ ImageOnlyFailure ]
 Bug(WPE) css3/font-variant-all.html [ ImageOnlyFailure ]
@@ -661,7 +639,7 @@ webkit.org/b/188509 fast/dom/Window/new-window-opener.html [ Failure ]
 webkit.org/b/188509 fast/dom/Window/window-onFocus.html [ Failure ]
 webkit.org/b/188509 fast/dom/Window/window-resize.html [ Failure ]
 webkit.org/b/188509 fast/dom/Window/window-resize-and-move-arguments.html [ Failure ]
-webkit.org/b/188509 fast/dom/Window/window-resize-contents.html [ Timeout ]
+webkit.org/b/188509 fast/dom/Window/window-resize-contents.html [ Pass Timeout ]
 webkit.org/b/188509 fast/dom/Window/window-resize-nan.html [ Failure ]
 
 
@@ -904,8 +882,6 @@ webkit.org/b/160119 [ Release arm64 ] editing/selection/caret-at-bidi-boundary.h
 webkit.org/b/160119 [ Release x86_64 ] editing/selection/caret-at-bidi-boundary.html [ Pass Timeout ]
 
 imported/w3c/web-platform-tests/css/css-scroll-snap/scroll-target-margin-005.html [ Failure ]
-
-webkit.org/b/314811 imported/w3c/web-platform-tests/css/mediaqueries/test_media_queries.html [ Failure ]
 
 webkit.org/b/315825 [ Release arm64 ] editing/spelling/spelling-marker-includes-hyphen.html [ ImageOnlyFailure ]
 

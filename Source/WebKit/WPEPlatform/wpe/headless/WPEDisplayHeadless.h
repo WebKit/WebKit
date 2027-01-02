@@ -36,7 +36,14 @@
 G_BEGIN_DECLS
 
 #define WPE_TYPE_DISPLAY_HEADLESS (wpe_display_headless_get_type())
-WPE_API G_DECLARE_FINAL_TYPE (WPEDisplayHeadless, wpe_display_headless, WPE, DISPLAY_HEADLESS, WPEDisplay)
+WPE_DECLARE_DERIVABLE_TYPE (WPEDisplayHeadless, wpe_display_headless, WPE, DISPLAY_HEADLESS, WPEDisplay)
+
+struct _WPEDisplayHeadlessClass
+{
+    WPEDisplayClass parent_class;
+
+    gpointer padding[8];
+};
 
 WPE_API WPEDisplay *wpe_display_headless_new            (void);
 WPE_API WPEDisplay *wpe_display_headless_new_for_device (const char *name,
