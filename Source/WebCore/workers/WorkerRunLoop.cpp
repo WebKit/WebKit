@@ -361,6 +361,14 @@ WorkerDedicatedRunLoop::RunInModeResult WorkerDedicatedRunLoop::runInMode(Worker
 
     case MessageQueueMessageReceived:
         task->performTask(context);
+        // The wait never times out while tasks keep queueing more tasks, so fire due timers here too. Only do so after
+        // event loop tasks: other tasks can leave microtasks behind, and those have to run before any timer.
+        if (predicate.isDefaultMode() && task->mode() == WorkerEventLoop::taskMode()
+            && m_sharedTimer->isActive() && !protect(m_sharedTimer)->fireTimeDelay()
+            && !context->isClosing() && !isBeingDebugged() && script && !protect(script)->isTerminatingExecution()) {
+            runInModeResult.firedSharedTimer = true;
+            protect(m_sharedTimer)->fire();
+        }
         break;
 
     case MessageQueueTimeout:
