@@ -165,6 +165,8 @@ angle::Result DisplayMtl::initializeImpl(egl::Display *display)
 void DisplayMtl::terminate()
 {
     mUtils = nullptr;
+    mStateCache.clear();
+    mLibraryCache.clear();
     mCmdQueue.reset();
     mDefaultShaders      = nil;
     mMetalDevice         = nil;

@@ -35,6 +35,10 @@
 #include <wtf/HashMap.h>
 #include <wtf/Vector.h>
 
+namespace WTF {
+enum class Critical : bool;
+}
+
 #if ENABLE(WEBXR)
 #include <WebCore/PlatformXR.h>
 #include <wtf/EnumeratedArray.h>
@@ -67,6 +71,7 @@ class WEBCORE_EXPORT GraphicsContextGLCocoa : public GraphicsContextGLANGLE {
     WTF_MAKE_TZONE_ALLOCATED(GraphicsContextGLCocoa);
 public:
     static RefPtr<GraphicsContextGLCocoa> create(WebCore::GraphicsContextGLAttributes&&, ProcessIdentity&& resourceOwner);
+    static void releaseMemory(WTF::Critical);
     // Returns false after the display was terminated.
     static bool isDisplayInitializedForTesting(GCGLDisplay);
     ~GraphicsContextGLCocoa();

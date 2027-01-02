@@ -44,7 +44,9 @@
 #import <pal/spi/cocoa/MetalSPI.h>
 #import <wtf/BlockObjCExceptions.h>
 #import <wtf/HashCountedSet.h>
+#import <wtf/HashSet.h>
 #import <wtf/Lock.h>
+#import <wtf/MemoryPressureHandler.h>
 #import <wtf/NeverDestroyed.h>
 #import <wtf/RuntimeApplicationChecks.h>
 #import <wtf/Scope.h>
@@ -92,6 +94,12 @@ static HashCountedSet<EGLDisplay>& displayContextCounts() WTF_REQUIRES_LOCK(disp
     return counts;
 }
 
+static HashSet<EGLDisplay>& idleDisplays() WTF_REQUIRES_LOCK(displaysLock)
+{
+    static NeverDestroyed<HashSet<EGLDisplay>> displays;
+    return displays;
+}
+
 // The other contexts of the display may notice the reset later, so the key is incremented only once.
 static void didLoseDisplay(EGLAttrib displayKey)
 {
@@ -105,8 +113,13 @@ static void releaseDisplay(EGLDisplay display, EGLAttrib displayKey)
     {
         Locker locker { displaysLock };
         RELEASE_ASSERT(displayContextCounts().contains(display));
-        if (!displayContextCounts().remove(display) || displayKey >= currentDisplayKey)
+        if (!displayContextCounts().remove(display))
             return;
+        if (displayKey >= currentDisplayKey) {
+            idleDisplays().add(display);
+            return;
+        }
+        ASSERT(!idleDisplays().contains(display));
     }
     // A display of an older key is not handed out again, so it is terminated without the lock.
     EGL_Terminate(display);
@@ -220,6 +233,20 @@ RefPtr<GraphicsContextGLCocoa> GraphicsContextGLCocoa::create(GraphicsContextGLA
     return context;
 }
 
+void GraphicsContextGLCocoa::releaseMemory(Critical critical)
+{
+    if (critical == Critical::No)
+        return;
+
+    // Hold displaysLock across EGL_Terminate so the display is not re-initialized concurrently.
+    Locker locker { displaysLock };
+    auto displaysToTerminate = std::exchange(idleDisplays(), { });
+    for (auto display : displaysToTerminate) {
+        ASSERT(!displayContextCounts().contains(display));
+        EGL_Terminate(display);
+    }
+}
+
 GraphicsContextGLCocoa::GraphicsContextGLCocoa(GraphicsContextGLAttributes&& creationAttributes, ProcessIdentity&& resourceOwner)
     : GraphicsContextGLANGLE(WTF::move(creationAttributes))
     , m_resourceOwner(WTF::move(resourceOwner))
@@ -260,6 +287,7 @@ bool GraphicsContextGLCocoa::platformInitializeContext()
             m_displayObj = initializeEGLDisplay(attributes, m_displayKey);
             if (!m_displayObj)
                 return EGL_NOT_INITIALIZED;
+            idleDisplays().remove(m_displayObj);
             displayContextCounts().add(m_displayObj);
         }
 

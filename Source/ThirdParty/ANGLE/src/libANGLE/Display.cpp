@@ -1111,6 +1111,13 @@ void ScratchBuffers::tick()
     }
 }
 
+void ScratchBuffers::clear()
+{
+    std::lock_guard<angle::SimpleMutex> lock(mMutex);
+    mScratchBuffers.clear();
+    mScratchBuffers.shrink_to_fit();
+}
+
 // DisplayState
 DisplayState::DisplayState(EGLNativeDisplayType nativeDisplayId)
     : label(nullptr),
@@ -1899,6 +1906,8 @@ Error Display::terminate(Thread *thread, TerminateReason terminateReason)
 
     mMemoryProgramCache.clear();
     mMemoryShaderCache.clear();
+    mScratchBuffers.clear();
+    mZeroFilledBuffers.clear();
     mBlobCache.setBlobCacheFuncs(nullptr, nullptr);
 
     mState.singleThreadPool.reset();

@@ -85,6 +85,12 @@ angle::ObjCPtr<id<MTLLibrary>> LibraryCache::getOrCompileShaderLibrary(
     return entry->library;
 }
 
+void LibraryCache::clear()
+{
+    std::lock_guard<std::mutex> cacheLockGuard(mCacheLock);
+    mCache.Clear();
+}
+
 std::shared_ptr<LibraryCache::LibraryCacheEntry> LibraryCache::getCacheEntry(LibraryKey &&key)
 {
     // Lock while searching or adding new items to the cache.
