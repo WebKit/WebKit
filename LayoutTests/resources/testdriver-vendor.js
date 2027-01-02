@@ -831,6 +831,35 @@ window.test_driver_internal.get_computed_role = async function (element, context
     return context.internals.getComputedRole(element);
 }
 
+function parseAccessibilityProperties(properties)
+{
+    if (properties === null)
+        throw new Error("no such accessibility node");
+    return JSON.parse(properties);
+}
+
+/**
+ *
+ * @param {Element} element
+ * @returns {Promise<Object>}
+ */
+window.test_driver_internal.get_accessibility_properties_for_element = async function (element, context=null) {
+    context = context ?? window;
+
+    return parseAccessibilityProperties(context.internals.getAccessibilityPropertiesForElement(element));
+}
+
+/**
+ *
+ * @param {string} accId
+ * @returns {Promise<Object>}
+ */
+window.test_driver_internal.get_accessibility_properties_for_accessibility_node = async function (accId, context=null) {
+    context = context ?? window;
+
+    return parseAccessibilityProperties(context.internals.getAccessibilityPropertiesForAccessibilityNode(accId));
+}
+
 /**
  *
  * @param {string} origin

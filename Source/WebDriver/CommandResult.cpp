@@ -153,6 +153,7 @@ unsigned CommandResult::errorCodeToHTTPStatusCode(ErrorCode errorCode)
     case ErrorCode::InvalidElementState:
     case ErrorCode::InvalidSelector:
         return 400;
+    case ErrorCode::NoSuchAccessibilityNode:
     case ErrorCode::NoSuchAlert:
     case ErrorCode::NoSuchCookie:
     case ErrorCode::NoSuchElement:
@@ -207,6 +208,8 @@ String CommandResult::errorCodeToString(ErrorCode errorCode)
         return "invalid session id"_s;
     case ErrorCode::JavascriptError:
         return "javascript error"_s;
+    case ErrorCode::NoSuchAccessibilityNode:
+        return "no such accessibility node"_s;
     case ErrorCode::NoSuchAlert:
         return "no such alert"_s;
     case ErrorCode::NoSuchCookie:

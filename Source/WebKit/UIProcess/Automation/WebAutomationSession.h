@@ -349,6 +349,8 @@ public:
     void computeElementLayout(StringImpl*, StringImpl*, StringImpl*, std::optional<bool>&& scrollIntoViewIfNeeded, Inspector::Protocol::Automation::CoordinateSystem, Inspector::CommandCallbackOf<Ref<Inspector::Protocol::Automation::Rect>, RefPtr<Inspector::Protocol::Automation::Point>, bool>&&) override;
     void getComputedRole(StringImpl*, StringImpl*, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
     void getComputedLabel(StringImpl*, StringImpl*, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void getAccessibilityPropertiesForElement(StringImpl*, StringImpl*, StringImpl*, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
+    void getAccessibilityPropertiesForAccessibilityNode(StringImpl*, StringImpl*, StringImpl* accessibilityNodeID, Inspector::CommandCallback<RefPtr<StringImpl>>&&) override;
     void consumeUserActivation(StringImpl*, StringImpl*, Inspector::CommandCallback<bool>&&) override;
     void selectOptionElement(StringImpl*, StringImpl*, StringImpl*, Inspector::CommandCallback<void>&&) override;
     Inspector::CommandResult<bool> isShowingJavaScriptDialog(StringImpl*) override;

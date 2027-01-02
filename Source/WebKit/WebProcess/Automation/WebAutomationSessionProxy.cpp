@@ -106,6 +106,7 @@
 #include <WebCore/XPathNSResolver.h>
 #include <WebCore/XPathResult.h>
 #include <wtf/Borrow.h>
+#include <wtf/JSONValues.h>
 #include <wtf/MainThread.h>
 #include <wtf/RunLoop.h>
 #include <wtf/SetForScope.h>
@@ -1729,6 +1730,57 @@ void WebAutomationSessionProxy::getComputedLabel(WebCore::PageIdentifier pageID,
     }
 
     completionHandler(std::nullopt, axObject->computedLabel());
+}
+
+void WebAutomationSessionProxy::getAccessibilityPropertiesForElement(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& nodeHandle, CompletionHandler<void(std::optional<String>, String)>&& completionHandler)
+{
+    String errorType;
+    RefPtr axObject = getAccessibilityObjectForNode(pageID, frameID, String { WTF::move(nodeHandle) }, errorType);
+
+    if (!errorType.isNull()) {
+        completionHandler(errorType, { });
+        return;
+    }
+
+    RefPtr properties = axObject->computedAccessibilityProperties();
+    completionHandler(std::nullopt, properties ? properties->toJSONString() : String());
+}
+
+void WebAutomationSessionProxy::getAccessibilityPropertiesForAccessibilityNode(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl>&& accessibilityNodeImpl, CompletionHandler<void(std::optional<String>, String)>&& completionHandler)
+{
+    String accessibilityNodeID { WTF::move(accessibilityNodeImpl) };
+    RefPtr page = WebProcess::singleton().webPage(pageID);
+    if (!page) {
+        completionHandler(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound), { });
+        return;
+    }
+
+    RefPtr frame = frameID ? WebProcess::singleton().webFrame(*frameID) : &page->mainWebFrame();
+    RefPtr coreFrame = frame ? frame->coreLocalFrame() : nullptr;
+    RefPtr document = coreFrame ? coreFrame->document() : nullptr;
+    if (!document || !coreFrame->view()) {
+        completionHandler(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::WindowNotFound), { });
+        return;
+    }
+
+    WebCore::AXObjectCache::enableAccessibility();
+
+    CheckedPtr axObjectCache = document->axObjectCache();
+    if (!axObjectCache) {
+        completionHandler(Inspector::Protocol::AutomationHelpers::getEnumConstantValue(Inspector::Protocol::Automation::ErrorMessage::InternalError), { });
+        return;
+    }
+
+    axObjectCache->performDeferredCacheUpdate(ForceLayout::Yes);
+
+    RefPtr axObject = axObjectCache->objectForAccessibilityNodeID(accessibilityNodeID);
+    if (!axObject || axObject->document() != document.get()) {
+        completionHandler(std::nullopt, { });
+        return;
+    }
+
+    RefPtr properties = axObject->computedAccessibilityProperties();
+    completionHandler(std::nullopt, properties ? properties->toJSONString() : String());
 }
 
 void WebAutomationSessionProxy::consumeUserActivation(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, CompletionHandler<void(std::optional<String>, bool)>&& completionHandler)

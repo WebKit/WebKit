@@ -46,6 +46,7 @@ public:
         InvalidSessionID,
         JavascriptError,
         MoveTargetOutOfBounds,
+        NoSuchAccessibilityNode,
         NoSuchAlert,
         NoSuchCookie,
         NoSuchElement,

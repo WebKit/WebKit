@@ -287,6 +287,7 @@ public:
     // implementations (important for performance inside WebCore) cannot be exported.
     WEBCORE_EXPORT AccessibilityObject* exportedGetOrCreate(Node&);
     WEBCORE_EXPORT AccessibilityObject* exportedGetOrCreate(Node*);
+    WEBCORE_EXPORT RefPtr<AccessibilityObject> objectForAccessibilityNodeID(StringView);
 
     // used for objects without backing elements
     AccessibilityObject* create(AccessibilityRole);

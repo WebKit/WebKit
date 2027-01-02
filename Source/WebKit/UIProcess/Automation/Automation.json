@@ -761,6 +761,32 @@
             "async": true
         },
         {
+            "name": "getAccessibilityPropertiesForElement",
+            "description": "Get the computed accessibility properties of the accessibility node for an element.",
+            "parameters": [
+                { "name": "browsingContextHandle", "$ref": "BrowsingContextHandle", "description": "The handle for the browsing context." },
+                { "name": "frameHandle", "$ref": "FrameHandle", "description": "The handle for the frame that contains the element. The main frame is used if this parameter is empty string." },
+                { "name": "nodeHandle", "$ref": "NodeHandle", "description": "The handle of the element to get the accessibility properties of." }
+            ],
+            "returns": [
+                { "name": "properties", "type": "string", "optional": true, "description": "The computed accessibility properties as a JSON-encoded object. Not present if the element has no accessibility node." }
+            ],
+            "async": true
+        },
+        {
+            "name": "getAccessibilityPropertiesForAccessibilityNode",
+            "description": "Get the computed accessibility properties of an accessibility node in the frame's document.",
+            "parameters": [
+                { "name": "browsingContextHandle", "$ref": "BrowsingContextHandle", "description": "The handle for the browsing context." },
+                { "name": "frameHandle", "$ref": "FrameHandle", "description": "The handle for the frame whose document contains the accessibility node. The main frame is used if this parameter is empty string." },
+                { "name": "accessibilityNodeId", "type": "string", "description": "The accessibility node ID, as returned in the accessibilityId, parent, or children computed accessibility properties." }
+            ],
+            "returns": [
+                { "name": "properties", "type": "string", "optional": true, "description": "The computed accessibility properties as a JSON-encoded object. Not present if no accessibility node has the given ID." }
+            ],
+            "async": true
+        },
+        {
             "name": "consumeUserActivation",
             "description": "Consume the transient user activation of the browsing context's active window.",
             "parameters": [

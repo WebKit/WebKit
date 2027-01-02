@@ -43,6 +43,8 @@ messages -> WebAutomationSessionProxy {
 
     GetComputedRole(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl> nodeHandle) -> (std::optional<String> role, std::optional<String> errorType)
     GetComputedLabel(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl> nodeHandle) -> (std::optional<String> role, std::optional<String> errorType)
+    GetAccessibilityPropertiesForElement(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl> nodeHandle) -> (std::optional<String> errorType, String properties)
+    GetAccessibilityPropertiesForAccessibilityNode(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl> accessibilityNodeID) -> (std::optional<String> errorType, String properties)
     ConsumeUserActivation(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID) -> (std::optional<String> errorType, bool consume)
 
     SelectOptionElement(WebCore::PageIdentifier pageID, std::optional<WebCore::FrameIdentifier> frameID, RefPtr<StringImpl> nodeHandle) -> (std::optional<String> errorType)

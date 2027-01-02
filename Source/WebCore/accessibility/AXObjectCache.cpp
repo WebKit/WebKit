@@ -167,6 +167,7 @@
 #include <wtf/TZoneMallocInlines.h>
 #include <wtf/text/AtomString.h>
 #include <wtf/text/MakeString.h>
+#include <wtf/text/StringToIntegerConversion.h>
 
 #if PLATFORM(COCOA)
 #include "AXFormActivityMonitor.h"
@@ -1275,6 +1276,18 @@ AccessibilityObject* AXObjectCache::exportedGetOrCreate(Node* node)
 AccessibilityObject* AXObjectCache::exportedGetOrCreate(Node& node)
 {
     return getOrCreate(node, IsPartOfRelation::No);
+}
+
+RefPtr<AccessibilityObject> AXObjectCache::objectForAccessibilityNodeID(StringView nodeID)
+{
+    auto identifier = parseInteger<uint64_t>(nodeID);
+    if (!identifier || !AXID::isValidIdentifier(*identifier))
+        return nullptr;
+
+    RefPtr object = objectForID(AXID { *identifier });
+    if (!object || object->isIgnored())
+        return nullptr;
+    return object;
 }
 
 Document* AXObjectCache::document() const
