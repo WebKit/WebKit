@@ -2092,6 +2092,12 @@ void Internals::simulateSpeechSynthesizerVoiceListChange()
         synthesis->simulateVoicesListChange();
 }
 
+void Internals::simulateSpeechSynthesizerBoundaryEventForCanceledUtterance()
+{
+    if (RefPtr synthesizer = m_platformSpeechSynthesizer)
+        synthesizer->simulateBoundaryEventForCanceledUtterance();
+}
+
 void Internals::enableMockSpeechSynthesizer()
 {
     RefPtr document = contextDocument();
