@@ -1347,6 +1347,52 @@ TEST(KeyboardInputTests, CharactersAroundCaretSelection)
     testSelection(7, 'a', 'r', '\0');
 }
 
+TEST(KeyboardInputTests, CharactersAroundCaretSelectionInEditableContent)
+{
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    [webView focusInWindow];
+    RetainPtr delegate = adoptNS([TestInputDelegate new]);
+    [webView _setInputDelegate:delegate.get()];
+
+    bool focused = false;
+    [delegate setFocusStartsInputSessionPolicyHandler:[&](WKWebView *, id<_WKFocusedElementInfo>) {
+        focused = true;
+        return _WKFocusStartsInputSessionPolicyAllow;
+    }];
+
+    [webView synchronouslyLoadHTMLString:@"<body contenteditable style='white-space: pre-wrap'>"
+        "<p id='noMargin' style='margin: 0'>foo </p>"
+        "<p id='margin' style='margin: 1em 0'>foo </p>"
+        "<h2 id='heading'>foo </h2>"
+        "<p id='emoji'>foo &#x1F600;</p>"
+        "<p id='image'>foo <img width='10' height='10'></p>"
+        "<p id='nonEditable'>foo <span contenteditable='false'>@bar</span></p>"
+        "<p id='rule'>foo </p><hr>"
+        "<p id='last'>foo </p>"
+        "</body>"];
+    [webView stringByEvaluatingJavaScript:@"document.body.focus()"];
+    Util::run(&focused);
+
+    auto testCaretAfterSpace = [&](NSString *identifier, UTF32Char characterAfter) {
+        [webView stringByEvaluatingJavaScript:[NSString stringWithFormat:@"getSelection().setPosition(document.getElementById('%@').firstChild, 4)", identifier]];
+        [webView waitForNextPresentationUpdate];
+
+        RetainPtr contentView = [webView textInputContentView];
+        EXPECT_EQ([contentView _characterInRelationToCaretSelection:-2], static_cast<UTF32Char>('o')) << identifier.UTF8String;
+        EXPECT_EQ([contentView _characterInRelationToCaretSelection:-1], static_cast<UTF32Char>(' ')) << identifier.UTF8String;
+        EXPECT_EQ([contentView _characterInRelationToCaretSelection:0], characterAfter) << identifier.UTF8String;
+    };
+
+    testCaretAfterSpace(@"noMargin", '\n');
+    testCaretAfterSpace(@"margin", '\n');
+    testCaretAfterSpace(@"heading", '\n');
+    testCaretAfterSpace(@"emoji", 0xD83D);
+    testCaretAfterSpace(@"image", '\0');
+    testCaretAfterSpace(@"nonEditable", '@');
+    testCaretAfterSpace(@"rule", '\n');
+    testCaretAfterSpace(@"last", '\0');
+}
+
 TEST(KeyboardInputTests, MarkedTextSegmentsWithUnderlines)
 {
     auto frame = CGRectMake(0, 0, 100, 100);
