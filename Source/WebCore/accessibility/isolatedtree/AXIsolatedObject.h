@@ -78,7 +78,6 @@ public:
 
     bool hasAttachmentTag() const final { return elementName() == ElementName::HTML_attachment; }
     bool hasBodyTag() const final { return elementName() == ElementName::HTML_body; }
-    bool hasMarkTag() const final { return elementName() == ElementName::HTML_mark; }
     bool hasRowGroupTag() const final;
 
     const AccessibilityChildrenVector& children(bool updateChildrenIfNeeded = true) LIFETIME_BOUND final;

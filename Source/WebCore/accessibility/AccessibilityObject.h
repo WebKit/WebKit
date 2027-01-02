@@ -663,7 +663,6 @@ public:
     bool hasElementName(const ElementName) const final;
     bool hasAttachmentTag() const final { return hasElementName(ElementName::HTML_attachment); }
     bool hasBodyTag() const final { return hasElementName(ElementName::HTML_body); }
-    bool hasMarkTag() const final { return hasElementName(ElementName::HTML_mark); }
     bool hasRowGroupTag() const final;
 
     ElementName elementName() const final;

@@ -1472,7 +1472,6 @@ public:
 
     virtual bool hasAttachmentTag() const = 0;
     virtual bool hasBodyTag() const = 0;
-    virtual bool hasMarkTag() const = 0;
     virtual bool hasRowGroupTag() const = 0;
 
     virtual String innerHTML() const = 0;

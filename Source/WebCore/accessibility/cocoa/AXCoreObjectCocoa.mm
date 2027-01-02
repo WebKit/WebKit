@@ -261,9 +261,6 @@ RetainPtr<NSMutableAttributedString> AXCoreObject::createAttributedString(String
     bool didSetHeadingLevel = false;
     bool didSetInvalidSpelling = false;
     for (RefPtr ancestor = this; ancestor; ancestor = ancestor->parentObject()) {
-        if (ancestor->hasMarkTag())
-            attributedStringSetNumber(string.get(), NSAccessibilityHighlightAttribute, @YES, range);
-
         if (!didSetInvalidSpelling && ancestor->invalidStatusIncludingInferred() == "spelling"_s) {
             didSetInvalidSpelling = true;
 #if PLATFORM(MAC)
