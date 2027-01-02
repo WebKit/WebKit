@@ -1,0 +1,15 @@
+This test ensures xml:lang in an XML document is exposed as the language of an element.
+
+PASS: french.language === 'AXLanguage: fr'
+PASS: french.childAtIndex(0).language === 'AXLanguage: fr'
+PASS: accessibilityController.accessibleElementById('spanish').language === 'AXLanguage: es'
+PASS: accessibilityController.accessibleElementById('both').language === 'AXLanguage: de'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Bonjour tout le monde
+
+Hola mundo
+
+Guten Tag

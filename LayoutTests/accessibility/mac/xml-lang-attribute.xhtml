@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+</head>
+<body>
+
+<p id="french" xml:lang="fr">Bonjour tout le monde</p>
+<p id="spanish" lang="es">Hola mundo</p>
+<p id="both" xml:lang="de" lang="it">Guten Tag</p>
+
+<script>
+<![CDATA[
+if (window.accessibilityController) {
+    var output = "This test ensures xml:lang in an XML document is exposed as the language of an element.\n\n";
+    var french = accessibilityController.accessibleElementById("french");
+    output += expect("french.language", "'AXLanguage: fr'");
+    output += expect("french.childAtIndex(0).language", "'AXLanguage: fr'");
+    output += expect("accessibilityController.accessibleElementById('spanish').language", "'AXLanguage: es'");
+    output += expect("accessibilityController.accessibleElementById('both').language", "'AXLanguage: de'");
+
+    debug(output);
+}
+]]>
+</script>
+</body>
+</html>
