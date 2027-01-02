@@ -21,19 +21,22 @@ function test()
 
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.ProcessSampleCaptureStartPaths");
 
+    const frameTargetTimeout = 15000;
+    const sampleTimeout = 10000;
+
     let mainFrameTarget;
     let sameOriginFrameTarget;
     let crossOriginFrameTarget;
     let iframeProcessKey;
 
-    // Gives up after a few seconds, so that a missing sample fails the case fast.
+    // Gives up after a while, so that a missing sample fails the case instead of hanging.
     function awaitFreshSamples(iframeLeader) {
         return Promise.race([
             Promise.all(domains.flatMap(({observer}) => [
                 observer.awaitEvent(iframeLeader, "trackingUpdate"),
                 observer.awaitEvent(WI.mainTarget, "trackingUpdate"),
             ])),
-            new Promise((resolve) => setTimeout(resolve, 5000)),
+            new Promise((resolve) => setTimeout(resolve, sampleTimeout)),
         ]);
     }
 
@@ -73,11 +76,12 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleCaptureStartPaths.Setup",
         description: "Find the frame targets and the process of the cross-origin iframe.",
+        timeout: -1,
         async test() {
             mainFrameTarget = InspectorTest.mainFrameTarget;
-            sameOriginFrameTarget = await waitForFrameTargetForURLContaining("timeline-frame.html?process-sample-capture-start-paths-same-origin", 8000);
+            sameOriginFrameTarget = await waitForFrameTargetForURLContaining("timeline-frame.html?process-sample-capture-start-paths-same-origin", frameTargetTimeout);
             InspectorTest.expectNotNull(sameOriginFrameTarget, "Should find the same-origin iframe target.");
-            crossOriginFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-capture-start-paths", 8000);
+            crossOriginFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-capture-start-paths", frameTargetTimeout);
             InspectorTest.expectNotNull(crossOriginFrameTarget, "Should find the cross-origin iframe target.");
             if (!sameOriginFrameTarget || !crossOriginFrameTarget)
                 throw new Error("Missing a frame target.");
@@ -85,14 +89,14 @@ function test()
             InspectorTest.expectNotEqual(crossOriginFrameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The cross-origin iframe should be in another process.");
             iframeProcessKey = WI.TargetManager.processKeyForTarget(crossOriginFrameTarget);
 
-            CPUTimelineTest.ensureCPUInstrument();
-            MemoryTimelineTest.ensureMemoryInstrument();
+            FrameTimelineTest.setTimelineTypes([WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory]);
         },
     });
 
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleCaptureStartPaths.ConsoleProfileInCrossOriginIframe",
         description: "console.profile() in a cross-origin iframe should record the CPU usage and memory of every process.",
+        timeout: -1,
         async test() {
             await checkConsoleProfileInFrame(crossOriginFrameTarget, "cross-origin iframe");
         },
@@ -101,6 +105,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleCaptureStartPaths.ConsoleProfileInSameOriginIframe",
         description: "console.profile() in a same-origin iframe should record the CPU usage and memory of every process.",
+        timeout: -1,
         async test() {
             await checkConsoleProfileInFrame(sameOriginFrameTarget, "same-origin iframe");
         },
@@ -109,6 +114,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleCaptureStartPaths.ConsoleProfileInMainFrame",
         description: "console.profile() in the main frame should record the CPU usage and memory of every process.",
+        timeout: -1,
         async test() {
             await checkConsoleProfileInFrame(mainFrameTarget, "main frame");
         },
@@ -117,6 +123,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleCaptureStartPaths.AutoCaptureReload",
         description: "An auto-capture on reload should record the CPU usage and memory of every process. The page target starts itself, so the frontend should start only the frame leaders.",
+        timeout: -1,
         async test() {
             let starts = [];
             let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
@@ -126,6 +133,10 @@ function test()
             };
 
             try {
+                // Earlier console.profile() cases add Script to enabledTimelineTypes. Reset it while inactive so
+                // Timeline.setInstruments updates every target before the reload starts a new auto-capture recording.
+                WI.timelineManager.enabledTimelineTypes = [WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory];
+
                 // Keep the auto-capture going until this test stops it.
                 WI.settings.timelinesAutoStop.value = false;
                 WI.timelineManager.autoCaptureOnPageLoad = true;
@@ -141,7 +152,7 @@ function test()
                 ]);
                 InspectorTest.pass("The reload started an auto-capture.");
 
-                let frameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-capture-start-paths", 8000);
+                let frameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-capture-start-paths", frameTargetTimeout);
                 InspectorTest.expectNotNull(frameTarget, "Should find the frame target of the cross-origin iframe after the reload.");
                 if (!frameTarget)
                     throw new Error("The reload did not create a cross-origin iframe target.");

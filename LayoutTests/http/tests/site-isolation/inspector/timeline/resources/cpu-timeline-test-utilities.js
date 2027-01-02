@@ -3,15 +3,6 @@ TestPage.registerInitializer(() => {
 
     CPUTimelineTest.cpuTimeline = function() { return WI.timelineManager.activeRecording.timelineForRecordType(WI.TimelineRecord.Type.CPU); };
 
-    // Capturing reuses an empty recording, which keeps its instruments. Add the missing one, as the Timelines tab does.
-    CPUTimelineTest.ensureCPUInstrument = function() {
-        WI.timelineManager.enabledTimelineTypes = Array.from(new Set([...WI.timelineManager.enabledTimelineTypes, WI.TimelineRecord.Type.CPU]));
-
-        let recording = WI.timelineManager.activeRecording;
-        if (!recording.instruments.some((instrument) => instrument.timelineRecordType === WI.TimelineRecord.Type.CPU))
-            recording.addInstrument(WI.Instrument.createForTimelineType(WI.TimelineRecord.Type.CPU));
-    };
-
     CPUTimelineTest.processKeysOfRecord = function(record) {
         return new Set(record.threads.map((thread) => thread.processKey).filter((processKey) => processKey));
     };

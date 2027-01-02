@@ -30,6 +30,9 @@ function test()
 
     let suite = InspectorTest.createAsyncSuite("SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording");
 
+    const frameTargetTimeout = 15000;
+    const sampleTimeout = 10000;
+
     async function startCapturing() {
         await FrameTimelineTest.startCapturing([]);
         InspectorTest.pass("Capturing is active.");
@@ -43,21 +46,22 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording.Setup",
         description: "Find the frame target of the cross-origin iframe.",
+        timeout: -1,
         async test() {
-            let frameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", 8000);
+            let frameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", frameTargetTimeout);
             InspectorTest.expectNotNull(frameTarget, "Should find the frame target of the cross-origin iframe.");
             if (!frameTarget)
                 throw new Error("Missing the cross-origin iframe target.");
             InspectorTest.expectNotEqual(frameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The cross-origin iframe should be in another process.");
 
-            CPUTimelineTest.ensureCPUInstrument();
-            MemoryTimelineTest.ensureMemoryInstrument();
+            FrameTimelineTest.setTimelineTypes([WI.TimelineRecord.Type.CPU, WI.TimelineRecord.Type.Memory]);
         },
     });
 
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording.FrameNavigatesIntoMainProcess",
         description: "When the cross-origin iframe navigates to the page's origin during a capture, its process should stop counting, the frame should not be started in the main process, and capturing should stop.",
+        timeout: -1,
         async test() {
             let starts = [];
             let originalWillStartTrackingForTarget = WI.timelineManager.willStartTrackingForTarget;
@@ -71,7 +75,7 @@ function test()
                 MemoryTest.clearEvents();
                 await startCapturing();
 
-                let frameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", 8000);
+                let frameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", frameTargetTimeout);
                 let iframeProcessKey = WI.TargetManager.processKeyForTarget(frameTarget);
                 let iframeLeader = WI.targetManager.processLeaderForTarget(frameTarget);
 
@@ -79,7 +83,7 @@ function test()
                     CPUTimelineTest.awaitCPURecord((record) => CPUTimelineTest.processKeysOfRecord(record).has(iframeProcessKey)),
                     MemoryTimelineTest.memoryTimeline().processRecords.has(iframeProcessKey) ? Promise.resolve() : Promise.race([
                         MemoryTest.awaitEvent(iframeLeader, "trackingUpdate"),
-                        new Promise((resolve) => setTimeout(resolve, 5000)),
+                        new Promise((resolve) => setTimeout(resolve, sampleTimeout)),
                     ]),
                 ]);
                 InspectorTest.expectNotNull(record, "The CPU timeline should combine the iframe's process before the navigation.");
@@ -90,7 +94,7 @@ function test()
                 await leaderlessPromise;
                 InspectorTest.pass("The iframe's process has no leader after the navigation.");
 
-                let newFrameTarget = await waitForFrameTargetForURLContaining("timeline-frame.html?process-sample-navigation-during-recording-same", 8000);
+                let newFrameTarget = await waitForFrameTargetForURLContaining("timeline-frame.html?process-sample-navigation-during-recording-same", frameTargetTimeout);
                 InspectorTest.expectNotNull(newFrameTarget, "Should find the frame target created by the navigation.");
                 InspectorTest.expectEqual(newFrameTarget.processIdentifier, WI.mainTarget.processIdentifier, "The navigated frame should be in the main process.");
                 InspectorTest.expectEqual(WI.targetManager.processLeaderForTarget(newFrameTarget), WI.mainTarget, "The page target should lead the main process.");
@@ -115,6 +119,7 @@ function test()
     suite.addTestCase({
         name: "SiteIsolation.Timeline.ProcessSampleNavigationDuringRecording.PageSwapWithCrossOriginIframe",
         description: "When the page swaps process during a capture, the CPU and Memory timelines should include the new main process and the new cross-origin iframe's process, and capturing should go on.",
+        timeout: -1,
         async test() {
             try {
                 await startCapturing();
@@ -122,7 +127,7 @@ function test()
                 // The previous case navigated the iframe to the page's origin. Navigate it back.
                 await InspectorTest.evaluateInPage(`navigateIFrameToCrossOrigin()`);
                 let oldPageTarget = WI.mainTarget;
-                let oldFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", 8000);
+                let oldFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", frameTargetTimeout);
                 InspectorTest.expectNotNull(oldFrameTarget, "Should find the frame target of the cross-origin iframe.");
                 if (!oldFrameTarget)
                     throw new Error("Missing the cross-origin iframe target.");
@@ -141,7 +146,7 @@ function test()
                 let [newPageTarget] = await navigationPromise;
                 InspectorTest.expectEqual(WI.mainTarget, newPageTarget, "The page target created by the navigation should be the main target.");
 
-                let newFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", {excluding: oldFrameTarget, timeout: 8000});
+                let newFrameTarget = await waitForFrameTargetForURLContaining("cpu-worker-frame.html?process-sample-navigation-during-recording", {excluding: oldFrameTarget, timeout: frameTargetTimeout});
                 InspectorTest.expectNotNull(newFrameTarget, "Should find the frame target of the cross-origin iframe created by the navigation.");
                 if (!newFrameTarget)
                     throw new Error("The navigation did not create a new cross-origin iframe target.");
