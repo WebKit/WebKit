@@ -143,14 +143,14 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         return BlockAvoidanceReason::ContentHasInlineContent;
 
     CheckedRef style = blockContainer->style();
-    // Lengths, percentages, calc(), min-content, max-content and fit-content, but not stretch, the legacy keywords, stretch(), or calc-size() and fit-content(), for which isIntrinsic() is true too.
+    // Lengths, percentages, calc(), min-content, max-content, fit-content and stretch, but not -webkit-fill-available, for which isStretch() is true too, the other legacy keywords, stretch(), or calc-size() and fit-content(), for which isIntrinsic() is true too.
     auto isSupportedSize = [](const auto& size) {
-        return (size.isSpecified() || size.isIntrinsic()) && !size.isCalcSize() && !size.isStretchFunction() && !size.isFitContentFunction();
+        return (size.isSpecified() || size.isIntrinsic() || size.isStretch()) && !size.isFillAvailable() && !size.isCalcSize() && !size.isStretchFunction() && !size.isFitContentFunction();
     };
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
     };
-    // A preferred aspect ratio gives the block size from the inline size, not the inline size from a block size, and leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax). Nor does it transfer the min and max block sizes to the min-content and max-content inline sizes and contributions (RenderBox::applyTransferredMinMaxSizesFromAspectRatio).
+    // A preferred aspect ratio gives the block size from the inline size, not the inline size from a block size, and leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax). Nor does it transfer the min and max block sizes to the min-content and max-content inline sizes and contributions (RenderBox::applyTransferredMinMaxSizesFromAspectRatio), or to stretch inline sizes, which the render tree transfers them to like to auto ones (RenderBox::constrainLogicalMinMaxSizesByAspectRatio).
     auto hasSupportedAspectRatio = [&] {
         if (!style->aspectRatio().hasRatio())
             return true;
@@ -158,9 +158,15 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         auto& blockSize = style->logicalHeight();
         auto& minimumBlockSize = style->logicalMinHeight();
         auto& maximumBlockSize = style->logicalMaxHeight();
-        if (isDegenerateRatio(ratio) || !(isAuto(blockSize) || blockSize.isIntrinsic()) || minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic())
+        if (style->logicalWidth().isStretch() || style->logicalMinWidth().isStretch() || style->logicalMaxWidth().isStretch())
+            return false;
+        if (isDegenerateRatio(ratio) || !(isAuto(blockSize) || blockSize.isIntrinsic()) || minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic() || minimumBlockSize.isStretch() || maximumBlockSize.isStretch())
             return false;
         return (minimumBlockSize.isAuto() && maximumBlockSize.isNone()) || !needsIntrinsicInlineSizes(root, *blockContainer);
+    };
+    // The render tree applies min-content, max-content and fit-content min and max block sizes to the percentage basis a stretch block size gives, with the block size laid out so far as the content block size (RenderBlock::availableLogicalHeightForPercentageComputation).
+    auto hasSupportedStretchBlockSize = [&] {
+        return !style->logicalHeight().isStretch() || !(style->logicalMinHeight().isIntrinsic() || style->logicalMaxHeight().isIntrinsic());
     };
     if ((!isAuto(style->logicalWidth()) && !isSupportedSize(style->logicalWidth()))
         || (!isAuto(style->logicalMinWidth()) && !isSupportedSize(style->logicalMinWidth()))
@@ -168,7 +174,7 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         || (!isAuto(style->logicalHeight()) && !isSupportedSize(style->logicalHeight()))
         || (!isAuto(style->logicalMinHeight()) && !isSupportedSize(style->logicalMinHeight()))
         || (!style->logicalMaxHeight().isNone() && !isSupportedSize(style->logicalMaxHeight()))
-        || !hasSupportedAspectRatio() || blockContainer->shouldApplySizeContainment())
+        || !hasSupportedAspectRatio() || !hasSupportedStretchBlockSize() || blockContainer->shouldApplySizeContainment())
         return BlockAvoidanceReason::ContentHasUnsupportedSize;
     // An empty editable box gets a line (RenderBlock::hasLineIfEmpty).
     if (style->clear() != Clear::None || !style->marginTrim().isNone() || alignsBlockLevelChildren(style.get()) || blockContainer->hasLineIfEmpty())

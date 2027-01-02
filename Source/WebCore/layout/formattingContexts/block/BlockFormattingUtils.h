@@ -61,6 +61,9 @@ public:
     static bool blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent&);
     static bool isBlockAxisRatioDependent(const RenderBox&, const ConstraintsForBlockContent&, WritingMode);
     static std::optional<LayoutUnit> definiteContentBoxBlockSize(const RenderBox&, const BoxGeometry&, const ConstraintsForBlockContent&, WritingMode);
+
+private:
+    static std::optional<LayoutUnit> stretchFitBorderBoxBlockSize(const BoxGeometry&, const ConstraintsForBlockContent&);
 };
 
 }

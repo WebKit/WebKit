@@ -126,7 +126,7 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
     auto marginEnd = usedMarginEnd.valueOrZero();
     auto borderAndPaddingInlineSize = geometry.horizontalBorderAndPadding();
 
-    // An auto inline size is the stretch-fit inline size, auto margins as zero (css-sizing-3 §4.2).
+    // An auto or stretch inline size is the stretch-fit inline size, auto margins as zero (css-sizing-3 §4.2).
     auto stretchFitInlineSize = std::max(borderAndPaddingInlineSize, containingBlockInlineSize - marginStart - marginEnd);
     // "min-content: Use the min-content size", "max-content: Use the max-content size", "fit-content: Use the fit-content size" (css-sizing-3 §3.2), which is "max(min-content size, min(max-content size, stretch-fit size))" (§2.1).
     auto intrinsicKeywordBorderBoxInlineSize = [&](const auto& size) {
@@ -140,6 +140,8 @@ auto BlockFormattingUtils::inlineSizeAndMargins(const RenderBox& box, const BoxG
         return std::max(minContentSize, std::min(maxContentSize, stretchFitInlineSize));
     };
     auto resolve = [&](const auto& size) -> std::optional<LayoutUnit> {
+        if (size.isStretch())
+            return stretchFitInlineSize;
         if (size.isIntrinsic())
             return intrinsicKeywordBorderBoxInlineSize(size);
         return borderBoxInlineSizeFor(size, style.get(), borderAndPaddingInlineSize, containingBlockInlineSize);
@@ -236,7 +238,13 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const 
         return blockSize + borderAndPaddingBlockSize;
     });
     // For a block container, the min-content block size "is equivalent to the max-content block size", and the fit-content block size is clamped between the two (css-sizing-3 §2.1), so all three keywords resolve to the block size of the content.
-    auto resolve = [&](const auto& size) {
+    auto resolve = [&](const auto& size) -> std::optional<LayoutUnit> {
+        // Without a stretch-fit block size, stretch "In a preferred size property, behaves as auto. In a min size property, behaves as 0. In a max size property, behaves as none." (css-sizing-3 §4.2)
+        if (size.isStretch()) {
+            return stretchFitBorderBoxBlockSize(geometry, constraints).transform([&](auto stretchFitBlockSize) {
+                return std::max(stretchFitBlockSize, borderAndPaddingBlockSize);
+            });
+        }
         return size.isIntrinsic() ? maxContentBorderBoxBlockSize : borderBoxBlockSizeFor(size, style.get(), borderAndPaddingBlockSize, constraints.contentBoxBlockSizeForPercentages());
     };
     auto maximumBlockSize = resolve(style->logicalMaxHeight(writingMode));
@@ -257,8 +265,19 @@ LayoutUnit BlockFormattingUtils::borderBoxBlockSize(const RenderBox& box, const 
 
 bool BlockFormattingUtils::blockSizeBehavesAsAuto(const Style::PreferredSize& blockSize, const ConstraintsForBlockContent& constraints)
 {
-    // min-content and max-content: "for a box's block size, unless otherwise specified, this is equivalent to its automatic size" (css-sizing-3 §3.2), and so is fit-content for a block container.
-    return blockSize.isAuto() || blockSize.isIntrinsic() || (blockSize.isPercentOrCalculated() && !constraints.contentBoxBlockSizeForPercentages());
+    // min-content and max-content: "for a box's block size, unless otherwise specified, this is equivalent to its automatic size" (css-sizing-3 §3.2), and so is fit-content for a block container, and stretch without a stretch-fit block size (§4.2).
+    return blockSize.isAuto() || blockSize.isIntrinsic() || (blockSize.isPercentOrCalculated() && !constraints.contentBoxBlockSizeForPercentages()) || (blockSize.isStretch() && !constraints.contentBoxBlockSize());
+}
+
+// "Sizes the margin box to fill the containing block exactly", in "an axis where percentage sizes can resolve to a definite value" (css-sizing-3 §4.2), which a quirks mode percentage looking past an auto block size does not count as.
+std::optional<LayoutUnit> BlockFormattingUtils::stretchFitBorderBoxBlockSize(const BoxGeometry& geometry, const ConstraintsForBlockContent& constraints)
+{
+    auto zeroMargins = constraints.stretchFitZeroMargins();
+    return constraints.contentBoxBlockSize().transform([&](auto contentBoxBlockSize) {
+        auto blockStartMargin = zeroMargins.blockStart ? 0_lu : geometry.marginBefore();
+        auto blockEndMargin = zeroMargins.blockEnd ? 0_lu : geometry.marginAfter();
+        return std::max(0_lu, contentBoxBlockSize - blockStartMargin - blockEndMargin);
+    });
 }
 
 // "The axis in which the preferred size calculation depends on this aspect ratio is called the ratio-dependent axis" (https://www.w3.org/TR/css-sizing-4/#ratio-dependent-axis): the block axis, with a block size that behaves as auto.

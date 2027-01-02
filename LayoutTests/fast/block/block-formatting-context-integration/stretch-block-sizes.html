@@ -1,0 +1,31 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>
+.root { display: flow-root; position: absolute; width: 40px; }
+.b { background: blue; }
+.g { background: green; }
+</style>
+<div class=root style="left: 10px; top: 10px; height: 200px"><div class=b style="height: stretch; margin: 10px 0"></div></div>
+<div class=root style="left: 60px; top: 10px; height: 200px"><div style="height: 100px; margin-top: 5px"><div class=b style="height: stretch; margin: 10px 0"></div></div></div>
+<div class=root style="left: 110px; top: 10px; height: 200px"><div style="height: 100px; border-top: 2px solid green"><div class=b style="height: stretch; margin: 10px 0 7px"></div></div></div>
+<div class=root style="left: 160px; top: 10px; height: 200px"><div style="height: 100px; padding-bottom: 3px"><div class=b style="height: stretch; margin: 10px 0 7px"></div></div></div>
+<div class=root style="left: 210px; top: 10px; height: 100px"><div class=b style="height: 20px; min-height: stretch; margin: 4px 0"></div></div>
+<div class=root style="left: 260px; top: 10px; height: 100px"><div class=b style="height: 500px; max-height: stretch; margin: 4px 0"></div></div>
+<div class=root style="left: 310px; top: 10px; background: gray"><div style="margin-top: 3px"><div class=b style="height: stretch"><div style="height: 13px"></div></div></div></div>
+<div class=root style="left: 360px; top: 10px; "><div><div class=b style="height: 9px; min-height: stretch"></div></div></div>
+<div class=root style="left: 410px; top: 10px; "><div><div class=b style="height: 19px; max-height: stretch"></div></div></div>
+<div class=root style="left: 460px; top: 10px; height: 200px"><div class=g style="height: stretch; margin: 20px 0"><div class=b style="height: 50%"></div></div></div>
+<div class=root style="left: 510px; top: 10px; height: 100px"><div class=b style="height: stretch; box-sizing: border-box; padding: 5px 0; margin: 3px 0"></div></div>
+<div class=root style="left: 560px; top: 10px; height: 100px"><div class=b style="height: stretch; padding: 5px 0; margin: 3px 0"></div></div>
+<div class=root style="left: 610px; top: 10px; height: 30px"><div class=b style="height: stretch; padding: 5px 0; margin: 20px 0"></div></div>
+<div class=root style="left: 660px; top: 10px; height: 200px"><div style="height: 50%"><div class=b style="height: stretch; margin: 5px 0"></div></div></div>
+<div class=root style="left: 710px; top: 10px; height: 200px"><div class=g style="height: stretch; border-top: 1px solid green"><div class=b style="height: stretch; margin: 5px 0"></div></div></div>
+<div class=root style="left: 10px; top: 330px; background: gray"><div style="min-height: 100px"><div class=b style="height: stretch; padding-top: 2px"></div></div></div>
+<div class=root style="left: 60px; top: 330px; height: 200px"><div style="height: fit-content"><div class=b style="height: stretch"><div style="height: 6px"></div></div></div></div>
+<div class=root style="left: 110px; top: 330px; "><div class=g style="height: 5px"></div><div style="margin: 10px 0"><div style="height: stretch; margin: 15px 0"></div></div><div class=b style="height: 4px; margin-top: 12px"></div></div>
+<div class=root style="left: 160px; top: 330px; "><div class=g style="height: 5px"></div><div style="margin: 10px 0"><div style="min-height: stretch; margin: 15px 0"></div></div><div class=b style="height: 4px; margin-top: 12px"></div></div>
+<div class=root style="left: 210px; top: 330px; "><div class=b style="height: stretch"><div style="height: 8px; margin-bottom: 9px"></div></div><div class=g style="height: 3px"></div></div>
+<div class=root style="left: 260px; top: 330px; aspect-ratio: 0.4; padding-top: 20px"><div class=b style="height: stretch"></div></div>
+<div class=root style="left: 310px; top: 330px; aspect-ratio: 0.4; padding-top: 20px; box-sizing: border-box"><div class=b style="height: stretch"></div></div>
+<div class=root style="left: 360px; top: 330px; height: 100px"><div class=b style="height: stretch"><div style="height: 8px; margin-bottom: 9px"></div></div><div class=g style="height: 3px"></div></div>
+<div class=root style="left: 410px; top: 330px; "><div class=g style="height: stretch"><div class=b style="height: 50%"><div style="height: 11px"></div></div></div></div>
+<div class=root style="left: 460px; top: 330px; height: 100px"><div class=g style="height: stretch; min-height: max-content"><div style="height: 150px"></div><div class=b style="height: 50%"></div></div></div>

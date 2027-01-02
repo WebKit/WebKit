@@ -1,0 +1,15 @@
+<!DOCTYPE html><!-- webkit-test-runner [ BlockFormattingContextIntegrationEnabled=true ] -->
+<style>iframe { position: absolute; width: 250px; height: 140px; border: 0; }</style>
+<iframe style="left: 0px; top: 0px" src="data:text/html,%3Cbody%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20margin%3A%205px%200%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/body%3E"></iframe>
+<iframe style="left: 260px; top: 0px" src="data:text/html,%3Cbody%20style%3D%22padding%3A%2010px%200%22%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20margin%3A%205px%200%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/body%3E"></iframe>
+<iframe style="left: 520px; top: 0px" src="data:text/html,%3Cbody%3E%3Cdiv%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20background%3A%20blue%22%3E%3Cdiv%20style%3D%22height%3A%207px%22%3E%3C/div%3E%3C/div%3E%3C/div%3E%3C/body%3E"></iframe>
+<iframe style="left: 0px; top: 150px" src="data:text/html,%3Chtml%20style%3D%22background%3A%20white%22%3E%3Cbody%20style%3D%22height%3A%20stretch%3B%20margin%3A%2010px%3B%20background%3A%20blue%22%3E%3C/body%3E%3C/html%3E"></iframe>
+<iframe style="left: 260px; top: 150px" src="data:text/html,%3Cbody%20style%3D%22border-top%3A%202px%20solid%20green%22%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20margin%3A%205px%200%206px%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/body%3E"></iframe>
+<iframe style="left: 520px; top: 150px" src="data:text/html,%3C%21DOCTYPE%20html%3E%3Chtml%20style%3D%22height%3A%20100px%3B%20background%3A%20white%22%3E%3Cbody%20style%3D%22height%3A%20stretch%3B%20margin%3A%2010px%3B%20background%3A%20blue%22%3E%3C/body%3E%3C/html%3E"></iframe>
+<iframe style="left: 0px; top: 300px" src="data:text/html,%3Cbody%3E%3Cdiv%20style%3D%22position%3A%20absolute%3B%20top%3A%200%3B%20bottom%3A%200%3B%20width%3A%2050px%22%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/div%3E%3C/body%3E"></iframe>
+<iframe style="left: 260px; top: 300px" src="data:text/html,%3Cbody%20style%3D%22max-height%3A%2050px%22%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/body%3E"></iframe>
+<iframe style="left: 520px; top: 300px" src="data:text/html,%3Chtml%20style%3D%22max-height%3A%2080px%3B%20background%3A%20white%22%3E%3Cbody%20style%3D%22height%3A%20stretch%3B%20margin%3A%2010px%3B%20background%3A%20blue%22%3E%3C/body%3E%3C/html%3E"></iframe>
+<iframe style="left: 0px; top: 450px" src="data:text/html,%3Chtml%20style%3D%22height%3A%20max-content%22%3E%3Cbody%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/body%3E%3C/html%3E"></iframe>
+<iframe style="left: 260px; top: 450px" src="data:text/html,%3Chtml%20style%3D%22aspect-ratio%3A%202%22%3E%3Cbody%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/body%3E%3C/html%3E"></iframe>
+<iframe id=resized style="left: 520px; top: 450px" src="data:text/html,%3Cbody%3E%3Cdiv%20style%3D%22height%3A%20stretch%3B%20margin%3A%205px%200%3B%20background%3A%20blue%22%3E%3C/div%3E%3C/body%3E"></iframe>
+<script>onload = () => { document.getElementById("resized").style.height = "100px"; };</script>
