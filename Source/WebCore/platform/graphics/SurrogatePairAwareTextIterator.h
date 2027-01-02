@@ -25,7 +25,7 @@
 
 namespace WebCore {
 
-class SurrogatePairAwareTextIterator {
+class WTF_VIEW_TYPE SurrogatePairAwareTextIterator {
 public:
     // The passed in char16_t pointer starts at 'currentIndex'. The iterator operates on the range [currentIndex, lastIndex].
     // 'endIndex' denotes the maximum length of the char16_t array, which might exceed 'lastIndex'.

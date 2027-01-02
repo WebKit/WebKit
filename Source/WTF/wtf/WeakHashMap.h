@@ -64,7 +64,7 @@ public:
     };
 
     template<typename MapType, typename IteratorType, typename IteratorPeekPtrType, typename IteratorPeekType>
-    class WeakHashMapIteratorBase {
+    class WTF_VIEW_TYPE WeakHashMapIteratorBase {
     public:
         using iterator_category = std::forward_iterator_tag;
         using value_type = IteratorPeekType;

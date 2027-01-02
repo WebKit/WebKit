@@ -40,7 +40,7 @@ public:
     SerializedNFA(SerializedNFA&&) = default;
 
     template<typename T>
-    class Range {
+    class WTF_VIEW_TYPE Range {
     public:
         Range(std::span<const T> span)
             : m_span(span)
@@ -71,7 +71,7 @@ public:
         return 0;
     }
 
-    struct ConstTargetIterator {
+    struct WTF_VIEW_TYPE ConstTargetIterator {
         const SerializedNFA& serializedNFA;
         uint32_t position;
 
@@ -91,7 +91,7 @@ public:
         }
     };
 
-    struct IterableConstTargets {
+    struct WTF_VIEW_TYPE IterableConstTargets {
         const SerializedNFA& serializedNFA;
         uint32_t targetStart;
         uint32_t targetEnd;
@@ -100,7 +100,7 @@ public:
         ConstTargetIterator end() const { return { serializedNFA, targetEnd }; }
     };
 
-    struct ConstRangeIterator {
+    struct WTF_VIEW_TYPE ConstRangeIterator {
         const SerializedNFA& serializedNFA;
         uint32_t position;
 
@@ -139,7 +139,7 @@ public:
         }
     };
 
-    struct IterableConstRange {
+    struct WTF_VIEW_TYPE IterableConstRange {
         const SerializedNFA& serializedNFA;
         uint32_t rangesStart;
         uint32_t rangesEnd;

@@ -44,7 +44,7 @@ struct CharRange {
 // the actions for that state.
 class DFANode {
 public:
-    struct ConstRangeIterator {
+    struct WTF_VIEW_TYPE ConstRangeIterator {
         const DFA& dfa;
         uint32_t position;
 
@@ -70,7 +70,7 @@ public:
         uint32_t data() const { return target(); }
     };
 
-    struct IterableConstRange {
+    struct WTF_VIEW_TYPE IterableConstRange {
         const DFA& dfa;
         uint32_t rangesStart;
         uint32_t rangesEnd;
@@ -84,7 +84,7 @@ public:
         return IterableConstRange { dfa, m_transitionsStart, m_transitionsStart + m_transitionsLength };
     }
 
-    struct RangeIterator {
+    struct WTF_VIEW_TYPE RangeIterator {
         DFA& dfa;
         uint32_t position;
 
@@ -111,7 +111,7 @@ public:
         uint32_t data() const { return target(); }
     };
 
-    struct IterableRange {
+    struct WTF_VIEW_TYPE IterableRange {
         DFA& dfa;
         uint32_t rangesStart;
         uint32_t rangesEnd;

@@ -33,7 +33,7 @@
 
 namespace WebCore {
 
-class ElementAndTextDescendantIterator {
+class WTF_VIEW_TYPE ElementAndTextDescendantIterator {
 public:
     ElementAndTextDescendantIterator() = default;
     enum FirstChildTag { FirstChild };
@@ -82,7 +82,7 @@ private:
 #endif
 };
 
-class ElementAndTextDescendantRange {
+class WTF_VIEW_TYPE ElementAndTextDescendantRange {
 public:
     explicit ElementAndTextDescendantRange(const ContainerNode& root);
     ElementAndTextDescendantIterator begin() const;

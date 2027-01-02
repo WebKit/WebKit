@@ -31,7 +31,7 @@
 
 namespace WebCore {
 
-class BitReader {
+class WTF_VIEW_TYPE BitReader {
 public:
     explicit BitReader(std::span<const uint8_t> data)
         : m_data(data)

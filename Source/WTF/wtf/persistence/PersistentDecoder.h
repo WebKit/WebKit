@@ -34,7 +34,7 @@ namespace WTF::Persistence {
 
 template<typename> struct Coder;
 
-class Decoder {
+class WTF_VIEW_TYPE Decoder {
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(Decoder);
 public:
     WTF_EXPORT_PRIVATE Decoder(std::span<const uint8_t>);

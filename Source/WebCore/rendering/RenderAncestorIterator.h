@@ -30,21 +30,21 @@
 namespace WebCore {
 
 template <typename T>
-class RenderAncestorIterator : public RenderIterator<T> {
+class WTF_VIEW_TYPE RenderAncestorIterator : public RenderIterator<T> {
 public:
     explicit RenderAncestorIterator(T* current);
     RenderAncestorIterator& operator++();
 };
 
 template <typename T>
-class RenderAncestorConstIterator : public RenderConstIterator<T> {
+class WTF_VIEW_TYPE RenderAncestorConstIterator : public RenderConstIterator<T> {
 public:
     explicit RenderAncestorConstIterator(const T* current);
     RenderAncestorConstIterator& operator++();
 };
 
 template <typename T>
-class RenderAncestorIteratorAdapter {
+class WTF_VIEW_TYPE RenderAncestorIteratorAdapter {
 public:
     RenderAncestorIteratorAdapter(T* first);
     RenderAncestorIterator<T> begin();
@@ -56,7 +56,7 @@ private:
 };
 
 template <typename T>
-class RenderAncestorConstIteratorAdapter {
+class WTF_VIEW_TYPE RenderAncestorConstIteratorAdapter {
 public:
     RenderAncestorConstIteratorAdapter(const T* first);
     RenderAncestorConstIterator<T> begin() const;

@@ -36,7 +36,7 @@ namespace WebCore {
 constexpr Latin1Character kEndOfFileMarker = 0;
 
 DECLARE_ALLOCATOR_WITH_HEAP_IDENTIFIER(CSSTokenizerInputStream);
-class CSSTokenizerInputStream {
+class WTF_VIEW_TYPE CSSTokenizerInputStream {
     WTF_MAKE_NONCOPYABLE(CSSTokenizerInputStream);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED_WITH_HEAP_IDENTIFIER(CSSTokenizerInputStream, CSSTokenizerInputStream);
 public:

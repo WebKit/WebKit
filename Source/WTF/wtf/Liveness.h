@@ -412,7 +412,7 @@ public:
         forEachInSparseDifference(sparseTail(tailBlock->index()), sparseHead(headBlock->index()), func);
     }
 
-    class LiveAtHead {
+    class WTF_VIEW_TYPE LiveAtHead {
         WTF_DEPRECATED_MAKE_FAST_ALLOCATED(LiveAtHead);
     public:
         LiveAtHead(Liveness& liveness LIFETIME_BOUND)

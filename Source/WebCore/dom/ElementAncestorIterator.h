@@ -44,14 +44,14 @@ template<typename ElementType>
 inline ElementAncestorRange<const ElementType> ancestorsOfType(const Node& descendant);
 
 template <typename ElementType>
-class ElementAncestorIterator : public ElementIterator<ElementType> {
+class WTF_VIEW_TYPE ElementAncestorIterator : public ElementIterator<ElementType> {
 public:
     explicit ElementAncestorIterator(ElementType* = nullptr);
     inline ElementAncestorIterator& operator++();
 };
 
 template <typename ElementType>
-class ElementAncestorRange {
+class WTF_VIEW_TYPE ElementAncestorRange {
 public:
     explicit ElementAncestorRange(ElementType* first);
     ElementAncestorIterator<ElementType> begin() const;

@@ -34,6 +34,7 @@
 #include "StyleProperties.h"
 #include "StyledElement.h"
 #include <wtf/BitSet.h>
+#include <wtf/Borrow.h>
 #include <wtf/ZippedRange.h>
 
 namespace WebCore::Style {
@@ -151,7 +152,8 @@ static PropertyCascade::IncludedProperties computeAndUpdateChangedProperties(Vec
     PropertyCascade::IncludedProperties result;
 
     ASSERT(originalProperties.size() == mutableStyle->size());
-    for (auto [originalProperty, currentProperty] : zippedRange(originalProperties, *mutableStyle)) {
+    Borrow borrowedOriginalProperties = originalProperties;
+    for (auto [originalProperty, currentProperty] : zippedRange(borrowedOriginalProperties, *mutableStyle)) {
         auto propertyID = currentProperty.id();
 
         ASSERT(originalProperty.propertyID == propertyID);

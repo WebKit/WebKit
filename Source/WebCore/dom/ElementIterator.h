@@ -37,7 +37,7 @@ class ContainerNode;
 class Node;
 
 template <typename ElementType>
-class ElementIterator {
+class WTF_VIEW_TYPE ElementIterator {
 public:
     using iterator_category = std::forward_iterator_tag;
     using value_type = ElementType;

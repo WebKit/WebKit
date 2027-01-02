@@ -54,7 +54,7 @@ public:
     typedef Vector<CommonHeader, 0, CrashOnOverflow, 6> CommonHeadersVector;
     typedef Vector<UncommonHeader, 0, CrashOnOverflow, 0> UncommonHeadersVector;
 
-    class HTTPHeaderMapConstIterator {
+    class WTF_VIEW_TYPE HTTPHeaderMapConstIterator {
     public:
         HTTPHeaderMapConstIterator(const HTTPHeaderMap& table, size_t commonHeadersIndex, size_t uncommonHeadersIndex)
             : m_table(table)

@@ -32,7 +32,7 @@
 namespace WTF {
 
 template<typename VectorType>
-class ParallelVectorIterator {
+class WTF_VIEW_TYPE ParallelVectorIterator {
     WTF_MAKE_NONCOPYABLE(ParallelVectorIterator);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(ParallelVectorIterator);
 public:

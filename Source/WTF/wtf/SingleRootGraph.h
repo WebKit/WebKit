@@ -168,7 +168,7 @@ private:
 };
 
 template<typename Graph>
-class SingleRootGraph {
+class WTF_VIEW_TYPE SingleRootGraph {
     WTF_MAKE_NONCOPYABLE(SingleRootGraph);
     WTF_DEPRECATED_MAKE_FAST_ALLOCATED(SingleRootGraph);
 public:

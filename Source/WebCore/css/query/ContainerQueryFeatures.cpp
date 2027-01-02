@@ -55,6 +55,7 @@
 #include "StylePrimitiveNumericTypes+Conversions.h"
 #include "StylePrimitiveNumericTypes+Evaluation.h"
 #include "StyleZoomPrimitivesInlines.h"
+#include <wtf/Borrow.h>
 #include <wtf/NeverDestroyed.h>
 
 namespace WebCore::CQ {
@@ -200,7 +201,8 @@ static std::optional<StyleRangeValue> evaluateStyleRangeValue(const Vector<CSSPa
 {
     using namespace CSSPropertyParserHelpers;
 
-    CSSParserTokenRange range { tokens };
+    Borrow borrowedTokens = tokens;
+    CSSParserTokenRange range { borrowedTokens->span() };
     range.consumeWhitespace();
     if (range.atEnd())
         return { };

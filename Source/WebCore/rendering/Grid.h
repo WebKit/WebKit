@@ -114,7 +114,7 @@ private:
     std::unique_ptr<OrderedTrackIndexSet> m_autoRepeatEmptyRows;
 };
 
-class GridIterator {
+class WTF_VIEW_TYPE GridIterator {
     WTF_MAKE_NONCOPYABLE(GridIterator);
 public:
     // |direction| is the direction that is fixed to |fixedTrackIndex| so e.g

@@ -31,21 +31,21 @@
 namespace WebCore {
 
 template <typename T>
-class RenderDescendantIterator : public RenderIterator<T> {
+class WTF_VIEW_TYPE RenderDescendantIterator : public RenderIterator<T> {
 public:
     RenderDescendantIterator(const RenderElement& root, T* current);
     RenderDescendantIterator& operator++();
 };
 
 template <typename T>
-class RenderDescendantConstIterator : public RenderConstIterator<T> {
+class WTF_VIEW_TYPE RenderDescendantConstIterator : public RenderConstIterator<T> {
 public:
     RenderDescendantConstIterator(const RenderElement& root, const T* current);
     RenderDescendantConstIterator& operator++();
 };
 
 template <typename T>
-class RenderDescendantIteratorAdapter {
+class WTF_VIEW_TYPE RenderDescendantIteratorAdapter {
 public:
     RenderDescendantIteratorAdapter(RenderElement& root);
     RenderDescendantIterator<T> begin();
@@ -57,7 +57,7 @@ private:
 };
 
 template <typename T>
-class RenderDescendantConstIteratorAdapter {
+class WTF_VIEW_TYPE RenderDescendantConstIteratorAdapter {
 public:
     RenderDescendantConstIteratorAdapter(const RenderElement& root);
     RenderDescendantConstIterator<T> begin() const;
@@ -69,21 +69,21 @@ private:
 };
 
 template <typename T>
-class RenderDescendantPostOrderIterator : public RenderPostOrderIterator<T> {
+class WTF_VIEW_TYPE RenderDescendantPostOrderIterator : public RenderPostOrderIterator<T> {
 public:
     RenderDescendantPostOrderIterator(const RenderElement& root, T* current);
     RenderDescendantPostOrderIterator& operator++();
 };
 
 template <typename T>
-class RenderDescendantPostOrderConstIterator : public RenderPostOrderConstIterator<T> {
+class WTF_VIEW_TYPE RenderDescendantPostOrderConstIterator : public RenderPostOrderConstIterator<T> {
 public:
     RenderDescendantPostOrderConstIterator(const RenderElement& root, const T* current);
     RenderDescendantPostOrderConstIterator& operator++();
 };
 
 template <typename T>
-class RenderDescendantPostOrderIteratorAdapter {
+class WTF_VIEW_TYPE RenderDescendantPostOrderIteratorAdapter {
 public:
     RenderDescendantPostOrderIteratorAdapter(RenderElement& root);
     RenderDescendantPostOrderIterator<T> begin();
@@ -95,7 +95,7 @@ private:
 };
 
 template <typename T>
-class RenderDescendantPostOrderConstIteratorAdapter {
+class WTF_VIEW_TYPE RenderDescendantPostOrderConstIteratorAdapter {
 public:
     RenderDescendantPostOrderConstIteratorAdapter(const RenderElement& root);
     RenderDescendantPostOrderConstIterator<T> begin() const;

@@ -35,7 +35,7 @@ namespace WebCore {
 class HTMLSlotElement;
 
 template<typename ElementType = Element>
-class ComposedTreeAncestorIterator {
+class WTF_VIEW_TYPE ComposedTreeAncestorIterator {
 public:
     ComposedTreeAncestorIterator();
     ComposedTreeAncestorIterator(ElementType& current);
@@ -95,7 +95,7 @@ inline ElementType* ComposedTreeAncestorIterator<ElementType>::traverseParent(co
 }
 
 template<typename ElementType = Element>
-class ComposedTreeAncestorAdapter {
+class WTF_VIEW_TYPE ComposedTreeAncestorAdapter {
 public:
     using iterator = ComposedTreeAncestorIterator<ElementType>;
     using NodeType = std::conditional_t<std::is_const_v<ElementType>, const Node, Node>;
@@ -149,7 +149,7 @@ inline ComposedTreeAncestorAdapter<const Element> composedTreeAncestors(const No
 }
 
 template<typename ElementType = Element>
-class ComposedTreeLineageAdapter {
+class WTF_VIEW_TYPE ComposedTreeLineageAdapter {
 public:
     using iterator = ComposedTreeAncestorIterator<ElementType>;
 

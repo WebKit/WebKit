@@ -53,7 +53,7 @@ inline FilteredElementDescendantRange<ElementType, filter> filteredDescendants(c
 // If they are different lengths, this will stop when the shorter one reaches the end, but also an assertion will fail.
 template<typename ElementType> DoubleElementDescendantRange<ElementType> descendantsOfType(ContainerNode& firstRoot, ContainerNode& secondRoot);
 
-template<typename ElementType> class ElementDescendantIterator : public ElementIterator<ElementType> {
+template<typename ElementType> class WTF_VIEW_TYPE ElementDescendantIterator : public ElementIterator<ElementType> {
 public:
     ElementDescendantIterator() = default;
     inline ElementDescendantIterator(const ContainerNode& root, ElementType* current);
@@ -61,7 +61,7 @@ public:
     inline ElementDescendantIterator& operator--();
 };
 
-template<typename ElementType> class ElementDescendantRange {
+template<typename ElementType> class WTF_VIEW_TYPE ElementDescendantRange {
 public:
     inline ElementDescendantRange(const ContainerNode& root);
     inline ElementDescendantIterator<ElementType> begin() const;
@@ -76,7 +76,7 @@ private:
     CheckedRef<const ContainerNode> m_root;
 };
 
-template<typename ElementType> class InclusiveElementDescendantRange {
+template<typename ElementType> class WTF_VIEW_TYPE InclusiveElementDescendantRange {
 public:
     inline InclusiveElementDescendantRange(const ContainerNode& root);
     inline ElementDescendantIterator<ElementType> begin() const;
@@ -91,7 +91,7 @@ private:
     CheckedRef<const ContainerNode> m_root;
 };
 
-template<typename ElementType> class DoubleElementDescendantRange {
+template<typename ElementType> class WTF_VIEW_TYPE DoubleElementDescendantRange {
 public:
     typedef ElementDescendantRange<ElementType> SingleAdapter;
     typedef DoubleElementDescendantIterator<ElementType> Iterator;
@@ -104,7 +104,7 @@ private:
     std::pair<SingleAdapter, SingleAdapter> m_pair;
 };
 
-template<typename ElementType> class DoubleElementDescendantIterator {
+template<typename ElementType> class WTF_VIEW_TYPE DoubleElementDescendantIterator {
 public:
     typedef ElementDescendantIterator<ElementType> SingleIterator;
     typedef std::pair<ElementType&, ElementType&> ReferenceProxy;
@@ -118,13 +118,13 @@ private:
     std::pair<SingleIterator, SingleIterator> m_pair;
 };
 
-template<typename ElementType, bool filter(const ElementType&)> class FilteredElementDescendantIterator : public ElementIterator<ElementType> {
+template<typename ElementType, bool filter(const ElementType&)> class WTF_VIEW_TYPE FilteredElementDescendantIterator : public ElementIterator<ElementType> {
 public:
     inline FilteredElementDescendantIterator(const ContainerNode&, ElementType* = nullptr);
     inline FilteredElementDescendantIterator& operator++();
 };
 
-template<typename ElementType, bool filter(const ElementType&)> class FilteredElementDescendantRange {
+template<typename ElementType, bool filter(const ElementType&)> class WTF_VIEW_TYPE FilteredElementDescendantRange {
 public:
     using Iterator = FilteredElementDescendantIterator<ElementType, filter>;
 

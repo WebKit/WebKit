@@ -42,6 +42,8 @@
 #include "StyleColorResolver.h"
 #include "StyleCustomProperty.h"
 
+#include <wtf/Borrow.h>
+
 namespace WebCore::Style {
 
 static ParamSpec toStyleParamSpec(const CSS::ParamSpec& spec)
@@ -119,7 +121,7 @@ static LinkParameter::ResolvedValue resolveTypedValue(const ParamSpec& spec, con
     }
 
     if (serialization.isNull())
-        return Ref { CSSVariableData::create(CSSParserTokenRange { property->tokens().span() }) };
+        return Ref { CSSVariableData::create(CSSParserTokenRange { borrow(property->tokens())->span() }) };
 
     CSSTokenizer tokenizer { StringView { serialization } };
     return Ref { CSSVariableData::create(tokenizer.tokenRange()) };

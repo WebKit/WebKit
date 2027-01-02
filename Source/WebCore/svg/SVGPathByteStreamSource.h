@@ -27,7 +27,7 @@
 
 namespace WebCore {
 
-class SVGPathByteStreamSource final : public SVGPathSource {
+class WTF_VIEW_TYPE SVGPathByteStreamSource final : public SVGPathSource {
     WTF_MAKE_TZONE_ALLOCATED(SVGPathByteStreamSource);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(SVGPathByteStreamSource);
 public:
