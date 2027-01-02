@@ -147,9 +147,18 @@ static size_t alertCount;
 
 @end
 
+static void removeWebsitePoliciesTestContentRuleList()
+{
+    __block bool doneRemoving = false;
+    [[WKContentRuleListStore defaultStore] removeContentRuleListForIdentifier:@"WebsitePoliciesTest" completionHandler:^(NSError *) {
+        doneRemoving = true;
+    }];
+    TestWebKitAPI::Util::run(&doneRemoving);
+}
+
 TEST(WebpagePreferences, WebsitePoliciesContentBlockersEnabled)
 {
-    [[WKContentRuleListStore defaultStore] _removeAllContentRuleLists];
+    removeWebsitePoliciesTestContentRuleList();
 
     RetainPtr configuration = adoptNS([[WKWebViewConfiguration alloc] init]);
 
@@ -182,7 +191,7 @@ TEST(WebpagePreferences, WebsitePoliciesContentBlockersEnabled)
     [webView _reloadWithoutContentBlockers];
     TestWebKitAPI::Util::run(&receivedAlert);
 
-    [[WKContentRuleListStore defaultStore] _removeAllContentRuleLists];
+    removeWebsitePoliciesTestContentRuleList();
 }
 
 @interface AutoplayPoliciesDelegate : TestNavigationDelegate <WKNavigationDelegate, WKUIDelegatePrivate>
@@ -2031,7 +2040,7 @@ TEST(WebpagePreferences, OverrideReferrerSPIToAPI)
 
 TEST(WebpagePreferences, HttpPageContentBlockers)
 {
-    [[WKContentRuleListStore defaultStore] _removeAllContentRuleLists];
+    removeWebsitePoliciesTestContentRuleList();
 
     RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
     navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *action, WKWebpagePreferences *preferences, void (^decisionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
@@ -2106,12 +2115,12 @@ TEST(WebpagePreferences, HttpPageContentBlockers)
     EXPECT_WK_STREQ(expectedMainFrame, results[0]);
     EXPECT_WK_STREQ(expectedSubFrame, results[1]);
 
-    [[WKContentRuleListStore defaultStore] _removeAllContentRuleLists];
+    removeWebsitePoliciesTestContentRuleList();
 }
 
 TEST(WebpagePreferences, ExtensionPageContentBlockers)
 {
-    [[WKContentRuleListStore defaultStore] _removeAllContentRuleLists];
+    removeWebsitePoliciesTestContentRuleList();
 
     RetainPtr navigationDelegate = adoptNS([TestNavigationDelegate new]);
     navigationDelegate.get().decidePolicyForNavigationActionWithPreferences = ^(WKNavigationAction *action, WKWebpagePreferences *preferences, void (^decisionHandler)(WKNavigationActionPolicy, WKWebpagePreferences *)) {
@@ -2189,7 +2198,7 @@ TEST(WebpagePreferences, ExtensionPageContentBlockers)
     EXPECT_EQ(1U, results.count);
     EXPECT_WK_STREQ("test:///index.html", results[0]);
 
-    [[WKContentRuleListStore defaultStore] _removeAllContentRuleLists];
+    removeWebsitePoliciesTestContentRuleList();
 }
 
 TEST(WebpagePreferences, ExtensionPageAdvancedPrivacyProtectionsReferrer)
