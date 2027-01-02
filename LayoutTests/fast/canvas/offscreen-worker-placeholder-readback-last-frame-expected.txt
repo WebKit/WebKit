@@ -1,0 +1,3 @@
+PASS: read of frame 1 gives the worker's last frame.
+PASS: read of frame 2 gives the worker's last frame.
+

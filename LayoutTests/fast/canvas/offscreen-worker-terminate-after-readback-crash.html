@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<style>
+canvas { width: 40px; height: 40px; }
+</style>
+<body>
+<pre id="log"></pre>
+<script>
+// A placeholder that has been read back gets a copy of every frame. Terminating the worker while frames are on their way to the main thread must not crash, and the placeholder must keep showing a frame of the worker.
+if (window.testRunner) {
+    testRunner.dumpAsText();
+    testRunner.waitUntilDone();
+}
+
+const rounds = 5;
+const count = 8;
+const size = 256;
+
+const workerSource = `
+    let contexts = [];
+    let frame = 0;
+    function draw() {
+        frame++;
+        contexts.forEach(context => {
+            context.fillStyle = "rgb(0, " + (frame % 256) + ", 200)";
+            context.fillRect(0, 0, ${size}, ${size});
+        });
+        if (frame == 10)
+            postMessage("drawing");
+        setTimeout(draw, 16);
+    }
+    onmessage = (event) => {
+        contexts = event.data.canvases.map(canvas => canvas.getContext("2d"));
+        draw();
+    };`;
+const workerURL = URL.createObjectURL(new Blob([workerSource], { type: "text/javascript" }));
+
+const reader = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+let lostFrame;
+
+function nextFrame() {
+    return new Promise(resolve => requestAnimationFrame(resolve));
+}
+
+async function round() {
+    const placeholders = [];
+    for (let i = 0; i < count; ++i) {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        placeholders.push(canvas);
+    }
+    document.body.append(...placeholders);
+    const offscreens = placeholders.map(canvas => canvas.transferControlToOffscreen());
+    const worker = new Worker(workerURL);
+    const drawing = new Promise(resolve => worker.onmessage = resolve);
+    worker.postMessage({ canvases: offscreens }, offscreens);
+    await drawing;
+
+    for (let i = 0; i < 10; ++i) {
+        await nextFrame();
+        placeholders.forEach(canvas => reader.drawImage(canvas, size / 2, size / 2, 1, 1, 0, 0, 1, 1));
+        reader.getImageData(0, 0, 1, 1);
+    }
+
+    worker.terminate();
+    const busyUntil = performance.now() + 50;
+    while (performance.now() < busyUntil) { }
+    await nextFrame();
+    await new Promise(resolve => setTimeout(resolve, 100));
+    placeholders.forEach((canvas, index) => {
+        reader.clearRect(0, 0, 1, 1);
+        reader.drawImage(canvas, size / 2, size / 2, 1, 1, 0, 0, 1, 1);
+        const [red, , blue, alpha] = reader.getImageData(0, 0, 1, 1).data;
+        if (red || blue != 200 || alpha != 255)
+            lostFrame ??= `canvas ${index} shows pixel ${red}, ${blue}, ${alpha} (red, blue, alpha) after its worker was terminated`;
+        canvas.remove();
+    });
+}
+
+(async () => {
+    for (let i = 0; i < rounds; ++i)
+        await round();
+    log.textContent = lostFrame ? `FAIL: ${lostFrame}.` : "PASS: no crash, and every placeholder still shows a frame of its worker.";
+    if (window.testRunner)
+        testRunner.notifyDone();
+})();
+</script>
+</body>
