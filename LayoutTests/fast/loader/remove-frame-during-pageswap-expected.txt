@@ -1,0 +1,7 @@
+
+PASS Frame removed by a pageswap listener
+PASS Frame removed by a microtask queued by a pageswap listener
+PASS Frame removed by a pageswap listener while its load event is delayed
+PASS Load stopped by a pageswap listener
+PASS Load replaced by a pageswap listener
+
