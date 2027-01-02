@@ -2081,7 +2081,7 @@ void RenderLayer::updatePagination()
         return;
     }
 
-    if (isNormalFlowOnly()) {
+    if (isNormalFlowOnly() || renderer().isSVGLayerAwareDescendantRenderer()) {
         // Content inside a transform is not considered to be paginated, since we simply
         // paint the transform multiple times in each column, so we don't have to use
         // fragments for the transformed content.
