@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+</head>
+<body>
+<iframe id="frame" style="width: 100px; height: 100px; border: none"></iframe>
+<script>
+const listCount = 10000;
+const frame = document.getElementById("frame");
+const frameWindow = frame.contentWindow;
+
+// Every list flips on each width toggle, but none has a change listener.
+const lists = [];
+for (let i = 0; i < listCount; ++i)
+    lists.push(frameWindow.matchMedia(i % 2 ? "(min-width: 150px)" : "(max-width: 150px)"));
+
+let testDone = false;
+let startTime;
+let wide = false;
+
+function runTest() {
+    if (startTime)
+        PerfTestRunner.measureValueAsync(PerfTestRunner.now() - startTime);
+    if (testDone)
+        return;
+
+    wide = !wide;
+    frame.style.width = wide ? "200px" : "100px";
+    startTime = PerfTestRunner.now();
+    requestAnimationFrame(runTest);
+}
+
+PerfTestRunner.prepareToMeasureValuesAsync({
+    unit: "ms",
+    description: "Frame time when " + listCount + " MediaQueryLists without change listeners flip on every frame.",
+    done: () => { testDone = true; },
+});
+requestAnimationFrame(runTest);
+</script>
+</body>
+</html>
