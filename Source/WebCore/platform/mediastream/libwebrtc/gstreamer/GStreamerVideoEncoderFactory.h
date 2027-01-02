@@ -37,6 +37,7 @@ public:
     std::unique_ptr<webrtc::VideoEncoder> Create(const webrtc::Environment&, const webrtc::SdpVideoFormat&) final;
 
 private:
+    const std::unique_ptr<webrtc::VideoEncoderFactory> m_singleStreamEncoderFactory;
     bool m_isSupportingVP9Profile0;
     bool m_isSupportingVP9Profile2;
 };

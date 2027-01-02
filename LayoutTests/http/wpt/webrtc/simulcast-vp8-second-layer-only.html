@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>VP8 simulcast keeps sending VP8 when only the second layer is active</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+<script src="/webrtc/third_party/sdp/sdp.js"></script>
+<script src="/webrtc/RTCPeerConnection-helper.js"></script>
+<script src="/webrtc/simulcast/simulcast.js"></script>
+<script>
+async function sentLayers(pc) {
+    const report = await pc.getStats();
+    const layers = {};
+    report.forEach(stat => {
+        if (stat.type === "outbound-rtp")
+            layers[stat.rid] = { framesEncoded: stat.framesEncoded, codec: report.get(stat.codecId)?.mimeType };
+    });
+    return layers;
+}
+
+async function setActiveLayers(pc, active) {
+    const sender = pc.getSenders()[0];
+    const parameters = sender.getParameters();
+    parameters.encodings.forEach((encoding, i) => encoding.active = active[i]);
+    await sender.setParameters(parameters);
+}
+
+async function waitForFrames(t, pc, rid) {
+    const initial = (await sentLayers(pc))[rid].framesEncoded;
+    await t.step_wait(async () => (await sentLayers(pc))[rid].framesEncoded > initial + 10, `Layer ${rid} should send frames`, 5000);
+}
+
+promise_test(async t => {
+    const pc1 = new RTCPeerConnection();
+    t.add_cleanup(() => pc1.close());
+    const pc2 = new RTCPeerConnection();
+    t.add_cleanup(() => pc2.close());
+
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+    t.add_cleanup(() => stream.getTracks().forEach(track => track.stop()));
+
+    const vp8 = RTCRtpSender.getCapabilities("video").codecs.find(codec => codec.mimeType === "video/VP8");
+    await negotiateSimulcastAndWaitForVideo(t, stream, [0, 1], pc1, pc2, vp8);
+
+    await setActiveLayers(pc1, [false, true]);
+    await waitForFrames(t, pc1, 1);
+    assert_equals((await sentLayers(pc1))[1].codec, "video/VP8", "codec with only the second layer active");
+
+    await setActiveLayers(pc1, [true, true]);
+    await waitForFrames(t, pc1, 0);
+    await waitForFrames(t, pc1, 1);
+    assert_equals((await sentLayers(pc1))[0].codec, "video/VP8", "codec of the first layer once active again");
+    assert_equals((await sentLayers(pc1))[1].codec, "video/VP8", "codec of the second layer once both are active");
+}, "VP8 simulcast keeps sending VP8 when only the second layer is active");
+</script>
