@@ -741,7 +741,7 @@ class Git(Scm):
             for r in personal_remotes
             if r != 'fork'
             and '-' not in r
-            and (not isinstance(rmt, remote.GitHub) or r != rmt.credentials(required=False)[0])
+            and (not isinstance(rmt, remote.GitHub) or r != rmt.username())
         }
 
         # Ensure we haven't found anything already in remotes.
@@ -1375,7 +1375,7 @@ class Git(Scm):
             name = match.group('name')
             username = name.split('/')[0]
             repo_name = rmt.name if '/' not in name else name.split('/', 1)[-1]
-            if username == rmt.credentials(required=False)[0]:
+            if username == rmt.username():
                 name = 'fork' + repo_name[len(rmt.name):]
             else:
                 name = username + repo_name[len(rmt.name):]

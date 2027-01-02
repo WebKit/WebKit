@@ -42,7 +42,7 @@ from webkitcorepy.task_pool import TaskPool
 from webkitcorepy.timer import Timer
 from webkitcorepy.terminal import Terminal
 from webkitcorepy.environment import Environment
-from webkitcorepy.credentials import credentials, delete_credentials
+from webkitcorepy.credentials import credentials, credential_username, delete_credentials
 from webkitcorepy.measure_time import MeasureTime
 from webkitcorepy.nested_fuzzy_dict import NestedFuzzyDict
 from webkitcorepy.call_by_need import CallByNeed
@@ -53,7 +53,7 @@ from webkitcorepy.filtered_call import filtered_call
 from webkitcorepy.partial_proxy import PartialProxy
 from webkitcorepy.config import Config
 
-version = Version(1, 0, 12)
+version = Version(1, 0, 13)
 
 from webkitcorepy.autoinstall import Package, AutoInstall
 
@@ -124,6 +124,7 @@ __all__ = [
     'Timer',
     'UnicodeIO',
     'Version',
+    'credential_username',
     'credentials',
     'delete_credentials',
     'filtered_call',

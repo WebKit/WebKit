@@ -380,7 +380,7 @@ class PullRequest(Command):
     def find_existing_pull_request(cls, repository, remote, branch=None):
         branch = branch or repository.branch
         existing_pr = None
-        user, _ = remote.credentials(required=False)
+        user = remote.username()
         for pr in remote.pull_requests.find(opened=None, head=branch):
             # GitHub's search apparently uses substring matching, so check for an exact match.
             if branch != pr.head:
@@ -661,7 +661,7 @@ class PullRequest(Command):
 
         existing_pr = None
         if remote_repo.pull_requests:
-            user, _ = remote_repo.credentials(required=False)
+            user = remote_repo.username()
 
             log.info("Checking if PR already exists...")
             existing_pr = cls.find_existing_pull_request(repository, remote_repo)

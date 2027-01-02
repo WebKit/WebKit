@@ -33,7 +33,18 @@ class Credentials(Command):
     help = 'Return https credentials for a repository in a format digestable by git'
 
     @classmethod
+    def parser(cls, parser, loggers=None):
+        parser.add_argument(
+            'action', nargs='?', default='get',
+            help="The git credential helper action. Only 'get' does anything: setup saves credentials, "
+                 "and erasing them wouldn't help, since the keychain would return the same ones",
+        )
+
+    @classmethod
     def main(cls, args, repository, **kwargs):
+        if (getattr(args, 'action', None) or 'get') != 'get':
+            return 0
+
         if not repository:
             sys.stderr.write('No repository defined\n')
             return 1
