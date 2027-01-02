@@ -2168,7 +2168,7 @@ void RenderLayer::updateAncestorDependentState()
     if (renderer().document().mayHaveRenderedSVGForeignObjects()) {
         if (ancestorOfType<LegacyRenderSVGForeignObject>(renderer()))
             insideSVGForeignObject = true;
-        else if (m_svgData && ancestorOfType<RenderSVGForeignObject>(renderer()))
+        else if (renderer().settings().layerBasedSVGEngineEnabled() && ancestorOfType<RenderSVGForeignObject>(renderer()))
             insideSVGForeignObject = true;
     }
 

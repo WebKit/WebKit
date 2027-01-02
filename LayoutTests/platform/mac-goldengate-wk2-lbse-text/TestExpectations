@@ -68,8 +68,6 @@ fast/dom/nodesFromRect/nodesFromRect-svg.html                                   
 fast/images/hdr-svg-inline-image.html                                                                                                                          [ ImageOnlyFailure ]
 fast/multicol/crash-when-spanner-candidate-is-out-of-flow.html                                                                                                 [ Failure ]
 fast/multicol/state-propagation-over-out-of-flow-boundary.html                                                                                                 [ Failure ]
-fast/scrolling/mac/scrollbars/scrollbars-controller-type.html                                                                                                  [ Failure ]
-fast/scrolling/mac/scrollbars/svg-foreign-object-overlay-scrollbar-hovered.html                                                                                [ Timeout ]
 http/tests/svg/use-custom-property-inheritance.html                                                                                                            [ ImageOnlyFailure ]
 imported/blink/fast/multicol/foreignObject.html                                                                                                                [ ImageOnlyFailure ]
 imported/blink/fast/multicol/span/sole-svg-spanner-with-foreignObject-crash.html                                                                               [ Failure ]
