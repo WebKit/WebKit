@@ -29,6 +29,7 @@
 #import "Helpers/PlatformUtilities.h"
 #import "Helpers/cocoa/TestNavigationDelegate.h"
 #import "Helpers/cocoa/TestWKWebView.h"
+#import <WebKit/WKWebsiteDataStorePrivate.h>
 #import <wtf/text/MakeString.h>
 
 @interface LoadingMessageHandler : NSObject <WKScriptMessageHandler>
@@ -216,6 +217,68 @@ TEST(WebKit, NavigateToInFlightPrefetchWithErrorResponse)
         EXPECT_EQ(static_cast<NSHTTPURLResponse *>(response).statusCode, 200);
         EXPECT_WK_STREQ(@"text/html", response.MIMEType);
     }
+}
+
+TEST(WebKit, MainResourceFailureDuringResponsePolicyDoesNotFailProvisionalNavigationTwice)
+{
+    std::optional<Connection> pageConnection;
+    HTTPServer server(HTTPServer::UseCoroutines::Yes, [&](Connection connection) -> ConnectionTask {
+        while (true) {
+            auto request = co_await connection.awaitableReceiveHTTPRequest();
+            auto path = HTTPServer::parsePath(request);
+            if (path == "/page"_s) {
+                co_await connection.awaitableSend(
+                    "HTTP/1.1 200 OK\r\n"
+                    "Content-Type: text/html; charset=utf-8\r\n"
+                    "Content-Length: 10000\r\n"
+                    "Connection: close\r\n\r\n"_s);
+                pageConnection = connection;
+                co_return;
+            }
+            co_await connection.awaitableSend(HTTPResponse("<html><body>HOME</body></html>"_s).serialize());
+        }
+    });
+
+    RetainPtr webView = adoptNS([[TestWKWebView alloc] initWithFrame:CGRectMake(0, 0, 320, 500)]);
+    RetainPtr delegate = adoptNS([TestNavigationDelegate new]);
+    [webView setNavigationDelegate:delegate.get()];
+
+    [webView loadRequest:server.request()];
+    [delegate waitForDidFinishNavigation];
+
+    __block bool failed = false;
+    __block unsigned failCount = 0;
+    __block Vector<NSInteger> errorCodes;
+    __block void (^heldPolicyHandler)(WKNavigationResponsePolicy) = nil;
+    delegate.get().decidePolicyForNavigationResponse = ^(WKNavigationResponse *navigationResponse, void (^completionHandler)(WKNavigationResponsePolicy)) {
+        if ([navigationResponse.response.URL.path isEqualToString:@"/page"]) {
+            heldPolicyHandler = Block_copy(completionHandler);
+            // Terminate the NetworkProcess while response policy is still pending so SubresourceLoader::didFail runs immediately.
+            [webView.get().configuration.websiteDataStore _terminateNetworkProcess];
+            return;
+        }
+        completionHandler(WKNavigationResponsePolicyAllow);
+    };
+    delegate.get().didFailProvisionalNavigation = ^(WKWebView *, WKNavigation *, NSError *error) {
+        failed = true;
+        ++failCount;
+        errorCodes.append(error.code);
+    };
+
+    [webView loadRequest:server.request("/page"_s)];
+    EXPECT_TRUE(TestWebKitAPI::Util::runFor(&failed, 3_s));
+    TestWebKitAPI::Util::runFor(0.2_s);
+
+    if (heldPolicyHandler) {
+        heldPolicyHandler(WKNavigationResponsePolicyAllow);
+        Block_release(heldPolicyHandler);
+        heldPolicyHandler = nil;
+    }
+
+    EXPECT_EQ(failCount, 1u);
+    EXPECT_EQ(errorCodes.size(), 1u);
+    if (!errorCodes.isEmpty())
+        EXPECT_NE(errorCodes[0], 102);
 }
 
 } // namespace TestWebKitAPI
