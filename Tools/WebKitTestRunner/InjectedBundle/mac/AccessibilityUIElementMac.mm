@@ -2779,6 +2779,9 @@ static RefPtr<OpaqueJSString> createJSStringRef(id string, bool includeDidSpellC
         appendColorDescription(mutableString, NSAccessibilityForegroundColorTextAttribute, attributes);
         appendColorDescription(mutableString, NSAccessibilityBackgroundColorTextAttribute, attributes);
 
+        if (NSString *language = [attributes objectForKey:NSAccessibilityLanguageTextAttribute])
+            [mutableString appendFormat:@"%@: %@\n", NSAccessibilityLanguageTextAttribute, language];
+
         int scriptState = [[attributes objectForKey:NSAccessibilitySuperscriptTextAttribute] intValue];
         if (scriptState == -1) {
             // -1 == subscript

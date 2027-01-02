@@ -260,7 +260,19 @@ RetainPtr<NSMutableAttributedString> AXCoreObject::createAttributedString(String
     // Set attributes determined by `this`, or an ancestor of `this`.
     bool didSetHeadingLevel = false;
     bool didSetInvalidSpelling = false;
+#if PLATFORM(MAC)
+    bool didSetLanguage = false;
+#endif
     for (RefPtr ancestor = this; ancestor; ancestor = ancestor->parentObject()) {
+#if PLATFORM(MAC)
+        if (!didSetLanguage) {
+            if (auto language = ancestor->language(); !language.isEmpty()) {
+                didSetLanguage = true;
+                [string.get() addAttribute:NSAccessibilityLanguageTextAttribute value:language.createNSString().get() range:range];
+            }
+        }
+#endif
+
         if (ancestor->hasMarkTag())
             attributedStringSetNumber(string.get(), NSAccessibilityHighlightAttribute, @YES, range);
 
