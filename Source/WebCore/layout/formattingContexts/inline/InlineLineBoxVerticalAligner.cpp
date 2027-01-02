@@ -298,6 +298,7 @@ LineBoxVerticalAligner::LineBoxAlignmentContent LineBoxVerticalAligner::computeL
     // 2. Check if the line box relative aligned inline boxes (top, bottom etc) have enough room and stretch the line box further if needed.
     auto nonLineBoxRelativeAlignedBoxesMaximumHeight = valueOrDefault(maximumLogicalBottom) - valueOrDefault(minimumLogicalTop);
     auto topAlignedBoxesMaximumHeight = std::optional<InlineLayoutUnit> { };
+    auto centerAlignedBoxesMaximumHeight = std::optional<InlineLayoutUnit> { };
     auto bottomAlignedBoxesMaximumHeight = std::optional<InlineLayoutUnit> { };
     for (auto index : lineBoxRelativeInlineLevelBoxes) {
         auto& lineBoxRelativeInlineLevelBox = nonRootInlineLevelBoxes[index];
@@ -313,13 +314,17 @@ LineBoxVerticalAligner::LineBoxAlignmentContent LineBoxVerticalAligner::computeL
             topAlignedBoxesMaximumHeight = std::max(inlineLevelBoxHeight, topAlignedBoxesMaximumHeight.value_or(0.f));
             continue;
         }
+        if (lineBoxRelativeInlineLevelBox.baselineShift().isCenter()) {
+            centerAlignedBoxesMaximumHeight = std::max(inlineLevelBoxHeight, centerAlignedBoxesMaximumHeight.value_or(0.f));
+            continue;
+        }
         if (lineBoxRelativeInlineLevelBox.baselineShift().isBottom()) {
             bottomAlignedBoxesMaximumHeight = std::max(inlineLevelBoxHeight, bottomAlignedBoxesMaximumHeight.value_or(0.f));
             continue;
         }
         ASSERT_NOT_REACHED();
     }
-    return { nonLineBoxRelativeAlignedBoxesMaximumHeight, { topAlignedBoxesMaximumHeight, bottomAlignedBoxesMaximumHeight }, contentHasTextEmphasis };
+    return { nonLineBoxRelativeAlignedBoxesMaximumHeight, { topAlignedBoxesMaximumHeight, centerAlignedBoxesMaximumHeight, bottomAlignedBoxesMaximumHeight }, contentHasTextEmphasis };
 }
 
 void LineBoxVerticalAligner::computeRootInlineBoxVerticalPosition(LineBox& lineBox, const LineBoxAlignmentContent& lineBoxAlignmentContent) const
@@ -377,10 +382,10 @@ void LineBoxVerticalAligner::computeRootInlineBoxVerticalPosition(LineBox& lineB
         maximumTopOffsetFromRootInlineBoxBaseline = rootInlineBox.ascent();
     }
     // vertical-align: bottom stretches the top of the line box pushing the root inline box downwards.
-    auto bottomAlignedBoxStretch = lineBoxAlignmentContent.topAndBottomAlignedMaximumHeight.bottom.value_or(0.f);
+    auto bottomAlignedBoxStretch = lineBoxAlignmentContent.lineBoxRelativeAlignedMaximumHeight.bottom.value_or(0.f);
     if (bottomAlignedBoxStretch) {
         // If top happens to stretch the line box, we don't need to push the root inline box anymore.
-        if (bottomAlignedBoxStretch <= lineBoxAlignmentContent.topAndBottomAlignedMaximumHeight.top.value_or(0.f))
+        if (bottomAlignedBoxStretch <= lineBoxAlignmentContent.lineBoxRelativeAlignedMaximumHeight.top.value_or(0.f))
             bottomAlignedBoxStretch = { };
 
         // However non-line box relative content needs some space. Root inline box may not end up being at the very bottom.
@@ -392,7 +397,14 @@ void LineBoxVerticalAligner::computeRootInlineBoxVerticalPosition(LineBox& lineB
             bottomAlignedBoxStretch = std::max(0.f, bottomAlignedBoxStretch);
         }
     }
-    auto rootInlineBoxLogicalTop = bottomAlignedBoxStretch + maximumTopOffsetFromRootInlineBoxBaseline.value_or(0.f) - rootInlineBox.ascent();
+    // baseline-shift: center stretches the line box symmetrically above and below.
+    auto centerAlignedBoxStretch = InlineLayoutUnit { };
+    if (auto centerHeight = lineBoxAlignmentContent.lineBoxRelativeAlignedMaximumHeight.center.value_or(0.f)) {
+        auto baseHeight = std::max(0.f, lineBoxAlignmentContent.nonLineBoxRelativeAlignedMaximumHeight);
+        if (centerHeight > baseHeight)
+            centerAlignedBoxStretch = (centerHeight - baseHeight) / 2;
+    }
+    auto rootInlineBoxLogicalTop = std::max(bottomAlignedBoxStretch, centerAlignedBoxStretch) + maximumTopOffsetFromRootInlineBoxBaseline.value_or(0.f) - rootInlineBox.ascent();
     rootInlineBox.setLogicalTop(rootInlineBoxLogicalTop);
 }
 
@@ -477,6 +489,18 @@ void LineBoxVerticalAligner::alignInlineLevelBoxes(LineBox& lineBox, InlineLayou
                 // Note that this logical top is not relative to the parent inline box.
                 logicalTop = ascent - inlineLevelBox.ascent();
             },
+            [&](const CSS::Keyword::Center&) {
+                auto ascent = inlineLevelBox.layoutBounds().ascent;
+                auto descent = inlineLevelBox.layoutBounds().descent;
+                if (inlineLevelBox.isInlineBox()) {
+                    if (auto descendantsEnclosingGeometry = layoutBoundsForInlineBoxSubtree(lineBox, index)) {
+                        ascent = !inlineLevelBox.hasContent() ? descendantsEnclosingGeometry->ascent : std::max(descendantsEnclosingGeometry->ascent, ascent);
+                        descent = !inlineLevelBox.hasContent() ? descendantsEnclosingGeometry->descent : std::max(descendantsEnclosingGeometry->descent, descent);
+                    }
+                }
+                // Note that this logical top is not relative to the parent inline box.
+                logicalTop = (lineBoxLogicalHeight - (ascent + descent)) / 2 + (ascent - inlineLevelBox.ascent());
+            },
             [&](const CSS::Keyword::Bottom&) {
                 auto descent = inlineLevelBox.layoutBounds().descent;
                 if (inlineLevelBox.isInlineBox()) {
@@ -541,6 +565,11 @@ InlineLayoutUnit LineBoxVerticalAligner::adjustForAnnotationIfNeeded(LineBox& li
                     [&](const CSS::Keyword::Top&) {
                         auto inlineBoxTop = inlineLevelBox.layoutBounds().ascent - inlineLevelBox.ascent();
                         inlineLevelBox.setLogicalTop(inlineLevelBox.textEmphasisAbove().value_or(0.f) + inlineBoxTop);
+                    },
+                    [&](const CSS::Keyword::Center&) {
+                        auto layoutBounds = inlineLevelBox.layoutBounds();
+                        auto inlineBoxTop = (adjustedLineBoxHeight - layoutBounds.height()) / 2 + (layoutBounds.ascent - inlineLevelBox.ascent());
+                        inlineLevelBox.setLogicalTop(inlineBoxTop);
                     },
                     [&](const CSS::Keyword::Bottom&) {
                         auto inlineBoxTop = adjustedLineBoxHeight - (inlineLevelBox.layoutBounds().descent + inlineLevelBox.ascent());

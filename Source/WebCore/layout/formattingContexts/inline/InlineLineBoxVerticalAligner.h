@@ -40,14 +40,15 @@ private:
     InlineLayoutUnit simplifiedVerticalAlignment(LineBox&, bool hasContentfulInlineContent) const;
 
     struct LineBoxAlignmentContent {
-        InlineLayoutUnit height() const { return std::max(nonLineBoxRelativeAlignedMaximumHeight, std::max(topAndBottomAlignedMaximumHeight.top.value_or(0.f), topAndBottomAlignedMaximumHeight.bottom.value_or(0.f))); }
+        InlineLayoutUnit height() const { return std::max({ nonLineBoxRelativeAlignedMaximumHeight, lineBoxRelativeAlignedMaximumHeight.top.value_or(0.f), lineBoxRelativeAlignedMaximumHeight.center.value_or(0.f), lineBoxRelativeAlignedMaximumHeight.bottom.value_or(0.f) }); }
 
         InlineLayoutUnit nonLineBoxRelativeAlignedMaximumHeight { 0 };
-        struct TopAndBottomAlignedMaximumHeight {
+        struct LineBoxRelativeAlignedMaximumHeight {
             std::optional<InlineLayoutUnit> top { };
+            std::optional<InlineLayoutUnit> center { };
             std::optional<InlineLayoutUnit> bottom { };
         };
-        TopAndBottomAlignedMaximumHeight topAndBottomAlignedMaximumHeight { };
+        LineBoxRelativeAlignedMaximumHeight lineBoxRelativeAlignedMaximumHeight { };
         bool hasTextEmphasis { false };
     };
     LineBoxAlignmentContent computeLineBoxLogicalHeight(LineBox&) const;

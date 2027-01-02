@@ -3162,6 +3162,7 @@
                 "sub",
                 "super",
                 "top",
+                "center",
                 "bottom"
             ],
             "codegen-properties": {
@@ -3173,8 +3174,8 @@
                     }
                 },
                 "parser": {
-                    "grammar": "baseline | sub | super | top | bottom | <length-percentage>",
-                    "grammar-comment": "The spec's 'center' keyword is not yet supported, and the legacy SVG 'baseline' keyword computes to 0."
+                    "grammar": "baseline | sub | super | top | center | bottom | <length-percentage>",
+                    "grammar-comment": "The legacy SVG 'baseline' keyword computes to 0."
                 }
             },
             "specification": {

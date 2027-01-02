@@ -2116,6 +2116,8 @@ void HTMLConverter::_addTableCellForElement(Element* element)
         _fillInBlock(block.get(), *element, color, cellSpacingVal / 2, 0, NO);
         if (baselineShift == "top"_s)
             [block setVerticalAlignment:NSTextBlockVerticalAlignmentTop];
+        else if (baselineShift == "center"_s)
+            [block setVerticalAlignment:NSTextBlockVerticalAlignmentMiddle];
         else if (baselineShift == "bottom"_s)
             [block setVerticalAlignment:NSTextBlockVerticalAlignmentBottom];
         else if (alignmentBaseline == "middle"_s)

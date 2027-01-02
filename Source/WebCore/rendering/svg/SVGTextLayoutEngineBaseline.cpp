@@ -52,6 +52,10 @@ float SVGTextLayoutEngineBaseline::calculateBaselineShift(const Style::ComputedS
             // Not applicable to SVG text.
             return 0;
         },
+        [](const CSS::Keyword::Center&) -> float {
+            // Not applicable to SVG text.
+            return 0;
+        },
         [](const CSS::Keyword::Bottom&) -> float {
             // Not applicable to SVG text.
             return 0;

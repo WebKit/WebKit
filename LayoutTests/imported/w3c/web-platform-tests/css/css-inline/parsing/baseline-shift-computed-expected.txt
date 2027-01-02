@@ -5,6 +5,6 @@ PASS Property baseline-shift value 'calc(10px - 0.5em)'
 PASS Property baseline-shift value 'sub'
 PASS Property baseline-shift value 'super'
 PASS Property baseline-shift value 'bottom'
-FAIL Property baseline-shift value 'center' assert_true: 'center' is a supported value for baseline-shift. expected true got false
+PASS Property baseline-shift value 'center'
 PASS Property baseline-shift value 'top'
 

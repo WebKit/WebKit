@@ -18,6 +18,6 @@ PASS vertical-align accepts the other values of alignment-baseline
 PASS vertical-align doesn't serialize unless all of its longhands are set
 PASS vertical-align rejects invalid values
 PASS alignment-baseline accepts -webkit-baseline-middle
-PASS baseline-shift accepts top and bottom
+PASS baseline-shift accepts top, center, and bottom
 PASS vertical-align can be removed and made important as a shorthand
 

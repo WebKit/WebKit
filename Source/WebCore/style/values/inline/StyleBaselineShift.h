@@ -29,9 +29,8 @@
 
 namespace WebCore::Style {
 
-// <'baseline-shift'> = <length-percentage> | sub | super | top | bottom
+// <'baseline-shift'> = <length-percentage> | sub | super | top | center | bottom
 // https://drafts.csswg.org/css-inline-3/#baseline-shift-property
-// NOTE: `center` is not yet supported.
 // NOTE: The legacy SVG keyword `baseline` is still accepted by the property, but computes to `0`, which is also the initial value.
 struct BaselineShift {
     using LengthPercentage = Style::LengthPercentage<>;
@@ -47,6 +46,11 @@ struct BaselineShift {
     }
 
     BaselineShift(CSS::Keyword::Top keyword)
+        : m_value { keyword }
+    {
+    }
+
+    BaselineShift(CSS::Keyword::Center keyword)
         : m_value { keyword }
     {
     }
@@ -71,6 +75,7 @@ struct BaselineShift {
     bool isSub() const { return WTF::holdsAlternative<CSS::Keyword::Sub>(m_value); }
     bool isSuper() const { return WTF::holdsAlternative<CSS::Keyword::Super>(m_value); }
     bool isTop() const { return WTF::holdsAlternative<CSS::Keyword::Top>(m_value); }
+    bool isCenter() const { return WTF::holdsAlternative<CSS::Keyword::Center>(m_value); }
     bool isBottom() const { return WTF::holdsAlternative<CSS::Keyword::Bottom>(m_value); }
     bool isLengthPercentage() const { return WTF::holdsAlternative<LengthPercentage>(m_value); }
     std::optional<LengthPercentage> tryLengthPercentage() const { return isLengthPercentage() ? std::make_optional(std::get<LengthPercentage>(m_value)) : std::nullopt; }
@@ -85,7 +90,7 @@ struct BaselineShift {
 private:
     friend struct Blending<BaselineShift>;
 
-    Variant<CSS::Keyword::Sub, CSS::Keyword::Super, CSS::Keyword::Top, CSS::Keyword::Bottom, LengthPercentage> m_value;
+    Variant<CSS::Keyword::Sub, CSS::Keyword::Super, CSS::Keyword::Top, CSS::Keyword::Center, CSS::Keyword::Bottom, LengthPercentage> m_value;
 };
 
 // MARK: - Conversion

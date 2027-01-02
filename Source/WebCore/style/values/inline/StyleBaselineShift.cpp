@@ -49,6 +49,8 @@ auto CSSValueConversion<BaselineShift>::operator()(BuilderState& state, const CS
             return CSS::Keyword::Super { };
         case CSSValueID::Top:
             return CSS::Keyword::Top { };
+        case CSSValueID::Center:
+            return CSS::Keyword::Center { };
         case CSSValueID::Bottom:
             return CSS::Keyword::Bottom { };
         default:
