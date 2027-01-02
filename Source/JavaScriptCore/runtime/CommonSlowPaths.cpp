@@ -1531,6 +1531,11 @@ JSC_DEFINE_COMMON_SLOW_PATH(slow_path_get_by_val_with_this)
         RETURN_PROFILED(baseValue.get(globalObject, i, slot));
     }
 
+    if (subscript.isSymbol()) {
+        auto propertyName = asSymbol(subscript)->privateName();
+        RETURN_PROFILED(baseValue.get(globalObject, propertyName.data, slot));
+    }
+
     baseValue.requireObjectCoercible(globalObject);
     CHECK_EXCEPTION();
     auto property = subscript.toPropertyKey(globalObject);
