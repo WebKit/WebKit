@@ -362,6 +362,10 @@ WI.TimelineManager = class TimelineManager extends WI.Object
         // _handleProcessLeaderChanged does not start leaders a second time.
         WI.targetManager.electProcessLeadersIfNeeded();
 
+        // The stopping capture never finishes once a new one starts, so end its recording now.
+        if (this._capturingState === TimelineManager.CapturingState.Stopping)
+            this._activeRecording.capturingStopped(this._capturingEndTime);
+
         let clearPending = this._resetWhenStopped;
         this._resetWhenStopped = false;
         if (clearPending)
@@ -1779,11 +1783,10 @@ WI.TimelineManager = class TimelineManager extends WI.Object
 
         this._mainResourceForAutoCapturing = mainResource;
 
-        this._loadNewRecording();
-
         // The frontend starts this capture, even if the previous one was started by the backend.
         this._programmaticStartTarget = null;
-        this.startCapturing();
+        const createNewRecording = true;
+        this.startCapturing(createNewRecording);
 
         this._addRecord(new WI.ResourceTimelineRecord(mainResource));
 

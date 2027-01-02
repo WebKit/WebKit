@@ -44,6 +44,13 @@ PASS: Recorded a timer from the Worker in the next capture.
 PASS: The next capture stopped after the Worker stopped.
 PASS: Breakpoints should no longer be disabled temporarily.
 
+-- Running test case: Timeline.StopWaiting.ConsoleProfileRestartWhileWorkerBlocked
+PASS: Capturing should restart while the blocked Worker has not reported that the first capture stopped.
+PASS: The recording should have a discontinuity between the two captures.
+PASS: The second capture should still be active after the Worker reports that the first capture stopped.
+PASS: The late stops of the first capture should not add a discontinuity.
+PASS: Breakpoints should no longer be disabled temporarily.
+
 -- Running test case: Timeline.StopWaiting.ClearWhileWorkerBlocked
 PASS: The recording should have records before it is cleared.
 PASS: Capturing should still be stopping while the blocked Worker has not reported that it stopped.
