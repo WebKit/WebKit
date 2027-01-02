@@ -55,7 +55,7 @@ WEBKIT_SHARED_EXPORT Ref<JSON::Array> filterObjects(const JSON::Array&, NOESCAPE
 WEBKIT_SHARED_EXPORT Vector<String> makeStringVector(const JSON::Array&);
 
 WEBKIT_SHARED_EXPORT Vector<double> availableScreenScales();
-double largestDisplayScale();
+WEBKIT_SHARED_EXPORT double largestDisplayScale();
 
 RefPtr<JSON::Object> jsonWithLowercaseKeys(RefPtr<JSON::Object>);
 WEBKIT_SHARED_EXPORT RefPtr<JSON::Object> mergeJSON(RefPtr<JSON::Object>, RefPtr<JSON::Object>);

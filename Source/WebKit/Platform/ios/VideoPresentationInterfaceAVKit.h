@@ -27,6 +27,7 @@
 
 #if HAVE(AVEXPERIENCECONTROLLER)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/VideoPresentationInterfaceIOS.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -39,7 +40,7 @@ class VideoPresentationInterfaceAVKit final : public WebCore::VideoPresentationI
     WTF_MAKE_TZONE_ALLOCATED(VideoPresentationInterfaceAVKit);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(VideoPresentationInterfaceAVKit);
 public:
-    static Ref<VideoPresentationInterfaceAVKit> create(WebCore::PlaybackSessionInterfaceCocoa&);
+    WEBKIT_SHARED_EXPORT static Ref<VideoPresentationInterfaceAVKit> create(WebCore::PlaybackSessionInterfaceCocoa&);
     ~VideoPresentationInterfaceAVKit();
 
     void didToggleCaptionStylePreviewID(const String&);

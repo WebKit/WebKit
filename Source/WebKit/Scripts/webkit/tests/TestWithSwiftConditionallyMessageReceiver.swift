@@ -23,7 +23,7 @@
 //
 
 #if ENABLE_SWIFT_TEST_CONDITION
-import WebKit_Internal
+import WebKitShared_Internal
 #endif
 
 #if ENABLE_SWIFT_TEST_CONDITION

@@ -27,6 +27,7 @@
 
 #include "ArgumentCoders.h"
 #include "IdentifierTypes.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/ScrollTypes.h>
 #include <wtf/text/WTFString.h>
 
@@ -41,6 +42,6 @@ struct KeyEventInterpretationContext {
     std::optional<WebCore::ScrollingNodeID> scrollingNode;
 };
 
-WTF::TextStream& operator<<(WTF::TextStream&, const KeyEventInterpretationContext&);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const KeyEventInterpretationContext&);
 
 } // namespace WebKit

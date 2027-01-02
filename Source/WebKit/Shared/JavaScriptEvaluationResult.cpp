@@ -41,7 +41,7 @@
 
 namespace WebKit {
 
-class JavaScriptEvaluationResult::JSInserter {
+class WTF_INTERNAL JavaScriptEvaluationResult::JSInserter {
 public:
     using Dictionaries = Vector<std::pair<ObjectMap, Protected<JSObjectRef>>>;
     using Arrays = Vector<std::pair<Vector<JSObjectID>, Protected<JSValueRef>>>;

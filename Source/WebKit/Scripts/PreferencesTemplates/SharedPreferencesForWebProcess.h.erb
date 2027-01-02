@@ -27,6 +27,8 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
+
 namespace WebKit {
 
 struct WebPreferencesStore;
@@ -50,8 +52,8 @@ struct SharedPreferencesForWebProcess {
     bool operator==(const SharedPreferencesForWebProcess&) const = default;
 };
 
-SharedPreferencesForWebProcess sharedPreferencesForWebProcess(const WebPreferencesStore&, bool isLockdownModeEnabled);
-bool updateSharedPreferencesForWebProcess(SharedPreferencesForWebProcess&, const WebPreferencesStore&, bool isLockdownModeEnabled);
+WEBKIT_SHARED_EXPORT SharedPreferencesForWebProcess sharedPreferencesForWebProcess(const WebPreferencesStore&, bool isLockdownModeEnabled);
+WEBKIT_SHARED_EXPORT bool updateSharedPreferencesForWebProcess(SharedPreferencesForWebProcess&, const WebPreferencesStore&, bool isLockdownModeEnabled);
 
 // The subset of SharedPreferencesForWebProcess that backs JSC::Options feature flags.
 // It is delivered in WebProcessCreationParameters and applied to the process-global
@@ -64,7 +66,7 @@ struct JSCOptionsForWebProcess {
     bool operator==(const JSCOptionsForWebProcess&) const = default;
 };
 
-JSCOptionsForWebProcess jscOptionsForWebProcess(const WebPreferencesStore&, bool isLockdownModeEnabled);
+WEBKIT_SHARED_EXPORT JSCOptionsForWebProcess jscOptionsForWebProcess(const WebPreferencesStore&, bool isLockdownModeEnabled);
 
 } // namespace WebKit
 

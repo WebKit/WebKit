@@ -41,12 +41,6 @@
 
 namespace WebKit {
 
-XPCServiceInitializerDelegate::XPCServiceInitializerDelegate(OSObjectPtr<xpc_connection_t> connection, xpc_object_t initializerMessage)
-    : m_connection(WTF::move(connection))
-    , m_initializerMessage(initializerMessage)
-{
-}
-
 XPCServiceInitializerDelegate::~XPCServiceInitializerDelegate() = default;
 
 bool XPCServiceInitializerDelegate::checkEntitlements()
@@ -179,7 +173,7 @@ bool XPCServiceInitializerDelegate::isClientSandboxed()
 }
 
 #if !USE(RUNNINGBOARD)
-void setOSTransaction(OSObjectPtr<os_transaction_t>&& transaction)
+static void setOSTransaction(OSObjectPtr<os_transaction_t>&& transaction)
 {
     static NeverDestroyed<OSObjectPtr<os_transaction_t>> globalTransaction;
 
@@ -200,6 +194,11 @@ void setOSTransaction(OSObjectPtr<os_transaction_t>&& transaction)
     UNUSED_PARAM(globalSource);
 
     globalTransaction.get() = WTF::move(transaction);
+}
+
+void beginOSTransaction()
+{
+    setOSTransaction(adoptOSObject(os_transaction_create("WebKit XPC Service")));
 }
 #endif
 

@@ -65,7 +65,7 @@ NODELETE WEBKIT_SHARED_EXPORT WebCore::PlatformWheelEvent platform(const WebWhee
 WEBKIT_SHARED_EXPORT WebCore::PlatformKeyboardEvent platform(const WebKeyboardEvent&);
 
 #if ENABLE(TOUCH_EVENTS)
-WebCore::PlatformTouchEvent platform(const WebTouchEvent&);
+WEBKIT_SHARED_EXPORT WebCore::PlatformTouchEvent platform(const WebTouchEvent&);
 #if !ENABLE(IOS_TOUCH_EVENTS)
 WebCore::PlatformTouchPoint platform(const WebTouchPoint&);
 #endif

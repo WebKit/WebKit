@@ -26,7 +26,8 @@
     ExceptionForDispatchedFrom,
     ExceptionForDispatchedTo,
     ExceptionForEnabledBy,
-    SwiftReceiverBuildEnabledBy=IPC_TESTING_SWIFT
+    SwiftReceiverBuildEnabledBy=IPC_TESTING_SWIFT,
+    SwiftModule=WebKitShared
 ]
 messages -> IPCTesterReceiver {
     void AsyncMessage(uint32_t arg1) -> (uint32_t reply) Asynchronous

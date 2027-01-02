@@ -23,7 +23,7 @@
 
 #if HAVE_MATERIAL_HOSTING
 
-import WebKit_Internal
+import WebKitShared_Internal
 
 #if USE_APPLE_INTERNAL_SDK
 #if WTF_PLATFORM_IOS_FAMILY

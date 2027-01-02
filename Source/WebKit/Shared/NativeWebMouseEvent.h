@@ -78,7 +78,7 @@ public:
     static Ref<NativeWebMouseEvent> create(const WebCore::DoublePoint&);
 #elif PLATFORM(IOS_FAMILY)
     static Ref<NativeWebMouseEvent> create(::WebEvent *);
-    static Ref<NativeWebMouseEvent> create(WebEventType, WebMouseEventButton, unsigned short buttons, const WebCore::DoublePoint& position, const WebCore::DoublePoint& globalPosition, float deltaX, float deltaY, float deltaZ, int clickCount, OptionSet<WebEventModifier>, MonotonicTime timestamp, double force, GestureWasCancelled, const String& pointerType);
+    WEBKIT_SHARED_EXPORT static Ref<NativeWebMouseEvent> create(WebEventType, WebMouseEventButton, unsigned short buttons, const WebCore::DoublePoint& position, const WebCore::DoublePoint& globalPosition, float deltaX, float deltaY, float deltaZ, int clickCount, OptionSet<WebEventModifier>, MonotonicTime timestamp, double force, GestureWasCancelled, const String& pointerType);
     static Ref<NativeWebMouseEvent> create(const NativeWebMouseEvent&, const WebCore::DoublePoint& position, const WebCore::DoublePoint& globalPosition, float deltaX, float deltaY, float deltaZ);
 #elif PLATFORM(WPE)
 #if USE(LIBWPE)

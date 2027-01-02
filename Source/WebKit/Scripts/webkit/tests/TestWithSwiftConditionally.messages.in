@@ -24,7 +24,8 @@
     ExceptionForEnabledBy,
     ExceptionForDispatchedFrom,
     ExceptionForDispatchedTo,
-    SwiftReceiverBuildEnabledBy=SWIFT_TEST_CONDITION
+    SwiftReceiverBuildEnabledBy=SWIFT_TEST_CONDITION,
+    SwiftModule=WebKitShared
 ]
 messages -> TestWithSwiftConditionally {
     TestAsyncMessage(uint32_t param) -> (uint8_t reply)

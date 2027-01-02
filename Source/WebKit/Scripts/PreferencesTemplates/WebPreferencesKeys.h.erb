@@ -27,13 +27,14 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
 #include <wtf/text/WTFString.h>
 
 namespace WebKit {
 namespace WebPreferencesKey {
 
 <%- for @pref in @exposedPreferences do -%>
-NODELETE const String& <%= @pref.nameLower %>Key();
+NODELETE WEBKIT_SHARED_EXPORT const String& <%= @pref.nameLower %>Key();
 <%- end -%>
 
 } // namespace WebPreferencesKey

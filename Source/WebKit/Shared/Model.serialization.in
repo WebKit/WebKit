@@ -21,7 +21,7 @@
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #if ENABLE(GPU_PROCESS_MODEL)
-header: <WebKit/Float4x4.h>
+header: "Float4x4.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::Float4x4 {
     float m00;
     float m01;
@@ -44,7 +44,7 @@ header: <WebKit/Float4x4.h>
     float m33;
 };
 
-header: <WebKit/Float3.h>
+header: "Float3.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::Float3 {
     float x;
     float y;
@@ -52,7 +52,7 @@ header: <WebKit/Float3.h>
     float w;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::TypedResourceId {
     String value;
     String path;
@@ -60,7 +60,7 @@ header: <WebKit/ModelTypes.h>
 };
 
 #if ENABLE(SPATIAL_PORTAL)
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::PortalContentSource {
     std::optional<WebKit::ImageBufferSetIdentifier> bufferSet;
 #if ENABLE(VIDEO)
@@ -71,14 +71,14 @@ header: <WebKit/ModelTypes.h>
 };
 #endif
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::TextureLevelInfo {
     long dataOffset;
     long byteCountPerRow;
     long byteCountPerImage;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader, RValue] struct WebModel::UpdateTextureDescriptor {
     WebModel::ImageAsset imageAsset;
     WebModel::TypedResourceId identifier;
@@ -86,7 +86,7 @@ header: <WebKit/ModelTypes.h>
     Vector<WebModel::TextureLevelInfo> layout;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::UpdateMaterialDescriptor {
     WebModel::MaterialGraph materialGraph;
     WebModel::TypedResourceId identifier;
@@ -95,13 +95,13 @@ header: <WebKit/ModelTypes.h>
 #endif
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader] enum class WebModel::IndexType : uint8_t {
     UInt16,
     UInt32,
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::MeshDescriptor {
     long vertexBufferCount;
     long vertexCapacity;
@@ -111,7 +111,7 @@ header: <WebKit/ModelTypes.h>
     WebModel::IndexType indexType;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::SkinningData {
     uint8_t influencePerVertexCount;
     Vector<WebModel::Float4x4> jointTransforms;
@@ -122,28 +122,28 @@ header: <WebKit/ModelTypes.h>
     Vector<uint32_t> rootJointIndices;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::BlendShapeData {
     Vector<float> weights;
     Vector<Vector<WebModel::Float3>> positionOffsets;
     Vector<Vector<WebModel::Float3>> normalOffsets;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::RenormalizationData {
     Vector<uint32_t> vertexIndicesPerTriangle;
     Vector<uint32_t> vertexAdjacencies;
     Vector<uint32_t> vertexAdjacencyEndIndices;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::DeformationData {
     std::optional<WebModel::SkinningData> skinningData;
     std::optional<WebModel::BlendShapeData> blendShapeData;
     std::optional<WebModel::RenormalizationData> renormalizationData;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::UpdateMeshDescriptor {
     WebModel::TypedResourceId identifier;
     uint8_t updateType;
@@ -157,7 +157,7 @@ header: <WebKit/ModelTypes.h>
     std::optional<WebModel::DeformationData> deformationData;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader] enum class WebModel::VertexSemantic : uint8_t {
     Position,
     Color,
@@ -175,7 +175,7 @@ header: <WebKit/ModelTypes.h>
     Unspecified,
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::VertexAttributeFormat {
     WebModel::VertexSemantic semantic;
     ::WebGPU::VertexFormat format;
@@ -183,7 +183,7 @@ header: <WebKit/ModelTypes.h>
     long offset;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader] enum class WebModel::VertexStepFunction : uint8_t {
     Constant,
     PerVertex,
@@ -192,7 +192,7 @@ header: <WebKit/ModelTypes.h>
     PerPatchControlPoint,
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::VertexLayout {
     long bufferIndex;
     long bufferOffset;
@@ -201,7 +201,7 @@ header: <WebKit/ModelTypes.h>
     long stepRate;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::ImageAssetSwizzle {
     uint8_t red;
     uint8_t green;
@@ -209,7 +209,7 @@ header: <WebKit/ModelTypes.h>
     uint8_t alpha;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader, RValue] struct WebModel::ImageAsset {
     std::optional<WebCore::SharedMemory::Handle> dataHandle;
     [Validator='*width > 0 && *width <= WKBridgeMaximumTextureDimension'] long width;
@@ -223,7 +223,7 @@ header: <WebKit/ModelTypes.h>
     WebModel::ImageAssetSwizzle swizzle;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::MeshPart {
     uint32_t indexOffset;
     uint32_t indexCount;
@@ -233,7 +233,7 @@ header: <WebKit/ModelTypes.h>
     WebModel::Float3 boundsMax;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::Edge {
     String outputNode;
     String outputPort;
@@ -241,7 +241,7 @@ header: <WebKit/ModelTypes.h>
     String inputPort;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader] enum class WebModel::DataType : uint8_t {
     kBool,
     kUchar,
@@ -277,14 +277,14 @@ header: <WebKit/ModelTypes.h>
     kAsset
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::Primvar {
     String name;
     String referencedGeomPropName;
     uint64_t attributeFormat;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader] enum class WebModel::Constant : uint8_t {
     kBool,
     kUchar,
@@ -329,7 +329,7 @@ header: <WebKit/ModelTypes.h>
     kTexCoord3f
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [CustomHeader] enum class WebModel::NodeType : uint8_t {
     Builtin,
     Constant,
@@ -337,7 +337,7 @@ header: <WebKit/ModelTypes.h>
     Results
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::ConstantContainer {
     WebModel::Constant constant;
     Vector<Variant<String, double>> constantValues;
@@ -345,7 +345,7 @@ header: <WebKit/ModelTypes.h>
     std::optional<String> colorSpaceName;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::InputOutput {
     WebModel::DataType type;
     String name;
@@ -353,20 +353,20 @@ header: <WebKit/ModelTypes.h>
     std::optional<WebModel::ConstantContainer> defaultValue;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::Builtin {
     String definition;
     String name;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::Node {
     WebModel::NodeType bridgeNodeType;
     WebModel::Builtin builtin;
     WebModel::ConstantContainer constant;
 };
 
-header: <WebKit/ModelTypes.h>
+header: "ModelTypes.h"
 [AdditionalEncoder=StreamConnectionEncoder, CustomHeader] struct WebModel::MaterialGraph {
     String graphName;
     Vector<WebModel::Node> nodes;

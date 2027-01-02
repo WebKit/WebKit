@@ -27,6 +27,10 @@ import Foundation
 import WebKit_Internal
 import WebCore_Private
 import wtf
+// FIXME: (rdar://191085916) Remove this import. WebKitShared's RunJavaScriptResult.swift has the same one.
+#if canImport(JavaScriptCore_Private)
+import JavaScriptCore_Private.Cxx
+#endif
 
 extension WebKit.WebPageProxy {
     #if HAVE_NEW_CODABLE

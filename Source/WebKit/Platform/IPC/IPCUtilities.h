@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include "WebKitSharedExportMacros.h"
+
 #define ASSERT_IS_TESTING_IPC() ASSERT(IPC::isTestingIPC(), "Untrusted connection sent invalid data. Should only happen when testing IPC.")
 
 #if OS(WINDOWS)
@@ -39,7 +41,7 @@ namespace IPC {
 
 // Function to check when asserting IPC-related failures, so that IPC testing skips the assertions
 // and exposes bugs underneath.
-bool isTestingIPC();
+WEBKIT_SHARED_EXPORT bool isTestingIPC();
 
 #if ENABLE(IPC_TESTING_API)
 void startTestingIPC();

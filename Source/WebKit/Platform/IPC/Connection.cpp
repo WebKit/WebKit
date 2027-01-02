@@ -72,7 +72,28 @@ constexpr Seconds largeOutgoingMessageQueueTimeThreshold { 20_s };
 
 std::atomic<unsigned> UnboundedSynchronousIPCScope::unboundedSynchronousIPCCount = 0;
 
-thread_local Connection::MessageDispatchScope* Connection::MessageDispatchScope::s_current { nullptr };
+static thread_local Connection::MessageDispatchScope* currentMessageDispatchScope { nullptr };
+
+Connection::MessageDispatchScope::MessageDispatchScope(const Connection& connection)
+    : m_connection(connection)
+    , m_previous(std::exchange(currentMessageDispatchScope, this))
+{
+}
+
+Connection::MessageDispatchScope::~MessageDispatchScope()
+{
+    RELEASE_ASSERT(currentMessageDispatchScope == this);
+    currentMessageDispatchScope = m_previous;
+}
+
+auto Connection::MessageDispatchScope::currentFor(const Connection& connection) -> MessageDispatchScope*
+{
+    for (auto* scope = currentMessageDispatchScope; scope; scope = scope->m_previous) {
+        if (&scope->m_connection == &connection)
+            return scope;
+    }
+    return nullptr;
+}
 
 #if ENABLE(UNFAIR_LOCK)
 static UnfairLock s_connectionMapLock;
@@ -94,7 +115,7 @@ private:
     Vector<Function<void()>, 1> m_functions;
 };
 
-class Connection::SyncMessageState final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<SyncMessageState> {
+class WTF_INTERNAL Connection::SyncMessageState final : public ThreadSafeRefCountedAndCanMakeThreadSafeWeakPtr<SyncMessageState> {
 public:
     static Ref<SyncMessageState> getOrCreate(SerialFunctionDispatcher&);
     Ref<SerialFunctionDispatcher> dispatcher() const { return m_dispatcher; }

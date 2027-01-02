@@ -25,7 +25,7 @@
 
 import Foundation
 import NewCodable
-import WebKit_Internal
+import WebKitShared_Internal
 
 struct JavaScriptEvaluationDecodingGraph<ID: Hashable & Sendable> {
     let map: [ID: JavaScriptEvaluationCodableValue<ID>]

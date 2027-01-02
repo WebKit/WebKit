@@ -28,6 +28,7 @@
 #if USE(PASSKIT) && PLATFORM(IOS_FAMILY)
 
 #include "PaymentAuthorizationPresenter.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/RetainPtr.h>
 
 OBJC_CLASS PKPaymentAuthorizationController;
@@ -37,7 +38,7 @@ OBJC_CLASS WKPaymentAuthorizationDelegate;
 
 namespace WebKit {
 
-class PaymentAuthorizationController final : public PaymentAuthorizationPresenter {
+class WEBKIT_SHARED_EXPORT PaymentAuthorizationController final : public PaymentAuthorizationPresenter {
 public:
     static Ref<PaymentAuthorizationController> create(PaymentAuthorizationPresenter::Client&, PKPaymentRequest *);
 #if HAVE(PASSKIT_DELEGATED_WEB_CHECKOUT)

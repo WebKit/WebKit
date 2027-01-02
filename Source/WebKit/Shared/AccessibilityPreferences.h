@@ -105,15 +105,15 @@ struct AccessibilityPreferences {
 
 namespace AXPreferenceHelpers {
 #if HAVE(PER_APP_ACCESSIBILITY_PREFERENCES)
-WebKit::WebKitAXValueState reduceMotionEnabled();
-WebKit::WebKitAXValueState increaseButtonLegibility();
-WebKit::WebKitAXValueState enhanceTextLegibility();
-WebKit::WebKitAXValueState darkenSystemColors();
-WebKit::WebKitAXValueState invertColorsEnabled();
+WEBKIT_SHARED_EXPORT WebKit::WebKitAXValueState reduceMotionEnabled();
+WEBKIT_SHARED_EXPORT WebKit::WebKitAXValueState increaseButtonLegibility();
+WEBKIT_SHARED_EXPORT WebKit::WebKitAXValueState enhanceTextLegibility();
+WEBKIT_SHARED_EXPORT WebKit::WebKitAXValueState darkenSystemColors();
+WEBKIT_SHARED_EXPORT WebKit::WebKitAXValueState invertColorsEnabled();
 #endif // HAVE(PER_APP_ACCESSIBILITY_PREFERENCES)
 
 WEBKIT_SHARED_EXPORT bool imageAnimationEnabled();
-bool videoAutoplayPreviewsEnabled();
+WEBKIT_SHARED_EXPORT bool videoAutoplayPreviewsEnabled();
 WEBKIT_SHARED_EXPORT bool enhanceTextLegibilityOverall();
 
 #if ENABLE(ACCESSIBILITY_NON_BLINKING_CURSOR)

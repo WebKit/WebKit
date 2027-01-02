@@ -27,6 +27,7 @@
 
 #if ENABLE(REVEAL)
 
+#import "WebKitSharedExportMacros.h"
 #import <wtf/RetainPtr.h>
 #import <wtf/text/WTFString.h>
 
@@ -39,7 +40,7 @@ namespace WebKit {
 
 struct RevealItemRange {
     RevealItemRange() = default;
-    RevealItemRange(NSRange);
+    WEBKIT_SHARED_EXPORT RevealItemRange(NSRange);
     RevealItemRange(NSUInteger loc, NSUInteger len)
         : location(loc)
         , length(len)
@@ -53,13 +54,13 @@ struct RevealItemRange {
 class RevealItem {
 public:
     RevealItem() = default;
-    RevealItem(const String& text, RevealItemRange selectedRange);
+    WEBKIT_SHARED_EXPORT RevealItem(const String& text, RevealItemRange selectedRange);
 
     const String& text() const LIFETIME_BOUND { return m_text; }
     const RevealItemRange& selectedRange() const LIFETIME_BOUND { return m_selectedRange; }
     NSRange highlightRange() const;
 
-    RVItem *item() const;
+    WEBKIT_SHARED_EXPORT RVItem *item() const;
 
 private:
     String m_text;

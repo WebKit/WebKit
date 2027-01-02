@@ -63,7 +63,7 @@ template<> NSSet *filterObjects<NSSet>(NSSet *, bool NS_NOESCAPE (^block)(id key
 
 template<typename T> T *mapObjects(T *container, id NS_NOESCAPE (^block)(id key, id value));
 template<> WEBKIT_SHARED_EXPORT NSArray *mapObjects<NSArray>(NSArray *, id NS_NOESCAPE (^block)(id key, id value));
-template<> NSDictionary *mapObjects<NSDictionary>(NSDictionary *, id NS_NOESCAPE (^block)(id key, id value));
+template<> WEBKIT_SHARED_EXPORT NSDictionary *mapObjects<NSDictionary>(NSDictionary *, id NS_NOESCAPE (^block)(id key, id value));
 template<> NSSet *mapObjects<NSSet>(NSSet *, id NS_NOESCAPE (^block)(id key, id value));
 
 inline bool boolForKey(NSDictionary *dictionary, id key, bool defaultValue)

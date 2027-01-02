@@ -27,6 +27,7 @@
 
 #if HAVE(AVEXPERIENCECONTROLLER)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/PlaybackSessionInterfaceCocoa.h>
 #include <wtf/TZoneMalloc.h>
 #include <wtf/TypeCasts.h>
@@ -37,7 +38,7 @@ class PlaybackSessionInterfaceAVKit final : public WebCore::PlaybackSessionInter
     WTF_MAKE_TZONE_ALLOCATED(PlaybackSessionInterfaceAVKit);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(PlaybackSessionInterfaceAVKit);
 public:
-    static Ref<PlaybackSessionInterfaceAVKit> create(WebCore::PlaybackSessionModel&);
+    WEBKIT_SHARED_EXPORT static Ref<PlaybackSessionInterfaceAVKit> create(WebCore::PlaybackSessionModel&);
     ~PlaybackSessionInterfaceAVKit();
 
     void nowPlayingMetadataChanged(const WebCore::NowPlayingMetadata&);

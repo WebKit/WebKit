@@ -53,26 +53,27 @@ using ImageBufferShareableBitmapBackendBase = WebCore::ImageBufferCairoBackend;
 using ImageBufferShareableBitmapBackendBase = WebCore::ImageBufferSkiaBackend;
 #endif
 
-class ImageBufferShareableBitmapBackend final : public ImageBufferShareableBitmapBackendBase, public ImageBufferBackendHandleSharing {
+class WEBKIT_SHARED_EXPORT ImageBufferShareableBitmapBackend final : public ImageBufferShareableBitmapBackendBase, public ImageBufferBackendHandleSharing {
     WTF_MAKE_TZONE_ALLOCATED(ImageBufferShareableBitmapBackend);
     WTF_MAKE_NONCOPYABLE(ImageBufferShareableBitmapBackend);
 
 public:
-    WEBKIT_SHARED_EXPORT static WebCore::IntSize calculateSafeBackendSize(const WebCore::ImageBufferParameters&);
+    static WebCore::IntSize calculateSafeBackendSize(const WebCore::ImageBufferParameters&);
     static unsigned calculateBytesPerRow(const WebCore::IntSize& backendSize, WebCore::PixelFormat, const WebCore::ColorSpace&);
 
-    WEBKIT_SHARED_EXPORT static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, const WebCore::ImageBufferCreationContext&);
-    WEBKIT_SHARED_EXPORT static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, WebCore::ShareableBitmap::Handle);
+    static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, const WebCore::ImageBufferCreationContext&);
+    static std::unique_ptr<ImageBufferShareableBitmapBackend> create(const WebCore::ImageBufferParameters&, WebCore::ShareableBitmap::Handle);
 
     ImageBufferShareableBitmapBackend(const WebCore::ImageBufferParameters&, Ref<WebCore::ShareableBitmap>&&, std::unique_ptr<WebCore::GraphicsContext>&&);
-    WEBKIT_SHARED_EXPORT virtual ~ImageBufferShareableBitmapBackend();
+    virtual ~ImageBufferShareableBitmapBackend();
 
     size_t memoryCost() const final { return WebCore::ImageBufferBackend::calculateMemoryCost(size(), calculateBytesPerRow(size(), pixelFormat(), colorSpace())); }
     bool canMapBackingStore() const final;
     WebCore::GraphicsContext& context() final;
 
     std::optional<ImageBufferBackendHandle> createBackendHandle(WebCore::SharedMemory::Protection = WebCore::SharedMemory::Protection::ReadWrite) const final;
-    RefPtr<WebCore::ShareableBitmap> bitmap() const final { return m_bitmap.ptr(); }
+    // Out of line, as InstallAPI expects an exported class's thunks to be exported.
+    RefPtr<WebCore::ShareableBitmap> bitmap() const final;
 #if USE(CAIRO)
     RefPtr<cairo_surface_t> createCairoSurface() final;
 #endif

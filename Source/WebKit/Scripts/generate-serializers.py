@@ -907,6 +907,38 @@ def generate_header(serialized_types, serialized_enums, additional_forward_decla
     return '\n'.join(result)
 
 
+def generate_header_for_tapi(serialized_enums, bundle_header_sets):
+    # InstallAPI needs a declaration for each validator WebKitShared exports, including those GeneratedSerializers.h omits.
+    enums = [enum for enum in serialized_enums if webkit_shared_export(enum) and (enum.is_nested() or enum.underlying_type == 'bool')]
+    # Nested enums need their enclosing types, but not the soft-link headers that .mm files include last.
+    headers = sorted({header for enum in enums if enum.is_nested() for header in bundle_header_sets.get(enum.bundle, set()) if not header.header.endswith('SoftLink.h>')} | {ConditionalHeader('"GeneratedSerializers.h"', None)})
+    unconditional_headers = {header.header for header in headers if header.condition is None}
+    headers = [header for header in headers if header.condition is None or header.header not in unconditional_headers]
+    result = []
+    result.append(_license_header)
+    result.append('#pragma once')
+    result.append('')
+    for header in headers:
+        if header.condition is not None:
+            result.append(f'#if {header.condition}')
+        result.append(f'#include {header.header}')
+        if header.condition is not None:
+            result.append('#endif')
+    result.append('')
+    result.append('namespace WTF {')
+    result.append('')
+    for enum in enums:
+        if enum.condition is not None:
+            result.append(f'#if {enum.condition}')
+        result.append(f'template<> {webkit_shared_export(enum)}bool {enum.function_name()}<{enum.namespace_and_name()}>({enum.parameter()});')
+        if enum.condition is not None:
+            result.append('#endif')
+    result.append('')
+    result.append('} // namespace WTF')
+    result.append('')
+    return '\n'.join(result)
+
+
 def resolve_inheritance(serialized_types):
     result = []
     for serialized_type in serialized_types:
@@ -2808,7 +2840,7 @@ def generate_swift(serialized_types, serialized_enums, using_statements):
     result.append('')
     result.append(f'#if {SWIFT_FILE_CONDITION}')
     result.append('')
-    result.append('import WebKit_Internal')
+    result.append('import WebKitShared_Internal')
     for declaration in declarations:
         if declaration:
             result.append('')
@@ -2902,6 +2934,7 @@ def main(argv):
         return filename
 
     write_output(output_path('GeneratedSerializers.h'), generate_header(serialized_types, serialized_enums, additional_forward_declarations_list), args.write_if_changed)
+    write_output(output_path('GeneratedSerializersForTAPI.h'), generate_header_for_tapi(serialized_enums, bundle_header_sets), args.write_if_changed)
     if split_by_directory:
         # Emit one .{ext} per bundle. Each bundle file is always emitted
         # (even if empty) so CMake/Xcode output lists stay deterministic. The

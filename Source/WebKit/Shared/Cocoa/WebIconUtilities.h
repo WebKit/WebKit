@@ -39,8 +39,8 @@ class FloatSize;
 namespace WebKit {
 
 RetainPtr<CocoaImage> fallbackIconForFile(NSURL *file);
-RetainPtr<CocoaImage> iconForImageFile(NSURL *file);
-RetainPtr<CocoaImage> iconForVideoFile(NSURL *file);
+WEBKIT_SHARED_EXPORT RetainPtr<CocoaImage> iconForImageFile(NSURL *file);
+WEBKIT_SHARED_EXPORT RetainPtr<CocoaImage> iconForVideoFile(NSURL *file);
 WEBKIT_SHARED_EXPORT RetainPtr<CocoaImage> iconForFiles(const Vector<String>& filenames);
 
 #if ENABLE(ATTACHMENT_ELEMENT)

@@ -65,8 +65,8 @@ struct ImageBufferSetPrepareBufferForDisplayOutputData {
     BufferIdentifierSet bufferCacheIdentifiers;
 };
 
-WTF::TextStream& operator<<(WTF::TextStream&, SwapBuffersDisplayRequirement);
-WTF::TextStream& operator<<(WTF::TextStream&, const ImageBufferSetPrepareBufferForDisplayInputData&);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, SwapBuffersDisplayRequirement);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const ImageBufferSetPrepareBufferForDisplayInputData&);
 WTF::TextStream& operator<<(WTF::TextStream&, const ImageBufferSetPrepareBufferForDisplayOutputData&);
 
 } // namespace WebKit

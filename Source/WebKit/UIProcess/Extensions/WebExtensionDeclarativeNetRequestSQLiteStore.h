@@ -25,6 +25,8 @@
 
 #pragma once
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+
 #include "WebExtensionSQLiteRow.h"
 #include "WebExtensionSQLiteStore.h"
 #include <wtf/Forward.h>
@@ -96,3 +98,5 @@ private:
 };
 
 } // namespace WebKit
+
+#endif // ENABLE(WK_WEB_EXTENSIONS)

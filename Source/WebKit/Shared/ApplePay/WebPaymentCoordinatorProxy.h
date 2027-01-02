@@ -83,7 +83,7 @@ namespace WebKit {
 class PaymentSetupConfiguration;
 class PaymentSetupFeatures;
 
-class WebPaymentCoordinatorProxy final
+class WEBKIT_SHARED_EXPORT WebPaymentCoordinatorProxy final
     : public IPC::MessageReceiver
     , private IPC::MessageSender
     , public PaymentAuthorizationPresenter::Client
@@ -124,15 +124,16 @@ public:
 #endif
     };
 
-    WEBKIT_SHARED_EXPORT static Ref<WebPaymentCoordinatorProxy> create(Client&);
+    static Ref<WebPaymentCoordinatorProxy> create(Client&);
 
     friend class NetworkConnectionToWebProcess;
-    WEBKIT_SHARED_EXPORT ~WebPaymentCoordinatorProxy();
+    ~WebPaymentCoordinatorProxy();
 
-    void ref() const final { RefCounted::ref(); }
-    void deref() const final { RefCounted::deref(); }
+    // Out of line, as InstallAPI expects an exported class's thunks to be exported.
+    void ref() const final;
+    void deref() const final;
 
-    NODELETE WEBKIT_SHARED_EXPORT void webProcessExited();
+    NODELETE void webProcessExited();
     std::optional<SharedPreferencesForWebProcess> sharedPreferencesForWebProcess() const
     {
         CheckedPtr client = m_client.get();

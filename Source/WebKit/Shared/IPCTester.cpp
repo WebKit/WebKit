@@ -38,7 +38,7 @@
 #include "IPCUtilities.h"
 #include "Logging.h"
 #include "TestParameter.h"
-#include "WebKit-Swift.h"
+#include "WebKitShared-Swift.h"
 #include <WebCore/ExceptionData.h>
 #include <atomic>
 #include <dlfcn.h>
@@ -450,12 +450,51 @@ private:
     const Ref<IPC::MessageReceiver> m_receiver;
 };
 
+#if ENABLE(IPC_TESTING_SWIFT)
+// Owns the Swift IPCTesterReceiver, which its message forwarder only weakly references.
+class SwiftIPCTesterReceiverOwner final : public IPC::MessageReceiver, public RefCounted<SwiftIPCTesterReceiverOwner> {
+public:
+    static Ref<SwiftIPCTesterReceiverOwner> create()
+    {
+        return adoptRef(*new SwiftIPCTesterReceiverOwner);
+    }
+
+    void ref() const final { RefCounted::ref(); }
+    void deref() const final { RefCounted::deref(); }
+
+    void didReceiveMessage(IPC::Connection& connection, IPC::Decoder& decoder) final
+    {
+        m_forwarder->didReceiveMessage(connection, decoder);
+    }
+
+    void didReceiveSyncMessage(IPC::Connection& connection, IPC::Decoder& decoder, UniqueRef<IPC::Encoder>& replyEncoder) final
+    {
+        m_forwarder->didReceiveSyncMessage(connection, decoder, replyEncoder);
+    }
+
+private:
+    SwiftIPCTesterReceiverOwner()
+        : m_receiver(WebKitShared::IPCTesterReceiver::init())
+        , m_forwarder(m_receiver.getMessageReceiver())
+    {
+    }
+
+    WebKitShared::IPCTesterReceiver m_receiver;
+    const Ref<IPC::MessageReceiver> m_forwarder;
+};
+
+Ref<IPC::MessageReceiver> createSwiftIPCTesterReceiver()
+{
+    return SwiftIPCTesterReceiverOwner::create();
+}
+#endif
+
 void IPCTester::addReceiverForSwiftTypesTesting(IPC::Connection& connection, CompletionHandler<void(bool)>&& completionHandler)
 {
     if (!m_threadSafeReceiverForSwiftTypesTesting) {
 #if ENABLE(IPC_TESTING_SWIFT)
-        m_receiverForSwiftTypesTesting = WTF::makeUniqueWithoutFastMallocCheck<IPCTesterReceiver>(IPCTesterReceiver::init());
-        m_threadSafeReceiverForSwiftTypesTesting = MainThreadMessageReceiver::create(m_receiverForSwiftTypesTesting->getMessageReceiver());
+        m_receiverForSwiftTypesTesting = createSwiftIPCTesterReceiver();
+        m_threadSafeReceiverForSwiftTypesTesting = MainThreadMessageReceiver::create(*m_receiverForSwiftTypesTesting);
 #else
         m_receiverForSwiftTypesTesting = IPCTesterReceiver::create();
         m_threadSafeReceiverForSwiftTypesTesting = MainThreadMessageReceiver::create(*m_receiverForSwiftTypesTesting);

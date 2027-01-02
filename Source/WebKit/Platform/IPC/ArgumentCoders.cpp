@@ -36,14 +36,22 @@
 namespace IPC {
 
 template<typename Encoder>
-void ArgumentCoder<String>::encode(Encoder& encoder, const String& string)
+static void encodeWTFString(Encoder& encoder, const String& string)
 {
     ArgumentCoder<RefPtr<StringImpl>>::encode(encoder, string.impl());
 }
-template
-void ArgumentCoder<String>::encode<Encoder>(Encoder&, const String&);
-template
-void ArgumentCoder<String>::encode<StreamConnectionEncoder>(StreamConnectionEncoder&, const String&);
+
+template<>
+void ArgumentCoder<String>::encode<Encoder>(Encoder& encoder, const String& string)
+{
+    encodeWTFString(encoder, string);
+}
+
+template<>
+void ArgumentCoder<String>::encode<StreamConnectionEncoder>(StreamConnectionEncoder& encoder, const String& string)
+{
+    encodeWTFString(encoder, string);
+}
 
 template<typename Encoder>
 void ArgumentCoder<RefPtr<StringImpl>>::encode(Encoder& encoder, StringImpl* string)
@@ -78,7 +86,7 @@ static inline std::optional<String> decodeStringText(Decoder& decoder, unsigned 
 }
 
 template<typename Decoder>
-[[nodiscard]] std::optional<String> ArgumentCoder<String>::decode(Decoder& decoder)
+[[nodiscard]] static std::optional<String> decodeWTFString(Decoder& decoder)
 {
     auto length = decoder.template decode<unsigned>();
     if (!length)
@@ -97,8 +105,12 @@ template<typename Decoder>
         return decodeStringText<Latin1Character>(decoder, *length);
     return decodeStringText<char16_t>(decoder, *length);
 }
-template
-std::optional<String> ArgumentCoder<String>::decode<Decoder>(Decoder&);
+
+template<>
+std::optional<String> ArgumentCoder<String>::decode<Decoder>(Decoder& decoder)
+{
+    return decodeWTFString(decoder);
+}
 
 template<typename Encoder>
 void ArgumentCoder<StringView>::encode(Encoder& encoder, StringView string)

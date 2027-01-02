@@ -38,8 +38,8 @@ namespace WebKit {
 class AuxiliaryProcess;
 
 bool hasRequestedCrossWebsiteTrackingPermission();
-bool hasProhibitedUsageStrings();
-std::span<const WebCore::RegistrableDomain> appBoundDomainsForTesting(const String&);
+WEBKIT_SHARED_EXPORT bool hasProhibitedUsageStrings();
+WEBKIT_SHARED_EXPORT std::span<const WebCore::RegistrableDomain> appBoundDomainsForTesting(const String&);
 WEBKIT_SHARED_EXPORT bool isRunningTest(const String& bundleID);
 WEBKIT_SHARED_EXPORT void determineTrackingPreventionState();
 WEBKIT_SHARED_EXPORT bool doesAppHaveTrackingPreventionEnabled();

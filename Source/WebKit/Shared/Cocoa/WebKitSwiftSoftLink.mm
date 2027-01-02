@@ -25,8 +25,7 @@
 
 #include "config.h"
 #include "Logging.h"
-#include "WebKitSharedExportMacros.h"
-#include <wtf/FileSystem.h>
+#include "WebKitFrameworkBundle.h"
 #include <wtf/SoftLinking.h>
 #include <wtf/cocoa/RuntimeApplicationChecksCocoa.h>
 #include <wtf/posix/POSIXExtras.h>
@@ -42,15 +41,10 @@ void* WebKitSwiftLibrary(bool isOptional)
         if ((library = dlopen("libWebKitSwift.dylib", RTLD_NOW)))
             return library;
 
-        // Then search in the Frameworks/ directory of the currently loaded version of WebKit.framework:
-        Dl_info info { };
-        if (dladdr((const void*)&WebKitSwiftLibrary, &info) && *info.dli_fname) {
-            auto dliPath = String::fromUTF8(info.dli_fname);
-            if (dliPath.isNull())
-                return library;
-            auto webkitFrameworkDirectory = WTF::FileSystemImpl::parentPath(dliPath.impl());
-            auto dylibPath = WTF::FileSystemImpl::pathByAppendingComponent(webkitFrameworkDirectory, "Frameworks/libWebKitSwift.dylib"_s);
-            if ((library = posixDlopen(makeUTF8CString(dylibPath), RTLD_NOW)))
+        // Then search WebKit.framework's Frameworks/ directory:
+        if (RetainPtr bundle = webKitFrameworkBundle()) {
+            RetainPtr path = [[bundle privateFrameworksPath] stringByAppendingPathComponent:@"libWebKitSwift.dylib"];
+            if ((library = posixDlopen(makeUTF8CString(String { path.get() }), RTLD_NOW)))
                 return library;
         }
 
@@ -65,73 +59,73 @@ void* WebKitSwiftLibrary(bool isOptional)
 
 }
 
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKGroupSessionObserver, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKSExperienceController, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKSLinearMediaContentMetadata, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKSLinearMediaPlayer, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKSLinearMediaTimeRange, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKSLinearMediaTrack, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKPreviewWindowController, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKRKEntity, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIntelligenceReplacementTextEffectCoordinator, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIntelligenceSmartReplyTextEffectCoordinator, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKSLinearMediaSpatialVideoMetadata, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKGroupSessionObserver)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKSExperienceController)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKSLinearMediaContentMetadata)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKSLinearMediaPlayer)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKSLinearMediaTimeRange)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKSLinearMediaTrack)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKPreviewWindowController)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKRKEntity)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIntelligenceReplacementTextEffectCoordinator)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIntelligenceSmartReplyTextEffectCoordinator)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKSLinearMediaSpatialVideoMetadata)
 #if HAVE(CORE_RE)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKStageModeInteractionDriver, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKStageModeInteractionDriver)
 #endif
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, CredentialUpdaterShim, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, CredentialUpdaterShim)
 #if ENABLE(PHONE_NUMBER_POSSESSION)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKPhoneNumberPossessionPlatformManager, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKPhoneNumberPossessionPlatformManager)
 #endif
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKMarketplaceKit, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_WITH_EXPORT_AND_IS_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentRawRequestValidator, WEBKIT_SHARED_EXPORT, isInBaseSystem());
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKISO18013Request, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentRawRequest, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentElementInfo, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentPresentmentRequest, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_WITH_EXPORT_AND_IS_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentController, WEBKIT_SHARED_EXPORT, isInBaseSystem());
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentIndividualDocumentRequest, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentRequest, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPClaimPathComponent, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPClaimValue, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPClaimsQuery, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPCredentialQuery, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPCredentialSetQuery, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPRequest, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPTrustedAuthoritiesQuery, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPVerifierIdentity, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentRequest, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKIdentityDocumentPresentmentRequestAuthenticationCertificate, WEBKIT_SHARED_EXPORT);
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKTextAnimationManager, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKMarketplaceKit)
+SOFT_LINK_CLASS_FOR_SOURCE_WITH_IS_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentRawRequestValidator, isInBaseSystem());
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKISO18013Request);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentRawRequest);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentElementInfo);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentPresentmentRequest);
+SOFT_LINK_CLASS_FOR_SOURCE_WITH_IS_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentController, isInBaseSystem());
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentIndividualDocumentRequest);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentMobileDocumentRequest);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPClaimPathComponent);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPClaimValue);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPClaimsQuery);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPCredentialQuery);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPCredentialSetQuery);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPRequest);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPTrustedAuthoritiesQuery);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentOpenID4VPVerifierIdentity);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentRequest);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKIdentityDocumentPresentmentRequestAuthenticationCertificate);
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKTextAnimationManager)
 #if ENABLE(WEBXR) && (PLATFORM(MAC) || PLATFORM(VISION))
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKWebXRImmersiveSpaceHost, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKWebXRImmersiveSpaceHost)
 #endif
 
 // Model API - Main Classes
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeUSDConfiguration, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeReceiver, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeModelLoader, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeUSDConfiguration)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeReceiver)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeModelLoader)
 
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeMeshPart, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeVertexAttributeFormat, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeVertexLayout, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeMeshDescriptor, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeSkinningData, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeBlendShapeData, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeRenormalizationData, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeDeformationData, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeImageAsset, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeTextureLevelInfo, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeUpdateMesh, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeUpdateTexture, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeUpdateMaterial, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeMeshPart)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeVertexAttributeFormat)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeVertexLayout)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeMeshDescriptor)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeSkinningData)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeBlendShapeData)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeRenormalizationData)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeDeformationData)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeImageAsset)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeTextureLevelInfo)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeUpdateMesh)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeUpdateTexture)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeUpdateMaterial)
 
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeInputOutput, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeEdge, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeBuiltin, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeValueString, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeConstantContainer, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeNode, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeMaterialGraph, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeRemovals, WEBKIT_SHARED_EXPORT)
-SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL_WITH_EXPORT(WebKit, WebKitSwift, WKBridgeTypedResourceId, WEBKIT_SHARED_EXPORT)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeInputOutput)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeEdge)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeBuiltin)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeValueString)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeConstantContainer)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeNode)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeMaterialGraph)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeRemovals)
+SOFT_LINK_CLASS_FOR_SOURCE_OPTIONAL(WebKit, WebKitSwift, WKBridgeTypedResourceId)

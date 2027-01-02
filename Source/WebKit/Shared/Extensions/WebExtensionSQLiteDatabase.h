@@ -26,6 +26,8 @@
 
 #pragma once
 
+#if ENABLE(WK_WEB_EXTENSIONS)
+
 #include "APIError.h"
 #include "WebKitSharedExportMacros.h"
 #include <sqlite3.h>
@@ -106,3 +108,5 @@ private:
 };
 
 }; // namespace WebKit
+
+#endif // ENABLE(WK_WEB_EXTENSIONS)

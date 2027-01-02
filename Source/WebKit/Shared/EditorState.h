@@ -74,7 +74,7 @@ enum class ListType : uint8_t {
 };
 
 struct EditorState {
-    void move(float x, float y);
+    WEBKIT_SHARED_EXPORT void move(float x, float y);
 
     EditorStateIdentifier identifier;
     WebCore::SelectionType selectionType { WebCore::SelectionType::None };
@@ -191,6 +191,6 @@ private:
     friend TextStream& operator<<(TextStream&, const EditorState&);
 };
 
-WTF::TextStream& operator<<(WTF::TextStream&, const EditorState&);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const EditorState&);
 
 } // namespace WebKit

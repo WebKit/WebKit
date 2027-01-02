@@ -78,7 +78,7 @@ public:
     WEBKIT_SHARED_EXPORT ~StreamConnectionBuffer();
 
     using Handle = WebCore::SharedMemory::Handle;
-    Handle createHandle();
+    WEBKIT_SHARED_EXPORT Handle createHandle();
 
     size_t wrapOffset(size_t offset) const
     {
@@ -119,7 +119,7 @@ public:
 
     static constexpr size_t maximumSize() { return std::min(static_cast<size_t>(ClientOffset::serverIsSleepingTag), static_cast<size_t>(ServerOffset::clientIsWaitingTag)) - 1; }
 
-    NODELETE std::span<uint8_t> headerForTesting() LIFETIME_BOUND;
+    NODELETE WEBKIT_SHARED_EXPORT std::span<uint8_t> headerForTesting() LIFETIME_BOUND;
     std::span<uint8_t> dataForTesting() LIFETIME_BOUND { return mutableSpan(); }
 
     static constexpr bool sharedMemorySizeIsValid(size_t size) { return headerSize() < size && size <= headerSize() + maximumSize(); }

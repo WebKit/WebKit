@@ -65,6 +65,16 @@ StreamServerConnection::~StreamServerConnection()
     ASSERT(!m_connection->isValid());
 }
 
+void StreamServerConnection::ref() const
+{
+    ThreadSafeRefCounted::ref();
+}
+
+void StreamServerConnection::deref() const
+{
+    ThreadSafeRefCounted::deref();
+}
+
 void StreamServerConnection::open(Client& client, StreamConnectionWorkQueue& workQueue)
 {
     m_client = &client;

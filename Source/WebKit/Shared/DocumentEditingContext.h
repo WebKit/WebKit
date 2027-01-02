@@ -28,6 +28,7 @@
 #if PLATFORM(IOS_FAMILY)
 
 #include "WKBrowserEngineDefinitions.h"
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/AttributedString.h>
 #include <WebCore/ElementContext.h>
 #include <WebCore/FloatRect.h>
@@ -63,8 +64,8 @@ struct DocumentEditingContextRequest {
 };
 
 struct DocumentEditingContext {
-    WKBETextDocumentContext *toPlatformContext(OptionSet<DocumentEditingContextRequest::Options>);
-    UIWKDocumentContext *toLegacyPlatformContext(OptionSet<DocumentEditingContextRequest::Options>);
+    WEBKIT_SHARED_EXPORT WKBETextDocumentContext *toPlatformContext(OptionSet<DocumentEditingContextRequest::Options>);
+    WEBKIT_SHARED_EXPORT UIWKDocumentContext *toLegacyPlatformContext(OptionSet<DocumentEditingContextRequest::Options>);
 
     WebCore::AttributedString contextBefore;
     WebCore::AttributedString selectedText;

@@ -28,6 +28,7 @@
 #if ENABLE(IPC_TESTING_API) || !LOG_DISABLED
 
 #include "MessageNames.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Vector.h>
 
 namespace JSC {
@@ -55,8 +56,8 @@ struct ArgumentDescription {
     ASCIILiteral type;
 };
 
-std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageName);
-std::optional<Vector<ArgumentDescription>> messageReplyArgumentDescriptions(MessageName);
+WEBKIT_SHARED_EXPORT std::optional<Vector<ArgumentDescription>> messageArgumentDescriptions(MessageName);
+WEBKIT_SHARED_EXPORT std::optional<Vector<ArgumentDescription>> messageReplyArgumentDescriptions(MessageName);
 
 }
 

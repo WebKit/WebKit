@@ -23,7 +23,7 @@
 
 #if compiler(>=6.4)
 
-import WebKit_Internal
+import WebKitShared_Internal
 // FIXME: (rdar://191085916) Remove this import.
 #if canImport(JavaScriptCore_Private)
 import JavaScriptCore_Private.Cxx

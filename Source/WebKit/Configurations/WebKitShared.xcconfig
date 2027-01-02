@@ -1,0 +1,59 @@
+// Copyright (C) 2026 Apple Inc. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions
+// are met:
+// 1. Redistributions of source code must retain the above copyright
+//    notice, this list of conditions and the following disclaimer.
+// 2. Redistributions in binary form must reproduce the above copyright
+//    notice, this list of conditions and the following disclaimer in the
+//    documentation and/or other materials provided with the distribution.
+//
+// THIS SOFTWARE IS PROVIDED BY APPLE INC. ``AS IS'' AND ANY
+// EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR
+// PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL APPLE INC. OR
+// CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+// EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+// PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+// PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY
+// OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+#include "BasePrivateFramework.xcconfig"
+
+PRODUCT_NAME = WebKitShared;
+GCC_PREPROCESSOR_DEFINITIONS = $(ENABLE_RELOCATABLE_WEBPUSHD) $(inherited) BUILDING_WebKitShared;
+
+// WebKitPlatform is a static library so that TestIPC can link it alone. On visionOS, WKSharedSimulationConnectionHelper
+// uses BoardServices, which WebKit gets by autolinking.
+WK_PRIVATE_FRAMEWORK_LDFLAGS = -force_load $(BUILT_PRODUCTS_DIR)/libWebKitPlatform.a $(WK_BOARD_SERVICES_LDFLAGS);
+
+// Headers that declare WebKitShared's exports outside its Headers phase: WebKit's SPI, and generated headers. They parse
+// as ARC, which mangles Objective-C out-parameters differently, since the files defining parseJSON() and the like use it.
+// Headers whose non-ARC definitions take Objective-C pointers as template arguments parse as private headers, without ARC.
+WK_PRIVATE_FRAMEWORK_TAPI_FLAGS = -Xproject -fobjc-arc -extra-project-header $(SRCROOT)/Platform/cocoa/CocoaObjectForKeyHelpers.h -extra-project-header $(SRCROOT)/Platform/unix/EnvironmentUtilities.h -extra-project-header $(SRCROOT)/Shared/API/Cocoa/WKBrowsingContextHandle.h -extra-project-header $(SRCROOT)/Shared/API/Cocoa/WKSecurityOrigin.h -extra-project-header $(SRCROOT)/Shared/API/Cocoa/_WKErrorRecoveryAttempting.h -extra-project-header $(SRCROOT)/Shared/API/Cocoa/_WKFrameHandle.h -extra-project-header $(SRCROOT)/Shared/API/Cocoa/_WKRemoteObjectInterface.h -extra-project-header $(SRCROOT)/Shared/API/Cocoa/_WKRemoteObjectRegistry.h -extra-project-header $(SRCROOT)/Shared/API/c/WKArray.h -extra-project-header $(SRCROOT)/Shared/API/c/WKContextMenuItem.h -extra-project-header $(SRCROOT)/Shared/API/c/WKData.h -extra-project-header $(SRCROOT)/Shared/API/c/WKDeclarationSpecifiers.h -extra-project-header $(SRCROOT)/Shared/API/c/WKDictionary.h -extra-project-header $(SRCROOT)/Shared/API/c/WKErrorRef.h -extra-project-header $(SRCROOT)/Shared/API/c/WKGeometry.h -extra-project-header $(SRCROOT)/Shared/API/c/WKImage.h -extra-project-header $(SRCROOT)/Shared/API/c/WKMutableArray.h -extra-project-header $(SRCROOT)/Shared/API/c/WKMutableDictionary.h -extra-project-header $(SRCROOT)/Shared/API/c/WKNumber.h -extra-project-header $(SRCROOT)/Shared/API/c/WKPluginInformation.h -extra-project-header $(SRCROOT)/Shared/API/c/WKSecurityOriginRef.h -extra-project-header $(SRCROOT)/Shared/API/c/WKSerializedScriptValue.h -extra-project-header $(SRCROOT)/Shared/API/c/WKString.h -extra-project-header $(SRCROOT)/Shared/API/c/WKStringPrivate.h -extra-project-header $(SRCROOT)/Shared/API/c/WKType.h -extra-project-header $(SRCROOT)/Shared/API/c/WKURL.h -extra-project-header $(SRCROOT)/Shared/API/c/WKURLResponse.h -extra-project-header $(SRCROOT)/Shared/API/c/WKUserContentURLPattern.h -extra-project-header $(SRCROOT)/Shared/API/c/cf/WKErrorCF.h -extra-project-header $(SRCROOT)/Shared/API/c/cf/WKStringCF.h -extra-project-header $(SRCROOT)/Shared/API/c/cf/WKURLCF.h -extra-project-header $(SRCROOT)/Shared/API/c/cg/WKImageCG.h -extra-project-header $(SRCROOT)/Shared/API/c/cocoa/WKCertificateInfoMac.h -extra-project-header $(SRCROOT)/Shared/API/c/cocoa/WKObjCTypeWrapperRef.h -extra-project-header $(SRCROOT)/Shared/API/c/cocoa/WKURLRequestNS.h -extra-project-header $(SRCROOT)/Shared/API/c/cocoa/WKURLResponseNS.h -extra-project-header $(SRCROOT)/Shared/API/c/cocoa/WKWebArchiveRef.h -extra-project-header $(SRCROOT)/Shared/API/c/cocoa/WKWebArchiveResource.h $(WK_PROCESS_EXTENSION_TAPI_FLAGS) -extra-project-header $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/GeneratedSerializers.h -extra-project-header $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/GeneratedSerializersForTAPI.h -extra-project-header $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/IPC/MessageNames.h -extra-project-header $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/SecurityFlags.h -extra-project-header $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/SharedPreferencesForWebProcess.h -extra-project-header $(BUILT_PRODUCTS_DIR)/DerivedSources/WebKit/WebPreferencesKeys.h -exclude-project-header **/Platform/ios/VideoReceiverEndpointMessage.h -extra-private-header $(SRCROOT)/Platform/ios/VideoReceiverEndpointMessage.h $(WK_SIMULATION_CONNECTION_TAPI_FLAGS_$(USE_INTERNAL_SDK));
+
+// WKProcessExtension.mm defines WKGrant and WKProcessExtension only with ExtensionKit or on macOS.
+WK_PROCESS_EXTENSION_TAPI_FLAGS = $(WK_PROCESS_EXTENSION_TAPI_FLAGS_$(WK_PLATFORM_NAME));
+WK_PROCESS_EXTENSION_TAPI_FLAGS_macosx = -extra-project-header $(SRCROOT)/Shared/Cocoa/WKProcessExtension.h;
+WK_PROCESS_EXTENSION_TAPI_FLAGS_iphoneos = $(WK_PROCESS_EXTENSION_TAPI_FLAGS_macosx);
+WK_PROCESS_EXTENSION_TAPI_FLAGS_iphonesimulator = $(WK_PROCESS_EXTENSION_TAPI_FLAGS_macosx);
+
+WK_SIMULATION_CONNECTION_TAPI_FLAGS_YES = $(WK_SIMULATION_CONNECTION_TAPI_FLAGS_YES_$(WK_PLATFORM_NAME));
+WK_SIMULATION_CONNECTION_TAPI_FLAGS_YES_xros = -extra-private-header $(WK_WEBKITADDITIONS_HEADERS_FOLDER_PATH)/WKSharedSimulationConnectionHelper.h;
+WK_SIMULATION_CONNECTION_TAPI_FLAGS_YES_xrsimulator = $(WK_SIMULATION_CONNECTION_TAPI_FLAGS_YES_xros);
+
+OTHER_CPLUSPLUSFLAGS = $(inherited) -fmodules -fno-cxx-modules;
+
+SWIFT_OBJC_INTEROP_MODE = objcxx;
+SWIFT_OBJC_INTERFACE_HEADER_NAME = WebKitShared-Swift-Generated.h;
+SWIFT_INSTALL_OBJC_HEADER = NO;
+SWIFT_LIBRARY_LEVEL = spi;
+BUILD_LIBRARY_FOR_DISTRIBUTION = YES;
+// WebKitShared_Internal, not WebKit_Internal, whose headers need WebKit's own build.
+SWIFT_INCLUDE_PATHS = $(SRCROOT)/Modules/WebKitShared $(BUILT_PRODUCTS_DIR)/swift $(WK_PRIVATE_SDK_DIR)$(WK_ALTERNATE_WEBKIT_SDK_PATH)$(WK_LIBRARY_INSTALL_PATH)/swift $(SWIFT_INCLUDE_PATHS_$(USE_INTERNAL_SDK));
+SWIFT_INCLUDE_PATHS_ = $(SRCROOT)/Platform/spi/visionos $(SRCROOT)/Platform/spi/ios $(SRCROOT)/Platform/spi/Cocoa $(SRCROOT)/Platform/spi/Cocoa/Modules $(inherited);
+// FIXME: (rdar://149474443) Swift/Cxx interop does not respect CLANG_CXX_LANGUAGE_STANDARD = "c++2b";
+OTHER_SWIFT_FLAGS = $(inherited) -Xcc -std=c++2b -Xfrontend -emit-clang-header-min-access -Xfrontend internal -Xfrontend -clang-header-expose-decls=has-expose-attr-or-stdlib -enable-experimental-feature RequiresObjC=Foundation $(WK_SWIFT_PGO_USE_FLAGS) $(WK_SWIFT_PGO_GEN_FLAGS);

@@ -27,6 +27,7 @@
 
 #if ENABLE(LINEAR_MEDIA_PLAYER)
 
+#include "WebKitSharedExportMacros.h"
 #include <WebCore/VideoPresentationInterfaceIOS.h>
 #include <wtf/TZoneMalloc.h>
 
@@ -44,7 +45,7 @@ class VideoPresentationInterfaceLMK final : public WebCore::VideoPresentationInt
     WTF_MAKE_TZONE_ALLOCATED(VideoPresentationInterfaceLMK);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(VideoPresentationInterfaceLMK);
 public:
-    static Ref<VideoPresentationInterfaceLMK> create(WebCore::PlaybackSessionInterfaceCocoa&);
+    WEBKIT_SHARED_EXPORT static Ref<VideoPresentationInterfaceLMK> create(WebCore::PlaybackSessionInterfaceCocoa&);
 #if !RELEASE_LOG_DISABLED
     ASCIILiteral logClassName() const final { return "VideoPresentationInterfaceLMK"_s; };
 #endif

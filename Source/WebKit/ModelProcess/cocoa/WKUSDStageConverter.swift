@@ -33,6 +33,7 @@ import WebKit_Internal
 
 @_weakLinked import USDKit
 import UniformTypeIdentifiers
+@_spi(WebKitShared) @_spi(WebKitSwift) import WebKitShared
 
 extension os.Logger {
     fileprivate static let usdStageConverter = Logger(subsystem: "com.apple.WebKit", category: "USDStageConverter")

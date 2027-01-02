@@ -99,6 +99,6 @@ private:
 #endif
 };
 
-WTF::TextStream& operator<<(WTF::TextStream&, const RemoteLayerBackingStoreProperties&);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const RemoteLayerBackingStoreProperties&);
 
 } // namespace WebKit

@@ -144,9 +144,9 @@ private:
 };
 
 WTF::TextStream& operator<<(WTF::TextStream&, WebWheelEvent::Granularity);
-WTF::TextStream& operator<<(WTF::TextStream&, WebWheelEvent::Phase);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, WebWheelEvent::Phase);
 WTF::TextStream& operator<<(WTF::TextStream&, WebWheelEvent::MomentumEndType);
-WTF::TextStream& operator<<(WTF::TextStream&, const WebWheelEvent&);
+WEBKIT_SHARED_EXPORT WTF::TextStream& operator<<(WTF::TextStream&, const WebWheelEvent&);
 
 } // namespace WebKit
 

@@ -24,7 +24,7 @@
 #if HAVE_NEW_CODABLE
 
 import Foundation
-import WebKit_Internal
+import WebKitShared_Internal
 
 enum JavaScriptEvaluationCodableValue<ID: Hashable & Sendable>: Hashable, Sendable {
     enum EmptyType: Hashable, Sendable {

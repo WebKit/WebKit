@@ -28,6 +28,7 @@
 #if ENABLE(EXTENSION_MEDIA_CAPABILITIES)
 
 #include "ExtensionCapability.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/Forward.h>
 #include <wtf/Noncopyable.h>
 #include <wtf/RefCountedAndCanMakeWeakPtr.h>
@@ -48,7 +49,7 @@ constexpr auto mediaEnvironmentURLKey = "url"_s;
 
 class ExtensionCapabilityGrant;
 
-class MediaCapability final : public ExtensionCapability, public RefCountedAndCanMakeWeakPtr<MediaCapability> {
+class WEBKIT_SHARED_EXPORT MediaCapability final : public ExtensionCapability, public RefCountedAndCanMakeWeakPtr<MediaCapability> {
     WTF_MAKE_NONCOPYABLE(MediaCapability);
 public:
     enum class Kind : uint8_t {

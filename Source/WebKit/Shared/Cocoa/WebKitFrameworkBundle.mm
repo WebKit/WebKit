@@ -27,6 +27,7 @@
 #import "WebKitFrameworkBundle.h"
 
 #import <Foundation/Foundation.h>
+#import <array>
 #import <objc/runtime.h>
 
 @interface WKFrameworkBundleFinder : NSObject
@@ -37,14 +38,39 @@
 
 namespace WebKit {
 
-RetainPtr<NSBundle> webKitFrameworkBundle()
-{
-    return [NSBundle bundleForClass:WKFrameworkBundleFinder.class];
-}
-
-const char* webKitFrameworkImagePath()
+const char* webKitSharedImagePath()
 {
     return class_getImageName(WKFrameworkBundleFinder.class);
+}
+
+static RetainPtr<NSString> enclosingFrameworkPath(RetainPtr<NSString> path)
+{
+    while ([path length] > 1 && ![[path pathExtension] isEqualToString:@"framework"])
+        path = [path stringByDeletingLastPathComponent];
+    if (![[path pathExtension] isEqualToString:@"framework"])
+        return nil;
+    return path;
+}
+
+RetainPtr<NSBundle> webKitFrameworkBundle()
+{
+    RetainPtr imagePath = adoptNS([[NSString alloc] initWithUTF8String:webKitSharedImagePath()]);
+    RetainPtr sharedFramework = enclosingFrameworkPath(imagePath);
+    if ([[sharedFramework lastPathComponent] isEqualToString:@"WebKit.framework"])
+        return [NSBundle bundleWithPath:sharedFramework.get()];
+
+    // Installs put WebKitShared in PrivateFrameworks, next to Frameworks, and build directories put the frameworks side
+    // by side. Frameworks comes first so that a PrivateFrameworks link to WebKit doesn't replace its canonical path.
+    RetainPtr directory = [sharedFramework stringByDeletingLastPathComponent];
+    std::array<RetainPtr<NSString>, 2> candidates {
+        [[[directory stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"Frameworks"] stringByAppendingPathComponent:@"WebKit.framework"],
+        [directory stringByAppendingPathComponent:@"WebKit.framework"],
+    };
+    for (auto& candidate : candidates) {
+        if (RetainPtr bundle = [NSBundle bundleWithPath:candidate.get()])
+            return bundle;
+    }
+    RELEASE_ASSERT_NOT_REACHED();
 }
 
 } // namespace WebKit

@@ -28,13 +28,14 @@
 #if ENABLE(EXTENSION_CAPABILITIES)
 
 #include "ExtensionCapability.h"
+#include "WebKitSharedExportMacros.h"
 #include <wtf/BlockPtr.h>
 #include <wtf/Forward.h>
 #include <wtf/text/WTFString.h>
 
 namespace WebKit {
 
-class AssertionCapability final : public ExtensionCapability {
+class WEBKIT_SHARED_EXPORT AssertionCapability final : public ExtensionCapability {
 public:
     AssertionCapability(String&& environmentIdentifier, String&& domain, String&& name, Function<void()>&& willInvalidateFunction = nullptr, Function<void()>&& didInvalidateFunction = nullptr);
 

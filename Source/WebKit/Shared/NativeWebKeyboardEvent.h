@@ -79,7 +79,7 @@ public:
     static Ref<NativeWebKeyboardEvent> create(WebEventType, const String& text, const String& key, const String& code, const String& keyIdentifier, int windowsVirtualKeyCode, int nativeVirtualKeyCode, Vector<String>&& commands, bool isAutoRepeat, bool isKeypad, OptionSet<WebEventModifier>);
 #elif PLATFORM(IOS_FAMILY)
     enum class HandledByInputMethod : bool { No, Yes };
-    static Ref<NativeWebKeyboardEvent> create(::WebEvent *, HandledByInputMethod);
+    WEBKIT_SHARED_EXPORT static Ref<NativeWebKeyboardEvent> create(::WebEvent *, HandledByInputMethod);
 #elif PLATFORM(WPE)
 #if USE(LIBWPE)
     enum class HandledByInputMethod : bool { No, Yes };

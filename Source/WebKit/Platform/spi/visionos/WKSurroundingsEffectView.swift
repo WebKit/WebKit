@@ -24,7 +24,7 @@
 #if WTF_PLATFORM_VISION
 
 @_weakLinked import SwiftUI
-import WebKit_Internal
+import WebKitShared_Internal
 
 struct WKSurroundingsEffectView: View {
     @Environment(WKSurroundingsEffectManagerWrapper.self)
