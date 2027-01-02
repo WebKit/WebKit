@@ -120,8 +120,11 @@ template<typename CollectionType> RetainPtr<CFMutableArrayRef> createCFArray(Col
 template<typename CollectionType, typename MapFunctionType> RetainPtr<CFMutableArrayRef> createCFArray(CollectionType&& collection, NOESCAPE const MapFunctionType& function)
 {
     auto array = adoptCF(CFArrayCreateMutable(nullptr, Checked<CFIndex>(std::size(collection)), &kCFTypeArrayCallBacks));
-    for (auto&& element : collection)
-        addUnlessNil(array.get(), getPtr(std::invoke(function, std::forward<decltype(element)>(element))));
+    for (auto&& element : collection) {
+        // The mapped element is kept alive by the returned temporary, the autorelease pool or the collection,
+        // and addUnlessNil() retains it before anything could release it.
+        SUPPRESS_UNRETAINED_ARG addUnlessNil(array.get(), getPtr(std::invoke(function, std::forward<decltype(element)>(element))));
+    }
     return array;
 }
 

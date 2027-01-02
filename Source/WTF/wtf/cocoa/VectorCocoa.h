@@ -80,8 +80,11 @@ inline void addUnlessNil(NSMutableArray *array, id value)
 template<typename CollectionType> RetainPtr<NSMutableArray> createNSArray(CollectionType&& collection)
 {
     auto array = adoptNS([[NSMutableArray alloc] initWithCapacity:std::size(collection)]);
-    for (auto&& element : collection)
-        addUnlessNil(array.get(), getPtr(makeNSArrayElement(std::forward<decltype(element)>(element))));
+    for (auto&& element : collection) {
+        // The element is kept alive by the returned temporary, the autorelease pool or the collection,
+        // and addUnlessNil() retains it before anything could release it.
+        SUPPRESS_UNRETAINED_ARG addUnlessNil(array.get(), getPtr(makeNSArrayElement(std::forward<decltype(element)>(element))));
+    }
     return array;
 }
 
@@ -89,10 +92,12 @@ template<typename CollectionType, typename MapFunctionType> RetainPtr<NSMutableA
 {
     auto array = adoptNS([[NSMutableArray alloc] initWithCapacity:std::size(collection)]);
     for (auto&& element : std::forward<CollectionType>(collection)) {
+        // The mapped element is kept alive by the returned temporary, the autorelease pool or the collection,
+        // and addUnlessNil() retains it before anything could release it.
         if constexpr (std::is_rvalue_reference_v<CollectionType&&> && !std::is_const_v<std::remove_reference_t<decltype(element)>>)
-            addUnlessNil(array.get(), getPtr(function(WTF::move(element))));
+            SUPPRESS_UNRETAINED_ARG addUnlessNil(array.get(), getPtr(function(WTF::move(element))));
         else
-            addUnlessNil(array.get(), getPtr(function(element)));
+            SUPPRESS_UNRETAINED_ARG addUnlessNil(array.get(), getPtr(function(element)));
     }
     return array;
 }
