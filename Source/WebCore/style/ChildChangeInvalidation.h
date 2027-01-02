@@ -69,6 +69,8 @@ private:
     std::optional<PseudoClassChangeInvalidation> m_emptyInvalidation;
 };
 
+void invalidateForSiblingCombinators(Element* sibling);
+
 inline ChildChangeInvalidation::ChildChangeInvalidation(ContainerNode& container, const ContainerNode::ChildChange& childChange)
     : m_parent(container.isElementOrShadowRoot() ? &container : nullptr)
     , m_childChange(childChange)
