@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html class="reftest-wait">
+<head>
+<style>
+img {
+    display: block;
+    width: 320px;
+    height: 240px;
+}
+</style>
+</head>
+<body>
+<img src="resources/apple_logo_big.jpg">
+<script>
+if (window.internals)
+    internals.settings.forcedColorsAreInvertedAccessibilityValue = "on";
+const image = new Image();
+image.src = "resources/apple_logo_big.jpg";
+image.decode().finally(() => requestAnimationFrame(() => document.documentElement.classList.remove("reftest-wait")));
+</script>
+</body>
+</html>

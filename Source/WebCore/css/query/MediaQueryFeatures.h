@@ -32,9 +32,12 @@ namespace CSS {
 enum class Category : uint8_t;
 }
 
+class Document;
 struct ComputedStyleDependencies;
 
 namespace MQ::Features {
+
+bool documentHasInvertedColors(const Document&);
 
 const FeatureSchema& animation();
 const FeatureSchema& anyHover();
