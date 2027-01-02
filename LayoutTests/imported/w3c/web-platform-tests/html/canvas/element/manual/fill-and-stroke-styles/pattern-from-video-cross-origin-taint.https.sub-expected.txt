@@ -1,6 +1,4 @@
 
 
-Harness Error (TIMEOUT), message = null
-
-TIMEOUT Tainting check for cross origin video in canvas pattern Test timed out
+PASS Tainting check for cross origin video in canvas pattern
 
