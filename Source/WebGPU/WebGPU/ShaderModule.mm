@@ -164,6 +164,8 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
     Vector<WGSL::PipelineLayout> wgslPipelineLayouts;
     wgslPipelineLayouts.reserveCapacity(suppliedHints.size());
     for (const auto& hint : suppliedHints) {
+        if (!length(hint.entryPoint.impl()))
+            continue;
         Ref layout = metal(hint.layout.get());
         hints.add(hint.entryPoint.impl(), layout);
         if (layout->describesBindGroupLayouts())
@@ -172,6 +174,8 @@ static RefPtr<ShaderModule> earlyCompileShaderModule(Device& device, WGSL::Succe
     Borrow borrowedWGSLPipelineLayouts { wgslPipelineLayouts };
     size_t wgslPipelineLayoutIndex = 0;
     for (const auto& hint : suppliedHints) {
+        if (!length(hint.entryPoint.impl()))
+            continue;
         WGSL::PipelineLayout* convertedPipelineLayout = nullptr;
         if (protect(metal(hint.layout.get()))->describesBindGroupLayouts())
             convertedPipelineLayout = &borrowedWGSLPipelineLayouts[wgslPipelineLayoutIndex++];
@@ -650,6 +654,9 @@ static void populateStageInMap(const WGSL::Type& type, ShaderModule::VertexStage
 const ShaderModule::ShaderModuleState* ShaderModule::shaderModuleState(StringImpl* entryPoint) const
 {
     ensureCompiled();
+    if (!length(entryPoint))
+        return nullptr;
+
     if (auto it = m_usageInformationPerEntryPoint.find(entryPoint); it != m_usageInformationPerEntryPoint.end())
         return &it->value;
 
@@ -917,6 +924,9 @@ void ShaderModule::populateEntryPointMetadata()
 const ShaderModule::FragmentInputs* ShaderModule::fragmentInputsForEntryPoint(StringImpl* entryPoint) const
 {
     ensureCompiled();
+    if (!length(entryPoint))
+        return nullptr;
+
     if (auto it = m_fragmentInputsForEntryPoint.find(entryPoint); it != m_fragmentInputsForEntryPoint.end())
         return &it->value;
 
@@ -926,6 +936,9 @@ const ShaderModule::FragmentInputs* ShaderModule::fragmentInputsForEntryPoint(St
 const ShaderModule::FragmentOutputs* ShaderModule::fragmentReturnTypeForEntryPoint(StringImpl* entryPoint) const
 {
     ensureCompiled();
+    if (!length(entryPoint))
+        return nullptr;
+
     if (auto it = m_fragmentReturnTypeForEntryPoint.find(entryPoint); it != m_fragmentReturnTypeForEntryPoint.end())
         return &it->value;
 
@@ -935,6 +948,9 @@ const ShaderModule::FragmentOutputs* ShaderModule::fragmentReturnTypeForEntryPoi
 const ShaderModule::VertexOutputs* ShaderModule::vertexReturnTypeForEntryPoint(StringImpl* entryPoint) const
 {
     ensureCompiled();
+    if (!length(entryPoint))
+        return nullptr;
+
     if (auto it = m_vertexReturnTypeForEntryPoint.find(entryPoint); it != m_vertexReturnTypeForEntryPoint.end())
         return &it->value;
 
@@ -1526,6 +1542,9 @@ auto ShaderModule::ast() const -> ASTHandle
 
 const PipelineLayout* ShaderModule::pipelineLayoutHint(StringImpl* name) const
 {
+    if (!length(name))
+        return nullptr;
+
     auto iterator = m_pipelineLayoutHints.find(name);
     if (iterator == m_pipelineLayoutHints.end())
         return nullptr;
@@ -1534,6 +1553,9 @@ const PipelineLayout* ShaderModule::pipelineLayoutHint(StringImpl* name) const
 
 const WGSL::Reflection::EntryPointInformation* ShaderModule::entryPointInformation(StringImpl* name) const
 {
+    if (!length(name))
+        return nullptr;
+
     auto iterator = m_entryPointInformation.find(name);
     if (iterator != m_entryPointInformation.end())
         return &iterator->value;

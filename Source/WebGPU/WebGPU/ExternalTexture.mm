@@ -71,9 +71,11 @@ ExternalTexture::~ExternalTexture() = default;
 
 void ExternalTexture::destroy()
 {
+    Ref protectedThis { *this };
+    Ref device = m_device;
     m_pixelBuffer = nil;
     m_destroyed = true;
-    m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
+    device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
 }
 
 void ExternalTexture::undestroy()
@@ -81,7 +83,9 @@ void ExternalTexture::undestroy()
     if (!m_destroyed)
         return;
 
-    m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
+    Ref protectedThis { *this };
+    Ref device = m_device;
+    device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
     m_destroyed = false;
 }
 
@@ -107,18 +111,21 @@ bool ExternalTexture::isDestroyed() const
 
 void ExternalTexture::update(CVPixelBufferRef pixelBuffer)
 {
+    Ref device = m_device;
 #if HAVE(IOSURFACE_SET_OWNERSHIP_IDENTITY) && HAVE(TASK_IDENTITY_TOKEN)
     if (RetainPtr ioSurface = CVPixelBufferGetIOSurface(pixelBuffer)) {
-        if (auto optionalWebProcessID = protect(m_device)->webProcessID()) {
+        if (auto optionalWebProcessID = device->webProcessID()) {
             if (auto webProcessID = optionalWebProcessID->sendRight())
                 IOSurfaceSetOwnershipIdentity(ioSurface.get(), webProcessID, kIOSurfaceMemoryLedgerTagGraphics, 0);
         }
     }
 #endif
     m_pixelBuffer = pixelBuffer;
-    if (m_destroyed)
-        m_device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
-    m_destroyed = false;
+    if (m_destroyed) {
+        Ref protectedThis { *this };
+        device->makeSubmitInvalidClearingEncoders(m_commandEncoders);
+        m_destroyed = false;
+    }
 }
 
 size_t ExternalTexture::openCommandEncoderCount() const
