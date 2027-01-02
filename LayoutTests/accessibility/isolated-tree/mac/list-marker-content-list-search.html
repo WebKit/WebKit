@@ -1,0 +1,37 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN"><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+<style>
+ul { list-style: none; }
+li::marker { content: "- "; }
+</style>
+</head>
+<body>
+
+<h2 id="heading">Fruit</h2>
+<ul id="fruit">
+    <li>Apples</li>
+    <li>Oranges</li>
+    <li>Pears</li>
+</ul>
+
+<script>
+var output = "This test ensures VoiceOver can find a list whose markers come from ::marker content by searching for lists.\n\n";
+
+if (window.accessibilityController) {
+    var fruit = accessibilityController.accessibleElementById("fruit");
+    output += expect("fruit.role", "'AXRole: AXList'");
+    output += expect("fruit.subrole", "'AXSubrole: AXContentList'");
+
+    var webArea = accessibilityController.rootElement.childAtIndex(0);
+    var heading = accessibilityController.accessibleElementById("heading");
+    var searchResult = webArea.uiElementForSearchPredicate(heading, true, "AXListSearchKey", "", false);
+    output += expect("searchResult ? searchResult.isEqual(fruit) : false", "true");
+
+    debug(output);
+}
+</script>
+</body>
+</html>

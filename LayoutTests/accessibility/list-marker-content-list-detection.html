@@ -1,0 +1,48 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../resources/accessibility-helper.js"></script>
+<script src="../resources/js-test.js"></script>
+<style>
+.no-bullets { list-style: none; }
+.marker-content li::marker { content: "- "; }
+</style>
+</head>
+<body>
+
+<ul id="ul-marker-content" class="no-bullets marker-content">
+    <li>Apples</li>
+    <li>Oranges</li>
+</ul>
+
+<ol id="ol-marker-content" class="no-bullets marker-content">
+    <li>Apples</li>
+    <li>Oranges</li>
+</ol>
+
+<ul id="ul-no-bullets" class="no-bullets">
+    <li>Apples</li>
+    <li>Oranges</li>
+</ul>
+
+<ol id="ol-no-bullets" class="no-bullets">
+    <li>Apples</li>
+    <li>Oranges</li>
+</ol>
+
+<script>
+var output = "This test ensures that a list whose markers come from ::marker content is exposed as a list.\n\n";
+
+if (window.accessibilityController) {
+    output += expect("accessibilityController.accessibleElementById('ul-marker-content').computedRoleString", "'list'");
+    output += expect("accessibilityController.accessibleElementById('ol-marker-content').computedRoleString", "'list'");
+
+    // Lists without visible markers are presentational.
+    output += expect("accessibilityController.accessibleElementById('ul-no-bullets').computedRoleString", "'group'");
+    output += expect("accessibilityController.accessibleElementById('ol-no-bullets').computedRoleString", "'group'");
+
+    debug(output);
+}
+</script>
+</body>
+</html>

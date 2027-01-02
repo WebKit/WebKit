@@ -1,0 +1,47 @@
+<!DOCTYPE HTML PUBLIC "-//IETF//DTD HTML//EN">
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+.no-bullets { list-style: none; }
+.marker-content li::marker { content: "- "; }
+</style>
+</head>
+<body>
+
+<ul class="no-bullets marker-content">
+    <li>Apples</li>
+    <li>Oranges</li>
+</ul>
+
+<ul class="no-bullets">
+    <li>Layout one</li>
+    <li>Layout two</li>
+</ul>
+
+<script>
+var output = "This test ensures list items in a list whose markers come from ::marker content expose their position in the list.\n\n";
+
+function elementContaining(text) {
+    var container = accessibilityController.rootElement.childAtIndex(0);
+    var searchResult = null;
+    for (var i = 0; i < 20; ++i) {
+        searchResult = container.uiElementForSearchPredicate(searchResult, true, "AXAnyTypeSearchKey", "", false);
+        if (!searchResult)
+            return null;
+        if (searchResult.description.includes(text))
+            return searchResult;
+    }
+    return null;
+}
+
+if (window.accessibilityController) {
+    for (const text of ["Apples", "Oranges", "Layout one", "Layout two"])
+        output += `${text}: ${elementContaining(text).rowIndexRange()}\n`;
+
+    debug(output);
+}
+</script>
+</body>
+</html>
