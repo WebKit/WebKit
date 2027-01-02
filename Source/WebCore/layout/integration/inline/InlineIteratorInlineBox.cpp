@@ -76,7 +76,7 @@ InlineBoxIterator InlineBox::iterator() const
 LeafBoxIterator InlineBox::firstLeafBox() const
 {
     auto first = std::ranges::next(LeafBoxIterator { *this });
-    if (!first || !first->isWithinInlineBox(displayBox().layoutBox()))
+    if (!first || first->boxIndex() >= endOfDescendantsIndex())
         return { };
     return first;
 }
@@ -109,7 +109,11 @@ BoxRange<BoxIterator> InlineBox::descendants() const
 
 LeafBoxRange InlineBox::leafDescendants() const
 {
-    return { firstLeafBox(), endOfDescendantsIndex() };
+    auto end = endOfDescendantsIndex();
+    auto first = std::ranges::next(LeafBoxIterator { *this });
+    if (!first || first->boxIndex() >= end)
+        return { };
+    return { first, end };
 }
 
 InlineBoxIterator lineLeftmostInlineBoxFor(const RenderBoxModelObject& inlineBox)
