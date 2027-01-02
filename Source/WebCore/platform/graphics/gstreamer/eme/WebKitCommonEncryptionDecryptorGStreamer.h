@@ -62,6 +62,7 @@ struct _WebKitMediaCommonEncryptionDecryptClass {
     ASCIILiteral (*protectionSystemId)(WebKitMediaCommonEncryptionDecrypt*);
     bool (*cdmProxyAttached)(WebKitMediaCommonEncryptionDecrypt*, const RefPtr<WebCore::CDMProxy>&);
     DecryptionResult (*decrypt)(WebKitMediaCommonEncryptionDecrypt*, GstBuffer* ivBuffer, GstBuffer* keyIDBuffer, GstBuffer* buffer, unsigned subsamplesCount, GstBuffer* subsamplesBuffer);
+    GRefPtr<GstCaps> (*setDecryptedFormat)(WebKitMediaCommonEncryptionDecrypt*, const GRefPtr<GstCaps>&);
 };
 
 G_END_DECLS

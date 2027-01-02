@@ -57,22 +57,7 @@ WEBKIT_DEFINE_TYPE(WebKitMediaThunderParser, webkit_media_thunder_parser, GST_TY
 
 static GstStaticPadTemplate thunderParseSrcTemplate = GST_STATIC_PAD_TEMPLATE("src_%u",
     GST_PAD_SRC,
-    GST_PAD_SOMETIMES,
-    GST_STATIC_CAPS(
-        "video/webm; "
-        "audio/webm; "
-        "video/mp4; "
-        "audio/mp4; "
-        "audio/mpeg; "
-        "audio/x-flac; "
-        "audio/x-eac3; "
-        "audio/x-ac3; "
-        "audio/x-ac4; "
-        "video/x-h264; "
-        "video/x-h265; "
-        "video/x-vp9; video/x-vp8; "
-        "video/x-av1; "
-        "audio/x-opus; audio/x-vorbis"));
+    GST_PAD_SOMETIMES, GST_STATIC_CAPS_ANY);
 
 static GRefPtr<GstCaps> createThunderParseSinkPadTemplateCaps()
 {
