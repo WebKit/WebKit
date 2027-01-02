@@ -1875,11 +1875,12 @@ void WebProcessPool::registerUserInstalledFonts(WebProcessProxy& process)
         if (!fontDictionary)
             continue;
         RetainPtr cfFontURL = checked_cf_cast<CFURLRef>(CFDictionaryGetValue(fontDictionary.get(), CFSTR("NSCTFontFileURLAttribute")));
+        String fontURLString = cfFontURL ? String(CFURLGetString(cfFontURL.get())) : String();
+        if (startsWith(fontURLString, "file:///System/Library/Fonts/"_s))
+            continue;
+        if (startsWith(fontURLString, "file:///System/Library/PrivateFrameworks/"_s))
+            continue;
         URL fontURL(cfFontURL.get());
-        if (startsWith(fontURL.string(), "file:///System/Library/Fonts/"_s))
-            continue;
-        if (startsWith(fontURL.string(), "file:///System/Library/PrivateFrameworks/"_s))
-            continue;
         RetainPtr fontNameAttribute = checked_cf_cast<CFStringRef>(CFDictionaryGetValue(fontDictionary.get(), CFSTR("NSFontNameAttribute")));
         RetainPtr fontFamilyNameAttribute = checked_cf_cast<CFStringRef>(CFDictionaryGetValue(fontDictionary.get(), CFSTR("NSFontFamilyAttribute")));
         String fontName(fontNameAttribute.get());
