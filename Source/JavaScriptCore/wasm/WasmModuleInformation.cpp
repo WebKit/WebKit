@@ -154,6 +154,61 @@ void ModuleInformation::applyCompileOptions(const WebAssemblyCompileOptions& opt
     populateImportShouldBeHidden();
 }
 
+std::optional<Vector<uint32_t>> ModuleInformation::fixedTable0Contents() const
+{
+    if (!tableCount())
+        return std::nullopt;
+    auto& table = this->table(0);
+    if (table.isImport() || table.type() != TableElementType::Funcref)
+        return std::nullopt;
+    if (table.initType() != TableInformation::Default && table.initType() != TableInformation::FromRefNull)
+        return std::nullopt;
+    uint64_t initial = table.initial();
+    constexpr uint64_t maximumSlots = 1 << 20;
+    uint64_t maxPopulatedEnd = 0;
+    for (auto& element : elements) {
+        if (!element.isActive() || element.tableIndexIfActive.value_or(0))
+            continue;
+        if (!element.offsetIfActive || !element.offsetIfActive->isConst())
+            return std::nullopt;
+        uint64_t offset = element.offsetIfActive->constValue();
+        if (!table.addressType().is64Bit())
+            offset = static_cast<uint32_t>(offset);
+        if (offset > initial || element.length() > initial - offset)
+            return std::nullopt;
+        if (!element.length())
+            continue;
+        uint64_t end = offset + element.length();
+        if (end > maximumSlots)
+            return std::nullopt;
+        maxPopulatedEnd = std::max(maxPopulatedEnd, end);
+    }
+    if (!maxPopulatedEnd)
+        return std::nullopt;
+    Vector<uint32_t> contents;
+    contents.fill(emptyTable0Slot, static_cast<size_t>(maxPopulatedEnd));
+    for (auto& element : elements) {
+        if (!element.isActive() || element.tableIndexIfActive.value_or(0) || !element.length())
+            continue;
+        uint64_t offset = element.offsetIfActive->constValue();
+        if (!table.addressType().is64Bit())
+            offset = static_cast<uint32_t>(offset);
+        for (unsigned i = 0; i < element.length(); ++i) {
+            switch (element.initTypes[i]) {
+            case Element::InitializationType::FromRefFunc:
+                contents[offset + i] = static_cast<uint32_t>(element.initialBitsOrIndices[i]);
+                break;
+            case Element::InitializationType::FromRefNull:
+                contents[offset + i] = emptyTable0Slot;
+                break;
+            default:
+                return std::nullopt;
+            }
+        }
+    }
+    return contents;
+}
+
 /**
  * Precompute a map indicating which of the imports should not appear in the
  * result of Module.imports() according to

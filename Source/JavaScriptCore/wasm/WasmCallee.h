@@ -601,6 +601,15 @@ public:
 
     const RTT& signatureRTT() const LIFETIME_BOUND { return *m_signatureRTT; }
 
+    // The only table0 slot holding this function in the module at the initial state, when it is set.
+    std::optional<uint32_t> fixedTable0Slot() const
+    {
+        if (m_fixedTable0Slot >= inSeveralTable0Slots)
+            return std::nullopt;
+        return m_fixedTable0Slot;
+    }
+    void addFixedTable0Slot(uint32_t slot) { m_fixedTable0Slot = m_fixedTable0Slot == notInTable0 ? slot : inSeveralTable0Slots; }
+
     using OutOfLineJumpTargets = HashMap<unsigned, int>;
 
     unsigned computeCodeHashImpl() const;
@@ -630,6 +639,9 @@ private:
         const RefPtr<StringImpl> message;
     };
     ThreadSafeLazyUniquePtr<const ParseFailure> m_parseFailure;
+    static constexpr uint32_t notInTable0 = std::numeric_limits<uint32_t>::max();
+    static constexpr uint32_t inSeveralTable0Slots = notInTable0 - 1;
+    uint32_t m_fixedTable0Slot { notInTable0 };
 };
 
 using IPIntCallees = ThreadSafeRefCountedFixedVector<Ref<IPIntCallee>>;

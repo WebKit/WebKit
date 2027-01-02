@@ -215,6 +215,10 @@ void Table::set(uint32_t index, JSValue value)
 void Table::fill(VM& vm, JSValue value)
 {
     ASSERT(m_owner);
+    if (length()) {
+        if (auto* funcTable = asFuncrefTable())
+            funcTable->noteSlotMutation(0);
+    }
     Locker locker { m_owner->cellLock() };
     Integrity::auditCell<Integrity::AuditLevel::Full>(vm, value);
     visitDerived([&](auto& table) {
@@ -334,13 +338,24 @@ Ref<FuncRefTable> FuncRefTable::createFixedSized(VM& vm, uint32_t size, Type was
     return adoptRef(*new (NotNull, fastMalloc(allocationSize(allocatedLength(size)))) FuncRefTable(vm, size, size, wasmType, addressType));
 }
 
+static bool sameFunctionSlot(const FuncRefTable::Function& a, const FuncRefTable::Function& b)
+{
+    return a.boxedCallee == b.boxedCallee
+        && a.targetInstance.get() == b.targetInstance.get()
+        && a.entrypoint == b.entrypoint
+        && a.rtt == b.rtt;
+}
+
 void FuncRefTable::setFunction(uint32_t index, WebAssemblyFunctionBase* function)
 {
     ASSERT(index < length());
     ASSERT_WITH_SECURITY_IMPLICATION(isSubtype(function->type(), wasmType()));
     VM& vm = function->instance()->vm();
     auto& slot = m_importableFunctions.get()[index];
-    slot = function->importableFunction();
+    const auto& importable = function->importableFunction();
+    if (!sameFunctionSlot(slot, importable))
+        noteSlotMutation(index);
+    slot = importable;
     m_wrappers.get()[index].set(vm, m_owner, function);
 }
 
@@ -350,12 +365,16 @@ void FuncRefTable::setLazy(uint32_t index, JSWebAssemblyInstance* targetInstance
     auto* calleeGroup = targetInstance->calleeGroup();
     auto wasmCallee = calleeGroup->wasmCalleeFromFunctionIndexSpace(functionIndex);
     ASSERT(wasmCallee);
+    auto entrypoint = calleeGroup->entrypointFromFunctionIndexSpace(functionIndex);
+    const RTT* rtt = &targetInstance->module().rttFromFunctionIndexSpace(functionIndex);
 
     auto& slot = m_importableFunctions.get()[index];
+    if (slot.boxedCallee != CalleeBits(wasmCallee.get()) || slot.targetInstance.get() != targetInstance || slot.entrypoint != entrypoint || slot.rtt != rtt)
+        noteSlotMutation(index);
     slot.boxedCallee = wasmCallee.get();
     slot.targetInstance.set(m_owner->vm(), m_owner, targetInstance);
-    slot.entrypoint = calleeGroup->entrypointFromFunctionIndexSpace(functionIndex);
-    slot.rtt = &targetInstance->module().rttFromFunctionIndexSpace(functionIndex);
+    slot.entrypoint = entrypoint;
+    slot.rtt = rtt;
 
     m_wrappers.get()[index].clear();
 }
@@ -392,7 +411,10 @@ void FuncRefTable::copyFunction(FuncRefTable* srcTable, uint32_t dstIndex, uint3
         return;
     }
 
-    m_importableFunctions.get()[dstIndex] = srcSlot;
+    auto& dstSlot = m_importableFunctions.get()[dstIndex];
+    if (!sameFunctionSlot(dstSlot, srcSlot))
+        noteSlotMutation(dstIndex);
+    dstSlot = srcSlot;
     m_wrappers.get()[dstIndex].copyFrom(srcTable->m_wrappers.get()[srcIndex]);
     // Write barrier our owner for good measure.
     m_owner->vm().writeBarrier(m_owner);
@@ -401,8 +423,11 @@ void FuncRefTable::copyFunction(FuncRefTable* srcTable, uint32_t dstIndex, uint3
 void FuncRefTable::clear(uint32_t index)
 {
     ASSERT(wasmType().isNullable());
-    m_importableFunctions.get()[index] = FuncRefTable::Function { };
-    ASSERT(m_importableFunctions.get()[index].isEmpty()); // We rely on this in compiled code.
+    auto& slot = m_importableFunctions.get()[index];
+    if (!slot.isEmpty())
+        noteSlotMutation(index);
+    slot = FuncRefTable::Function { };
+    ASSERT(slot.isEmpty()); // We rely on this in compiled code.
     m_wrappers.get()[index].clear();
 }
 
@@ -416,6 +441,8 @@ void FuncRefTable::set(uint32_t index, JSValue value)
 
 void FuncRefTable::fill(VM& vm, JSValue value)
 {
+    if (length())
+        noteSlotMutation(0);
     auto* functions = m_importableFunctions.get();
     auto* wrappers = m_wrappers.get();
     if (value.isNull()) {
@@ -440,6 +467,24 @@ void FuncRefTable::fill(VM& vm, JSValue value)
 void FuncRefTable::registerInstance(JSWebAssemblyInstance& instance)
 {
     m_instances.add(&instance);
+    if (m_initialSlotsMutated)
+        instance.markTable0InitialSlotsMutated();
+}
+
+void FuncRefTable::sealInitialSlots(uint32_t count)
+{
+    ASSERT(!m_sealedInitialSlotCount);
+    ASSERT(!m_initialSlotsMutated);
+    m_sealedInitialSlotCount = count;
+}
+
+void FuncRefTable::markInitialSlotsMutated()
+{
+    if (m_initialSlotsMutated)
+        return;
+    m_initialSlotsMutated = true;
+    for (auto* instance : m_instances)
+        instance->markTable0InitialSlotsMutated();
 }
 
 } // namespace JSC::Wasm

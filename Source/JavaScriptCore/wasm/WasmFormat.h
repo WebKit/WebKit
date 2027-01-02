@@ -987,6 +987,11 @@ class OSREntryValue;
 using StackMap = FixedVector<OSREntryValue>;
 using StackMaps = HashMap<CallSiteIndex, StackMap>;
 
+struct Table0MutationGuard {
+    CodeLocationLabel<WasmEntryPtrTag> patchLocation;
+    CodeLocationLabel<WasmEntryPtrTag> slowCaseLocation;
+};
+
 struct InternalFunction {
     WTF_DEPRECATED_MAKE_STRUCT_FAST_ALLOCATED(InternalFunction);
 #if ENABLE(WEBASSEMBLY_OMGJIT) || ENABLE(WEBASSEMBLY_BBQJIT)
@@ -998,6 +1003,7 @@ struct InternalFunction {
     std::optional<CCallHelpers::Label> bbqSharedLoopEntrypoint;
     Entrypoint entrypoint;
     FixedBitVector outgoingJITDirectCallees;
+    Vector<Table0MutationGuard> table0MutationGuards;
 #endif
     unsigned osrEntryScratchBufferSize { 0 };
 };

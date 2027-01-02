@@ -220,7 +220,9 @@ public:
         Vector<Ref<JITCallee>, 8> keepAliveCallees;
     };
 
-    bool installOptimizedCallee(Locker<Lock>&, const ModuleInformation&, FunctionCodeIndex, Ref<OptimizingJITCallee>&&, const FixedBitVector& outgoingJITDirectCallees, CallerCallsiteFlushes&) WTF_REQUIRES_LOCK(m_lock);
+    bool installOptimizedCallee(Locker<Lock>&, const ModuleInformation&, FunctionCodeIndex, Ref<OptimizingJITCallee>&&, const FixedBitVector& outgoingJITDirectCallees, CallerCallsiteFlushes&, Vector<Table0MutationGuard>&& table0MutationGuards = { }) WTF_REQUIRES_LOCK(m_lock);
+    bool hasTable0InitialSlotsMutated() const { return m_table0InitialSlotsMutated.load(std::memory_order_relaxed); }
+    void markTable0InitialSlotsMutated();
 #endif
 
 #if ENABLE(WEBASSEMBLY_BBQJIT)
@@ -369,6 +371,10 @@ private:
     FixedVector<MacroAssemblerCodeRef<WasmEntryPtrTag>> m_wasmToWasmExitStubs;
     RefPtr<EntryPlan> m_plan WTF_GUARDED_BY_LOCK(m_lock);
     std::atomic<bool> m_compilationFinished { false };
+#if ENABLE(WEBASSEMBLY_BBQJIT) || ENABLE(WEBASSEMBLY_OMGJIT)
+    std::atomic<bool> m_table0InitialSlotsMutated { false };
+    Vector<Table0MutationGuard> m_table0MutationGuards WTF_GUARDED_BY_LOCK(m_lock);
+#endif
     RefPtr<StringImpl> m_errorMessage;
 public:
     Lock m_lock;
