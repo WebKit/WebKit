@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/fonts/ahem.css">
+<style>
+.container {
+    position: relative;
+    height: 100px;
+    width: 400px;
+    font: 20px/1 Ahem;
+}
+.column {
+    position: absolute;
+    top: 0;
+    width: 200px;
+}
+.paragraph {
+    display: flow-root;
+}
+.float {
+    float: left;
+    width: 20px;
+    height: 40px;
+    background-color: green;
+}
+.next {
+    height: 10px;
+    background-color: green;
+}
+</style>
+<div class="container">
+  <div class="column" style="left: 0">line 0<br>line 1<br>line 2<br>line 3</div>
+  <div class="column" style="left: 200px">
+    <div class="paragraph">line 4<br>line 5<br><span class="float"></span>line 6</div>
+    <div class="next"></div>
+  </div>
+</div>
