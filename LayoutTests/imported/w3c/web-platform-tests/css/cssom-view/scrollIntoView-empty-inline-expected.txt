@@ -1,0 +1,7 @@
+xxxxxxxxxx
+
+
+PASS scrollIntoView() scrolls to the empty inline box, not to the content after it
+PASS focus() on an empty inline box inside a fixed positioned box does not scroll
+PASS scrollIntoView() aligns to the bounding box of an empty inline box on two lines
+

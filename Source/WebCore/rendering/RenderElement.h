@@ -523,8 +523,12 @@ private:
     bool isShowingImageVisibly() const override final { return isVisibleInViewport(); }
     bool isShowingImageVisiblyInDocument(const Document&) const override final;
 
-    bool getLeadingCorner(FloatPoint& output, bool& insideFixed) const;
-    bool getTrailingCorner(FloatPoint& output, bool& insideFixed) const;
+    struct AnchorRectCorner {
+        FloatPoint point;
+        bool isInsideFixed { false };
+    };
+    std::optional<AnchorRectCorner> leadingCornerForAnchorRect() const;
+    std::optional<FloatPoint> trailingCornerForAnchorRect() const;
     FloatRect strokeBoundingBoxInLocalCoordinates() const;
 
     void clearSubtreeLayoutRootIfNeeded() const;
