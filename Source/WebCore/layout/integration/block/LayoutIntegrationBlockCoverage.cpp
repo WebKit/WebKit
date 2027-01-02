@@ -113,11 +113,19 @@ static bool isDegenerateRatio(double ratio)
     return !std::isfinite(ratio) || ratio <= 0;
 }
 
-// The box's intrinsic inline sizes are needed when it, or a box around it in the content of the root, uses intrinsic sizing for its inline size.
-static bool needsIntrinsicInlineSizes(const RenderBlockFlow& root, const RenderBlockFlow& box)
+// A preferred aspect ratio that may give the auto inline size from the block size makes the automatic minimum inline size the min-content size (css-sizing-4 §4.3).
+static bool mayHaveAspectRatioAutomaticMinimumInlineSize(const RenderBox& box)
+{
+    CheckedRef style = box.style();
+    auto& blockSize = style->logicalHeight();
+    return style->aspectRatio().hasRatio() && style->logicalWidth().isAuto() && style->logicalMinWidth().isAuto() && !blockSize.isAuto() && !blockSize.isIntrinsic();
+}
+
+// The box's intrinsic inline sizes are needed when it, or a box around it in the content of the root, uses intrinsic sizing for its inline size or may need them for its automatic minimum inline size.
+static bool needsIntrinsicInlineSizes(const RenderBlockFlow& root, const RenderElement& box)
 {
     for (CheckedPtr<const RenderElement> ancestor = &box; ancestor && ancestor != &root; ancestor = ancestor->parent()) {
-        if (CheckedPtr ancestorBox = dynamicDowncast<RenderBox>(*ancestor); ancestorBox && Layout::BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(*ancestorBox, root.writingMode()))
+        if (CheckedPtr ancestorBox = dynamicDowncast<RenderBox>(*ancestor); ancestorBox && (Layout::BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(*ancestorBox, root.writingMode()) || mayHaveAspectRatioAutomaticMinimumInlineSize(*ancestorBox)))
             return true;
     }
     return false;
@@ -150,7 +158,7 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
     auto isAuto = [](const auto& size) {
         return size.isAuto() && !size.isCalcSize();
     };
-    // A preferred aspect ratio gives the block size from the inline size, not the inline size from a block size, and leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax). Nor does it transfer the min and max block sizes to the min-content and max-content inline sizes and contributions (RenderBox::applyTransferredMinMaxSizesFromAspectRatio), or to stretch inline sizes, which the render tree transfers them to like to auto ones (RenderBox::constrainLogicalMinMaxSizesByAspectRatio).
+    // A preferred aspect ratio leaves the min-content, max-content and fit-content min and max block sizes, which the render tree resolves its own way then (RenderBox::constrainLogicalHeightByMinMax). Nor does it transfer the min and max block sizes to the min-content and max-content inline sizes and contributions (RenderBox::applyTransferredMinMaxSizesFromAspectRatio), or to stretch inline sizes, which the render tree transfers them to like to auto ones (RenderBox::constrainLogicalMinMaxSizesByAspectRatio).
     auto hasSupportedAspectRatio = [&] {
         if (!style->aspectRatio().hasRatio())
             return true;
@@ -166,9 +174,15 @@ static std::optional<BlockAvoidanceReason> contentAvoidanceReason(const RenderBl
         };
         if (isFunctionalNotation(style->logicalWidth()) || isFunctionalNotation(style->logicalMinWidth()) || isFunctionalNotation(style->logicalMaxWidth()) || isFunctionalNotation(style->logicalHeight()) || isFunctionalNotation(style->logicalMinHeight()) || isFunctionalNotation(style->logicalMaxHeight()))
             return false;
-        if (isDegenerateRatio(ratio) || !(isAuto(blockSize) || blockSize.isIntrinsic()) || minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic() || minimumBlockSize.isStretch() || maximumBlockSize.isStretch())
+        if (isDegenerateRatio(ratio) || minimumBlockSize.isIntrinsic() || maximumBlockSize.isIntrinsic() || minimumBlockSize.isStretch() || maximumBlockSize.isStretch())
             return false;
-        return (minimumBlockSize.isAuto() && maximumBlockSize.isNone()) || !needsIntrinsicInlineSizes(root, *blockContainer);
+        auto usesIntrinsicSizing = Layout::BlockFormattingUtils::inlineSizeUsesIntrinsicSizing(*blockContainer, root.writingMode());
+        CheckedRef parent = *blockContainer->parent();
+        auto contributionsAreNeeded = needsIntrinsicInlineSizes(root, parent.get());
+        // With a block size that may be definite, inline sizes that use intrinsic sizing stay with the render tree, which gives them the size the ratio gives (RenderBox::computeIntrinsicKeywordLogicalWidths), and the contributions only come from a fixed block size.
+        if (!(isAuto(blockSize) || blockSize.isIntrinsic()) && (usesIntrinsicSizing || (contributionsAreNeeded && !blockSize.isFixed())))
+            return false;
+        return (minimumBlockSize.isAuto() && maximumBlockSize.isNone()) || !(usesIntrinsicSizing || contributionsAreNeeded);
     };
     // The render tree applies min-content, max-content and fit-content min and max block sizes to the percentage basis a stretch block size gives, with the block size laid out so far as the content block size (RenderBlock::availableLogicalHeightForPercentageComputation).
     auto hasSupportedStretchBlockSize = [&] {
