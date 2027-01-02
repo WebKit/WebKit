@@ -29,6 +29,8 @@ namespace WebCore {
 
 class HTMLFormElement;
 
+enum class ShouldFireErrorEvent : bool;
+
 class HTMLObjectElement final : public HTMLPlugInElement, public FormListedElement {
     WTF_MAKE_TZONE_ALLOCATED(HTMLObjectElement);
     WTF_OVERRIDE_DELETE_FOR_CHECKED_PTR(HTMLObjectElement);
@@ -39,7 +41,7 @@ public:
 
     NODELETE bool hasFallbackContent() const;
     bool useFallbackContent() const final { return m_useFallbackContent; }
-    WEBCORE_EXPORT void renderFallbackContent();
+    WEBCORE_EXPORT void renderFallbackContent(ShouldFireErrorEvent);
 
     bool willValidate() const final { return false; }
 

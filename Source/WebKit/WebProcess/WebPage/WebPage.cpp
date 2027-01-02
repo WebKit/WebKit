@@ -11620,7 +11620,7 @@ void WebPage::dispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier fram
         ownerElement->dispatchEvent(Event::create(eventNames().loadEvent, Event::CanBubble::No, Event::IsCancelable::No));
 }
 
-void WebPage::renderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier frameID)
+void WebPage::renderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier frameID, WebCore::ShouldFireErrorEvent shouldFireErrorEvent)
 {
     RefPtr frame = WebProcess::singleton().webFrame(frameID);
     if (!frame || frame->page() != this)
@@ -11631,7 +11631,7 @@ void WebPage::renderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier 
         return;
 
     if (RefPtr objectElement = dynamicDowncast<HTMLObjectElement>(coreFrame->ownerElement()))
-        objectElement->renderFallbackContent();
+        objectElement->renderFallbackContent(shouldFireErrorEvent);
 }
 
 void WebPage::addResourceTimingFromSubframe(WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming&& resourceTiming)

@@ -930,7 +930,7 @@ messages -> WebPage WantsAsyncDispatchMessage {
     UpdateFrameScrollingMode(WebCore::FrameIdentifier frame, enum:uint8_t WebCore::ScrollbarMode scrollingMode)
 
     DispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier frameID)
-    RenderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier frameID)
+    RenderFallbackContentInFrameOwnerElement(WebCore::FrameIdentifier frameID, enum:bool WebCore::ShouldFireErrorEvent shouldFireErrorEvent)
     AddResourceTimingFromSubframe(WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming resourceTiming)
 
     FrameWasFocusedInAnotherProcess(std::optional<WebCore::FrameIdentifier> frameID)

@@ -24263,7 +24263,7 @@ void WebPageProxy::dispatchLoadEventToFrameOwnerElement(WebCore::FrameIdentifier
     sendToProcessContainingFrame(parentFrame->frameID(), Messages::WebPage::DispatchLoadEventToFrameOwnerElement(frameID));
 }
 
-void WebPageProxy::renderFallbackContentInFrameOwnerElement(IPC::Connection& connection, WebCore::FrameIdentifier frameID)
+void WebPageProxy::renderFallbackContentInFrameOwnerElement(IPC::Connection& connection, WebCore::FrameIdentifier frameID, WebCore::ShouldFireErrorEvent shouldFireErrorEvent)
 {
     RefPtr frame = WebFrameProxy::webFrame(frameID);
     if (!frame)
@@ -24278,7 +24278,7 @@ void WebPageProxy::renderFallbackContentInFrameOwnerElement(IPC::Connection& con
     if (!parentFrame)
         return;
 
-    sendToProcessContainingFrame(parentFrame->frameID(), Messages::WebPage::RenderFallbackContentInFrameOwnerElement(frameID));
+    sendToProcessContainingFrame(parentFrame->frameID(), Messages::WebPage::RenderFallbackContentInFrameOwnerElement(frameID, shouldFireErrorEvent));
 }
 
 void WebPageProxy::addResourceTimingFromSubframe(IPC::Connection& connection, WebCore::FrameIdentifier childFrameID, WebCore::ResourceTiming&& resourceTiming)

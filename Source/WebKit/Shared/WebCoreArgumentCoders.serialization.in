@@ -7144,6 +7144,7 @@ enum class WebCore::ShouldRequireExplicitConsentForGamepadAccess : bool;
 
 enum class WebCore::WillInternallyHandleFailure : bool
 enum class WebCore::IsInitialAboutBlank : bool
+enum class WebCore::ShouldFireErrorEvent : bool
 enum class WebCore::ShouldSample : bool
 enum class WebCore::FromDownloadAttribute : bool
 enum class WebCore::RequiresScriptTrackingPrivacy : bool

@@ -105,6 +105,7 @@ class SubstituteData;
 class Widget;
 
 enum class LoadWillContinueInAnotherProcess : bool;
+enum class ShouldFireErrorEvent : bool;
 enum class IsNavigationToCurrentFragment : bool;
 enum class LockBackForwardList : bool;
 enum class FromDownloadAttribute : bool { No , Yes };
@@ -386,7 +387,7 @@ public:
     virtual bool isParentProcessAFullWebBrowser() const { return false; }
 
     virtual void dispatchLoadEventToOwnerElementInAnotherProcess() = 0;
-    virtual void renderFallbackContentInOwnerElementInAnotherProcess();
+    virtual void renderFallbackContentInOwnerElementInAnotherProcess(ShouldFireErrorEvent);
 
     virtual void documentLoaderDetached(NavigationIdentifier, LoadWillContinueInAnotherProcess) { }
 

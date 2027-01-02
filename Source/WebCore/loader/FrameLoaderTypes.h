@@ -89,6 +89,7 @@ enum class IsNavigationToCurrentFragment : bool { No, Yes };
 enum class WillContinueLoading : bool { No, Yes };
 enum class WillInternallyHandleFailure : bool { No, Yes };
 enum class IsInitialAboutBlank : bool { No, Yes };
+enum class ShouldFireErrorEvent : bool { No, Yes };
 
 enum class ShouldContinuePolicyCheck : bool { No, Yes };
 
