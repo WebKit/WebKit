@@ -49,10 +49,8 @@ void MediaQueryMatcher::documentDestroyed()
 {
     m_document = nullptr;
     auto mediaQueryLists = std::exchange(m_mediaQueryLists, { });
-    for (RefPtr mediaQueryList : mediaQueryLists) {
-        if (mediaQueryList)
-            mediaQueryList->detachFromMatcher();
-    }
+    for (Ref mediaQueryList : mediaQueryLists)
+        mediaQueryList->detachFromMatcher();
 }
 
 AtomString MediaQueryMatcher::mediaType() const
@@ -73,12 +71,12 @@ bool MediaQueryMatcher::evaluate(const MQ::MediaQueryList& queries)
 void MediaQueryMatcher::addMediaQueryList(MediaQueryList& list)
 {
     ASSERT(!m_mediaQueryLists.contains(&list));
-    m_mediaQueryLists.append(list);
+    m_mediaQueryLists.add(list);
 }
 
 void MediaQueryMatcher::removeMediaQueryList(MediaQueryList& list)
 {
-    m_mediaQueryLists.removeFirst(&list);
+    m_mediaQueryLists.remove(list);
 }
 
 RefPtr<MediaQueryList> MediaQueryMatcher::matchMedia(const String& query)
@@ -104,7 +102,9 @@ void MediaQueryMatcher::evaluateAll(EventMode eventMode)
 
     MQ::MediaQueryEvaluator evaluator { mediaType(), *protect(m_document) };
 
-    auto mediaQueryLists = m_mediaQueryLists;
+    auto mediaQueryLists = WTF::map(m_mediaQueryLists, [](auto& list) {
+        return WeakPtr<MediaQueryList, WeakPtrImplWithEventTargetData> { list };
+    });
     for (auto& list : mediaQueryLists) {
         if (RefPtr protectedList = list.get()) {
             protectedList->evaluate(evaluator, eventMode);

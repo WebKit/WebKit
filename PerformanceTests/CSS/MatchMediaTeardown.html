@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+<script src="../resources/runner.js"></script>
+</head>
+<body>
+<script>
+const listCount = 20000;
+
+PerfTestRunner.measureTime({
+    description: "Creating " + listCount + " MediaQueryLists and garbage collecting them while the document stays alive.",
+    run: function () {
+        let lists = [];
+        for (let i = 0; i < listCount; ++i)
+            lists.push(window.matchMedia(`(max-width: ${i}px)`));
+        lists = null;
+        PerfTestRunner.gc();
+    }
+});
+</script>
+</body>
+</html>

@@ -23,6 +23,7 @@
 #include <wtf/Forward.h>
 #include <wtf/RefCounted.h>
 #include <wtf/Vector.h>
+#include <wtf/WeakListHashSet.h>
 #include <wtf/WeakPtr.h>
 
 namespace WebCore {
@@ -64,7 +65,7 @@ private:
     explicit MediaQueryMatcher(Document&);
 
     WeakPtr<Document, WeakPtrImplWithEventTargetData> m_document;
-    Vector<WeakPtr<MediaQueryList, WeakPtrImplWithEventTargetData>> m_mediaQueryLists;
+    WeakListHashSet<MediaQueryList, WeakPtrImplWithEventTargetData> m_mediaQueryLists;
 
     // This value is incremented at style selector changes.
     // It is used to avoid evaluating queries more then once and to make sure
