@@ -1,0 +1,38 @@
+<!DOCTYPE HTML><!-- webkit-test-runner [ IsAccessibilityIsolatedTreeEnabled=true ] -->
+<html>
+<head>
+<script src="../../../resources/accessibility-helper.js"></script>
+<script src="../../../resources/js-test.js"></script>
+</head>
+<body>
+
+<div id="container"><input id="field" type="text" value="Call Ada"></div>
+
+<script>
+var output = "This test ensures we don't crash when setting AXFocused on a focused element whose blur handler removes it.\n\n";
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    const field = document.getElementById("field");
+    field.addEventListener("blur", () => field.remove());
+    field.focus();
+    field.select();
+    field.setAttribute("role", "textbox");
+    field.setAttribute("aria-label", "Title");
+
+    var axField = accessibilityController.accessibleElementById("field");
+    output += expect("axField.isFocused", "true");
+    axField.takeFocus();
+
+    setTimeout(async function() {
+        await waitFor(() => !document.getElementById("field"));
+        output += expect("document.getElementById('field')", "null");
+        output += "PASS: No crash.\n";
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
