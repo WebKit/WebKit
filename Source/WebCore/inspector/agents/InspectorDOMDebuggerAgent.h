@@ -145,6 +145,9 @@ private:
     RefPtr<JSC::Breakpoint> m_pauseOnAllTimeoutsBreakpoint;
     RefPtr<JSC::Breakpoint> m_pauseOnAllAnimationFramesBreakpoint;
 
+    // Breakpoints on individual listeners that willHandleEvent() scheduled, for the matching didHandleEvent() to cancel.
+    HashMap<const RegisteredEventListener*, Ref<JSC::Breakpoint>> m_scheduledListenerBreakpoints;
+
     struct URLBreakpoint {
         String url;
         bool isRegex { false };
