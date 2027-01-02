@@ -1,0 +1,27 @@
+Target
+Other
+Shared
+MRC
+UserProp
+One
+
+PASS Copy-on-write insertRule() and deleteRule() isolate shared sheets without leaking FontFace entries
+PASS Cascade ordering and restoration across beginning, middle, end, and cross-sheet mutations
+PASS Detached CSSOM wrapper mutations before flush do not corrupt selective invalidation
+PASS MatchResultCache remains coherent across insertRule(), deleteRule(), and inline style updates
+PASS Isolated unmatched selector remains responsive: :first-child
+PASS Isolated unmatched selector remains responsive: :last-child
+PASS Isolated unmatched selector remains responsive: :empty
+PASS Isolated unmatched selector remains responsive: :nth-child(2)
+PASS Isolated unmatched selector remains responsive: + combinator
+PASS Isolated unmatched selector remains responsive: ~ combinator
+PASS Isolated unmatched selector remains responsive: :has(+ ...)
+PASS Isolated unmatched selector remains responsive: :is() wrapping :empty
+PASS Isolated unmatched selector remains responsive: :where() wrapping :first-child
+PASS Isolated unmatched selector remains responsive: :not(:empty)
+PASS Isolated unmatched selector remains responsive: :not(:first-child)
+PASS Isolated unmatched selector remains responsive: :is() wrapping + combinator
+PASS Eligible, ineligible, and eligible mutations before one flush preserve required full invalidation
+PASS User stylesheet @property and @counter-style registrations survive insertRule() and deleteRule()
+PASS Disabling, removal, selector mutation, errors, replaceSync(), shadow trees, and non-rendering documents
+

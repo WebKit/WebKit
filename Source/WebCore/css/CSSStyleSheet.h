@@ -136,18 +136,21 @@ public:
         RuleMutationScope(CSSRule*);
         ~RuleMutationScope();
 
+        void setMutatedRule(const StyleRule&);
+
     private:
         const RefPtr<CSSStyleSheet> m_styleSheet;
         RuleMutationType m_mutationType;
         ContentsClonedForMutation m_contentsClonedForMutation;
         const RefPtr<StyleRuleKeyframes> m_insertedKeyframesRule;
+        RefPtr<const StyleRule> m_mutatedRule;
         String m_modifiedKeyframesRuleName;
         std::optional<unsigned> m_insertedRuleIndex;
         unsigned m_previousRuleCount { 0 };
     };
 
     ContentsClonedForMutation willMutateRules();
-    void didMutateRules(RuleMutationType, ContentsClonedForMutation, StyleRuleKeyframes* insertedKeyframesRule, const String& modifiedKeyframesRuleName);
+    void didMutateRules(RuleMutationType, ContentsClonedForMutation, StyleRuleKeyframes* insertedKeyframesRule, const String& modifiedKeyframesRuleName, const StyleRule* mutatedRule = nullptr);
     void didMutateRuleFromCSSStyleDeclaration();
     void didMutate();
     

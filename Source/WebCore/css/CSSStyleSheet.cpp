@@ -38,6 +38,7 @@
 #include "MediaQueryParser.h"
 #include "Node.h"
 #include "OriginAccessPatterns.h"
+#include "PseudoElementIdentifier.h"
 #include "SVGElementTypeHelpers.h"
 #include "SVGStyleElement.h"
 #include "SecurityOrigin.h"
@@ -241,15 +242,62 @@ void CSSStyleSheet::didMutateRuleFromCSSStyleDeclaration()
     didMutate();
 }
 
+static bool canSelectivelyInvalidateSelectorList(const CSSSelectorList& selectorList)
+{
+    if (selectorList.isEmpty())
+        return false;
+
+    for (auto& complexSelector : selectorList) {
+        bool unsupported = complexSelector.visitSimpleSelectors([](const CSSSelector& selector) {
+            auto relation = selector.relation();
+            if (relation == CSSSelector::Relation::DirectAdjacent || relation == CSSSelector::Relation::IndirectAdjacent)
+                return true;
+            if (selector.match() == CSSSelector::Match::PseudoClass) {
+                auto pseudoClass = selector.pseudoClass();
+                if (isTreeStructuralPseudoClass(pseudoClass) || pseudoClass == CSSSelector::PseudoClass::Has)
+                    return true;
+            }
+            if (selector.match() == CSSSelector::Match::PseudoElement) {
+                if (auto stylePseudoElement = CSSSelector::stylePseudoElementTypeFor(selector.pseudoElement())) {
+                    if (!allPublicPseudoElementTypes.contains(*stylePseudoElement)
+                        || Style::isNamedViewTransitionPseudoElement(Style::PseudoElementIdentifier { *stylePseudoElement }))
+                        return true;
+                }
+            }
+            return false;
+        }, CSSSelector::VisitFunctionalPseudoClasses::Yes);
+        if (unsupported)
+            return false;
+    }
+    return true;
+}
+
+static bool canSelectivelyInvalidateRule(CSSStyleSheet& sheet, const StyleRule& rule)
+{
+    if (sheet.parentStyleSheet() || !sheet.mediaQueries().isEmpty())
+        return false;
+
+    Ref contents = sheet.contents();
+    if (contents->isUserStyleSheet()
+        || !contents->layerRulesBeforeImportRules().isEmpty()
+        || !contents->importRules().isEmpty()
+        || !contents->namespaceRules().isEmpty())
+        return false;
+
+    return canSelectivelyInvalidateSelectorList(rule.selectorList());
+}
+
 // FIXME: counter-style: we might need something similar for counter-style (rdar://103018993).
-void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsClonedForMutation contentsClonedForMutation, StyleRuleKeyframes* insertedKeyframesRule, const String& modifiedKeyframesRuleName)
+void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsClonedForMutation contentsClonedForMutation, StyleRuleKeyframes* insertedKeyframesRule, const String& modifiedKeyframesRuleName, const StyleRule* mutatedRule)
 {
     ASSERT(m_contents->isMutable());
     ASSERT(m_contents->hasOneClient());
     m_wasMutated = true;
 
+    std::optional<bool> canSelectivelyInvalidate;
     forEachStyleScope([&](Style::Scope& scope) {
-        if ((mutationType == RuleInsertion || mutationType == RuleReplace) && contentsClonedForMutation == ContentsClonedForMutation::No && !scope.activeStyleSheetsContains(rootStyleSheet())) {
+        bool isActive = (mutationType == RuleInsertion || mutationType == RuleReplace || mutatedRule) && scope.activeStyleSheetsContains(rootStyleSheet());
+        if ((mutationType == RuleInsertion || mutationType == RuleReplace) && contentsClonedForMutation == ContentsClonedForMutation::No && !isActive) {
             if (insertedKeyframesRule) {
                 if (RefPtr resolver = scope.resolverIfExists())
                     resolver->addKeyframeStyle(*insertedKeyframesRule);
@@ -262,6 +310,15 @@ void CSSStyleSheet::didMutateRules(RuleMutationType mutationType, ContentsCloned
         if (mutationType == KeyframesRuleMutation) {
             if (RefPtr ownerDocument = this->ownerDocument())
                 ownerDocument->keyframesRuleDidChange(modifiedKeyframesRuleName);
+        }
+
+        if (isActive && mutatedRule) {
+            if (!canSelectivelyInvalidate)
+                canSelectivelyInvalidate = canSelectivelyInvalidateRule(*this, *mutatedRule);
+            if (*canSelectivelyInvalidate) {
+                scope.didMutateRule(*mutatedRule);
+                return;
+            }
         }
 
         scope.didChangeStyleSheetContents();
@@ -406,6 +463,8 @@ ExceptionOr<unsigned> CSSStyleSheet::insertRule(const String& ruleString, unsign
 
     RuleMutationScope mutationScope(this, RuleInsertion, dynamicDowncast<StyleRuleKeyframes>(*rule), index);
 
+    RefPtr insertedStyleRule = rule->type() == StyleRuleType::Style ? &uncheckedDowncast<StyleRule>(*rule) : nullptr;
+
     bool isNamespace = rule->isNamespaceRule();
     bool success = protect(m_contents)->wrapperInsertRule(rule.releaseNonNull(), index);
     if (!success) {
@@ -413,6 +472,8 @@ ExceptionOr<unsigned> CSSStyleSheet::insertRule(const String& ruleString, unsign
             return Exception { ExceptionCode::InvalidStateError };
         return Exception { ExceptionCode::HierarchyRequestError };
     }
+    if (insertedStyleRule)
+        mutationScope.setMutatedRule(*insertedStyleRule);
 
     if (!m_childRuleCSSOMWrappers.isEmpty())
         m_childRuleCSSOMWrappers.insert(index, RefPtr<CSSRule>());
@@ -433,9 +494,13 @@ ExceptionOr<void> CSSStyleSheet::deleteRule(unsigned index)
         return Exception { ExceptionCode::IndexSizeError };
     RuleMutationScope mutationScope(this);
 
+    RefPtr rule = protect(m_contents)->ruleAt(index);
+
     bool success = protect(m_contents)->wrapperDeleteRule(index);
     if (!success)
         return Exception { ExceptionCode::InvalidStateError };
+    if (rule && rule->type() == StyleRuleType::Style)
+        mutationScope.setMutatedRule(uncheckedDowncast<StyleRule>(*rule));
     if (!m_childRuleCSSOMWrappers.isEmpty()) {
         if (m_childRuleCSSOMWrappers[index])
             m_childRuleCSSOMWrappers[index]->setParentStyleSheet(nullptr);
@@ -691,10 +756,15 @@ CSSStyleSheet::RuleMutationScope::RuleMutationScope(CSSRule* rule)
     }
 }
 
+void CSSStyleSheet::RuleMutationScope::setMutatedRule(const StyleRule& rule)
+{
+    m_mutatedRule = &rule;
+}
+
 CSSStyleSheet::RuleMutationScope::~RuleMutationScope()
 {
     if (RefPtr styleSheet = m_styleSheet) {
-        styleSheet->didMutateRules(m_mutationType, m_contentsClonedForMutation, m_insertedKeyframesRule.get(), m_modifiedKeyframesRuleName);
+        styleSheet->didMutateRules(m_mutationType, m_contentsClonedForMutation, m_insertedKeyframesRule.get(), m_modifiedKeyframesRuleName, m_mutatedRule.get());
         styleSheet->contents().clearHasNestingRulesCache();
         if (m_mutationType == RuleInsertion && styleSheet->length() == m_previousRuleCount)
             return;

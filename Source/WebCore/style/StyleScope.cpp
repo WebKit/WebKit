@@ -64,7 +64,9 @@
 #include "StyleBuilder.h"
 #include "StyleCustomPropertyRegistry.h"
 #include "StyleInvalidator.h"
+#include "StyleProperties.h"
 #include "StyleResolver.h"
+#include "StyleRule.h"
 #include "StyleSheetContents.h"
 #include "StyleSheetList.h"
 #include "UserContentController.h"
@@ -181,6 +183,7 @@ void Scope::clearResolver()
     m_resolver = nullptr;
     customPropertyRegistry().clearRegisteredFromStylesheets();
     counterStyleRegistry().clearAuthorCounterStyles();
+    m_pendingInvalidationRules.clear();
 }
 
 void Scope::registerSubstitutionAttribute(const AtomString& attributeName, AttributeAffectsShadowTree affectsShadowTree) const
@@ -560,7 +563,7 @@ static void filterEnabledNonemptyCSSStyleSheets(Vector<Ref<CSSStyleSheet>>& resu
     }
 }
 
-void Scope::updateActiveStyleSheets(UpdateType updateType)
+void Scope::updateActiveStyleSheets(UpdateType updateType, Vector<Ref<const StyleRule>>&& pendingInvalidationRules)
 {
     RELEASE_ASSERT(!m_isUpdatingStyleResolver);
     ASSERT(!m_pendingUpdate);
@@ -607,6 +610,13 @@ void Scope::updateActiveStyleSheets(UpdateType updateType)
             m_usesStyleBasedEditability = true;
     }
 
+    if (!pendingInvalidationRules.isEmpty() && !m_shadowRoot && !m_document->hasPendingFullStyleRebuild() && m_document->bodyOrFrameset() && !m_document->hasNodesWithMissingStyle()) {
+        // Reconstruct eagerly so resolverIfExists() invariants hold even if no elements are invalidated.
+        resolver();
+        if (!m_document->hasPendingFullStyleRebuild())
+            styleSheetChange.invalidationRules = WTF::move(pendingInvalidationRules);
+    }
+
     if (m_resolver && m_resolver->ruleSets().features().usesHasPseudoClass)
         m_usesHasPseudoClass = true;
 
@@ -620,6 +630,12 @@ void Scope::invalidateStyleAfterStyleSheetChange(const StyleSheetChange& styleSh
 
     // If we are already parsing the body and so may have significant amount of elements, put some effort into trying to avoid style recalcs.
     bool invalidateAll = !m_document->bodyOrFrameset() || m_document->hasNodesWithMissingStyle();
+
+    if (!invalidateAll && !styleSheetChange.invalidationRules.isEmpty()) {
+        Invalidator invalidator(styleSheetChange.invalidationRules, m_resolver->mediaQueryEvaluator());
+        invalidator.invalidateStyle(*this);
+        return;
+    }
 
     if (styleSheetChange.resolverUpdateType == ResolverUpdateType::Reconstruct || invalidateAll) {
         Invalidator::invalidateAllStyle(*this);
@@ -702,10 +718,11 @@ void Scope::flushPendingSelfUpdate()
     ASSERT(m_pendingUpdate);
 
     auto updateType = *m_pendingUpdate;
+    auto pendingInvalidationRules = std::exchange(m_pendingInvalidationRules, { });
 
     clearPendingUpdate();
     
-    updateActiveStyleSheets(updateType);
+    updateActiveStyleSheets(updateType, WTF::move(pendingInvalidationRules));
 }
 
 void Scope::flushPendingDescendantUpdates()
@@ -723,6 +740,7 @@ void Scope::clearPendingUpdate()
 {
     m_pendingUpdateTimer.stop();
     m_pendingUpdate = { };
+    m_pendingInvalidationRules.clear();
 }
 
 TreeScope& Scope::treeScope()
@@ -734,6 +752,8 @@ TreeScope& Scope::treeScope()
 
 void Scope::scheduleUpdate(UpdateType update)
 {
+    m_pendingInvalidationRules.clear();
+
     if (update == UpdateType::ContentsOrInterpretation) {
         // :host and ::slotted rules might go away.
         if (m_shadowRoot) {
@@ -766,6 +786,26 @@ void Scope::didChangeActiveStyleSheetCandidates()
 void Scope::didChangeStyleSheetContents()
 {
     scheduleUpdate(UpdateType::ContentsOrInterpretation);
+}
+
+void Scope::didMutateRule(const StyleRule& rule)
+{
+    ASSERT(rule.type() == StyleRuleType::Style);
+
+    bool canQueue = !m_shadowRoot
+        && m_document->canEverRender()
+        && !m_document->hasPendingFullStyleRebuild()
+        && (!m_pendingUpdate ? !!m_resolver : !m_pendingInvalidationRules.isEmpty());
+    if (!canQueue) {
+        didChangeStyleSheetContents();
+        return;
+    }
+
+    auto pendingRules = std::exchange(m_pendingInvalidationRules, { });
+    pendingRules.append(StyleRule::create(protect(rule.properties())->immutableCopyIfNeeded(), rule.hasDocumentSecurityOrigin(), CSSSelectorList(rule.selectorList())));
+
+    scheduleUpdate(UpdateType::ContentsOrInterpretation);
+    m_pendingInvalidationRules = WTF::move(pendingRules);
 }
 
 void Scope::didChangeViewportSize()
@@ -834,6 +874,7 @@ const Vector<Ref<StyleSheet>>& Scope::styleSheetsForStyleSheetList()
         // Documents that never make renderers (e.g. created by DOMParser) can't do full
         // style updates but should still have an accessible styleSheets collection per spec.
         m_pendingUpdate = { };
+        m_pendingInvalidationRules.clear();
         m_styleSheetsForStyleSheetList = collectActiveStyleSheets().styleSheetsForStyleSheetList;
     }
     return m_styleSheetsForStyleSheetList;

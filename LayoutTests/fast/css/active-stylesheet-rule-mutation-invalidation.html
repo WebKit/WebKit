@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<style id="earlier"></style>
+<style id="sheet"></style>
+<style id="later"></style>
+<div id="target" class="target">Target</div>
+<div id="other" class="other">Other</div>
+<div id="parent" class="parent"><span id="child">Child</span></div>
+<div>Unrelated 1</div>
+<div>Unrelated 2</div>
+<script>
+const earlierElement = document.getElementById("earlier");
+const sheetElement = document.getElementById("sheet");
+const laterElement = document.getElementById("later");
+const target = document.getElementById("target");
+const other = document.getElementById("other");
+const child = document.getElementById("child");
+
+function flush()
+{
+    document.body.offsetHeight;
+}
+
+function reset(text, earlierText = "", laterText = "")
+{
+    earlierElement.textContent = earlierText;
+    sheetElement.textContent = text;
+    laterElement.textContent = laterText;
+    flush();
+    internals.startTrackingStyleRecalcs();
+}
+
+test(() => {
+    reset(".base { color: black; }");
+    sheetElement.sheet.insertRule(".absent { color: green; }", 1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 0);
+}, "insertRule() with non-matching selector avoids style recalculation");
+
+test(() => {
+    reset(".base { color: black; }");
+    sheetElement.sheet.insertRule(".target { color: rgb(0, 128, 0); }", 1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 1);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+}, "insertRule() invalidates only matching elements");
+
+test(() => {
+    reset(".base { color: black; }");
+    sheetElement.sheet.insertRule(".parent { color: rgb(0, 128, 0); }", 1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 2);
+    assert_equals(getComputedStyle(child).color, "rgb(0, 128, 0)");
+}, "insertRule() on active non-empty sheet propagates inherited properties selectively");
+
+test(() => {
+    reset(".base { color: black; } .absent { color: green; }");
+    sheetElement.sheet.deleteRule(1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 0);
+}, "deleteRule() with non-matching selector avoids style recalculation");
+
+test(() => {
+    reset(".base { color: black; } .target { color: rgb(0, 128, 0); }");
+    sheetElement.sheet.deleteRule(1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 1);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+}, "deleteRule() invalidates only matching elements");
+
+test(() => {
+    reset(".target { color: rgb(0, 128, 0); }");
+    sheetElement.sheet.deleteRule(0);
+    flush();
+    assert_equals(sheetElement.sheet.cssRules.length, 0);
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 1);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+}, "deleteRule() of the last rule selectively invalidates matching elements");
+
+test(() => {
+    reset(".base { color: black; } .parent { color: rgb(0, 128, 0); }");
+    sheetElement.sheet.deleteRule(1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 2);
+    assert_equals(getComputedStyle(child).color, "rgb(0, 0, 0)");
+}, "deleteRule() propagates inherited property restoration selectively");
+
+test(() => {
+    reset(".base { color: black; }");
+    sheetElement.sheet.insertRule(".absent { color: red; }", 1);
+    sheetElement.sheet.insertRule(".target { color: rgb(0, 128, 0); }", 1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 1);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+}, "Batched insertRule() calls coalesce into one selective invalidation");
+
+test(() => {
+    reset(".target { color: rgb(255, 0, 0); }");
+    sheetElement.sheet.deleteRule(0);
+    sheetElement.sheet.insertRule(".other { color: rgb(0, 0, 255); }", 0);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 2);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+    assert_equals(getComputedStyle(other).color, "rgb(0, 0, 255)");
+}, "Deleting last rule and inserting before flush invalidates union of both rules");
+
+test(() => {
+    reset(".base { color: black; }", ".other { color: rgb(255, 0, 0); }", ".base { color: black; }");
+    earlierElement.sheet.deleteRule(0);
+    laterElement.sheet.insertRule(".target { color: rgb(0, 128, 0); }", 1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 2);
+    assert_equals(getComputedStyle(other).color, "rgb(0, 0, 0)");
+    assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+}, "Mixed cross-sheet deleteRule() and insertRule() before flush invalidate selectively");
+
+test(() => {
+    reset("");
+    const adopted = new CSSStyleSheet();
+    adopted.replaceSync(".base { color: black; }");
+    document.adoptedStyleSheets = [adopted];
+    flush();
+
+    internals.startTrackingStyleRecalcs();
+    adopted.insertRule(".absent { color: red; }", 1);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 0);
+
+    internals.startTrackingStyleRecalcs();
+    adopted.insertRule(".target { color: rgb(0, 128, 0); }", 2);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 1);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+
+    internals.startTrackingStyleRecalcs();
+    adopted.deleteRule(2);
+    flush();
+    assert_equals(internals.styleRecalcCount(), 1);
+    assert_equals(internals.lastStyleUpdateSize, 1);
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+
+    document.adoptedStyleSheets = [];
+    flush();
+}, "Constructed adoptedStyleSheets selectively invalidate on insertRule() and deleteRule()");
+</script>

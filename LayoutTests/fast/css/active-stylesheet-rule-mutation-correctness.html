@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<script src="../../resources/testharness.js"></script>
+<script src="../../resources/testharnessreport.js"></script>
+<link id="shared1" rel="stylesheet" href="resources/active-stylesheet-shared.css">
+<link id="shared2" rel="stylesheet" href="resources/active-stylesheet-shared.css">
+<style id="earlier"></style>
+<style id="sheet"></style>
+<style id="later"></style>
+<div id="target" class="first middle last target">Target</div>
+<div id="other" class="other">Other</div>
+<div id="sharedEl" class="shared">Shared</div>
+<div id="mrc" class="mrc" style="padding-left: 1px">MRC</div>
+<div id="userPropEl" style="color: var(--wk02UserProp, rgb(255, 0, 0))">UserProp</div>
+<ol id="userCounterList" style="list-style-type: wk02UserCounter"><li id="userLi1">One</li></ol>
+<div id="sandbox"></div>
+<script>
+const earlierElement = document.getElementById("earlier");
+const sheetElement = document.getElementById("sheet");
+const laterElement = document.getElementById("later");
+const target = document.getElementById("target");
+const other = document.getElementById("other");
+const mrc = document.getElementById("mrc");
+const sandbox = document.getElementById("sandbox");
+
+function flush()
+{
+    document.body.offsetHeight;
+}
+
+function reset(text, earlierText = "", laterText = "")
+{
+    if (!sheetElement.isConnected)
+        document.head.appendChild(sheetElement);
+    sheetElement.disabled = false;
+    earlierElement.textContent = earlierText;
+    sheetElement.textContent = text;
+    laterElement.textContent = laterText;
+    flush();
+}
+
+function testIsolatedSelector(name, markup, selector, mutate)
+{
+    test(t => {
+        sandbox.innerHTML = markup;
+        t.add_cleanup(() => { sandbox.innerHTML = ""; });
+        reset(".base { color: black; }");
+
+        const el = sandbox.querySelector(".subject");
+        assert_equals(getComputedStyle(el).color, "rgb(0, 0, 0)", "baseline color");
+
+        sheetElement.sheet.insertRule(selector + " { color: rgb(0, 128, 0); }", 1);
+        flush();
+        assert_equals(getComputedStyle(el).color, "rgb(0, 0, 0)", "unmatched after insertRule");
+
+        mutate(sandbox, el);
+        flush();
+        assert_equals(getComputedStyle(el).color, "rgb(0, 128, 0)", "matched after DOM mutation");
+    }, "Isolated unmatched selector remains responsive: " + name);
+}
+
+promise_test(async () => {
+    await new Promise(resolve => {
+        if (document.readyState === "complete")
+            resolve();
+        else
+            window.addEventListener("load", resolve, { once: true });
+    });
+
+    const link1 = document.getElementById("shared1");
+    const link2 = document.getElementById("shared2");
+    const sharedEl = document.getElementById("sharedEl");
+    flush();
+
+    assert_true(internals.isSharingStyleSheetContents(link1, link2));
+    assert_equals(document.fonts.size, 1);
+
+    link1.sheet.insertRule(".absentShared { color: green; }", 2);
+    flush();
+    assert_false(internals.isSharingStyleSheetContents(link1, link2));
+    assert_equals(document.fonts.size, 2);
+    assert_equals(link1.sheet.cssRules.length, 3);
+    assert_equals(link2.sheet.cssRules.length, 2);
+
+    link1.sheet.deleteRule(1);
+    flush();
+    assert_equals(getComputedStyle(sharedEl).color, "rgb(255, 0, 0)");
+
+    link2.sheet.deleteRule(1);
+    flush();
+    assert_equals(document.fonts.size, 2);
+    assert_equals(getComputedStyle(sharedEl).color, "rgb(0, 0, 0)");
+
+    link1.remove();
+    link2.remove();
+    flush();
+}, "Copy-on-write insertRule() and deleteRule() isolate shared sheets without leaking FontFace entries");
+
+test(() => {
+    reset(".first { color: rgb(255, 0, 0); } .last { color: rgb(0, 0, 255); }");
+    sheetElement.sheet.insertRule(".middle { color: rgb(0, 128, 0); }", 1);
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 255)");
+
+    sheetElement.sheet.deleteRule(2);
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(0, 128, 0)");
+
+    sheetElement.sheet.deleteRule(1);
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+
+    reset(".target { color: rgb(0, 128, 0); }", ".target { color: rgb(255, 0, 0); }");
+    sheetElement.sheet.deleteRule(0);
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(255, 0, 0)");
+}, "Cascade ordering and restoration across beginning, middle, end, and cross-sheet mutations");
+
+test(() => {
+    reset(".target { color: rgb(0, 128, 0); } .base { color: black; }");
+    const detached = sheetElement.sheet.cssRules[0];
+    void detached.style;
+    void detached.styleMap;
+    sheetElement.sheet.deleteRule(0);
+    detached.style.cssText = "";
+    detached.insertRule("& span { color: rgb(1, 2, 3); }", 0);
+    detached.styleMap.set("color", "rgb(4, 5, 6)");
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+
+    reset(".base { color: black; }");
+    sheetElement.sheet.insertRule(".target { color: rgb(0, 128, 0); }", 1);
+    const insertedWrapper = sheetElement.sheet.cssRules[1];
+    sheetElement.sheet.deleteRule(1);
+    insertedWrapper.insertRule("& span { color: rgb(7, 8, 9); }", 0);
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+}, "Detached CSSOM wrapper mutations before flush do not corrupt selective invalidation");
+
+test(() => {
+    reset(".base { color: black; }");
+    sheetElement.sheet.insertRule(".mrc { color: rgb(0, 128, 0); }", 1);
+    mrc.style.paddingLeft = "2px";
+    flush();
+    assert_equals(getComputedStyle(mrc).color, "rgb(0, 128, 0)");
+
+    sheetElement.sheet.deleteRule(1);
+    mrc.style.paddingLeft = "3px";
+    flush();
+    assert_equals(getComputedStyle(mrc).color, "rgb(0, 0, 0)");
+}, "MatchResultCache remains coherent across insertRule(), deleteRule(), and inline style updates");
+
+testIsolatedSelector(":first-child",
+    "<div><span class='lead'>a</span><span class='subject'>b</span></div>",
+    ".subject:first-child",
+    root => root.querySelector(".lead").remove());
+
+testIsolatedSelector(":last-child",
+    "<div><span class='subject'>a</span><span class='tail'>b</span></div>",
+    ".subject:last-child",
+    root => root.querySelector(".tail").remove());
+
+testIsolatedSelector(":empty",
+    "<div class='subject'><span>x</span></div>",
+    ".subject:empty",
+    (root, el) => { el.textContent = ""; });
+
+testIsolatedSelector(":nth-child(2)",
+    "<div><span class='lead'>a</span><span>b</span><span class='subject'>c</span></div>",
+    ".subject:nth-child(2)",
+    root => root.querySelector(".lead").remove());
+
+testIsolatedSelector("+ combinator",
+    "<div><span class='subject'>b</span></div>",
+    ".trig + .subject",
+    (root, el) => {
+        const trig = document.createElement("span");
+        trig.className = "trig";
+        el.parentNode.insertBefore(trig, el);
+    });
+
+testIsolatedSelector("~ combinator",
+    "<div><span class='mid'>m</span><span class='subject'>b</span></div>",
+    ".trig ~ .subject",
+    root => {
+        const trig = document.createElement("span");
+        trig.className = "trig";
+        const mid = root.querySelector(".mid");
+        mid.parentNode.insertBefore(trig, mid);
+    });
+
+testIsolatedSelector(":has(+ ...)",
+    "<div><span class='subject'>a</span><span class='mid'>x</span><span class='hastarg'>b</span></div>",
+    ".subject:has(+ .hastarg)",
+    root => root.querySelector(".mid").remove());
+
+testIsolatedSelector(":is() wrapping :empty",
+    "<div class='subject'><span>x</span></div>",
+    ":is(.unused, .subject:empty)",
+    (root, el) => { el.textContent = ""; });
+
+testIsolatedSelector(":where() wrapping :first-child",
+    "<div><span class='lead'>a</span><span class='subject'>b</span></div>",
+    ":where(.subject:first-child)",
+    root => root.querySelector(".lead").remove());
+
+testIsolatedSelector(":not(:empty)",
+    "<div class='subject'></div>",
+    ".subject:not(:empty)",
+    (root, el) => { el.appendChild(document.createElement("span")); });
+
+testIsolatedSelector(":not(:first-child)",
+    "<div><span class='subject'>a</span></div>",
+    ".subject:not(:first-child)",
+    (root, el) => { el.parentNode.insertBefore(document.createElement("span"), el); });
+
+testIsolatedSelector(":is() wrapping + combinator",
+    "<div><span class='subject'>b</span></div>",
+    ":is(.trig + .subject)",
+    (root, el) => {
+        const trig = document.createElement("span");
+        trig.className = "trig";
+        el.parentNode.insertBefore(trig, el);
+    });
+
+test(t => {
+    sandbox.innerHTML = "<div class='subject'><span>x</span></div>";
+    t.add_cleanup(() => { sandbox.innerHTML = ""; });
+    reset(".base { color: black; }");
+
+    const el = sandbox.querySelector(".subject");
+    const sheet = sheetElement.sheet;
+    sheet.insertRule(".absentBatch { color: red; }", 1);
+    sheet.insertRule(".subject:empty { color: rgb(0, 128, 0); }", 2);
+    sheet.insertRule(".other { color: rgb(0, 0, 255); }", 3);
+    flush();
+
+    assert_equals(getComputedStyle(other).color, "rgb(0, 0, 255)", "trailing eligible rule applied");
+    assert_equals(getComputedStyle(el).color, "rgb(0, 0, 0)", "ineligible rule initially unmatched");
+
+    el.textContent = "";
+    flush();
+    assert_equals(getComputedStyle(el).color, "rgb(0, 128, 0)", "full invalidation preserved across eligible-ineligible-eligible batch");
+}, "Eligible, ineligible, and eligible mutations before one flush preserve required full invalidation");
+
+test(() => {
+    internals.insertUserCSS("@property --wk02UserProp { syntax: '<color>'; inherits: false; initial-value: rgb(0, 128, 0); } @counter-style wk02UserCounter { system: cyclic; symbols: 'X'; suffix: ' '; }");
+    reset(".base { color: black; }");
+    assert_equals(getComputedStyle(document.getElementById("userPropEl")).color, "rgb(0, 128, 0)");
+    assert_equals(internals.markerTextForListItem(document.getElementById("userLi1")), "X");
+
+    sheetElement.sheet.insertRule(".absentUser { color: blue; }", 1);
+    flush();
+    sheetElement.sheet.deleteRule(1);
+    flush();
+
+    const freshProp = document.createElement("div");
+    freshProp.style.color = "var(--wk02UserProp, rgb(255, 0, 0))";
+    document.body.appendChild(freshProp);
+    const freshLi = document.createElement("li");
+    freshLi.textContent = "Two";
+    document.getElementById("userCounterList").appendChild(freshLi);
+    flush();
+
+    assert_equals(getComputedStyle(freshProp).color, "rgb(0, 128, 0)");
+    assert_equals(internals.markerTextForListItem(freshLi), "X");
+    freshProp.remove();
+    freshLi.remove();
+}, "User stylesheet @property and @counter-style registrations survive insertRule() and deleteRule()");
+
+test(() => {
+    reset(".target { color: rgb(0, 128, 0); } .other { color: rgb(0, 0, 255); }");
+    sheetElement.sheet.deleteRule(0);
+    sheetElement.sheet.disabled = true;
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+    assert_equals(getComputedStyle(other).color, "rgb(0, 0, 0)");
+
+    reset(".target { color: rgb(0, 128, 0); } .other { color: rgb(0, 0, 255); }");
+    sheetElement.sheet.deleteRule(0);
+    sheetElement.remove();
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+    assert_equals(getComputedStyle(other).color, "rgb(0, 0, 0)");
+
+    reset(".base { color: black; }");
+    sheetElement.sheet.insertRule(".target { color: rgb(1, 2, 3); }", 1);
+    sheetElement.sheet.cssRules[1].selectorText = ".other";
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(0, 0, 0)");
+    assert_equals(getComputedStyle(other).color, "rgb(1, 2, 3)");
+
+    reset(".base { color: black; }");
+    assert_throws_dom("SyntaxError", () => sheetElement.sheet.insertRule("{", 1));
+    assert_throws_dom("IndexSizeError", () => sheetElement.sheet.deleteRule(5));
+    assert_throws_dom("HierarchyRequestError", () => sheetElement.sheet.insertRule("@import url('resources/active-stylesheet-shared.css');", 1));
+    flush();
+
+    const constructed = new CSSStyleSheet();
+    constructed.replaceSync(".target { color: rgb(0, 128, 0); }");
+    document.adoptedStyleSheets = [constructed];
+    flush();
+    constructed.deleteRule(0);
+    constructed.replaceSync(".target { color: rgb(10, 20, 30); }");
+    flush();
+    assert_equals(getComputedStyle(target).color, "rgb(10, 20, 30)");
+    document.adoptedStyleSheets = [];
+    flush();
+
+    const host = document.createElement("div");
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = "<style>.s { color: rgb(255, 0, 0); }</style><span class='s'>Shadow</span>";
+    document.body.appendChild(host);
+    flush();
+    const shadowSheet = shadow.querySelector("style").sheet;
+    shadowSheet.insertRule(".s { color: rgb(0, 128, 0); }", 1);
+    flush();
+    assert_equals(getComputedStyle(shadow.querySelector(".s")).color, "rgb(0, 128, 0)");
+    shadowSheet.deleteRule(1);
+    flush();
+    assert_equals(getComputedStyle(shadow.querySelector(".s")).color, "rgb(255, 0, 0)");
+    host.remove();
+    flush();
+
+    const nonRendering = new DOMParser().parseFromString("<style>.a { color: red; }</style><div class='a'>x</div>", "text/html");
+    nonRendering.styleSheets[0].insertRule(".b { color: green; }", 1);
+    nonRendering.styleSheets[0].deleteRule(0);
+    assert_equals(nonRendering.styleSheets[0].cssRules.length, 1);
+}, "Disabling, removal, selector mutation, errors, replaceSync(), shadow trees, and non-rendering documents");
+</script>

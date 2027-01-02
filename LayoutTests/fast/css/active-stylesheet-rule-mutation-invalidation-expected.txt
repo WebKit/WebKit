@@ -1,0 +1,18 @@
+Target
+Other
+Child
+Unrelated 1
+Unrelated 2
+
+PASS insertRule() with non-matching selector avoids style recalculation
+PASS insertRule() invalidates only matching elements
+PASS insertRule() on active non-empty sheet propagates inherited properties selectively
+PASS deleteRule() with non-matching selector avoids style recalculation
+PASS deleteRule() invalidates only matching elements
+PASS deleteRule() of the last rule selectively invalidates matching elements
+PASS deleteRule() propagates inherited property restoration selectively
+PASS Batched insertRule() calls coalesce into one selective invalidation
+PASS Deleting last rule and inserting before flush invalidates union of both rules
+PASS Mixed cross-sheet deleteRule() and insertRule() before flush invalidate selectively
+PASS Constructed adoptedStyleSheets selectively invalidate on insertRule() and deleteRule()
+
