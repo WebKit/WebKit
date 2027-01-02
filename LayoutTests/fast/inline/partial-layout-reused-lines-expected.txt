@@ -2,14 +2,16 @@ Insert a text node: PartialFromDamage, laid out lines: 3, reused lines: 5.
 Insert a text node before all content: PartialFromDamage, laid out lines: 2, reused lines: 6.
 Insert a line break where the line wraps: PartialFromDamage, laid out lines: 3, reused lines: 5.
 Insert an image: PartialFromDamage, laid out lines: 3, reused lines: 5.
-Append text to a text node: FullFromDamage, laid out lines: 6, reused lines: 2.
-Append text to a text node that spans lines: FullFromDamage, laid out lines: 6, reused lines: 2.
+Append text to a text node: PartialFromDamage, laid out lines: 3, reused lines: 5.
+Append text to a text node that spans lines: PartialFromDamage, laid out lines: 3, reused lines: 5.
 Append text to the last text node: FullFromDamage, laid out lines: 1, reused lines: 7.
-Append text to a text node that ends in white space trimmed at the end of the line: FullFromDamage, laid out lines: 6, reused lines: 2.
+Append text to a text node that ends in white space trimmed at the end of the line: PartialFromDamage, laid out lines: 3, reused lines: 5.
 Append text to a text node that collapses away: PartialFromDamage, laid out lines: 3, reused lines: 5.
 Insert text on the first line: FullFromDamage, laid out lines: 6, reused lines: 0.
 Insert text in the middle of a text node: FullFromDamage, laid out lines: 6, reused lines: 1.
-Replace the text of a text node: FullFromDamage, laid out lines: 6, reused lines: 2.
+Insert text that repeats the content of a text node: FullFromDamage, laid out lines: 11, reused lines: 0.
+Replace the text of a text node that spans lines with text that is longer at the end: PartialFromDamage, laid out lines: 8, reused lines: 3.
+Replace the text of a text node: PartialFromDamage, laid out lines: 3, reused lines: 5.
 Insert a text node that adds lines: FullFromDamage, laid out lines: 8, reused lines: 2.
 Append a text node: FullFromDamage, laid out lines: 1, reused lines: 7.
 Append two text nodes: FullFromDamage, laid out lines: 1, reused lines: 7.

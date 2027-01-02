@@ -35,6 +35,7 @@
 #include "StyleComputedStyle+GettersInlines.h"
 #include "TextBreakingPositionContext.h"
 #include "WritingMode.h"
+#include <ranges>
 #include <wtf/Range.h>
 #include <wtf/TZoneMallocInlines.h>
 
@@ -561,6 +562,15 @@ bool InlineInvalidation::setFullLayoutIfNeeded(const Box& layoutBox)
     return false;
 }
 
+static size_t lastLineIndexWithContentOf(const Box& layoutBox, const InlineDisplay::Boxes& displayBoxes)
+{
+    for (auto& displayBox : displayBoxes | std::views::reverse) {
+        if (&displayBox.layoutBox() == &layoutBox)
+            return displayBox.lineIndex();
+    }
+    return 0;
+}
+
 bool InlineInvalidation::textInserted(const InlineTextBox& newOrDamagedInlineTextBox, std::optional<size_t> offset)
 {
     m_inlineDamage.setInlineItemListDirty();
@@ -575,6 +585,9 @@ bool InlineInvalidation::textInserted(const InlineTextBox& newOrDamagedInlineTex
     case InlineDamage::Reason::ContentChange:
         // Existing text box got modified. Dirty all the way up to the damaged position's line.
         invalidatedLine = invalidatedLineByDamagedBox({ newOrDamagedInlineTextBox, *offset }, m_inlineItemList, displayBoxes);
+        // The content after the change moved within the text box, so a line that ends in the text box may look the same as before.
+        if (invalidatedLine)
+            invalidatedLine->damagedLineIndex = std::max(invalidatedLine->damagedLineIndex, lastLineIndexWithContentOf(newOrDamagedInlineTextBox, displayBoxes));
         break;
     case InlineDamage::Reason::Append:
         // New text box got appended. Let's dirty the last line.
@@ -596,7 +609,7 @@ bool InlineInvalidation::textInserted(const InlineTextBox& newOrDamagedInlineTex
     }
 
     if (invalidatedLine)
-        return updateInlineDamage(*invalidatedLine, damageReason, offset ? ShouldApplyRangeLayout::No : ShouldApplyRangeLayout::Yes);
+        return updateInlineDamage(*invalidatedLine, damageReason, ShouldApplyRangeLayout::Yes);
 
     m_inlineDamage.resetLayoutPosition();
     return false;
