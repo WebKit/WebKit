@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<link rel="author" title="Ahmad Saleem" href="mailto:ahmad.saleem792+github@gmail.com">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/#possible-breaks">
+<link rel="help" href="https://drafts.csswg.org/css-break-3/#unforced-breaks">
+<link rel="match" href="../reference/ref-filled-green-100px-square-only.html">
+<meta name="assert" content="Block-end padding and border that do not fit in the remaining space of a column are not split when a Class C break point precedes them, but are pushed to the next column together.">
+<p>Test passes if there is a filled green square.</p>
+<div style="margin-left:-100px; columns:2; column-fill:auto; column-gap:0; width:200px; height:100px;">
+  <div style="padding-bottom:50px; border-bottom:50px solid green;">
+    <div style="height:10px;">
+      <div style="height:5px;"></div>
+    </div>
+  </div>
+  <div style="margin-top:-100px; height:50px; background:green;"></div>
+</div>
