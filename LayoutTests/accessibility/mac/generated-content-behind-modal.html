@@ -1,0 +1,44 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+<script src="../../resources/accessibility-helper.js"></script>
+<script src="../../resources/js-test.js"></script>
+<style>
+q { quotes: "«" "»"; }
+.generated::before { content: "Before"; }
+.generated::after { content: "After"; }
+</style>
+</head>
+<body>
+
+<p>Ada said <q>hello</q> and <span class="generated">left</span>.</p>
+<div id="dialog" role="dialog" aria-modal="true" aria-label="Dialog" hidden><button id="close">Close</button></div>
+
+<script>
+var output = "This test ensures generated content behind a modal dialog, like the quotes of a q element, can't be reached.\n\n";
+
+function reachesGeneratedContent() {
+    var traversal = dumpAXSearchTraversal(accessibilityController.rootElement.childAtIndex(0));
+    return ["«", "»", "Before", "After"].some(text => traversal.includes(text));
+}
+
+if (window.accessibilityController) {
+    window.jsTestIsAsync = true;
+
+    output += expect("reachesGeneratedContent()", "true");
+
+    document.getElementById("dialog").hidden = false;
+    document.getElementById("close").focus();
+    setTimeout(async function() {
+        output += await expectAsync("reachesGeneratedContent()", "false");
+
+        document.getElementById("dialog").hidden = true;
+        output += await expectAsync("reachesGeneratedContent()", "true");
+
+        debug(output);
+        finishJSTest();
+    }, 0);
+}
+</script>
+</body>
+</html>
