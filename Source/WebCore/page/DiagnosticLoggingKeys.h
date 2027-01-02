@@ -38,11 +38,8 @@ public:
 #endif
     static String audioKey();
     WEBCORE_EXPORT static String backNavigationDeltaKey();
-    WEBCORE_EXPORT static String cacheControlNoStoreKey();
     static String cachedResourceRevalidationKey();
-    static String cachedResourceRevalidationReasonKey();
     static String canCacheKey();
-    static String cannotSuspendActiveDOMObjectsKey();
     WEBCORE_EXPORT static String createSharedBufferFailedKey();
     static String deniedByClientKey();
     static String deviceMotionKey();
@@ -66,31 +63,19 @@ public:
     static String imageKey();
     WEBCORE_EXPORT static String internalErrorKey();
     WEBCORE_EXPORT static String invalidSessionIDKey();
-    WEBCORE_EXPORT static String isAttachmentKey();
-    WEBCORE_EXPORT static String isConditionalRequestKey();
     static String isDisabledKey();
     static String isErrorPageKey();
-    WEBCORE_EXPORT static String isReloadIgnoringCacheDataKey();
     static String loadingKey();
     static String isLoadingKey();
     static String mainResourceKey();
     static String mediaLoadedKey();
     static String mediaLoadingFailedKey();
-    WEBCORE_EXPORT static String missingValidatorFieldsKey();
     static String navigationKey();
-    WEBCORE_EXPORT static String needsRevalidationKey();
     WEBCORE_EXPORT static String networkCacheKey();
-    WEBCORE_EXPORT static String networkCacheFailureReasonKey();
-    WEBCORE_EXPORT static String networkCacheUnusedReasonKey();
-    WEBCORE_EXPORT static String networkCacheReuseFailureKey();
     static String networkKey();
     WEBCORE_EXPORT static String networkProcessCrashedKey();
-    WEBCORE_EXPORT static String neverSeenBeforeKey();
-    static String noKey();
     static String noCurrentHistoryItemKey();
     static String noDocumentLoaderKey();
-    WEBCORE_EXPORT static String noLongerInCacheKey();
-    WEBCORE_EXPORT static String notHTTPFamilyKey();
     WEBCORE_EXPORT static String otherKey();
     static String backForwardCacheKey();
     static String backForwardCacheFailureKey();
@@ -112,28 +97,19 @@ public:
     static String resourceLoadedKey();
     static String resourceResponseSourceKey();
     WEBCORE_EXPORT static String retrievalKey();
-    WEBCORE_EXPORT static String retrievalRequestKey();
     static String sameLoadKey();
     static String scriptKey();
     static String serviceWorkerKey();
     WEBCORE_EXPORT static String siteIsolationPageLoadKey();
     static String siteSpecificQuirkKey();
-    WEBCORE_EXPORT static String streamingMedia();
     static String styleSheetKey();
     WEBCORE_EXPORT static String successfulSpeculativeWarmupWithRevalidationKey();
     WEBCORE_EXPORT static String successfulSpeculativeWarmupWithoutRevalidationKey();
     static String svgDocumentKey();
     WEBCORE_EXPORT static String synchronousMessageFailedKey();
-    WEBCORE_EXPORT static String uncacheableStatusCodeKey();
     static String underMemoryPressureKey();
     WEBCORE_EXPORT static String unknownEntryRequestKey();
-    WEBCORE_EXPORT static String unlikelyToReuseKey();
-    WEBCORE_EXPORT static String unsupportedHTTPMethodKey();
-    static String unsuspendableDOMObjectKey();
-    WEBCORE_EXPORT static String unusedKey();
-    static String usedKey();
     WEBCORE_EXPORT static String userZoomActionKey();
-    WEBCORE_EXPORT static String varyingHeaderMismatchKey();
     static String videoKey();
     WEBCORE_EXPORT static String wastedSpeculativeWarmupWithRevalidationKey();
     WEBCORE_EXPORT static String wastedSpeculativeWarmupWithoutRevalidationKey();
@@ -141,7 +117,6 @@ public:
 #if ENABLE(WEBXR)
     static String webXRKey();
 #endif
-    static String yesKey();
 
     static String mediaSourceTypeWatchTimeKey();
     static String mediaVideoCodecWatchTimeKey();

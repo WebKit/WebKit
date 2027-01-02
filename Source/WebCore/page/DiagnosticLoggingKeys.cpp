@@ -38,11 +38,6 @@ String DiagnosticLoggingKeys::mediaLoadingFailedKey()
     return "mediaFailedLoading"_s;
 }
 
-String DiagnosticLoggingKeys::missingValidatorFieldsKey()
-{
-    return "missingValidatorFields"_s;
-}
-
 String DiagnosticLoggingKeys::provisionalLoadKey()
 {
     return "provisionalLoad"_s;
@@ -83,29 +78,9 @@ String DiagnosticLoggingKeys::navigationKey()
     return "navigation"_s;
 }
 
-String DiagnosticLoggingKeys::needsRevalidationKey()
-{
-    return "needsRevalidation"_s;
-}
-
 String DiagnosticLoggingKeys::networkCacheKey()
 {
     return "networkCache"_s;
-}
-
-String DiagnosticLoggingKeys::networkCacheFailureReasonKey()
-{
-    return "networkCacheFailureReason"_s;
-}
-
-String DiagnosticLoggingKeys::networkCacheUnusedReasonKey()
-{
-    return "networkCacheUnusedReason"_s;
-}
-
-String DiagnosticLoggingKeys::networkCacheReuseFailureKey()
-{
-    return "networkCacheReuseFailure"_s;
 }
 
 String DiagnosticLoggingKeys::networkKey()
@@ -116,16 +91,6 @@ String DiagnosticLoggingKeys::networkKey()
 String DiagnosticLoggingKeys::networkProcessCrashedKey()
 {
     return "networkProcessCrashed"_s;
-}
-
-String DiagnosticLoggingKeys::neverSeenBeforeKey()
-{
-    return "neverSeenBefore"_s;
-}
-
-String DiagnosticLoggingKeys::noKey()
-{
-    return "no"_s;
 }
 
 String DiagnosticLoggingKeys::backForwardCacheKey()
@@ -148,11 +113,6 @@ String DiagnosticLoggingKeys::noDocumentLoaderKey()
     return "noDocumentLoader"_s;
 }
 
-String DiagnosticLoggingKeys::noLongerInCacheKey()
-{
-    return "noLongerInCache"_s;
-}
-
 String DiagnosticLoggingKeys::otherKey()
 {
     return "other"_s;
@@ -166,11 +126,6 @@ String DiagnosticLoggingKeys::mainResourceKey()
 String DiagnosticLoggingKeys::isErrorPageKey()
 {
     return "isErrorPage"_s;
-}
-
-String DiagnosticLoggingKeys::isReloadIgnoringCacheDataKey()
-{
-    return "isReloadIgnoringCacheData"_s;
 }
 
 String DiagnosticLoggingKeys::loadingKey()
@@ -196,16 +151,6 @@ String DiagnosticLoggingKeys::internalErrorKey()
 String DiagnosticLoggingKeys::invalidSessionIDKey()
 {
     return "invalidSessionID"_s;
-}
-
-String DiagnosticLoggingKeys::isAttachmentKey()
-{
-    return "isAttachment"_s;
-}
-
-String DiagnosticLoggingKeys::isConditionalRequestKey()
-{
-    return "isConditionalRequest"_s;
 }
 
 String DiagnosticLoggingKeys::isDisabledKey()
@@ -268,11 +213,6 @@ String DiagnosticLoggingKeys::exceededBackgroundCPULimitKey()
     return "ExceededBackgroundCPULimit"_s;
 }
 
-String DiagnosticLoggingKeys::cannotSuspendActiveDOMObjectsKey()
-{
-    return "cannotSuspendActiveDOMObjects"_s;
-}
-
 String DiagnosticLoggingKeys::createSharedBufferFailedKey()
 {
     return "createSharedBufferFailed"_s;
@@ -300,19 +240,9 @@ String DiagnosticLoggingKeys::canCacheKey()
     return "canCache"_s;
 }
 
-String DiagnosticLoggingKeys::cacheControlNoStoreKey()
-{
-    return "cacheControlNoStore"_s;
-}
-
 String DiagnosticLoggingKeys::cachedResourceRevalidationKey()
 {
     return "cachedResourceRevalidation"_s;
-}
-
-String DiagnosticLoggingKeys::cachedResourceRevalidationReasonKey()
-{
-    return "cachedResourceRevalidationReason"_s;
 }
 
 String DiagnosticLoggingKeys::deniedByClientKey()
@@ -358,11 +288,6 @@ String DiagnosticLoggingKeys::reloadKey()
 String DiagnosticLoggingKeys::replaceKey()
 {
     return "replace"_s;
-}
-
-String DiagnosticLoggingKeys::retrievalRequestKey()
-{
-    return "retrievalRequest"_s;
 }
 
 String DiagnosticLoggingKeys::resourceLoadedKey()
@@ -415,11 +340,6 @@ String DiagnosticLoggingKeys::siteSpecificQuirkKey()
     return "siteSpecificQuirk"_s;
 }
 
-String DiagnosticLoggingKeys::streamingMedia()
-{
-    return "streamingMedia"_s;
-}
-
 String DiagnosticLoggingKeys::styleSheetKey()
 {
     return "styleSheet"_s;
@@ -445,11 +365,6 @@ String DiagnosticLoggingKeys::synchronousMessageFailedKey()
     return "synchronousMessageFailed"_s;
 }
 
-String DiagnosticLoggingKeys::uncacheableStatusCodeKey()
-{
-    return "uncacheableStatusCode"_s;
-}
-
 String DiagnosticLoggingKeys::underMemoryPressureKey()
 {
     return "underMemoryPressure"_s;
@@ -460,39 +375,9 @@ String DiagnosticLoggingKeys::unknownEntryRequestKey()
     return "unknownEntryRequest"_s;
 }
 
-String DiagnosticLoggingKeys::unlikelyToReuseKey()
-{
-    return "unlikelyToReuse"_s;
-}
-
-String DiagnosticLoggingKeys::unsupportedHTTPMethodKey()
-{
-    return "unsupportedHTTPMethod"_s;
-}
-
-String DiagnosticLoggingKeys::unsuspendableDOMObjectKey()
-{
-    return "unsuspendableDOMObject"_s;
-}
-
-String DiagnosticLoggingKeys::unusedKey()
-{
-    return "unused"_s;
-}
-
-String DiagnosticLoggingKeys::usedKey()
-{
-    return "used"_s;
-}
-
 String DiagnosticLoggingKeys::userZoomActionKey()
 {
     return "userZoomAction"_s;
-}
-
-String DiagnosticLoggingKeys::varyingHeaderMismatchKey()
-{
-    return "varyingHeaderMismatch"_s;
 }
 
 String DiagnosticLoggingKeys::videoKey()
@@ -522,11 +407,6 @@ String DiagnosticLoggingKeys::webXRKey()
 }
 #endif
 
-String DiagnosticLoggingKeys::yesKey()
-{
-    return "yes"_s;
-}
-
 String DiagnosticLoggingKeys::expiredKey()
 {
     return "expired"_s;
@@ -550,11 +430,6 @@ String DiagnosticLoggingKeys::prunedDueToMaxSizeReached()
 String DiagnosticLoggingKeys::prunedDueToProcessSuspended()
 {
     return "pruned.processSuspended"_s;
-}
-
-String WebCore::DiagnosticLoggingKeys::notHTTPFamilyKey()
-{
-    return "notHTTPFamily"_s;
 }
 
 String DiagnosticLoggingKeys::mediaSourceTypeWatchTimeKey()
