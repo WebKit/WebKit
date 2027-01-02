@@ -114,6 +114,11 @@ void UIScriptControllerWPE::activateAtPoint(long x, long y, JSValueRef callback)
     });
 }
 
+void UIScriptControllerWPE::singleTapAtPoint(long x, long y, JSValueRef callback)
+{
+    activateAtPoint(x, y, callback);
+}
+
 void UIScriptControllerWPE::simulateAccessibilitySettingsChangeNotification(JSValueRef callback)
 {
     // FIXME: implement.

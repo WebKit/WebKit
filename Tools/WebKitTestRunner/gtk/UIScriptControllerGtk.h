@@ -49,6 +49,7 @@ public:
     void dismissMenu() override;
     bool isShowingMenu() const override;
     void activateAtPoint(long x, long y, JSValueRef callback) override;
+    void singleTapAtPoint(long x, long y, JSValueRef callback) override;
     void activateDataListSuggestion(unsigned index, JSValueRef callback) override;
     void simulateAccessibilitySettingsChangeNotification(JSValueRef) override;
     void removeViewFromWindow(JSValueRef) override;

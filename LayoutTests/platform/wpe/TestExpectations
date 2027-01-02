@@ -172,10 +172,6 @@ imported/w3c/web-platform-tests/fetch/metadata/generated/element-a.https.sub.htm
 imported/w3c/web-platform-tests/fetch/metadata/generated/element-area.https.sub.html [ Failure ]
 imported/w3c/web-platform-tests/fetch/metadata/generated/window-location.https.sub.html [ Failure ]
 
-# Ping attribute
-
-webkit.org/b/298589 http/tests/navigation/ping-attribute [ Skip ]
-
 # Repaint
 
 webkit.org/b/212233 fast/repaint/iframe-on-subpixel-position.html [ Pass Failure ]
@@ -403,7 +399,6 @@ http/tests/inspector/network/fetch-response-body.html [ Failure ]
 http/tests/inspector/network/har/har-page-aggressive-gc.html [ Failure ]
 http/tests/inspector/network/har/har-page.html [ Pass Failure ]
 [ arm64 ] http/tests/inspector/network/resource-sizes-network.html [ Pass Failure ]
-http/tests/inspector/network/ping-type.html [ Skip ]
 http/tests/inspector/network/resource-sizes-memory-cache.html [ Failure Pass ]
 http/tests/inspector/network/xhr-response-body.html [ Failure ]
 
@@ -1057,6 +1052,8 @@ webkit.org/b/336692 [ arm64 ] fast/text/font-face-crash-2.html [ Failure Pass ]
 
 webkit.org/b/330502 [ Release ] media/video-source-error.html [ Failure Pass ]
 
+# Sometimes there is an extra pause and play event.
+media/modern-media-controls/media-controller/media-controller-space-bar-toggle-playback.html [ Failure Pass ]
 webkit.org/b/337063 http/tests/security/offscreen-canvas-placeholder-reset-does-not-leak-tainted-buffer.html [ Failure Pass ]
 
 webkit.org/b/337411 fast/forms/datalist/update-range-with-datalist.html [ ImageOnlyFailure Pass ]

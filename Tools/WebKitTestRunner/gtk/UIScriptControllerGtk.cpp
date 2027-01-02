@@ -134,6 +134,11 @@ void UIScriptControllerGtk::activateAtPoint(long x, long y, JSValueRef callback)
     });
 }
 
+void UIScriptControllerGtk::singleTapAtPoint(long x, long y, JSValueRef callback)
+{
+    activateAtPoint(x, y, callback);
+}
+
 void UIScriptControllerGtk::activateDataListSuggestion(unsigned index, JSValueRef callback)
 {
     // FIXME: implement.
