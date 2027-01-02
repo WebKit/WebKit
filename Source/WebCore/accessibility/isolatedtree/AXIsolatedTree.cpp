@@ -1190,8 +1190,12 @@ void AXIsolatedTree::updateChildren(AccessibilityObject& axObject, ResolveNodeCh
     }
 
     AXID parentID = axAncestor->objectID();
-    for (AXID childID : oldChildrenIDs)
+    for (AXID childID : oldChildrenIDs) {
+        // A child that was moved under another parent while collecting the new children must stay in the tree.
+        if (auto iterator = m_nodeMap.find(childID); iterator != m_nodeMap.end() && iterator->value.parentID && *iterator->value.parentID != parentID)
+            continue;
         m_subtreesToRemove.append({ childID, parentID, nextChangeSequence() });
+    }
     if (resolveNodeChanges == ResolveNodeChanges::Yes)
         queueRemovalsAndUnresolvedChanges();
 }

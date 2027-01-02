@@ -1,0 +1,9 @@
+This test ensures content slotted through two nested custom elements stays in the accessibility tree when both elements are defined after the page is first rendered.
+
+PASS: slottedContentState() === 'AXTitle: Inner button, link: AXTitle: Slotted link'
+
+PASS successfullyParsed is true
+
+TEST COMPLETE
+Slotted link
+End of section.
