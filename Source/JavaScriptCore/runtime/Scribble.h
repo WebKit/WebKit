@@ -47,10 +47,10 @@ inline bool isScribbledValue(JSValue value)
 
 inline void scribble(void* base, size_t size)
 {
-    for (size_t i = size / sizeof(EncodedJSValue); i--;) {
-        // Use a 16-byte aligned value to ensure that it passes the cell check.
-        static_cast<EncodedJSValue*>(base)[i] = JSValue::encode(std::bit_cast<JSCell*>(SCRIBBLE_WORD));
-    }
+    // Use a 16-byte aligned value to ensure that it passes the cell check.
+    EncodedJSValue value = JSValue::encode(std::bit_cast<JSCell*>(SCRIBBLE_WORD));
+    for (size_t i = size / sizeof(EncodedJSValue); i--;)
+        static_cast<EncodedJSValue*>(base)[i] = value;
 }
 
 }
